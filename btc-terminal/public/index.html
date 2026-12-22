@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LARP Terminal 9000</title>
+<meta name="claude:search" content="A deliberately hideous Bitcoin prediction-market trading terminal: rainbow candle chart with every indicator on at once, order book, paper-money YES/NO order ticket, joke gauges, duck detector, astrology wheel and casino bead road. Unofficial parody, not affiliated with Kalshi. This hosted copy runs on simulated prices; no real trades.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Comic+Neue:wght@700&family=Creepster&family=Nosifer&family=Press+Start+2P&family=VT323&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-chaos="1">
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="mode" role="status">BOOTING…</div>
+<header>
+  <div class="logo"><h1>LARP TERMINAL 9000</h1><p>unofficial parody &middot; not affiliated with Kalshi &middot; paper money only &middot; not financial advice, obviously</p></div>
+  <div class="spot"><small id="src">BTC-USD</small><b id="price">—</b><span id="chg">—</span></div>
+  <div class="clock"><small id="clockname">15-MIN CONTRACT DIES IN</small><b id="count">--:--</b><span id="led">—</span></div>
+  <div class="bank"><small>PAPER EQUITY</small><b id="eq">$10,000.00</b><span id="pnl">+$0.00</span></div>
+  <div class="knobs">
+    <label for="chaos">BRAIN DAMAGE</label><input id="chaos" type="range" min="0" max="2" step="1" value="1">
+    <button id="sound" aria-pressed="false">🔇 SOUND OFF</button>
+    <button id="boss">👔 BOSS KEY</button>
+  </div>
+</header>
+<div class="tape" aria-hidden="true"><div id="tape"></div></div>
+<main id="grid">
+  <section class="p big" style="--c:8;--h:700px;--k:300">
+    <h2>THE CHART <span id="tfs"></span></h2>
+    <canvas id="main" aria-label="BTC candles with every indicator"></canvas>
+    <div class="chips" id="overlays"></div>
+  </section>
+  <section class="p ticket" style="--c:4;--h:700px;--k:55">
+    <h2>MONEY INCINERATOR</h2>
+    <div class="body" id="ticket">
+      <div class="what"><b id="mname">—</b><span id="minfo">—</span></div>
+      <div class="two" role="group" aria-label="Side"><button id="yes" class="yes" aria-pressed="true">YES <i id="yp">—</i></button><button id="no" class="no" aria-pressed="false">NO <i id="np">—</i></button></div>
+      <div class="two slim" role="group" aria-label="Action"><button id="buy" aria-pressed="true">BUY</button><button id="sell" aria-pressed="false">SELL</button></div>
+      <div class="two slim" role="group" aria-label="Order type"><button id="mkt" aria-pressed="true">MARKET</button><button id="lmt" aria-pressed="false">LIMIT</button></div>
+      <div class="fields"><label>CONTRACTS<input id="qty" inputmode="numeric" value="100" autocomplete="off"></label><label id="limwrap" hidden>LIMIT ¢<input id="limit" inputmode="decimal" value="50" autocomplete="off"></label></div>
+      <div class="presets" id="presets"></div>
+      <dl id="preview"></dl>
+      <button id="send">SEND IT 🚀</button>
+      <p id="msg" role="status"></p>
+    </div>
+  </section>
+
+  <section class="p" style="--c:4;--h:570px;--k:180"><h2>SIX WAYS TO BE WRONG</h2><canvas id="osc" aria-label="RSI, MACD, stochastic, ADX, CCI, MFI and OBV"></canvas></section>
+  <section class="p" style="--c:4;--h:570px;--k:120"><h2>ORDER BOOK + TAPE</h2><div class="body book"><div id="ladder"></div><div id="prints"></div></div><canvas id="depth" class="short" aria-label="Order book depth"></canvas></section>
+  <section class="p" style="--c:4;--h:570px;--k:0"><h2>YOUR TERRIBLE DECISIONS</h2><canvas id="equity" class="tiny" aria-label="Paper equity curve"></canvas><div class="body" id="blotter"></div><div class="two"><button id="panic">🚨 PANIC SELL ALL 🚨</button><button id="reset">RESET ACCOUNT</button></div></section>
+
+  <section class="p gauges" style="--c:12;--h:240px;--k:30"><h2>FEELINGS, MEASURED</h2><canvas id="gauges" aria-label="Joke gauges computed from market data"></canvas></section>
+
+  <section class="p" style="--c:4;--h:480px;--k:90"><h2>HOURLY STRIKES</h2><div class="body"><table><thead><tr><th>BTC ≥</th><th>YES bid</th><th>ask</th><th>toy fair</th><th>gap</th></tr></thead><tbody id="strikes"></tbody></table><p class="note">Toy fair: driftless lognormal on Coinbase spot. Kalshi settles on a 60-second BRTI average, so a “gap” is not free money.</p></div></section>
+  <section class="p" style="--c:4;--h:480px;--k:330"><h2>YES PRICE BLOBS</h2><canvas id="yesline" aria-label="Contract trades and model line"></canvas></section>
+  <section class="p" style="--c:4;--h:480px;--k:200"><h2>WHERE THE CROWD THINKS IT LANDS</h2><canvas id="dist" aria-label="Implied distribution at hourly expiry"></canvas></section>
+
+  <section class="p" style="--c:4;--h:360px;--k:270"><h2>PROBABILITY MOUNTAIN</h2><canvas id="surface" aria-label="Rotating probability surface"></canvas></section>
+  <section class="p" style="--c:5;--h:360px;--k:160"><h2>EVERY RSI AT ONCE</h2><canvas id="rsiheat" aria-label="Heatmap of RSI lengths 2 to 48"></canvas></section>
+  <section class="p" style="--c:3;--h:360px;--k:110"><h2>WHALE SONAR</h2><canvas id="radar" aria-label="Recent trades by size"></canvas></section>
+
+  <section class="p" style="--c:3;--h:480px;--k:45"><h2>COMMITTEE OF IDIOTS</h2><div class="body" id="council"></div></section>
+  <section class="p" style="--c:3;--h:480px;--k:60"><h2>DUCK DETECTOR</h2><canvas id="duck" aria-label="Chart shape matching"></canvas></section>
+  <section class="p" style="--c:3;--h:480px;--k:310"><h2>VIBE OCTAGON</h2><canvas id="vibe" aria-label="Radar chart of vibes"></canvas></section>
+  <section class="p" style="--c:3;--h:480px;--k:190"><h2>SQUARE OF NINE</h2><canvas id="gann" aria-label="Gann square of nine"></canvas></section>
+
+  <section class="p" style="--c:3;--h:380px;--k:240"><h2>THE HEAVENS</h2><canvas id="sky" aria-label="Planet positions and moon phase"></canvas></section>
+  <section class="p" style="--c:3;--h:380px;--k:20"><h2>15-MIN BACCARAT</h2><canvas id="road" aria-label="Recent 15 minute results"></canvas></section>
+  <section class="p" style="--c:3;--h:380px;--k:140"><h2>MARKET SPECTRUM</h2><canvas id="fft" aria-label="Fourier spectrum of returns"></canvas></section>
+  <section class="p" style="--c:3;--h:380px;--k:285"><h2>STRANGE ATTRACTOR</h2><canvas id="attractor" aria-label="Phase portrait of returns"></canvas></section>
+
+  <section class="p oracle" style="--c:12;--h:auto;--k:290"><h2>THE ORACLE</h2><p id="oracle">…</p></section>
+</main>
+<footer>Keys: <kbd>Y</kbd>/<kbd>N</kbd> side &middot; <kbd>B</kbd>/<kbd>S</kbd> action &middot; <kbd>1</kbd>–<kbd>4</kbd> timeframe &middot; <kbd>M</kbd> sound &middot; <kbd>Esc</kbd> boss key &middot; scroll on the chart to zoom. The joke gauges are computed from real inputs. That does not make them useful.</footer>
+<div id="sheet" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

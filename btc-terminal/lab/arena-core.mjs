@@ -17,12 +17,16 @@ export const FEATURES = [
 const F = Object.fromEntries(FEATURES.map((f, i) => [f[0], i])), NF = FEATURES.length;
 const KEEP = new Set(['price', 'chg1', 'chg3', 'chg6', 'minute', 'spread', 'flow']); // stay honest in the scrambled control
 
+// The timing rule: enter with 5 to 3 minutes left, or earlier if something just moved
+// (the contract by 20¢, or the coin by 2.5 sigma, within 3 minutes). Never later.
+export const allowed = (left, move, z) => left >= 3 && (left <= 5 || Math.abs(move) >= 0.2 - 1e-9 || Math.abs(z) >= 2.5);
+
 export function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT));
 
 // files: { COIN: parsed data/COIN.json }. Ticket index = ((slot * 14 + minute - 1) * coins + coin) * 2 + (NO ? 1 : 0), so
 // ticket order is time order. scramble swaps every signal for one from a random other slot; prices and results stay put.
-export function build(files, { scramble = 0, plant = 0 } = {}) {
+export function build(files, { scramble = 0, plant = 0, evolve = EVOLVE, cuts: given = null, late = false } = {}) {
   const coins = Object.keys(files), A = coins.length, first = Math.min(...coins.map(c => files[c].markets[0][0])), end = Math.max(...coins.map(c => files[c].markets.at(-1)[0])), slots = (end - first) / 900 + 1, N = slots * 14 * A * 2;
   const val = Array.from({ length: NF }, () => new Float32Array(N).fill(NaN)), px = shared(Float32Array, N), bid = shared(Float32Array, N), win = shared(Uint8Array, N), fill = shared(Uint8Array, N), cap = shared(Int32Array, N), mid = Array.from({ length: A }, () => new Float32Array(slots * 14).fill(NaN)), bz = [3, 10].map(() => new Float32Array(slots * 14).fill(NaN));
   coins.forEach((coin, a) => {
@@ -40,7 +44,7 @@ export function build(files, { scramble = 0, plant = 0 } = {}) {
         const signed = { chg1: d(1), chg3: d(3), chg6: d(6), z1: Z(1), z3: Z(3), z10: Z(10), z30: Z(30), z120: Z(120), cushion: Math.log(S / K) / (v60 * Math.sqrt(left)), rsi: R[b] - 50, cross: (E1[b] - E2[b]) / S / v60, prev: pr == null ? NaN : pr ? 1 : -1, streak: pr == null ? NaN : pr ? streak : -streak };
         const plain = { minute: i, volr: sd(b, 20) / v180, spread: as - bi, vol: v60, hour: Math.floor(at / 3600) % 24, dow: (Math.floor(at / 86400) + 4) % 7, flow: Math.log1p(vols[i - 1]) };
         for (const no of [0, 1]) {
-          const j = (t * A + a) * 2 + no, sg = no ? -1 : 1, ask = no ? 1 - bi : as; px[j] = ask + SLIP; bid[j] = no ? 1 - as : bi; win[j] = no ? 1 - res : res; cap[j] = Math.floor(vols[i - 1] * MAX_SHARE);
+          const j = (t * A + a) * 2 + no, sg = no ? -1 : 1, ask = no ? 1 - bi : as; px[j] = ask + (late ? (ask > 0.9 || ask < 0.1 ? 0.001 : SLIP) : SLIP); bid[j] = no ? 1 - as : bi; win[j] = no ? 1 - res : res; cap[j] = late && !allowed(15 - i, d(3), Z(3)) ? 0 : Math.floor(vols[i - 1] * MAX_SHARE);
           for (const k in signed) val[F[k]][j] = signed[k] * sg; for (const k in plain) val[F[k]][j] = plain[k];
           val[F.price][j] = ask; val[F.edge60][j] = (no ? 1 - f60 : f60) - ask; val[F.edge180][j] = (no ? 1 - f180 : f180) - ask;
           // A resting bid counts as filled only once trades go through it, within WAIT minutes.
@@ -55,9 +59,9 @@ export function build(files, { scramble = 0, plant = 0 } = {}) {
   }
   if (scramble) { const r = rng(scramble), perm = Uint32Array.from({ length: slots }, (_, i) => i), W = 14 * A * 2; for (let i = slots - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; } FEATURES.forEach(([k], f) => { if (KEEP.has(k)) return; const o = val[f].slice(); for (let s = 0; s < slots; s++) val[f].set(o.subarray(perm[s] * W, (perm[s] + 1) * W), s * W); }); }
   // le[f][b] = bitset of tickets whose feature is at or below cut b. The last one means "has a value".
-  const words = Math.ceil(N / 32), le = shared(Uint32Array, NF * BINS * words), cuts = [], evoEnd = Math.floor(slots * EVOLVE) * 14 * A * 2;
+  const words = Math.ceil(N / 32), le = shared(Uint32Array, NF * BINS * words), cuts = [], evoEnd = Math.floor(slots * evolve) * 14 * A * 2;
   for (let f = 0; f < NF; f++) {
-    const v = val[f], sample = []; for (let i = 0; i < evoEnd; i += 7) if (!Number.isNaN(v[i])) sample.push(v[i]); sample.sort((x, y) => x - y); const C = Array.from({ length: BINS - 1 }, (_, b) => sample[Math.floor((b + 1) / BINS * sample.length)] ?? 0); cuts.push(C);
+    const v = val[f], sample = []; for (let i = 0; i < evoEnd; i += 7) if (!Number.isNaN(v[i])) sample.push(v[i]); sample.sort((x, y) => x - y); const C = given ? given[f] : Array.from({ length: BINS - 1 }, (_, b) => sample[Math.floor((b + 1) / BINS * sample.length)] ?? 0); cuts.push(C);
     const bin = new Uint8Array(N); for (let i = 0; i < N; i++) { const x = v[i]; if (Number.isNaN(x)) { bin[i] = 255; continue; } let lo = 0, hi = BINS - 1; while (lo < hi) { const m = (lo + hi) >> 1; x <= C[m] ? hi = m : lo = m + 1; } bin[i] = lo; }
     for (let b = 0; b < BINS; b++) { const base = (f * BINS + b) * words; for (let i = 0; i < N; i++) if (bin[i] <= b) le[base + (i >>> 5)] |= 1 << (i & 31); }
   }
@@ -133,7 +137,8 @@ export function scorer(d) {
     return E;
   }
   // Equal-stake edge per $1 risked, with the same conservative z-score as the strategy lab.
-  function edge(T) { let c = 0, n = T.n, pnl = 0, seenVar = 0, imp = 0; const v = []; for (let i = 0; i < n; i++) { const p = T.px[i], fee = T.maker ? 0 : 0.07 * p * (1 - p), x = T.win[i] - p - fee; pnl += x; c += p + fee; v.push(x); imp += p * (1 - p); } const m = pnl / (n || 1); for (const x of v) seenVar += (x - m) ** 2; return { n, roi: c ? pnl / c : 0, z: n ? pnl / Math.sqrt(Math.max(seenVar, imp) || 1) : 0, win: n ? v.filter((_, i) => T.win[i]).length / n : 0, avg: n ? T.px.subarray(0, n).reduce((a, b) => a + b, 0) / n : 0 }; }
+    // Coins move together, so the error bar counts each 15-minute slot once.
+  function edge(T) { let c = 0, n = T.n, pnl = 0, seenVar = 0, imp = 0; const v = []; for (let i = 0; i < n; i++) { const p = T.px[i], fee = T.maker ? 0 : 0.07 * p * (1 - p), x = T.win[i] - p - fee; pnl += x; c += p + fee; v.push(x); imp += p * (1 - p); } const m = pnl / (n || 1); for (let i = 0; i < n;) { const s = T.slot[i]; let q = 0; for (; i < n && T.slot[i] === s; i++) q += v[i] - m; seenVar += q * q; } return { n, roi: c ? pnl / c : 0, z: n ? pnl / Math.sqrt(Math.max(seenVar, imp) || 1) : 0, win: n ? v.filter((_, i) => T.win[i]).length / n : 0, avg: n ? T.px.subarray(0, n).reduce((a, b) => a + b, 0) / n : 0 }; }
   function score(g, from, to, paths, seed, minTrades) { const T = trades(g, from, to); if (T.n < minTrades) return [-9, 0]; const b = bankrolls(g, T, from, to, paths, seed); return [b.hit + 0.2 * b.prog, b.hit]; }
   return { trades, bankrolls, play, edge, score };
 }

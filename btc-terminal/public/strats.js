@@ -22,12 +22,18 @@ export const STRATS = [
   { id: 'ride', icon: '🏄', name: 'STREAK RIDER', what: 'After a streak, bets that it continues. Same fallacy, better outfit.', params: [P('n', 'streak', 3, 1, 7, 1)], f: (x, p) => x.i === 1 && x.streak(p.n) && pick(x.prev[0], 'yes', 'no') },
   { id: 'over', icon: '😱', name: 'PANIC BUYER', what: 'YES price lurched in a few minutes? Bets it was an overreaction.', params: [P('n', 'minutes', 3, 1, 8, 1), P('c', 'lurch ¢', 25, 5, 60, 1)], f: (x, p) => { const d = x.jump(p.n); return d != null && Math.abs(d) >= p.c / 100 && pick(d > 0, 'no', 'yes'); } },
   { id: 'snipe', icon: '🎯', name: 'LAST-MINUTE SNIPER', what: 'Waits until the end, then buys the side BTC is comfortably on.', params: [P('m', 'from minute', 13, 8, 14, 1), P('s', 'cushion σ', 1.5, 0, 4, 0.25), P('c', 'max price ¢', 97, 60, 99, 1)], f: (x, p) => { if (x.i < p.m) return; const z = x.cushion; return z > p.s && x.ask <= p.c / 100 ? 'yes' : z < -p.s && 1 - x.bid <= p.c / 100 && 'no'; } },
+  { id: 'closer', icon: '⏰', name: 'THE CLOSER', what: 'Waits for the last few minutes, when the leader usually stays the leader, then buys it. Goes early only if the price just made a big move.', params: [P('a', 'from min left', 5, 2, 10, 1), P('b', 'to min left', 3, 1, 10, 1), P('c', 'min price ¢', 50, 50, 98, 1), P('d', 'max price ¢', 99, 60, 99.5, 0.5), P('m', 'early if moved ¢ (0 = never)', 20, 0, 60, 5)], f: (x, p) => {
+    const left = 15 - x.i, yes = x.bid + x.ask > 1, px = yes ? x.ask : 1 - x.bid; if (px < p.c / 100 || px > p.d / 100 || left < p.b) return;
+    if (left <= p.a) return pick(yes, 'yes', 'no');
+    const j = p.m ? x.jump(3) : null; return j != null && (yes ? j : -j) >= p.m / 100 - 1e-9 && pick(yes, 'yes', 'no');
+  } },
   { id: 'moon', icon: '🌝', name: 'MOON BOY', what: 'Buys YES while the moon is waxing and NO while it is waning.', params: [], f: x => x.i === 1 && pick(moonAge(x.at) < 14.765, 'yes', 'no') },
   { id: 'duck', icon: '🦆', name: 'DUCK ORACLE', what: 'If BTC’s last 24 minutes look like a rocket or giraffe, YES. Stairs to hell, NO.', params: [P('r', 'min match %', 70, 30, 98, 1)], f: (x, p) => { if (x.i > 3) return; const s = x.shape(); return s.r >= p.r / 100 && (/ROCKET|GIRAFFE/.test(s.n) ? 'yes' : /HELL/.test(s.n) && 'no'); } },
 ];
 export const byId = Object.fromEntries(STRATS.map(s => [s.id, s]));
 export const defaults = s => Object.fromEntries(s.params.map(p => [p.k, p.def]));
-export const ASSUME = { qty: 100, slip: 1, delay: 0, tp: 0, sl: 0, maker: 0, wait: 3 }; // slip/tp/sl in cents, delay/wait in minutes
+export const ASSUME = { qty: 100, slip: 1, delay: 0, tp: 0, sl: 0, maker: 0, wait: 3, tick: 0 }; // tick: slippage of one real price step (0.1¢ beyond 10/90¢, else 1¢) instead of slip.
+// slip/tp/sl in cents, delay/wait in minutes
 // maker: 0 = take the ask. Otherwise rest at the bid for `wait` minutes, no slippage and no fee (this series
 // charges takers only). 1 = filled once the price trades through the order. 2 = filled on a touch, which
 // assumes you were first in the queue.
@@ -71,12 +77,12 @@ const sideBid = (q, side) => side === 'yes' ? q[0] / 1000 : 1 - q[1] / 1000;
 // Did minute z trade at (or, if strict, beyond) a bid resting at quote q's price? NO bids sit at the YES ask.
 const touched = (z, q, side, strict) => !!z && z[2] != null && (side === 'yes' ? (strict ? z[2] < q[0] : z[2] <= q[0]) : strict ? z[3] > q[1] : z[3] >= q[1]);
 export function backtest(data, s, params = defaults(s), as = ASSUME) {
-  const out = [], slip = as.slip / 100; out.missed = [];
+  const out = [], tick = p => p > 0.9 || p < 0.1 ? 0.001 : 0.01, slipAt = p => as.tick ? tick(p) : as.slip / 100; out.missed = [];
   for (const m of data) {
     for (let i = 1; i <= 14; i++) {
       const x = m.xs[i - 1], side = x && s.f(x, params); if (!side) continue;
       const q = m.q[i - 1 + as.delay]; if (!q || i + as.delay > 14) break;
-      const px = as.maker ? sideBid(q, side) : sidePrice(q, side) + slip; if (px >= 0.999 || px <= 0) continue; // nothing on offer
+      const px = as.maker ? sideBid(q, side) : sidePrice(q, side) + slipAt(sidePrice(q, side)); if (px >= 0.999 || px <= 0) continue; // nothing on offer
       const win = (side === 'yes') === !!m.res; let got = win ? 1 : 0, exit = null, fees = as.maker ? 0 : fee(as.qty, px), at = i + as.delay;
       if (as.maker) {
         const end = Math.min(15, at + as.wait); let hit = 0;
@@ -86,7 +92,7 @@ export function backtest(data, s, params = defaults(s), as = ASSUME) {
       }
       if (as.tp || as.sl) for (let j = at + 1; j <= 14; j++) {
         const e = m.q[j - 1]; if (!e) continue; const b = sideBid(e, side);
-        if ((as.tp && b >= px + as.tp / 100) || (as.sl && b <= px - as.sl / 100)) { got = Math.max(0, b - slip); fees += fee(as.qty, got); exit = j; break; }
+        if ((as.tp && b >= px + as.tp / 100) || (as.sl && b <= px - as.sl / 100)) { got = Math.max(0, b - slipAt(b)); fees += fee(as.qty, got); exit = j; break; }
       }
       out.push({ qty: as.qty, close: m.close, strike: m.strike, i, side, px, got, exit, win: exit ? got > px : win, fees, pnl: as.qty * (got - px) - fees });
       break;

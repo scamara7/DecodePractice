@@ -106,3 +106,4 @@ nav a{display:block;margin:0 8px 8px;padding:9px;text-align:center;text-decorati
 #log{font:18px/1.2 VT323,monospace}#log div{display:flex;justify-content:space-between;gap:6px}
 @media(max-width:1100px){.labtop,.tall{grid-column:1/-1}#lab .p.tall+.p.tall{height:auto}}
 @media(max-width:680px){.board{font-size:17px}.board th:nth-child(2),.board td:nth-child(2),.board th:nth-child(4),.board td:nth-child(4),.board th:nth-child(6),.board td:nth-child(6),.board th:nth-child(3),.board td:nth-child(3){display:none}.board td button{white-space:normal;font-size:16px}.vd{white-space:normal;font-size:15px}#lab .p.tall{height:auto}}
+input[type=range]:disabled{opacity:.35}

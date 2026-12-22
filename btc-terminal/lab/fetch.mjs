@@ -37,10 +37,11 @@ const t0 = Math.floor((M[0].c - 900 - 3 * 3600) / 60) * 60, n = Math.floor((M.at
 for (let a = t0; a < M.at(-1).c; a += 290 * 60) jobs.push(a);
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const a = jobs.shift(); for (const [t, , , , c] of await get(`${CB}?granularity=60&start=${a}&end=${a + 289 * 60}`)) { const i = (t - t0) / 60; if (i >= 0 && i < n) btc[i] = c; } await sleep(200); } }));
 
-// q[i] = [bid, ask] in tenths of a cent at the end of minute i+1 of the contract, or null.
+// q[i] = [bid, ask, low, high] for minute i+1 of the contract, in tenths of a cent, or null.
+// bid/ask are the closing quotes; low/high are the YES prices that actually traded (null if none did).
 const out = M.map(m => {
   const q = Array(15).fill(null);
-  for (const x of quotes.get(m.t) || []) { const i = Math.round((x.end_period_ts - (m.c - 900)) / 60) - 1, b = mils(x.yes_bid?.close_dollars), a = mils(x.yes_ask?.close_dollars); if (i >= 0 && i < 15 && a != null && b != null && a > b) q[i] = [b, a]; }
+  for (const x of quotes.get(m.t) || []) { const i = Math.round((x.end_period_ts - (m.c - 900)) / 60) - 1, b = mils(x.yes_bid?.close_dollars), a = mils(x.yes_ask?.close_dollars); if (i >= 0 && i < 15 && a != null && b != null && a > b) q[i] = [b, a, mils(x.price?.low_dollars), mils(x.price?.high_dollars)]; }
   return [m.c, m.k, m.r, m.v, q];
 });
 const body = { made: new Date().toISOString(), t0, btc, markets: out };

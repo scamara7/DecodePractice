@@ -36,3 +36,15 @@ test('the verdict gets stricter as more strategies are tried', () => {
 test('buying near-certainties without a loss yet is not called riskless', () => {
   const t = Array.from({ length: 40 }, () => ({ qty: 100, px: 0.95, got: 1, win: true, fees: 0.3, pnl: 4.7 })); assert.ok(L.stats(t).z < 2);
 });
+test('limit orders: fills follow the tape, cost no fee, and strict is a subset of hopeful', () => {
+  const go = maker => L.backtest(data, L.byId.coin, {}, { ...L.ASSUME, maker, wait: 3 }), s = go(1), h = go(2), H = new Set(h.map(x => x.close));
+  assert.ok(s.length > 100 && s.length < h.length && s.every(x => H.has(x.close))); assert.equal(h.length + h.missed.length, s.length + s.missed.length);
+  for (const x of s) {
+    const q = data.find(d => d.close === x.close).q; assert.equal(x.fees, 0); near(x.px, x.side === 'yes' ? q[0][0] / 1000 : 1 - q[0][1] / 1000);
+    assert.ok(q.slice(1, 4).some(z => z && z[2] != null && (x.side === 'yes' ? z[2] < q[0][0] : z[3] > q[0][1])));
+  }
+});
+test('a limit order cannot fill on trades from before it was placed', () => {
+  const xs = data[0].xs, q = Array(15).fill([500, 510, 505, 505]); q[0] = [500, 510, 100, 900];
+  assert.equal(L.backtest([{ close: 900, strike: 1, res: 1, q, xs }], L.byId.up, {}, { ...L.ASSUME, maker: 2 }).length, 0);
+});

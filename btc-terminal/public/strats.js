@@ -27,7 +27,10 @@ export const STRATS = [
 ];
 export const byId = Object.fromEntries(STRATS.map(s => [s.id, s]));
 export const defaults = s => Object.fromEntries(s.params.map(p => [p.k, p.def]));
-export const ASSUME = { qty: 100, slip: 1, delay: 0, tp: 0, sl: 0 }; // slip/tp/sl in cents, delay in minutes
+export const ASSUME = { qty: 100, slip: 1, delay: 0, tp: 0, sl: 0, maker: 0, wait: 3 }; // slip/tp/sl in cents, delay/wait in minutes
+// maker: 0 = take the ask. Otherwise rest at the bid for `wait` minutes, no slippage and no fee (this series
+// charges takers only). 1 = filled once the price trades through the order. 2 = filled on a touch, which
+// assumes you were first in the queue.
 export const SPLIT = 0.7;
 
 const hash = n => { let h = n | 0; h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -65,15 +68,23 @@ export function prepare(h) {
 
 const sidePrice = (q, side) => side === 'yes' ? q[1] / 1000 : 1 - q[0] / 1000;
 const sideBid = (q, side) => side === 'yes' ? q[0] / 1000 : 1 - q[1] / 1000;
+// Did minute z trade at (or, if strict, beyond) a bid resting at quote q's price? NO bids sit at the YES ask.
+const touched = (z, q, side, strict) => !!z && z[2] != null && (side === 'yes' ? (strict ? z[2] < q[0] : z[2] <= q[0]) : strict ? z[3] > q[1] : z[3] >= q[1]);
 export function backtest(data, s, params = defaults(s), as = ASSUME) {
-  const out = [], slip = as.slip / 100;
+  const out = [], slip = as.slip / 100; out.missed = [];
   for (const m of data) {
     for (let i = 1; i <= 14; i++) {
       const x = m.xs[i - 1], side = x && s.f(x, params); if (!side) continue;
       const q = m.q[i - 1 + as.delay]; if (!q || i + as.delay > 14) break;
-      const px = sidePrice(q, side) + slip; if (px >= 0.999 || px <= 0) continue; // nothing on offer
-      const win = (side === 'yes') === !!m.res; let got = win ? 1 : 0, exit = null, fees = fee(as.qty, px);
-      if (as.tp || as.sl) for (let j = i + as.delay + 1; j <= 14; j++) {
+      const px = as.maker ? sideBid(q, side) : sidePrice(q, side) + slip; if (px >= 0.999 || px <= 0) continue; // nothing on offer
+      const win = (side === 'yes') === !!m.res; let got = win ? 1 : 0, exit = null, fees = as.maker ? 0 : fee(as.qty, px), at = i + as.delay;
+      if (as.maker) {
+        const end = Math.min(15, at + as.wait); let hit = 0;
+        for (let j = at + 1; j <= end && !hit; j++) if (touched(m.q[j - 1], q, side, as.maker === 1)) hit = j;
+        if (!hit) { out.missed.push({ win, pnl: as.qty * (got - px) }); break; }
+        at = hit;
+      }
+      if (as.tp || as.sl) for (let j = at + 1; j <= 14; j++) {
         const e = m.q[j - 1]; if (!e) continue; const b = sideBid(e, side);
         if ((as.tp && b >= px + as.tp / 100) || (as.sl && b <= px - as.sl / 100)) { got = Math.max(0, b - slip); fees += fee(as.qty, got); exit = j; break; }
       }
@@ -106,7 +117,7 @@ export function verdict(train, hold, tested) {
 }
 export function evaluate(data, s, params, as, tested = STRATS.length) {
   const t = backtest(data, s, params, as), cut = split(data), train = stats(t.filter(x => x.close < cut)), hold = stats(t.filter(x => x.close >= cut));
-  return { s, params: params || defaults(s), t, all: stats(t), train, hold, verdict: verdict(train, hold, tested) };
+  return { missed: t.missed, s, params: params || defaults(s), t, all: stats(t), train, hold, verdict: verdict(train, hold, tested) };
 }
 // Random search on the training part only. The holdout score is attached for the reveal, never used to choose.
 export function torture(data, s, as, tries = 60, withDefaults = true) {

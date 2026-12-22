@@ -10,7 +10,7 @@ const html = (id, s) => { const e = $(id); if (e._h !== s) { e._h = s; e.innerHT
 const usd = x => (x < 0 ? '−$' : '+$') + Math.abs(Math.round(x)).toLocaleString('en-US'), pct = (x, d = 1) => (x * 100).toFixed(d) + '%', cls = x => x >= 0 ? 'up' : 'dn', col = i => hue(i * 137 % 360, 62);
 const day = s => new Date(s * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 let data = null, all = [], sel = 'mom', as = { ...L.ASSUME }, set = {}, peeks = 0, tort = null, busy = false, opened = false, cal = 7;
-const cur = () => all.find(r => r.s.id === sel), params = s => set[s.id] || L.defaults(s), tested = () => L.STRATS.length + peeks;
+const cur = () => all.find(r => r.s.id === sel), params = s => set[s.id] || L.defaults(s), tested = () => L.STRATS.length * (as.maker ? 2 : 1) + peeks; // limit orders are a second round of experiments
 
 function run(only) {
   if (!data) return;
@@ -20,9 +20,11 @@ function run(only) {
 }
 let timer; const later = only => { clearTimeout(timer); timer = setTimeout(() => run(only), 120); };
 
-const ASK = [['qty', 'Contracts per trade', 10, 1000, 10, ''], ['slip', 'Slippage', 0, 5, 0.5, '¢'], ['delay', 'Slow fingers', 0, 3, 1, ' min'], ['tp', 'Take profit', 0, 50, 1, '¢'], ['sl', 'Stop loss', 0, 50, 1, '¢']];
-const slider = (id, label, v, min, max, step, unit, off) => `<label for="${id}">${label} <b>${off && !v ? 'off' : v + unit}</b><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
-const drawAssume = () => { $('assume').innerHTML = ASK.map(([k, l, a, b, s, u]) => slider('as-' + k, l, as[k], a, b, s, u, k === 'tp' || k === 'sl')).join(''); };
+const ORDER = ['market', 'limit, strict fills', 'limit, hopeful fills'];
+const ASK = [['maker', 'Order type', 0, 2, 1, ''], ['wait', 'Limit waits', 1, 14, 1, ' min'], ['qty', 'Contracts per trade', 10, 1000, 10, ''], ['slip', 'Slippage', 0, 5, 0.5, '¢'], ['delay', 'Slow fingers', 0, 3, 1, ' min'], ['tp', 'Take profit', 0, 50, 1, '¢'], ['sl', 'Stop loss', 0, 50, 1, '¢']];
+const slider = (id, label, v, min, max, step, unit, off) => `<label for="${id}">${label} <b>${id === 'as-maker' ? ORDER[v] : off && !v ? 'off' : v + unit}</b><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`;
+const drawAssume = () => { $('assume').innerHTML = ASK.map(([k, l, a, b, s, u]) => slider('as-' + k, l, as[k], a, b, s, u, k === 'tp' || k === 'sl')).join(''); $('as-wait').disabled = !as.maker; $('as-slip').disabled = !!as.maker;
+  $('ordernote').textContent = ['Market orders pay the ask, plus slippage, plus the fee.', 'Limit orders rest at the bid with no fee. Strict: you only count as filled once the price trades past you.', 'Limit orders rest at the bid with no fee. Hopeful: any touch fills you, as if you were always first in the queue. You are not.'][as.maker]; };
 function drawParams() { const s = L.byId[sel], p = params(s); $('params').innerHTML = s.params.map(q => slider('p-' + q.k, q.name, p[q.k], q.min, q.max, q.step, '')).join('') || '<p>No settings. It is pure of heart.</p>'; }
 
 function render() {
@@ -31,7 +33,7 @@ function render() {
   html('board', rows.map((r, i) => `<tr class="${r.s.id === sel ? 'at' : ''}"><td><button data-s="${r.s.id}" aria-pressed="${r.s.id === sel}">${i + 1}. ${r.s.icon} ${r.s.name}</button></td><td>${r.all.n.toLocaleString()}</td><td>${pct(r.all.win)}</td><td>${cents(r.all.avg)}</td><td class="${cls(r.all.roi)}">${pct(r.all.roi)}</td><td class="${cls(r.train.pnl)}">${usd(r.train.pnl)}</td><td class="${cls(r.hold.pnl)}">${usd(r.hold.pnl)}</td><td class="vd">${r.verdict[1]} ${r.verdict[0]}</td></tr>`).join(''));
   const r = cur(), be = r.t.length ? mean(r.t.map(x => x.px + x.fees / x.qty)) : 0;
   html('about', `<h3>${r.s.icon} ${r.s.name}</h3><p>${r.s.what}</p>`);
-  html('facts', [['Verdict', `${r.verdict[1]} ${r.verdict[0]}`], ['Win rate', pct(r.all.win)], ['Win rate needed', as.tp || as.sl ? 'varies with exits' : pct(be)], ['Return on stake', pct(r.all.roi, 2)], ['Total P&L', usd(r.all.pnl)], ['Worst drawdown', usd(-r.all.dd)], ['Fees paid', usd(-r.t.reduce((s, x) => s + x.fees, 0))], ['Holdout z-score', r.hold.z.toFixed(2)]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''));
+  html('facts', [['Verdict', `${r.verdict[1]} ${r.verdict[0]}`], ['Win rate', pct(r.all.win)], ...(as.maker ? [['Orders filled', r.all.n + r.missed.length ? pct(r.all.n / (r.all.n + r.missed.length)) : '—'], ['Missed orders won', r.missed.length ? pct(r.missed.filter(x => x.win).length / r.missed.length) : '—']] : []), ['Win rate needed', as.tp || as.sl ? 'varies with exits' : pct(be)], ['Return on stake', pct(r.all.roi, 2)], ['Total P&L', usd(r.all.pnl)], ['Worst drawdown', usd(-r.all.dd)], ['Fees paid', usd(-r.t.reduce((s, x) => s + x.fees, 0))], ['Holdout z-score', r.hold.z.toFixed(2)]].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''));
   $('torture').disabled = busy || !r.s.params.length;
   html('peeks', `Settings tried by hand: ${peeks}. Every try raises the bar for SURVIVED, because enough tries will always find something.`);
   html('log', r.t.slice(-40).reverse().map(x => `<div class="${cls(x.pnl)}"><span>${new Date(x.close * 1000).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span><span>${x.side.toUpperCase()} ${cents(x.px)} @${x.i}m</span><span>${usd(x.pnl)}</span></div>`).join('') || 'No trades.');

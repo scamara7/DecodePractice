@@ -26,11 +26,15 @@ Press **STRATEGY LAB** (or `L`). It replays 16 strategies over every settled 15-
 - Tuning uses the first 70% of history. The last 30% is only used to score.
 - SURVIVED means profitable on both parts and still significant after counting every strategy and every
   setting you tried by hand.
-- Not modelled: how much size was really available, queue position, and maker (resting) orders.
+- **Limit orders** rest at the bid for a few minutes, with no fee (Kalshi charges only takers on this series).
+  *Strict* fills need the price to trade past the order; *hopeful* fills need only a touch. The truth is in between,
+  and one-minute data cannot say where.
+- Not modelled: how much size was really available, or your real place in the queue.
 - **Live bots** forward-test all 16 on paper while the page is open on live data. One tab trades at a time.
 
       node lab/fetch.mjs 50      # refresh history, about 2 minutes for 50 days
       node lab/backtest.mjs 1 0  # leaderboard: slippage in cents, delay in minutes
+      node lab/backtest.mjs 0 0 strict 3  # same with limit orders: strict or hopeful, minutes to wait
       node lab/torture.mjs 150 1 # tune everything, then face unseen data
 
 Add a strategy by adding one entry to `STRATS` in `public/strats.js`; the page, tests, bots and scripts pick it up.

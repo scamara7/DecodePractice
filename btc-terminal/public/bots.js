@@ -1,5 +1,5 @@
 // Forward test: every strategy runs live on paper, on contracts nobody has seen yet.
-// Same decision code as the backtest. Runs while the terminal is open in live mode.
+// Same decision code as the backtest, always with market orders. Runs while the terminal is open in live mode.
 import { S, result } from './feed.js';
 import { STRATS, ASSUME, defaults, snapshot, stats } from './strats.js';
 import { rsi, ema } from './ta.js';

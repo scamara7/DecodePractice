@@ -73,6 +73,10 @@ The settings were committed before the October exam ran. Slippage is one real pr
       node lab/xrp.mjs train         # eight tournaments of 131,072; each starts with the earlier winners inside
       node lab/xrp.mjs exam          # scores both on Oct 3 to 23, which no training reads
 
+      node lab/xrp-stress.mjs        # worse fills, single weeks, single rules, random look-alikes
+
+The October 3 to 23 exam has now been used. The next fair test is live paper trading.
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |

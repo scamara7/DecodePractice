@@ -17,7 +17,7 @@ if (!isMainThread) {
   const [who = 'EACH', P = 131072, seed = 1, mode = ''] = process.argv.slice(2), size = Number(P), dir = process.env.ARENA_DATA ? pathToFileURL(process.env.ARENA_DATA + '/') : new URL('../data/', import.meta.url), plant = Number(process.env.ARENA_PLANT || 0), files = {}, older = {}, late = mode === 'late', [EVO, JUD] = late ? [0.7, 1] : [C.EVOLVE, C.JUDGE];
   if (!(size >= 4 && Number.isInteger(Math.log2(size)))) throw new Error('population must be a power of two');
   const order = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'], have = (await readdir(dir)).map(f => f.replace('.json', '')); for (const c of order) if (have.includes(c)) files[c] = JSON.parse(await readFile(new URL(c + '.json', dir)));
-  if (late) for (const c of Object.keys(files)) older[c] = JSON.parse(await readFile(new URL(`old/${c}.json`, dir)));
+  if (late) for (const c of Object.keys(files)) { const o = older[c] = JSON.parse(await readFile(new URL(`old/${c}.json`, dir))); o.markets = o.markets.filter(m => m[4].some(q => q)); } // contracts without quotes would count as empty days
   const events = who === 'EACH' ? ['ALL', ...Object.keys(files)] : [who], share = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT)), pct = x => (x * 100).toFixed(1) + '%', all = [];
   for (const scramble of [0, 777]) {
     const full = C.build(files, { scramble, plant, late, evolve: EVO }), fullX = late ? C.build(older, { scramble, plant, late, cuts: full.cuts }) : full;

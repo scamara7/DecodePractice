@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import * as L from '../public/strats.js';
 import * as C from './arena-core.mjs';
 const [what = 'tune'] = process.argv.slice(2), COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'], S = L.byId.closer, at = p => new URL(p, import.meta.url), frozen = at('closer-frozen.json');
-const load = async dir => Promise.all(COINS.map(async c => { const h = JSON.parse(await readFile(at(`../data/${dir}${c}.json`))); return { c, h, d: L.prepare(h) }; }));
+const load = async (dir, span) => Promise.all(COINS.map(async c => { const h = JSON.parse(await readFile(at(`../data/${dir}${c}.json`))); h.markets = h.markets.filter(m => m[4].some(q => q)); if (span) h.markets = h.markets.filter(m => m[0] > span[0] && m[0] <= span[1]); return { c, h, d: L.prepare(h) }; }));
 export function pooled(sets, params, maker, only) {
   const t = sets.filter(s => !only || s.c === only).flatMap(({ c, h, d }) => { const vol = new Map(h.markets.map(m => [m[0], m[5]])); return L.backtest(d, S, params, { ...L.ASSUME, tick: 1, maker }).map(x => ({ ...x, c, cap: Math.floor(vol.get(x.close)[x.i - 1] * C.MAX_SHARE) })); }).sort((a, b) => a.close - b.close || a.i - b.i);
   // Coins move together: the error bar treats each 15-minute slot as one bet, never tighter than prices imply.
@@ -34,8 +34,10 @@ if (process.argv[1]?.endsWith('closer.mjs')) {
     console.table([show('as you said it, market', pooled(sets, plain, 0)), show('as you said it, limit', pooled(sets, plain, 1)), show('best tuned', r)]); console.log('bet size', sizes[0].size, 'practice hit rate', sizes[0].hit, 'median', sizes[0].median);
     await writeFile(frozen, JSON.stringify({ params: best.params, maker: best.maker, size: sizes[0].size, tried: out.length, profitable: out.filter(x => x.roi > 0).length, practice: { n: r.n, roi: r.roi, z: r.z, win: r.win, avg: r.avg, hit: sizes[0].hit, median: sizes[0].median }, plain: [0, 1].map(k => { const { t, ...q } = pooled(sets, plain, k); return q; }), lead: lead(sets) }, null, 1) + '\n');
   } else {
-    const f = JSON.parse(await readFile(frozen)), sets = await load('old/'), strip = ({ t, ...q }) => q, r = pooled(sets, f.params, f.maker), ps = [0, 1].map(k => pooled(sets, plain, k)), b = bank(r, f.maker).find(x => x.size === f.size);
-    console.table([show('as you said it, market', ps[0]), show('as you said it, limit', ps[1]), show('frozen tuned', r), ...COINS.map(c => show('  tuned on ' + c, pooled(sets, f.params, f.maker, c)))]); console.log(b.size, 'hit', b.hit, 'broke', b.bust, 'median', b.median, 'in order', b.real.at(-1));
-    await writeFile(at('../public/closer.json'), JSON.stringify({ ...f, exam: { ...strip(r), ...b, coins: Object.fromEntries(COINS.map(c => [c, strip(pooled(sets, f.params, f.maker, c))])) }, examPlain: ps.map(strip), examLead: lead(sets), from: sets[0].d[0].close, to: sets[0].d.at(-1).close, contracts: sets.reduce((s, x) => s + x.d.length, 0) }));
+    // Two sealed stretches. The first was scored first; the second had to come from Kalshi's slow archive.
+    const f = JSON.parse(await readFile(frozen)), strip = ({ t, ...q }) => q, T = d => Date.parse(d) / 1000, spans = { first: [T('2026-10-23T23:45Z'), 1e11], second: [0, T('2026-10-23T23:45Z')] }, out = {};
+    const score = sets => { const r = pooled(sets, f.params, f.maker), ps = [0, 1].map(k => pooled(sets, plain, k)), all = bank(r, f.maker), b = all.find(x => x.size === f.size); return { exam: { ...strip(r), ...b, coins: Object.fromEntries(COINS.map(c => [c, strip(pooled(sets, f.params, f.maker, c))])) }, sizes: all.map(({ real, ...x }) => ({ ...x, end: real.at(-1) })), examPlain: ps.map(strip), examLead: lead(sets), from: sets[0].d[0].close, to: sets[0].d.at(-1).close, contracts: sets.reduce((s, x) => s + x.d.length, 0), rows: [show('as you said it, market', ps[0]), show('as you said it, limit', ps[1]), show('frozen tuned', r)] }; };
+    for (const [k, span] of [...Object.entries(spans), ['both', null]]) { const sets = await load('old/', span); if (!sets[0].d.length) continue; const { rows, ...x } = score(sets); out[k] = x; console.log(k, new Date(x.from * 1e3).toISOString().slice(0, 10), new Date(x.to * 1e3).toISOString().slice(0, 10), x.contracts); console.table(rows); console.table(x.sizes); }
+    await writeFile(at('../public/closer.json'), JSON.stringify({ ...f, ...out.both, first: out.first?.exam, second: out.second?.exam }));
   }
 }

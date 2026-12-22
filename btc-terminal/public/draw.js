@@ -6,7 +6,7 @@ import { levels } from './paper.js';
 export const ui = { tf: '1m', bars: 110, chaos: 1, hover: null, off: new Set(), model: [], equity: [], pnl: 0 };
 export const OVERLAYS = ['RIBBON', 'BOLL', 'CLOUD', 'VWAP', 'SUPERTREND', 'FIB', 'GANN', 'ELLIOTT', 'VOL PROFILE', 'PROPHECY', 'SIGNALS'];
 const G = '#39ff14', R = '#ff0a3c', M = '#ff00e6', C = '#00f0ff', Y = '#ffee00', O = '#ff7b00', W = '#fff';
-const hue = (h, l = 55, a = 1) => `hsl(${h} 100% ${l}% / ${a})`;
+export const hue = (h, l = 55, a = 1) => `hsl(${h} 100% ${l}% / ${a})`;
 const on = n => !ui.off.has(n);
 export const usd = (x, d = 0) => x == null ? '—' : '$' + x.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 export const cents = p => p == null ? '—' : (Math.round(p * 1000) / 10) + '¢';
@@ -26,9 +26,9 @@ export function frame(now) {
   }
 }
 const font = (c, s, f = 'VT323') => { c.font = `${s}px ${f}, "Courier New", monospace`; };
-function text(c, s, x, y, col = W, size = 16, align = 'left', f) { font(c, size, f); c.textAlign = align; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
-function line(c, pts, col, w = 1.5) { c.beginPath(); let pen = false; for (const p of pts) { if (!p || p[1] == null || !Number.isFinite(p[1])) { pen = false; continue; } pen ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); pen = true; } c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
-const wait = (c, w, h, s = 'SUMMONING DATA…') => text(c, s, w / 2, h / 2, Y, 22, 'center');
+export function text(c, s, x, y, col = W, size = 16, align = 'left', f) { font(c, size, f); c.textAlign = align; c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(s, x, y); c.fillStyle = col; c.fillText(s, x, y); }
+export function line(c, pts, col, w = 1.5) { c.beginPath(); let pen = false; for (const p of pts) { if (!p || p[1] == null || !Number.isFinite(p[1])) { pen = false; continue; } pen ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]); pen = true; } c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
+export const wait = (c, w, h, s = 'SUMMONING DATA…') => text(c, s, w / 2, h / 2, Y, 22, 'center');
 
 /* ---- indicators, recomputed once a second ---- */
 let memo = {};
@@ -143,11 +143,7 @@ export function radar(c, w, h, t) {
 }
 
 /* ================================================= duck detector */
-const SHAPES = {
-  '🦆 DUCK': [45, 50, 42, 36, 34, 34, 35, 36, 38, 42, 50, 62, 78, 92, 100, 100, 95, 85, 72, 66, 70, 60, 45, 40], '🦒 GIRAFFE': [30, 32, 34, 34, 33, 34, 35, 36, 40, 46, 53, 60, 67, 74, 81, 88, 94, 100, 98, 90, 88, 86, 84, 82], '🐈 CAT EARS': [20, 40, 70, 100, 80, 62, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 60, 62, 80, 100, 70, 40, 20], '🦕 NESSIE': [0, 30, 55, 60, 55, 30, 0, 30, 55, 60, 55, 30, 0, 30, 55, 60, 55, 30, 0, 40, 75, 100, 95, 85],
-  '🪜 STAIRS TO HELL': [100, 100, 100, 84, 84, 84, 70, 70, 70, 56, 56, 56, 42, 42, 42, 28, 28, 28, 14, 14, 14, 0, 0, 0], '🚀 ACTUAL ROCKET': [0, 1, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 27, 33, 40, 48, 57, 66, 75, 84, 92, 100], '🛁 BATHTUB': [100, 85, 55, 30, 15, 8, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 8, 15, 30, 55, 85, 100], '🍌 BANANA': [0, 28, 50, 66, 78, 87, 93, 97, 99, 100, 100, 99, 98, 96, 93, 89, 84, 78, 70, 61, 50, 38, 22, 5],
-};
-export function shapes() { const c = S.candles[ui.tf].slice(-24).map(k => k.c); return c.length < 24 ? [] : Object.entries(SHAPES).map(([n, s]) => ({ n, s, r: ta.pearson(c, s) })).sort((a, b) => b.r - a.r); }
+export function shapes() { const c = S.candles[ui.tf].slice(-24).map(k => k.c); return c.length < 24 ? [] : Object.entries(ta.SHAPES).map(([n, s]) => ({ n, s, r: ta.pearson(c, s) })).sort((a, b) => b.r - a.r); }
 export function duck(c, w, h, t) {
   const a = shapes(); if (!a.length) return wait(c, w, h); const b = a[0], cl = S.candles[ui.tf].slice(-24).map(k => k.c), lo = Math.min(...cl), hi = Math.max(...cl), H = h * 0.56, X = i => 10 + i / 23 * (w - 20), Yv = v => 34 + (H - 34) * (1 - v); c.beginPath(); c.moveTo(X(0), H + 6); b.s.forEach((v, i) => c.lineTo(X(i), Yv(v / 100))); c.lineTo(X(23), H + 6); c.fillStyle = hue(50 + 20 * Math.sin(t), 50, 0.55); c.fill(); line(c, cl.map((v, i) => [X(i), Yv((v - lo) / (hi - lo || 1))]), M, 4);
   text(c, `${(b.r * 100).toFixed(0)}% ${b.n}`, w / 2, 26, Y, 25, 'center'); const rh = (h - H - 28) / 5; a.slice(0, 5).forEach((x, i) => { const y = H + 14 + i * rh; c.fillStyle = hue(i * 60, 40); c.fillRect(6, y, Math.max(0, x.r) * (w - 12), rh - 3); text(c, `${x.n}  ${(x.r * 100).toFixed(0)}%`, 10, y + rh * 0.68, W, 16); }); text(c, 'Pearson correlation, last 24 closes', w / 2, h - 3, W, 13, 'center');

@@ -1,6 +1,8 @@
 import { S, TF, on, boot, select, selected, market, result, bookOf } from './feed.js';
 import { Paper, quote, levels } from './paper.js';
 import * as D from './draw.js';
+import * as bots from './bots.js';
+import * as lab from './lab.js';
 import { usd, cents, ui } from './draw.js';
 
 const $ = id => document.getElementById(id), KEY = 'larp9000', reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,7 +116,10 @@ const setSound = () => { sound = !sound; txt('sound', sound ? '🔊 SOUND ON' : 
 function boss() { const s = $('sheet'); s.hidden = !s.hidden; document.title = s.hidden ? 'LARP Terminal 9000' : 'Q4 facilities budget'; if (!s.hidden) s.innerHTML = `<h3>Q4 facilities budget (draft)</h3><table><tr><th>Cost centre</th><th>Oct</th><th>Nov</th><th>Dec</th><th>Variance</th></tr>${['Carpet tiles', 'Printer toner', 'Meeting room chairs', 'Window cleaning', 'Bottled water', 'Lanyards', 'Car park signage', 'Ficus maintenance'].map((n, i) => `<tr><td>${n}</td>${[1, 2, 3].map(j => `<td>${(i * 137 + j * 211) % 900 + 100}.00</td>`).join('')}<td>${((i * 7) % 9 - 4).toFixed(1)}%</td></tr>`).join('')}</table>`; }
 $('boss').addEventListener('click', boss); $('sheet').addEventListener('click', boss);
 const cv = $('main'); cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); ui.hover = { x: e.clientX - r.left, y: e.clientY - r.top }; }); cv.addEventListener('pointerleave', () => ui.hover = null); cv.addEventListener('wheel', e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
-addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') return boss(); if (/INPUT/.test(e.target.tagName) || !$('sheet').hidden) return; const k = e.key.toLowerCase(), t = Object.keys(TF)[k - 1], id = { y: 'yes', n: 'no', b: 'buy', s: 'sell' }[k]; if (id) $(id).click(); else if (k === 'm') setSound(); else if (t) setTf(t); });
+addEventListener('keydown', e => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') return boss(); if (/INPUT/.test(e.target.tagName) || !$('sheet').hidden) return; const k = e.key.toLowerCase(), t = Object.keys(TF)[k - 1], id = { y: 'yes', n: 'no', b: 'buy', s: 'sell' }[k]; if (k === 'l') $('golab').click(); else if (id && !$('grid').hidden) $(id).click(); else if (k === 'm') setSound(); else if (t) setTf(t); });
+
+function view() { const on = location.hash === '#lab'; $('grid').hidden = on; $('lab').hidden = !on; $('golab').textContent = on ? '📺 BACK TO TERMINAL' : '🧪 STRATEGY LAB'; $('golab').href = on ? '#terminal' : '#lab'; if (on) lab.open(); scrollTo(0, 0); }
+addEventListener('hashchange', view);
 
 /* ---- go ---- */
 if (innerWidth < 700) ui.bars = 48;
@@ -128,7 +133,7 @@ on('select', () => { html('prints', ''); book(); ticket(); });
 const row = t => `<div class="${t.side === 'yes' ? 'up' : 'dn'}"><span>${t.side.toUpperCase()} ${cents(t.side === 'yes' ? t.p : 1 - t.p)}</span><span>${t.q < 10 ? t.q.toFixed(1) : Math.round(t.q).toLocaleString()}</span></div>`;
 boot().then(mode => {
   txt('src', mode === 'live' ? 'BTC-USD · Coinbase' : 'BTC-USD · made up');
-  if (mode === 'live') paper = new Paper(load('acct')); head(); slow(); tape();
+  if (mode === 'live') { paper = new Paper(load('acct')); bots.start(); } view(); head(); slow(); tape();
   setInterval(() => { head(); if (S.trades.length && !$('prints')._h) html('prints', S.trades.slice(0, 22).map(row).join('')); }, 500); setInterval(() => { strikes(); blotter(); council(); }, 1500); setInterval(() => { ui.model.push({ t: S.sel, at: Date.now(), f: D.fair() }); if (ui.model.length > 900) ui.model.shift(); ui.equity.push(paper.equity(bidOf)); if (ui.equity.length > 600) ui.equity.shift(); }, 2000);
   setInterval(tape, 20000); setTimeout(tape, 5000); setInterval(oracle, 9000); setTimeout(oracle, 4000);
   const chores = async () => { await housekeeping(); setTimeout(chores, 4000); }; chores();

@@ -12,7 +12,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const KALSHI = 'https://api.elections.kalshi.com/trade-api/v2';
 const COINBASE = 'https://api.exchange.coinbase.com/products/BTC-USD';
 const TICKER = /^KXBTC[A-Z0-9]*-[A-Z0-9.-]{3,40}$/;
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
 
 const ticker = q => {
   const t = q.get('t') || '';

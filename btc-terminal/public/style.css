@@ -96,3 +96,13 @@ kbd{font:18px/1 VT323,monospace;background:#fff;color:#000;padding:0 6px;border:
 @media(max-width:1100px){header{grid-template-columns:repeat(3,minmax(0,1fr))}.logo{grid-column:1/-1}.knobs{grid-column:1/-1}main{grid-template-columns:repeat(6,minmax(0,1fr))}.p{grid-column:span 3}.big,.ticket,.gauges,.oracle{grid-column:1/-1}.ticket{height:auto}.gauges{height:380px}}
 @media(max-width:680px){header{grid-template-columns:1fr 1fr;gap:5px;padding:5px}.bank{grid-column:1/-1}main{padding:5px}.p{grid-column:1/-1}.big{height:540px}.gauges{height:760px}button{min-height:44px}#tfs button,.chips button,td button{min-height:36px}header b{font-size:30px}.clock b{font-size:21px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+nav a{display:block;margin:0 8px 8px;padding:9px;text-align:center;text-decoration:none;color:#000;font:400 28px/1.1 Creepster,Impact,fantasy;border:6px outset var(--yel);background:repeating-linear-gradient(90deg,var(--lime) 0 60px,var(--yel) 60px 120px,var(--cyan) 120px 180px,#ff8af3 180px 240px)}
+#labhead{margin:0 0 8px;font:22px/1.2 VT323,monospace}#labhead b{display:block;font:400 clamp(28px,4vw,58px)/1.05 Creepster,Impact,fantasy}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px 16px}.sliders label{font:19px/1.1 VT323,monospace;color:var(--cyan)}.sliders b{color:var(--yel);font-weight:400}.sliders p{margin:0}
+.board{font-size:20px}.board td{white-space:nowrap}.board td button{font-size:19px;padding:4px 6px;white-space:nowrap}.board td,.board th{padding-left:7px}.board td:first-child{padding-left:0}.vd{white-space:nowrap}
+.patient{display:flex;flex-direction:column;gap:8px}.patient h3{margin:0;font:400 28px/1 Creepster,fantasy;color:var(--yel)}.patient p{margin:4px 0 0}
+.tort{padding:7px;border-top:3px dotted var(--yel)}.tort button{width:100%}.tort p{margin:5px 0 0;font:18px/1.15 VT323,monospace}.tort p button{width:auto;padding:2px 8px}
+#bots p{margin:0 0 6px;font-size:14px}#bots td{padding:1px 4px}
+#log{font:18px/1.2 VT323,monospace}#log div{display:flex;justify-content:space-between;gap:6px}
+@media(max-width:1100px){.labtop,.tall{grid-column:1/-1}#lab .p.tall+.p.tall{height:auto}}
+@media(max-width:680px){.board{font-size:17px}.board th:nth-child(2),.board td:nth-child(2),.board th:nth-child(4),.board td:nth-child(4),.board th:nth-child(6),.board td:nth-child(6),.board th:nth-child(3),.board td:nth-child(3){display:none}.board td button{white-space:normal;font-size:16px}.vd{white-space:normal;font-size:15px}#lab .p.tall{height:auto}}

@@ -17,11 +17,32 @@ Unofficial parody, not affiliated with Kalshi.
   CF Benchmarks' BRTI, so a "gap" is not an edge.
 - Behind an HTTPS proxy on Node 22.21+ or 24+, start it with `NODE_USE_ENV_PROXY=1`.
 
+## Strategy lab
+
+Press **STRATEGY LAB** (or `L`). It replays 16 strategies over every settled 15-minute contract in
+`public/history.json`: Kalshi's own one-minute YES bid/ask, real results, Coinbase one-minute closes.
+
+- Entries pay the ask, plus slippage (1¢ by default), plus Kalshi's taker fee. One entry per contract.
+- Tuning uses the first 70% of history. The last 30% is only used to score.
+- SURVIVED means profitable on both parts and still significant after counting every strategy and every
+  setting you tried by hand.
+- Not modelled: how much size was really available, queue position, and maker (resting) orders.
+- **Live bots** forward-test all 16 on paper while the page is open on live data. One tab trades at a time.
+
+      node lab/fetch.mjs 50      # refresh history, about 2 minutes for 50 days
+      node lab/backtest.mjs 1 0  # leaderboard: slippage in cents, delay in minutes
+      node lab/torture.mjs 150 1 # tune everything, then face unseen data
+
+Add a strategy by adding one entry to `STRATS` in `public/strats.js`; the page, tests, bots and scripts pick it up.
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |
 | `public/feed.js` | live and simulated feeds |
 | `public/ta.js` | indicators, probability, astronomy |
 | `public/paper.js` | paper account |
-| `public/draw.js` | every chart |
+| `public/strats.js` | strategies, backtester, statistics |
+| `public/bots.js` | live paper bots |
+| `public/lab.js` | strategy lab screen |
+| `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

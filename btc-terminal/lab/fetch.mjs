@@ -1,0 +1,48 @@
+// Downloads real history for the strategy lab into public/history.json:
+// every settled 15-minute BTC contract, its one-minute YES bid/ask, and one-minute BTC closes.
+// Usage: node lab/fetch.mjs [days=50]
+import { writeFile } from 'node:fs/promises';
+const K = 'https://api.elections.kalshi.com/trade-api/v2', CB = 'https://api.exchange.coinbase.com/products/BTC-USD/candles';
+const days = Number(process.argv[2] || 50), since = Math.floor(Date.now() / 1000 - days * 86400), sleep = ms => new Promise(r => setTimeout(r, ms));
+async function get(url) {
+  for (let i = 0; i < 12; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'btc-terminal' } });
+      if (r.ok) return r.json();
+      if (r.status !== 429 && r.status < 500) throw Object.assign(new Error(`${r.status} ${url} ${await r.text()}`), { fatal: true });
+      await sleep(1000 * (Number(r.headers.get('x-ratelimit-reset')) || 1) + 150);
+    } catch (e) { if (e.fatal) throw e; await sleep(1000); }
+  }
+  throw new Error('gave up on ' + url);
+}
+const sec = s => Date.parse(s) / 1000, mils = x => x == null ? null : Math.round(Number(x) * 1000);
+
+const markets = []; let cursor = '';
+do {
+  const d = await get(`${K}/markets?series_ticker=KXBTC15M&status=settled&limit=1000${cursor && '&cursor=' + cursor}`);
+  markets.push(...d.markets); cursor = d.cursor;
+} while (cursor && sec(markets.at(-1).close_time) > since);
+const M = markets.filter(m => sec(m.close_time) > since && m.floor_strike && ['yes', 'no'].includes(m.result))
+  .map(m => ({ t: m.ticker, c: sec(m.close_time), k: m.floor_strike, r: m.result === 'yes' ? 1 : 0, v: Math.round(m.volume_fp) })).sort((a, b) => a.c - b.c);
+console.log(M.length, 'settled contracts');
+
+const quotes = new Map(), groups = []; // Kalshi caps a batch at 10,000 candles = tickers x minutes.
+for (const m of M) { const g = groups.at(-1); g && g.length < 25 && m.c - g[0].c <= 24 * 900 ? g.push(m) : groups.push([m]); }
+for (const [i, g] of groups.entries()) {
+  const d = await get(`${K}/markets/candlesticks?market_tickers=${g.map(m => m.t).join(',')}&start_ts=${g[0].c - 900}&end_ts=${g.at(-1).c}&period_interval=1`);
+  for (const x of d.markets) quotes.set(x.market_ticker, x.candlesticks);
+  if (i % 40 === 0) console.log(`quotes ${i}/${groups.length}`);
+}
+const t0 = Math.floor((M[0].c - 900 - 3 * 3600) / 60) * 60, n = Math.floor((M.at(-1).c - t0) / 60) + 1, btc = Array(n).fill(null), jobs = [];
+for (let a = t0; a < M.at(-1).c; a += 290 * 60) jobs.push(a);
+await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const a = jobs.shift(); for (const [t, , , , c] of await get(`${CB}?granularity=60&start=${a}&end=${a + 289 * 60}`)) { const i = (t - t0) / 60; if (i >= 0 && i < n) btc[i] = c; } await sleep(200); } }));
+
+// q[i] = [bid, ask] in tenths of a cent at the end of minute i+1 of the contract, or null.
+const out = M.map(m => {
+  const q = Array(15).fill(null);
+  for (const x of quotes.get(m.t) || []) { const i = Math.round((x.end_period_ts - (m.c - 900)) / 60) - 1, b = mils(x.yes_bid?.close_dollars), a = mils(x.yes_ask?.close_dollars); if (i >= 0 && i < 15 && a != null && b != null && a > b) q[i] = [b, a]; }
+  return [m.c, m.k, m.r, m.v, q];
+});
+const body = { made: new Date().toISOString(), t0, btc, markets: out };
+await writeFile(new URL('../public/history.json', import.meta.url), JSON.stringify(body).replace('"markets":', '\n"markets":').replaceAll(']],[', ']],\n['));
+console.log('saved', out.length, 'contracts;', out.filter(m => m[4].filter(Boolean).length < 13).length, 'with thin quotes;', btc.filter(x => x == null).length, 'missing BTC minutes');

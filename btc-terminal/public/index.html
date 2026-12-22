@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LARP Terminal 9000</title>
-<meta name="claude:search" content="A deliberately hideous Bitcoin prediction-market trading terminal: rainbow candle chart with every indicator on at once, order book, paper-money YES/NO order ticket, joke gauges, duck detector, astrology wheel and casino bead road. Unofficial parody, not affiliated with Kalshi. This hosted copy runs on simulated prices; no real trades.">
+<meta name="claude:search" content="A deliberately hideous Bitcoin prediction-market trading terminal: rainbow candle chart with every indicator on at once, order book, paper-money YES/NO order ticket, joke gauges, duck detector, astrology wheel and casino bead road, plus a strategy lab that backtests 16 silly strategies on real contract history. Unofficial parody, not affiliated with Kalshi. This hosted copy runs its terminal on simulated prices; no real trades.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Comic+Neue:wght@700&family=Creepster&family=Nosifer&family=Press+Start+2P&family=VT323&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -22,6 +22,7 @@
     <button id="boss">👔 BOSS KEY</button>
   </div>
 </header>
+<nav><a id="golab" href="#lab">🧪 STRATEGY LAB</a></nav>
 <div class="tape" aria-hidden="true"><div id="tape"></div></div>
 <main id="grid">
   <section class="p big" style="--c:8;--h:700px;--k:300">
@@ -70,7 +71,20 @@
 
   <section class="p oracle" style="--c:12;--h:auto;--k:290"><h2>THE ORACLE</h2><p id="oracle">…</p></section>
 </main>
-<footer>Keys: <kbd>Y</kbd>/<kbd>N</kbd> side &middot; <kbd>B</kbd>/<kbd>S</kbd> action &middot; <kbd>1</kbd>–<kbd>4</kbd> timeframe &middot; <kbd>M</kbd> sound &middot; <kbd>Esc</kbd> boss key &middot; scroll on the chart to zoom. The joke gauges are computed from real inputs. That does not make them useful.</footer>
+<main id="lab" hidden>
+  <section class="p labtop" style="--c:12;--h:auto;--k:75"><h2>STRATEGY LAB</h2><div class="body"><p id="labhead" role="status">FETCHING THE PAST…</p><div id="assume" class="sliders"></div></div></section>
+  <section class="p tall" style="--c:8;--h:690px;--k:300"><h2>HALL OF SHAME</h2><div class="body"><table class="board"><thead><tr><th>Strategy</th><th>Trades</th><th>Won</th><th>Paid</th><th>Return</th><th>Old data</th><th>Unseen</th><th>Verdict</th></tr></thead><tbody id="board"></tbody></table></div></section>
+  <section class="p tall" style="--c:4;--h:690px;--k:55"><h2>THE PATIENT</h2><div class="body patient"><div id="about"></div><div id="params" class="sliders"></div><dl id="facts"></dl><div class="two"><button id="deploy">🤖 SEND TO LIVE BOT</button><button id="defaults">RESET SETTINGS</button></div><p id="deploymsg" role="status"></p><p id="peeks" class="note"></p></div></section>
+  <section class="p" style="--c:7;--h:470px;--k:180"><h2>MONEY OVER TIME</h2><canvas id="race" aria-label="Profit and loss of every strategy over time"></canvas></section>
+  <section class="p" style="--c:5;--h:470px;--k:20"><h2>THE DERBY</h2><canvas id="derby" aria-label="Animated race of strategies by profit"></canvas></section>
+  <section class="p" style="--c:4;--h:470px;--k:340"><h2>TORTURE THE DATA</h2><canvas id="scatter" aria-label="Return on old data against unseen data for random settings"></canvas><div class="tort"><button id="torture">🔨 TORTURE IT UNTIL IT CONFESSES</button><p id="tortmsg" role="status"></p></div></section>
+  <section class="p" style="--c:4;--h:470px;--k:270"><h2>300 TRADES FROM NOW</h2><canvas id="monte" aria-label="Simulated future profit paths"></canvas></section>
+  <section class="p" style="--c:4;--h:470px;--k:120"><h2>IS THE CROWD RIGHT?</h2><canvas id="calib" aria-label="Contract price against actual win rate"></canvas><div class="sliders tort"><label for="cal">Minute of the contract<input id="cal" type="range" min="1" max="14" value="7"></label></div></section>
+  <section class="p" style="--c:5;--h:520px;--k:160"><h2>LIVE BOTS</h2><div class="body" id="bots"></div></section>
+  <section class="p" style="--c:4;--h:520px;--k:220"><h2>LUCKY HOURS</h2><canvas id="hours" aria-label="Profit by hour of day"></canvas></section>
+  <section class="p" style="--c:3;--h:520px;--k:0"><h2>LAST 40 TRADES</h2><div class="body" id="log"></div></section>
+</main>
+<footer>Keys: <kbd>Y</kbd>/<kbd>N</kbd> side &middot; <kbd>B</kbd>/<kbd>S</kbd> action &middot; <kbd>1</kbd>–<kbd>4</kbd> timeframe &middot; <kbd>M</kbd> sound &middot; <kbd>L</kbd> lab &middot; <kbd>Esc</kbd> boss key &middot; scroll on the chart to zoom. The joke gauges are computed from real inputs. That does not make them useful.</footer>
 <div id="sheet" hidden></div>
 <script type="module" src="app.js"></script>
 </body>

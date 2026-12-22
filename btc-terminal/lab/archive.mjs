@@ -1,5 +1,5 @@
 // Fills in quotes the bulk endpoint no longer serves (more than about 60 days old), one contract at a time.
-//   NODE_USE_ENV_PROXY=1 node lab/archive.mjs        after: node lab/fetch.mjs 30 old
+//   NODE_USE_ENV_PROXY=1 node lab/archive.mjs [XRP,BTC]   (default: every coin)   after: node lab/fetch.mjs 30 old
 // Newest first, all coins together. Progress is kept in data/archive.jsonl, so it can be stopped and resumed.
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 const K = 'https://api.elections.kalshi.com/trade-api/v2', COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'], at = p => new URL('../data/' + p, import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -14,7 +14,7 @@ export function parse(candles, close) {
 if (process.argv[1]?.endsWith('archive.mjs')) {
   const files = Object.fromEntries(await Promise.all(COINS.map(async c => [c, JSON.parse(await readFile(at(`old/${c}.json`)))]))), done = new Map((await readFile(at('archive.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).map(l => { const [t, c] = JSON.parse(l); return [t, c]; }));
   const merge = async () => { for (const c of COINS) { for (const m of files[c].markets) { const x = done.get(ticker(c, m[0])); if (x) [m[4], m[5]] = x; } await writeFile(at(`old/${c}.json`), JSON.stringify(files[c])); } };
-  const todo = COINS.flatMap(c => files[c].markets.filter(m => m[4].every(q => !q) && !done.has(ticker(c, m[0]))).map(m => [c, m[0]])).sort((a, b) => b[1] - a[1]), n0 = todo.length, t0 = Date.now(); let n = 0, limited = 0, pause = 0; console.log(n0, 'contracts to fetch,', done.size, 'already here');
+  const want = (process.argv[2] || COINS.join()).split(','), todo = want.flatMap(c => files[c].markets.filter(m => m[4].every(q => !q) && !done.has(ticker(c, m[0]))).map(m => [c, m[0]])).sort((a, b) => b[1] - a[1]), n0 = todo.length, t0 = Date.now(); let n = 0, limited = 0, pause = 0; console.log(n0, 'contracts to fetch,', done.size, 'already here');
   const worker = async () => { for (let j; (j = todo.shift());) { const [c, close] = j, t = ticker(c, close); for (let k = 0; ; k++) {
     while (Date.now() < pause) await sleep(pause - Date.now() + Math.random() * 100);
     const r = await fetch(`${K}/historical/markets/${t}/candlesticks?start_ts=${close - 900}&end_ts=${close}&period_interval=1`, { signal: AbortSignal.timeout(30000), headers: { 'user-agent': 'btc-terminal' } }).catch(() => null);

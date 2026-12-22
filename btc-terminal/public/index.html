@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>LARP Terminal 9000</title>
-<meta name="claude:search" content="A deliberately hideous Bitcoin prediction-market trading terminal: rainbow candle chart with every indicator on at once, order book, paper-money YES/NO order ticket, joke gauges, duck detector, astrology wheel and casino bead road, plus a strategy lab that backtests 16 silly strategies on real contract history and shows a 131,072-strategy elimination tournament across nine coins. Unofficial parody, not affiliated with Kalshi. This hosted copy runs its terminal on simulated prices; no real trades.">
+<meta name="claude:search" content="A deliberately hideous Bitcoin prediction-market trading terminal: rainbow candle chart with every indicator on at once, order book, paper-money YES/NO order ticket, joke gauges, duck detector, astrology wheel and casino bead road, plus a strategy lab that backtests 17 silly strategies on real contract history and shows a 131,072-strategy elimination tournament across nine coins. Unofficial parody, not affiliated with Kalshi. This hosted copy runs its terminal on simulated prices; no real trades.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee+Shade&family=Comic+Neue:wght@700&family=Creepster&family=Nosifer&family=Press+Start+2P&family=VT323&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -73,7 +73,9 @@
 </main>
 <main id="lab" hidden>
   <section class="p labtop" style="--c:12;--h:auto;--k:75"><h2>STRATEGY LAB</h2><div class="body"><p id="labhead" role="status">FETCHING THE PAST…</p><div id="assume" class="sliders"></div><p id="ordernote" class="note" role="status"></p></div></section>
-  <section class="p labtop" style="--c:12;--h:auto;--k:350"><h2>THE HUNGER GAMES</h2><div class="body"><p id="arhead" class="arhead">LOADING THE BODIES…</p><div id="arpick" class="chips"></div></div></section>
+  <section class="p" style="--c:7;--h:600px;--k:60"><h2>DOES THE LEADER STAY?</h2><canvas id="stay" aria-label="How often the leading side wins, against its price, by minutes left"></canvas></section>
+  <section class="p" style="--c:5;--h:600px;--k:20"><h2>THE CLOSER</h2><div class="body" id="closer"></div></section>
+  <section class="p labtop" style="--c:12;--h:auto;--k:350"><h2>THE HUNGER GAMES</h2><div class="body"><p id="arhead" class="arhead">LOADING THE BODIES…</p><div id="armode" class="chips"></div><div id="arpick" class="chips"></div></div></section>
   <section class="p" style="--c:4;--h:560px;--k:10"><h2>THE CULL</h2><canvas id="cull" aria-label="Strategies left after each round"></canvas></section>
   <section class="p" style="--c:4;--h:560px;--k:100"><h2>1,400 FINAL BANKROLLS</h2><canvas id="arfan" aria-label="Range of bankrolls over 30 days on sealed data"></canvas></section>
   <section class="p" style="--c:4;--h:560px;--k:230"><h2>LAST ONE STANDING</h2><div class="body" id="arwin"></div></section>

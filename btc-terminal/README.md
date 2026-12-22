@@ -19,7 +19,7 @@ Unofficial parody, not affiliated with Kalshi.
 
 ## Strategy lab
 
-Press **STRATEGY LAB** (or `L`). It replays 16 strategies over every settled 15-minute contract in
+Press **STRATEGY LAB** (or `L`). It replays 17 strategies over every settled 15-minute contract in
 `public/history.json`: Kalshi's own one-minute YES bid/ask, real results, Coinbase one-minute closes.
 
 - Entries pay the ask, plus slippage (1¢ by default), plus Kalshi's taker fee. One entry per contract.
@@ -54,6 +54,17 @@ Each bankroll starts at $1,400 and wants $30,000 within 30 days; strategies play
 - Orders are capped at 5% of the last minute's volume. Limit orders use the strict fill rule.
 - The exam has now been seen. Running new seeds until one passes would make it worthless; use new data instead.
 
+## THE CLOSER
+
+Enter only with 5 to 3 minutes left, when the leader usually stays the leader; earlier only after a big move.
+
+      node lab/fetch.mjs 30 old    # October, before Kalshi's archive cutoff, into data/old/
+      node lab/closer.mjs tune     # tries 7,040 settings on data/, freezes the best in lab/closer-frozen.json
+      node lab/closer.mjs exam     # scores it once on October
+      node lab/arena.mjs EACH 131072 1 late   # the tournament again, with entries limited to that window
+
+The settings were committed before the October exam ran. Slippage is one real price step (0.1¢ above 90¢, else 1¢).
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |
@@ -64,6 +75,7 @@ Each bankroll starts at $1,400 and wants $30,000 within 30 days; strategies play
 | `public/bots.js` | live paper bots |
 | `lab/arena-core.mjs`, `lab/arena.mjs` | the tournament |
 | `public/arena.js` | its results screen |
+| `lab/closer.mjs`, `public/closer.js` | the late-entry rule: tuning, exam, screen |
 | `public/lab.js` | strategy lab screen |
 | `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

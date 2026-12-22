@@ -65,6 +65,14 @@ Enter only with 5 to 3 minutes left, when the leader usually stays the leader; e
 
 The settings were committed before the October exam ran. Slippage is one real price step (0.1¢ above 90¢, else 1¢).
 
+## XRP training camp
+
+      node lab/archive.mjs XRP,BTC   # Oct 3 to 23, one contract at a time
+      node lab/xrp.mjs freeze        # saves the late tournament's XRP champion
+      node lab/xrp.mjs walk          # train on the past, trade the next stretch, five times, with a scrambled twin
+      node lab/xrp.mjs train         # eight tournaments of 131,072; each starts with the earlier winners inside
+      node lab/xrp.mjs exam          # scores both on Oct 3 to 23, which no training reads
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |
@@ -76,6 +84,7 @@ The settings were committed before the October exam ran. Slippage is one real pr
 | `lab/arena-core.mjs`, `lab/arena.mjs` | the tournament |
 | `public/arena.js` | its results screen |
 | `lab/closer.mjs`, `public/closer.js` | the late-entry rule: tuning, exam, screen |
+| `lab/xrp.mjs`, `lab/archive.mjs`, `public/xrp.js` | the XRP camp |
 | `public/lab.js` | strategy lab screen |
 | `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

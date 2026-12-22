@@ -111,3 +111,4 @@ input[type=range]:disabled{opacity:.35}
 #arwin h3{margin:0 0 6px;font:400 28px/1 Creepster,fantasy;color:var(--yel)}#arwin p{margin:0 0 8px;font-size:17px}mark{background:#5b007a;color:#fff;padding:0 4px}#arwin p b{color:var(--pink)}
 .scrollx{overflow-x:auto}@media(max-width:680px){.board.wide{min-width:720px}.board.wide td,.board.wide th{display:table-cell!important}}
 #armode{background:none;padding:8px 0 0}#closer h3{margin:0 0 6px;font:400 34px/1 Creepster,fantasy}#closer p{margin:0 0 8px}#closer .board td,#closer .board th{display:table-cell!important}
+#xrpr h3{margin:0 0 6px;font:400 34px/1 Creepster,fantasy}#xrpr p{margin:8px 0 0}#xrpr .board td,#xrpr .board th{display:table-cell!important}

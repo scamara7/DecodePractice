@@ -39,6 +39,21 @@ Press **STRATEGY LAB** (or `L`). It replays 16 strategies over every settled 15-
 
 Add a strategy by adding one entry to `STRATS` in `public/strats.js`; the page, tests, bots and scripts pick it up.
 
+## The Hunger Games
+
+`lab/arena.mjs` starts 131,072 random strategies per market (all nine coins together, then each alone). Every round
+the worse half is cut, the top quarter is kept as is, and the quarter in between is modified, until one is left.
+Each bankroll starts at $1,400 and wants $30,000 within 30 days; strategies play 4 bankrolls in round one, up to 1,400 later.
+
+      node lab/fetch.mjs 50 all   # nine coins of history into data/ (about 35 minutes, resumes if stopped)
+      node lab/arena.mjs          # all tournaments and controls, about 13 minutes on 4 cores
+
+- Evolves on the first 50% of history, judges the last 64 on the next 20%, examines the winner once on the last 30%.
+- With no edge, $1,400 reaches $30,000 at most 4.67% of the time (1,400 / 30,000). That is the bar.
+- Every tournament has a twin run on scrambled signals. `ARENA_PLANT=0.12` hides a fake edge to prove one can be found.
+- Orders are capped at 5% of the last minute's volume. Limit orders use the strict fill rule.
+- The exam has now been seen. Running new seeds until one passes would make it worthless; use new data instead.
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |
@@ -47,6 +62,8 @@ Add a strategy by adding one entry to `STRATS` in `public/strats.js`; the page, 
 | `public/paper.js` | paper account |
 | `public/strats.js` | strategies, backtester, statistics |
 | `public/bots.js` | live paper bots |
+| `lab/arena-core.mjs`, `lab/arena.mjs` | the tournament |
+| `public/arena.js` | its results screen |
 | `public/lab.js` | strategy lab screen |
 | `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

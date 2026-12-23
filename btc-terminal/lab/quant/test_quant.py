@@ -1,7 +1,7 @@
 """python3 -m unittest test_quant     Checks the order simulator by hand-made tapes, and that nothing in the pipeline can see the future."""
 import os, sys, shutil, tempfile, unittest, struct, warnings, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
-import orders as O, fine as F, ticks as T, tape as P, pub as B
+import orders as O, fine as F, ticks as T, tape as P, pub as B, goal as G
 
 GRID = np.arange(180, 781, 15)
 
@@ -89,6 +89,25 @@ class Rebuilt(unittest.TestCase):
     def test_sides_know_only_the_past(self):                            # who started a trade is guessed from the trades before it and the coin a second earlier
         rng = np.random.default_rng(2); k = np.repeat([0, 1], 200); sec = np.concatenate([np.sort(rng.integers(0, 900, 200)) for _ in (0, 1)]); p = rng.integers(20, 80, 400) / 100; n = rng.random(400) * 50; f = rng.random((2, 900)); cut = 150; a = B.past(k, sec, p, n, f)
         p[cut:200] = rng.integers(1, 99, 50) / 100; n[cut:200] *= 3; f[0, sec[cut]:] = rng.random(900 - sec[cut]); b = B.past(k, sec, p, n, f); np.testing.assert_array_equal(a[:cut], b[:cut]); np.testing.assert_array_equal(a[200:], b[200:]); self.assertFalse(np.array_equal(a[cut:200], b[cut:200]))
+
+
+class Money(unittest.TestCase):
+    """Tables as desk.run makes them: coin, slot, won, dollars paid, contracts. Two order sizes, 30 days."""
+    def tables(c, edge, seed=1):
+        rng = np.random.default_rng(seed); s = np.sort(rng.integers(0, 30 * 96, 3000)); won = rng.random(3000) < .5 + edge; return {w: np.c_[np.ones(3000), s, won, np.full(3000, .5 * w), np.full(3000, w)] for w in (100., 400.)}
+
+    def test_the_brake(self):
+        for x, want in ((25000, 300), (20000, 150), (15000, 0), (14000, 0)): self.assertAlmostEqual(G.want(float(x), 25000., 300., .6), want)
+        self.assertAlmostEqual(G.want(40000., 40000., 300., .6), 480)                                   # a new best level is full size again, for the bigger account
+
+    def test_never_under_the_floor(self):
+        for seed in range(5): p, low = G.month(self.tables(-.05, seed), 300, cap=600, floor=.6); self.assertLess(low, .4); self.assertLess(p[-1], G.CASH)
+
+    def test_both_ways_to_count_agree(self):
+        T = self.tables(.01); W = np.array(sorted(T)); X = np.zeros((2, 30, 96))
+        for i, w in enumerate(W): t = T[w]; s = t[:, 1].astype(int); np.add.at(X, (i, s // 96, s % 96), t[:, 2] * t[:, 4] - t[:, 3])
+        for floor in (None, .6):
+            p, low = G.month(T, 300, cap=600, floor=floor); m, f = G.play(X, W, np.arange(30)[None, None], 300., 600., -1. if floor is None else floor, True); self.assertAlmostEqual(p[-1] / G.CASH, m[0, 0], 6); self.assertAlmostEqual(low, f[0, 0], 6)
 
 
 if __name__ == '__main__': unittest.main()

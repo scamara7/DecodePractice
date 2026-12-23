@@ -7,9 +7,10 @@ import os, sys, time, datetime as D, numpy as np, numba as nb
 from concurrent.futures import ProcessPoolExecutor
 import data as Q, ticks as T, tape as P
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../data/fine' + Q.PLACE); ALT = Q.COINS[1:]; LEAD = Q.LEAD; GRID = np.arange(180, 781, 15)
+LAT = int(os.environ.get('LAT', 1000)); STEP = int(os.environ.get('STEP', 15)); GRID = np.arange(180, 781, STEP)      # seconds between looks
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../data/fine' + ('' if STEP == 15 else str(STEP)) + ('' if LAT == 1000 else f'-{LAT}ms') + Q.PLACE); ALT = Q.COINS[1:]; LEAD = Q.LEAD
 DEPTH = dict(BTC=12000, ETH=1300, SOL=650, XRP=450, DOGE=250, BNB=300, HYPE=700, ZEC=430, NEAR=160, GOLD=1500, SILVER=300, WTI=800, NATGAS=300, COPPER=450, BRENT=5000, PLATINUM=600, PALLADIUM=600)      # usual contracts at the best price (75th percentile, books.py)
-LAT = 1000; WANT = 100.; DROP = .01; LIFE = 60        # a probe order: reaction in ms, contracts, fall in value that pulls it, seconds it may live
+WANT = 100.; DROP = .01; LIFE = 60        # a probe order: reaction in ms, contracts, fall in value that pulls it, seconds it may live
 SIGNED = ['lm', 'btc', 'eth', 'others', 'gap', 'gapb', 'd5', 'd15', 'd60', 'd180', 'bd5', 'bd15', 'bd60', 'z5', 'z15', 'z30', 'z60', 'z180', 'z600', 'z1800', 'z7200', 'b5', 'b15', 'b30', 'b60', 'b180', 'i60', 'i180', 'i600', 'o10', 'o30', 'o60', 'o300', 'bo10', 'bo30', 'bo60', 'k15', 'k60', 'k180', 'bk15', 'bk60', 'prev']
 PLAIN = ['t', 'spread', 'age', 'lv', 'cv', 'volr', 'volr2', 'sigma', 'bvolr', 'hour']
 NAMES = SIGNED + PLAIN

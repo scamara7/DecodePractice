@@ -1,22 +1,23 @@
 """Days that Kalshi's archive does not serve yet, rebuilt from its public daily trade files (kalshi-public-docs, reporting/trade_data_<day>.json.gz).
 
-The files hold every trade in order with price, size and second, but not who started it. So:
+The files hold every trade with price, size and exact time, but not who started it. So:
 - the taker's side, needed for the best prices, the order flow and how our orders fill, comes from a classifier that is right about 77% of the time (`sides`);
 - best prices at the end of every minute are Kalshi's own (candles from lab/fetch.mjs and lab/archive.mjs), in between they come from the rebuilt tape,
   which is within a tick of the truth 92% of the time.
-`check` runs the same steps on October days whose true tape we have. The locked rule makes +3.9c a contract there against +3.6c on the true tape.
+`check` runs the same steps on October days whose true tape we have. Version 6 makes $1,719 a day there against $1,493 on the true tape (24 days, 300 contracts):
+rebuilt days look about 15% too good.
 
-./pub.sh <day>...                          downloads and filters days (New York dates) into data/pub/<day>.rec
+./pub.sh <first day> <last day>            downloads and filters days (New York dates) into data/pub/<day>.rec and data/pub/all/<day>.rec
 python3 pub.py sides                       trains the classifier on three October days
-python3 pub.py build 2026-11-02 2026-12-21     tapes and features for whole UTC days
-python3 pub.py check 2026-10-03 2026-10-31     the same from the true tapes with side and milliseconds thrown away
+python3 pub.py build 2026-11-02 2026-12-22     tapes and features for whole UTC days
+python3 pub.py check 2026-10-06 2026-10-31     the same from the true tapes with the side thrown away
 """
 import os, sys, json, time, datetime as D, numpy as np, numba as nb
 from concurrent.futures import ProcessPoolExecutor
 from zoneinfo import ZoneInfo
 import data as Q, ticks as T, tape as P, fine as F
 
-HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../data/pub/'); PUB = RAW + ('goods/' if Q.GOODS else ''); REC = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('px', '<u4'), ('n', '<f4')]); NY = ZoneInfo('America/New_York'); TRUE = T.DIR; SIDES = PUB + 'sides.txt'; build0 = P.build; FINE = F.OUT; LOOKS = F.GRID.copy()
+HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../data/pub/'); PUB = RAW + ('goods/' if Q.GOODS else 'ms/'); REC = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('px', '<u4'), ('n', '<f4')]); NY = ZoneInfo('America/New_York'); TRUE = T.DIR; FINER = f"fine{'' if F.STEP == 15 else F.STEP}{'' if F.LAT == 1000 else f'-{F.LAT}ms'}/"; SIDES = (PUB if Q.GOODS else RAW) + 'sides.txt'; build0 = P.build; FINE = F.OUT; LOOKS = F.GRID.copy()
 
 
 def key(close): t = D.datetime.fromtimestamp(close, NY); return ((((t.year % 100) * 12 + t.month - 1) * 31 + t.day - 1) * 24 + t.hour) * 60 + t.minute
@@ -78,7 +79,7 @@ EXACT = True
 
 def use():
     """Points the simulator at the rebuilt days."""
-    T.DIR = PUB; F.OUT = PUB + 'fine/'; P.build = build; os.makedirs(F.OUT, exist_ok=True)
+    T.DIR = PUB; F.OUT = PUB + FINER; P.build = build; os.makedirs(F.OUT, exist_ok=True)
 
 
 def back():
@@ -89,30 +90,38 @@ def back():
 def features(d):
     """Features every 15 seconds. At the minute marks everything comes from Kalshi's own quotes except the changes over 5 and 15 seconds, which compare rebuilt quotes with each other."""
     global EXACT
-    X = {}; out = f'{PUB}fine/'; F.OUT = PUB + 'raw/'; os.makedirs(F.OUT, exist_ok=True); f = f'{F.OUT}{d}.npz'
-    for e, grid in ((False, LOOKS), (True, LOOKS[::4])):
+    X = {}; out = f'{PUB}{FINER}'; F.OUT = f'{PUB}raw{F.STEP}-{F.LAT}/'; os.makedirs(F.OUT, exist_ok=True); f = f'{F.OUT}{d}.npz'
+    for e, grid in ((False, LOOKS), (True, LOOKS[::60 // F.STEP])):
         EXACT = e; F.GRID = grid
         if os.path.exists(f): os.remove(f)
         if not F.day(d): EXACT = True; F.GRID = LOOKS; F.OUT = out; return                # a closed market
         X[e] = dict(np.load(f))
-    EXACT = True; F.GRID = LOOKS; F.OUT = out; os.remove(f); keep = [F.NAMES.index(n) for n in ('d5', 'd15', 'bd5', 'bd15')]; X[True]['X'][..., keep] = X[False]['X'][:, :, ::4][..., keep]
-    for n in ('X', 'bid', 'ask', 'fill', 'hard'): X[False][n][:, :, ::4] = X[True][n]
+    EXACT = True; F.GRID = LOOKS; F.OUT = out; os.remove(f); keep = [F.NAMES.index(n) for n in ('d5', 'd15', 'bd5', 'bd15')]; X[True]['X'][..., keep] = X[False]['X'][:, :, ::60 // F.STEP][..., keep]
+    for n in ('X', 'bid', 'ask', 'fill', 'hard'): X[False][n][:, :, ::60 // F.STEP] = X[True][n]
     np.savez(f'{out}{d}.tmp.npz', **X[False]); os.replace(f'{out}{d}.tmp.npz', f'{out}{d}.npz')
+
+
+def part(e):
+    """One day of Kalshi's public trades. Bitcoin, which only feeds features, comes from the older file without milliseconds."""
+    if Q.GOODS: return np.fromfile(f'{RAW}all/{e}.rec', ALL)
+    r = np.fromfile(f'{RAW}{e}.rec', REC); a = np.fromfile(f'{RAW}all/{e}.rec', ALL); b = np.zeros((r['coin'] == 0).sum(), ALL)
+    for n in REC.names: b[n] = r[n][r['coin'] == 0]
+    return np.concatenate([b, a[a['coin'] < 9]])
 
 
 def day(a):
     import lightgbm as lgb
     d, fake = a
-    if os.path.exists(f'{PUB}fine/{d}.npz'): return d, 0
+    if os.path.exists(f'{PUB}{FINER}{d}.npz'): return d, 0
     t = time.time(); model = lgb.Booster(model_file=SIDES); base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); close = np.array([base + 900 * (i + 1) for i in range(96)])
     if fake:
         T.DIR = TRUE
         for c in dict.fromkeys(Q.COINS):
             if not os.path.exists(f'{TRUE}{c}-{d}.bin'): continue
-            x = T.load(c, d); write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model)
+            x = T.load(c, d); write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model, x['ms'] % 1000 if c != 'BTC' else None)
     else:
-        r = np.concatenate([np.fromfile(f'{RAW}all/{e}.rec', ALL) if Q.GOODS else np.fromfile(f'{PUB}{e}.rec', REC) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]); K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
-        for coin in dict.fromkeys(Q.COINS): m = r['coin'] == CODE.index(coin); m.any() and write(coin, d, close, k[m].astype(np.int64), sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model, r['ms'][m].astype(np.int64) if Q.GOODS else None)
+        r = np.concatenate([part(e) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]);  K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
+        for coin in dict.fromkeys(Q.COINS): m = r['coin'] == CODE.index(coin); m.any() and write(coin, d, close, k[m].astype(np.int64), sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model, r['ms'][m].astype(np.int64) if coin != 'BTC' else None)
     use(); features(d); return d, time.time() - t
 
 
@@ -129,6 +138,6 @@ if __name__ == '__main__':
         for d in ('2026-10-28',) if Q.GOODS else ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT for x in [T.load(c, d)]))
     else:
         a, b = D.date.fromisoformat(sys.argv[2]), D.date.fromisoformat(sys.argv[3]); days = [str(a + D.timedelta(i)) for i in range((b - a).days + 1)]; fake = sys.argv[1] == 'check'
-        if not fake: days = [d for d in days if all(os.path.exists(f'{RAW}all/{e}.rec' if Q.GOODS else f'{PUB}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]
+        if not fake: days = [d for d in days if all(os.path.exists(f'{RAW}all/{e}.rec' if Q.GOODS else f'{RAW}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]
         with ProcessPoolExecutor(4) as ex:
             for d, s in ex.map(day, [(d, fake) for d in days]): print(d, f'{s:.0f} s', flush=True)

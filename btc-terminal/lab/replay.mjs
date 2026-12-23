@@ -1,10 +1,10 @@
 // Did the live paper desk trade the way the simulator says it should? Takes the windows in data/desk.json, replays each one with the complete tape
-// and the simulator's 2-second reaction, at the size the desk used, and prints both side by side.   NODE_USE_ENV_PROXY=1 node lab/replay.mjs [windows=8]
+// and the simulator's reaction of half a second, at the size the desk used, and prints both side by side.   NODE_USE_ENV_PROXY=1 node lab/replay.mjs [windows=8]
 import { readFile } from 'node:fs/promises';
 import { Desk, COINS, ticker, get } from '../desk.mjs';
 const KAL = 'https://api.elections.kalshi.com/trade-api/v2', at = p => new URL(p, import.meta.url), cents = (paid, n) => (100 * paid / n).toFixed(0) + 'c', show = p => p ? `${p.side ? 'NO ' : 'YES'} ${String(Math.round(p.n)).padStart(4)} at ${cents(p.paid, p.n)}` : 'nothing        ';
 class Replay extends Desk {
-  arrival(w, sec) { return sec * 1000 + 2000; }
+  arrival(w, sec) { return sec * 1000 + 500; }
   async prices() {} lag() { return 0; } async fresh() { this.polled = Infinity; } async depth() { return {}; } save() {}
   async tapeOf(c, open) { const out = []; let cur = ''; do { const d = await get(`${KAL}/markets/trades?ticker=${ticker(COINS[c], open + 900)}&limit=1000${cur && '&cursor=' + cur}`, 60); for (const t of d.trades) if (!t.is_block_trade) out.push([Date.parse(t.created_time) - open * 1000, +t.yes_price_dollars, t.taker_outcome_side === 'yes', +t.count_fp]); cur = d.trades.length === 1000 ? d.cursor : ''; } while (cur); return out.sort((a, b) => a[0] - b[0]); }
   async play(open, want) {

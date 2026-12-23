@@ -1,0 +1,63 @@
+{
+ "name": "v6",
+ "first": "2026-11-03",
+ "last": "2026-12-22",
+ "retrain_days": 7,
+ "coins": [
+  "ETH",
+  "SOL",
+  "XRP",
+  "DOGE",
+  "BNB",
+  "HYPE",
+  "ZEC",
+  "NEAR"
+ ],
+ "enter": 0.03,
+ "keep": 0.02,
+ "kappa": 1.0,
+ "reaction_ms": 500,
+ "queue": 1.0,
+ "crowd": 1.0,
+ "strict": 1,
+ "fills": "hard",
+ "rho": 0.4,
+ "from_second": 240,
+ "to_second": 765,
+ "mix": 0.2,
+ "train_every": 2,
+ "half_life": 60,
+ "trees": {
+  "objective": "binary",
+  "learning_rate": 0.03,
+  "num_leaves": 15,
+  "feature_fraction": 0.5,
+  "bagging_fraction": 0.7,
+  "bagging_freq": 1,
+  "lambda_l2": 50,
+  "verbosity": -1
+ },
+ "rounds": 250,
+ "ridge": 0.002,
+ "shape": {
+  "stretch": 3.0,
+  "big": 2.0,
+  "weak": [
+   8,
+   16,
+   0.5
+  ]
+ },
+ "what": "version 4, unchanged, on the eight altcoins, with the smooth brake of version 5 and faster orders",
+ "clean": "2026-12-23",
+ "money": {
+  "size": 400,
+  "cap": 800,
+  "floor": 0.6,
+  "what": "orders of size x (account - floor x best level) / ((1 - floor) x 25000) contracts, at most cap; with `shape` one order can be twice that",
+  "chosen": "as in version 5, for the coins alone: the largest of 200, 300 and 400 whose worst fall in a year stays under 40% nine times in ten, on July 1 to November 1 with every contract 1.2 cents worse, which leaves the edge of November and December"
+ },
+ "why": "The commodity markets of version 5 failed their test and are gone. Reaction: until December 23 the live desk asked for prices over HTTP and needed about two seconds; now they come by stream. That faster orders earn more was seen on September 1 to December 22, so those days cannot prove it",
+ "passes": "on days from December 23, 2026 on, from the rebuilt tapes: profit per contract above zero with z over 1.96, every 15-minute window counted once. At the profit of November and December that takes about four months",
+ "features": ["lm", "btc", "eth", "others", "gap", "gapb", "d5", "d15", "d60", "d180", "bd5", "bd15", "bd60", "z5", "z15", "z30", "z60", "z180", "z600", "z1800", "z7200", "b5", "b15", "b30", "b60", "b180", "i60", "i180", "i600", "o10", "o30", "o60", "o300", "bo10", "bo30", "bo60", "k15", "k60", "k180", "bk15", "bk60", "prev", "t", "spread", "age", "lv", "cv", "volr", "volr2", "sigma", "bvolr", "hour"]
+}

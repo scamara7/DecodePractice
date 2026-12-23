@@ -50,3 +50,12 @@ test('totals keep counting when old trades leave the list', async () => {
   try { S.S.trades = Array(5000).fill({ coin: 'ETH', won: true, paid: 49, pnl: 1 }); S.S.sum = [5000, 5000, 245000]; for (const side of [0, 1]) S.S.open.push({ coin: 'ETH', close: 900, side, n: 100, paid: 49 }); await S.settle(); } finally { globalThis.fetch = real; }
   const v = S.view(); assert.deepEqual([v.count, v.won, v.staked, S.S.trades.length], [5002, 5001, 245098, 5000]); assert.equal(v.cash, 25000 + 51 - 49);
 });
+test('prices come by stream, a missed second is fetched, and nobody waits when they are there', async () => {
+  class S extends Quiet { async bars(c) { this.asked = (this.asked || []).concat(c); } } const d = new S(X.model); d.spots = flat(0); const n = d.spots[2].n, t = d.spots[2].from + n, k = (t, c) => ({ t: t * 1000, o: 1, h: 1, l: 1, c, v: 1, T: 0, q: 5, n: 1, V: 1, Q: 2 });
+  assert.equal(d.streaming, false); d.bar(2, k(t, '101.5')); assert.ok(d.streaming); assert.equal(d.spots[2].n, n + 1); assert.equal(d.spots[2].close.at(-1), 101.5); d.bar(2, k(t, '7')); assert.equal(d.spots[2].n, n + 1); d.bar(2, k(t + 3, '102')); assert.equal(d.spots[2].n, n + 1); assert.deepEqual(d.asked, [2]);
+  const a = Date.now(); await d.prices([2], t + 1, 500); assert.ok(Date.now() - a < 100); d.asked = []; await d.prices([2, 3], t + 1, 60); assert.deepEqual(d.asked, []); d.heard = 0; await d.prices([2, 3], t + 1, 60); assert.deepEqual(d.asked, [3]);
+});
+test('orders shrink towards the floor and are full size at a new best', () => {
+  const d = new Quiet({ ...X.model, rule: { ...X.model.rule, size: 300, cap: 600, floor: .6 } }), size = (cash, peak) => { Object.assign(d.S, { cash, peak }); return d.size(); };
+  assert.deepEqual([size(25000, 25000), size(20000, 25000), size(15000, 25000), size(14000, 25000), size(40000, 40000), size(90000, 90000)], [300, 150, 0, 0, 480, 600]);
+});

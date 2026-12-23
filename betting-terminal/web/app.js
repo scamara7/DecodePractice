@@ -25,6 +25,7 @@ async function api(path, body) {
   return j;
 }
 
+const PAGES = ["signals", "dogs", "plays", "combos", "tracker", "account", "model"];
 let S = null, P = null, view = "nba", ladder = "spreads", down = false;
 const pick = { nba: null, cfp: null };
 const T = { ticker: null, side: "yes", venue: "paper", label: "" };
@@ -35,15 +36,17 @@ const game = () => games().find(g => g.id === pick[view]);
 
 function route() {
   const h = location.hash.slice(1);
-  view = ["nba", "cfp", "signals", "plays", "combos", "account", "model"].includes(h) ? h : "nba";
+  view = ["nba", "cfp", ...PAGES].includes(h) ? h : "nba";
   if (view === "nba" || view === "cfp") document.body.dataset.desk = view;
   document.querySelectorAll("nav a").forEach(a => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   $("v-game").hidden = !["nba", "cfp"].includes(view);
-  for (const v of ["signals", "plays", "combos", "account", "model"]) $("v-" + v).hidden = view !== v;
+  for (const v of PAGES) $("v-" + v).hidden = view !== v;
   scrollTo(0, 0);
   if (view === "account") loadAccount();
   if (view === "plays") loadPlays();
   if (view === "combos") loadCombos();
+  if (view === "dogs") loadDogs();
+  if (view === "tracker") loadBets();
   if (S && !$("v-game").hidden) { ensurePick(); aim(); }
   draw();
 }
@@ -333,12 +336,13 @@ function drawPlays() {
 
 /* ------------------------------------------------ combos */
 let K = null, kg = null, picks = [], kr = null, kmsg = "", odds = "";
-async function loadCombos() { try { K = await api("/api/combos"); kmsg = ""; } catch (e) { kmsg = e.message; } drawCombos(); }
-const decimal = s => { s = String(s).trim().toLowerCase().replace(/[x,\s]/g, ""); const v = parseFloat(s); return !isFinite(v) ? null : /^[+-]/.test(s) ? (v >= 100 ? 1 + v / 100 : v <= -100 ? 1 - 100 / v : null) : v > 1 && v < 1000 ? v : null; };
+async function loadCombos() { try { K = await api("/api/combos"); kmsg = ""; } catch (e) { kmsg = e.message; } if (K && picks.length > 1 && !kr) await reprice(); else drawCombos(); }
+const decimal = Bets.odds;
 const am = a => (a > 0 ? "+" : "−") + n0(Math.abs(a)), pct1 = v => pc(v, 1), sgn = v => sg(v, pct1), rng = r => r.lo == null ? "too few wins to say" : `${r.lo < 0 ? "−" : "+"}${pct1(Math.abs(r.lo))} to ${r.hi < 0 ? "−" : "+"}${pct1(Math.abs(r.hi))}`;
 async function reprice() {
   kr = null; kmsg = "";
-  if (picks.length > 1) { if (SNAP) kmsg = "Pricing runs in the live terminal. This is a read-only copy."; else try { kr = await api("/api/combos/price", { picks: picks.map(p => ({ ticker: p[0], side: p[1] })) }); } catch (e) { kmsg = e.message; } }
+  stash();
+  if (picks.length > 1) try { kr = SNAP ? Pricer.price(picks, K.games, Object.fromEntries(Object.entries(K.corr).map(([k, v]) => [k, v.table]))) : await api("/api/combos/price", { picks: picks.map(p => ({ ticker: p[0], side: p[1] })) }); } catch (e) { kmsg = e.message; }
   drawCombos();
 }
 function verdict() {
@@ -346,8 +350,10 @@ function verdict() {
   if (!kr) return "";
   if (!d) return odds ? "Type odds like +900 or 10x." : "";
   const ev = kr.p * d - 1;
-  return `${sgn(ev)} EV at ${d.toFixed(2)}x. ${ev > .4 ? "That's too good to be normal. Check for a typo, a scratched player or stale odds before trusting it." : ev >= .15 ? "That clears your 15% bar." : ev > 0 ? "Better than fair, but short of 15%." : "Pass."}`;
+  return `${sgn(ev)} EV at ${d.toFixed(2)}x. ${ev > .4 ? "That's too good to be normal. Check for a typo, a scratched player or stale odds before trusting it." : ev >= .15 ? "That clears your 15% bar." : ev > 0 ? "Better than fair, but short of 15%." : "Pass."}${ev >= .05 ? warnKalshi() : ""}`;
 }
+/* our own record against Kalshi's combo sellers, said right where it matters */
+const warnKalshi = () => { const f = K.test?.floors?.find(x => x.floor === .05); return f?.n >= 30 && f.ret < 0 ? ` If this price is on Kalshi, don't trust it: real combos we rated +5% or better went ${f.wins} for ${f.n}.` : ""; };
 const LINK = { "favorite|total": "Favorite covers + over", "team margin": "Player + own team winning", total: "Player + game total over", "same player": "Same player", teammates: "Teammates", opponents: "Opponents" }, ST = { PTS: "points", REB: "rebounds", AST: "assists", "3PT": "threes" };
 const linkName = k => { const [a, ...r] = k.split("|"); return LINK[k] || `${LINK[a]}: ${r.map(x => ST[x]).join(" and ")}`; };
 function drawCombos() {
@@ -358,7 +364,7 @@ function drawCombos() {
   for (const x of g?.legs || []) (by[x.group] ||= []).push(x);
   const legRow = x => `<tr class="${has(x.ticker) ? "hit" : ""}"><td>${lab(x.label)}</td>${["yes", "no"].map(s => `<td><button class="px ${s === "yes" ? "y" : "n"}" aria-pressed="${has(x.ticker) === s}" data-leg="${esc(x.ticker)}" data-side="${s}">${pc(s === "yes" ? x.p : 1 - x.p)}</button></td>`).join("")}</tr>`;
   const build = (b, i, k) => `<tr><td>${b.legs.map(l => lab(l.label)).join("<br>")}<br><span class="mute">${esc(b.game)}</span></td><td>${pct1(b.p)}</td><td class="mute">${pct1(b.alone)}</td><td>${b.lift.toFixed(2)}x</td><td>${am(b.need.american)}<br><span class="mute">${c(b.need.kalshi, 1)} on Kalshi</span></td><td><button class="px" data-build="${k}:${i}">Load</button></td></tr>`;
-  const links = Object.entries(K.corr.nba?.table || {}).filter(([, v]) => Math.abs(v.r) >= .04).sort((a, b) => b[1].r - a[1].r), chk = K.corr.nba?.check || [];
+  const links = Object.entries(K.corr.nba?.table || {}).filter(([k, v]) => !k.startsWith("team ") && Math.abs(v.r) >= .04).sort((a, b) => b[1].r - a[1].r), chk = K.corr.nba?.check || [];
   set(el, `<h2>Price a combo</h2><p class="mute">Pick legs that you're offered as one bet. The chances are Kalshi's own prices, joined using how these stats really moved together this season.</p>
     ${g ? `<div class="kgrid"><div><label class="small" for="kgame">Game</label><select id="kgame">${K.games.map(x => `<option value="${esc(x.id)}" ${x.id === g.id ? "selected" : ""}>${esc(x.name)}, ${when(x.start)}</option>`).join("")}</select>
       ${Object.entries(by).map(([n, r], i) => `<details ${i < 1 || r.some(x => has(x.ticker)) ? "open" : ""}><summary>${esc(n)}</summary><div class="scroll"><table><thead><tr><th>Leg</th><th>Happens</th><th>Doesn't</th></tr></thead><tbody>${r.sort((a, b) => (a.var + (a.stat || "") + (a.home ?? "")).localeCompare(b.var + (b.stat || "") + (b.home ?? "")) || (a.strike || 0) - (b.strike || 0)).map(legRow).join("")}</tbody></table></div></details>`).join("")}</div>
@@ -366,7 +372,7 @@ function drawCombos() {
       <p role="status" class="${kmsg ? "live" : ""}">${esc(kmsg)}</p>
       ${kr ? `<dl><dt>True chance</dt><dd>${pct1(kr.p)}</dd><dt>If you just multiply</dt><dd>${pct1(kr.alone)}</dd><dt>Links change it by</dt><dd>${kr.lift.toFixed(2)}x</dd><dt>Take it at</dt><dd>${am(kr.need.american)} or better</dd><dt>On Kalshi</dt><dd>${c(kr.need.kalshi, 1)} or less</dd></dl>
         <label for="kodds">Odds you were offered</label><input id="kodds" value="${esc(odds)}" placeholder="+900 or 10x" autocomplete="off"><p id="kev">${verdict()}</p>
-        <button id="kladder" class="px">Use as the next ladder bet, on paper</button>
+        <div class="acts"><button id="ktrack">Track this bet</button>${SNAP ? "" : `<button id="kladder">Use as the next ladder bet, on paper</button>`}</div>
         ${kr.pairs.length ? `<h3>What's linked</h3><ul>${kr.pairs.map(p => `<li>${lab(p[1])} and ${lab(p[2])} <b>${p[0] > 0 ? "help" : "hurt"}</b> <span class="mute">${p[0] > 0 ? "+" : "−"}${Math.abs(p[0]).toFixed(2)}</span></li>`).join("")}</ul>` : `<p class="mute">None of these legs are linked, so multiplying is right.</p>`}` : ""}
       ${picks.length ? `<button id="kclear" class="px">Clear</button>` : ""}</div></div>` : `<p class="mute">No upcoming game has legs priced yet.</p>`}
     <h2>Builds for your ladder</h2><p class="mute">The strongest links on the board near each payout. These are only bets if someone offers you the odds shown. Kalshi's sellers price links in, so expect less from them.</p>
@@ -376,10 +382,206 @@ function drawCombos() {
       <h3>If you only bought the ones we liked</h3><div class="scroll blk"><table><thead><tr><th>EV we'd have shown</th><th>Count</th><th>Promised</th><th>Return</th><th>Likely range</th></tr></thead><tbody>${T.floors.filter(r => r.n).map(r => `<tr><td>+${pc(r.floor)} or more</td><td>${n0(r.n)}</td><td>${sgn(r.promised)}</td><td>${sgn(r.ret)}</td><td class="mute">${rng(r)}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <h2>What moves together</h2><p class="mute">Measured over ${n0(K.corr.nba?.player_games)} NBA games this season. +1 is lockstep, 0 is unrelated, minus means one makes the other less likely.</p>
     <div class="scroll blk"><table><thead><tr><th>Pair</th><th>Link</th></tr></thead><tbody>${links.map(([k, v]) => `<tr><td>${esc(linkName(k))}</td><td>${sg(v.r, x => x.toFixed(2))}</td></tr>`).join("")}</tbody></table></div>
+    <h3>Player and his own team winning</h3><p class="mute">It depends on who he is. An underdog's best player leans on winning the most, a favorite's the least.</p>${leans(K.corr.nba?.table || {})}
     ${chk.length ? `<h3>Does it hold up?</h3><p class="mute">Correlations learned from the first 60% of the season, then tested on made-up combos from later games.</p><div class="scroll blk"><table><thead><tr><th>Links change it by</th><th>Combos</th><th>Multiplying says</th><th>We say</th><th>Actually hit</th></tr></thead><tbody>${chk.map(r => `<tr><td>${r.hi > 5 ? `${r.lo}x or more` : r.lo ? `${r.lo}x to ${r.hi}x` : `under ${r.hi}x`}</td><td>${n0(r.n)}</td><td>${pct1(r.alone)}</td><td>${pct1(r.ours)}</td><td>${pct1(r.hit)} <span class="mute">±${pct1(r.se)}</span></td></tr>`).join("")}</tbody></table></div>` : ""}`);
 }
-document.addEventListener("input", e => { if (e.target.id === "kodds") { odds = e.target.value; $("kev").innerHTML = verdict(); } });
+document.addEventListener("input", e => { if (e.target.id === "kodds") { odds = e.target.value; $("kev").innerHTML = verdict(); stash(); } });
 document.addEventListener("change", e => { if (e.target.id === "kgame") { kg = e.target.value; e.target.blur(); drawCombos(); } });
+
+/* ------------------------------------------------ underdogs with a clear best player */
+let D = null, dmsg = "";
+async function loadDogs() { try { D = await api("/api/dogs"); dmsg = ""; } catch (e) { dmsg = e.message; } drawDogs(); }
+const ROLES = { "dog 1": "Underdog's best player", "dog 2": "Underdog's 2nd and 3rd", "dog 3": "Underdog's other players", "fav 1": "Favorite's best player", "fav 2": "Favorite's 2nd and 3rd", "fav 3": "Favorite's other players" };
+const leans = t => `<div class="scroll blk"><table><thead><tr><th>Who</th><th>Points</th><th>Rebounds</th><th>Assists</th><th>Threes</th></tr></thead><tbody>${Object.entries(ROLES).map(([k, n]) => `<tr><td>${n}</td>${["PTS", "REB", "AST", "3PT"].map(s => { const v = t[`team wins|${s}|${k}`]; return `<td>${v ? sg(v.r, x => x.toFixed(2)) : "–"}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+const last = n => String(n).split(" ").slice(1).join(" ") || n;
+function drawDogs() {
+  const el = $("v-dogs");
+  if (!D) return set(el, `<p class="mute">${esc(dmsg || "Looking for underdogs.")}</p>`);
+  const n = D.plays.length, t = D.test, k = t?.check?.[0], money = [...(t?.moneyline || []).filter(r => r.n), ...(t?.stars || []), ...(D.real?.n ? [{ ...D.real, name: "Real Kalshi combos of this kind" }] : [])];
+  const fits = o => o.need.pays >= 9 && o.need.pays <= 11 ? "10x" : o.need.pays > 11 && o.need.pays <= 13.2 ? "12x" : "";
+  set(el, `<h2>${n ? `${n} underdog${n > 1 ? "s" : ""} with a clear best player` : D.waiting ? "Loading player prices" : "No underdog on the board has a clear best player"}</h2>
+    <p class="mute">Each bet is the team to win plus that player's points, priced as one. It's only worth taking at the odds shown or better, which leave you 15% ahead on average.</p>
+    <p role="status" class="${dmsg ? "live" : ""}">${esc(dmsg)}</p>
+    ${D.plays.map((g, i) => `<div class="band"><div class="mt"><h3>${esc(g.team)} to win + ${esc(g.player)}</h3><span class="mute">${esc(g.game)}, ${when(g.start)}</span></div>
+      <p class="mute">${esc(g.team)} wins ${pc(g.win)} of the time. ${esc(last(g.player))}'s line is about ${Math.round(g.line)} points, ${Math.round(g.gap)} more than any teammate.</p>
+      <table class="top"><thead><tr><th>${esc(last(g.player))} scores</th><th>True chance</th><th>Take it at</th><th></th></tr></thead><tbody>${g.opts.map((o, j) => `<tr class="${fits(o) ? "hit" : ""}"><td>${o.points}+${fits(o) ? `<small>fits your ${fits(o)} shot</small>` : ""}</td>
+        <td>${pct1(o.p)}<small>${pct1(o.alone)} if multiplied</small></td><td>${am(o.need.american)}<small>${c(o.need.kalshi, 1)} on Kalshi</small></td><td><button class="px" data-dog="${i}:${j}">Track</button></td></tr>`).join("")}</tbody></table></div>`).join("")}
+    ${!t ? "" : `<h2>Does this pay?</h2>
+      ${k ? `<p>The link is real. In games the model never learned from, an underdog won and its clear best player beat his average ${pct1(k.hit)} of the time. Multiplying the two says ${pct1(k.alone)}, and we said ${pct1(k.ours)}.</p>` : ""}
+      ${t.together?.[0] ? `<p style="margin-top:10px">The pieces are overpriced on their own, so the odds have to make up for it. At Kalshi's real prices, ${n0(t.together[0].n)} of these pairs landed ${pct1(t.together[0].hit)} of the time against the ${pct1(t.together[0].ours)} we'd have shown.</p>` : ""}
+      <div class="scroll blk"><table><thead><tr><th>If you bought</th><th>Bets</th><th>Hit</th><th>Return</th><th>Likely range</th></tr></thead><tbody>${money.map(r => `<tr><td>${esc(r.name)}</td><td>${n0(r.n)}</td><td>${pct1(r.hit)}</td><td>${sgn(r.ret)}</td><td class="mute">${rng(r)}</td></tr>`).join("")}</tbody></table></div>
+      <h3>Who leans on his team winning</h3><p class="mute">Measured over ${n0(t.games)} NBA games in ${t.seasons} seasons. Favorites' stars sit out the end of blowouts, which is why their link is weak. +1 is lockstep, 0 is unrelated.</p>${leans(t.links)}`}`);
+}
+
+/* ------------------------------------------------ bet tracker */
+let B = null, bmsg = "", tmsg = "", draft = {}, editing = null, sure = null, cash = null, disk = null, showAll = false;
+const T$ = k => $("t-" + k), FIELDS = ["what", "odds", "stake", "book", "type", "p", "day", "note"], BOOKS = ["Kalshi", "DraftKings", "FanDuel", "BetMGM", "Caesars", "ESPN BET", "Fanatics", "bet365", "PrizePicks", "Underdog"];
+const safe = docs => docs.map(d => { try { return Bets.clean(d); } catch { return null; } }).filter(Boolean).sort((a, b) => b.at - a.at);
+const newId = () => (self.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).replace(/[^\w-]/g, "");
+const dayOf = ms => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/* On your computer, bets live in the terminal's own database. On the phone page they live with Claude, in a folder only you can open. */
+const homeDisk = { put: async l => { for (const b of await api("/api/bets", { bets: l })) B = [b, ...B.filter(x => x.id !== b.id)]; B = safe(B); }, drop: async id => { await api("/api/bets/delete", { id }); B = B.filter(b => b.id !== id); } };
+let cloudTried = null;
+function cloudDisk() {
+  return cloudTried ||= (async () => {
+    const use = window.claude?.use, slow = setTimeout(() => { if (!B && !bmsg) { bmsg = "Still connecting to your saved bets."; drawBets(); } }, 10000);
+    try {
+      const [db, user] = use ? await Promise.all([use("db"), use("user")]) : [], me = await user?.id();
+      if (!db || !me) throw 0;
+      const at = "data/users/" + me;
+      db.collection(at).onSnapshot(s => {
+        clearTimeout(slow);
+        if (s.metadata?.fromCache && !s.docs.length && !B) return;       // nothing cached isn't the same as nothing saved
+        B = safe(s.docs.map(d => d.data())); bmsg = ""; drawBets();
+      }, () => { clearTimeout(slow); bmsg = "Your saved bets didn't load. Check your connection and open the page again."; drawBets(); });
+      disk = { put: async l => { for (const b of l) await db.doc(`${at}/${b.id}`).set(b); }, drop: id => db.doc(`${at}/${id}`).delete() };
+    } catch { clearTimeout(slow); B ||= []; bmsg = "Bets can't be saved here. Open this page while you're signed in to Claude."; }
+    drawBets();
+  })();
+}
+async function loadBets() {
+  if (SNAP) { cloudDisk(); return drawBets(); }
+  try { B = safe(await api("/api/bets")); disk = homeDisk; bmsg = ""; } catch (e) { bmsg = e.message; }
+  drawBets();
+}
+async function keep(list, said) {
+  if (!disk) { tmsg = bmsg || "Still connecting. Try again in a moment."; return drawBets(), false; }
+  try { await disk.put(list); tmsg = said; } catch (e) { tmsg = `That didn't save. ${e?.message || "Try again."}`; drawBets(); return false; }
+  drawBets();
+  return true;
+}
+
+/* the form */
+const oddsText = d => { const a = Bets.american(d); return Math.abs(Bets.odds(a) - d) < 1e-6 ? a : +d.toFixed(4) + "x"; };
+function readForm() {
+  const n = v => parseFloat(String(v).replace(/[$,%\s]/g, "")), typed = T$("odds").value, pays = draft.pays && typed === oddsText(draft.pays) ? draft.pays : Bets.odds(typed), stake = n(T$("stake").value), p = n(T$("p").value) / 100, d = T$("day").value;
+  return { ...draft, what: T$("what").value, book: T$("book").value, note: T$("note").value, type: T$("type").value, ladder: T$("ladder").checked, pays, stake: stake > 0 ? stake : null,
+    p: p > 0 && p < 1 ? p : null, day: d };
+}
+function judge() {
+  const f = readForm(), out = [];
+  const how = "Type the odds like +900, 10x or 9¢.";
+  if (T$("odds").value && !f.pays && tmsg !== how) out.push(how);
+  if (f.pays && f.stake) out.push(`Pays ${usd(f.stake * f.pays)} if it wins.`);
+  if (f.pays && f.p) {
+    const ev = f.p * f.pays - 1, need = 1.15 / f.p;
+    out.push(`That's ${sgn(ev)} EV. ${ev > .4 ? "Too good to be normal, so check for a typo, a scratched player or old odds." : ev >= .15 ? "It clears your 15% bar." : `You'd want ${Bets.american(need)} or better.`}`);
+  } else if (f.p) out.push(`Worth taking at ${Bets.american(1.15 / f.p)} or better.`);
+  if (tmsg) out.unshift(esc(tmsg));
+  set($("tev"), out.join(" "));
+  stash();
+}
+function fill(b = {}) {
+  for (const k of FIELDS) T$(k).value = b[k] ?? "";
+  T$("type").value = b.type || "single"; T$("ladder").checked = !!b.ladder;
+  T$("book").value = b.book ?? B?.[0]?.book ?? "";
+  $("t-more").open = !!(b.day || b.note);
+  $("thead").textContent = editing ? "Change this bet" : "Log a bet";
+  $("tsave").textContent = editing ? "Save changes" : "Save bet";
+  $("tcancel").hidden = !editing && !draft.legs;
+}
+/* loads a bet from another tab into the form */
+function track(b) {
+  editing = null; tmsg = ""; draft = { legs: b.legs || [], start: b.start || null };
+  fill({ what: b.what, type: b.type, p: b.p ? +(b.p * 100).toFixed(2) : "", odds: b.odds || "", stake: b.stake || "" });
+  history.pushState(null, "", "#tracker"); route();
+  $("tform").scrollIntoView({ block: "start" });
+  judge();
+}
+async function saveBet() {
+  const f = readForm(), was = editing && B.find(b => b.id === editing);
+  tmsg = "";
+  try {
+    if (!f.what.trim()) throw Error("Say what the bet is.");
+    if (!f.pays) throw Error("Type the odds like +900, 10x or 9¢.");
+    if (!f.stake) throw Error("Type your stake in dollars.");
+    const at = f.day && f.day !== iso(was?.at) ? new Date(f.day + "T12:00").getTime() : was?.at ?? Date.now();
+    const b = Bets.clean({ ...was, ...f, id: was?.id || newId(), at, status: was?.status, back: was?.back, done: was?.done });
+    $("tsave").disabled = true;
+    if (await keep([b], was ? "Changes saved." : "Saved.")) { editing = null; draft = {}; fill(); }
+  } catch (e) { tmsg = e.message; }
+  $("tsave").disabled = false;
+  judge();
+}
+const iso = ms => { if (!ms) return ""; const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const finish = (b, status, back) => keep([Bets.clean({ ...b, status, back, done: null })], { won: "Nice. Marked as won.", lost: "Marked as lost.", void: "Marked as a push. Your stake came back.", cashed: "Marked as cashed out.", open: "Reopened." }[status]);
+
+function drawBets() {
+  if (view !== "tracker") return;
+  const all = B || [], t = Bets.totals(all), open = all.filter(b => b.status === "open"), done = all.filter(b => b.status !== "open").sort((a, b) => b.done - a.done || b.at - a.at), L = Bets.ladder(all);
+  if (!T$("book").value && !T$("what").value && all[0]) T$("book").value = all[0].book;
+  const money = v => sg(v, x => usd(x, Math.abs(x) < 1000 ? 2 : 0)), shown = new Set([...$("tlist").querySelectorAll("details[data-bet][open]")].map(x => x.dataset.bet)), books = Bets.by(all, "book"), kinds = Bets.by(all, "type");
+  const head = !B ? "Loading your bets" : t.n ? `${t.profit >= 0 ? "Up" : "Down"} ${usd(Math.abs(t.profit), Math.abs(t.profit) < 1000 ? 2 : 0)} on ${t.n} settled bet${t.n > 1 ? "s" : ""}` : open.length ? `${open.length} open bet${open.length > 1 ? "s" : ""}, ${usd(t.risk, 0)} at risk` : "No bets logged yet";
+  const next = { first: "a shot at the first hit", top_up: "all in to reach $3,250", second: "a shot at the second hit", climb: `all in to reach ${usd(L.target, 0)}` }[L.step];
+  set($("tsum"), `<h2>${head}</h2>${bmsg ? `<p class="live" role="status">${esc(bmsg)}</p>` : ""}
+    ${B && !all.length ? `<p class="mute">Log every bet you make, at any book. This works out your real return, and whether you're beating the odds or just running hot.</p>` : ""}
+    ${all.length ? `<div class="kp"><div><b>${money(t.profit)}</b><span class="mute">Profit</span></div><div><b>${t.roi == null ? "–" : sgn(t.roi)}</b><span class="mute">Return on ${usd(t.staked, 0)} staked</span></div>
+      <div><b>${t.won}–${t.lost}</b><span class="mute">Won and lost${t.void ? `, ${t.void} pushed` : ""}${t.cashed ? `, ${t.cashed} cashed out` : ""}</span></div><div><b>${usd(t.risk, 0)}</b><span class="mute">Open now, could pay ${usd(t.could, 0)}</span></div></div>` : ""}
+    ${t.known ? `<p>On the ${t.known} settled bet${t.known > 1 ? "s" : ""} with a true chance logged, you'd expect ${t.wins.toFixed(1)} win${t.wins.toFixed(1) === "1.0" ? "" : "s"} and got ${t.hits}. Luck alone moves that by about ${Math.max(.1, t.sd).toFixed(1)} either way. ${t.known < 100 ? "It takes a few hundred bets for your return to mean much." : ""}</p>` : ""}
+    ${t.clvN ? `<p>Your odds averaged ${sgn(t.clv)} EV against the price at tip-off, over ${t.clvN} bet${t.clvN > 1 ? "s" : ""}. That number shows skill long before profit does.</p>` : ""}
+    ${L.used ? `<div class="band"><div class="mt"><h3>Your $1,000 ladder</h3><span class="mute">Attempt ${L.runs}</span></div><p>${L.last && !L.open && L.balance === Bets.START ? (L.last === "done" ? "The last attempt made it to $100,000. " : "The last attempt ran out. ") : ""}${L.open ? `Waiting on ${esc(L.open.what)}.` : `${usd(L.balance, 0)} left. Next is ${next}: ${usd(L.stake, 0)} at about ${x2(L.payout)}.`}</p>
+      <ol class="rungs">${[Bets.START, Bets.BASE, ...Bets.RUNGS].map(m => `<li class="${L.balance >= m * .97 ? "on" : ""}">$${m / 1000}K</li>`).join("")}</ol></div>` : ""}`);
+  if ($("tlist").contains(document.activeElement) && document.activeElement.tagName !== "BUTTON") return judge();      // don't wipe what's being typed
+  const about = b => [`${usd(b.stake)} at ${b.pays >= 1.01 ? Bets.american(b.pays) : b.pays.toFixed(3) + "x"}${b.book ? ` on ${esc(b.book)}` : ""}`, Bets.KINDS[b.type], b.p ? `${pct1(b.p)} true chance, ${sgn(Bets.ev(b))} EV` : "", b.ladder ? "Ladder" : ""].filter(Boolean).join(". ") + ".";
+  const tools = b => `<button data-edit="${esc(b.id)}">Change</button><button data-del="${esc(b.id)}">${sure === b.id ? "Press again to delete" : "Delete"}</button>`;
+  const openRow = b => `<div class="bet"><div class="mt"><h3>${esc(b.what)}</h3><span class="mute">${dayOf(b.at)}</span></div><p class="mute">${about(b)}${b.note ? ` ${esc(b.note)}` : ""}</p>${b.legs.some(l => l.won != null) ? `<p class="mute">${b.legs.map(l => `${esc(l.label || l.ticker)}: ${l.won === 1 ? "hit" : l.won === 0 ? "missed" : l.won === .5 ? "voided" : "to play"}`).join(". ")}</p>` : ""}
+    ${cash === b.id ? `<div class="acts"><label for="t-cash">How much did you get back, $</label><input id="t-cash" inputmode="decimal"><button data-res="cashed:${esc(b.id)}">Save</button><button data-cash="">Cancel</button></div>`
+      : `<div class="acts"><button class="win" data-res="won:${esc(b.id)}">Won</button><button class="lose" data-res="lost:${esc(b.id)}">Lost</button><button data-res="void:${esc(b.id)}">Push</button><button data-cash="${esc(b.id)}">Cashed out</button>${tools(b)}</div>`}</div>`;
+  const doneRow = b => `<details class="bet" data-bet="${esc(b.id)}" ${shown.has(b.id) ? "open" : ""}><summary><span>${esc(b.what)}</span><b>${b.status === "void" ? `<span class="mute">Push</span>` : money(b.back - b.stake)}</b></summary><p class="mute">${{ won: "Won", lost: "Lost", void: "Pushed", cashed: `Cashed out for ${usd(b.back)}` }[b.status]} ${dayOf(b.done)}. ${about(b)}${b.note ? ` ${esc(b.note)}` : ""}</p><div class="acts"><button data-res="open:${esc(b.id)}">Reopen</button>${tools(b)}</div></details>`;
+  const split = (title, rows, name) => `<h3 class="blk">${title}</h3><div class="scroll"><table><thead><tr><th></th><th>Won</th><th>Profit</th><th>Return</th><th>Staked</th></tr></thead><tbody>${rows.filter(r => r.n).map(r => `<tr><td>${esc(name(r.k))}</td><td>${r.won} of ${r.n}</td><td>${money(r.profit)}</td><td>${r.roi == null ? "–" : sgn(r.roi)}</td><td>${usd(r.staked, 0)}</td></tr>`).join("")}</tbody></table></div>`;
+  const page = showAll ? done : done.slice(0, 25);
+  set($("tlist"), `${open.length ? `<h2>Open bets</h2>${open.map(openRow).join("")}` : ""}
+    ${t.n >= 3 ? `<h2>Profit over time</h2><div id="tchart"></div>` : ""}
+    ${t.n ? split("By kind of bet", kinds, k => Bets.KINDS[k]) + (books.length > 1 ? split("By book", books, k => k || "Not given") : "") : ""}
+    ${done.length ? `<h2>Settled bets</h2>${page.map(doneRow).join("")}${done.length > page.length ? `<p class="blk"><button id="tall">Show all ${done.length}</button></p>` : ""}` : ""}
+    <details class="blk"><summary>Copy your bets somewhere else</summary><p class="mute">${SNAP ? "Bets saved here follow you to any device where you open this page. The terminal on your computer keeps its own list, so" : "The phone page keeps its own list, so"} copy from one and paste into the other. Pasting never makes duplicates.</p>
+      <label for="t-paste">Paste bets here</label><textarea id="t-paste" spellcheck="false"></textarea><div class="acts"><button id="tcopy">Copy all my bets</button><button id="tadd">Add pasted bets</button></div><p id="tmove" role="status"></p></details>`);
+  drawCurve(done); judge();
+}
+function drawCurve(done) {
+  const el = $("tchart");
+  if (!el) return;
+  const r = done.filter(b => b.status !== "void").reverse(); let a = 0, e = 0;
+  const pts = [{ a: 0, e: 0 }, ...r.map(b => ({ a: a += b.back - b.stake, e: e += b.p ? b.stake * Bets.ev(b) : 0, b }))], exp = r.some(b => b.p);
+  const w = el.clientWidth || 600, h = 210, L = 58, R = 12, T = 12, Bm = 26, vals = pts.flatMap(p => exp ? [p.a, p.e] : [p.a]);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 10) { lo -= 5; hi += 5; }
+  const stepOf = s => { const m = 10 ** Math.floor(Math.log10(s)); return [1, 2, 5, 10].map(k => k * m).find(k => k >= s); }, st = stepOf((hi - lo) / 3), ticks = []; lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
+  for (let v = lo; v <= hi + st / 2; v += st) ticks.push(v);
+  const x = i => L + i / (pts.length - 1) * (w - L - R), y = v => T + (hi - v) / (hi - lo) * (h - T - Bm), path = k => pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[k]).toFixed(1)).join(""), short = v => (v < 0 ? "−" : "") + "$" + (Math.abs(v) >= 1e4 ? Math.round(Math.abs(v) / 1e3) + "K" : n0(Math.abs(v)));
+  set(el, `<p class="keys"><span><i></i>Your profit</span>${exp ? `<span><i class="d"></i>What your EV said to expect</span>` : ""}</p><svg style="height:${h}px" viewBox="0 0 ${w} ${h}" role="img" aria-label="Profit after each settled bet, now ${usd(a)}">${ticks.map(v => `<line x1="${L}" x2="${w - R}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < st / 9 ? "var(--mute)" : "var(--line)"}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${short(v)}</text>`).join("")}
+    <text x="${L}" y="${h - 6}">First bet</text><text x="${w - R}" y="${h - 6}" text-anchor="end">Latest</text>${exp ? `<path d="${path("e")}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="6 4"/>` : ""}<path d="${path("a")}" fill="none" stroke="var(--yes)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(pts.length - 1)}" cy="${y(a)}" r="4.5" fill="var(--yes)" stroke="var(--bg)" stroke-width="2"/><line id="tx" y1="${T}" y2="${h - Bm}" stroke="var(--mute)" visibility="hidden"/></svg>`);
+  el.onpointermove = ev => {
+    const b = el.getBoundingClientRect(), i = Math.max(1, Math.min(pts.length - 1, Math.round((ev.clientX - b.left - L) / (w - L - R) * (pts.length - 1)))), p = pts[i], l = $("tx"), tip = $("tip");
+    if (!l) return; l.setAttribute("x1", x(i)); l.setAttribute("x2", x(i)); l.setAttribute("visibility", "visible");
+    tip.hidden = false; tip.textContent = `${usd(p.a)} after ${dayOf(p.b.done)}: ${p.b.what.slice(0, 60)} (${p.b.back >= p.b.stake ? "+" : "−"}${usd(Math.abs(p.b.back - p.b.stake))})${exp ? `. Expected ${usd(p.e)}` : ""}`;
+    tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, ev.clientX + 12)) + "px"; tip.style.top = ev.clientY - 44 + "px";
+  };
+  el.onpointerleave = () => { $("tip").hidden = true; $("tx")?.setAttribute("visibility", "hidden"); };
+}
+async function betClick(b, d) {
+  if (d.res || "cash" in d || b.id === "tadd") document.activeElement?.blur?.();          // phones keep focus in the box you were typing in
+  if (d.dog) { const [i, j] = d.dog.split(":"), g = D.plays[i], o = g.opts[j]; track({ what: `${g.team} to win + ${g.player} ${o.points}+ points`, type: "dog", p: o.p, legs: o.legs, start: g.start }); }
+  else if (d.res) { const i = d.res.indexOf(":"), st = d.res.slice(0, i), x = B.find(q => q.id === d.res.slice(i + 1)), v = st === "cashed" ? parseFloat($("t-cash").value.replace(/[$,\s]/g, "")) : null; if (!x) return true; if (st === "cashed" && !(v >= 0)) { tmsg = "Type how much you got back."; judge(); return true; } b.disabled = true; cash = null; await finish(x, st, v); }
+  else if ("cash" in d) { cash = d.cash || null; drawBets(); $("t-cash")?.focus(); }
+  else if (d.edit) { const x = B.find(q => q.id === d.edit); if (!x) return true; editing = x.id; tmsg = ""; draft = { legs: x.legs, start: x.start, close: x.close, pays: x.pays }; fill({ ...x, odds: oddsText(x.pays), p: x.p ? +(x.p * 100).toFixed(3) : "", day: iso(x.at) }); $("tform").scrollIntoView({ block: "start" }); judge(); }
+  else if (d.del) { if (sure !== d.del) { sure = d.del; drawBets(); setTimeout(() => { if (sure === d.del) { sure = null; drawBets(); } }, 5000); } else { sure = null; b.disabled = true; try { await disk.drop(d.del); tmsg = "Deleted."; if (editing === d.del) { editing = null; draft = {}; fill(); } } catch { tmsg = "That didn't delete. Try again."; } drawBets(); } }
+  else if (b.id === "tcancel") { editing = null; draft = {}; tmsg = ""; fill(); judge(); }
+  else if (b.id === "tall") { showAll = true; drawBets(); }
+  else if (b.id === "tcopy") { const s = JSON.stringify(B); try { await navigator.clipboard.writeText(s); $("tmove").textContent = `Copied ${B.length} bet${B.length === 1 ? "" : "s"}.`; } catch { $("t-paste").value = s; $("t-paste").select(); $("tmove").textContent = "Copying was blocked, so they're in the box above. Copy them from there."; } }
+  else if (b.id === "tadd") { const m = $("tmove"); try { let l; try { l = JSON.parse($("t-paste").value); } catch { throw Error("That isn't a copied list of bets."); } l = (Array.isArray(l) ? l : [l]).map(q => Bets.clean(q)); if (!l.length) throw Error("There are no bets in there."); $("t-paste").value = ""; if (await keep(l, "")) $("tmove").textContent = `Added ${l.length} bet${l.length === 1 ? "" : "s"}.`; } catch (x) { m.textContent = x.message; } }
+  else return false;
+  return true;
+}
+T$("type").innerHTML = Object.entries(Bets.KINDS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+$("t-books").innerHTML = BOOKS.map(b => `<option value="${b}">`).join("");
+T$("type").value = "single";
+/* What's being typed or picked survives a reload, which is what a new version of the phone page does. */
+function stash() { try { sessionStorage.setItem("typing", JSON.stringify({ form: Object.fromEntries(FIELDS.map(k => [k, T$(k).value])), ladder: T$("ladder").checked, draft, editing, picks, kg, odds })); } catch {} }
+try {
+  const s = JSON.parse(sessionStorage.getItem("typing"));
+  if (s) { ({ picks, kg, odds } = s); if (s.form.what || s.form.odds || s.form.stake) { ({ draft, editing } = s); fill({ ...s.form, ladder: s.ladder }); judge(); } }
+} catch {}
 
 /* ------------------------------------------------ loop and events */
 function draw() {
@@ -389,6 +591,7 @@ function draw() {
   if (view === "signals") drawSignals();
   if (view === "model") drawModel();
   if (view === "plays") drawPlays();
+  if (view === "dogs" && !D) drawDogs();
   if (view === "combos" && !K) drawCombos();
   if (view === "account") drawAccount();
 }
@@ -407,6 +610,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button");
   if (!b) return;
   const d = b.dataset;
+  if (await betClick(b, d)) return;
   if (d.game) { pick[view] = d.game; aim(); draw(); if (innerWidth < 760 || b.classList.contains("bx")) $("detail").scrollIntoView(); }
   else if (d.lad) { ladder = d.lad; drawDetail(); }
   else if ("tside" in d) { T.side = d.side; const f = find(T.ticker), p = d.side === "yes" ? f.q.ask : f.q.bid && 1 - f.q.bid; if (p) $("lim").value = +(p * 100).toFixed(1); calc(); }
@@ -417,7 +621,9 @@ document.addEventListener("click", async e => {
     if (innerWidth < 1120 || b.closest("#futures")) $("ticket").scrollIntoView({ block: "center" });
   }
   else if (d.leg) { const i = picks.findIndex(p => p[0] === d.leg), same = i >= 0 && picks[i][1] === d.side; if (i >= 0) picks.splice(i, 1); if (!same) picks.push([d.leg, d.side]); reprice(); }
-  else if (d.build) { const [k, i] = d.build.split(":"), x = K.builds[k][i]; picks = x.picks.map(p => [...p]); kg = K.games.find(g => g.legs.some(l => l.ticker === picks[0][0]))?.id ?? kg; if (SNAP) { kr = x; drawCombos(); } else await reprice(); scrollTo({ top: 0 }); }
+  else if (d.build) { const [k, i] = d.build.split(":"), x = K.builds[k][i]; picks = x.picks.map(p => [...p]); kg = K.games.find(g => g.legs.some(l => l.ticker === picks[0][0]))?.id ?? kg; await reprice(); if (!kr) { kr = x; kmsg = ""; drawCombos(); } scrollTo({ top: 0 }); }      // a leg may have moved since the build was made
+  else if (b.id === "ktrack") track({ what: kr.legs.map(l => l.label.replace(/^Not: Over/, "Under")).join(" + "), type: "combo", p: kr.p, odds, legs: picks.map((p, i) => ({ ticker: p[0], side: p[1], label: kr.legs[i].label })),
+    start: Math.min(...K.games.filter(g => g.legs.some(l => picks.some(p => p[0] === l.ticker))).map(g => g.start)) });
   else if (b.id === "kclear") { picks = []; odds = ""; reprice(); }
   else if (b.id === "kladder") { const v = decimal(odds); try { if (!v) throw Error("Enter the odds you were offered first."); const r = await api("/api/combos/ladder", { picks: picks.map(p => ({ ticker: p[0], side: p[1] })), pays: v }); kmsg = `Ladder bet placed on paper: ${usd(r.stake)} to win back ${usd(r.pays)}.`; } catch (x) { kmsg = x.message; } drawCombos(); }
   else if (d.lb) { b.disabled = true; try { const r = await api("/api/plays/bet", { ticker: d.lb, side: d.side }); fmsg = `Bought ${n0(r.count)} at ${c(r.price)} for ${usd(r.cost)}. Pays ${usd(r.pays, 0)} if it hits.`; } catch (x) { fmsg = x.message; } loadPlays(); }
@@ -425,9 +631,10 @@ document.addEventListener("click", async e => {
   else if (d.halt) { try { await api("/api/halt", { on: d.halt === "1" }); S = await api("/api/state"); draw(); } catch (x) { $("amsg").textContent = x.message; } }
   else if (d.cancel) { b.disabled = true; try { await api(`/api/cancel/${d.cancel}?ticker=${encodeURIComponent(d.ct)}`, {}); await loadAccount(); } catch (x) { $("amsg").textContent = x.message; b.disabled = false; } }
 });
-document.addEventListener("input", e => { if (["qty", "lim"].includes(e.target.id)) calc(); });
+document.addEventListener("input", e => { if (["qty", "lim"].includes(e.target.id)) calc(); else if (e.target.closest("#tform")) { tmsg = ""; judge(); } });
 document.addEventListener("submit", async e => {
   e.preventDefault();
+  if (e.target.id === "tform") return saveBet();
   const m = $("kmsg"); m.textContent = "Checking with Kalshi demo.";
   try { const r = await api("/api/key", { key_id: $("kid").value, pem: $("pem").value }); $("pem").value = ""; m.textContent = `Connected. Demo balance: ${usd(+r.balance.balance_dollars)}.`; loadAccount(); }
   catch (x) { m.textContent = x.message; }
@@ -435,6 +642,6 @@ document.addEventListener("submit", async e => {
 addEventListener("hashchange", route);
 addEventListener("resize", () => { if ($("hist")) { $("hist")._h = null; drawHistory(); } });
 setInterval(() => { if (!SNAP && T.ticker && !$("v-game").hidden && !document.hidden) loadBook(); }, 5000);
-setInterval(() => { if (!SNAP && view === "account") loadAccount(); if (!SNAP && view === "plays" && !document.hidden) loadPlays(); if (!SNAP && view === "combos" && !document.hidden && !picks.length) loadCombos(); }, 15000);
+setInterval(() => { if (!SNAP && view === "account") loadAccount(); if (!SNAP && view === "plays" && !document.hidden) loadPlays(); if (!SNAP && view === "combos" && !document.hidden && !picks.length) loadCombos(); if (!SNAP && view === "dogs" && !document.hidden) loadDogs(); if (!SNAP && view === "tracker" && !document.hidden) loadBets(); }, 15000);
 route(); tick();
 }

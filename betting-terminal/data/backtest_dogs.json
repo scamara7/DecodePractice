@@ -1,0 +1,493 @@
+{
+ "generated": "2026-12-23",
+ "seasons": 5,
+ "games": 5720,
+ "clear": 4.0,
+ "links": {
+  "team wins|PTS|dog 1": {
+   "r": 0.2444,
+   "raw": 0.2464,
+   "se": 0.0228,
+   "n": 5646
+  },
+  "team margin|PTS|dog 1": {
+   "r": 0.315,
+   "raw": 0.3164,
+   "se": 0.0212,
+   "n": 5646
+  },
+  "team wins|PTS|dog 2": {
+   "r": 0.1663,
+   "raw": 0.1683,
+   "se": 0.0185,
+   "n": 9000
+  },
+  "team margin|PTS|dog 2": {
+   "r": 0.2062,
+   "raw": 0.2076,
+   "se": 0.0172,
+   "n": 9000
+  },
+  "team wins|PTS|dog 3": {
+   "r": 0.1187,
+   "raw": 0.1214,
+   "se": 0.0185,
+   "n": 9000
+  },
+  "team margin|PTS|dog 3": {
+   "r": 0.1122,
+   "raw": 0.1148,
+   "se": 0.0175,
+   "n": 9000
+  },
+  "team wins|PTS|fav 1": {
+   "r": 0.0812,
+   "raw": 0.0873,
+   "se": 0.0239,
+   "n": 5642
+  },
+  "team margin|PTS|fav 1": {
+   "r": -0.0008,
+   "raw": -0.0079,
+   "se": 0.0227,
+   "n": 5642
+  },
+  "team wins|PTS|fav 2": {
+   "r": 0.1159,
+   "raw": 0.1188,
+   "se": 0.0189,
+   "n": 9000
+  },
+  "team margin|PTS|fav 2": {
+   "r": 0.0502,
+   "raw": 0.0554,
+   "se": 0.0179,
+   "n": 9000
+  },
+  "team wins|PTS|fav 3": {
+   "r": 0.1488,
+   "raw": 0.1511,
+   "se": 0.0189,
+   "n": 9000
+  },
+  "team margin|PTS|fav 3": {
+   "r": 0.1423,
+   "raw": 0.1444,
+   "se": 0.0176,
+   "n": 9000
+  },
+  "team wins|REB|dog 1": {
+   "r": 0.1909,
+   "raw": 0.1936,
+   "se": 0.0231,
+   "n": 5646
+  },
+  "team margin|REB|dog 1": {
+   "r": 0.1976,
+   "raw": 0.1999,
+   "se": 0.022,
+   "n": 5646
+  },
+  "team wins|REB|dog 2": {
+   "r": 0.1287,
+   "raw": 0.1312,
+   "se": 0.0184,
+   "n": 9000
+  },
+  "team margin|REB|dog 2": {
+   "r": 0.1674,
+   "raw": 0.1692,
+   "se": 0.0175,
+   "n": 9000
+  },
+  "team wins|REB|dog 3": {
+   "r": 0.1328,
+   "raw": 0.1352,
+   "se": 0.0183,
+   "n": 9000
+  },
+  "team margin|REB|dog 3": {
+   "r": 0.1353,
+   "raw": 0.1374,
+   "se": 0.0173,
+   "n": 9000
+  },
+  "team wins|REB|fav 1": {
+   "r": 0.0287,
+   "raw": 0.0393,
+   "se": 0.0239,
+   "n": 5642
+  },
+  "team margin|REB|fav 1": {
+   "r": -0.0148,
+   "raw": -0.0259,
+   "se": 0.0226,
+   "n": 5642
+  },
+  "team wins|REB|fav 2": {
+   "r": 0.0801,
+   "raw": 0.0841,
+   "se": 0.0188,
+   "n": 9000
+  },
+  "team margin|REB|fav 2": {
+   "r": 0.0186,
+   "raw": 0.0268,
+   "se": 0.0178,
+   "n": 9000
+  },
+  "team wins|REB|fav 3": {
+   "r": 0.0908,
+   "raw": 0.0944,
+   "se": 0.0189,
+   "n": 9000
+  },
+  "team margin|REB|fav 3": {
+   "r": 0.0597,
+   "raw": 0.0643,
+   "se": 0.0178,
+   "n": 9000
+  },
+  "team wins|AST|dog 1": {
+   "r": 0.1794,
+   "raw": 0.1822,
+   "se": 0.0228,
+   "n": 5646
+  },
+  "team margin|AST|dog 1": {
+   "r": 0.2002,
+   "raw": 0.2025,
+   "se": 0.0217,
+   "n": 5646
+  },
+  "team wins|AST|dog 2": {
+   "r": 0.147,
+   "raw": 0.1492,
+   "se": 0.0184,
+   "n": 9000
+  },
+  "team margin|AST|dog 2": {
+   "r": 0.1608,
+   "raw": 0.1626,
+   "se": 0.0174,
+   "n": 9000
+  },
+  "team wins|AST|dog 3": {
+   "r": 0.0871,
+   "raw": 0.0908,
+   "se": 0.0186,
+   "n": 9000
+  },
+  "team margin|AST|dog 3": {
+   "r": 0.0808,
+   "raw": 0.0843,
+   "se": 0.0175,
+   "n": 9000
+  },
+  "team wins|AST|fav 1": {
+   "r": 0.1533,
+   "raw": 0.1567,
+   "se": 0.0236,
+   "n": 5642
+  },
+  "team margin|AST|fav 1": {
+   "r": 0.0924,
+   "raw": 0.0973,
+   "se": 0.0222,
+   "n": 5642
+  },
+  "team wins|AST|fav 2": {
+   "r": 0.1467,
+   "raw": 0.149,
+   "se": 0.0187,
+   "n": 9000
+  },
+  "team margin|AST|fav 2": {
+   "r": 0.1224,
+   "raw": 0.1249,
+   "se": 0.0177,
+   "n": 9000
+  },
+  "team wins|AST|fav 3": {
+   "r": 0.1096,
+   "raw": 0.1127,
+   "se": 0.0192,
+   "n": 9000
+  },
+  "team margin|AST|fav 3": {
+   "r": 0.1083,
+   "raw": 0.1111,
+   "se": 0.0179,
+   "n": 9000
+  },
+  "team wins|3PT|dog 1": {
+   "r": 0.1811,
+   "raw": 0.1839,
+   "se": 0.0229,
+   "n": 5646
+  },
+  "team margin|3PT|dog 1": {
+   "r": 0.2302,
+   "raw": 0.2321,
+   "se": 0.0213,
+   "n": 5646
+  },
+  "team wins|3PT|dog 2": {
+   "r": 0.1179,
+   "raw": 0.1207,
+   "se": 0.0186,
+   "n": 9000
+  },
+  "team margin|3PT|dog 2": {
+   "r": 0.1636,
+   "raw": 0.1654,
+   "se": 0.0174,
+   "n": 9000
+  },
+  "team wins|3PT|dog 3": {
+   "r": 0.1006,
+   "raw": 0.1038,
+   "se": 0.0187,
+   "n": 9000
+  },
+  "team margin|3PT|dog 3": {
+   "r": 0.0922,
+   "raw": 0.0953,
+   "se": 0.0176,
+   "n": 9000
+  },
+  "team wins|3PT|fav 1": {
+   "r": 0.1494,
+   "raw": 0.1529,
+   "se": 0.0234,
+   "n": 5642
+  },
+  "team margin|3PT|fav 1": {
+   "r": 0.1149,
+   "raw": 0.1189,
+   "se": 0.0222,
+   "n": 5642
+  },
+  "team wins|3PT|fav 2": {
+   "r": 0.0906,
+   "raw": 0.0942,
+   "se": 0.0187,
+   "n": 9000
+  },
+  "team margin|3PT|fav 2": {
+   "r": 0.0722,
+   "raw": 0.0761,
+   "se": 0.0175,
+   "n": 9000
+  },
+  "team wins|3PT|fav 3": {
+   "r": 0.1273,
+   "raw": 0.13,
+   "se": 0.0189,
+   "n": 9000
+  },
+  "team margin|3PT|fav 3": {
+   "r": 0.1124,
+   "raw": 0.1151,
+   "se": 0.0179,
+   "n": 9000
+  }
+ },
+ "check": [
+  {
+   "name": "Underdog + its clear best player",
+   "over": 0.504,
+   "n": 869,
+   "alone": 0.1596,
+   "old": 0.1777,
+   "ours": 0.1928,
+   "hit": 0.1887,
+   "se": 0.0133
+  },
+  {
+   "name": "Underdog + its clear best player",
+   "over": 0.296,
+   "n": 869,
+   "alone": 0.0937,
+   "old": 0.1096,
+   "ours": 0.1232,
+   "hit": 0.1243,
+   "se": 0.0112
+  },
+  {
+   "name": "Underdog + its clear best player",
+   "over": 0.124,
+   "n": 869,
+   "alone": 0.0394,
+   "old": 0.0489,
+   "ours": 0.0573,
+   "hit": 0.0598,
+   "se": 0.008
+  },
+  {
+   "name": "Favorite + its clear best player",
+   "over": 0.543,
+   "n": 1080,
+   "alone": 0.3834,
+   "old": 0.4006,
+   "ours": 0.3924,
+   "hit": 0.3926,
+   "se": 0.0149
+  },
+  {
+   "name": "Favorite + its clear best player",
+   "over": 0.296,
+   "n": 1080,
+   "alone": 0.2093,
+   "old": 0.2241,
+   "ours": 0.2171,
+   "hit": 0.2241,
+   "se": 0.0127
+  },
+  {
+   "name": "Favorite + its clear best player",
+   "over": 0.119,
+   "n": 1080,
+   "alone": 0.0844,
+   "old": 0.0927,
+   "ours": 0.0888,
+   "hit": 0.0907,
+   "se": 0.0087
+  }
+ ],
+ "moneyline": [
+  {
+   "name": "Every underdog, sportsbook close",
+   "n": 5647,
+   "hit": 0.3209,
+   "cost": 0.3351,
+   "ret": -0.0573,
+   "lo": -0.0911,
+   "hi": -0.0242
+  },
+  {
+   "name": "Underdogs with a clear best player",
+   "n": 2839,
+   "hit": 0.3304,
+   "cost": 0.3427,
+   "ret": -0.0549,
+   "lo": -0.0999,
+   "hi": -0.0072
+  },
+  {
+   "name": "Under 15% to win",
+   "n": 702,
+   "hit": 0.1125,
+   "cost": 0.1364,
+   "ret": -0.2182,
+   "lo": -0.3572,
+   "hi": -0.0867
+  },
+  {
+   "name": "15% to 35%",
+   "n": 2514,
+   "hit": 0.2709,
+   "cost": 0.2837,
+   "ret": -0.0397,
+   "lo": -0.0917,
+   "hi": 0.0128
+  },
+  {
+   "name": "35% to 50%",
+   "n": 2431,
+   "hit": 0.4327,
+   "cost": 0.4457,
+   "ret": -0.029,
+   "lo": -0.0656,
+   "hi": 0.0089
+  },
+  {
+   "name": "Every underdog, Kalshi close",
+   "n": 521,
+   "hit": 0.3493,
+   "cost": 0.3457,
+   "ret": -0.0184,
+   "lo": -0.1215,
+   "hi": 0.0809
+  },
+  {
+   "name": "Kalshi, with a clear best player",
+   "n": 309,
+   "hit": 0.3236,
+   "cost": 0.3479,
+   "ret": -0.0824,
+   "lo": -0.2135,
+   "hi": 0.0534
+  }
+ ],
+ "stars": [
+  {
+   "name": "Underdog's best player, over",
+   "priced": 0.4388,
+   "n": 810,
+   "hit": 0.4086,
+   "cost": 0.4672,
+   "ret": -0.1037,
+   "lo": -0.1885,
+   "hi": -0.0222
+  },
+  {
+   "name": "Underdog's best player, under",
+   "priced": 0.5612,
+   "n": 810,
+   "hit": 0.5914,
+   "cost": 0.5895,
+   "ret": 0.0236,
+   "lo": -0.0332,
+   "hi": 0.0854
+  },
+  {
+   "name": "Favorite's best player, over",
+   "priced": 0.4688,
+   "n": 698,
+   "hit": 0.467,
+   "cost": 0.4948,
+   "ret": -0.0582,
+   "lo": -0.1376,
+   "hi": 0.027
+  },
+  {
+   "name": "Favorite's best player, under",
+   "priced": 0.5312,
+   "n": 698,
+   "hit": 0.533,
+   "cost": 0.5571,
+   "ret": -0.0345,
+   "lo": -0.1044,
+   "hi": 0.0331
+  }
+ ],
+ "together": [
+  {
+   "name": "Underdog wins + best player over",
+   "n": 810,
+   "games": 595,
+   "alone": 0.1458,
+   "ours": 0.1768,
+   "hit": 0.1642,
+   "ratio": 0.928,
+   "lo": 0.792,
+   "hi": 1.07,
+   "multiplied": -0.0133
+  },
+  {
+   "name": "Favorite wins + best player over",
+   "n": 698,
+   "games": 494,
+   "alone": 0.3281,
+   "ours": 0.3378,
+   "hit": 0.3438,
+   "ratio": 1.018,
+   "lo": 0.922,
+   "hi": 1.123,
+   "multiplied": -0.0275
+  }
+ ],
+ "priced_from": "2025-11-18",
+ "players": 1089
+}

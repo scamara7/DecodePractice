@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, engine, kalshi, store
+from . import config, engine, kalshi, store, tracker
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 WEB = config.ROOT / "web"
@@ -120,6 +120,37 @@ def ladder_combo(b: Combo):
     if not 1 < b.pays < 1000:
         raise HTTPException(400, "Enter the odds you were offered.")
     return guard(engine.ladder_combo, [(ticker_ok(x.ticker), x.side) for x in b.picks], b.pays)
+
+
+@app.get("/api/dogs")
+def dogs():
+    return engine.dog_state()
+
+
+class Tracked(BaseModel):
+    bets: list[dict]
+
+
+@app.get("/api/bets")
+def bets():
+    return tracker.every()
+
+
+@app.post("/api/bets")
+def save_bets(b: Tracked):
+    if not 1 <= len(b.bets) <= 2000:
+        raise HTTPException(400, "Send between 1 and 2,000 bets.")
+    return guard(tracker.save, b.bets)
+
+
+class BetId(BaseModel):
+    id: str
+
+
+@app.post("/api/bets/delete")
+def drop_bet(b: BetId):
+    tracker.remove(b.id)
+    return {"removed": b.id}
 
 
 @app.post("/api/cancel/{order_id}")

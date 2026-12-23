@@ -20,7 +20,7 @@ from . import config
 from .pricing import logit, unit_fee
 
 N, STATS = NormalDist(), ("PTS", "REB", "AST", "3PT")
-FILE = config.DATA / "correlations.json"
+FILE, ROLE_FILE = config.DATA / "correlations.json", config.DATA / "backtest_dogs.json"      # the second comes from edge.dogtest
 
 
 # ---------------------------------------------------------------- pricing
@@ -42,11 +42,34 @@ def key(a: dict, b: dict) -> tuple[str, float] | None:
         s, o = (a, b) if va == "stat" else (b, a)
         if o["var"] == "total":
             return f"total|{s['stat']}", 1.0
-        return f"team margin|{s['stat']}", 1.0 if s["home"] == o["home"] else -1.0
+        name = f"{'team wins' if o.get('win') else 'team margin'}|{s['stat']}" + (f"|{s['role']}" if s.get("role") else "")
+        return name, 1.0 if s["home"] == o["home"] else -1.0
     x, y = sorted((a["stat"], b["stat"]), key=STATS.index)
     if a["player"] == b["player"]:
         return ("same", 1.0) if x == y else (f"same player|{x}|{y}", 1.0)
     return f"{'teammates' if a['home'] == b['home'] else 'opponents'}|{x}|{y}", 1.0
+
+
+def strength(name: str, table: dict) -> float:
+    """The measured link, or the all-players figure when this kind of player or bet hasn't been measured."""
+    if name == "same":
+        return 1.0
+    if name not in table and name.startswith("team "):
+        name = "team margin|" + name.split("|")[1]
+    return table.get(name, {}).get("r", 0.0)
+
+
+def rank(points: dict[str, float], underdog: bool) -> dict[str, str]:
+    """Each player's role, from the points he's expected to score: "dog 1" is the underdog's best player,
+    2 is the next two, 3 is everyone else. How hard a player leans on his team winning depends on this."""
+    order = sorted(points, key=lambda k: -points[k])
+    return {k: f"{'dog' if underdog else 'fav'} {1 if i == 0 else 2 if i < 3 else 3}" for i, k in enumerate(order)}
+
+
+def middle(strikes: list[tuple[float, float]]) -> float:
+    """The points total a player is even money to pass, from the strike priced closest to 50%."""
+    k, p = min(strikes, key=lambda x: abs(x[1] - .5))
+    return k + N.inv_cdf(min(max(p, .02), .98)) * 1.66 * max(k, 4.0) ** .5
 
 
 def matrix(legs: list[dict], table: dict) -> np.ndarray:
@@ -57,8 +80,7 @@ def matrix(legs: list[dict], table: dict) -> np.ndarray:
         k = key(legs[i], legs[j])
         if k:
             t = table.get(legs[i]["league"], {}) if "league" in legs[i] else table
-            r = 1.0 if k[0] == "same" else t.get(k[0], {}).get("r", 0.0)
-            m[i, j] = m[j, i] = r * k[1] * (1 if legs[i]["over"] == legs[j]["over"] else -1)
+            m[i, j] = m[j, i] = strength(k[0], t) * k[1] * (1 if legs[i]["over"] == legs[j]["over"] else -1)
     return m
 
 
@@ -80,6 +102,15 @@ def joint(probs: list[float], corr: np.ndarray, draws: int = 200_000) -> float:
     return float((_normals(n, draws) @ a.T < cut).all(1).mean())
 
 
+@lru_cache(4)
+def links(league: str) -> dict:
+    """Every measured correlation: this season's, plus five seasons of how each kind of NBA player leans on his team winning."""
+    out = dict(json.loads(FILE.read_text())[league]["table"]) if FILE.exists() else {}
+    if league == "nba" and ROLE_FILE.exists():
+        out.update(json.loads(ROLE_FILE.read_text())["links"])
+    return out
+
+
 def price(legs: list[dict], table: dict, draws: int = 200_000) -> dict:
     """Fair chance of the combo, against simply multiplying the legs."""
     alone = float(np.prod([x["p"] for x in legs]))
@@ -97,7 +128,7 @@ def leg(ticker: str, side: str, p_yes: float, fav: float = 0.0) -> dict | None:
     if kind == "TOTAL":
         return dict(out, var="total")
     if kind in ("GAME", "SPREAD"):
-        return dict(out, var="margin", home=rest[:3] == home, fav=fav)
+        return dict(out, var="margin", home=rest[:3] == home, fav=fav, win=kind == "GAME")
     return dict(out, var="stat", stat=kind, home=rest[:3] == home, player=rest.rsplit("-", 1)[0])
 
 

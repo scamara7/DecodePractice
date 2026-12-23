@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import arb, combo, config, espn, futures, http, kalshi, ladder, polymarket, props, ratings, store
+from . import arb, combo, config, espn, futures, http, kalshi, ladder, polymarket, props, ratings, store, tracker
 from .names import NBA, norm
 from .pricing import (expit, kelly, logit, margin_mu_for, margin_pmf, p_margin_over, p_total_over, phi, pool, scaled_sigma,
                       unit_fee, walk)
@@ -33,7 +33,8 @@ _props = config.DATA / "backtest_props.json"
 PROPS = json.loads(_props.read_text()) if _props.exists() else None
 PROP_WEIGHT = PROPS["weight"] if PROPS else 0.0      # how far DraftKings' line has earned the right to move Kalshi's price
 _corr = json.loads(combo.FILE.read_text()) if combo.FILE.exists() else {}
-CORR = {lg: _corr.get(lg, {}).get("table", {}) for lg in config.LEAGUES}
+CORR = {lg: combo.links(lg) if lg in _corr else {} for lg in config.LEAGUES}
+DOG_TEST = json.loads(combo.ROLE_FILE.read_text()) if combo.ROLE_FILE.exists() else None
 _ct = config.DATA / "backtest_combos.json"
 COMBO_TEST = json.loads(_ct.read_text()) if _ct.exists() else None
 LEGS: dict[str, dict] = {}  # ticker -> how it moves with the rest of its game
@@ -141,16 +142,39 @@ def job_scan():
     scan()
 
 
-def job_settle():
-    open_ = sorted({f["ticker"] for f in store.rows(open_only=True) + store.rows(open_only=True, ladder=True)})
-    settle_combos([t for t in open_ if t.startswith("COMBO:")])
-    open_ = [t for t in open_ if not t.startswith("COMBO:")]
-    for t, m in (kalshi.markets(open_) if open_ else {}).items():
+def outcomes(tickers):
+    """{ticker: what YES paid} for the markets that are over."""
+    out = {}
+    for t, m in (kalshi.markets(sorted(tickers)) if tickers else {}).items():
         if m.get("status") in ("finalized", "settled") or m.get("settlement_ts"):
             v = m.get("settlement_value_dollars")
             v = float(v) if v not in (None, "") else {"yes": 1.0, "no": 0.0}.get(m.get("result"))
             if v is not None:
-                store.settle(t, v)
+                out[t] = v
+    return out
+
+
+def job_settle():
+    open_ = {f["ticker"] for f in store.rows(open_only=True) + store.rows(open_only=True, ladder=True)}
+    settle_combos(sorted(t for t in open_ if t.startswith("COMBO:")))
+    for t, v in outcomes({t for t in open_ if not t.startswith("COMBO:")}).items():
+        store.settle(t, v)
+
+
+def job_tracker():
+    """Grades tracked bets whose legs are Kalshi markets, and notes what each was worth at tip-off."""
+    legs = {x["ticker"] for b in tracker.every() if b["status"] == "open" for x in b["legs"]}
+    if not legs:
+        return
+    games = combo_games()
+    known = {x["ticker"]: x for g in games for x in g["legs"]}
+
+    def chance(b):
+        if any(x["ticker"] not in known for x in b["legs"]):
+            return None
+        return combo.price([_take(known[x["ticker"]], x["side"]) for x in b["legs"]], CORR, 60_000)["p"]
+
+    tracker.settle(outcomes(legs), chance)
 
 
 def settle_combos(tickers):
@@ -176,7 +200,7 @@ def _set(key, fn, *a):
 
 def schedule():
     jobs = [("injuries", 600, lambda: _set("injuries", espn.injuries)), ("paper", 20, job_paper), ("settle", 90, job_settle),
-            ("scan", 30, job_scan)]
+            ("scan", 30, job_scan), ("tracker", 90, job_tracker)]
     jobs += [("props_kalshi", 150, job_props_kalshi), ("builds", 120, job_builds)]
     if PROP_WEIGHT:                                  # DraftKings' props only matter if they've earned a say in the price
         jobs.append(("props_dk", 90, job_props_dk))
@@ -302,10 +326,10 @@ def build_game(g, lg, idx, poly):
     usable = fair and not over and g["start"] > time.time() and fresh(f"game_{lg}") and \
         ((src["dk"] and fresh(f"slate_{lg}")) or (src["poly"] and fresh(f"poly_{lg}")))
     fav = float(np.sign(fair - .5)) if fair else 0.0
-    link = lambda q, var, home=None: LEGS.update({q["ticker"]: dict(league=lg, game=event, var=var, home=home, fav=fav)})
+    link = lambda q, var, home=None, win=False: LEGS.update({q["ticker"]: dict(league=lg, game=event, var=var, home=home, fav=fav, win=win)})
     if qh and qa:
-        link(qh, "margin", True)
-        link(qa, "margin", False)
+        link(qh, "margin", True, True)
+        link(qa, "margin", False, True)
         register(qh, f"{h['name']} to win", event, fair, g["start"], live, usable, "moneyline", outside)
         register(qa, f"{a['name']} to win", event, 1 - fair if fair else None, g["start"], live, usable, "moneyline",
                  {k: 1 - v if v is not None else None for k, v in outside.items()})
@@ -533,7 +557,28 @@ def combo_games():
                 if p and q["ask"] - q["bid"] <= .06 and .03 < p < .97:
                     ok.append(dict(x, ticker=q["ticker"], p=round(p, 4), strike=q["strike"]))
             if ok:
-                out.append(dict(id=g["id"], league=lg, name=f"{g['away']['name']} at {g['home']['name']}", start=g["start"], legs=ok))
+                out.append(dict(id=g["id"], league=lg, name=f"{g['away']['name']} at {g['home']['name']}", start=g["start"], legs=ok,
+                                points=roles(ok, g["fair"] or (g["k"] or {}).get("p")) if lg == "nba" else {}))
+    return out
+
+
+def roles(legs, p_home):
+    """Marks each player as his team's best, second or third, or one of the rest, by his points line. Returns those lines."""
+    out = {}
+    for home in (True, False):
+        by: dict = {}
+        for x in legs:
+            if x["var"] == "stat" and x["home"] == home and x["stat"] == "PTS":
+                by.setdefault(x["player"], []).append((x["strike"], x["p"]))
+        pts = {k: round(combo.middle(v), 1) for k, v in by.items()}
+        if not p_home or not pts:
+            continue
+        underdog = (p_home if home else 1 - p_home) < .5
+        role = combo.rank(pts, underdog)
+        for x in legs:
+            if x["var"] == "stat" and x["home"] == home:
+                x["role"] = role.get(x["player"], ("dog" if underdog else "fav") + " 3")
+        out["home" if home else "away"] = pts
     return out
 
 
@@ -605,9 +650,40 @@ def job_builds():
     RAW["builds"] = out
 
 
+DOG_CLEAR = DOG_TEST["clear"] if DOG_TEST else 4.0     # points ahead of the next teammate
+
+
+def dog_plays():
+    """Every upcoming NBA underdog with a clear best player: the team to win plus his points, priced as one bet."""
+    out = []
+    for g in combo_games():
+        if g["league"] != "nba":
+            continue
+        win = {x["home"]: x for x in g["legs"] if x.get("win")}
+        for home, x in win.items():
+            pts = sorted(g["points"].get("home" if home else "away", {}).items(), key=lambda v: -v[1])
+            if x["p"] >= .5 or len(pts) < 2 or pts[0][1] - pts[1][1] < DOG_CLEAR:
+                continue
+            opts, star = [], sorted((y for y in g["legs"] if y["var"] == "stat" and y["stat"] == "PTS" and y["player"] == pts[0][0]), key=lambda y: y["strike"])
+            for y in star:
+                r = combo.price([_take(x, "yes"), _take(y, "yes")], CORR, 60_000)
+                if r["p"] >= .01:
+                    opts.append(dict(points=int(y["strike"] + .5), over=y["p"], p=round(r["p"], 4), alone=round(r["alone"], 4), need=combo.terms(r["p"]),
+                                     legs=[dict(ticker=z["ticker"], side="yes", label=z["label"]) for z in (x, y)]))
+            if opts:
+                out.append(dict(game=g["name"], start=g["start"], team=x["label"].replace(" to win", ""), win=x["p"], player=star[0]["group"], line=pts[0][1],
+                                gap=round(pts[0][1] - pts[1][1], 1), opts=opts))
+    return sorted(out, key=lambda v: v["start"])
+
+
+def dog_state():
+    return dict(plays=dog_plays(), test=DOG_TEST, waiting=not RAW.get("props_index"), clear=DOG_CLEAR,
+                real=next((r for r in (COMBO_TEST or {}).get("groups", []) if r["name"].startswith("Underdog +")), None))
+
+
 def combo_state():
     return dict(games=combo_games(), builds=RAW.get("builds", {}), test=COMBO_TEST, corr={lg: dict(games=v.get("games"), player_games=v.get("player_games"),
-                table=v["table"], check=v.get("check")) for lg, v in _corr.items() if isinstance(v, dict)})
+                table=CORR[lg], check=v.get("check")) for lg, v in _corr.items() if isinstance(v, dict)})
 
 
 def ladder_combo(picks, pays):

@@ -8,6 +8,9 @@ import requests
 from edge import ladder
 
 ROOT, BASE = Path(__file__).parent, "http://127.0.0.1:8787"
+ABOUT = ("A bet tracker and betting terminal for the NBA and college football on Kalshi. Log bets, see profit, return and expected wins, and follow a $1,000 ladder. "
+         "Also prices combos with correlation, lists underdogs with a clear best player, compares Kalshi, DraftKings and Polymarket, and shows how each betting "
+         "theory tested on real prices. Prices are from the last update; the bet log saves. Dark trading-desk look, like a Bloomberg terminal.")
 
 
 def main():
@@ -28,23 +31,30 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         snap.update({k: v for k, v in ex.map(fetch, want) if v})
     print(len(snap) - 1, "of", len(want), "books and charts included")
-    snap["/api/combos"] = requests.get(BASE + "/api/combos", timeout=60).json()
+    for path in ("/api/combos", "/api/dogs"):
+        snap[path] = requests.get(BASE + path, timeout=60).json()
     snap["/api/plays"] = dict(requests.get(BASE + "/api/plays", timeout=60).json(), run=ladder.next_step([]), runs=1, bets=[], open=None)
     p = {"paper": {"cash": 10000, "open_cost": 0, "realized": 0, "settled": 0, "clv": None, "clv_n": 0, "equity": 10000, "fills": []}}
     snap["/api/portfolio"] = p                       # never publish the real account
+    out = ROOT / "snapshot"
+    out.mkdir(exist_ok=True)
+    (out / "index.html").write_text(page(snap))
+    print(out / "index.html", f"{(out / 'index.html').stat().st_size / 1e6:.1f} MB")
+
+
+def page(snap: dict) -> str:
+    """The whole terminal as one HTML file with this data baked in."""
     data = json.dumps(snap, separators=(",", ":")).replace("<", "\\u003c")
     html = (ROOT / "web/index.html").read_text()
     html = html.replace('<link rel="stylesheet" href="style.css">', "<style>" + (ROOT / "web/style.css").read_text() + "</style>")
-    html = html.replace("<title>Edge Desk</title>", '<title>Edge Desk</title>\n<meta name="claude:search" content="A read-only '
-        'snapshot of a sports prediction-market terminal for NBA and college football, with a College Football Playoff bracket. '
-        'Compare Kalshi, DraftKings and Polymarket prices, browse spreads, totals and futures, and see how the forecasts tested. '
-        'Dark trading-desk look, like a Bloomberg terminal.">')
-    html = html.replace(
-        '<script src="app.js"></script>', "<script>window.SNAPSHOT=" + data + "</script>\n<script>" + (ROOT / "web/app.js").read_text() + "</script>")
-    out = ROOT / "snapshot"
-    out.mkdir(exist_ok=True)
-    (out / "index.html").write_text(html)
-    print(out / "index.html", f"{len(html) / 1e6:.1f} MB")
+    html = html.replace("<title>Edge Desk</title>", '<title>Edge Desk</title>\n<meta name="claude:search" content="' + ABOUT + '">')
+    js = "<script>window.SNAPSHOT=" + data + "</script>"
+    for f in ("bets.js", "price.js", "app.js"):
+        tag = f'<script src="{f}"></script>'
+        assert tag in html, f
+        html = html.replace(tag, js + "\n<script>" + (ROOT / "web" / f).read_text() + "</script>")
+        js = ""
+    return html
 
 
 if __name__ == "__main__":

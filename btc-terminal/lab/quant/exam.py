@@ -3,6 +3,7 @@
 python3 exam.py freeze          writes frozen.json; commit it before going on
 python3 exam.py run             one model per week, trained on every day before it; October is replayed too, as practice
 python3 exam.py score           the verdict, and what a $25,000 account would have done month by month; writes public/goal.json
+python3 exam.py placebo         the same orders on the same days with each day's opinions swapped for another day's: must lose; added to goal.json
 
 How the rule came about. Version 1 was chosen on October 3 to November 1 and frozen (commit b24343e). A first look at every fourth day of the
 exam months gave +1.70c per contract, z 3.8, but only +1.16c, z 2.6 once fills were made stricter (orders.trade, `strict`). Version 2 trains and
@@ -121,9 +122,22 @@ def report(tag='sealed', most=25, some=20):
     return json.loads(json.dumps(out, default=float))
 
 
+def placebo(r, ok, shift=1, want=400.):
+    """Is the profit knowledge, or does the simulator hand it out? Every coin and moment gets the model's view from `shift` days later, added to today's
+    price. The orders look just like the real ones but know nothing."""
+    S = {}; files = sorted(f for f in os.listdir(OUT) if f.startswith(f"sig-{r['name']}-") and f.endswith('.npz'))
+    for f in files: z = np.load(OUT + f); S.update({d: z[d] for d in z.files if ok(d)})
+    days = sorted(S); i = F.NAMES.index('lm'); own = {}; Z = {}
+    for d in days: x = np.load(f'{F.OUT}{d}.npz')['X'][..., i]; own[d] = np.stack([x, -x], -1)[..., None]
+    for k, d in enumerate(days): o = days[(k + shift) % len(days)]; Z[d] = (own[d] + np.nan_to_num(S[o] - own[o])).astype(np.float32)
+    return stats(K.run(Z, [setting(r, want)])[0])
+
+
 if __name__ == '__main__':
     if sys.argv[1] == 'freeze': json.dump(RULE, open(FROZEN, 'w'), indent=1); print('frozen')
     elif sys.argv[1] == 'run': r = json.load(open(FROZEN)); run(r, r['first'], '2026-11-01', 'sealed')
+    elif sys.argv[1] == 'placebo':
+        r = json.load(open(FROZEN)); f = os.path.join(HERE, '../../public/goal.json'); R = json.load(open(f)); R['placebo'] = json.loads(json.dumps(placebo(r, lambda d: r['first'] <= d <= r['last'] and not first_batch(d)), default=float)); json.dump(R, open(f, 'w')); print({k: round(v, 2) for k, v in R['placebo'].items()})
     else:
         R = report(); json.dump(R, open(os.path.join(HERE, '../../public/goal.json'), 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
         for m in R['months']: print(m['month'], 'practice' if m.get('practice') else '', f"x{m['mult']:.2f}, worst fall {100 * m['fall']:.0f}%, {m['n']} trades, {m['cents']:+.2f}c, z {m['z']:+.2f}")

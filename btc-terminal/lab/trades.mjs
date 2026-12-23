@@ -13,7 +13,7 @@ const [coins = 'BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR', from = '2025-12-11', to
 let ok = 0, refused = 0;
 async function get(path) {
   for (let k = 0; ; k++) {
-    const r = await fetch(K + path, { signal: AbortSignal.timeout(40000), headers: { 'user-agent': 'btc-terminal' } }).then(async r => r.ok ? { body: await r.json() } : (await r.arrayBuffer(), { status: r.status }), () => ({ status: 599 }));
+    const r = await fetch(K + path, { signal: AbortSignal.timeout(40000), headers: { 'user-agent': 'btc-terminal' } }).then(async r => r.ok ? { body: await r.json() } : (await r.arrayBuffer(), { status: r.status })).catch(() => ({ status: 599 })); // a dropped connection is just another retry
     if (r.body) { ok++; return r.body; } if (r.status === 404) return null; if (r.status !== 429 && r.status < 500 || k > 600) throw new Error(`${path}: ${r.status}`); if (r.status === 429) refused++; await sleep(200 + Math.random() * 150);
   }
 }

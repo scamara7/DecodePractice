@@ -101,7 +101,8 @@ const ticker = (coin, close) => { const p = Object.fromEntries(names.formatToPar
 
 export class Desk {
   constructor(model, file) { this.M = model; this.file = file; this.status = 'starting'; this.spots = []; this.w = null; this.S = { cash: CASH, since: Date.now(), month: '', peak: CASH, open: [], trades: [], curve: [[Date.now(), CASH]] }; }
-  async save() { if (!this.file) return; await mkdir(new URL('.', this.file), { recursive: true }); const t = new URL(this.file.href + '.tmp'); await writeFile(t, JSON.stringify(this.S)); await rename(t, this.file); }
+  // One write at a time: several coins can fill in the same moment.
+  save() { return this.saving = (this.saving || Promise.resolve()).then(async () => { if (!this.file) return; await mkdir(new URL('.', this.file), { recursive: true }); const t = new URL(this.file.href + '.tmp'); await writeFile(t, JSON.stringify(this.S)); await rename(t, this.file); }).catch(e => { this.status = 'could not save: ' + e.message; }); }
   add(S, rows) { for (const r of rows) { const t = r[0] / 1000, last = S.close.at(-1); if (r[0] + 1000 > Date.now()) continue; while (S.n && S.from + S.n < t) push(S, last, 0, 0); if (!S.n) S.from = t; if (S.from + S.n === t) push(S, +r[4], +r[7], +r[10]); } }
   // 25 hours of 1-second prices per coin; needed once, takes about half a minute.
   async history() {
@@ -126,6 +127,7 @@ export class Desk {
   }
   async tickAt(sec, w) {
     const mark = sec >= FIRST && sec <= LAST && (sec - GRID0) % STEP === 0, busy = COINS.map((_, c) => c).filter(c => w.O[c] && w.O[c].got < w.want && (w.O[c].side >= 0 || w.O[c].next)), lag = c => clip(w.open + sec - this.spots[c].from - this.spots[c].n, 0, 30), at = c => logit(spotFair(this.spots[c], w.open, sec - 1, lag(c)), 1e-4), arrive = () => Date.now() - w.open * 1000 + 300;
+    if (sec >= LAST + STEP) { if (busy.length) { await Promise.all(busy.map(c => this.prints(c, w))); for (const c of busy) if (w.O[c].side >= 0 && !(w.O[c].next?.side < 0)) w.O[c].next = { side: -1, price: 0, ahead: 0, ms: arrive() }; } return; }      // too late in the window: pull everything
     if (sec === 120 || sec === 200) w.prev = await this.before(w.open);
     if (sec < FIRST && sec % 20 === 5) return void await Promise.all(COINS.map((_, c) => this.prints(c, w)));      // spreads the reading of a busy window
     if (mark) {

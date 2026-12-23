@@ -3,7 +3,7 @@
 `load(coin, day)`  -> trades of all contracts that opened that UTC day.
 `fair(coin, day)`  -> [contracts, 900] fair YES probability at the END of each second, from 1-second spot prices only.
 """
-import os, json, datetime as D, numpy as np
+import os, json, functools, datetime as D, numpy as np
 
 DIR = os.path.join(os.path.dirname(__file__), '../../data/trades/')
 S1 = os.path.join(os.path.dirname(__file__), '../../data/s1/')
@@ -11,8 +11,12 @@ MK = os.path.join(os.path.dirname(__file__), '../../data/year/')
 REC = np.dtype([('ms', '<u4'), ('px', '<u2'), ('n', '<f4')])
 
 
+@functools.lru_cache(16)
 def results(coin):
-    m = np.array(json.load(open(f'{MK}{coin}.markets.json')), dtype=np.float64); return {int(a): (b, int(c)) for a, b, c, _ in m}
+    """{close time: (opening price, 1 if YES won)} from the archive list and, for days after Nov 1, from the candle file."""
+    r = {int(a): (b, int(c)) for a, b, c, _ in json.load(open(f'{MK}{coin}.markets.json'))}; f = f'{MK}../{coin}.json'
+    if os.path.exists(f): r.update({int(m[0]): (m[1], int(m[2])) for m in json.load(open(f))['markets']})
+    return r
 
 
 def load(coin, day):

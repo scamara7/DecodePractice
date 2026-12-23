@@ -3,6 +3,7 @@
 // Usage: node lab/fetch.mjs [days=50]        BTC only, for the page
 //        node lab/fetch.mjs [days=50] all    every coin, into data/<COIN>.json, for lab/arena.mjs (about 15 minutes)
 //        node lab/fetch.mjs [days=30] old    every coin, the days before Kalshi's archive cutoff, into data/old/
+//        node lab/fetch.mjs [days=60] more   metals, oil, gas, currencies, yields and the S&P 500, into data/more/ (no spot prices)
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 const K = 'https://api.elections.kalshi.com/trade-api/v2', CB = 'https://api.exchange.coinbase.com/products';
 const old = process.argv[3] === 'old', days = Number(process.argv[2] || (old ? 30 : 50)), sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -27,16 +28,16 @@ async function get(url) {
 }
 const sec = s => Date.parse(s) / 1000, mils = x => x == null ? null : Math.round(Number(x) * 1000);
 
-const every = old || process.argv[3] === 'all', until = old ? sec((await get(`${K}/historical/cutoff`)).market_settled_ts) : Date.now() / 1000, since = Math.floor(until - days * 86400), COINS = every ? ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'] : ['BTC'];
+const more = process.argv[3] === 'more', every = old || more || process.argv[3] === 'all', until = old ? sec((await get(`${K}/historical/cutoff`)).market_settled_ts) : Date.now() / 1000, since = Math.floor(until - days * 86400), COINS = more ? ['GOLD', 'SILVER', 'WTI', 'INX', 'NATGAS', 'COPPER', 'BRENT', 'USDJPY', 'EURUSD', 'PLATINUM', 'PALLADIUM', 'GBPUSD', 'USDCAD', 'AUDUSD', '10YRRATE', '2YRRATE', '30YRRATE', '5YRRATE'] : every ? ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'] : ['BTC'];
 async function grab(coin) {
-const file = new URL(every ? `../data/${old ? 'old/' : ''}${coin}.json` : '../public/history.json', import.meta.url);
+const file = new URL(every ? `../data/${old ? 'old/' : more ? 'more/' : ''}${coin}.json` : '../public/history.json', import.meta.url);
 if (every && Date.now() - (await stat(file).catch(() => ({ mtimeMs: 0 }))).mtimeMs < 6 * 3600e3) return console.log(coin, 'already fetched today');
 const markets = []; let cursor = '';
 do {
   const d = await get(`${K}/${old ? 'historical/markets?' : 'markets?status=settled&'}series_ticker=KX${coin}15M&limit=1000${cursor && '&cursor=' + cursor}`);
   if (!d.markets.length) break; markets.push(...d.markets); cursor = d.cursor;
 } while (cursor && sec(markets.at(-1).close_time) > since);
-const M = markets.filter(m => sec(m.close_time) > since && sec(m.close_time) <= until && m.floor_strike && ['yes', 'no'].includes(m.result))
+const M = markets.filter(m => sec(m.close_time) > since && sec(m.close_time) <= until && m.floor_strike != null && ['yes', 'no'].includes(m.result))
   .map(m => ({ t: m.ticker, c: sec(m.close_time), k: m.floor_strike, r: m.result === 'yes' ? 1 : 0, v: Math.round(m.volume_fp) })).sort((a, b) => a.c - b.c);
 console.log(coin, M.length, 'settled contracts'); if (!M.length) return;
 
@@ -49,7 +50,7 @@ for (const [i, g] of groups.entries()) {
   if (i % 20 === 0) console.log(`${coin} quotes ${i}/${groups.length}`);
 }
 const t0 = Math.floor((M[0].c - 900 - 3 * 3600) / 60) * 60, n = Math.floor((M.at(-1).c - t0) / 60) + 1, btc = Array(n).fill(null), jobs = [];
-for (let a = t0; a < M.at(-1).c; a += 290 * 60) jobs.push(a);
+for (let a = t0; !more && a < M.at(-1).c; a += 290 * 60) jobs.push(a);
 await Promise.all([0, 1, 2].map(async () => { while (jobs.length) { const a = jobs.shift(); for (const [t, , , , c] of await get(`${CB}/${coin}-USD/candles?granularity=60&start=${a}&end=${a + 289 * 60}`)) { const i = (t - t0) / 60; if (i >= 0 && i < n) btc[i] = c; } await sleep(200); } }));
 
 // q[i] = [bid, ask, low, high] for minute i+1 of the contract, in tenths of a cent, or null.

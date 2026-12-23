@@ -1,0 +1,82 @@
+"""python3 -m unittest test_quant     Checks the order simulator by hand-made tapes, and that nothing in the pipeline can see the future."""
+import os, sys, shutil, tempfile, unittest, struct, warnings, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
+import orders as O, fine as F, ticks as T, tape as P
+
+GRID = np.arange(180, 781, 15)
+
+
+def tape(rows):
+    """rows: (ms, YES price, taker bought YES, contracts) of one contract -> arguments for trade()"""
+    ms = np.array([r[0] for r in rows], np.int64); p = np.array([r[1] for r in rows], float); y = np.array([bool(r[2]) for r in rows]); n = np.array([r[3] for r in rows], float); return np.array([0, len(rows)]), ms, p, y, n
+
+
+def play(rows, sig, bid=.40, ask=.42, V=None, **kw):
+    a = dict(e0=.04, keep=.03, kappa=1., lat=1000, queue=50., want=100., crowd=0.); a.update(kw); A = np.full((1, 900), ask); B = np.full((1, 900), bid); V = np.zeros((1, 900), np.float32) if V is None else V
+    s = np.full((1, len(GRID), 2), np.nan); s[0, :, 0] = np.log(sig / (1 - sig)); return O.trade(*tape(rows), A, B, V, s, GRID, 4, 39, a['e0'], a['keep'], a['kappa'], a['lat'], a['queue'], a['want'], .015, a['crowd'])[0]
+
+
+class Orders(unittest.TestCase):
+    def test_waits_its_turn_in_the_queue(self):                       # spread of one tick: we join at .40 behind 50 contracts
+        r = play([(250000, .40, 0, 30), (251000, .40, 0, 30), (252000, .40, 0, 500)], .5, ask=.41); self.assertAlmostEqual(r[3], 100); self.assertAlmostEqual(r[2], 40.); self.assertEqual(r[4], 251000)
+        r = play([(250000, .40, 0, 30), (251000, .40, 0, 30)], .5, ask=.41); self.assertAlmostEqual(r[3], 10)
+
+    def test_steps_ahead_when_there_is_room(self):
+        r = play([(250000, .40, 0, 30)], .5); self.assertAlmostEqual(r[5], .41); self.assertAlmostEqual(r[3], 30)
+
+    def test_buyers_do_not_fill_a_bid(self):
+        self.assertEqual(play([(250000, .42, 1, 500)], .5)[1], -1)
+
+    def test_a_move_through_us_fills_us(self):
+        r = play([(250000, .39, 0, 1)], .5, ask=.41, crowd=1000.); self.assertAlmostEqual(r[3], 100)
+        r = play([(250000, .39, 1, 1)], .5, ask=.41, crowd=1000.); self.assertAlmostEqual(r[3], 100)           # an offer below our bid means we were hit first
+
+    def test_nothing_before_the_order_arrives(self):                   # first grid time is 240 s, reaction one second
+        self.assertEqual(play([(240999, .40, 0, 500)], .5)[1], -1); self.assertGreater(play([(241001, .40, 0, 500)], .5)[3], 0)
+
+    def test_needs_enough_value(self):
+        self.assertEqual(play([(250000, .40, 0, 500)], .43)[1], -1)
+
+    def test_pulled_when_the_coin_turns(self):                         # the coin's own price drops at second 245: gone from 247.0 on, one second after it is known
+        V = np.zeros((1, 900), np.float32); V[0, 245:] = -.4; self.assertEqual(play([(247001, .40, 0, 500)], .5, V=V)[1], -1); self.assertGreater(play([(246900, .40, 0, 500)], .5, V=V)[3], 0)
+
+    def test_post_only(self):                                          # the offer falls onto our price before the order arrives
+        A = np.full((1, 900), .41); A[0, 240:] = .40; B = np.full((1, 900), .40); B[0, 240:] = .39; s = np.full((1, len(GRID), 2), np.nan); s[0, 4, 0] = 0.
+        self.assertEqual(O.trade(*tape([(241500, .39, 0, 500)]), A, B, np.zeros((1, 900), np.float32), s, GRID, 4, 4, .04, .03, 1., 1000, 0., 100., .015, 1e9)[0][1], -1)
+
+
+class NoPeeking(unittest.TestCase):
+    """Rewrites everything after second 420 of one 15-minute window with garbage and checks that no earlier feature, quote or fair value moves."""
+    @classmethod
+    def setUpClass(c):
+        c.day = '2026-10-20'
+        if not all(os.path.exists(f'{T.DIR}{k}-{c.day}.bin') for k in F.Q.COINS): raise unittest.SkipTest('no tape on disk')
+        c.keep = (T.DIR, T.S1, F.OUT); c.tmp = tempfile.mkdtemp() + '/'; c.slot = 50; c.cut = 420; os.makedirs(c.tmp + 'trades'); os.makedirs(c.tmp + 's1'); os.makedirs(c.tmp + 'a'); os.makedirs(c.tmp + 'b'); F.OUT = c.tmp + 'a/'; F.day(c.day); rng = np.random.default_rng(1)
+        for k in F.Q.COINS:
+            raw = open(f'{T.DIR}{k}-{c.day}.bin', 'rb').read(); i = 0; out = []
+            while i < len(raw):
+                cl, n = struct.unpack_from('<II', raw, i); r = np.frombuffer(raw, T.REC, n, i + 8).copy(); i += 8 + 10 * n
+                if (cl // 900) % 96 == (c.slot + 1) % 96: late = r['ms'] >= c.cut * 1000; r['px'][late] = rng.integers(1, 999, late.sum()) + 32768 * rng.integers(0, 2, late.sum()); r['n'][late] = rng.random(late.sum()) * 1e4
+                if (cl // 900) % 96 != (c.slot + 1) % 96 and ((cl // 900 - 1) % 96) > c.slot: r['px'] = 500
+                out.append(struct.pack('<II', cl, n) + r.tobytes())
+            open(f'{c.tmp}trades/{k}-{c.day}.bin', 'wb').write(b''.join(out))
+            for f in os.listdir(T.S1):
+                if f in (f'{k}-2026-10-19.npy', f'{k}-2026-10-20.npy', f'{k}-2026-10-21.npy'):
+                    x = np.load(T.S1 + f).copy()
+                    if '10-20' in f: x[c.slot * 900 + c.cut:] *= 1 + rng.random((86400 - c.slot * 900 - c.cut, 5))
+                    if '10-21' in f: x *= 3
+                    np.save(c.tmp + 's1/' + f, x)
+        T.DIR, T.S1, F.OUT = c.tmp + 'trades/', c.tmp + 's1/', c.tmp + 'b/'; F.day(c.day); c.a, c.b = [dict(np.load(f'{c.tmp}{k}/{c.day}.npz')) for k in 'ab']
+
+    @classmethod
+    def tearDownClass(c): T.DIR, T.S1, F.OUT = c.keep; shutil.rmtree(c.tmp)
+
+    def test_features_know_only_the_past(self):
+        g = F.GRID <= self.cut
+        for k in ('X', 'bid', 'ask'):
+            np.testing.assert_allclose(self.a[k][:, :self.slot], self.b[k][:, :self.slot], rtol=1e-5, atol=1e-5, equal_nan=True)                    # every earlier window
+            np.testing.assert_allclose(self.a[k][:, self.slot][:, g], self.b[k][:, self.slot][:, g], rtol=1e-4, atol=1e-4, equal_nan=True)          # this window up to the cut
+        self.assertFalse(np.allclose(self.a['X'][:, self.slot][:, ~g], self.b['X'][:, self.slot][:, ~g], equal_nan=True))                            # and the garbage did reach the rest
+
+
+if __name__ == '__main__': unittest.main()

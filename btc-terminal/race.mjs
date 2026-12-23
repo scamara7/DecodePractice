@@ -30,8 +30,8 @@ export class Race {
     w.teams = this.live.filter(r => !r.open.length).map(r => { const want = this.want(r, now); return { S: r, want, O: COINS.map((c, i) => i ? new Order(this.rule, this.M.depth[c], this.M.depth[c], want) : null) }; });
   }
   // Contracts an order. A number: that many times the desk's bets, which are 16 contracts for every $1,000. Otherwise Browne's bets for a goal with a deadline: more the less time is left,
-  // less near the goal; `swing` is what a contract wins or loses in a typical window.
-  want(r, now) { const b = this.R.bets[r.gear], { goal, cap } = this.R; return Math.min(cap, b.times ? b.times * goal * height(r.cash / goal) / (b.swing * Math.sqrt(Math.max(1, (r.end - now) / WINDOW))) : b * .016 * r.cash); }
+  // less near the goal; `swing` is what a contract wins or loses in a typical window. It aims a little past the goal, because just under its aim it bets almost nothing.
+  want(r, now) { const b = this.R.bets[r.gear], { goal, cap } = this.R, G = b.aim * goal; return Math.min(cap, b.times ? b.times * G * height(r.cash / G) / (b.swing * Math.sqrt(Math.max(1, (r.end - now) / WINDOW))) : b * .016 * r.cash); }
   // At every look, with the values the desk has just worked out.
   look(w, ms) {
     if (!w.teams?.length) return; if (!w.up) for (const t of w.teams) t.S.windows = (t.S.windows || 0) + 1; const { enter, rho = 0 } = this.rule, up = w.up ||= [new Set(), new Set()], over = (c, d) => sig(w.val[c][d]) - (d ? 1 - w.quote[c][1] : w.quote[c][0]);

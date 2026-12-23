@@ -6,8 +6,8 @@ The files hold every trade with its price and size, but not who started it, and 
   have both it is typically 0.1 s off;
 - best prices at the end of every minute are Kalshi's own (candles from lab/fetch.mjs and lab/archive.mjs), in between they come from the rebuilt tape. That is
   within a tick of the prices from the true tape about 90% of the time, and of Kalshi's own quotes 65 to 80%: trades do not show the whole book.
-`check` does all this to October days whose true tape we have. On 24 of them version 6 made 15% more on the rebuilt tapes than on the true ones when the exact times
-were kept, and 5% more with whole seconds; both are within luck. The results count on 15% less to be safe.
+`check` does all this to October days whose true tape we have. On 24 of them models like version 7's make 3% less on the rebuilt tapes than on the true ones (t -0.4),
+the single model that version 6 had in September 22% more (t 2.5). The results also count on 15% less to be safe.
 A download that breaks off leaves a file that looks fine but ends early. `day` compares every window with the volume of Kalshi's own candles and refuses a day with holes.
 
 ./pub.sh <first day> <last day>            downloads and filters days (New York dates) into data/pub/<day>.rec and data/pub/all/<day>.rec

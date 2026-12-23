@@ -11,9 +11,13 @@ The exam (exam.py) was passed by version 2, but its 5 cent orders became rare as
   about half a second instead of two. That speed matters was seen on these same days.
 - Version 7 (frozen7.json) trades like version 6, with a new model: seven of them, each remembering another stretch of the past, averaged, and every week
   believed only as much as they deserved on the 84 days before (`correct`). It was picked on July 1 to November 1 by a rule written down before any of the
-  seven was scored; its lead there is within luck. November 3 to December 22 was then read once for both: $1,565 a day against $1,430, again within luck (t 0.6).
-Two files had been cut off while loading (it cost November 23, 25 and 26), and all trades before December 7 had counted as made at the start of their second. Both
-were repaired before version 7 was read, and every version looks better since: version 2 makes +2.4 cents to December 21, z 2.1, where +1.7 and z 1.6 were reported.
+  seven was scored; its lead there is within luck. November 3 to December 22 was then read once: $1,522 a day. Version 6 trained and played on the same tapes makes
+  $1,499, so the lead there is luck too.
+Version 6 had shown $933 a day for these weeks. Two files had been cut off while loading, which spoiled November 22 to 26 (+$190 a day), all trades before December 7
+had counted as made at the start of their second (+$200), orders that would cross when they arrive are refused now (+$105), and the model is another (+$50 to $220).
+Only the first is clearly more than luck: where the true times are known, guessing them is worth 4%, not the 20 to 40% it brought here.
+The only test a rule here ever met unseen was version 2 on November 3 to December 21. Its first reading was +1.7 cents, z 1.6, below the mark of 1.96 set before. On the
+repaired tapes it is +2.0 to 2.4 cents, z 1.9 to 2.2, depending on whose opinions it trades.
 The first days nobody has looked at start on December 23, 2026.
 The tapes after November 1 are rebuilt from Kalshi's public files (pub.py).
 
@@ -44,10 +48,16 @@ def train(start, m, r, threads):
     return K.ridge(X[a:b], Y[a:b], w, L[a:b], r['ridge']), lgb.train(dict(r['trees'], seed=1, num_threads=threads, min_data_in_leaf=max(1500, (b - a) // 400)), lgb.Dataset(X[a:b], Y[a:b], weight=w, init_score=L[a:b]), r['rounds'])
 
 
+def holds(f, days):
+    """Whether the opinions on disk cover these days. A two-week block that was run before it was over lacks its last ones."""
+    if not os.path.exists(f): return False
+    with np.load(f) as z: return set(days) <= set(z.files)
+
+
 def fit(a):
     """That model's opinions on the days given, kept on disk."""
     start, days, m, r = a; f = f'{E.OUT}mem/{label(m)}-{start}.npz'; t = time.time()
-    if not os.path.exists(f):
+    if not holds(f, days):
         g = train(start, m, r, 2); out = {}
         for d in days: side(d); out[d] = K.predict(g, d)
         np.savez(f + '.tmp.npz', **out); os.replace(f + '.tmp.npz', f); print(label(m), start, f'{time.time() - t:.0f} s', flush=True)

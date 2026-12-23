@@ -96,27 +96,27 @@ hours. Orders are full size at the account's best level and shrink to nothing at
 
 |  | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-22 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| As simulated | 6.5x | 4.9x | 3.5x | 8.4x | 6.5x | 6.6x | 5.9x | 4.3x | 1.8x |
-| Only real trades | 2.6x | 1.7x | 2.9x | 5.3x | 4.0x | 5.3x | 5.4x | 3.6x | 1.5x |
+| As simulated | 6.5x | 4.9x | 3.5x | 8.4x | 6.5x | 6.6x | 5.9x | 4.3x | 1.7x |
+| Only real trades | 2.6x | 1.7x | 2.9x | 5.3x | 4.0x | 5.3x | 5.4x | 3.6x | 1.4x |
 | Others in front | 2.2x | 1.3x | 2.4x | 4.4x | 2.6x | 4.3x | 3.9x | 2.1x | 1.1x |
-| ½¢ worse | 5.5x | 3.9x | 2.5x | 7.2x | 5.0x | 5.2x | 4.2x | 2.9x | 1.3x |
-| Worst fall | 12% | 9% | 16% | 10% | 13% | 24% | 20% | 22% | 28% |
+| ½¢ worse | 5.5x | 3.9x | 2.5x | 7.2x | 5.0x | 5.2x | 4.2x | 2.8x | 1.3x |
+| Worst fall | 12% | 9% | 16% | 10% | 13% | 24% | 20% | 21% | 29% |
 
 A year made of days like the 50 since November 3:
 
 | | Average month | Months doubled | 9 or more | Months that lose |
 | --- | --- | --- | --- | --- |
-| As simulated | 3.6x | 10 of 12 | 76% | 2% |
-| 15% less profit | 3.1x | 9 of 12 | 59% | 5% |
-| Only real trades | 2.9x | 9 of 12 | 60% | 3% |
-| ½¢ worse | 2.6x | 7 of 12 | 40% | 9% |
-| Orders 5 s late | 2.3x | 6 of 12 | 30% | 11% |
+| As simulated | 3.5x | 10 of 12 | 74% | 3% |
+| 15% less profit | 3.0x | 8 of 12 | 57% | 5% |
+| Only real trades | 2.9x | 9 of 12 | 59% | 4% |
+| ½¢ worse | 2.6x | 7 of 12 | 37% | 9% |
+| Orders 5 s late | 2.3x | 6 of 12 | 28% | 12% |
 | Others in front | 1.9x | 5 of 12 | 14% | 14% |
 
 - **Reading the tables.** Every month starts at $25,000: profit is taken out, a loss is topped up. Left alone, the account stops
   doubling, because orders stop at 800 contracts. The live paper account is never topped up. "9 or more" is the chance that at least
   9 of the 12 months double. It allows for 50 days being too few to know the true edge; if every day were just like one of
-  them it would be 94%. The middle month makes 3.5x and a losing month loses $3,611 on average. In a typical
+  them it would be 92%. The middle month makes 3.5x and a losing month loses $3,684 on average. In a typical
   year the account is 33% under its best level at some point.
 - **Others in front is the big unknown.** Other bots see a resting order and may step in front of it. Paper trading cannot show how
   often they do. Only small real orders can, and there is no code for those here.
@@ -124,7 +124,7 @@ A year made of days like the 50 since November 3:
   how far a result is from luck: above 2 is unlikely to be luck.
 - **No fair test yet.** Version 7 was picked on July to October, but November and December had been looked at before. The first fair
   days start on December 23. At this edge, one or two months of them tell skill from luck.
-- **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $900 a day instead of $1,544,
+- **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $864 a day instead of $1,522,
   always asking for 400 contracts. The desk needs half a second, 0.3 s of it assumed for the way to Kalshi.
 - **Fills are strict.** Orders wait behind the usual queue. A shallow dip through our price only brings what was really sold there. A
   deep move fills the whole order, so losers never get away with a partial fill. That also fills contracts nobody traded: "only real
@@ -133,22 +133,25 @@ A year made of days like the 50 since November 3:
   of these orders would be refused and most others stand behind somebody. Where the real quotes are known, at every full minute, using
   them changes the profit by less than 5%. The live desk checks every order against the real book.
 - **November and December are rebuilt** from Kalshi's public daily files. They do not say who started a trade; that is guessed, right 77%
-  of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On 23
-  October days that have both, the rebuilt tape made between 4% less and 1% more than the true one, give or take 15%. That is why
-  there is a "15% less profit" line.
+  of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On 24
+  October days that have both, the rebuilt tape made 3% less than the true one with models like these, give or take 15%, and 22% more
+  with an older one. That is why there is a "15% less profit" line.
+- **Why this page once said less.** Version 6 showed $933 a day since November 3. Two trade files had been cut off, which spoiled five
+  days: a third of the rise. Better times inside a second, orders refused when they would cross, and the new model are the rest, and
+  that may be luck.
 - **No peeking.** Every model is trained only on earlier days. Tests scramble the future and check that nothing the model sees moves.
-  With another day's opinions the same orders lose $1,284 a day.
+  With another day's opinions the same orders lose $1,240 a day.
 
 What each version changed:
 
 | | |
 | --- | --- |
-| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. From November 3 to December 21, the only days any rule here met unseen: +2.4¢, z 2.1 (with December 22: +2.1¢, z 1.9) |
+| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. November 3 to December 21 are the only days any rule here met unseen. First reading: +1.7¢, z 1.6, below the mark of 1.96 set before. With the trade files repaired: +2.0 to 2.4¢, z 1.9 to 2.2, depending on the model |
 | 3 | Asks for 3¢, because Kalshi's prices got faster and 5¢ became rare |
 | 4 | Bets follow their risk |
 | 5 | The same model on gold, silver, oil, gas, copper, platinum and palladium. Great in September and October, then one locked test: +0.15¢, z 0.4. Not traded |
 | 6 | Prices come by stream: an order is live half a second after a look instead of two. Smoother brake |
-| 7 | Seven models that remember different stretches of the past, averaged, and checked every week against the 84 days before. Since November 3 $1,565 a day against $1,430 for version 6, a lead within luck |
+| 7 | Seven models that remember different stretches of the past, averaged, and checked every week against the 84 days before. Since November 3 $1,522 a day against $1,499 for version 6, a lead within luck |
 
 Tried and dropped: looking every 5 seconds, selling a position back early, the order flow of Binance's futures, a market of its own for
 Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most: +1.6¢, z 1.2 on its test), the rules people teach.
@@ -162,31 +165,32 @@ Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most
 
 | | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Typical time |
 | --- | --- | --- | --- | --- | --- | --- |
-| One-week shot | a deadline formula | **21%** |  |  |  |  |
-| Fast | 3 times the desk’s | <1% | 45% | 84% | 94% | 4 weeks |
-| Safe | the desk’s | 0% | <1% | 26% | 75% | 10 weeks |
+| One-week shot | a deadline formula | **22%** |  |  |  |  |
+| Fast | 3 times the desk’s | <1% | 43% | 82% | 94% | 4 weeks |
+| Safe | the desk’s | 0% | <1% | 25% | 74% | 10 weeks |
 
 - **The shot is all or nothing.** It has one week and bets by Browne's formula of 1999 for goals with a deadline, times 1.5: about
-  11 times the desk's bets at the start, more the less time is left, less near the goal. 71% of the shots end under $25, the average one at $2,542.
-  With two weeks 37% would get there, with four 58%.
+  11 times the desk's bets at the start, more the less time is left, less near the goal. It aims 2% past $10,000, because just under its aim
+  it bets almost nothing. 72% of the shots end under $25, the average one at $2,398.
+  With two weeks 41% would get there, with four 68%.
 - **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there. 1% of the fast accounts fall under $25 on
   the way, almost none of the safe ones.
 - Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
-- **50 days tell these chances only roughly.** The shot could be anything from 9% to 36%, fast in 8 weeks 53% to 100%, safe in 13 weeks
-  25% to 100%.
-- Of the 44 real weeks since November 3 the shot got there in 8. They came from two good stretches, November 10 to 22 and December 9 to 16.
+- **50 days tell these chances only roughly.** The shot could be anything from 8% to 38%, fast in 8 weeks 50% to 100%, safe in 13 weeks
+  21% to 100%.
+- Of the 44 real weeks since November 3 the shot got there in 10. They came from two good stretches, November 10 to 22 and December 6 to 16.
 - All of this was picked on July to October, with the edge there cut to what November left of it. November 3 to December 22 was read once with bets
-  of one size, 10 times the desk's: 15% for the shot. Then a reviewer showed that the formula does better on July to October too, so its
-  21% is a second look at the same days.
+  of one size, 10 times the desk's: 15% for the shot. Then one reviewer showed that the formula does better on July to October too, and another
+  that it got stuck just under the goal. So its 22% is a third look at the same days.
 - The chances need a computer that is on day and night. Shots that miss more than a tenth of their week are not counted.
 
 | | Shot, 1 week | Fast, 8 weeks | Safe, 13 weeks |
 | --- | --- | --- | --- |
-| As simulated | 21% | 84% | 75% |
-| Only real trades | 13% | 79% | 72% |
-| ½¢ worse | 14% | 64% | 49% |
-| Others in front | 4% | 40% | 26% |
-| Only since November 28 | 14% | 60% | 44% |
+| As simulated | 22% | 82% | 74% |
+| Only real trades | 14% | 77% | 70% |
+| ½¢ worse | 14% | 62% | 46% |
+| Others in front | 5% | 36% | 22% |
+| Only since November 28 | 14% | 56% | 41% |
 
 Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the other two start again when they are done.
 

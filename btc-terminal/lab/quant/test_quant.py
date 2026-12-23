@@ -1,5 +1,6 @@
 """python3 -m unittest test_quant     Checks the order simulator by hand-made tapes, and that nothing in the pipeline can see the future."""
 import os, sys, shutil, tempfile, unittest, struct, warnings, numpy as np
+from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
 import orders as O, fine as F, ticks as T, tape as P, pub as B, goal as G
 
@@ -130,6 +131,12 @@ class Version7(unittest.TestCase):
         rng = np.random.default_rng(4); X = rng.normal(0, 1, (3000, len(F.NAMES))).astype(np.float32); y = (rng.random(3000) < 1 / (1 + np.exp(-X[:, 0]))).astype(float); M = [(rng.normal(0, .05, K.J), lgb.train(dict(objective='binary', num_leaves=7, verbosity=-1, seed=i), lgb.Dataset(X, y, init_score=X[:, 0]), 5)) for i in (1, 2)]
         m = V.merge(M, -.02, .9, dict(mix=.2)); x = X[:50].astype(float); each = [.2 * (x[:, 0] + x[:, :K.J] @ l) + .8 * (x[:, 0] + g.predict(x, raw_score=True)) for l, g in M]; np.testing.assert_allclose([V.value(m, q) for q in x], x[:, 0] - .02 + .9 * (np.mean(each, 0) - x[:, 0]), atol=1e-4)
 
+    def test_a_block_that_was_not_over_is_trained_again(self):           # opinions on disk for one day of two are not taken for both
+        import now as N; days = ['2026-12-22', '2026-12-23']; m = dict(half_life=60, days=0)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(N.E, 'OUT', d + '/'), mock.patch.object(N, 'train', return_value=None) as train, mock.patch.object(N, 'side'), mock.patch.object(N.K, 'predict', return_value=np.zeros(3)):
+            os.mkdir(d + '/mem'); f = N.fit(('2026-12-15', days[:1], m, {})); N.fit(('2026-12-15', days[:1], m, {})); self.assertEqual(train.call_count, 1)
+            self.assertEqual(N.fit(('2026-12-15', days, m, {})), f); self.assertEqual(train.call_count, 2); self.assertTrue(N.holds(f, days))
+
     def test_a_broken_download_is_noticed(self):
         import json, data as Q
         keep = (T.DIR, B.HERE, Q.GOODS); tmp = tempfile.mkdtemp(); c = 1793491200 + 900      # November 1, 00:15 UTC
@@ -149,12 +156,14 @@ class Race(unittest.TestCase):
     def test_the_deadline_formula(self):
         """One day of coin flips that win or lose half of what they cost: after every window the account must be where the formula says."""
         import race as R; from scipy.stats import norm
-        W = np.array(R.SIZES); rng = np.random.default_rng(4); up = rng.integers(0, 2, 96); C = np.repeat(.5 * W[:, None, None], 96, 2); P = np.where(up, .25, -.25) * W[:, None, None]; x = 250.
-        for s in range(96):
-            n = min(1.5 * 10000 * norm.pdf(norm.ppf(x / 10000)) / (.771 * np.sqrt(96 - s)), 2000.)
-            if n >= 1: x += (.25 if up[s] else -.25) * min(n, x / .5)
-            if x >= 10000: break
-        hit, low, path = R.race(P, C, W, np.zeros((1, 1), int), 1.5, 10000., 250., 2000., .771); self.assertAlmostEqual(path[0, 1] if hit[0] < 0 else 10000., min(x, 10000.), places=4)
+        W = np.array(R.SIZES); rng = np.random.default_rng(4); up = rng.integers(0, 2, 96); C = np.repeat(.5 * W[:, None, None], 96, 2); P = np.where(up, .25, -.25) * W[:, None, None]
+        for start, aim in ((250., 1.), (250., 1.02), (9990., 1.02)):
+            x = start; G = aim * 10000
+            for s in range(96):
+                n = min(1.5 * G * norm.pdf(norm.ppf(x / G)) / (.771 * np.sqrt(96 - s)), 2000.)
+                if n >= 1: x += (.25 if up[s] else -.25) * min(n, x / .5)
+                if x >= 10000: break
+            hit, low, path = R.race(P, C, W, np.zeros((1, 1), int), 1.5, 10000., start, 2000., .771, aim); self.assertAlmostEqual(path[0, 1] if hit[0] < 0 else 10000., min(x, 10000.), places=4)
         hit, _, path = R.race(P, C, W, np.zeros((1, 1), int), 1., 1e9, 250., 2000.); y = 250.
         for u in up: y += (.25 if u else -.25) * min(.016 * y, y / .5) if .016 * y >= 1 else 0
         self.assertAlmostEqual(path[0, 1], y, places=6)

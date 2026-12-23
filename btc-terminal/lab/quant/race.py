@@ -10,7 +10,8 @@ easily, so it can afford to be picky. Three speeds, by how much it bets:
 
 Orders, bet growth and speeds were picked on July 1 to November 1 only, with the edge there brought down to what November left of it (race.json has the numbers): `week` has the
 best chance within 7 days, `fast` the smallest bets whose typical time is within a tenth of the shortest. November 3 to December 22 was read once with 10 times the desk's bets for
-the week (15%), and once more after a reviewer had shown that the formula does better: that second number is less fresh.
+the week (15%), and once more after a reviewer had shown that the formula does better: that second number is less fresh. Another reviewer saw that the formula bets
+almost nothing just under its aim, where shots got stuck. It has aimed 2% past the goal since.
 
 python3 race.py trades [days]      the small account's trades at every size, to data/exam/race.pkl
 python3 race.py score              chances and times; adds "race" to public/goal.json
@@ -51,16 +52,16 @@ def height(p):
 
 
 @nb.njit(cache=True, parallel=True)
-def race(P, C, W, pick, bets, goal, start, cap, swing=0.):
+def race(P, C, W, pick, bets, goal, start, cap, swing=0., aim=1.):
     """Plays the days pick[try, day] with `bets` times 16 contracts for every $1,000 the account has, or with a `swing` by the deadline formula (the goal must be reached by the end of
-    these days; swing: dollars a contract wins or loses in a typical window). At most `cap` contracts, and never more than the account can pay. Returns the window in which the goal was
+    these days; swing: dollars a contract wins or loses in a typical window; it aims at `aim` times the goal, because just under its aim it bets almost nothing). At most `cap` contracts, and never more than the account can pay. Returns the window in which the goal was
     reached (-1: never), the lowest level, and the account after every day."""
     N, D = pick.shape; hit = np.full(N, -1); low = np.full(N, start); path = np.full((N, D + 1), goal); path[:, 0] = start; half = np.sqrt(W[1:] * W[:-1])      # the size on disk nearest to the one we want
     for i in nb.prange(N):
         x = start
         for d in range(D):
             for s in range(96):
-                n = min(bets * goal * height(x / goal) / (swing * np.sqrt(D * 96 - d * 96 - s)) if swing > 0 else bets * .016 * x, cap)
+                n = min(bets * aim * goal * height(x / (aim * goal)) / (swing * np.sqrt(D * 96 - d * 96 - s)) if swing > 0 else bets * .016 * x, cap)
                 if n < 1: continue
                 w = 0
                 while w < len(half) and n > half[w]: w += 1
@@ -79,7 +80,7 @@ def draw(n, days, tries, seed=1, worlds=None):
 
 
 def play(P, C, pick, b):
-    b, swing = (b['times'], b['swing']) if isinstance(b, dict) else (b, 0.); return race(P, C, np.array(SIZES), pick, float(b), RULE['goal'], RULE['start'], RULE['cap'], swing)
+    b, swing, aim = (b['times'], b['swing'], b['aim']) if isinstance(b, dict) else (b, 0., 1.); return race(P, C, np.array(SIZES), pick, float(b), RULE['goal'], RULE['start'], RULE['cap'], swing, aim)
 
 
 def chances(P, C, bets, tries=20000, days=182):
@@ -96,7 +97,7 @@ def score():
         x = dict(name=name, bets=b, **{q: chances(*g[q], b) for q in (*WAYS, 'newer', 'before')}, shuffled=chances(*g['shuffled'], b, days=7)); k = x['horizon'] = HORIZON[name]
         h, _, _ = play(P, C, draw(n, k, 40000, seed=2, worlds=200), b); p = (h >= 0).reshape(-1, 200).mean(0); x['sure'] = [float(np.quantile(p, .1)), float(np.quantile(p, .9))]      # the chance in the worlds these days could have come from
         real = np.array([[i + j for j in range(7)] for i in range(n - 6)]); h, _, path = play(P, C, real, b); x['weeks'] = dict(of=len(real), hit=int((h >= 0).sum()), best=float(path.max()), middle=float(np.median(path[:, -1])))      # every real week there was, one starting on each day
-        if name == 'week': x['first'] = b['times'] * RULE['goal'] * height(RULE['start'] / RULE['goal']) / (b['swing'] * np.sqrt(7 * 96)) / (.016 * RULE['start']); x['tries'] = np.round(path, 2).tolist(); x['longer'] = {d: float((play(P, C, draw(n, d, 20000), b)[0] >= 0).mean()) for d in (14, 28, 56)}      # the same formula with more time
+        if name == 'week': x['first'] = b['times'] * b['aim'] * RULE['goal'] * height(RULE['start'] / (b['aim'] * RULE['goal'])) / (b['swing'] * np.sqrt(7 * 96)) / (.016 * RULE['start']); x['tries'] = np.round(path, 2).tolist(); x['longer'] = {d: float((play(P, C, draw(n, d, 20000), b)[0] >= 0).mean()) for d in (14, 28, 56)}      # the same formula with more time
         else: h, _, path = play(P, C, np.arange(n)[None], b); x['path'] = [round(float(v), 2) for v in path[0]]; x['there'] = None if h[0] < 0 else float((h[0] + 1) / 96)
         out['gears'].append(x)
     return json.loads(json.dumps(out, default=float))

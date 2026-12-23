@@ -92,7 +92,7 @@ test('a missing price is asked for again, and a halted coin is not waited for', 
   class S extends Quiet { async bars(c) { this.asked = (this.asked || 0) + 1; if (this.asked === 3) this.bar(c, { t: (this.spots[c].from + this.spots[c].n) * 1000, o: 1, h: 1, l: 1, c: 1, v: 1, T: 0, q: 1, n: 1, V: 1, Q: 1 }); } } const d = new S(X.model); d.spots = flat(0); let a = Date.now(); await d.prices([1], d.spots[1].from + d.spots[1].n + 1, 2500); assert.equal(d.asked, 3); assert.ok(Date.now() - a < 1200);
   d.spots = flat(-10); d.asked = 10; a = Date.now(); await d.prices([1], X.open + 240, 2500); assert.ok(Date.now() - a < 1300);
 });
-const RACE = { name: 'r', start: 250, goal: 10000, enter: .04, keep: .03, grow: .5, bets: { week: { times: 1.5, swing: .771 }, fast: 3, safe: 1 }, deadline_days: 7, cap: 2000 }, M7 = { ...X.model, rule: { ...X.model.rule, name: 't', shape: X.shape, rho: .4, strict: 1 } };
+const RACE = { name: 'r', start: 250, goal: 10000, enter: .04, keep: .03, grow: .5, bets: { week: { times: 1.5, swing: .771, aim: 1 }, fast: 3, safe: 1 }, deadline_days: 7, cap: 2000 }, M7 = { ...X.model, rule: { ...X.model.rule, name: 't', shape: X.shape, rho: .4, strict: 1 } };
 test('a small account in the race trades what the simulator trades', async () => {
   class Replay extends Quiet { async prices() {} lag() { return 0; } arrival() { return this.sec * 1000 + 500; } opinion(x, c, w) { return X.orders[c - 1].signal[(w.mark - 180) / 15]; } }
   const d = new Replay(M7), w = d.window(X.open, 300); d.race = new Race(M7, { ...RACE, start: 18750, goal: 1e9, bets: { safe: 1 } }, null); w.tr = X.trades; w.prev = X.prev; d.race.begin(w); assert.equal(w.teams.length, 1); assert.equal(w.teams[0].want, 300);
@@ -108,6 +108,7 @@ test('runs start, end and start again as they should', () => {
 test('the shot bets by the deadline formula, as race.py does', () => {      // the numbers come from scipy: account, windows left, contracts
   const r = new Race(M7, RACE, null), T = 1e12, bet = (cash, left) => r.want({ gear: 'week', cash, end: T + left * 900000 }, T);
   for (const [cash, left, n] of [[250, 672, 43.86318], [250, 96, 116.05107], [40, 300, 13.3072], [2500, 400, 309.12118], [7000, 50, 956.63737], [9990, 4, 32.75379], [5000, 1, 2000]]) near(bet(cash, left), n, 1e-5 * n, `$${cash}, ${left} windows left`);
+  const past = new Race(M7, { ...RACE, bets: { week: { times: 1.5, swing: .771, aim: 1.02 } } }, null), beyond = (cash, left) => past.want({ gear: 'week', cash, end: T + left * 900000 }, T); near(beyond(250, 672), 44.0034, 1e-3, 'aimed past the goal'); near(beyond(9998, 240), 61.5048, 1e-3, 'just under the goal'); assert.ok(bet(9998, 240) < 1);      // aimed at the goal itself it would give up there
   assert.equal(bet(0, 10), 0); assert.equal(bet(-1, 10), 0); assert.equal(height(1), 0); near(r.want({ gear: 'fast', cash: 1000 }, T), 48, 1e-9, 'fast');
 });
 test('a shot counts when its week is over, and only if the computer was on', () => {

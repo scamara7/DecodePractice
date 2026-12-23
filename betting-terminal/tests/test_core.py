@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
-from edge import arb, config, engine, futures, kalshi, pricing as px, ratings, store
+from edge import arb, config, engine, funnel, futures, kalshi, pricing as px, ratings, store
 from edge.names import norm
 
 
@@ -150,7 +150,7 @@ def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(kalshi, "orderbook", lambda t, demo=False: book)
     engine.REG.clear()
     for t, e in (("A", "g1"), ("B", "g1"), ("C", "g2")):
-        engine.REG[t] = dict(label=t, event=e, fair=.5, start=4e9, live=False, mid=.4, quote=q(.39, .40, t))
+        engine.REG[t] = dict(label=t, event=e, fair=.5, start=4e9, live=False, mid=.4, ok=True, quote=q(.39, .40, t))
     return engine
 
 
@@ -204,3 +204,51 @@ def test_server_refuses_other_sites():
     assert c.get("/", headers={"host": "evil.example"}).status_code == 403
     assert c.post("/api/halt", json={"on": True}, headers={"origin": "https://evil.example"}).status_code == 403
     assert c.post("/api/halt", content="{}", headers={"content-type": "text/plain"}).status_code == 415
+
+
+W, L = lambda s, m: (s, s * m), lambda s: (s, 0.0)
+
+
+def test_funnel_rules():
+    n = funnel.next_bet
+    assert n([])["phase"] == "opener" and n([])["stake"] == 240
+    a = n([L(240)]); assert (a["phase"], a["stake"]) == ("rescue", 160)
+    assert n([L(240), L(160)])["phase"] == "out"
+    a = n([L(240), W(160, 6)]); assert (a["phase"], a["stake"]) == ("roll", 960)
+    g = [W(240, 5.2)]                                      # 160 + 1248 = 1408
+    a = n(g); assert (a["phase"], a["stake"]) == ("grind", 176)
+    a = n(g + [L(176)]); assert a["stake"] == 352
+    a = n(g + [L(176), L(352)]); assert a["stake"] == 704
+    assert n(g + [L(176), L(352), L(704)])["phase"] == "out"
+    assert n(g + [L(176), W(352, 2)])["losses"] == 0
+    assert n(g + [(176, 100.0)])["losses"] == 0            # voided bet isn't a loss
+
+
+def test_funnel_sim_respects_the_break_even_limit():
+    s = funnel.simulate(0.0, n=100_000)
+    assert s["mean_final"] == pytest.approx(20_000, rel=.15)
+    assert s["gates"][-1] <= 400 / 100_000 + .001
+    assert funnel.simulate(.15, 20_000)["p_group"] > funnel.simulate(.05, 20_000)["p_group"]
+
+
+def test_funnel_bet_enforces_floor_band_and_one_group_per_game(desk, monkeypatch):
+    book = dict(buy_yes=[(.20, 5000)], buy_no=[(.81, 5000)])
+    monkeypatch.setattr(kalshi, "orderbook", lambda t, demo=False: book)
+    engine.REG["A"]["fair"] = .22                          # 3.8% after fees: below the floor
+    with pytest.raises(engine.Rejected, match="floor"):
+        desk.funnel_bet("A", "yes", "opener")
+    engine.REG["A"]["fair"] = .25
+    r = desk.funnel_bet("A", "yes", "opener")
+    assert r["group"] == 1 and r["cost"] <= 240 and r["roi"] == pytest.approx(.25 / .2112 - 1, abs=1e-3)
+    engine.REG["B"]["fair"] = .25
+    with pytest.raises(engine.Rejected, match="already has this game"):
+        desk.funnel_bet("B", "yes", "opener")
+    with pytest.raises(engine.Rejected, match="No group"):
+        engine.REG["C"]["fair"] = .25
+        desk.funnel_bet("C", "yes", "rescue")
+    engine.REG["C"]["ok"] = False
+    with pytest.raises(engine.Rejected, match="fresh"):
+        desk.funnel_bet("C", "yes", "opener")
+    assert store.summary()["cash"] == config.PAPER_BANKROLL   # separate from the main paper account
+    store.settle("A", 0.0)
+    assert engine.groups()[0]["phase"] == "rescue"

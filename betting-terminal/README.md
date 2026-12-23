@@ -32,6 +32,16 @@ ESPN's and Polymarket's endpoints are public but ESPN's are undocumented, so the
 
 Limits: 2% of bankroll per order, 5% per game, 35% overall. Change them in `edge/config.py`.
 
+## The funnel
+
+The Funnel tab runs the 50-group plan ($20,000 into 50 groups of $400, aiming for 10 groups at $100,000) on paper only.
+
+- It scans each stage's price range and shows the best EV per dollar staked, after fees. Bets under +10% are refused.
+- Each group follows the plan's stakes: opener, rescue, roll, then 12.5%, 25% and 50% steps, then favorites. A failed group is retired and never refunded.
+- Two groups can't have open bets on the same game.
+- One Kalshi contract at 18 to 24 cents stands in for the +333 to +433 parlay.
+- The simulator gives every bet the same EV and one fixed price per stage. It doesn't model the profit withdrawals at Gates 4 and 5.
+
 ## How prices are made
 
 1. Remove DraftKings' vig (power method).

@@ -19,6 +19,10 @@ def db():
         c.row_factory = sqlite3.Row
         c.execute("""create table if not exists fills(id integer primary key, ts real, ticker text, event text, label text,
             side text, count real, price real, fee real, fair real, start real, close_mid real, payout real, settled real)""")
+        if "grp" not in [r["name"] for r in c.execute("pragma table_info(fills)")]:
+            c.execute("alter table fills add column grp integer")      # null = the main paper account
+        c.execute("""create table if not exists seen(ticker text, side text, phase text, first real, price real, best_roi real,
+            primary key(ticker, side, phase))""")
         c.execute("create table if not exists flags(k text primary key, v text)")
         try:
             with c:
@@ -36,11 +40,11 @@ def flag(k, v=None):
         return r["v"] if r else None
 
 
-def record(ticker, event, label, side, count, price, fair, start):
+def record(ticker, event, label, side, count, price, fair, start, grp=None):
     with db() as c:
         f = fee(price, count)
-        c.execute("insert into fills(ts,ticker,event,label,side,count,price,fee,fair,start) values(?,?,?,?,?,?,?,?,?,?)",
-                  (time.time(), ticker, event, label, side, count, price, f, fair, start))
+        c.execute("insert into fills(ts,ticker,event,label,side,count,price,fee,fair,start,grp) values(?,?,?,?,?,?,?,?,?,?,?)",
+                  (time.time(), ticker, event, label, side, count, price, f, fair, start, grp))
         return f
 
 
@@ -64,8 +68,22 @@ def settle(ticker, yes_value):
                   "where ticker=? and payout is null", (yes_value, yes_value, time.time(), ticker))
 
 
+def saw(plays):
+    """Remembers every price that met the EV floor: once per market and phase, with its best EV."""
+    with db() as c:
+        for p in plays:
+            c.execute("""insert into seen values(?,?,?,?,?,?) on conflict do update
+                         set best_roi = max(best_roi, excluded.best_roi)""",
+                      (p["ticker"], p["side"], p["phase"], time.time(), p["price"], p["roi"]))
+
+
+def seen():
+    with db() as c:
+        return {r["phase"]: r["n"] for r in c.execute("select phase, count(*) n from seen group by phase")}
+
+
 def summary():
-    r = rows()
+    r = [x for x in rows() if x["grp"] is None]
     spent = sum(x["count"] * x["price"] + x["fee"] for x in r)
     back = sum(x["payout"] or 0 for x in r)
     done = [x for x in r if x["payout"] is not None]

@@ -35,13 +35,14 @@ const game = () => games().find(g => g.id === pick[view]);
 
 function route() {
   const h = location.hash.slice(1);
-  view = ["nba", "cfp", "signals", "account", "model"].includes(h) ? h : "nba";
+  view = ["nba", "cfp", "signals", "funnel", "account", "model"].includes(h) ? h : "nba";
   if (view === "nba" || view === "cfp") document.body.dataset.desk = view;
   document.querySelectorAll("nav a").forEach(a => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   $("v-game").hidden = !["nba", "cfp"].includes(view);
-  for (const v of ["signals", "account", "model"]) $("v-" + v).hidden = view !== v;
+  for (const v of ["signals", "funnel", "account", "model"]) $("v-" + v).hidden = view !== v;
   scrollTo(0, 0);
   if (view === "account") loadAccount();
+  if (view === "funnel") loadFunnel();
   if (S && !$("v-game").hidden) { ensurePick(); aim(); }
   draw();
 }
@@ -302,6 +303,29 @@ function drawAccount() {
     <form id="kf"><div><label for="kid">Key ID</label><input id="kid" autocomplete="off" spellcheck="false"></div><div><label for="pem">Private key</label><textarea id="pem" autocomplete="off" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea></div><button class="go">Save and test key</button><p id="kmsg" role="status"></p></form>`);
 }
 
+/* ------------------------------------------------ the 50-group funnel */
+let F = null, fmsg = "";
+async function loadFunnel() { try { F = await api("/api/funnel"); } catch (e) { fmsg = e.message; } drawFunnel(); }
+const odds1 = p => p <= 0 ? "never" : p < 1e-6 ? "under 1 in a million" : p < .01 ? `1 in ${n0(1 / p)}` : pc(p);
+function drawFunnel() {
+  const el = $("v-funnel");
+  if (!F) return set(el, `<p class="mute">${esc(fmsg || "Running the simulations.")}</p>`);
+  const plays = Object.values(F.scan.best).flat().filter(p => p.roi >= F.floor), alive = F.groups.filter(g => g.phase !== "out"), eq = F.groups.reduce((a, g) => a + g.balance, 0);
+  const N = Object.fromEntries(Object.entries(F.phases).map(([k, v]) => [k, v.name])), ten = F.sims.find(s => s.roi === .1);
+  const g = F.audit.map((a, i) => `<tr><td>Gate ${a.gate}, ${usd(F.gates[i + 1].balance, 0)}</td><td>${pc(a.need)}</td><td>${pc(a.fair)}</td><td class="${a.ticket > 10000 ? "live" : ""}">${usd(a.ticket, 0)}</td>${F.sims.filter(s => s.roi).map(s => `<td>${pc(s.gates[i + 1] / s.gates[i])}</td>`).join("")}</tr>`).join("");
+  set(el, `<h2>${plays.length ? `${plays.length} play${plays.length > 1 ? "s" : ""} at +${pc(F.floor)} EV or better` : `No +${pc(F.floor)} EV plays in your price ranges right now`}</h2>
+    <p class="mute">EV is expected profit per dollar staked, after Kalshi's fee, against our fair price. Only plays at the floor can be placed. Since this terminal started keeping track, ${n0(Object.values(F.seen).reduce((a, b) => a + b, 0))} have met it.</p>
+    <p role="status" class="${fmsg ? "live" : ""}">${esc(fmsg)}</p>
+    ${Object.entries(F.phases).map(([k, b]) => { const w = F.groups.filter(x => x.phase === k && !x.open).length, r = F.scan.best[k]; return `<div class="band"><div class="mt"><h3>${esc(b.name)}<span>${esc(b.odds)}, ${c(b.lo)} to ${c(b.hi)}, stake ${esc(b.stake)}</span></h3><span class="mute">${w} group${w === 1 ? "" : "s"} waiting, ${n0(F.scan.counts[k])} contracts in range</span></div>
+      ${r.length ? `<div class="scroll"><table><thead><tr><th>Best on the board</th><th>Price</th><th>Fair</th><th>EV</th><th>Offered</th><th></th></tr></thead><tbody>${r.slice(0, 3).map(p => `<tr class="${p.roi >= F.floor ? "hit" : ""}"><td>${lab(p.label)}</td><td>${c(p.price)}</td><td>${c(p.fair, 1)}</td><td>${sg(p.roi, v => pc(v, 1))}</td><td class="mute">${n0(p.size)}</td><td>${p.roi >= F.floor ? `<button class="px" data-fb="${esc(p.ticker)}" data-side="${p.side}" data-ph="${k}" ${w ? "" : "disabled"}>Place on paper</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : `<p class="mute">Nothing with a fresh fair price is in this range.</p>`}</div>`; }).join("")}
+    <h2>${alive.length} of 50 groups alive, ${usd(eq, 0)}</h2><p class="mute">Paper money. One group per game, so groups don't win and lose together.</p>
+    <div class="grp">${F.groups.map(x => `<div class="${x.open ? "open" : x.phase}" title="${esc(x.open ? x.open.label : N[x.phase] || x.phase)}">${x.id}<b>${usd(x.balance, 0)}</b>${x.open ? "bet on" : x.phase === "out" ? "out" : x.phase === "done" ? "done" : "gate " + x.gate}</div>`).join("")}</div>
+    <h2>Can the gates be met?</h2><p class="mute">Share of groups that must survive each gate, against what your staking rules deliver if every single bet carries the EV shown. "Break-even limit" is the most any staking plan can achieve without an edge. Bets over $10,000 are in red: they need the size to be on offer.</p>
+    <div class="scroll blk"><table><thead><tr><th>Gate</th><th>Plan needs</th><th>Break-even limit</th><th>Largest bet</th>${F.sims.filter(s => s.roi).map(s => `<th>+${pc(s.roi)} EV</th>`).join("")}</tr></thead><tbody>${g}</tbody></table></div>
+    <h2>Same bets, one bankroll</h2><p class="mute">The funnel against a single $20,000 bankroll staking half Kelly, with the same EV and the same number of bets.</p>
+    <div class="scroll blk"><table><thead><tr><th>EV on every bet</th><th>Bets</th><th>Funnel: average end</th><th>All 50 fail</th><th>Reaches $1M</th><th>Half Kelly: typical end</th><th>Ends below $20K</th><th>Reaches $1M</th></tr></thead><tbody>${F.sims.map(s => `<tr><td>${s.roi ? "+" : ""}${pc(s.roi)}</td><td>${n0(s.bets)}</td><td>${usd(s.mean_final, 0)}</td><td>${pc(s.p_none)}</td><td>${odds1(s.p_goal)}</td><td>${s.roi ? usd(s.kelly.median, 0) : "no bet"}</td><td>${s.roi ? pc(s.kelly.p_loss, 1) : "–"}</td><td>${s.roi ? odds1(s.kelly.p_goal) : "–"}</td></tr>`).join("")}</tbody></table></div>`);
+}
+
 /* ------------------------------------------------ loop and events */
 function draw() {
   if (!S) return;
@@ -309,6 +333,7 @@ function draw() {
   if (view === "nba" || view === "cfp") { drawSlate(); drawBracket(); drawDetail(); drawFutures(); if (T.ticker && $("calc")) { const b = $("go"); if (!b._sure) calc(); } }
   if (view === "signals") drawSignals();
   if (view === "model") drawModel();
+  if (view === "funnel") drawFunnel();
   if (view === "account") drawAccount();
 }
 async function tick() {
@@ -335,6 +360,7 @@ document.addEventListener("click", async e => {
     choose(d.t, d.side, d.p, d.n); draw();
     if (innerWidth < 1120 || b.closest("#futures")) $("ticket").scrollIntoView({ block: "center" });
   }
+  else if (d.fb) { b.disabled = true; try { const r = await api("/api/funnel/bet", { ticker: d.fb, side: d.side, phase: d.ph }); fmsg = `Group ${r.group} bought ${n0(r.count)} at ${c(r.price)} for ${usd(r.cost)}.`; } catch (x) { fmsg = x.message; } loadFunnel(); }
   else if (b.id === "go") submit();
   else if (d.halt) { try { await api("/api/halt", { on: d.halt === "1" }); S = await api("/api/state"); draw(); } catch (x) { $("amsg").textContent = x.message; } }
   else if (d.cancel) { b.disabled = true; try { await api(`/api/cancel/${d.cancel}?ticker=${encodeURIComponent(d.ct)}`, {}); await loadAccount(); } catch (x) { $("amsg").textContent = x.message; b.disabled = false; } }
@@ -349,6 +375,6 @@ document.addEventListener("submit", async e => {
 addEventListener("hashchange", route);
 addEventListener("resize", () => { if ($("hist")) { $("hist")._h = null; drawHistory(); } });
 setInterval(() => { if (!SNAP && T.ticker && !$("v-game").hidden && !document.hidden) loadBook(); }, 5000);
-setInterval(() => { if (!SNAP && view === "account") loadAccount(); }, 15000);
+setInterval(() => { if (!SNAP && view === "account") loadAccount(); if (!SNAP && view === "funnel" && !document.hidden) loadFunnel(); }, 15000);
 route(); tick();
 }

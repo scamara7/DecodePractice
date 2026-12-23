@@ -80,6 +80,22 @@ def order(o: Order):
     return guard(engine.order, o.venue, ticker_ok(o.ticker), o.side, o.count, o.price)
 
 
+@app.get("/api/funnel")
+def funnel_state():
+    return engine.funnel_state()
+
+
+class FunnelBet(BaseModel):
+    ticker: str
+    side: str
+    phase: str
+
+
+@app.post("/api/funnel/bet")
+def funnel_bet(b: FunnelBet):
+    return guard(engine.funnel_bet, ticker_ok(b.ticker), b.side, b.phase)
+
+
 @app.post("/api/cancel/{order_id}")
 def cancel(order_id: str, ticker: str):
     if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", order_id):

@@ -94,11 +94,11 @@ export class Order {
 
 // ---- live, on paper ----
 const KAL = 'https://api.elections.kalshi.com/trade-api/v2', BIN = 'https://data-api.binance.vision/api/v3/klines', CASH = 25000, FIRST = 240, LAST = 765, sleep = ms => new Promise(r => setTimeout(r, ms));
-async function get(url, tries = 5) {
+export async function get(url, tries = 5) {
   for (let i = 0; ; i++) { const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'btc-terminal' } }).catch(() => null); if (r?.ok) return r.json(); if (i >= tries) throw new Error(`${r?.status || 'no answer'} from ${new URL(url).host}`); await sleep(350 + 200 * i); }
 }
 const names = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: '2-digit', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const ticker = (coin, close) => { const p = Object.fromEntries(names.formatToParts(new Date(close * 1000)).map(x => [x.type, x.value])); return `KX${coin}15M-${p.year}${p.month.toUpperCase()}${p.day}${p.hour}${p.minute}-${p.minute}`; };
+export const ticker = (coin, close) => { const p = Object.fromEntries(names.formatToParts(new Date(close * 1000)).map(x => [x.type, x.value])); return `KX${coin}15M-${p.year}${p.month.toUpperCase()}${p.day}${p.hour}${p.minute}-${p.minute}`; };
 
 export class Desk {
   constructor(model, file) { this.M = model; this.file = file; this.status = 'starting'; this.spots = []; this.w = null; this.S = { cash: CASH, since: Date.now(), month: '', peak: CASH, open: [], trades: [], curve: [[Date.now(), CASH]] }; }
@@ -126,8 +126,10 @@ export class Desk {
   size() {
     const m = new Date().toISOString().slice(0, 7), S = this.S; if (S.month !== m) { S.month = m; S.peak = S.cash; } const fall = 1 - S.cash / S.peak, R = this.M.rule; return Math.round(Math.min(R.cap, R.size * S.cash / CASH) * (fall > .35 ? 0 : fall > .2 ? .5 : 1));
   }
+  window(open, want) { return { open, want, tr: COINS.map(() => []), ids: COINS.map(() => new Set()), last: COINS.map(() => open * 1000), seen: COINS.map(() => 0), val: [], v0: [], quote: [], good: [new Set(), new Set()], prev: COINS.map(() => 0), O: COINS.map((c, i) => i ? new Order(this.M.rule, this.M.depth[c], this.M.depth[c], want) : null) }; }
+  arrival(w) { return Date.now() - w.open * 1000 + 300; }      // when an order sent now would be live, in ms since the open
   async tickAt(sec, w) {
-    const mark = sec >= FIRST && sec <= LAST && (sec - GRID0) % STEP === 0, busy = COINS.map((_, c) => c).filter(c => w.O[c] && w.O[c].got < w.O[c].full && (w.O[c].side >= 0 || w.O[c].next)), lag = c => clip(w.open + sec - this.spots[c].from - this.spots[c].n, 0, 30), at = c => logit(spotFair(this.spots[c], w.open, sec - 1, lag(c)), 1e-4), arrive = () => Date.now() - w.open * 1000 + 300;
+    const mark = sec >= FIRST && sec <= LAST && (sec - GRID0) % STEP === 0, busy = COINS.map((_, c) => c).filter(c => w.O[c] && w.O[c].got < w.O[c].full && (w.O[c].side >= 0 || w.O[c].next)), lag = c => clip(w.open + sec - this.spots[c].from - this.spots[c].n, 0, 30), at = c => logit(spotFair(this.spots[c], w.open, sec - 1, lag(c)), 1e-4), arrive = () => this.arrival(w, sec);
     if (sec >= LAST + STEP) { if (busy.length) { await Promise.all(busy.map(c => this.prints(c, w))); for (const c of busy) if (w.O[c].side >= 0 && !(w.O[c].next?.side < 0)) w.O[c].next = { side: -1, price: 0, ahead: 0, ms: arrive() }; } return; }      // too late in the window: pull everything
     if (sec === 120 || sec === 200) w.prev = await this.before(w.open);
     if (sec < FIRST && sec % 20 === 5) return void await Promise.all(COINS.map((_, c) => this.prints(c, w)));      // spreads the reading of a busy window
@@ -158,7 +160,7 @@ export class Desk {
     for (;;) {
       await sleep(1000 - (Date.now() - 350) % 1000); const t = Math.floor(Date.now() / 1000), open = Math.floor(t / 900) * 900, sec = t - open;
       try {
-        if (!this.w || this.w.open !== open) { const want = this.size(); this.w = { open, want, tr: COINS.map(() => []), ids: COINS.map(() => new Set()), last: COINS.map(() => open * 1000), seen: COINS.map(() => 0), val: [], v0: [], quote: [], good: [new Set(), new Set()], prev: COINS.map(() => 0), O: COINS.map((c, i) => i ? new Order(this.M.rule, this.M.depth[c], this.M.depth[c], want) : null), late: sec > 60 }; }
+        if (!this.w || this.w.open !== open) { this.w = this.window(open, this.size()); this.w.late = sec > 60; }
         if (!this.w.late) { this.status = this.S.open.length || sec >= FIRST ? 'trading' : 'watching'; await this.tickAt(sec, this.w); }
         if (t - last >= 20) { last = t; if (this.S.open.length) await this.settle(); if (sec > LAST || sec < FIRST) await Promise.all(COINS.map((_, c) => this.bars(c))); }
       } catch (e) { this.status = 'hiccup: ' + e.message; }

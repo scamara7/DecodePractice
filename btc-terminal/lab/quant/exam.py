@@ -88,6 +88,14 @@ def stats(t):
     return dict(n=len(t), days=len(d), cents=100 * e.sum() / t[:, 4].sum(), ret=100 * e.sum() / t[:, 3].sum(), z=e.sum() / np.sqrt((c ** 2).sum()), up=100 * (d > 0).mean(), day=d.mean(), win=100 * t[:, 2].mean(), price=100 * t[:, 3].sum() / t[:, 4].sum())
 
 
+def calibration(t):
+    """Does the model keep its word? What it said each order was worth when it was placed, against what the filled orders really made."""
+    said = 100 * t[:, 8]; got = 100 * (t[:, 2] - t[:, 3] / t[:, 4]); p = 100 * (t[:, 8] + t[:, 9]); w = t[:, 4]; av = lambda x, m: float((x[m] * w[m]).sum() / w[m].sum()); out = dict(said=[], odds=[])
+    for a, b in ((5, 6), (6, 7), (7, 9), (9, 100)): m = (said >= a) & (said < b); m.sum() >= 50 and out['said'].append(dict(least=a, n=int(m.sum()), said=av(said, m), got=av(got, m)))
+    for a in range(0, 100, 20): m = (p >= a) & (p < a + 20); m.sum() >= 50 and out['odds'].append(dict(least=a, n=int(m.sum()), said=av(p, m), won=av(100 * t[:, 2], m)))
+    return out
+
+
 def monthly(T, n, extra=0., cap=800.):
     """Every calendar month from $25,000: where it ended, its worst fall, and the path of the account."""
     W = {float(k): v for k, v in T.items() if k.isdigit()}; out = []
@@ -101,15 +109,15 @@ WORDS = {'reaction 1 s': 'Orders take 1 second', 'reaction 5 s': 'Orders take 5 
          'enter at 4c': 'Looser: 4¢ of value', 'enter at 6c': 'Pickier: 6¢ of value', 'linear model alone': 'Simple model alone', 'trees alone': 'Tree model alone', 'full size always': 'Same size every time'}
 
 
-def report(tag='sealed'):
+def report(tag='sealed', most=25, some=20):
     """Everything the page shows. `T`: all days of the exam months; `U`: only the days nobody had looked at; `P`: October, where the rule was tuned."""
     r = json.load(open(FROZEN)); A = pickle.load(open(f'{OUT}{tag}.pkl', 'rb')); n = r['size']; k = str(n); T, U, P = ({w: pick(t, ok) for w, t in A.items()} for ok in (lambda d: d <= r['last'], lambda d: d <= r['last'] and not first_batch(d), lambda d: d >= '2026-10-03'))
-    main = stats(U[k]); main['pass'] = bool(main['cents'] > 0 and main['z'] > 1.96); full = lambda M, least=20: [m for m in M if m['days'] >= least]; M = full(monthly(T, n), 25); V = full(monthly(U, n)); one = lambda M: dict(doubled=sum(m['mult'] >= 2 for m in M), of=len(M), mean=float(np.mean([m['mult'] for m in M])), fall=max(m['fall'] for m in M))
+    main = stats(U[k]); main['pass'] = bool(main['cents'] > 0 and main['z'] > 1.96); full = lambda M, least: [m for m in M if m['days'] >= least]; M = full(monthly(T, n), most); V = full(monthly(U, n), some); one = lambda M: dict(doubled=sum(m['mult'] >= 2 for m in M), of=len(M), mean=float(np.mean([m['mult'] for m in M])), fall=max(m['fall'] for m in M))
     sizes = []
     for q in (100, 200, 300, 400, 600):
-        m, f = G.resample({float(w): t for w, t in U.items() if w.isdigit()}, q, times=300); sizes.append(dict(size=q, **one(full(monthly(T, q), 25)), year=dict(mean=float(m.mean()), doubled=float(12 * (m >= 2).mean()), nine=float(((m >= 2).sum(1) >= 9).mean()), fall=float(np.median(f.max(1))), bad=float(np.quantile(f.max(1), .9)))))
-    out = dict(rule={x: r[x] for x in ('first', 'last', 'enter', 'keep', 'reaction_ms', 'retrain_days', 'size', 'cap', 'halve_at', 'stop_at')}, exam=main, all=stats(T[k]), practice=stats(P[k]) if len(P[k]) else None, goal=one(M), goalUnseen=one(V), months=M + [dict(m, practice=True) for m in full(monthly(P, n), 25)], unseen=[dict(month=m['month'], days=m['days'], mult=m['mult'], cents=m['cents'], z=m['z']) for m in V],
-               stress=[dict(name=WORDS[x], **stats(U[x])) for x in WORDS], coins=[dict(coin=c, **stats(t)) for c in r['coins'] for t in [U[k][U[k][:, 0] == Q.COINS.index(c)]] if len(t) > 50], sizes=sizes, worse={str(x): one(full(monthly(T, n, extra=x / 100), 25)) for x in (.5, 1.)})
+        m, f = G.resample({float(w): t for w, t in U.items() if w.isdigit()}, q, times=300); sizes.append(dict(size=q, **one(full(monthly(T, q), most)), year=dict(mean=float(m.mean()), doubled=float(12 * (m >= 2).mean()), nine=float(((m >= 2).sum(1) >= 9).mean()), fall=float(np.median(f.max(1))), bad=float(np.quantile(f.max(1), .9)))))
+    out = dict(rule={x: r[x] for x in ('first', 'last', 'enter', 'keep', 'reaction_ms', 'retrain_days', 'size', 'cap', 'halve_at', 'stop_at')}, exam=main, all=stats(T[k]), practice=stats(P[k]) if len(P[k]) else None, goal=one(M), goalUnseen=one(V), months=M + [dict(m, practice=True) for m in full(monthly(P, n), most)], unseen=[dict(month=m['month'], days=m['days'], mult=m['mult'], cents=m['cents'], z=m['z']) for m in V],
+               stress=[dict(name=WORDS[x], **stats(U[x])) for x in WORDS], calibration=calibration(U[k]), coins=[dict(coin=c, **stats(t)) for c in r['coins'] for t in [U[k][U[k][:, 0] == Q.COINS.index(c)]] if len(t) > 50], sizes=sizes, worse={str(x): one(full(monthly(T, n, extra=x / 100), most)) for x in (.5, 1.)})
     return json.loads(json.dumps(out, default=float))
 
 
@@ -119,4 +127,4 @@ if __name__ == '__main__':
     else:
         R = report(); json.dump(R, open(os.path.join(HERE, '../../public/goal.json'), 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
         for m in R['months']: print(m['month'], 'practice' if m.get('practice') else '', f"x{m['mult']:.2f}, worst fall {100 * m['fall']:.0f}%, {m['n']} trades, {m['cents']:+.2f}c, z {m['z']:+.2f}")
-        for k in ('goal', 'goalUnseen', 'worse', 'sizes', 'stress', 'coins'): print(k, json.dumps(R[k]))
+        for k in ('goal', 'goalUnseen', 'worse', 'sizes', 'stress', 'coins', 'calibration'): print(k, json.dumps(R[k]))

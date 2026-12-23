@@ -1,6 +1,6 @@
 // THE DESK: results of lab/quant/exam.py (goal.json) and, when the server runs, the live paper account trading the same model.
 import { panel, text, line, wait } from './draw.js';
-const $ = id => document.getElementById(id), G = '#39ff14', R = '#ff6a86', Y = '#ffee00', W = '#fff', C = '#00e5ff', usd = (x, d = 0) => (x < 0 ? '-' : '') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), num = x => Math.round(x).toLocaleString('en-US'), sign = (x, d = 1) => (x > 0 ? '+' : '') + x.toFixed(d), cls = x => x > 0 ? 'up' : 'dn', name = m => new Date(m + '-15').toLocaleDateString('en-US', { month: 'short' });
+const $ = id => document.getElementById(id), G = '#39ff14', R = '#ff6a86', Y = '#ffee00', W = '#fff', C = '#00e5ff', usd = (x, d = 0) => (x < 0 ? '-' : '') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), num = x => Math.round(x).toLocaleString('en-US'), sign = (x, d = 1) => (x > 0 ? '+' : '') + x.toFixed(d), cls = x => x > 0 ? 'up' : x < 0 ? 'dn' : '', name = m => new Date(m + '-15').toLocaleDateString('en-US', { month: 'short' });
 let D = null, L = null, err = '', live = 'Runs when you start the server: node server.mjs';
 
 // Every month starts again from $25,000; the bar is where it ended.
@@ -9,8 +9,8 @@ function months(c, w, h) {
   const M = D.months, top = Math.max(3, ...M.map(m => m.mult)) * 1.12, x0 = 46, x1 = w - 12, y0 = 44, y1 = h - 66, X = i => x0 + (i + .5) * (x1 - x0) / M.length, V = v => y1 - v / top * (y1 - y0), bw = Math.min(64, (x1 - x0) / M.length * .62);
   for (let v = 1; v < top; v++) { line(c, [[x0, V(v)], [x1, V(v)]], '#443355', 1); text(c, v + 'x', x0 - 8, V(v) + 5, W, 16, 'right'); }
   M.forEach((m, i) => { const y = V(m.mult), x = X(i) - bw / 2; c.fillStyle = m.practice ? '#8a7f99' : m.mult >= 1 ? C : R; c.beginPath(); c.roundRect(x, Math.min(y, y1 - 2), bw, Math.max(2, y1 - y), [4, 4, 0, 0]); c.fill(); text(c, m.mult.toFixed(1) + 'x', X(i), y - 8, W, w < 420 ? 17 : 21, 'center'); text(c, name(m.month), X(i), y1 + 20, W, 17, 'center'); text(c, `-${Math.round(m.fall * 100)}%`, X(i), y1 + 38, '#c9b8dd', 15, 'center'); });
-  c.setLineDash([9, 6]); line(c, [[x0, V(2)], [x1, V(2)]], Y, 2.5); c.setLineDash([]); text(c, 'doubled', x1, V(2) - 6, Y, 17, 'right');
-  text(c, `$25,000 each month, times`, x0, 24, W, 19); text(c, 'below each month: worst fall', x0, h - 8, '#c9b8dd', 15); if (M.some(m => m.practice)) text(c, 'grey: practice month', x1, h - 8, '#c9b8dd', 15, 'right');
+  c.setLineDash([9, 6]); line(c, [[x0, V(2)], [x1, V(2)]], Y, 2.5); c.setLineDash([]); text(c, 'dashed: doubled', x1, 24, Y, w < 420 ? 15 : 17, 'right');
+  text(c, '$25,000 each month, times', 8, 24, W, w < 420 ? 15 : 19); text(c, 'below each month: worst fall', x0, h - 8, '#c9b8dd', 15); if (M.some(m => m.practice)) text(c, 'grey: practice month', x1, h - 8, '#c9b8dd', 15, 'right');
 }
 function money(c, w, h) {
   const v = L?.curve; if (!v || v.length < 2) return text(c, L ? 'NO SETTLED TRADES YET' : 'PAPER DESK IS OFF', w / 2, h / 2, Y, 20, 'center');
@@ -25,6 +25,7 @@ function results() {
   $('deskmonths').innerHTML = table(['Month', 'Trades', 'Per contract', 'Days up', '$25,000 became', 'Worst fall'], D.months.map(m => `<tr><td>${name(m.month)}${m.practice ? ' (practice)' : ''}</td><td>${num(m.n)}</td><td class="${cls(m.cents)}">${sign(m.cents)}¢</td><td>${Math.round(m.up)}%</td><td class="${cls(m.mult - 1)}">${usd(m.mult * 25000)}</td><td>${Math.round(m.fall * 100)}%</td></tr>`))
     + table(['Order size', 'Doubled', 'Average month', 'Worst fall'], D.sizes.map(s => `<tr><td>${s.size}${s.size === D.rule.size ? ' (used)' : ''}</td><td>${s.doubled} of ${s.of}</td><td>${s.mean.toFixed(1)}x</td><td>${Math.round(s.fall * 100)}%</td></tr>`))
     + table(['What if', 'Trades a day', 'Per contract', 'z'], [`<tr><td>As tested</td><td>${num(e.n / e.days)}</td><td class="${cls(e.cents)}">${sign(e.cents)}¢</td><td>${e.z.toFixed(1)}</td></tr>`, ...D.stress.map(s => `<tr><td>${s.name}</td><td>${num(s.n / s.days)}</td><td class="${cls(s.cents)}">${sign(s.cents)}¢</td><td>${s.z.toFixed(1)}</td></tr>`)])
+    + (D.calibration ? table(['Model said', 'Trades', 'Really made'], D.calibration.said.map((b, i, A) => `<tr><td>${i < A.length - 1 ? `${b.least} to ${A[i + 1].least}¢ a contract` : `more than ${b.least}¢`}</td><td>${num(b.n)}</td><td class="${cls(b.got)}">${sign(b.got)}¢</td></tr>`)) : '')
     + `<p class="note">z above 2 is unlikely to be luck. "What if" uses only days nobody had looked at. Drawing random days from those, a year would double ${y.doubled.toFixed(0)} of 12 months.</p>`;
 }
 function taught(T) { $('taught').innerHTML = `<table class="board"><thead><tr><th>Rule</th><th>Trades</th><th>Won</th><th>Paid</th><th>Return</th></tr></thead><tbody>${T.rules.map(r => `<tr><td>${r.rule}</td><td>${num(r.trades)}</td><td>${r.win.toFixed(0)}%</td><td>${r.price.toFixed(0)}¢</td><td class="${cls(r.ret)}">${sign(r.ret)}%</td></tr>`).join('')}</tbody></table>`; }

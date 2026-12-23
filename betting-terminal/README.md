@@ -71,7 +71,7 @@ Logs bets from any sportsbook and shows profit, return, expected wins against re
 
 Every betting theory we tested, with its rule, its result and whether it held up. `edge/theories.py` decides what each result means, the same way for all of them:
 
-- Every bet gets the same stake at a price someone could really have paid, fees included. Ranges cover 90% and come from resampling whole games. About one theory in eight had no real price to test against. Those only say how often something happens, and never count as winners.
+- Every bet gets the same stake at a price someone could really have paid, fees included. Ranges cover 90% and come from resampling whole games. When fewer than 30 of the bets lost (or won), they also allow for the losses luck kept away. About one theory in eight had no real price to test against. Those only say how often something happens, and never count as winners.
 - A theory has to make money in the early and the late part of the games, survive a second analyst trying to break it, and be too good for luck given how many were tried.
 - Where older prices exist, the same rules were then run, unchanged, on older games nobody had looked at. Combos and most pregame player prices don't have any yet.
 

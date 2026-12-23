@@ -326,6 +326,22 @@ def test_lab_scores_honestly():
     assert twins["all"]["hi"] - twins["all"]["lo"] == pytest.approx(s["all"]["hi"] - s["all"]["lo"], rel=.1)
 
 
+
+def test_a_lucky_run_of_near_certain_bets_is_not_proof():
+    """Resampling 83 wins and 3 losses never shows more than a few losses, though about 7 would be break-even."""
+    bets = lambda n, lost, cost: [lab.bet("2026-11-01", str(i), cost, float(i >= lost)) for i in range(n)]
+    s = lab._roi(bets(86, 3, .92))
+    assert .07 < s["p"] < .09 and s["lo"] < 0 < s["roi"] < s["hi"]
+    s = lab._roi(bets(36, 0, .94))                                                             # never lost: that's still about 1 in 9 by luck
+    assert .10 < s["p"] < .12 and s["lo"] < 0 and s["hi"] == s["roi"]
+    s = lab._roi(bets(60, 60, .05))                                                            # never won
+    assert s["roi"] == s["lo"] == -1 and -.1 < s["hi"] < 0 and s["p"] == 1
+    rng, inside = np.random.default_rng(8), 0
+    for _ in range(200):                                                                       # a 90% range should hold the truth about 90% of the time
+        s = lab._roi([lab.bet("2026-11-01", str(i), .95, float(rng.random() < .95)) for i in range(150)], draws=400)
+        inside += s["lo"] <= 0 <= s["hi"]
+    assert inside >= 174
+
 def test_phone_page_prices_combos_like_the_terminal(monkeypatch):
     g = _game()
     g["legs"] += [dict(ticker="KXNBATOTAL-X-220", p=.52, over=True, league="nba", game="g", var="total", label="Over 219.5", strike=219.5),

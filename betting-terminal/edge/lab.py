@@ -8,6 +8,7 @@ Rules every theory follows: decide using only what was known before the game, pa
 choose the rule on the earlier part, and believe it only if the later part agrees.
 """
 import json
+import math
 import re
 import time
 from contextlib import contextmanager
@@ -22,6 +23,7 @@ from .pricing import american, devig, unit_fee
 SEASON = config.LEAGUES["nba"]["season"]          # named for the year it ends, so 2027 is the 2026-27 season
 SPLIT = {"kalshi": 0.6, "seasons": SEASON - 1}    # Kalshi's board: first 60% of days, then the rest. Five-season data: before this season and last, then those two
 HOURS = (24, 12, 6, 3, 1, 0)
+RARE = 30                                         # with fewer losses (or wins) than this, a range needs more than resampling
 
 
 # ---------------------------------------------------------------- scoring
@@ -57,6 +59,20 @@ def chance(p, lead, left, sd=13.0) -> float:
     return n.cdf((lead + n.inv_cdf(p) * sd * f) / (sd * f ** .5))
 
 
+def _at_most(n, k, q) -> float:
+    """Chance of seeing something k times or fewer in n tries when it really happens q of the time."""
+    return sum(math.comb(n, i) * q ** i * (1 - q) ** (n - i) for i in range(k + 1))
+
+
+def _rare(n, k) -> tuple[float, float]:
+    """90% range for how often something really happens after seeing it k times in n tries."""
+    def where(f, a=0.0, b=1.0):                      # f falls as q grows
+        for _ in range(40):
+            a, b = (a, (a + b) / 2) if f((a + b) / 2) < 0 else ((a + b) / 2, b)
+        return a
+    return where(lambda q: _at_most(n, k - 1, q) - .95) if k else 0.0, where(lambda q: _at_most(n, k, q) - .05)
+
+
 def _roi(rows, draws=4000, seed=5) -> dict:
     if not rows:
         return dict(n=0)
@@ -67,9 +83,17 @@ def _roi(rows, draws=4000, seed=5) -> dict:
     i = np.random.default_rng(seed).integers(0, len(tot), (draws, len(tot)))
     b = tot[i].sum(1) / cnt[i].sum(1)
     mean = float(tot.sum() / cnt.sum())
-    return dict(n=len(rows), games=len(g), hit=round(float(np.mean([r["won"] for r in rows])), 4), cost=round(float(np.mean([r["cost"] for r in rows])), 4),
-                roi=round(mean, 4), lo=round(float(np.percentile(b, 5)), 4), hi=round(float(np.percentile(b, 95)), 4),
-                p=round(float(((b - mean) >= mean).mean()), 4))      # chance of a return this good if the bet were truly break-even
+    lo, hi, p = float(np.percentile(b, 5)), float(np.percentile(b, 95)), float(((b - mean) >= mean).mean())      # p: chance of a return this good if the bet were truly break-even
+    pay = [r["won"] / r["cost"] for r in rows if r["won"] > r["cost"]]
+    n, won, lost = len(rows), len(pay), sum(r["won"] < r["cost"] for r in rows)
+    if min(won, lost) < RARE:                        # resampling only repeats the losses it saw, so 83 wins in 86 tries at 92 cents would look certain. Allow for the ones luck kept away
+        each = float(np.mean(pay or [1 / r["cost"] for r in rows]))
+        k, more = (lost, -each) if lost <= won else (won, each)
+        ends = sorted(mean + (q - k / n) * more for q in _rare(n, k))
+        lo, hi = min(lo, ends[0]), max(hi, ends[1])
+        p = max(p, _at_most(n, lost, 1 - 1 / each) if lost <= won else 1 - _at_most(n, won - 1, 1 / each))
+    return dict(n=n, games=len(g), hit=round(float(np.mean([r["won"] for r in rows])), 4), cost=round(float(np.mean([r["cost"] for r in rows])), 4),
+                roi=round(mean, 4), lo=round(max(-1.0, lo), 4), hi=round(hi, 4), p=round(p, 4))
 
 
 def score(rows, by="kalshi") -> dict:

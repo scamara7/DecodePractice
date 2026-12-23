@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Edge Desk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-desk="nba">
+<header>
+  <h1>Edge Desk</h1>
+  <nav aria-label="Desks">
+    <a href="#nba">NBA</a><a href="#cfp">CFP</a><a href="#signals">Signals <b id="nsig"></b></a><a href="#account">Account</a><a href="#model">Model</a>
+  </nav>
+  <div id="feeds" aria-live="off"></div>
+</header>
+<p id="banner" role="status" hidden></p>
+<main>
+  <section id="v-game" class="desk" hidden>
+    <div id="bracket"></div>
+    <div class="cols">
+      <div id="slate" class="pane" aria-label="Games"></div>
+      <div id="detail" class="pane"></div>
+      <aside id="ticket" class="pane" aria-label="Order ticket"></aside>
+    </div>
+    <div id="futures"></div>
+  </section>
+  <section id="v-signals" class="wide" hidden></section>
+  <section id="v-account" class="wide" hidden><div id="acct"></div><div id="setup"></div></section>
+  <section id="v-model" class="wide" hidden></section>
+</main>
+<div id="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

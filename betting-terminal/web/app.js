@@ -1,0 +1,352 @@
+"use strict";
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const c = (p, d = 0) => p == null ? "–" : (p * 100).toFixed(d) + "¢";
+const pc = (p, d = 0) => p == null ? "–" : p < 0 ? "−" + pc(-p, d) : p > 0 && p < .005 && !d ? "<1%" : (p * 100).toFixed(d) + "%";
+const usd = (v, d = 2) => v == null ? "–" : (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const sg = (v, f) => v == null ? "–" : `<span class="${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${f(Math.abs(v))}</span>`;
+const n0 = v => Math.round(v).toLocaleString("en-US");
+const when = t => new Date(t * 1000).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const day = t => new Date(t * 1000).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+const feeOf = p => .07 * p * (1 - p);
+const SNAP = window.SNAPSHOT;                       // set only in the read-only published copy
+
+async function api(path, body) {
+  if (SNAP) {
+    if (body) throw Error("This is a saved snapshot. Run the terminal on your computer to place orders.");
+    if (path in SNAP) return SNAP[path];
+    throw Error("Not included in this snapshot. Run the terminal to load it live.");
+  }
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Error(typeof j.detail === "string" ? j.detail : "The terminal couldn't do that.");
+  return j;
+}
+
+let S = null, P = null, view = "nba", ladder = "spreads", down = false;
+const pick = { nba: null, cfp: null };
+const T = { ticker: null, side: "yes", venue: "paper", label: "" };
+const set = (el, html) => { if (el._h !== html) { el._h = html; el.innerHTML = html; } };   // leave the DOM alone when nothing changed
+const lg = () => view === "cfp" ? "cfb" : "nba";
+const games = () => S.desks[lg()].games;
+const game = () => games().find(g => g.id === pick[view]);
+
+function route() {
+  const h = location.hash.slice(1);
+  view = ["nba", "cfp", "signals", "account", "model"].includes(h) ? h : "nba";
+  if (view === "nba" || view === "cfp") document.body.dataset.desk = view;
+  document.querySelectorAll("nav a").forEach(a => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("v-game").hidden = !["nba", "cfp"].includes(view);
+  for (const v of ["signals", "account", "model"]) $("v-" + v).hidden = view !== v;
+  scrollTo(0, 0);
+  if (view === "account") loadAccount();
+  if (S && !$("v-game").hidden) { ensurePick(); aim(); }
+  draw();
+}
+
+function ensurePick() {
+  if (!game()) {
+    const g = games(), up = g.filter(x => !x.live && !x.over);
+    const po = view === "cfp" && up.find(x => x.notes.includes("Playoff"));
+    pick[view] = (po || [...up].sort((a, b) => (b.signals[0]?.ev || 0) - (a.signals[0]?.ev || 0))[0] || g[0])?.id ?? null;
+  }
+}
+/* point the ticket at the selected game's best signal, or its home team */
+function aim() {
+  const g = game();
+  if (!g) return;
+  const s = g.signals[0];
+  if (s) choose(s.ticker, s.side, s.price, s.count);
+  else if (g.k) choose(g.k.home.ticker, "yes", g.k.home.ask);
+  loadHistory(g);
+}
+
+/* ------------------------------------------------ header */
+function drawTop() {
+  $("nsig").textContent = S.signals.length + S.arbs.length || "";
+  const N = { kalshi: "Kalshi", espn: "ESPN + DraftKings", poly: "Polymarket" };
+  set($("feeds"), SNAP ? `<span>Snapshot from ${esc(when(S.at))}</span>` : Object.entries(N).map(([k, n]) => {
+    const h = S.health[k], wait = k === "kalshi" ? Object.entries(S.jobs).filter(([j, v]) => /^(game|ladders|futures)_/.test(j) && v.error).length : 0;
+    if (h && wait) return `<span class="off"><i></i>${n}: ${wait} of 6 feeds retrying</span>`;
+    return `<span class="${h?.ok ? "" : "off"}"><i></i>${n}${h?.ok ? "" : h?.error ? ": " + esc(h.error) : ": waiting"}</span>`;
+  }).join(""));
+  const b = $("banner"), msg = down ? "Lost contact with the terminal. Prices below are old. Is it still running?" : S.halted ? "Trading is halted. Turn it back on under Account." : "";
+  b.hidden = !msg; b.textContent = msg;
+}
+
+/* ------------------------------------------------ slate */
+function drawSlate() {
+  let last = "";
+  const row = g => {
+    const p = g.live || g.over ? g.src.kalshi ?? g.live_wp : g.fair, best = g.signals[0];
+    const t = (x, q) => `<span class="t">${x.rank ? `<span class="rk">${x.rank}</span>` : ""}${esc(x.name)}</span><span>${g.live || g.over ? x.score ?? "" : esc(x.record || "")}</span><b>${pc(q)}</b>`;
+    const head = g.live ? "In play" : g.over ? "Final" : day(g.start), h = head === last ? "" : `<h3>${head}</h3>`;
+    last = head;
+    return h + `<button class="g" data-game="${esc(g.id)}" aria-pressed="${g.id === pick[view]}">${t(g.away, p == null ? null : 1 - p)}${t(g.home, p)}
+      <span class="s"><span class="${g.live ? "live" : ""}">${g.live || g.over ? esc(g.status) : new Date(g.start * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span>${best ? `<span class="ev">+${c(best.ev, 1)} edge</span>` : ""}</span></button>`;
+  };
+  const g = [...games()].sort((a, b) => (b.live - a.live) || (a.over - b.over) || a.start - b.start);
+  set($("slate"), g.length ? g.map(row).join("") : `<p class="mute" style="padding:18px">Loading games. This takes up to a minute the first time.</p>`);
+}
+
+/* ------------------------------------------------ game detail */
+function sources(g) {
+  const k = g.k, rows = [];
+  const kb = k && k.home.bid && k.home.ask;
+  if (kb) rows.push(["Kalshi", g.src.kalshi, [k.home.bid, k.home.ask]]);
+  if (g.src.dk) rows.push(["DraftKings", g.src.dk]);
+  if (g.src.poly) rows.push(["Polymarket", g.src.poly]);
+  if (g.model && !g.live && !g.over) rows.push(["Our ratings", g.model.p]);
+  if (g.live_wp != null && g.live) rows.push(["ESPN live", g.live_wp]);
+  if (g.fair) rows.push(["Fair price", g.fair, null, 1]);
+  if (!rows.length) return "";
+  const v = rows.flatMap(r => r[2] || [r[1]]), lo = Math.max(0, Math.floor((Math.min(...v) - .03) * 20) / 20), hi = Math.min(1, Math.ceil((Math.max(...v) + .03) * 20) / 20);
+  const x = p => (p - lo) / (hi - lo) * 100;
+  return `<div class="blk"><h3>Chance ${esc(g.home.name)} wins</h3><div class="src">${rows.map(([n, p, r, f]) =>
+    `<span>${n}</span><div class="trk ${f ? "f" : ""}">${r ? `<i class="rng" style="left:${x(r[0])}%;width:${Math.max(1, x(r[1]) - x(r[0]))}%"></i>` : `<i style="left:${x(p)}%"></i>`}</div><b>${pc(p, 1)}</b>`).join("")}
+    <span></span><div class="ax"><span>${pc(lo)}</span><span>${pc(hi)}</span></div><span></span></div></div>`;
+}
+function rungs(g) {
+  const rows = g[ladder].filter(r => (r.bid || 0) > .03 && (r.ask || 1) < .97);
+  if (!rows.length) return `<p class="mute">No ${ladder === "spreads" ? "spread" : "total"} markets are quoting right now.</p>`;
+  return `<div class="scroll"><table><thead><tr><th>Market</th><th>Buy yes</th><th>Buy no</th><th>Fair</th><th>Edge</th><th>24h volume</th></tr></thead><tbody>${rows.map(r => {
+    const y = r.fair == null || !r.ask ? null : r.fair - r.ask - feeOf(r.ask), n = r.fair == null || !r.bid ? null : r.bid - r.fair - feeOf(r.bid), e = y == null || n == null ? null : Math.max(y, n);
+    return `<tr class="${g.signals.some(s => s.ticker === r.ticker) ? "hit" : ""}"><td>${esc(r.home === undefined ? "Over " + r.strike : (r.home ? g.home : g.away).name + " −" + r.strike)}</td>
+      <td><button class="px y" data-t="${esc(r.ticker)}" data-side="yes" data-p="${r.ask}">${c(r.ask)}</button></td><td><button class="px n" data-t="${esc(r.ticker)}" data-side="no" data-p="${r.bid ? (1 - r.bid).toFixed(4) : ""}">${c(r.bid && 1 - r.bid)}</button></td>
+      <td>${c(r.fair, 1)}</td><td>${e == null ? "–" : `${sg(e, v => c(v, 1))} ${y > n ? "yes" : "no"}`}</td><td class="mute">${n0(r.volume)}</td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+const sigBtn = (s, where) => `<button class="sig" data-t="${esc(s.ticker)}" data-side="${s.side}" data-p="${s.price}" data-n="${s.count}" data-go="${esc(s.game || "")}" data-lg="${esc(s.league || "")}">
+  <b>${esc(s.label)}</b><b class="ev">+${c(s.ev, 1)} a contract</b>
+  <span class="tag">${where ? esc(where) + ". " : ""}Buy ${s.side} at ${c(s.price)}, fair ${c(s.fair, 1)}. ${{ strong: "Two outside books agree", lean: "One outside book agrees", derived: "From our curve, not observed" }[s.grade === "lean" && !s.agree.length ? "derived" : s.grade]}.</span><span class="tag">${n0(s.count)} × ${c(s.price)}</span></button>`;
+
+function drawDetail() {
+  const g = game();
+  if (!g) return set($("detail"), "");
+  const inj = view === "nba" ? [g.away, g.home].map(t => [t, S.desks.nba.injuries[`${t.name} ${t.nick}`] || S.desks.nba.injuries[Object.keys(S.desks.nba.injuries).find(k => k.endsWith(t.nick))] || []]) : [];
+  const m = g.model, o = g.odds, spr = v => v == null ? "–" : v === 0 ? "pick" : `${v < 0 ? g.home.abbr : g.away.abbr} −${Math.abs(v)}`;
+  const top = [["Bet", "home"], ["Bet", "away"]].map(([, s]) => g.k && g.k[s]);
+  set($("detail"), `<div class="mt"><h2>${esc(g.away.name)} ${g.neutral ? "vs" : "at"} ${esc(g.home.name)}</h2><span class="${g.live ? "live" : "mute"}">${g.live || g.over ? `${g.away.score}–${g.home.score}, ${esc(g.status)}` : when(g.start)}</span></div>
+    <p class="mute">${esc([g.notes.trim(), g.venue].filter(Boolean).join(", "))}</p>
+    ${g.live ? `<p class="blk">In play. Signals are off: these feeds are seconds behind the arena, and people trading live see plays before you do.</p>` : ""}
+    ${g.k ? `<div class="blk scroll"><table><thead><tr><th>To win</th><th>Buy yes</th><th>Buy no</th><th>Fair</th><th>Offered</th><th>24h volume</th></tr></thead><tbody>${[["away", g.fair && 1 - g.fair], ["home", g.fair]].map(([s, f]) => { const q = g.k[s];
+      return `<tr><td><b>${esc(g[s].name)}</b></td><td><button class="px y" data-t="${esc(q.ticker)}" data-side="yes" data-p="${q.ask}">${c(q.ask)}</button></td><td><button class="px n" data-t="${esc(q.ticker)}" data-side="no" data-p="${q.bid ? (1 - q.bid).toFixed(4) : ""}">${c(q.bid && 1 - q.bid)}</button></td><td>${c(f || null, 1)}</td><td class="mute">${n0(q.ask_size)}</td><td class="mute">${n0(q.volume)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="blk mute">Kalshi has no open market for this game.</p>`}
+    ${g.signals.length ? `<div class="blk"><h3>Signals</h3>${g.signals.slice(0, 4).map(s => sigBtn(s)).join("")}</div>` : !g.live && !g.over && g.fair ? `<p class="blk mute">No edge here after fees. That is the usual answer.</p>` : ""}
+    ${sources(g)}
+    ${!g.live && !g.over ? `<div class="blk scroll"><table><thead><tr><th>Line</th><th>Spread</th><th>Total</th></tr></thead><tbody><tr><td>DraftKings</td><td>${esc(o ? spr(o.spread) : "–")}</td><td>${esc(o?.total ?? "–")}</td></tr>${m ? `<tr><td>Our ratings</td><td>${esc(spr(-m.margin))}</td><td>${m.total}</td></tr>` : ""}</tbody></table>${m && (m.home_b2b || m.away_b2b) ? `<p class="small mute" style="margin-top:6px">Second night of a back-to-back: ${esc([m.away_b2b && g.away.name, m.home_b2b && g.home.name].filter(Boolean).join(" and "))}. Our ratings include it.</p>` : ""}</div>` : ""}
+    <div class="blk"><h3>${esc(g.home.name)} on Kalshi, last 4 days</h3><div id="hist"></div></div>
+    <div class="blk"><div class="seg"><button data-lad="spreads" aria-pressed="${ladder === "spreads"}">Spreads</button><button data-lad="totals" aria-pressed="${ladder === "totals"}">Totals</button></div>${rungs(g)}</div>
+    ${inj.some(i => i[1].length) ? `<div class="blk two">${inj.map(([t, l]) => `<div><h3>${esc(t.name)} injuries</h3>${l.length ? `<table>${l.map(i => `<tr title="${esc(i.note)}"><td>${esc(i.name)}</td><td>${esc(i.status)}</td></tr>`).join("")}</table>` : `<p class="mute">None listed.</p>`}</div>`).join("")}</div>` : ""}`);
+  drawHistory();
+}
+
+/* ------------------------------------------------ price history */
+let H = { id: null, rows: null, err: null };
+async function loadHistory(g) {
+  if (!g.k || H.id === g.id && Date.now() - H.at < 60e3) return;
+  if (H.id !== g.id) H = { id: g.id, rows: null, at: Date.now() };
+  try { const r = await api("/api/history/" + g.k.home.ticker); if (H.id === g.id) H = { id: g.id, rows: r, at: Date.now() }; }
+  catch (e) { if (H.id === g.id) H = { id: g.id, rows: null, err: e.message, at: Date.now() }; }
+  drawHistory();
+}
+function drawHistory() {
+  const el = $("hist");
+  if (!el) return;
+  const g = game();
+  if (!g?.k || H.id !== g.id || !H.rows || H.rows.length < 2) return set(el, `<p class="mute">${esc(H.err || (H.rows ? "Not enough trading yet to draw a chart." : "Loading prices."))}</p>`);
+  const w = el.clientWidth || 600, h = 190, L = 44, B = 24, R = 8, r = H.rows, v = r.flatMap(d => [d.bid, d.ask]);
+  let lo = Math.floor(Math.min(...v) * 20) / 20, hi = Math.ceil(Math.max(...v) * 20) / 20; if (hi - lo < .1) { lo = Math.max(0, lo - .05); hi = Math.min(1, hi + .05); }
+  const x = t => L + (t - r[0].t) / (r.at(-1).t - r[0].t) * (w - L - R), y = p => 8 + (hi - p) / (hi - lo) * (h - B - 8);
+  const line = r.map((d, i) => (i ? "L" : "M") + x(d.t).toFixed(1) + " " + y((d.bid + d.ask) / 2).toFixed(1)).join("");
+  const ticks = [lo, (lo + hi) / 2, hi], days = []; let last = "";
+  for (const d of r) { const k = new Date(d.t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); if (k !== last) { days.push([x(d.t), k]); last = k; } }
+  const shown = days.filter((d, i) => d[0] < w - 40 && (i === days.length - 1 || days[i + 1][0] - d[0] > 50));
+  set(el, `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Kalshi price history, now ${pc((r.at(-1).bid + r.at(-1).ask) / 2)}">${ticks.map(t => `<line x1="${L}" x2="${w - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${c(t, 0)}</text>`).join("")}${shown.map(d => `<text x="${d[0]}" y="${h - 5}">${d[1]}</text>`).join("")}
+    ${g.fair ? `<line x1="${L}" x2="${w - R}" y1="${y(g.fair)}" y2="${y(g.fair)}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${L + 6}" y="${y(g.fair) - 5}">fair now</text>` : ""}
+    <path d="${line}" fill="none" stroke="var(--desk)" stroke-width="2"/><line id="cx" y1="8" y2="${h - B}" stroke="var(--mute)" visibility="hidden"/></svg>`);
+  el.onpointermove = e => {
+    const b = el.getBoundingClientRect(), px = e.clientX - b.left, d = r.reduce((a, q) => Math.abs(x(q.t) - px) < Math.abs(x(a.t) - px) ? q : a), l = $("cx");
+    if (!l) return; l.setAttribute("x1", x(d.t)); l.setAttribute("x2", x(d.t)); l.setAttribute("visibility", "visible");
+    const t = $("tip"); t.hidden = false; t.textContent = `${when(d.t)}: ${c(d.bid)} bid, ${c(d.ask)} ask, ${n0(d.vol)} traded`;
+    t.style.left = Math.min(innerWidth - t.offsetWidth - 8, e.clientX + 12) + "px"; t.style.top = e.clientY - 38 + "px";
+  };
+  el.onpointerleave = () => { $("tip").hidden = true; $("cx")?.setAttribute("visibility", "hidden"); };
+}
+
+/* ------------------------------------------------ order ticket */
+function find(t) {
+  for (const d of Object.values(S.desks)) {
+    for (const g of d.games) {
+      if (g.k) for (const s of ["home", "away"]) if (g.k[s].ticker === t) return { label: `${g[s].name} to win`, q: g.k[s], fair: g.fair ? (s === "home" ? g.fair : 1 - g.fair) : null, g };
+      for (const r of g.spreads) if (r.ticker === t) return { label: `${(r.home ? g.home : g.away).name} −${r.strike}`, q: r, fair: r.fair, g };
+      for (const r of g.totals) if (r.ticker === t) return { label: `Over ${r.strike}, ${g.away.abbr}–${g.home.abbr}`, q: r, fair: r.fair, g };
+    }
+    for (const rows of Object.values((d.cfp || d.futures || {}).tables || {})) for (const r of rows) if (r.ticker === t) return { label: r.label, q: r, fair: r.model, fut: 1 };
+  }
+}
+function choose(ticker, side, price, count) {
+  const f = find(ticker);
+  if (!f) return;
+  Object.assign(T, { ticker, side, label: f.label });
+  const p = +price || .5;
+  $("ticket").innerHTML = `<h3 id="tl">${esc(f.label)}</h3>
+    <div class="side" role="group" aria-label="Side"><button data-side="yes" data-tside>Yes</button><button data-side="no" data-tside>No</button></div>
+    <div class="f2"><div><label for="qty">Contracts</label><input id="qty" type="number" min="1" step="1" inputmode="numeric" value="${count || Math.max(1, Math.floor(50 / p))}"></div>
+    <div><label for="lim">Limit, cents</label><input id="lim" type="number" min="1" max="99" step="1" inputmode="decimal" value="${+(p * 100).toFixed(1)}"></div></div>
+    <dl id="calc"></dl>
+    <div class="seg" role="group" aria-label="Account"><button data-venue="paper">Paper</button><button data-venue="demo">Kalshi demo</button></div>
+    <button class="go" id="go"></button><p id="msg" role="status"></p><div class="book" id="book"></div>`;
+  calc(); loadBook();
+}
+function calc() {
+  const f = find(T.ticker), q = +$("qty").value, p = +$("lim").value / 100;
+  if (!f) return;
+  document.querySelectorAll("[data-tside]").forEach(b => b.setAttribute("aria-pressed", b.dataset.side === T.side));
+  document.querySelectorAll("[data-venue]").forEach(b => b.setAttribute("aria-pressed", b.dataset.venue === T.venue));
+  const fair = f.fair == null ? null : T.side === "yes" ? f.fair : 1 - f.fair, ok = q >= 1 && p > 0 && p < 1, fee = ok ? q * feeOf(p) : 0, ev = fair != null && ok ? q * (fair - p) - fee : null;
+  set($("calc"), `<dt>Cost with fee</dt><dd>${ok ? usd(q * p + fee) : "–"}</dd><dt>Fee</dt><dd>${ok ? usd(fee) : "–"}</dd><dt>Pays if right</dt><dd>${ok ? usd(q) : "–"}</dd><dt>${f.fut ? "Model says" : "Fair price"}</dt><dd>${c(fair, 1)}</dd><dt>Expected profit</dt><dd>${ev == null ? "–" : sg(ev, usd)}</dd>`);
+  const b = $("go");
+  b.className = "go" + (T.venue === "demo" ? " demo" : "");
+  b.disabled = !ok || S.halted;
+  b.textContent = S.halted ? "Trading is halted" : `Buy ${ok ? n0(q) : ""} ${T.side} ${T.venue === "demo" ? "on Kalshi demo" : "on paper"}`;
+}
+async function loadBook() {
+  const t = T.ticker, v = T.venue, el = $("book");
+  if (!t || !el) return;
+  try {
+    const b = await api(`/api/book/${t}${v === "demo" ? "?venue=demo" : ""}`);
+    if (t !== T.ticker || v !== T.venue) return;
+    const a = b.buy_yes.slice(0, 6), d = b.yes_bids.slice(0, 6), mx = Math.max(1, ...a.concat(d).map(l => l[1]));
+    const lv = (l, k) => `<div class="lv ${k}"><b>${c(l[0], l[0] * 100 % 1 > .01 && l[0] * 100 % 1 < .99 ? 1 : 0)}</b><span><i style="width:${Math.max(1, l[1] / mx * 100)}%"></i></span><span>${n0(l[1])}</span></div>`;
+    set($("book"), `<h3>Yes order book${v === "demo" ? ", demo" : ""}</h3><p class="small mute">Offers above, bids below</p>${a.length || d.length ? [...a].reverse().map(l => lv(l, "a")).join("") + `<div class="lv sp">${a[0] && d[0] ? `${c(a[0][0] - d[0][0], 1)} apart` : "One side is empty"}</div>` + d.map(l => lv(l, "")).join("") : `<p class="mute">Nobody is quoting this market.</p>`}`);
+  } catch (e) { if (t === T.ticker) set($("book"), `<p class="mute">${esc(e.message)}</p>`); }
+}
+async function submit() {
+  const m = $("msg"), b = $("go"), q = +$("qty").value, p = +(+$("lim").value / 100).toFixed(4);
+  if (T.venue === "demo" && !b._sure) { b._sure = 1; b.textContent = "Press again to send to Kalshi demo"; setTimeout(() => { b._sure = 0; if ($("go") === b) calc(); }, 5000); return; }
+  b._sure = 0; b.disabled = true; m.textContent = "Sending.";
+  try {
+    const r = await api("/api/order", { venue: T.venue, ticker: T.ticker, side: T.side, count: q, price: p });
+    m.innerHTML = r.venue === "paper" ? `Bought ${n0(r.filled)} at ${c(r.price, 1)}, fee ${usd(r.fee)}.${r.filled < q ? ` Only ${n0(r.filled)} were offered at your limit.` : ""}` : `Kalshi demo filled ${n0(r.filled)}${r.resting ? ` and ${n0(r.resting)} are waiting in the book` : ""}.`;
+  } catch (e) { m.textContent = e.message; }
+  calc(); loadBook();
+}
+
+/* ------------------------------------------------ CFP bracket */
+function drawBracket() {
+  const el = $("bracket"), b = view === "cfp" ? S.desks.cfb.cfp : null;
+  el.hidden = !b?.ready;
+  if (!b?.ready) return;
+  const T = Object.fromEntries(b.teams.map(t => [t.id, t])), G = Object.fromEntries(S.desks.cfb.games.map(g => [g.id, g])), half = [[1, 4], [2, 3]].map(s => s.map(k => b.quarters.find(q => q.seed === k)));
+  const bar = (t, p) => `<span class="bt ${p === 0 ? "out" : ""}"><em>${t.seed}</em><b>${esc(t.name)}</b><span>${pc(p)}</span><u style="width:${p * 100}%"></u></span>`;
+  const qf = q => { const g = G[q.game]; return `<button class="bx" data-game="${esc(q.game)}"><small>${esc((g?.notes.match(/at the (.*)/)?.[1] || "Quarterfinal").replace(/ (Presented|presented) by.*/, ""))}, ${g ? new Date(g.start * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}</small>${bar(T[q.a], q.p_a)}${bar(T[q.b], 1 - q.p_a)}</button>`; };
+  const semi = h => `<div class="bx"><small>Reaches the final</small>${h.flatMap(q => [T[q.a], T[q.b]]).sort((x, y) => y.final - x.final).map(t => bar(t, t.final)).join("")}</div>`;
+  const best = [...b.teams].sort((x, y) => y.title - x.title);
+  set(el, `<div class="bh"><h2>${esc(best[0].name)} wins it all ${pc(best[0].title)} of the time</h2><p class="small" style="color:#a3c3b9">Quarterfinals use market prices. Later rounds use our ratings averaged with ESPN's FPI.</p></div>
+    <div class="scroll"><div class="br"><div>${half[0].map(qf).join("")}</div><div>${semi(half[0])}</div><div><div class="bx fin"><small>National champion</small>${best.map(t => bar(t, t.title)).join("")}</div></div><div>${semi(half[1])}</div><div>${half[1].map(qf).join("")}</div></div></div>`);
+}
+
+/* ------------------------------------------------ futures */
+function futTable(title, rows, n = 10) {
+  if (!rows?.length) return "";
+  const mx = Math.max(...rows.map(r => Math.max(r.model, r.mid || 0)), .01);
+  return `<div><h3>${esc(title)}</h3><div class="scroll"><table><thead><tr><th>Market</th><th class="cmpc"></th><th>Model</th><th>Buy yes</th><th>Buy no</th><th>Gap</th></tr></thead><tbody>${rows.slice(0, n).map(r => `<tr><td>${esc(r.label.replace(/ (wins the|makes the).*/, "").replace(/ final$/, ""))}</td><td class="cmpc"><div class="cmp" title="Bar: model. Tick: Kalshi midpoint."><i style="width:${r.model / mx * 100}%"></i>${r.mid ? `<s style="left:${Math.min(99, r.mid / mx * 100)}%"></s>` : ""}</div></td>
+    <td>${pc(r.model, 1)}</td><td><button class="px y" data-t="${esc(r.ticker)}" data-side="yes" data-p="${r.ask ?? ""}" data-n="1">${c(r.ask)}</button></td><td><button class="px n" data-t="${esc(r.ticker)}" data-side="no" data-p="${r.bid ? (1 - r.bid).toFixed(4) : ""}" data-n="1">${c(r.bid && 1 - r.bid)}</button></td><td>${sg(r.gap, v => c(v, 1))}</td></tr>`).join("")}</tbody></table></div></div>`;
+}
+function drawFutures() {
+  const nba = view === "nba", f = nba ? S.desks.nba.futures : S.desks.cfb.cfp, t = f?.tables;
+  if (!t) return set($("futures"), nba ? `<p class="mute">Simulating the season. This takes a minute after startup.</p>` : "");
+  set($("futures"), `<h2>${nba ? "Season futures" : "Playoff futures"}</h2><p class="mute">Bars are the model, the white tick is Kalshi's midpoint. ${nba ? `The model plays out the ${n0(f.games_left)} remaining games and the playoffs ${n0(f.sims)} times. It doesn't know who is injured or about to be traded, so treat a gap as a question, not a signal.` : "A gap here mostly means the market rates a team differently from the power ratings. Treat it as a question, not a signal."}</p>
+    <div class="fg">${nba ? futTable("NBA champion", t.title) + futTable("East champion", t.east, 8) + futTable("West champion", t.west, 8) + futTable("Season wins, widest gaps", t.wins, 12) : futTable("National champion", t.title) + futTable("Reaches the final", t.final) + futTable("Reaches the semifinals", t.semi) + futTable("Title game matchup", t.matchup)}</div>`);
+}
+
+/* ------------------------------------------------ signals, model, account */
+function drawSignals() {
+  const L = { nba: "NBA", cfb: "CFB" }, a = S.arbs;
+  set($("v-signals"), `<h2>${S.signals.length ? `${S.signals.length} price${S.signals.length > 1 ? "s" : ""} better than fair` : "Nothing is mispriced right now"}</h2>
+    <p class="mute">Each beats our fair price by at least a cent after Kalshi's fee. Sizes are quarter Kelly, capped at ${pc(S.limits.order)} of bankroll. Press one to load the ticket.</p>
+    <div class="blk">${S.signals.slice(0, 40).map(s => sigBtn(s, `${L[s.league]} ${s.match}, ${when(s.start)}`)).join("") || `<p class="mute">Liquid markets are usually priced right. Check back near tip-off, or when injury news lands.</p>`}</div>
+    ${S.near.length ? `<h2>Closest to fair</h2><p class="mute">The best prices on the board, including ones that don't clear the bar. A minus means the fee costs more than the discount.</p><div class="scroll blk"><table><thead><tr><th>Bet</th><th>Game</th><th>Side</th><th>Price</th><th>Fair</th><th>After fee</th></tr></thead><tbody>${S.near.map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.match)}</td><td>${x.side}</td><td>${c(x.price)}</td><td>${c(x.fair, 1)}</td><td>${sg(x.ev, v => c(v, 1))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <h2>${a.length ? `${a.length} locked-in price conflict${a.length > 1 ? "s" : ""}` : "No price conflicts"}</h2>
+    <p class="mute">Sets of Kalshi markets that contradict each other, so buying every leg pays more than it costs. You have to fill all the legs; one leg alone is just a bet. A cancelled game can settle legs at different prices.</p>
+    <div class="blk">${a.slice(0, 40).map(x => `<div class="arb"><b>${esc(x.title)}</b><b class="ev">+${c(x.profit, 1)} a set, ${usd(x.total)} available</b><span class="tag">${x.legs.map(l => `${l.side === "yes" ? "Yes" : "No"} on ${esc(l.label)} at ${c(l.price)}`).join(" + ")}. ${esc(x.why)}</span><span class="tag">${pc(x.roi, 1)} on ${c(x.cost, 1)}</span></div>`).join("")}</div>`);
+}
+function drawModel() {
+  const NM = { nba: "NBA", cfb: "College football" };
+  set($("v-model"), `<h2>What the model has earned</h2><p class="mute">Tested game by game, using only what was known that morning. Lower log loss is better; a coin flip scores 0.693.</p><div class="two blk">${Object.entries(S.backtest).map(([k, b]) => {
+    if (!b.out_of_sample) return `<div><h3>${NM[k]}</h3><p class="mute">No backtest saved. Run <code>python -m edge.backtest ${k}</code>.</p></div>`;
+    const v = b.vs_kalshi?.n ? b.vs_kalshi : b.out_of_sample, R = [["Kalshi close", "kalshi"], ["DraftKings close", "dk"], ["Our ratings", "model"]];
+    return `<div><h3>${NM[k]}, this season</h3><table><thead><tr><th>Forecaster</th><th>Log loss</th><th>Brier</th></tr></thead><tbody>${R.filter(r => v[r[1]]).map(r => `<tr><td>${r[0]}</td><td>${v[r[1]].logloss.toFixed(4)}</td><td>${v[r[1]].brier.toFixed(4)}</td></tr>`).join("")}</tbody></table>
+      <p class="small mute" style="margin-top:6px">${v.n} games${v.kalshi ? " with all three prices" : ""}.</p>
+      <p style="margin-top:14px">${b.lam > 0 ? `The model gets <b>${pc(b.lam)}</b> of the weight against the market.` : `The model gets <b>no weight</b> in fair prices.`} Fitted on ${n0(b.fit_games)} games from last season: best weight ${pc(b.lam_raw)}, with a 90% range of ${pc(b.lam_ci[0])} to ${pc(b.lam_ci[1])}.${b.lam > 0 ? ` Blending it in also beat DraftKings' close this season.` : b.lam_ci[0] > 0 ? " That looked promising, but blending it in did worse than DraftKings' close this season, so it stays off." : " The range includes zero, so it hasn't proved it knows anything the market doesn't."}</p>
+      ${b.calibration.length ? `<h3 style="margin-top:24px">When Kalshi said X, how often did it happen?</h3><table><thead><tr><th>Closing price</th><th>Won</th><th>Games</th></tr></thead><tbody>${b.calibration.map(r => `<tr><td>${pc(r.price)}</td><td>${pc(r.won)}</td><td>${r.n}</td></tr>`).join("")}</tbody></table>` : ""}
+      <h3 style="margin-top:24px">Alternate lines: what we said, what happened</h3><div class="scroll"><table><thead><tr><th>Off the close</th><th>Spread said</th><th>Hit</th><th>Total said</th><th>Hit</th></tr></thead><tbody>${b.ladder_check.spread.map((r, i) => { const t = b.ladder_check.total[i]; return `<tr><td>${r.off > 0 ? "+" : "−"}${Math.abs(r.off)} points</td><td>${pc(r.said)}</td><td>${pc(r.hit)}</td><td>${pc(t.said)}</td><td>${pc(t.hit)}</td></tr>`; }).join("")}</tbody></table></div><p class="small mute" style="margin-top:6px">${b.ladder_check.n} games this season, priced with curves fitted on last season.</p></div>`; }).join("")}</div>
+    <h2>How a fair price is made</h2><ol><li>Take the vig out of DraftKings' moneyline with the power method.</li><li>Average it with the Kalshi and Polymarket midpoints in log-odds: 40% Kalshi, 30% each for the others. These weights are a judgment, not fitted.</li><li>Move toward our ratings by the weight the backtest earned.</li><li>For spreads, bend the margin curve around the scores games actually land on, such as 3 and 7 in football, then average with Kalshi's own price.</li><li>Subtract the ask and the fee, 7% × price × (1 − price). What is left is the edge.</li></ol>
+    <h2>What it doesn't know</h2><ol><li>Injuries and lineups. The markets do, usually within seconds. If our ratings disagree with everyone, that is usually why.</li><li>Why a price is stale. The best-looking edge is often one that is about to disappear.</li></ol>`);
+}
+async function loadAccount() { try { P = await api("/api/portfolio"); } catch (e) { P = { error: e.message }; } drawAccount(); }
+function drawAccount() {
+  if (!S) return;
+  const p = P?.paper, d = P?.demo;
+  set($("acct"), !p ? `<p class="mute">${esc(P?.error || "Loading the account.")}</p>` : `<h2>Paper account</h2><div class="kp"><div><b>${usd(p.equity)}</b><span class="mute">Value if sold now</span></div><div><b>${usd(p.cash)}</b><span class="mute">Cash</span></div><div><b>${sg(p.realized, usd)}</b><span class="mute">Settled profit, ${p.settled} bets</span></div><div><b>${p.clv == null ? "–" : sg(p.clv, v => pc(v, 1))}</b><span class="mute">Against the closing price, ${p.clv_n} bets</span></div></div>
+    <p class="mute">Watch the last number. Beating the closing price shows skill long before profit does.</p>
+    ${p.fills.length ? `<div class="scroll blk"><table><thead><tr><th>Bet</th><th>Side</th><th>Contracts</th><th>Paid</th><th>Fee</th><th>Now</th><th>Close</th><th>Profit</th></tr></thead><tbody>${p.fills.map(f => { const pr = (f.payout ?? (f.mark == null ? null : f.mark * f.count)); return `<tr><td>${esc(f.label)}</td><td>${f.side}</td><td>${n0(f.count)}</td><td>${c(f.price, 1)}</td><td>${usd(f.fee)}</td><td>${f.payout != null ? "settled" : c(f.mark)}</td><td>${c(f.close_mid, 1)}</td><td>${pr == null ? "–" : sg(pr - f.count * f.price - f.fee, usd)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="blk">No bets yet. Pick a price on a desk and buy it on paper.</p>`}
+    <p class="blk"><button data-halt="${S.halted ? 0 : 1}">${S.halted ? "Resume trading" : "Halt all trading"}</button></p>
+    ${d ? `<h2>Kalshi demo</h2><div class="kp"><div><b>${usd(+d.balance.balance_dollars)}</b><span class="mute">Demo cash</span></div><div><b>${usd(+(d.balance.portfolio_value_dollars || 0))}</b><span class="mute">Positions</span></div></div>
+      ${d.positions.length ? `<div class="scroll"><table><thead><tr><th>Market</th><th>Contracts</th><th>Cost</th></tr></thead><tbody>${d.positions.map(x => `<tr><td>${esc(x.ticker)}</td><td>${n0(Math.abs(x.position_fp))} ${x.position_fp > 0 ? "yes" : "no"}</td><td>${usd(+x.market_exposure_dollars)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      ${d.orders.length ? `<h3 class="blk">Waiting orders</h3><div class="scroll"><table><tbody>${d.orders.map(x => `<tr><td>${esc(x.ticker)}</td><td>${esc(x.outcome_side)}</td><td>${n0(x.remaining_count_fp)}</td><td><button data-cancel="${esc(x.order_id)}" data-ct="${esc(x.ticker)}">Cancel</button></td></tr>`).join("")}</tbody></table></div>` : ""}` : P.demo_error ? `<h2>Kalshi demo</h2><p class="dn">${esc(P.demo_error)}</p>` : ""}<p id="amsg" role="status"></p>`);
+  if (!$("setup")._h) set($("setup"), SNAP ? " " : `<h2>${S.has_key ? "Replace your Kalshi demo key" : "Add your Kalshi demo key"}</h2><p class="mute">Create one at demo.kalshi.co under Account, API Keys. It is saved only on this computer, and this terminal can only send orders to Kalshi's demo exchange.</p>
+    <form id="kf"><div><label for="kid">Key ID</label><input id="kid" autocomplete="off" spellcheck="false"></div><div><label for="pem">Private key</label><textarea id="pem" autocomplete="off" spellcheck="false" placeholder="-----BEGIN PRIVATE KEY-----"></textarea></div><button class="go">Save and test key</button><p id="kmsg" role="status"></p></form>`);
+}
+
+/* ------------------------------------------------ loop and events */
+function draw() {
+  if (!S) return;
+  drawTop();
+  if (view === "nba" || view === "cfp") { drawSlate(); drawBracket(); drawDetail(); drawFutures(); if (T.ticker && $("calc")) { const b = $("go"); if (!b._sure) calc(); } }
+  if (view === "signals") drawSignals();
+  if (view === "model") drawModel();
+  if (view === "account") drawAccount();
+}
+async function tick() {
+  try { S = await api("/api/state"); down = false; } catch { down = true; }
+  if (S) {
+    const first = !T.ticker && !$("v-game").hidden;
+    if (!$("v-game").hidden) { ensurePick(); if (first && game()?.k) aim(); }
+    draw();
+    const g = game && !$("v-game").hidden && game();
+    if (g) loadHistory(g);
+  }
+  if (!SNAP) setTimeout(tick, 4000);
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.game) { pick[view] = d.game; aim(); draw(); if (innerWidth < 760 || b.classList.contains("bx")) $("detail").scrollIntoView(); }
+  else if (d.lad) { ladder = d.lad; drawDetail(); }
+  else if ("tside" in d) { T.side = d.side; const f = find(T.ticker), p = d.side === "yes" ? f.q.ask : f.q.bid && 1 - f.q.bid; if (p) $("lim").value = +(p * 100).toFixed(1); calc(); }
+  else if (d.venue) { T.venue = d.venue; calc(); loadBook(); }
+  else if (d.t) {
+    if (d.go) { const v = d.lg === "cfb" ? "cfp" : "nba"; pick[v] = d.go; if (view !== v) { history.pushState(null, "", "#" + v); route(); } }
+    choose(d.t, d.side, d.p, d.n); draw();
+    if (innerWidth < 1120 || b.closest("#futures")) $("ticket").scrollIntoView({ block: "center" });
+  }
+  else if (b.id === "go") submit();
+  else if (d.halt) { try { await api("/api/halt", { on: d.halt === "1" }); S = await api("/api/state"); draw(); } catch (x) { $("amsg").textContent = x.message; } }
+  else if (d.cancel) { b.disabled = true; try { await api(`/api/cancel/${d.cancel}?ticker=${encodeURIComponent(d.ct)}`, {}); await loadAccount(); } catch (x) { $("amsg").textContent = x.message; b.disabled = false; } }
+});
+document.addEventListener("input", e => { if (["qty", "lim"].includes(e.target.id)) calc(); });
+document.addEventListener("submit", async e => {
+  e.preventDefault();
+  const m = $("kmsg"); m.textContent = "Checking with Kalshi demo.";
+  try { const r = await api("/api/key", { key_id: $("kid").value, pem: $("pem").value }); $("pem").value = ""; m.textContent = `Connected. Demo balance: ${usd(+r.balance.balance_dollars)}.`; loadAccount(); }
+  catch (x) { m.textContent = x.message; }
+});
+addEventListener("hashchange", route);
+addEventListener("resize", () => { if ($("hist")) { $("hist")._h = null; drawHistory(); } });
+setInterval(() => { if (!SNAP && T.ticker && !$("v-game").hidden && !document.hidden) loadBook(); }, 5000);
+setInterval(() => { if (!SNAP && view === "account") loadAccount(); }, 15000);
+route(); tick();
+}

@@ -1,0 +1,186 @@
+{
+ "generated": "2026-12-23",
+ "n": 5368,
+ "days": 51,
+ "groups": [
+  {
+   "name": "All combos",
+   "n": 5368,
+   "paid": 0.1396,
+   "fair": 0.1339,
+   "alone": 0.1313,
+   "hit": 0.125,
+   "promised": -0.1111,
+   "wins": 671,
+   "ret": -0.2557,
+   "lo": -0.3547,
+   "hi": -0.1488
+  },
+  {
+   "name": "Same game",
+   "n": 1296,
+   "paid": 0.1644,
+   "fair": 0.156,
+   "alone": 0.1498,
+   "hit": 0.1443,
+   "promised": -0.1167,
+   "wins": 187,
+   "ret": -0.3714,
+   "lo": -0.4929,
+   "hi": -0.2388
+  },
+  {
+   "name": "Different games",
+   "n": 4072,
+   "paid": 0.1317,
+   "fair": 0.1268,
+   "alone": 0.1255,
+   "hit": 0.1189,
+   "promised": -0.1094,
+   "wins": 484,
+   "ret": -0.2189,
+   "lo": -0.3337,
+   "hi": -0.0851
+  },
+  {
+   "name": "2 or 3 legs",
+   "n": 968,
+   "paid": 0.2468,
+   "fair": 0.242,
+   "alone": 0.2409,
+   "hit": 0.2386,
+   "promised": -0.074,
+   "wins": 231,
+   "ret": -0.0909,
+   "lo": -0.2462,
+   "hi": 0.0651
+  },
+  {
+   "name": "4 or 5 legs",
+   "n": 1403,
+   "paid": 0.1629,
+   "fair": 0.1577,
+   "alone": 0.1549,
+   "hit": 0.1532,
+   "promised": -0.0879,
+   "wins": 215,
+   "ret": -0.1437,
+   "lo": -0.3132,
+   "hi": 0.0641
+  },
+  {
+   "name": "6 or more legs",
+   "n": 2997,
+   "paid": 0.0941,
+   "fair": 0.0878,
+   "alone": 0.0849,
+   "hit": 0.0751,
+   "promised": -0.134,
+   "wins": 225,
+   "ret": -0.3614,
+   "lo": -0.501,
+   "hi": -0.2035
+  },
+  {
+   "name": "About 10x to 12x (7\u00a2 to 11\u00a2)",
+   "n": 706,
+   "paid": 0.0877,
+   "fair": 0.0837,
+   "alone": 0.081,
+   "hit": 0.0892,
+   "promised": -0.1036,
+   "wins": 63,
+   "ret": -0.0392,
+   "lo": -0.2765,
+   "hi": 0.2511
+  },
+  {
+   "name": "Strong links (1.2x or more)",
+   "n": 445,
+   "paid": 0.0675,
+   "fair": 0.0639,
+   "alone": 0.0463,
+   "hit": 0.0764,
+   "promised": -0.1155,
+   "wins": 34,
+   "ret": -0.3032,
+   "lo": -0.5351,
+   "hi": -0.0619
+  },
+  {
+   "name": "Working against each other (0.9x or less)",
+   "n": 232,
+   "paid": 0.0375,
+   "fair": 0.0338,
+   "alone": 0.0416,
+   "hit": 0.0259,
+   "promised": -0.176,
+   "wins": 6,
+   "ret": -0.7762
+  }
+ ],
+ "floors": [
+  {
+   "floor": 0,
+   "n": 266,
+   "paid": 0.1269,
+   "fair": 0.1374,
+   "alone": 0.1314,
+   "hit": 0.1053,
+   "promised": 0.0794,
+   "wins": 28,
+   "ret": -0.5332,
+   "lo": -0.7657,
+   "hi": -0.247
+  },
+  {
+   "floor": 0.05,
+   "n": 93,
+   "paid": 0.048,
+   "fair": 0.0581,
+   "alone": 0.0501,
+   "hit": 0.0,
+   "promised": 0.1896,
+   "wins": 0,
+   "ret": -1.0
+  },
+  {
+   "floor": 0.1,
+   "n": 57,
+   "paid": 0.0415,
+   "fair": 0.0529,
+   "alone": 0.0442,
+   "hit": 0.0,
+   "promised": 0.2633,
+   "wins": 0,
+   "ret": -1.0
+  },
+  {
+   "floor": 0.15,
+   "n": 33,
+   "paid": 0.032,
+   "fair": 0.0442,
+   "alone": 0.0366,
+   "hit": 0.0,
+   "promised": 0.366,
+   "wins": 0,
+   "ret": -1.0
+  },
+  {
+   "floor": 0.25,
+   "n": 20,
+   "paid": 0.0207,
+   "fair": 0.032,
+   "alone": 0.027,
+   "hit": 0.0,
+   "promised": 0.4789,
+   "wins": 0,
+   "ret": -1.0
+  }
+ ],
+ "charged": {
+  "share": 0.946,
+  "markup": 0.1013,
+  "n": 1702
+ }
+}

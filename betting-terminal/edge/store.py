@@ -40,9 +40,10 @@ def flag(k, v=None):
         return r["v"] if r else None
 
 
-def record(ticker, event, label, side, count, price, fair, start, run=None):
+def record(ticker, event, label, side, count, price, fair, start, run=None, free=False):
+    """free: the price already includes every cost, as with odds quoted by a sportsbook."""
     with db() as c:
-        f = fee(price, count)
+        f = 0.0 if free else fee(price, count)
         c.execute("insert into fills(ts,ticker,event,label,side,count,price,fee,fair,start,run) values(?,?,?,?,?,?,?,?,?,?,?)",
                   (time.time(), ticker, event, label, side, count, price, f, fair, start, run))
         return f

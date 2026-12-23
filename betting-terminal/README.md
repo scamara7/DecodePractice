@@ -42,8 +42,16 @@ The Ladder tab runs the main strategy on paper: $1,000 toward $100,000, one atte
 
 - Big shots need +15% EV after fees. On the climb, +10% is enough when two outside prices agree; otherwise 15%.
 - The server refuses a bet that misses its EV bar, pays the wrong amount, or can't be filled at the offered size.
-- Single Kalshi contracts at about 7 to 10 cents stand in for correlated parlays. No feed here prices those parlays.
+- A shot can be a single Kalshi contract at about 7 to 10 cents, or a combo from the Combos tab at the odds you were offered.
 - `python -m edge.props` replays the season's player props. DraftKings' line only moves our fair price if that test says it should; the measured weight is currently zero, so props are off.
+
+## Combos
+
+The Combos tab prices any set of legs and gives the worst odds worth taking for +15% EV. Leg chances are Kalshi's midpoints. They are joined with a Gaussian copula whose correlations come from this season's box scores against closing lines.
+
+- `python -m edge.combodata box`, then `python -m edge.combo`: measures the correlations and tests them on later games. Needs the closing lines cached by `edge.backtest`.
+- `python -m edge.combodata combos`, then `first`, then `python -m edge.combotest`: replays combos that people really bought on Kalshi. Takes about 20 minutes because of rate limits.
+- Kalshi quotes combos privately on request, so live combo offers can't be shown. Type in the odds you see.
 
 ## How prices are made
 

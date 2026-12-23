@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
-from edge import arb, config, engine, futures, kalshi, ladder, pricing as px, props, ratings, store
+from edge import arb, combo, config, engine, futures, kalshi, ladder, pricing as px, props, ratings, store
 from edge.names import norm
 
 
@@ -280,3 +280,51 @@ def test_prop_replay_scores_both_sides():
     assert claimed == pytest.approx(.5 / (.4 + px.unit_fee(.4)) - 1) and got > 0
     (_, lost, _), = props.bets([dict(row, fair=.25, won=1.0)], .10)       # buys No, Yes happens
     assert lost == -1
+
+
+def _leg(var, p, game="g", over=True, **k):
+    return dict(dict(var=var, game=game, p=p, over=over, home=True, fav=1.0), **k)
+
+
+def test_combo_links_raise_and_lower_the_joint_chance():
+    tb = {"same player|PTS|3PT": {"r": .66}, "team margin|PTS": {"r": .14}}
+    a, b = _leg("stat", .5, stat="PTS", player="x"), _leg("stat", .5, stat="3PT", player="x")
+    want = .25 + math.asin(.66) / (2 * math.pi)                       # exact answer for two even legs
+    assert combo.price([a, b], tb)["p"] == pytest.approx(want, abs=.004)
+    assert combo.price([a, dict(b, over=False)], tb)["p"] == pytest.approx(.5 - want, abs=.004)
+    assert combo.price([a, dict(b, game="other")], tb)["p"] == pytest.approx(.25)
+    m = _leg("margin", .5, home=False)
+    assert combo.matrix([a, m], tb)[0, 1] == pytest.approx(-.14)       # his team losing hurts his points
+
+
+def test_combo_nested_and_impossible_legs():
+    a, b = _leg("total", .6), _leg("total", .4)
+    assert combo.price([a, b], {})["p"] == pytest.approx(.4, abs=.004)                       # over 210 and over 220
+    assert combo.price([_leg("margin", .4), _leg("margin", .4, home=False)], {})["p"] == 0       # both teams winning
+
+
+def test_combo_reads_tickers_and_quotes_terms():
+    x = combo.leg("KXNBAPTS-26DEC19PORCHA-PORJMORANT1-15", "no", .6)
+    assert (x["stat"], x["home"], x["over"], x["player"]) == ("PTS", False, False, "PORJMORANT1") and x["p"] == pytest.approx(.4)
+    assert combo.leg("KXNBASPREAD-26DEC23GSWLAC-LAC9", "yes", .4)["home"] and combo.leg("KXNHLGAME-X", "yes", .5) is None
+    t = combo.terms(.115)
+    assert t["pays"] == pytest.approx(10) and t["american"] == 900
+    assert .115 / (t["kalshi"] + px.unit_fee(t["kalshi"])) == pytest.approx(1.15, abs=.002)
+
+
+def test_combo_as_a_ladder_bet_settles(desk, monkeypatch):
+    legs = [dict(_leg("stat", None, stat=s, player="x"), ticker=s, p=.3, label=s, league="nba") for s in ("PTS", "3PT")]
+    monkeypatch.setattr(engine, "combo_games", lambda: [dict(id="g", start=4e9, legs=legs)])
+    monkeypatch.setattr(engine, "CORR", {"nba": {"same player|PTS|3PT": {"r": .3}}})
+    picks = [("PTS", "yes"), ("3PT", "yes")]
+    with pytest.raises(engine.Rejected, match="payout near"):
+        engine.ladder_combo(picks, 5.0)
+    r = engine.ladder_combo(picks, 10.0)
+    assert r["stake"] == 250 and r["pays"] == 2500 and store.rows(ladder=True)[0]["fee"] == 0
+    name, res = store.rows(ladder=True)[0]["ticker"], {"PTS": dict(status="finalized", settlement_value_dollars="1.0"), "3PT": dict(status="active")}
+    monkeypatch.setattr(kalshi, "markets", lambda ts: res)
+    engine.settle_combos([name])
+    assert store.rows(ladder=True)[0]["payout"] is None                # one leg still to play
+    res["3PT"] = dict(status="finalized", settlement_value_dollars="1.0")
+    engine.settle_combos([name])
+    assert engine.current_run()[1]["balance"] == 3250

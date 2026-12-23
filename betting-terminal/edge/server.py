@@ -95,6 +95,33 @@ def ladder_bet(b: LadderBet):
     return guard(engine.ladder_bet, ticker_ok(b.ticker), b.side)
 
 
+class Pick(BaseModel):
+    ticker: str
+    side: str
+
+
+class Combo(BaseModel):
+    picks: list[Pick]
+    pays: float = 0.0
+
+
+@app.get("/api/combos")
+def combos():
+    return engine.combo_state()
+
+
+@app.post("/api/combos/price")
+def combo_price(b: Combo):
+    return guard(engine.combo_price, [(ticker_ok(x.ticker), x.side) for x in b.picks])
+
+
+@app.post("/api/combos/ladder")
+def ladder_combo(b: Combo):
+    if not 1 < b.pays < 1000:
+        raise HTTPException(400, "Enter the odds you were offered.")
+    return guard(engine.ladder_combo, [(ticker_ok(x.ticker), x.side) for x in b.picks], b.pays)
+
+
 @app.post("/api/cancel/{order_id}")
 def cancel(order_id: str, ticker: str):
     if not re.fullmatch(r"[A-Za-z0-9-]{8,64}", order_id):

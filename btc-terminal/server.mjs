@@ -5,6 +5,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as D from './desk.mjs';
 
 const PORT = Number(process.env.PORT || 4200);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -88,6 +89,7 @@ export const server = http.createServer(async (req, res) => {
   try {
     if (req.method !== 'GET') return send(405, '{"error":"read only"}');
     if (u.pathname === '/api/health') return send(200, '{"terminal":true}');
+    if (u.pathname === '/api/desk') return send(200, JSON.stringify(D.desk ? D.desk.view() : { off: deskOff }));
     if (u.pathname.startsWith('/api/')) {
       const route = routes[u.pathname];
       if (!route) return send(404, '{"error":"no such route"}');
@@ -103,3 +105,6 @@ export const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(PORT, HOST, () => console.log(`BTC terminal: http://${HOST}:${PORT}`));
+// The paper desk reads public prices around the clock while the server is up. DESK=0 leaves it off.
+let deskOff = 'Starting…';
+if (process.env.DESK === '0') deskOff = 'Switched off with DESK=0.'; else D.start().catch(e => { deskOff = 'Could not start: ' + e.message; });

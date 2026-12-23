@@ -1,5 +1,5 @@
 """The rules people teach for these markets, tried on nine coins, Oct 3 - Dec 21, 2026: buying at the offer with Kalshi's fee.
-python3 taught.py            prints a table and writes ../taught.json for the page"""
+python3 taught.py            prints a table and writes public/taught.json for the page"""
 import os, json, numpy as np
 import data as Q
 
@@ -45,7 +45,7 @@ def main():
             n = bet / (p + fee(p)); cash += n * won[k][c, s] - bet; low = min(low, cash); bet = 100. if won[k][c, s] else bet * 2
         runs.append((Q.COINS[c], None if broke is None else round(broke / 96, 1), round(cash)))
     print('Doubling after every loss from $100, $25,000 bankroll: day it could no longer cover the bet, money left:', runs)
-    json.dump(dict(rules=rows, pairs=[int(arb.sum()), int(q.sum())], doubling=runs), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'taught.json'), 'w'))
+    json.dump(dict(rules=rows, pairs=[int(arb.sum()), int(q.sum())], doubling=runs), open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../public/taught.json'), 'w'))
 
 
 if __name__ == '__main__': main()

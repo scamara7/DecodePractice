@@ -7,13 +7,13 @@ TREES = dict(objective='binary', learning_rate=.03, num_leaves=15, feature_fract
 BASE = dict(lo=240, hi=765, e0=.04, keep=.03, kappa=.7, lat=1000, q=1., want=100., mm=1.)
 
 
-def load(days, every=1, off=0, half=None):
+def load(days, every=1, off=0, half=None, fills='fill'):
     """Rows of filled probe orders for training: features turned to our side, result, contracts filled (0-1), Kalshi's own log-odds.
     `half`: days after which a row counts half as much."""
     last = D.date.fromisoformat(days[-1])
     X, Y, W, L = [], [], [], []
     for d in days:
-        z = np.load(f'{F.OUT}{d}.npz'); x = z['X']; f = z['fill']; r = z['res'][:, :, None]; pick = np.zeros(x.shape[2], bool); pick[off::every] = True; ok = (r >= 0) & np.isfinite(x[..., 0]) & pick[None, None]
+        z = np.load(f'{F.OUT}{d}.npz'); x = z['X']; f = z[fills]; r = z['res'][:, :, None]; pick = np.zeros(x.shape[2], bool); pick[off::every] = True; ok = (r >= 0) & np.isfinite(x[..., 0]) & pick[None, None]
         for s in (0, 1):
             m = ok & (f[..., s] > 0); a = np.nan_to_num(x[m]); y = np.broadcast_to(r, m.shape)[m] == 1
             if s: a[:, :J] *= -1; y = ~y
@@ -56,21 +56,27 @@ def predict(m, d):
     return np.stack(out, 1).reshape(*sh, 2, 2).astype(np.float32)
 
 
+def same_way(sig, d, e0, w, lo):
+    """How many coins have shown a side worth `e0` more than its best bid by each grid time since `lo`: [slot, grid, side]. They mostly win or lose together."""
+    z = np.load(f'{F.OUT}{d}.npz'); q = w * sig[..., 0] + (1 - w) * sig[..., 1]; b = np.stack([z['bid'], 1 - z['ask']], -1); up = (1 / (1 + np.exp(-q)) - b > e0) & np.isfinite(b); up[:, :, F.GRID < lo] = False; return np.logical_or.accumulate(up, 2).sum(0)
+
+
 def trade(a):
-    """All settings for one coin-day. Rows: coin, slot (from START), won, dollars paid, contracts, ms, side, seconds live, value over price, price."""
-    coin, d, sig, grid = a; b = O.book(coin, d)
+    """All settings for one coin-day; `sig` holds every coin's opinions for that day. Rows: coin, slot (from START), won, dollars paid, contracts, ms, side, seconds live, value over price, price."""
+    coin, d, every, grid = a; b = O.book(coin, d); sig = every[F.ALT.index(coin)]
     if b is None: return None
     i0 = (D.date.fromisoformat(d) - D.date.fromisoformat('2025-12-11')).days * 96; base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); j = ((b['close'] - 900 - base) // 900).astype(int); out = []
     for g in grid:
         w = g.get('w', .5); s = (w * sig[j, :, :, 0] + (1 - w) * sig[j, :, :, 1]).astype(np.float64); G = F.GRID; lo, hi = np.searchsorted(G, g['lo']), np.searchsorted(G, g['hi'], 'right') - 1
-        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin]); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
+        share = 1 / (1 + g['rho'] * np.maximum(same_way(every, d, g['e0'], w, g['lo'])[j] - 1, 0)) if g.get('rho') else None
+        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
         out.append(np.c_[np.full(m.sum(), Q.COINS.index(coin)), i0 + j[m], y, o[m, 2], o[m, 3], o[m, 4], o[m, 1], np.full(m.sum(), o[:, 6].mean()), o[m, 7], o[m, 5]])
     return out
 
 
 def run(sig, grid, coins=F.ALT, workers=4):
     """sig: {day: predict(...)}. One table of trades per setting."""
-    jobs = [(c, d, sig[d][F.ALT.index(c)], grid) for c in coins for d in sig]
+    jobs = [(c, d, sig[d], grid) for c in coins for d in sig]
     with ProcessPoolExecutor(workers) as ex: R = [r for r in ex.map(trade, jobs, chunksize=4) if r is not None]
     return [np.concatenate([r[i] for r in R]) for i in range(len(grid))]
 

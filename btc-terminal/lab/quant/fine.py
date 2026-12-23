@@ -17,8 +17,9 @@ lgt = lambda p: np.log(np.clip(p, .002, .998) / (1 - np.clip(p, .002, .998)))
 
 
 @nb.njit(cache=True)
-def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slot, out):
-    """Contracts filled by a resting order placed at each grid time on each side, pulled when the coin's own price costs it `drop` dollars of value."""
+def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slot, out, strict=0):
+    """Contracts filled by a resting order placed at each grid time on each side, pulled when the coin's own price costs it `drop` dollars of value.
+    `strict` as in orders.trade: a shallow dip through our price fills only what was sold there."""
     for k in range(len(first) - 1):
         st = first[k]; end = first[k + 1]
         for g in range(len(grid)):
@@ -39,7 +40,8 @@ def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slo
                         u += 1
                     if ms[i] >= dead: break
                     x = p[i] if d == 0 else 1 - p[i]; seller = (not yes[i]) if d == 0 else yes[i]
-                    if x < q - 1e-6 or (x < q + 1e-6 and not seller): got = want          # traded through us: always a full fill
+                    if strict and x < q - 1e-6 and seller and x > q - .07 * q * (1 - q) - .005: got += n[i]; ah = 0.
+                    elif x < q - 1e-6 or (x < q + 1e-6 and not seller): got = want          # traded through us: a full fill
                     elif x < q + 1e-6:
                         if ah >= n[i]: ah -= n[i]
                         else: got += n[i] - ah; ah = 0.
@@ -51,14 +53,14 @@ def day(d):
     f = f'{OUT}{d}.npz'
     if os.path.exists(f): return 0
     G = len(GRID); d0 = D.date.fromisoformat(d); base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); N = len(Q.COINS); nan = lambda *s: np.full(s, np.nan, np.float32)
-    bid, ask, V, age = nan(N, 96, 900), nan(N, 96, 900), nan(N, 96, 900), nan(N, 96, 900); vb, vs = np.zeros((2, N, 96, 900)); res = np.full((N, 96), -1, np.int8); prev = np.zeros((N, 96), np.float32); fill = np.zeros((N, 96, G, 2), np.float32)
+    bid, ask, V, age = nan(N, 96, 900), nan(N, 96, 900), nan(N, 96, 900), nan(N, 96, 900); vb, vs = np.zeros((2, N, 96, 900)); res = np.full((N, 96), -1, np.int8); prev = np.zeros((N, 96), np.float32); fill = np.zeros((N, 96, G, 2), np.float32); hard = fill.copy()
     for c, coin in enumerate(Q.COINS):
         if not os.path.exists(f'{T.DIR}{coin}-{d}.bin'): continue
         x = P.build(coin, d)
         if x is None: continue
         K = len(x['close']); j = ((x['close'] - 900 - base) // 900).astype(np.int64); v = lgt(x['fair']).astype(np.float32); bid[c, j] = x['b']; ask[c, j] = x['a']; V[c, j] = v; age[c, j] = x['age']; vb[c, j] = x['vb']; vs[c, j] = x['vs']; res[c, j] = x['res']; R = T.results(coin)
         for s in range(96): r = R.get(base + s * 900); prev[c, s] = 0 if r is None else 2 * r[1] - 1
-        if c: probe(np.searchsorted(x['k'], np.arange(K + 1)), x['ms'], x['p'], x['yes'], x['n'], x['a'], x['b'], v, GRID, LAT, float(DEPTH[coin]), WANT, DROP, LIFE, j, fill[c])
+        for out, strict in ((fill, 0), (hard, 1)) if c else (): probe(np.searchsorted(x['k'], np.arange(K + 1)), x['ms'], x['p'], x['yes'], x['n'], x['a'], x['b'], v, GRID, LAT, float(DEPTH[coin]), WANT, DROP, LIFE, j, out[c], strict)
     if np.isnan(bid[0]).all() or np.isnan(bid[1:]).all(): return 0
     u = (np.arange(96)[:, None] * 900 + GRID[None] - 1); q = GRID - 1; mid = (bid + ask) / 2; lm = lgt(mid); X = nan(N, 96, G, len(NAMES)); put = lambda n, v: X.__setitem__((Ellipsis, NAMES.index(n)), v)
     take = lambda a, h=0: a[:, :, q - h]; now = take(lm); put('lm', now); put('btc', np.repeat(now[:1], N, 0)); put('eth', np.repeat(now[1:2], N, 0)); alt = now.copy(); alt[0] = np.nan; tot = np.nansum(alt, 0); cnt = np.isfinite(alt).sum(0); own = np.where(np.isfinite(alt), alt, 0); put('others', np.where(cnt - np.isfinite(alt) > 0, (tot - own) / np.maximum(cnt - np.isfinite(alt), 1), 0)); gap = take(V) - now; put('gap', gap); put('gapb', np.repeat(gap[:1], N, 0))
@@ -81,7 +83,7 @@ def day(d):
         for h in (10, 30, 60): X[c, :, :, NAMES.index(f'bo{h}')] = X[0, :, :, NAMES.index(f'o{h}')]
         X[c, :, :, NAMES.index('bvolr')] = X[0, :, :, NAMES.index('volr')]
     put('prev', np.repeat(prev[:, :, None], G, 2)); put('t', np.broadcast_to(GRID / 60, (N, 96, G))); put('spread', take(ask) - take(bid)); put('age', np.minimum(take(age), 60)); vol = ct[:, :, q + 1]; put('lv', np.log1p(vol)); put('cv', np.log1p(ct[:, :, q + 1] - ct[:, :, np.maximum(q - 59, 0)])); put('hour', np.broadcast_to((np.arange(96) / 4)[None, :, None], (N, 96, G)))
-    os.makedirs(OUT, exist_ok=True); np.savez(f + '.tmp.npz', X=X[1:], bid=take(bid)[1:], ask=take(ask)[1:], fill=fill[1:], res=res[1:]); os.replace(f + '.tmp.npz', f); return 1
+    os.makedirs(OUT, exist_ok=True); np.savez(f + '.tmp.npz', X=X[1:], bid=take(bid)[1:], ask=take(ask)[1:], fill=fill[1:], hard=hard[1:], res=res[1:]); os.replace(f + '.tmp.npz', f); return 1
 
 
 if __name__ == '__main__':

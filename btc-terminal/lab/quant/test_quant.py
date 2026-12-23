@@ -12,8 +12,8 @@ def tape(rows):
 
 
 def play(rows, sig, bid=.40, ask=.42, V=None, **kw):
-    a = dict(e0=.04, keep=.03, kappa=1., lat=1000, queue=50., want=100., crowd=0.); a.update(kw); A = np.full((1, 900), ask); B = np.full((1, 900), bid); V = np.zeros((1, 900), np.float32) if V is None else V
-    s = np.full((1, len(GRID), 2), np.nan); s[0, :, 0] = np.log(sig / (1 - sig)); return O.trade(*tape(rows), A, B, V, s, GRID, 4, 39, a['e0'], a['keep'], a['kappa'], a['lat'], a['queue'], a['want'], .015, a['crowd'])[0]
+    a = dict(e0=.04, keep=.03, kappa=1., lat=1000, queue=50., want=100., crowd=0., strict=0, share=1.); a.update(kw); A = np.full((1, 900), ask); B = np.full((1, 900), bid); V = np.zeros((1, 900), np.float32) if V is None else V
+    s = np.full((1, len(GRID), 2), np.nan); s[0, :, 0] = np.log(sig / (1 - sig)); return O.trade(*tape(rows), A, B, V, s, GRID, 4, 39, a['e0'], a['keep'], a['kappa'], a['lat'], a['queue'], a['want'], .015, a['crowd'], a['strict'], np.full((1, len(GRID), 2), a['share']))[0]
 
 
 class Orders(unittest.TestCase):
@@ -30,6 +30,12 @@ class Orders(unittest.TestCase):
     def test_a_move_through_us_fills_us(self):
         r = play([(250000, .39, 0, 1)], .5, ask=.41, crowd=1000.); self.assertAlmostEqual(r[3], 100)
         r = play([(250000, .39, 1, 1)], .5, ask=.41, crowd=1000.); self.assertAlmostEqual(r[3], 100)           # an offer below our bid means we were hit first
+
+    def test_strict_fills(self):                                       # our bid .40: selling to it costs a taker 1.7 cents, so .39 is a shallow dip and .37 is not
+        r = lambda *t: play([(250000, *t)], .5, ask=.41, crowd=1000., strict=1)[3]; self.assertAlmostEqual(r(.39, 0, 7), 7); self.assertAlmostEqual(r(.37, 0, 7), 100); self.assertAlmostEqual(r(.39, 1, 7), 100)
+
+    def test_smaller_share(self):
+        self.assertAlmostEqual(play([(250000, .40, 0, 500)], .5, ask=.41, share=.25)[3], 25)
 
     def test_nothing_before_the_order_arrives(self):                   # first grid time is 240 s, reaction one second
         self.assertEqual(play([(240999, .40, 0, 500)], .5)[1], -1); self.assertGreater(play([(241001, .40, 0, 500)], .5)[3], 0)

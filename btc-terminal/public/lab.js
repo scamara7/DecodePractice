@@ -7,6 +7,7 @@ import { mean } from './ta.js';
 import * as arena from './arena.js';
 import * as closer from './closer.js';
 import * as xrp from './xrp.js';
+import * as desk from './desk.js';
 
 const $ = id => document.getElementById(id), G = '#39ff14', R = '#ff0a3c', Y = '#ffee00', W = '#fff', M = '#ff00e6';
 const html = (id, s) => { const e = $(id); if (e._h !== s) { e._h = s; e.innerHTML = s; } };
@@ -83,7 +84,7 @@ function hours(c, w, h) {
 
 /* ---- wiring ---- */
 export async function open() {
-  if (opened) return; opened = true; drawAssume(); arena.open(); closer.open(); xrp.open();
+  if (opened) return; opened = true; drawAssume(); desk.open(); arena.open(); closer.open(); xrp.open();
   for (const [id, fps, f] of [['race', 2, race], ['derby', 20, derby], ['scatter', 4, scatter], ['monte', 1, monte], ['calib', 2, calib], ['hours', 1, hours]]) panel(id, fps, f);
   $('assume').addEventListener('input', e => { as[e.target.id.slice(3)] = +e.target.value; const a = document.activeElement?.id; drawAssume(); $(a)?.focus(); tort = null; later(); });
   $('params').addEventListener('input', e => { set[sel] = { ...params(L.byId[sel]), [e.target.id.slice(2)]: +e.target.value }; const b = e.target.parentElement.querySelector('b'); b.textContent = e.target.value; later(sel); });

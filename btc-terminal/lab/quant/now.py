@@ -172,6 +172,8 @@ def score(r, old):
     out = dict(rule={q: r[q] for q in ('name', 'enter', 'keep', 'reaction_ms', 'retrain_days', 'shape', 'first', 'last', 'clean', 'money')}, months=M, before=total([x for x in M if x['month'] < r['first'][:7]]), after=total([x for x in M if x['month'] >= r['first'][:7]]))
     out.update(test=stats(c['usual', w], since), stress=[dict(name=n, **stats(c[a, w], since, x)) for n, a, x in STRESS], coins=each(E.pick(c['usual', w], since), F.Q.COINS), calibration=E.calibration(E.pick(c['flat', w], since), ((2, 2.5), (2.5, 3), (3, 3.5), (3.5, 4), (4, 5), (5, 100))))
     ahead = dict(usual=('usual', 0.), less=('usual', .15 * out['test']['cents'] / 100), **WAYS); out.update(run=dict(since=r['first'], **account(usual, since, **new)), ahead=[dict(way=q, **year(split(c, a), since, **new, extra=e)) for q, (a, e) in ahead.items()]); out['ahead'][0]['known'] = year(usual, since, **new, unsure=False)['nine']      # `less`: the rebuilt days may look 15% too good
+    f = E.OUT + 'careful.pkl'
+    if os.path.exists(f): t = {w: x for (q, w), x in pickle.load(open(f, 'rb'))['levels'][-1]['trades'].items() if q == 'desk'}; out['ahead'].append(dict(way='careful', **year(t, since, **new))); out['careful'] = stats(t[w], since)      # a model that trusts itself as little as the live one does now
     f = E.OUT[:-1] + '-goods/now.pkl'; out['goods'] = old.get('goods')
     if os.path.exists(f):
         g = pickle.load(open(f, 'rb')); v5 = json.load(open(os.path.join(E.HERE, 'frozen5.json'))); test = lambda d: v5['first'] <= d <= v5['last']; goods = {q: stats(g[q, 200.], test) for q in ('usual', 'real', 'behind')}

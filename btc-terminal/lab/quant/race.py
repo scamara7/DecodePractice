@@ -90,6 +90,24 @@ def chances(P, C, bets, tries=20000, days=182):
     end = lambda w: dict(middle=float(np.median(w)), mean=float(w.mean()), out=float((w < .1 * RULE['start']).mean())); return dict(by={d: float((t <= d).mean()) for d in DAYS if d <= days}, middle=num(q(.5)), lucky=num(q(.2)), unlucky=num(q(.8)), out=float((low < .1 * RULE['start']).mean()), week=end(path[:, 7]), end=end(path[:, -1]))
 
 
+def starts(T, found):
+    """One-week shots started on every real day since April: how many got there, by the chances a day in the week before (careful.py)."""
+    out = []
+    for way in ('before', 'usual'):
+        P, C = grids(T, way); days = [str(np.datetime64('2025-12-11') + int(x)) for x in np.unique(np.concatenate([T[way, w][:, 1].astype(int) // 96 for w in SIZES]))]; n = np.array([found[d] for d in days], float); at = np.arange(7, len(days) - 6)
+        assert (np.diff(np.array(days, 'datetime64[D]')).astype(int) == 1).all(); h, _, _ = play(P, C, at[:, None] + np.arange(7), RULE['bets']['week']); out += [(n[i - 7:i].mean(), x >= 0) for i, x in zip(at, h)]
+    x = np.array(out); return [dict(low=a, high=b, of=int(m.sum()), hit=int(x[m, 1].sum())) for a, b in ((0, 250), (250, 350), (350, 450), (450, 768)) for m in [(x[:, 0] >= a) & (x[:, 0] < b)]]
+
+
+def today(T, P, C):
+    """What a start is worth with a model that trusts itself as little as the live one does now, and with sizes in between (careful.py)."""
+    f = E.OUT + 'careful.pkl'
+    if not os.path.exists(f): return None
+    c = pickle.load(open(f, 'rb')); last = c['levels'][-1]['trades']; by = lambda P, C: {g: chances(P, C, b)['by'][HORIZON[g]] for g, b in RULE['bets'].items()}; few = grids(last, 'usual')
+    return dict({q: c[q] for q in ('first', 'last', 'live', 'then', 'k')}, trained=c['model']['last'], levels=[dict(chances=c['tested'], **by(P, C)), *(dict(chances=x['chances'], **by(*grids(x['trades'], 'usual'))) for x in c['levels'])], ways={q: by(*grids(last, *a)) for q, a in WAYS.items()},
+                longer={d: float((play(*few, draw(P.shape[1], d, 20000), RULE['bets']['month'])[0] >= 0).mean()) for d in (14, 56, 91)}, starts=starts(T, c['found']))
+
+
 def score():
     T = pickle.load(open(E.OUT + 'race.pkl', 'rb')); out = dict(rule=RULE, days=0, gears=[]); g = {q: grids(T, *a) for q, a in dict(WAYS, shuffled=('shuffled', 0.), before=('before', 0.)).items()}; P, C = g['usual']; n = out['days'] = P.shape[1]
     g['newer'] = P[:, n // 2:], C[:, n // 2:]; out['newer'] = str(np.datetime64(RULE['last']) - (n - n // 2 - 1))
@@ -103,6 +121,7 @@ def score():
         else: h, _, path = play(P, C, np.arange(L if plan else n)[None], b); x['path'] = [round(float(v), 2) for v in path[0]]; x['there'] = None if h[0] < 0 else float((h[0] + 1) / 96)
         if name == 'month': x['longer'] = {d: {q: float((play(*g[q], draw(g[q][0].shape[1], d, 20000), b)[0] >= 0).mean()) for q in ('usual', 'behind', 'newer')} for d in (14, 56, 91)}      # the same bets with another deadline
         out['gears'].append(x)
+    out['today'] = today(T, P, C)
     return json.loads(json.dumps(out, default=float))
 
 
@@ -114,3 +133,4 @@ if __name__ == '__main__':
         for x in v['gears']:
             print(f"\n{x['name']} {x['bets']}: within {x['horizon']} days in worlds like these {100 * x['sure'][0]:.0f}% to {100 * x['sure'][1]:.0f}%; {x['weeks']}; {x.get('longer', '')} {'' if x['name'] == 'week' else 'from the first day on: ' + ('there after %.1f days' % x['there'] if x['there'] else 'not there, $%.0f' % x['path'][-1])}")
             for q in (*WAYS, 'newer', 'before', 'shuffled'): y = x[q]; print(f'  {q:9}', ' '.join(f'{d}d {100 * p:.1f}%' for d, p in y['by'].items()), f"| middle {y['middle'] and round(y['middle'])} days, lucky fifth {y['lucky'] and round(y['lucky'])}, unlucky fifth {y['unlucky'] and round(y['unlucky'])} | under $25: {100 * y['out']:.0f}% | after a week: middle ${y['week']['middle']:.0f}, average ${y['week']['mean']:.0f}, under $25 {100 * y['week']['out']:.0f}%")
+        print('\ntoday', json.dumps(v['today']))

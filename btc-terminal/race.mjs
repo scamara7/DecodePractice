@@ -1,7 +1,7 @@
 // THE RACE: $250 on its way to $10,000, on paper, beside the desk. The same markets and the same opinions, but it asks for more value and bets more for its size.
 // lab/quant/race.py says how likely each speed is to get there, lab/quant/race.json how it was picked. There is no code here that can place a real order.
 import { rename } from 'node:fs/promises';
-import { COINS, Order, keep, saved, sig, clip } from './desk.mjs';
+import { COINS, LAST, Order, keep, saved, sig, clip, now as time } from './desk.mjs';
 const DAY = 86400000, WINDOW = 900000;
 
 // How high the normal curve stands where it has the share p behind it (Acklam's approximation; race.py has the same).
@@ -32,22 +32,24 @@ export class Race {
   // Contracts an order. A number: that many times the desk's bets, which are 16 contracts for every $1,000. Otherwise Browne's bets for a goal with a deadline: more the less time is left,
   // less near the goal; `swing` is what a contract wins or loses in a typical window. It aims a little past the goal, because just under its aim it bets almost nothing.
   want(r, now) { const b = this.R.bets[r.gear], { goal, cap } = this.R, G = b.aim * goal; return Math.min(cap, b.times ? b.times * G * height(r.cash / G) / (b.swing * Math.sqrt(Math.max(1, (r.end - now) / WINDOW))) : b * .016 * r.cash); }
-  // At every look, with the values the desk has just worked out.
+  // At every look, with the values the desk has just worked out. A chance is a coin that offered enough at any look of a window; their number says what a start is worth (lab/quant/careful.py).
   look(w, ms) {
-    if (!w.teams?.length) return; if (!w.up) for (const t of w.teams) t.S.windows = (t.S.windows || 0) + 1; const { enter, rho = 0 } = this.rule, up = w.up ||= [new Set(), new Set()], over = (c, d) => sig(w.val[c][d]) - (d ? 1 - w.quote[c][1] : w.quote[c][0]);
+    const first = !w.up, { enter, rho = 0 } = this.rule, up = w.up ||= [new Set(), new Set()], over = (c, d) => sig(w.val[c][d]) - (d ? 1 - w.quote[c][1] : w.quote[c][0]);
     for (let c = 1; c < 9; c++) for (const d of [0, 1]) if (over(c, d) > enter) up[d].add(c);
+    w.looks = (w.looks || 0) + w.val.some(v => Number.isFinite(v?.[0])); if (w.mark === LAST && w.looks > 32) { this.S.found = (this.S.found || []).concat([[w.open, new Set([...up[0], ...up[1]]).size]]).slice(-96); this.save(); }
+    if (!w.teams?.length) return; if (first) for (const t of w.teams) t.S.windows = (t.S.windows || 0) + 1;
     for (let c = 1; c < 9; c++) {
       const [bid, ask] = w.quote[c], share = [0, 1].map(d => { const x = over(c, d); return w.big[c][d] * (x === x ? clip(x / enter, 1, 3) ** this.R.grow : 1) / (1 + rho * Math.max(0, up[d].size - 1)); });
       for (const t of w.teams) t.O[c].decide(w.val[c], 0, { bid, ask }, ms, true, share, t.S.cash - t.O.reduce((x, O) => O && O !== t.O[c] ? x + O.tied : x, 0));
     }
   }
   // A run with a deadline counts once its time is over, also when it got there early, and only if this computer was on for at least nine tenths of the windows it played in.
-  tally(gear, now = Date.now()) {
+  tally(gear, now = time()) {
     const a = { tries: 0, there: 0, late: 0, broke: 0, early: 0, asleep: 0 }; for (const r of this.S.runs) { if (r.gear !== gear) continue; a.tries++; if (!r.result) continue; const over = !r.end || now >= r.end; if ((r.windows || 0) < .9 * (Math.min(r.done, r.end || r.done) - r.since) / WINDOW) a.asleep++; else if (over) a[r.result]++; else if (r.result === 'there') a.early++; } return a;
   }
   view() {
     const { start, goal, bets } = this.R, short = r => ({ id: r.id, gear: r.gear, since: r.since, end: r.end, cash: r.cash, low: Math.min(...r.curve.map(x => x[1])), n: r.sum[0], won: r.sum[1], open: r.open, result: r.result, done: r.done, curve: thin(r.curve, 120) });
-    return { start, goal, bets, runs: this.live.map(short), tally: Object.fromEntries(Object.keys(bets).map(g => [g, this.tally(g)])) };
+    const f = this.S.found || []; return { start, goal, bets, found: { windows: f.length, day: f.reduce((x, [, n]) => x + n, 0) / (f.length || 1) * 96 }, runs: this.live.map(short), tally: Object.fromEntries(Object.keys(bets).map(g => [g, this.tally(g)])) };
   }
 }
 const thin = (a, n) => a.length <= n ? a : Array.from({ length: n }, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]);

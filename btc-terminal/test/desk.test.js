@@ -82,11 +82,11 @@ test('a second read too early is replaced, and one that never comes is flat', ()
   fresh(); d.put(0, [row(1004, 104)], 1009000); assert.deepEqual(d.spots[0].close, [100, 100, 100, 100, 104]); assert.equal(S().firm, 1005);      // no trades in between
 });
 test('a silent stream is replaced, and other messages do no harm', t => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 }); const real = globalThis.WebSocket, W = []; globalThis.WebSocket = class { constructor() { W.push(this); } close() { this.closed = true; } };
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 }); const real = globalThis.WebSocket, W = []; performance.now = () => Date.now() - 1e12; globalThis.WebSocket = class { constructor() { W.push(this); } close() { this.closed = true; } };
   try {
     const d = new Quiet(X.model); d.stream(); W[0].onmessage({ data: '{"stream":"!serverShutdown","data":{"e":"serverShutdown"}}' }); W[0].onmessage({ data: 'x' }); t.mock.timers.tick(14000); assert.equal(W.length, 1);
     W[0].onmessage({ data: '{}' }); t.mock.timers.tick(15000); assert.equal(W.length, 1); const [first] = W, late = first.onclose; t.mock.timers.tick(9000); assert.ok(first.closed); t.mock.timers.tick(3000); assert.equal(W.length, 2); late(); t.mock.timers.tick(4000); assert.equal(W.length, 2);
-  } finally { globalThis.WebSocket = real; }
+  } finally { globalThis.WebSocket = real; delete performance.now; }
 });
 test('a missing price is asked for again, and a halted coin is not waited for', async () => {
   class S extends Quiet { async bars(c) { this.asked = (this.asked || 0) + 1; if (this.asked === 3) this.bar(c, { t: (this.spots[c].from + this.spots[c].n) * 1000, o: 1, h: 1, l: 1, c: 1, v: 1, T: 0, q: 1, n: 1, V: 1, Q: 1 }); } } const d = new S(X.model); d.spots = flat(0); let a = Date.now(); await d.prices([1], d.spots[1].from + d.spots[1].n + 1, 2500); assert.equal(d.asked, 3); assert.ok(Date.now() - a < 1200);
@@ -98,6 +98,19 @@ test('a small account in the race trades what the simulator trades', async () =>
   const d = new Replay(M7), w = d.window(X.open, 300); d.race = new Race(M7, { ...RACE, start: 18750, goal: 1e9, bets: { safe: 1 } }, null); w.tr = X.trades; w.prev = X.prev; d.race.begin(w); assert.equal(w.teams.length, 1); assert.equal(w.teams[0].want, 300);
   for (d.sec = 240; d.sec < 900; d.sec++) { D.COINS.forEach((_, c) => d.advance(c, w, d.sec * 1000)); await d.tickAt(d.sec, w); } D.COINS.forEach((_, c) => d.advance(c, w, 900000));
   X.race.forEach((e, c) => { const O = w.teams[0].O[c + 1]; assert.equal(O.got > 0 ? O.held : -1, e[0], D.COINS[c + 1]); near(O.got, e[1], 1e-3, 'contracts'); near(O.paid, e[2], 1e-3, 'paid'); }); assert.ok(X.race.filter(e => e[1] > 0).length >= 3); assert.equal(d.race.live[0].open.length, X.race.filter(e => e[1] > 0).length);
+});
+test('a hole in the list of trades is closed before anything newer is read, however often Kalshi refuses', async () => {
+  const h = o => new Map(Object.entries({ cost: 50, limit: 600, remaining: 0, reset: 3, ...o }).map(([k, v]) => ['x-ratelimit-' + k, String(v)])); assert.equal(Math.round(D.pause(h({}))), 250); assert.equal(D.pause(h({ remaining: 49, reset: 2.755 })), 100); assert.equal(D.pause(new Map()), 250); assert.equal(D.pause(undefined), 250);
+  const real = globalThis.fetch, d = new D.Desk(X.model, null), open = Math.floor(D.now() / 900000) * 900, asked = [], took = [], t0 = D.now(), old = i => new Date(t0 - i * 5).toISOString(); let n = 0; d.w = d.window(open, 100); d.w.since = t0 - 12000;
+  // a page of 1,000 trades is five seconds: 12 seconds are three pages; every second request is refused
+  globalThis.fetch = async u => { const c = new URL(u).searchParams.get('cursor'); asked.push(c); if (++n % 2) return { ok: false, status: 429, headers: h({ remaining: 49 }), arrayBuffer: async () => 0 }; const from = +(c || 0); return { ok: true, json: async () => ({ cursor: String(from + 1000), trades: Array.from({ length: 1000 }, (_, i) => ({ ticker: 'OTHER', trade_id: from + i, created_time: old(from + i) })) }) }; };
+  d.take = (w, rows, polled) => { took.push([rows[0].trade_id, Math.round(polled - t0)]); if (took.length === 3) throw new Error('enough'); };
+  try { await assert.rejects(d.feed(), /enough/); } finally { globalThis.fetch = real; }
+  assert.deepEqual(asked, [null, null, '1000', '1000', '2000', '2000']); assert.deepEqual(took.map(t => t[0]), [0, 1000, 2000]); assert.deepEqual(took.slice(0, 2).map(t => t[1]), [-12000, -12000]); assert.ok(took[2][1] > -200 && took[2][1] < 1000, 'complete up to a tenth of a second before the first of them was asked for');
+});
+test('a coin that offers enough at any look is one chance, and windows with holes do not count', () => {
+  const r = new Race(M7, RACE, null), play = (open, looks, good) => { const w = { open, val: [], big: [], quote: [] }; for (let g = 240, i = 0; g <= D.LAST; g += 15, i++) { for (let c = 0; c < 9; c++) { const v = i >= looks ? NaN : L(good[c]?.includes(i) ? .56 : .5); w.val[c] = c ? [v, -v] : undefined; w.quote[c] = [.5, .51]; w.big[c] = [1, 1]; } w.mark = g; r.look(w, 0); } };
+  play(X.open, 36, { 2: [0], 5: [3, 4, 35], 8: [35] }); play(X.open + 900, 30, { 1: [1] }); play(X.open + 1800, 33, {}); assert.deepEqual(r.S.found, [[X.open, 3], [X.open + 1800, 0]]); assert.deepEqual(r.view().found, { windows: 2, day: 144 });
 });
 test('runs start, end and start again as they should', () => {
   const r = new Race(M7, RACE, null), DAY = 86400, w = t => { const w = { open: t }; r.begin(w); return w; }, of = g => r.S.runs.filter(x => x.gear === g), T = 20000 * DAY + 3600;
@@ -151,12 +164,15 @@ test('an account never has more at stake than it holds', () => {
   assert.ok(most > .999 && tight > 100 && filled > 200, `${most} ${tight} ${filled}`);
 });
 
-test('a clock that is wrong either way is put right', async () => {
-  const real = globalThis.fetch, d = new Quiet(X.model), wrong = async ms => { globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 8)); return { ok: true, json: async () => ({ serverTime: Date.now() - 4 + ms }) }; }; await d.clock(); return Math.abs(D.now() - Date.now() - ms); };
+test('a clock that is wrong either way is put right, and setting it moves nothing', async () => {
+  const real = globalThis.fetch, clock = Date.now, d = new Quiet(X.model), answer = (ms, then = () => 0) => async () => { await new Promise(r => setTimeout(r, 8)); const serverTime = clock() - 4 + ms; then(); return { ok: true, json: async () => ({ serverTime }) }; }, wrong = async ms => { globalThis.fetch = answer(ms); await d.clock(); return Math.abs(D.now() - clock() - ms); };
   try {
     assert.ok(d.jumped); for (const ms of [200, -30, 4500, -900, 0]) assert.ok(await wrong(ms) <= 8, `${ms}`); assert.ok(!d.jumped);
-    d.ran += 40; assert.ok(d.jumped); d.ran -= 40; globalThis.fetch = async () => null; await d.clock(); assert.ok(Math.abs(D.now() - Date.now()) <= 8);
-  } finally { globalThis.fetch = real; await wrong(0); globalThis.fetch = real; }
+    globalThis.fetch = async () => null; await d.clock(); assert.ok(Math.abs(D.now() - clock()) <= 8 && !d.jumped);      // no answer: the time goes on as it was
+    for (const h of [3600000, -3600000]) { Date.now = () => clock() + h; assert.ok(Math.abs(D.now() - clock()) <= 8 && d.jumped); } Date.now = clock; assert.ok(!d.jumped);
+    let asked = 0;      // the computer sleeps for ten minutes while an answer is on its way: its stopwatch stands still
+    globalThis.fetch = answer(0, () => { if (++asked === 2) { Date.now = () => clock() + 600000; globalThis.fetch = answer(600000); } }); await d.clock(); if (d.jumped) await d.clock(); assert.ok(!d.jumped && Math.abs(D.now() - clock() - 600000) <= 8);
+  } finally { Date.now = clock; globalThis.fetch = real; await wrong(0); globalThis.fetch = real; }
 });
 test('the real books are read when the orders arrive, not when the look begins', async () => {
   class Books extends Quiet { arrival() { return this.sec * 1000 + 300; } opinion() { return [L(.6), L(.4)]; } async depth() { this.read = Date.now(); return { ETH: [new Map([[.49, 5]]), new Map([[.5, 5]])] }; } }

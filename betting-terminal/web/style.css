@@ -67,9 +67,9 @@ svg{display:block;width:100%;height:190px}svg text{fill:var(--mute);font-size:13
 .arb{border-top:1px solid var(--line);padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 20px}
 ol{padding-left:20px;max-width:75ch}li{margin:5px 0}textarea{min-height:130px;font-family:ui-monospace,monospace;font-size:13px}form{max-width:560px;display:grid;gap:12px;margin-top:14px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:36px 48px}
-.grp{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:18px 0 8px}.grp div{background:var(--pane2);border-radius:3px;padding:7px 8px;font-size:13px;border-bottom:4px solid var(--mute)}.grp b{display:block;font-size:15px}
-.grp .open{border-color:var(--warn)}.grp .out{opacity:.35}.grp .done{border-color:var(--up)}.band{border-top:1px solid var(--line);padding:16px 0}.band .mt h3 span{font:400 15px "IBM Plex Sans",sans-serif;color:var(--mute);margin-left:8px}
-@media(max-width:760px){.grp{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.band{border-top:1px solid var(--line);padding:16px 0}.band .mt h3 span{font:400 15px "IBM Plex Sans",sans-serif;color:var(--mute);margin-left:8px}
+.rungs{list-style:none;display:flex;gap:4px;padding:0;margin:18px 0}.rungs li{flex:1;min-width:0;border-top:4px solid var(--pane2);padding-top:6px;font-size:13px;color:var(--mute)}.rungs .on{border-color:var(--up);color:inherit}
+@media(max-width:560px){.rungs{flex-wrap:wrap}.rungs li{flex:0 0 calc(20% - 4px)}}
 @media(max-width:1120px){.cols{grid-template-columns:260px minmax(0,1fr)}#ticket{grid-column:1/-1;position:static;max-height:none;border-top:1px solid var(--line)}#detail{border-right:0}}
 @media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}#slate{max-height:340px;position:static;border-bottom:1px solid var(--line)}#detail{border:0;min-height:0}header{padding:8px 16px 0}#feeds{margin-left:0}#detail,#ticket,#bracket,#futures{padding-inline:16px}.fg{grid-template-columns:minmax(0,1fr)}nav{width:100%}nav a{padding:10px 12px}.mt h2{font-size:25px}td,th{padding-inline:6px}}
 @media(max-width:480px){.cmpc{display:none}}

@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
-from edge import arb, config, engine, funnel, futures, kalshi, pricing as px, ratings, store
+from edge import arb, config, engine, futures, kalshi, ladder, pricing as px, props, ratings, store
 from edge.names import norm
 
 
@@ -150,7 +150,7 @@ def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(kalshi, "orderbook", lambda t, demo=False: book)
     engine.REG.clear()
     for t, e in (("A", "g1"), ("B", "g1"), ("C", "g2")):
-        engine.REG[t] = dict(label=t, event=e, fair=.5, start=4e9, live=False, mid=.4, ok=True, quote=q(.39, .40, t))
+        engine.REG[t] = dict(label=t, event=e, fair=.5, start=4e9, live=False, mid=.4, ok=True, kind="moneyline", src={}, quote=q(.39, .40, t))
     return engine
 
 
@@ -206,49 +206,77 @@ def test_server_refuses_other_sites():
     assert c.post("/api/halt", content="{}", headers={"content-type": "text/plain"}).status_code == 415
 
 
-W, L = lambda s, m: (s, s * m), lambda s: (s, 0.0)
+def test_ladder_steps():
+    n, L = ladder.next_step, lambda s: (s, 0.0)
+    hit = (250.0, 2500.0)
+    assert (n([])["step"], n([])["stake"]) == ("first", 250)
+    assert n([hit])["step"] == "second" and n([hit])["balance"] == 3250
+    a = n([L(250)] * 3 + [hit]); assert (a["step"], a["stake"]) == ("top_up", 2500) and a["payout"] == pytest.approx(1.3)
+    assert n([L(250)] * 4)["step"] == "out"
+    b = [hit]
+    assert n(b + [L(500)] * 6)["stake"] == 250 and n(b + [L(500)] * 6 + [L(250)])["step"] == "out"
+    a = n(b + [(500, 6000)]); assert (a["step"], a["target"], a["stake"]) == ("climb", 12500, 8750)
+    assert n(b + [L(500)] * 6 + [(250, 3000)])["target"] == 7500
+    assert n(b + [(500, 6000), L(8750)])["step"] == "out"
+    assert n(b + [(500, 6000), (8750, 100_000)])["step"] == "done"
+    assert n([(250, 240.0)])["step"] == "first"              # voided bet isn't a loss
 
 
-def test_funnel_rules():
-    n = funnel.next_bet
-    assert n([])["phase"] == "opener" and n([])["stake"] == 240
-    a = n([L(240)]); assert (a["phase"], a["stake"]) == ("rescue", 160)
-    assert n([L(240), L(160)])["phase"] == "out"
-    a = n([L(240), W(160, 6)]); assert (a["phase"], a["stake"]) == ("roll", 960)
-    g = [W(240, 5.2)]                                      # 160 + 1248 = 1408
-    a = n(g); assert (a["phase"], a["stake"]) == ("grind", 176)
-    a = n(g + [L(176)]); assert a["stake"] == 352
-    a = n(g + [L(176), L(352)]); assert a["stake"] == 704
-    assert n(g + [L(176), L(352), L(704)])["phase"] == "out"
-    assert n(g + [L(176), W(352, 2)])["losses"] == 0
-    assert n(g + [(176, 100.0)])["losses"] == 0            # voided bet isn't a loss
+def test_ladder_odds_are_exact():
+    z = ladder.odds(0.0)
+    assert z["rungs"][-1] == pytest.approx(.01) and z["mean"] == pytest.approx(1000)      # no edge, no free money
+    assert z["first"] == pytest.approx(1 - .9 ** 4)
+    assert ladder.odds(.15)["rungs"][-1] > z["rungs"][-1] > ladder.odds(-.1)["rungs"][-1]
+    lo, hi = ladder.band(10)
+    assert lo < ladder.price_for(10) < hi and 1 / (ladder.price_for(10) + px.unit_fee(ladder.price_for(10))) == pytest.approx(10)
 
 
-def test_funnel_sim_respects_the_break_even_limit():
-    s = funnel.simulate(0.0, n=100_000)
-    assert s["mean_final"] == pytest.approx(20_000, rel=.15)
-    assert s["gates"][-1] <= 400 / 100_000 + .001
-    assert funnel.simulate(.15, 20_000)["p_group"] > funnel.simulate(.05, 20_000)["p_group"]
+def test_ev_bar():
+    two, split = {"dk": .60, "poly": .58}, {"dk": .60, "poly": .48}
+    assert ladder.bar("moneyline", .50, "yes", two)[0] == .10
+    assert ladder.bar("moneyline", .50, "yes", split)[0] == ladder.bar("moneyline", .50, "no", two)[0] == .15
+    assert ladder.bar("moneyline", .09, "yes", {"dk": .2, "poly": .2}, "first")[0] == .15
+    assert ladder.bar("ladder", .50, "yes", {})[0] == .15
 
 
-def test_funnel_bet_enforces_floor_band_and_one_group_per_game(desk, monkeypatch):
-    book = dict(buy_yes=[(.20, 5000)], buy_no=[(.81, 5000)])
+def test_ladder_bet_enforces_the_plan(desk, monkeypatch):
+    book = dict(buy_yes=[(.094, 9000)], buy_no=[(.91, 9000)])
     monkeypatch.setattr(kalshi, "orderbook", lambda t, demo=False: book)
-    engine.REG["A"]["fair"] = .22                          # 3.8% after fees: below the floor
-    with pytest.raises(engine.Rejected, match="floor"):
-        desk.funnel_bet("A", "yes", "opener")
-    engine.REG["A"]["fair"] = .25
-    r = desk.funnel_bet("A", "yes", "opener")
-    assert r["group"] == 1 and r["cost"] <= 240 and r["roi"] == pytest.approx(.25 / .2112 - 1, abs=1e-3)
-    engine.REG["B"]["fair"] = .25
-    with pytest.raises(engine.Rejected, match="already has this game"):
-        desk.funnel_bet("B", "yes", "opener")
-    with pytest.raises(engine.Rejected, match="No group"):
-        engine.REG["C"]["fair"] = .25
-        desk.funnel_bet("C", "yes", "rescue")
-    engine.REG["C"]["ok"] = False
-    with pytest.raises(engine.Rejected, match="fresh"):
-        desk.funnel_bet("C", "yes", "opener")
-    assert store.summary()["cash"] == config.PAPER_BANKROLL   # separate from the main paper account
-    store.settle("A", 0.0)
-    assert engine.groups()[0]["phase"] == "rescue"
+    engine.REG["A"]["fair"] = .105                         # about 5% after the fee
+    with pytest.raises(engine.Rejected, match="needs .15%"):
+        desk.ladder_bet("A", "yes")
+    with pytest.raises(engine.Rejected, match="payout near"):
+        desk.ladder_bet("A", "no")
+    engine.REG["A"]["fair"] = .13
+    r = desk.ladder_bet("A", "yes")
+    assert 249 < r["cost"] <= 250 and r["pays"] > 2400
+    engine.REG["C"]["fair"] = .13
+    with pytest.raises(engine.Rejected, match="already has a bet open"):
+        desk.ladder_bet("C", "yes")
+    assert store.summary()["cash"] == config.PAPER_BANKROLL and not store.rows()      # separate money
+    store.settle("A", 1.0)
+    assert engine.current_run()[1]["step"] == "second"
+    book["buy_yes"] = [(.078, 100)]
+    with pytest.raises(engine.Rejected, match="only 100 are offered"):
+        desk.ladder_bet("C", "yes")
+
+
+def _prop(aid, stat, line, odds, opened=None):
+    return dict(athlete={"$ref": f"http://x/athletes/{aid}?lang=en"}, type=dict(name=stat), current=dict(target=dict(value=line)),
+                open=dict(target=dict(value=line)), odds=dict(american=dict(value=odds, open=opened or odds)))
+
+
+def test_prop_lines_need_both_sides_and_put_the_over_first():
+    r = props.parse([_prop(1, "Total Points", 17.5, "-150"), _prop(1, "Total Points", 17.5, "+120"),
+                     _prop(2, "Total Points", 9.5, "-110"), _prop(3, "Points Milestones", 20, "+200")])
+    assert list(r) == [("1", "Total Points", 17.5)] and r[("1", "Total Points", 17.5)]["close"] > .55
+    assert not props.parse([_prop(1, "Total Points", 17.5, "-110"), _prop(1, "Total Points", 18.5, "-110")])
+    assert props.who("Luka Dončić") == "luka doncic" and props.who("Jaren Jackson Jr.") == "jaren jackson"
+
+
+def test_prop_replay_scores_both_sides():
+    row = dict(game="g", bid=.38, ask=.40, fair=.50, won=1.0)
+    (claimed, got, _), = props.bets([row], .10)
+    assert claimed == pytest.approx(.5 / (.4 + px.unit_fee(.4)) - 1) and got > 0
+    (_, lost, _), = props.bets([dict(row, fair=.25, won=1.0)], .10)       # buys No, Yes happens
+    assert lost == -1

@@ -19,8 +19,8 @@ def db():
         c.row_factory = sqlite3.Row
         c.execute("""create table if not exists fills(id integer primary key, ts real, ticker text, event text, label text,
             side text, count real, price real, fee real, fair real, start real, close_mid real, payout real, settled real)""")
-        if "grp" not in [r["name"] for r in c.execute("pragma table_info(fills)")]:
-            c.execute("alter table fills add column grp integer")      # null = the main paper account
+        if "run" not in [r["name"] for r in c.execute("pragma table_info(fills)")]:
+            c.execute("alter table fills add column run integer")      # ladder attempt; null = the main paper account
         c.execute("""create table if not exists seen(ticker text, side text, phase text, first real, price real, best_roi real,
             primary key(ticker, side, phase))""")
         c.execute("create table if not exists flags(k text primary key, v text)")
@@ -40,18 +40,19 @@ def flag(k, v=None):
         return r["v"] if r else None
 
 
-def record(ticker, event, label, side, count, price, fair, start, grp=None):
+def record(ticker, event, label, side, count, price, fair, start, run=None):
     with db() as c:
         f = fee(price, count)
-        c.execute("insert into fills(ts,ticker,event,label,side,count,price,fee,fair,start,grp) values(?,?,?,?,?,?,?,?,?,?,?)",
-                  (time.time(), ticker, event, label, side, count, price, f, fair, start, grp))
+        c.execute("insert into fills(ts,ticker,event,label,side,count,price,fee,fair,start,run) values(?,?,?,?,?,?,?,?,?,?,?)",
+                  (time.time(), ticker, event, label, side, count, price, f, fair, start, run))
         return f
 
 
-def rows(open_only=False):
+def rows(open_only=False, ladder=False):
+    """The main paper account's fills, or the ladder's. They never share money."""
     with db() as c:
-        return [dict(r) for r in c.execute("select * from fills " + ("where payout is null " if open_only else "") +
-                                           "order by ts desc")]
+        return [dict(r) for r in c.execute(f"select * from fills where run is {'not ' if ladder else ''}null "
+                                           + ("and payout is null " if open_only else "") + "order by ts desc, id desc")]
 
 
 def mark_close(ticker, yes_mid):
@@ -78,12 +79,13 @@ def saw(plays):
 
 
 def seen():
+    """How many different bets have cleared their bar since the terminal started keeping track."""
     with db() as c:
-        return {r["phase"]: r["n"] for r in c.execute("select phase, count(*) n from seen group by phase")}
+        return c.execute("select count(*) n from (select distinct ticker, side from seen)").fetchone()["n"]
 
 
 def summary():
-    r = [x for x in rows() if x["grp"] is None]
+    r = rows()
     spent = sum(x["count"] * x["price"] + x["fee"] for x in r)
     back = sum(x["payout"] or 0 for x in r)
     done = [x for x in r if x["payout"] is not None]

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import requests
 
+from edge import ladder
+
 ROOT, BASE = Path(__file__).parent, "http://127.0.0.1:8787"
 
 
@@ -26,9 +28,7 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         snap.update({k: v for k, v in ex.map(fetch, want) if v})
     print(len(snap) - 1, "of", len(want), "books and charts included")
-    f = requests.get(BASE + "/api/funnel", timeout=60).json()
-    f["groups"] = [dict(id=i, balance=400.0, phase="opener", losses=0, stake=240.0, gate=0, bets=0, open=None) for i in range(1, 51)]
-    snap["/api/funnel"] = f
+    snap["/api/plays"] = dict(requests.get(BASE + "/api/plays", timeout=60).json(), run=ladder.next_step([]), runs=1, bets=[], open=None)
     p = {"paper": {"cash": 10000, "open_cost": 0, "realized": 0, "settled": 0, "clv": None, "clv_n": 0, "equity": 10000, "fills": []}}
     snap["/api/portfolio"] = p                       # never publish the real account
     data = json.dumps(snap, separators=(",", ":")).replace("<", "\\u003c")

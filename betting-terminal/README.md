@@ -32,15 +32,18 @@ ESPN's and Polymarket's endpoints are public but ESPN's are undocumented, so the
 
 Limits: 2% of bankroll per order, 5% per game, 35% overall. Change them in `edge/config.py`.
 
-## The funnel
+## The ladder
 
-The Funnel tab runs the 50-group plan ($20,000 into 50 groups of $400, aiming for 10 groups at $100,000) on paper only.
+The Ladder tab runs the main strategy on paper: $1,000 toward $100,000, one attempt at a time.
 
-- It scans each stage's price range and shows the best EV per dollar staked, after fees. Bets under +10% are refused.
-- Each group follows the plan's stakes: opener, rescue, roll, then 12.5%, 25% and 50% steps, then favorites. A failed group is retired and never refunded.
-- Two groups can't have open bets on the same game.
-- One Kalshi contract at 18 to 24 cents stands in for the +333 to +433 parlay.
-- The simulator gives every bet the same EV and one fixed price per stage. It doesn't model the profit withdrawals at Gates 4 and 5.
+1. **First hit:** four $250 shots paying about 10x. If the hit leaves less than $3,250, go all in up to it.
+2. **Second hit:** six $500 shots and one $250 paying about 12x, then on to $7,500.
+3. **Climb:** all in at each rung: $12.5K, $17.5K, $22.5K, $30K, $45K, $78K, $100K.
+
+- Big shots need +15% EV after fees. On the climb, +10% is enough when two outside prices agree; otherwise 15%.
+- The server refuses a bet that misses its EV bar, pays the wrong amount, or can't be filled at the offered size.
+- Single Kalshi contracts at about 7 to 10 cents stand in for correlated parlays. No feed here prices those parlays.
+- `python -m edge.props` replays the season's player props. DraftKings' line only moves our fair price if that test says it should; the measured weight is currently zero, so props are off.
 
 ## How prices are made
 

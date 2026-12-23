@@ -5,7 +5,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import arb, config, espn, funnel, futures, http, kalshi, polymarket, ratings, store
+from . import arb, config, espn, futures, http, kalshi, ladder, polymarket, props, ratings, store
 from .names import NBA, norm
 from .pricing import (expit, kelly, logit, margin_mu_for, margin_pmf, p_margin_over, p_total_over, phi, pool, scaled_sigma,
                       unit_fee, walk)
@@ -29,6 +29,9 @@ def backtest(league):
 
 
 BT = {lg: backtest(lg) for lg in config.LEAGUES}
+_props = config.DATA / "backtest_props.json"
+PROPS = json.loads(_props.read_text()) if _props.exists() else None
+PROP_WEIGHT = PROPS["weight"] if PROPS else 0.0      # how far DraftKings' line has earned the right to move Kalshi's price
 KEYS = {lg: np.array(b["key_numbers"]) if b.get("key_numbers") else None for lg, b in BT.items()}
 
 
@@ -104,20 +107,37 @@ def job_futures(lg):
 
 
 def job_paper():
-    fills = store.rows(open_only=True)
+    fills = store.rows(open_only=True) + store.rows(open_only=True, ladder=True)
     for t in {f["ticker"] for f in fills}:
         q = REG.get(t)
         if q and q.get("mid") and not q["live"]:
             store.mark_close(t, q["mid"])
 
 
+def job_props_kalshi():
+    RAW["props_index"] = {k: m for s, stat in props.SERIES.items() for k, m in props.index(kalshi.events(s), stat).items()}
+
+
+def job_props_dk():
+    now, have = time.time(), {}
+    for g in RAW.get("slate_nba", []):
+        if g["state"] == "pre" and now < g["start"] < now + 30 * 3600:
+            try:
+                have[g["id"]] = props.draftkings(g["id"])
+            except RuntimeError as e:                # not posted yet
+                log.info("props %s: %s", g["id"], e)
+    if have:
+        props.save_names()
+    RAW["props_dk"] = have
+
+
 def job_scan():
     state()
-    scan_bands()
+    scan()
 
 
 def job_settle():
-    open_ = sorted({f["ticker"] for f in store.rows(open_only=True)})
+    open_ = sorted({f["ticker"] for f in store.rows(open_only=True) + store.rows(open_only=True, ladder=True)})
     for t, m in (kalshi.markets(open_) if open_ else {}).items():
         if m.get("status") in ("finalized", "settled") or m.get("settlement_ts"):
             v = m.get("settlement_value_dollars")
@@ -133,6 +153,8 @@ def _set(key, fn, *a):
 def schedule():
     jobs = [("injuries", 600, lambda: _set("injuries", espn.injuries)), ("paper", 20, job_paper), ("settle", 90, job_settle),
             ("scan", 30, job_scan)]
+    if PROP_WEIGHT:                                  # no point spending rate limit on prices we can't beat
+        jobs += [("props_kalshi", 90, job_props_kalshi), ("props_dk", 90, job_props_dk)]
     for lg, c in config.LEAGUES.items():
         jobs += [(f"slate_{lg}", 20, lambda lg=lg: _set(f"slate_{lg}", espn.slate, lg)),
                  (f"game_{lg}", 20, lambda lg=lg, c=c: _set(f"game_{lg}", kalshi.events, c["game"])),
@@ -208,9 +230,10 @@ def signal(q, side, fair_yes, label, event, sources=None, derived=False):
                 grade="derived" if derived else "strong" if len(agree) >= 2 else "lean", agree=agree)
 
 
-def register(q, label, event, fair, start, live, ok=False):
-    """ok: the fair price rests on fresh outside quotes, so EV computed from it means something."""
-    REG[q["ticker"]] = dict(ok=bool(ok), label=label, event=event, fair=fair, start=start, live=live, mid=kalshi.mid(q), quote=q)
+def register(q, label, event, fair, start, live, ok=False, kind="ladder", src=None):
+    """ok: the fair price rests on fresh outside quotes, so EV computed from it means something.
+    src: each outside source's own YES probability."""
+    REG[q["ticker"]] = dict(ok=bool(ok), kind=kind, src=src or {}, label=label, event=event, fair=fair, start=start, live=live, mid=kalshi.mid(q), quote=q)
 
 
 def build_game(g, lg, idx, poly):
@@ -254,8 +277,9 @@ def build_game(g, lg, idx, poly):
     usable = fair and not over and g["start"] > time.time() and fresh(f"game_{lg}") and \
         ((src["dk"] and fresh(f"slate_{lg}")) or (src["poly"] and fresh(f"poly_{lg}")))
     if qh and qa:
-        register(qh, f"{h['name']} to win", event, fair, g["start"], live, usable)
-        register(qa, f"{a['name']} to win", event, 1 - fair if fair else None, g["start"], live, usable)
+        register(qh, f"{h['name']} to win", event, fair, g["start"], live, usable, "moneyline", outside)
+        register(qa, f"{a['name']} to win", event, 1 - fair if fair else None, g["start"], live, usable, "moneyline",
+                 {k: 1 - v if v is not None else None for k, v in outside.items()})
         if not over:
             out["arbs"] += arb.two_way(f"{a['name']} at {h['name']}", qh, qa)
         if usable:
@@ -315,8 +339,30 @@ def build_game(g, lg, idx, poly):
     out["totals"].sort(key=lambda r: r["strike"])
     if not over:
         out["arbs"] += arb.ladder(f"{title}: total", out["totals"])
+    if lg == "nba" and not over and PROP_WEIGHT:
+        price_props(g, live, out)
     out["signals"].sort(key=lambda s: -s["ev"])
     return out
+
+
+def price_props(g, live, out):
+    """Player props: DraftKings' two-way line with the vig removed, against the same number on Kalshi."""
+    day = datetime.fromisoformat(g["day"]).strftime("%y%b%d").upper()
+    teams, listed = frozenset((g["home"]["abbr"], g["away"]["abbr"])), RAW.get("props_index", {})
+    ok = not live and g["start"] > time.time() and fresh("props_kalshi") and fresh("props_dk")
+    for key, v in RAW.get("props_dk", {}).get(g["id"], {}).items():
+        m, dk = listed.get((day, teams, *key)), v.get("close")
+        q = kalshi.quote(m) if m else None
+        md = kalshi.mid(q)
+        if not md or not dk:
+            continue
+        p = expit(logit(md) + PROP_WEIGHT * (logit(dk) - logit(md)))
+        good = ok and q["bid"] and q["ask"] and q["ask"] - q["bid"] <= 0.10
+        label = m["title"].replace(": ", " ")
+        register(q, label, g["id"], p, g["start"], live, good, "prop", {"dk": dk})
+        if good:
+            out["signals"] += [s for s in (signal(q, sd, p, label if sd == "yes" else "Not: " + label, g["id"], {"dk": dk})
+                                           for sd in ("yes", "no")) if s]
 
 
 # ---------------------------------------------------------------- futures
@@ -346,88 +392,98 @@ def near_misses(games, n=12):
     return sorted(best.values(), key=lambda x: -x["ev"])[:n]
 
 
-def scan_bands(per_band=6):
-    """Best EV on the board inside each of the funnel's price bands."""
-    out, now = {k: [] for k in funnel.PHASES}, time.time()
+# ---------------------------------------------------------------- the $1,000 ladder
+
+
+def current_run():
+    """The latest attempt, rebuilt from the paper ledger every time so its state can't drift."""
+    fs = store.rows(ladder=True)[::-1]
+    n = max([f["run"] for f in fs], default=1)
+    cost = lambda f: round(f["count"] * f["price"] + f["fee"], 2)
+    at = lambda k: ladder.next_step([(cost(f), f["payout"]) for f in fs if f["run"] == k and f["payout"] is not None])
+    run = at(n)
+    if run["step"] in ("out", "done"):
+        n, run = n + 1, at(n + 1)
+    mine = [dict(f, cost=cost(f)) for f in fs if f["run"] == n]
+    return n, run, mine
+
+
+def _offers():
+    """Every pregame price with a trustworthy fair value, both sides."""
+    now = time.time()
     for t, r in list(REG.items()):
         q = r["quote"]
         if not r["ok"] or r["live"] or not r["start"] or r["start"] < now or not (q["bid"] and q["ask"]):
             continue
         for side, price, size, fair in (("yes", q["ask"], q["ask_size"], r["fair"]), ("no", 1 - q["bid"], q["bid_size"], 1 - r["fair"])):
-            roi = fair / (price + unit_fee(price)) - 1
-            for k, b in funnel.PHASES.items():
-                if b["lo"] - 1e-9 <= price <= b["hi"] + 1e-9:
-                    out[k].append(dict(ticker=t, side=side, phase=k, label=r["label"] if side == "yes" else "Not: " + r["label"],
-                                       price=round(price, 4), fair=round(fair, 4), roi=round(roi, 4), size=int(size),
-                                       start=r["start"], event=r["event"]))
-    counts = {k: len(v) for k, v in out.items()}
-    for v in out.values():
+            yield t, r, side, round(price, 4), int(size), fair
+
+
+def scan(per_band=6):
+    """Best EV on the board for each kind of bet the ladder makes."""
+    first, second = ladder.band(10), ladder.band(12)
+    bands = {"first": first, "second": second, "climb": (ladder.band(1.75)[0], ladder.band(1.28)[1])}
+    out = {k: [] for k in bands}
+    for t, r, side, price, size, fair in _offers():
+        for k, (lo, hi) in bands.items():
+            if lo <= price <= hi:
+                roi, (need, why) = fair / (price + unit_fee(price)) - 1, ladder.bar(r["kind"], price, side, r["src"], k)
+                out[k].append(dict(ticker=t, side=side, label=r["label"] if side == "yes" else "Not: " + r["label"], price=price,
+                                   fair=round(fair, 4), roi=round(roi, 4), size=size, need=need, why=why, play=roi >= need,
+                                   start=r["start"], event=r["event"], kind=r["kind"]))
+    for k, v in out.items():
         v.sort(key=lambda p: -p["roi"])
-    store.saw([p for v in out.values() for p in v if p["roi"] >= funnel.MIN_ROI])
-    return dict(best={k: v[:per_band] for k, v in out.items()}, counts=counts)
+        store.saw([dict(p, phase=k) for p in v if p["play"]])
+    return {k: dict(band=bands[k], n=len(v), best=v[:per_band]) for k, v in out.items()}
 
 
-def groups():
-    """The 50 groups, rebuilt from the paper ledger every time so state can't drift."""
-    by = {}
-    for f in reversed(store.rows()):
-        if f["grp"] is not None:
-            by.setdefault(f["grp"], []).append(f)
-    out = []
-    for i in range(1, funnel.GROUPS + 1):
-        fs = by.get(i, [])
-        cost = lambda f: f["count"] * f["price"] + f["fee"]
-        g = funnel.next_bet([(cost(f), f["payout"]) for f in fs if f["payout"] is not None])
-        op = next((f for f in fs if f["payout"] is None), None)
-        g.update(id=i, bets=len(fs), open=dict(label=op["label"], cost=round(cost(op), 2), pays=op["count"], event=op["event"]) if op else None)
-        out.append(g)
-    return out
+_run_lock = threading.Lock()
 
 
-_funnel_lock = threading.Lock()
-
-
-def funnel_bet(ticker, side, phase):
-    """Places the next waiting group in `phase` on this contract, at the plan's stake, on paper."""
-    with _funnel_lock:
-        q, band, now = REG.get(ticker), funnel.PHASES.get(phase), time.time()
-        if not q or not band or side not in ("yes", "no"):
+def ladder_bet(ticker, side):
+    """Places the ladder's next bet on this contract, on paper, at the stake the plan calls for."""
+    with _run_lock:
+        q, now = REG.get(ticker), time.time()
+        if not q or side not in ("yes", "no"):
             raise Rejected("That market isn't on the board.")
         if store.flag("halt") == "1":
             raise Rejected("Trading is halted. Turn it back on in the Account tab.")
         if not q["ok"] or q["live"] or not q["start"] or q["start"] < now:
             raise Rejected("There is no fresh fair price for that market, so its EV can't be checked.")
-        gs = groups()
-        if any(g["open"] and g["open"]["event"] == q["event"] for g in gs):
-            raise Rejected("Another group already has this game. Groups that share a game win and lose together, "
-                           "which defeats the point of having 50.")
-        g = next((g for g in gs if g["phase"] == phase and not g["open"]), None)
-        if not g:
-            raise Rejected(f"No group is waiting for a bet in the {band['name'].lower()} stage.")
+        n, run, mine = current_run()
+        if any(f["payout"] is None for f in mine):
+            raise Rejected("The ladder already has a bet open. The next one depends on how it finishes.")
         book = kalshi.orderbook(ticker)["buy_yes" if side == "yes" else "buy_no"]
         if not book:
             raise Rejected("Nobody is offering that side right now.")
-        price, fair = book[0][0], q["fair"] if side == "yes" else 1 - q["fair"]
+        (price, size), fair, (lo, hi) = book[0], q["fair"] if side == "yes" else 1 - q["fair"], run["band"]
         unit = price + unit_fee(price)
-        if not band["lo"] - 1e-9 <= price <= band["hi"] + 1e-9:
-            raise Rejected(f"The price is now {price * 100:.0f}¢, outside this stage's range.")
-        roi = fair / unit - 1
-        if roi < funnel.MIN_ROI:
-            raise Rejected(f"That is {roi:+.1%} EV at the current price. The floor is +{funnel.MIN_ROI:.0%}.")
-        stake = g["stake"]
-        if phase == "favorite":                      # don't risk more than the last gate needs
-            stake = min(stake, (funnel.GATES[-1][1] - g["balance"]) / (1 / unit - 1))
-        count = int(stake / unit)
-        if count < 1 or book[0][1] < count:
-            raise Rejected(f"This needs {count:,} contracts and only {int(book[0][1]):,} are offered at {price * 100:.0f}¢.")
+        if not lo <= price <= hi:
+            raise Rejected(f"This step needs a payout near {run['payout']:.2f}x, so {lo * 100:.1f}¢ to {hi * 100:.1f}¢. The price is {price * 100:.1f}¢.")
+        need, _ = ladder.bar(q["kind"], price, side, q["src"], run["step"])
+        roi, count = fair / unit - 1, int(run["stake"] / unit)
+        if roi < need:
+            raise Rejected(f"That is {roi:+.1%} EV at the current price. This bet needs +{need:.0%}.")
+        if count < 1 or size < count:
+            raise Rejected(f"This needs {count:,} contracts and only {int(size):,} are offered at {price * 100:.1f}¢.")
         label = q["label"] if side == "yes" else "Not: " + q["label"]
-        store.record(ticker, q["event"], label, side, count, price, fair, q["start"], g["id"])
-        return dict(group=g["id"], count=count, price=price, cost=round(count * unit, 2), roi=round(roi, 4))
+        store.record(ticker, q["event"], label, side, count, price, fair, q["start"], n)
+        return dict(count=count, price=price, cost=round(count * unit, 2), pays=count, roi=round(roi, 4))
 
 
-def funnel_state():
+def plays():
     state()                                          # makes sure the board has been priced
-    return dict(funnel.table(), scan=scan_bands(), groups=groups(), seen=store.seen())
+    n, run, mine = current_run()
+    now = []
+    if run.get("band"):
+        for t, r, side, price, size, fair in _offers():
+            if run["band"][0] <= price <= run["band"][1]:
+                roi, (need, why) = fair / (price + unit_fee(price)) - 1, ladder.bar(r["kind"], price, side, r["src"], run["step"])
+                now.append(dict(ticker=t, side=side, label=r["label"] if side == "yes" else "Not: " + r["label"], price=price,
+                                fair=round(fair, 4), roi=round(roi, 4), size=size, need=need, why=why, play=roi >= need))
+    now.sort(key=lambda p: -p["roi"])
+    return dict(ladder.table(), run=run, runs=n, bets=mine, open=next((f for f in mine if f["payout"] is None), None),
+                now=now[:8], now_n=len(now), scan=scan(), seen=store.seen(), props=PROPS)
 
 
 def build_cfp(games):
@@ -610,7 +666,7 @@ def order(venue, ticker, side, count, price):
     s = store.summary()
     if cost > s["cash"]:
         raise Rejected(f"That costs ${cost:,.2f} and the paper account has ${s['cash']:,.2f}.")
-    open_ = [f for f in store.rows(open_only=True) if f["grp"] is None]
+    open_ = store.rows(open_only=True)
     _limits(cost, config.PAPER_BANKROLL, s["open_cost"], sum(f["count"] * f["price"] + f["fee"] for f in open_ if f["event"] == q["event"]))
     book = kalshi.orderbook(ticker)
     filled, avg = walk(book["buy_yes" if side == "yes" else "buy_no"], count, price)
@@ -624,7 +680,7 @@ def order(venue, ticker, side, count, price):
 
 
 def portfolio():
-    fills, value = [f for f in store.rows() if f["grp"] is None], 0.0
+    fills, value = store.rows(), 0.0
     for f in fills:
         q = REG.get(f["ticker"])
         f["mark"] = None

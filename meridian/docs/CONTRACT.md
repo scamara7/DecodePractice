@@ -23,7 +23,7 @@ def art(panel, c, pp):                     # called for every panel, colorway an
     return None                            # nothing on this panel
 ```
 - **Everything scales with `pp`.** The same function runs at pp 10-16 for previews, 24-30 for the catalogue and 60-118 for print files. No fixed pixel sizes. Seed all randomness so every resolution shows the same drawing.
-- Return transparent art. The garment colour comes from META (`garment`, optional `trim` for ribs and collar, `zones` {'sleeves':hex,'yoke':hex,'pocket':hex,'collar':hex,'placket':hex,'waistband':hex,'cuffs':hex}, `cord`, `button`, `inside`). Do not paint the garment colour into the art.
+- Return transparent art. The garment colour comes from META (`garment`, optional `trim` for ribs and collar, `zones` {'sleeves':hex,'yoke':hex,'pocket':hex,'collar':hex,'placket':hex,'waistband':hex,'cuffs':hex}, `cord`, `button`, `inside`). `sheen` (default .55 = matte cotton; 1.2-1.6 = satin; .3 = brushed fleece) sets how the cloth itself shines in the photo. Do not paint the garment colour into the art.
 - `cv2.putText` is forbidden in art. Lettering comes from `fonts/` or your own drawing.
 - Speed: `art()` at pp 14 must take under about 20 s per colorway; at pp 80 under 5 minutes and 3 GB. Build geometry once and cache it (`functools.lru_cache`, or .npz/.png in your folder's `cache/`), then recolour. If something is naturally heavy (3D render), render neutral passes (light, mask, depth) once at print size, cache them, and colour them per latitude.
 

@@ -73,17 +73,18 @@ def _unpack_fn(p, seen=None):
     return f
 
 def render(scene, w, h, samples=None, cam='front', lights='product', transparent=True, look='studio', exposure=0.0,
-           floor=None, fit=.92, args=None, max_mp=3.2, cache=True, bg=None, verbose=False):
+           floor=None, fit=.92, args=None, clear_glass=False, max_mp=3.2, cache=True, bg=None, verbose=False):
     """Run `scene` (a function, or a string of code) inside Blender and return a float32 HxWx4 straight-alpha sRGB image.
     cam: 'front' 'hero' 'low' 'top' 'side' or dict(az, el, roll, lens, zoom, dx, dy).  lights: 'product' 'rim' 'noir' 'noon' or dict(preset=..., ...).
     floor: None, 'floor' (shadow under upright things), 'wall' (contact shadow behind things lying on the garment).
+    clear_glass=True lets the garment show through glass and gems (alpha), otherwise they stay solid.
     look / exposure / bg are applied after the cache, so changing them is instant."""
     w, h = int(round(w)), int(round(h)); mp = w*h/1e6
     k = min(1.0, math.sqrt(max_mp/mp)); rw, rh = max(8, round(w*k)), max(8, round(h*k))
-    if samples is None: samples = int(np.clip(48*math.sqrt(1.25/(rw*rh/1e6)), 20, 80))
+    if samples is None: samples = int(np.clip(36*math.sqrt(1.25/(rw*rh/1e6)), 18, 64))
     src = scene if isinstance(scene, str) else _pack_fn(scene)
-    job = dict(scene=src, args=args or {}, w=rw, h=rh, samples=samples, cam=cam, lights=lights, transparent=transparent, floor=floor, fit=fit)
-    key = hashlib.sha256(repr((_fingerprint(src), _stable(job['args']), rw, rh, samples, _stable(cam), _stable(lights), transparent, floor, fit,
+    job = dict(scene=src, args=args or {}, w=rw, h=rh, samples=samples, cam=cam, lights=lights, transparent=transparent, floor=floor, fit=fit, clear_glass=clear_glass)
+    key = hashlib.sha256(repr((_fingerprint(src), _stable(job['args']), rw, rh, samples, _stable(cam), _stable(lights), transparent, floor, fit, clear_glass,
                                hashlib.sha256(open(_HERE, 'rb').read()).hexdigest())).encode()).hexdigest()[:24]
     os.makedirs(CACHE, exist_ok=True); out = os.path.join(CACHE, key+'.npy')
     if not (cache and os.path.exists(out)):
@@ -491,11 +492,11 @@ def m_antique(t, metal='silver', color=None, rough=.13, dark=1.0, reach=.10, han
     f = t.math('ADD', a, t.math('MULTIPLY', t.math('SUBTRACT', w, .5), .35)); f = t.map(f, .28+.14*dark, .74+.12*dark)
     f.node.interpolation_type = 'SMOOTHSTEP'
     base = t.mix(f, oxide, color or _METAL[metal]); rr = t.fmix(f, .55, t.map(t.noise(11, 4), .3, .7, rough*.7, rough*1.7))
-    t.P(Base_Color=base, Metallic=t.fmix(f, .35, 1.0), Roughness=rr, Normal=t.bump(t.noise(38, 3), .0006, _hand(t, hand, edge))); t.lite(Base_Color=tuple(.62*v for v in _hex(color or _METAL[metal])), Metallic=1.0, Roughness=rough*1.3)
+    t.P(Base_Color=base, Metallic=t.fmix(f, .35, 1.0), Roughness=rr, Normal=t.bump(t.noise(38, 3), .0004, _hand(t, hand, edge))); t.lite(Base_Color=tuple(.62*v for v in _hex(color or _METAL[metal])), Metallic=1.0, Roughness=rough*1.3)
 def m_brushed(t, metal='steel', color=None, rough=.30, angle=0.0, grain=1.0, edge=.004):
     q = t.n('VectorRotate', t.q('object'), _p={'rotation_type': 'Z_AXIS'}, Angle=math.radians(-angle)).outputs[0]
     g = t.noise(1.0, 4, .7, t.vm('MULTIPLY', q, (3, 260, 60))); a = math.radians(angle)
-    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.25), Anisotropic=.75, Tangent=t.n('CombineXYZ', math.cos(a), math.sin(a), 0.0).outputs[0], Normal=t.bump(g, .0007*grain, t.edge(edge)))
+    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.25), Anisotropic=.75, Tangent=t.n('CombineXYZ', math.cos(a), math.sin(a), 0.0).outputs[0], Normal=t.bump(g, .0007*grain, t.edge(edge))); t.lite(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=rough*.8)
 def m_geneva(t, metal='steel', color=None, width=.16, angle=35.0, rough=.24, edge=.004):
     """Geneva stripes: each stripe is a pass of a grinding wheel, so the scratch direction swings across it"""
     q = t.n('VectorRotate', t.q('object'), _p={'rotation_type': 'Z_AXIS'}, Angle=math.radians(-angle)).outputs[0]
@@ -505,7 +506,7 @@ def m_geneva(t, metal='steel', color=None, width=.16, angle=35.0, rough=.24, edg
     arc = t.n('TexNoise', t.n('CombineXYZ', t.math('ADD', t.math('MULTIPLY', x.outputs[1], 210.0), t.math('MULTIPLY', t.math('MULTIPLY', s, s), 210*width*1.6)), t.math('MULTIPLY', s, 1.5), 0.0).outputs[0], Scale=1.0, Detail=3).outputs[0]
     h = t.math('ADD', t.math('MULTIPLY', t.math('MULTIPLY', s, s), 1.0), t.math('MULTIPLY', arc, .05))
     c = _METAL[metal] if color is None else color
-    t.P(Base_Color=t.mix(t.map(s, -.5, .5), tuple(.62*v for v in _hex(c)), c), Metallic=1.0, Roughness=rough, Anisotropic=.8, Tangent=T, Normal=t.bump(h, .010*width/.16, t.edge(edge)))
+    t.P(Base_Color=t.mix(t.map(s, -.5, .5), tuple(.62*v for v in _hex(c)), c), Metallic=1.0, Roughness=rough, Anisotropic=.8, Tangent=T, Normal=t.bump(h, .010*width/.16, t.edge(edge))); t.lite(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=rough*.8)
 def m_perlage(t, metal='steel', color=None, size=.10, rough=.24, edge=.004):
     """circular graining: rows of spun dots, each one overlapping the last, as cut with a rotating peg"""
     M = t.math; q = t.n('SeparateXYZ', t.q('object')); x, y = M('DIVIDE', q.outputs[0], size), M('DIVIDE', q.outputs[1], size); a, b = .62, .55
@@ -514,18 +515,18 @@ def m_perlage(t, metal='steel', color=None, size=.10, rough=.24, edge=.004):
         dy = M('SUBTRACT', y, M('MULTIPLY', r, b)); hc = M('SQRT', M('MAXIMUM', M('SUBTRACT', .25, M('MULTIPLY', dy, dy)), 0.0)); xx = M('SUBTRACT', x, M('MULTIPLY', M('PINGPONG', r, 1.0), a/2)); c = M('FLOOR', M('DIVIDE', M('ADD', xx, hc), a)); dx = M('SUBTRACT', xx, M('MULTIPLY', c, a)); return dx, dy, M('LESS_THAN', dx, hc)
     x1, y1, ok = row(r); x2, y2, _ = row(M('SUBTRACT', r, 1.0)); dx, dy = t.fmix(ok, x2, x1), t.fmix(ok, y2, y1); T = t.n('CombineXYZ', M('MULTIPLY', dy, -1.0), dx, 0.0).outputs[0]; d = t.vm('LENGTH', T, out=1)
     g = t.noise(1.0, 2, .6, t.n('CombineXYZ', M('MULTIPLY', d, 30.0), 0.0, 0.0).outputs[0])
-    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.25), Anisotropic=.85, Tangent=t.vm('NORMALIZE', T), Normal=t.bump(M('ADD', M('MULTIPLY', d, 1.0), M('MULTIPLY', g, .10)), .0045, t.edge(edge)))
+    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.25), Anisotropic=.85, Tangent=t.vm('NORMALIZE', T), Normal=t.bump(M('ADD', M('MULTIPLY', d, 1.0), M('MULTIPLY', g, .10)), .0045, t.edge(edge))); t.lite(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=rough*.8)
 def m_sunray(t, metal='steel', color=None, rough=.25, circular=False, edge=.004, coat=0.0):
     """spun finish about the object's own centre: sunray (radial brushing) or circular (snailing)"""
     q = t.q('object'); s = t.n('SeparateXYZ', q); x, y = s.outputs[0], s.outputs[1]
     T = t.n('CombineXYZ', *((t.math('MULTIPLY', y, -1.0), x) if circular else (x, y)), 0.0).outputs[0]
     g = t.noise(1.0, 3, .6, t.n('CombineXYZ', t.math('MULTIPLY', t.vm('LENGTH', q, out=1), 260.0) if circular else t.math('MULTIPLY', t.math('ARCTAN2', y, x), 90.0), 0.0, 0.0).outputs[0])
-    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.2), Anisotropic=.85, Tangent=t.vm('NORMALIZE', T), Normal=t.bump(g, .0006, t.edge(edge)), Coat_Weight=coat, Coat_Roughness=.03)
+    t.P(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=t.map(g, .3, .7, rough*.8, rough*1.2), Anisotropic=.85, Tangent=t.vm('NORMALIZE', T), Normal=t.bump(g, .0006, t.edge(edge)), Coat_Weight=coat, Coat_Roughness=.03); t.lite(Base_Color=color or _METAL[metal], Metallic=1.0, Roughness=rough*.8)
 def m_chrome(t, color=None, rough=.025, edge=0):
     """liquid chrome: a perfect mirror, no polish marks"""
     t.P(Base_Color=color or _METAL['chrome'], Metallic=1.0, Roughness=rough, Normal=t.edge(edge) if edge else None)
 def m_mylar(t, color='#d9dce2', rough=.10):
-    t.P(Base_Color=color, Metallic=1.0, Roughness=t.map(t.noise(5, 3), .3, .7, rough*.7, rough*1.5), Normal=t.bump(t.noise(60, 2), .0004), Coat_Weight=.4, Coat_Roughness=.02)
+    t.P(Base_Color=color, Metallic=1.0, Roughness=t.map(t.noise(5, 3), .3, .7, rough*.7, rough*1.5), Coat_Weight=.4, Coat_Roughness=.02)
 def m_enamel(t, color='#0a1c4a', rough=.05, depth=.5):
     """vitreous enamel: glassy coat over deep colour, tiny orange-peel"""
     c = _hex(color); t.P(Base_Color=t.mix(t.map(t.noise(5, 3), .3, .7), tuple(.7*v for v in c), c), Roughness=.35, Coat_Weight=1.0, Coat_Roughness=rough, Coat_IOR=1.55, Normal=t.bump(t.noise(26, 1), .0009))
@@ -534,15 +535,15 @@ def m_gem(t, color='#b0021c', rough=.0, ior=1.76, density=1.0):
 def m_glass(t, color='#ffffff', rough=.0, ior=1.47):
     t.P(Base_Color=color, Transmission_Weight=1.0, IOR=ior, Roughness=rough)
 def m_frosted(t, color='#e8f0f4', rough=.38, ior=1.45):
-    t.P(Base_Color=color, Transmission_Weight=.92, IOR=ior, Roughness=rough, Normal=t.bump(t.noise(120, 2), .0009, t.edge(.006)), Subsurface_Weight=.0)
+    t.P(Base_Color=color, Transmission_Weight=.72, IOR=ior, Roughness=rough, Normal=t.bump(t.noise(120, 2), .0009, t.edge(.006)), Subsurface_Weight=.0)
 def m_leather(t, color='#0d0c0c', rough=.38, grain=1.0):
     """box calf / bridle leather: pebbled cells with creases between them"""
     q = t.vm('ADD', t.q(), t.n('VectorMath', t.n('TexNoise', t.q(), Scale=9.0).outputs[1], _p={'operation': 'SCALE'}, Scale=.03).outputs[0])
     v = t.n('TexVoronoi', q, Scale=74.0, _p={'feature': 'SMOOTH_F1'}); h = t.math('SUBTRACT', 1.0, t.math('POWER', v.outputs['Distance'], 2.2)); f = t.noise(7, 4)
     c = _hex(color); t.P(Base_Color=t.mix(t.map(f, .3, .75), c, tuple(min(1, 1.6*x+.004) for x in c)), Roughness=t.map(t.math('ADD', v.outputs['Distance'], f), .5, 1.2, rough*.8, rough*1.5), Specular_IOR_Level=.55, Coat_Weight=.15, Coat_Roughness=.25,
         Normal=t.bump(t.noise(2.2, 1), .012*grain, t.bump(h, .0036*grain, t.edge(.006))))
-def m_velvet(t, color='#4a0614'):
-    c = _hex(color); n = t.noise(260, 2, .8); t.P(Base_Color=t.mix(t.map(n, .3, .7), tuple(.35*x for x in c), c), Roughness=.95, Specular_IOR_Level=.05, Sheen_Weight=1.0, Sheen_Roughness=.32, Sheen_Tint=tuple(min(1, x**.6*1.1) for x in c), Normal=t.bump(n, .003, t.bump(t.noise(5, 2), .01)))
+def m_velvet(t, color='#8a0f2a'):
+    c = _hex(color); n = t.noise(260, 2, .8); t.P(Base_Color=t.mix(t.map(n, .3, .7), tuple(.35*x for x in c), c), Roughness=.95, Specular_IOR_Level=.05, Sheen_Weight=1.0, Sheen_Roughness=.42, Sheen_Tint=tuple(min(1, x**.5*1.3) for x in c), Normal=t.bump(n, .003, t.bump(t.noise(5, 2), .01)))
 def m_marble(t, color='#eceae4', vein='#4b4a4d', rough=.12, scale=1.0, gold=0.0):
     q = t.q(); w = t.n('TexNoise', q, Scale=1.6*scale, Detail=5); d = t.vm('ADD', q, t.n('VectorMath', t.vm('SUBTRACT', w.outputs[1], (.5, .5, .5)), _p={'operation': 'SCALE'}, Scale=.75).outputs[0])
     def vein_(sc, wd, seed): return t.map(t.math('ABSOLUTE', t.math('SUBTRACT', t.noise(sc*scale, 6, .55, t.vm('ADD', d, (seed, 0, 0))), .5)), 0.0, wd, 1.0, 0.0)
@@ -561,7 +562,7 @@ def m_petal(t, color='#8e0a1c', tip=None):
 def m_matte(t, color='#888888', rough=.9): t.P(Base_Color=color, Roughness=rough, Specular_IOR_Level=0.0)
 def m_glow(t, color='#ffb347', strength=4.0): t.P(Base_Color='#000000', Emission_Color=color, Emission_Strength=strength, Specular_IOR_Level=0.0)
 MATERIALS = dict(silver=(m_polished, {}), gold=(m_polished, dict(metal='gold')), rosegold=(m_polished, dict(metal='rosegold')), whitegold=(m_polished, dict(metal='whitegold')), gunmetal=(m_polished, dict(metal='gunmetal', rough=.12)), brass=(m_polished, dict(metal='brass', rough=.10)),
-    blued=(m_polished, dict(metal='blued', rough=.08)), polished=(m_polished, {}), antique=(m_antique, {}), antique_gold=(m_antique, dict(metal='gold', oxide='#1a0d05')), oxide=(m_antique, dict(color=(.045, .043, .042), rough=.3, dark=.8)),
+    blued=(m_polished, dict(metal='blued', rough=.08)), polished=(m_polished, {}), antique=(m_antique, {}), antique_gold=(m_antique, dict(metal='gold', oxide='#1a0d05')), oxide=(m_antique, dict(color=(.115, .112, .112), rough=.32, dark=.6)),
     steel=(m_brushed, {}), brushed=(m_brushed, {}), brushed_gold=(m_brushed, dict(metal='gold')), geneva=(m_geneva, {}), perlage=(m_perlage, {}), sunray=(m_sunray, {}), snailed=(m_sunray, dict(circular=True)), chrome=(m_chrome, {}), mylar=(m_mylar, {}),
     enamel=(m_enamel, {}), ruby=(m_gem, {}), gem=(m_gem, {}), sapphire=(m_gem, dict(color='#1230b8')), emerald=(m_gem, dict(color='#03703a', ior=1.57)), glass=(m_glass, {}), frosted=(m_frosted, {}), leather=(m_leather, {}), velvet=(m_velvet, {}), marble=(m_marble, {}),
     black_marble=(m_marble, dict(color='#0c0c0d', vein='#d8d3c8')), resin=(m_resin, {}), petal=(m_petal, {}), glow=(m_glow, {}), matte=(m_matte, {}))
@@ -596,15 +597,17 @@ def chain(path, kind='curb', wire=.30, closed=False, up=(0, 0, 1), mat='silver',
     kind: 'curb' (heavy cuban, interlocked, filed flat on top), 'cable' (oval links, every other one turned 90 degrees), 'rope' (twin ribbed spiral), 'ball' (dog-tag bead chain).
     wire = wire radius. wide / long stretch the link. up = the direction the chain's face looks."""
     r = wire; objs = []; col = bpy.context.scene.collection
+    g_ = np.random.default_rng(12)
     def scatter(me, C, B, extra=None):
         for i, (c, b) in enumerate(zip(C, B)):
+            if kind != 'rope': j = np.radians(g_.normal(0, 2.3, 3))*[1.3, 1, .6]; b = b@np.array(Matrix.Rotation(j[0], 3, 'X')@Matrix.Rotation(j[1], 3, 'Y')@Matrix.Rotation(j[2], 3, 'Z'))      # no two links hang quite alike
             o = bpy.data.objects.new('link', me); col.objects.link(o); o.matrix_world = _mat4(b if extra is None else b@extra(i), c); objs.append(o)
     if kind == 'curb':
         a, b = 2.75*r*long, 2.25*r*wide; p = 2*a-2.04*r; h = _link_h(a, b, p, r, .35*r); t = np.linspace(0, 2*pi, 96, endpoint=False)
         C, B, step = _frames(path, lambda L: max(3, round(L/p)), up, closed); f = step/p
         L = tube(np.stack([a*np.cos(t)*f, b*np.sin(t), h*np.sin(2*t)], 1), r, closed=True, sides=40, mat=mat); me = L.data
         if cut_flat:
-            zc = (h+r)*.70; bm = bmesh.new(); bm.from_mesh(me)
+            zc = (h+r)*.74; bm = bmesh.new(); bm.from_mesh(me)
             for sg in (1, -1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:]+bm.edges[:]+bm.faces[:], plane_co=(0, 0, sg*zc), plane_no=(0, 0, sg), clear_outer=True); bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.set_sharp_from_angle(angle=math.radians(12))
         bpy.data.objects.remove(L); scatter(me, C, B)
@@ -640,7 +643,7 @@ def inflate(shape, puff=1.0, detail=90, mat='mylar', seam=.012, frames=26, relax
         import cv2
         m = cv2.GaussianBlur((shape > .5).astype(np.float32), (0, 0), 1.0); cs, hi = cv2.findContours((m > .5).astype(np.uint8), cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE); shape = _shape([smooth_path(c[::4, 0].astype(float)*[1, -1], len(c)//3+8, True) for c in cs if len(c) > 24], 'evenodd'); size = size or 10
     shape = _fit(shape, size, True); b = shape.bounds; S = max(b[2]-b[0], b[3]-b[1]); st = S/detail; r = np.random.default_rng(seed)
-    edge = np.vstack(_outline_pts(shape, st*.8)); nx, ny = int((b[2]-b[0])/st)+2, int((b[3]-b[1])/st/.866)+2; g = np.array([[b[0]+(i+.5*(j % 2))*st, b[1]+j*st*.866] for j in range(ny) for i in range(nx)]); g += r.normal(0, st*.10, g.shape)
+    edge = np.vstack(_outline_pts(shape, st*.8)); nx, ny = int((b[2]-b[0])/st)+2, int((b[3]-b[1])/st/.866)+2; g = np.array([[b[0]+(i+.5*(j % 2))*st, b[1]+j*st*.866] for j in range(ny) for i in range(nx)]); g += r.normal(0, st*.06, g.shape)
     core = shapely.prepared.prep(shape.buffer(-st*.55)); g = g[[core.contains(shapely.Point(p)) for p in g]]; pts = np.vstack([edge, g]); ne = len(edge); tri = Delaunay(pts).simplices; pp = shapely.prepared.prep(shape.buffer(1e-6)); cen = pts[tri].mean(1); tri = tri[[pp.contains(shapely.Point(p)) for p in cen]]
     A = pts[tri]; ar = (A[:, 1, 0]-A[:, 0, 0])*(A[:, 2, 1]-A[:, 0, 1])-(A[:, 2, 0]-A[:, 0, 0])*(A[:, 1, 1]-A[:, 0, 1]); tri = tri[np.abs(ar) > st*st*1e-3]; ar = ar[np.abs(ar) > st*st*1e-3]; tri[ar < 0] = tri[ar < 0][:, ::-1]
     n = len(pts); back = np.arange(n); back[ne:] += n-ne; d = shapely.distance(shapely.boundary(shape), shapely.points(pts)); z = .10*np.sqrt(np.maximum(d, 0)*S)*.3+r.normal(0, st*.02, n)*(d > 0)
@@ -652,7 +655,7 @@ def inflate(shape, puff=1.0, detail=90, mat='mylar', seam=.012, frames=26, relax
     dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg).data; v = np.empty(len(V)*3); ev.vertices.foreach_get('co', v); v = v.reshape(-1, 3)/k; o.modifiers.clear(); bpy.data.objects.remove(o)
     if not np.isfinite(v).all() or np.abs(v).max() > 3*S: raise RuntimeError('balloon simulation blew up: lower puff')
     E = np.unique(np.sort(np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), 1), axis=0); dg_ = np.bincount(E.ravel(), minlength=len(v))[:, None]
-    for lam in (.5, -.52)*2:       # Taubin: irons out triangle noise, keeps the volume and the big puckers
+    for lam in (.5, -.52)*7:       # Taubin: irons out triangle noise, keeps the volume and the big puckers
         q = np.zeros_like(v); np.add.at(q, E[:, 0], v[E[:, 1]]); np.add.at(q, E[:, 1], v[E[:, 0]]); d_ = (q/dg_-v)*lam; d_[:ne] *= .0; v = v+d_
     if seam: # welded lip
         lip = []; i0 = 0; off = 0
@@ -897,13 +900,13 @@ def key(l=10.0, mat='antique', teeth='XII', gem=None):
     """gothic key, upright, bow at the top. The bow is a rose window of lancets; the bit is cut with three wards that read XII. gem = material for a stone in the bow's centre"""
     import shapely.geometry as sg, shapely.affinity as sa, shapely.ops as so
     R = 1.62; ring = disc(R).difference(disc(R*.80)); foils = spin(disc(.40, 0, R*1.03, 60), 12).difference(disc(R*.9)); hub = disc(.46); rays = spin(strip([(0, .3), (0, R*.9)], .15, False), 6)
-    arches = spin(sa.rotate(lancet(.86, .80, 0, .52, 1.0).difference(lancet(.58, .60, 0, .52, 1.0)), 30, origin=(0, 0)), 6); trefoil = spin(disc(.115, 0, R*.76, 40).difference(disc(.055, 0, R*.76, 30)), 6); bow = so.unary_union([ring, foils, hub, rays, arches, trefoil]).difference(spin(disc(.17, 0, R*1.13, 40), 12)).buffer(.02).buffer(-.02)
+    arches = spin(sa.rotate(lancet(.86, .80, 0, .52, 1.0).difference(lancet(.58, .60, 0, .52, 1.0)), 30, origin=(0, 0)), 6); trefoil = spin(disc(.115, 0, R*.76, 40).difference(disc(.055, 0, R*.76, 30)), 6); bow = so.unary_union([ring, foils, hub, rays, arches, trefoil]).difference(spin(disc(.17, 0, R*1.13, 40), 12)).difference(sg.box(-.52, -9, .52, -R*.97)).buffer(.02).buffer(-.02)
     if gem: bow = bow.difference(disc(.29))
     p = [solid(bow, .36, .085, 10, mat=mat), put(solid(so.unary_union([ring.buffer(-.045), hub.buffer(-.10) if not gem else ring.buffer(-.045)]), .14, .06, 8, mat=mat), z=.33)]; q = p[0]
     p.append(put(clone(p[0]), ry=180, z=.02)); p.append(turned([(R*.865, .44), (R*.875, .53), (R*.90, .56), (R*.925, .53), (R*.935, .44)], mat=mat))
     if gem: p.append(put(jewel(.24, True, gem, 'gold'), z=.34))
-    y = -R*1.12; s = [(0, y+.28), (.20, y+.26), (.34, y+.10), (.36, y-.02), (.24, y-.14), (.20, y-.22), (.42, y-.32), (.46, y-.42), (.42, y-.52), (.22, y-.60), (.19, y-.74), (.30, y-.84), (.32, y-.92), (.24, y-1.0), (.185, y-1.12)]; L = 6.3
-    p.append(lathe([(0, y+.28)]+list(smooth_path(s[1:], 160))+[(.18, y-1.3), (.175, y-L+.75), (.25, y-L+.70), (.27, y-L+.62), (.25, y-L+.54), (.18, y-L+.50), (.18, y-L+.10), (.25, y-L+.03), (.27, y-L-.05), (.22, y-L-.18), (.11, y-L-.30), (0, y-L-.34)], 96, mat=mat, crease=40))
+    y = -R*1.07; s = [(0, y+.34), (.13, y+.33), (.20, y+.24), (.23, y+.17), (.34, y+.09), (.36, y-.02), (.24, y-.14), (.20, y-.22), (.42, y-.32), (.46, y-.42), (.42, y-.52), (.22, y-.60), (.19, y-.74), (.30, y-.84), (.32, y-.92), (.24, y-1.0), (.185, y-1.12)]; L = 6.3
+    p.append(lathe([(0, y+.34)]+list(smooth_path(s[1:], 160))+[(.18, y-1.3), (.175, y-L+.75), (.25, y-L+.70), (.27, y-L+.62), (.25, y-L+.54), (.18, y-L+.50), (.18, y-L+.10), (.25, y-L+.03), (.27, y-L-.05), (.22, y-L-.18), (.11, y-L-.30), (0, y-L-.34)], 96, mat=mat, crease=40))
     w, hb = 1.65, 1.75; yb = y-L+.62+hb*.5+.12; b = sg.box(.10, -hb/2, .10+w, hb/2); X = so.unary_union([strip([(-.24, -.44), (.24, .44)], .13, False), strip([(-.24, .44), (.24, -.44)], .13, False)]); I = strip([(0, -.44), (0, .44)], .13, False)
     cuts = [sa.translate(X, .56, 0), sa.translate(I, 1.02, 0), sa.translate(I, 1.34, 0)] if teeth == 'XII' else [sa.translate(lancet(.26, 1.0, 0, -.5), .5+.42*i, 0) for i in range(3)]
     edge = [sg.box(1.0+.0, hb/2-.30, 1.22, hb), sg.box(.52, -hb, .74, -hb/2+.30), sg.box(1.30, -hb, 1.48, -hb/2+.24), sa.rotate(lancet(.30, .34, 0, 0), 90, origin=(0, 0))]; edge[3] = sa.translate(edge[3], .10+w+.001, 0); b = b.difference(so.unary_union(cuts+edge[:3]))
@@ -1010,8 +1013,8 @@ def _panel(name, B, C, R, spec, front=False, streak=None, base=1.0):
     if front:       # the card behind the camera, what every flat face mirrors: diagonal fade with crisp-edged streaks
         d = m('ADD', m('MULTIPLY', u, -.80), m('MULTIPLY', v, .60)); d = m('ADD', d, .40)        # ~0 (bottom right) .. 1 (top left) after orientation
         def ss(a, b, x): n = t.nodes.new('ShaderNodeMapRange'); n.interpolation_type = 'SMOOTHSTEP'; t.links.new(x, n.inputs[0]); n.inputs[1].default_value = a; n.inputs[2].default_value = b; return n.outputs[0]
-        val = m('ADD', .07*base, m('MULTIPLY', m('POWER', m('MAXIMUM', d, 0.0), 1.5), 1.5*base))
-        for a, b, amt in (streak if streak is not None else ((.60, .72, 1.5), (.36, .40, .9), (.16, .175, .5))): val = m('ADD', val, m('MULTIPLY', m('MULTIPLY', ss(a-.012, a+.012, d), m('SUBTRACT', 1.0, ss(b-.03, b+.05, d))), amt))
+        val = m('ADD', .07*base, m('MULTIPLY', m('POWER', m('MAXIMUM', d, 0.0), 1.5), 1.25*base))
+        for a, b, amt in (streak if streak is not None else ((.60, .72, 1.9), (.36, .40, 1.3), (.16, .175, .6))): val = m('ADD', val, m('MULTIPLY', m('MULTIPLY', ss(a-.012, a+.012, d), m('SUBTRACT', 1.0, ss(b-.03, b+.05, d))), amt))
     else:
         du, dv = m('SUBTRACT', u, .5), m('SUBTRACT', v, .5); r2 = m('ADD', m('MULTIPLY', du, du), m('MULTIPLY', dv, dv)); val = m('SUBTRACT', 1.0+spec['fall']*.3, m('MULTIPLY', r2, 4.6*spec['fall']))
         val = m('MAXIMUM', val, .06)
@@ -1082,8 +1085,8 @@ def _run(job, out):
         o = mesh(P, [[0, 1, 2, 3]], mat('matte'), None); o.is_shadow_catcher = True; o.visible_glossy = False
     # ---- cycles
     c = s.cycles; c.device = 'CPU'; c.samples = job['samples']; c.use_adaptive_sampling = True; c.adaptive_threshold = .028; c.adaptive_min_samples = min(16, job['samples']); c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
-    c.max_bounces = 10; c.diffuse_bounces = 2; c.glossy_bounces = 6; c.transmission_bounces = 10; c.transparent_max_bounces = 8; c.sample_clamp_indirect = 6; c.caustics_reflective = False; c.caustics_refractive = False; c.use_light_tree = True; c.blur_glossy = .4; c.filter_width = 1.35
-    s.render.film_transparent = bool(job['transparent']); s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100; s.render.threads_mode = 'AUTO'
+    c.max_bounces = 10; c.diffuse_bounces = 2; c.glossy_bounces = 5; c.transmission_bounces = 10; c.transparent_max_bounces = 8; c.sample_clamp_indirect = 6; c.caustics_reflective = False; c.caustics_refractive = False; c.use_light_tree = False; c.blur_glossy = .4; c.filter_width = 1.35
+    c.film_transparent_glass = bool(job['clear_glass']); c.film_transparent_roughness = .1; s.render.film_transparent = bool(job['transparent']); s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100; s.render.threads_mode = 'AUTO'
     s.view_settings.view_transform = 'Raw'; s.render.image_settings.file_format = 'OPEN_EXR'; s.render.image_settings.color_mode = 'RGBA'; s.render.image_settings.color_depth = '16'; s.render.image_settings.exr_codec = 'NONE'
     s.render.filepath = out+'.exr'; t1 = time.time(); bpy.ops.render.render(write_still=True); t2 = time.time()
     im = bpy.data.images.load(out+'.exr'); a = np.empty(w*h*4, np.float32); im.pixels.foreach_get(a); a = a.reshape(h, w, 4)[::-1]; os.remove(out+'.exr')

@@ -503,7 +503,7 @@ def handwriting(text, height=1., style='clerk', seed=0, width=None, align='left'
                 R = prev; ok = ~np.isnan(R) & ~np.isnan(L); lone = np.nanmax(R)-np.nanmin(L)
                 if ok.sum(): dd = (R-L)[ok]; tight = dd.max(); adv = max(tight+c['gap'], np.mean(dd)*.55+tight*.45+c['gap']*1.35 if ok.sum() > 3 else 0, lone*.72+c['gap']*.2)
                 else: adv = lone+c['gap']*.35
-                if ch in '-–—=+→×~.,:;' or last in '-–—=+→×~': adv = max(adv, lone+c['gap']*(.35 if ch in '.,:;' else .75))
+                if ch in '-–—=+→×~.,:;' or last in '-–—=+→×~:': adv = max(adv, lone+c['gap']*(.35 if ch in '.,:;' else .75))
                 adv += tracking/u+g.normal(0, .12*wild*c['jit']/.1*.6)
             st = [s+[adv, 0] for s in st]; res += st; prev = _profile(st, 1); last = ch
         return res, (max(s[:, 0].max() for s in res) if res else 0)
@@ -847,7 +847,7 @@ def photocopy(art, ppcm, color='#141414', contrast=.7, generations=3, streaks=.5
 def rubber_stamp(mask, ppcm, color='#8c1c24', pressure=.6, ink=.6, tilt=.5, ghost=.3, seed=0):
     """hand stamp: heavier on one side, solids mottle where the film splits, ink squeezed into an outline, pooled in places. pressure and ink 0..1; tilt = how crooked the hand was; ghost = marks from the edge of the rubber block"""
     k = _k(ppcm); m = _up(mask, k); P = ppcm*k; H, W = m.shape; g = np.random.default_rng(seed); X, Y = core.grid(W, H); a = g.uniform(0, 6.28); pl = (X*math.cos(a)/W+Y*math.sin(a)/H)*2; pr = pressure+pl*.42*tilt+_n(W, H, P, max(W, H)/P*.35, seed+1, 3)*.75*tilt
-    d = sdf(m)/P; tooth = _n(W, H, P, .032, seed+2, 4, .85); d = d+_n(W, H, P, .07, seed+3, 4, .7)*.020+(pr-.55)*.016; c = np.clip(d*P+.5, 0, 1); film = _n(W, H, P, .11, seed+4, 4, .72)
+    d = np.clip(sdf(m)/P, -50, 50); tooth = _n(W, H, P, .032, seed+2, 4, .85); d = d+_n(W, H, P, .07, seed+3, 4, .7)*.020+(pr-.55)*.016; c = np.clip(d*P+.5, 0, 1); film = _n(W, H, P, .11, seed+4, 4, .72)
     ring = np.exp(-((d-.012)/.016)**2); moat = np.exp(-((d-.055)/.028)**2); pool = smoothstep(.22, .50, _n(W, H, P, .55, seed+5, 3))*ink; D = .20+pr*.75+ink*.28+film*.95*(1.25-pr*.7)+tooth*.75*(1.15-pr*.65)+ring*.36*ink-moat*.16+pool*.42
     al = smoothstep(.10, .66, D)*c; 
     if ghost: ys, xs = np.nonzero(m > .5); bx = np.array([xs.min(), xs.max(), ys.min(), ys.max()])/P if len(xs) else np.array([0, 1, 0, 1]); bx = bx.astype(np.float32); pad = .28; Xc, Yc = X/P+W/P/2, Y/P+H/P/2; q = np.maximum(np.abs(Xc-(bx[0]+bx[1])/2)-(bx[1]-bx[0])/2-pad, np.abs(Yc-(bx[2]+bx[3])/2)-(bx[3]-bx[2])/2-pad)+pl*.05; gh = np.exp(-(q/.028)**2)*smoothstep(.30-.1*ghost, .62, .30+_n(W, H, P, 1.6, seed+6, 4, .7)*1.1+tooth*.5)*ghost*1.5; al = 1-(1-al)*(1-np.clip(gh, 0, .8)); D = np.maximum(D, gh*.8)
@@ -893,7 +893,7 @@ def paper(w, h, ppcm, kind='ledger', art=None, folds='quarters', crumple=.25, te
     base = dict(receipt='#e9e6de', ledger='#f0e5cb', kraft='#b48f68', newsprint='#d9d2c3', photo='#f4f0e6')[kind] if color is None else color; c = np.empty((H, W, 3), np.float32); c[:] = hex2rgb(base); tex = {'receipt': .020, 'ledger': .040, 'kraft': .07, 'newsprint': .085, 'photo': .008}[kind]
     c *= (1+fine*tex*1.5+mid*tex*.9+cloud*.05)[..., None]
     if kind in ('kraft', 'newsprint', 'ledger'):
-        n = {'kraft': 34, 'newsprint': 22, 'ledger': 5}[kind]; f1 = _fibres(W, H, P, n, .05, .42, seed+4, 0 if kind == 'kraft' else None); f2 = _fibres(W, H, P, n*.8, .05, .35, seed+5, 0 if kind == 'kraft' else None); st = {'kraft': .20, 'newsprint': .11, 'ledger': .05}[kind]; c = c*(1-f1*st)[..., None]; c = c+(1-c)*(f2*st*.8)[..., None]
+        n = {'kraft': 34, 'newsprint': 22, 'ledger': 5}[kind]; f1 = _fibres(W, H, P, n, .05, .42, seed+4, 0 if kind == 'kraft' else None); f2 = _fibres(W, H, P, n*.8, .05, .35, seed+5, 0 if kind == 'kraft' else None); st = {'kraft': .20, 'newsprint': .11, 'ledger': .05}[kind]*min(1.1, .0095*P); c = c*(1-f1*st)[..., None]; c = c+(1-c)*(f2*st*.8)[..., None]
         if kind == 'kraft': c *= (1+_n(W, H, P, (2.2, .16), seed+6, 4, .7)*.03)[..., None]
     old = age*np.clip(np.exp(-np.maximum(ed, 0)/1.1)*.55+.22+cloud*.9+mid*.25, 0, 1); c = c*(1-old[..., None]*np.float32([.10, .24, .52])*(.55 if kind == 'receipt' else 1))
     if kind == 'ledger':

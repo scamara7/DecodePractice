@@ -1,0 +1,69 @@
+"""Build the site. python3 build.py photos|art|close|data [garment/hour ...] [--force]
+photos: dist/m/<id>-<lat>-<f|b>.webp   art: dist/a/<id>-<lat>-<panel>.webp (cropped, transparent)   close: dist/z/<id>.webp   data: dist/index.html"""
+import sys, os, json, glob, time, re; H=os.path.dirname(os.path.abspath(__file__)); S=os.path.dirname(H); sys.path.insert(0,S); D=H+'/dist'
+import numpy as np, cv2; import studio as st; from atelier.core import *
+G=[('essential-tee','Essential Unisex Tee','Essential tee','Light jersey, about 180 gsm, close fit.'),('youth-tee','Youth Crew Tee','Youth tee','Mid-weight jersey, about 210 gsm.'),('walking-tee','Walking Tee','Walking tee','Heavy jersey, about 280 gsm, shown in motion.'),('oversized-tee','Oversized Tee','Oversized tee','Heavy jersey, about 280 gsm, boxy and dropped.'),('cotton-shorts','Cotton Shorts','Cotton shorts','Mid-weight cotton, elastic waist.'),('wide-leg-pants','Wide-Leg Pants','Wide-leg pants','Heavy cotton, straight from hip to hem.'),('wide-leg-unisex','Wide-Leg Pant Unisex','Unisex pants','Heavy cotton with a gathered hem.'),('basketball-jersey','Basketball Jersey','Basketball','Open mesh, V-neck.'),('football-jersey','Football Jersey','Football','Mesh body with a shoulder yoke.'),('sweatshirt','Cotton Sweatshirt','Sweatshirt','Heavy loopback, about 400 gsm.'),('hoodie','Hoodie','Hoodie','Heavy fleece, about 450 gsm, hood up.'),('oversized-hoodie','Oversized Cotton Hoodie','Big hoodie','Heavy fleece, about 420 gsm, dropped shoulder.'),('button-up','Button-Up Shirt','Button-up','Camp collar, short sleeve, light woven cloth.')]
+HR=['06','12','18','00']; low=lambda c: c['lat'].lower()
+def designs(only=()): return [f'{g[0]}/{h}' for g in G for h in HR if os.path.exists(f'{S}/designs/{g[0]}/{h}/art.py') and (not only or f'{g[0]}/{h}' in only or g[0] in only)]
+def stale(out,*src): return not os.path.exists(out) or any(os.path.getmtime(s)>os.path.getmtime(out) for s in src if os.path.exists(s))
+def srcs(d): return [p for p in glob.glob(f'{S}/designs/{d}/*.py')]
+def webp(p,im,q): os.makedirs(os.path.dirname(p),exist_ok=True); a=(np.clip(im,0,1)*255+.5).astype(np.uint8); a=a[...,[2,1,0,3]] if a.shape[2]==4 else a[...,::-1]; cv2.imwrite(p,a,[cv2.IMWRITE_WEBP_QUALITY,q])
+def frame(im,w=840,h=1050):
+    """trim to the garment, then centre it on a 4:5 card with even air"""
+    ys,xs=np.where(im[...,3]>.02); y0,y1,x0,x1=ys.min(),ys.max()+1,xs.min(),xs.max()+1; c=im[y0:y1,x0:x1]; k=min(w*.90/c.shape[1],h*.88/c.shape[0]); p=np.dstack([c[...,:3]*c[...,3:],c[...,3:]]); p=cv2.resize(p,(int(round(c.shape[1]*k)),int(round(c.shape[0]*k))),interpolation=cv2.INTER_AREA if k<1 else cv2.INTER_CUBIC); p=np.clip(p,0,1); o=np.zeros((h,w,4),np.float32); y=(h-p.shape[0])//2; x=(w-p.shape[1])//2; o[y:y+p.shape[0],x:x+p.shape[1]]=p; a=o[...,3:]; o[...,:3]=np.where(a>1e-3,o[...,:3]/np.maximum(a,1e-3),0); return o
+def photos(ds,force):
+    for d in ds:
+        m=None; gid=d.split('/')[0]; 
+        for i in range(5):
+            lat=['66n','23n','0','23s','66s'][i]; outs=[f'{D}/m/{d.replace("/","-")}-{lat}-{v}.webp' for v in 'fb']
+            if not force and not any(stale(o,*srcs(d),*[f'{S}/garments/{gid}/{v}.npz' for v in ('front','back')]) for o in outs): continue
+            t=time.time(); m=m or st.load_design(d); c=m.META['colors'][i]; A={p:st.render(m,p,c,20) for p in st.panels(gid)}
+            for v,o in zip(('front','back'),outs): webp(o,frame(st.mockup(gid,v,A,c,full=True)),82)
+            print(d,lat,round(time.time()-t,1),'s',flush=True)
+def art(ds,force,px=2400):
+    for d in ds:
+        m=None; gid=d.split('/')[0]
+        for i in range(5):
+            lat=['66n','23n','0','23s','66s'][i]; mk=f'{D}/a/.{d.replace("/","-")}-{lat}.done'
+            if not force and not stale(mk,*srcs(d)): continue
+            m=m or st.load_design(d); c=m.META['colors'][i]; t=time.time()
+            for p in st.panels(gid):
+                pp=min(px/max(st.size(gid,p,1)),30); a=st.render(m,p,c,pp)
+                if a is None or a[...,3].max()<.02: continue
+                a=a.copy(); a[...,3]*=st.outline(gid,p,pp); ys,xs=np.where(a[...,3]>.01); a=a[max(0,ys.min()-4):ys.max()+5,max(0,xs.min()-4):xs.max()+5]; webp(f'{D}/a/{d.replace("/","-")}-{lat}-{p}.webp',a,88)
+            open(mk,'w').write(''); print('art',d,lat,round(time.time()-t,1),'s',flush=True)
+def lead(m): return int(m.META.get('lead',2))
+def close(ds,force,w=16,h=20,pp=70):
+    from atelier import ink as I
+    for d in ds:
+        o=f'{D}/z/{d.replace("/","-")}.webp'
+        if not force and not stale(o,*srcs(d)): continue
+        m=st.load_design(d); gid=d.split('/')[0]; c=m.META['colors'][lead(m)]; k=m.META.get('crop'); t=time.time()
+        if not k:   # the busiest window of the busiest panel
+            best=(-1,)
+            for p in st.panels(gid):
+                a=st.render(m,p,c,10)
+                if a is None: continue
+                g=cv2.cvtColor((a[...,:3]*a[...,3:]).astype(np.float32),cv2.COLOR_RGB2GRAY); e=np.hypot(cv2.Sobel(g,cv2.CV_32F,1,0),cv2.Sobel(g,cv2.CV_32F,0,1))*st.outline(gid,p,10); b=cv2.boxFilter(e,-1,(w*10,h*10),normalize=True,borderType=cv2.BORDER_CONSTANT); mm=cv2.boxFilter(st.outline(gid,p,10),-1,(w*10,h*10),normalize=True,borderType=cv2.BORDER_CONSTANT); b=np.where(mm>.985,b,0); y,x=np.unravel_index(b.argmax(),b.shape)
+                if b.max()>best[0]: best=(b.max(),p,x/10-w/2,y/10-h/2)
+            k=best[1:]
+        p,x,y=k[0],float(k[1]),float(k[2]); im=st.flat(gid,p,st.render(m,p,c,pp),c,pp)[int(y*pp):int((y+h)*pp),int(x*pp):int((x+w)*pp),:3]; n=I.knit(w,h,pp); n=cv2.resize(n.astype(np.float32),(im.shape[1],im.shape[0])); im=np.clip(im*(1+.16*(n-n.mean()))[...,None],0,1); webp(o,cv2.resize(im,(1000,1250),interpolation=cv2.INTER_AREA),80); print('close',d,k,round(time.time()-t,1),'s',flush=True)
+def data(ds):
+    marks=json.load(open(S+'/brand/logo/marks.json')); K={k:marks[n]['d'] for k,n in (('symbol','symbol'),('sealam','seal-am'),('sealpm','seal-pm'),('noon','wordmark-noon'))}; gs=[]
+    for gid,name,short,sub in G:
+        L=[]
+        for h in HR:
+            d=f'{gid}/{h}'
+            if d not in ds or not os.path.exists(f'{D}/m/{gid}-{h}-0-f.webp'): continue
+            m=st.load_design(d); M=m.META; A=[p for p in st.panels(gid) if os.path.exists(f'{D}/a/{gid}-{h}-0-{p}.webp')]; back=M.get('hero')=='back' if M.get('hero') else None
+            L.append(dict(id=f'{gid}-{h}',hour=h,name=M['name'],line=M['line'],story=M['story'],technique=M['technique'],print=M['print'],art=A,crop=os.path.exists(f'{D}/z/{gid}-{h}.webp'),lead=lead(m),back=bool(back),colors=[dict(lat=c['lat'],name=c['name'],garment=c['garment'],swatch=c['swatch'][:2]) for c in M['colors']]))
+        if L: gs.append(dict(id=gid,name=name,short=short,sub=sub,designs=L))
+    X=json.load(open(H+'/content.json')) if os.path.exists(H+'/content.json') else dict(gallery=[],seats=[],drop=[],logos=[])
+    s=open(H+'/index.html').read().replace('/*DATA*/','window.MERIDIAN='+json.dumps(dict(marks=K,garments=gs,**X),ensure_ascii=False,separators=(',',':')).replace('</','<\\/')); open(D+'/index.html','w').write(s); print('data:',sum(len(g['designs']) for g in gs),'designs,',len(s)//1024,'KB')
+def blanks():
+    import mock
+    for gid,*_ in G:
+        if os.path.exists(f'{S}/garments/{gid}/front.npz') and stale(f'{D}/img/blank-{gid}.webp',f'{S}/garments/{gid}/front.npz'): webp(f'{D}/img/blank-{gid}.webp',frame(mock.Shot(gid,'front').compose({}, '#c3c6c4',sheen=.5),228,252),80)
+if __name__=='__main__':
+    f='--force' in sys.argv; a=[x for x in sys.argv[1:] if x!='--force']; ds=designs(a[1:]); c=a[0]
+    dict(photos=lambda:photos(ds,f),art=lambda:art(ds,f),close=lambda:close(ds,f),data=lambda:data(designs()),blanks=blanks)[c]()

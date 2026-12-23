@@ -7,6 +7,7 @@ You draw on flat canvases, one per panel. Origin top-left, x right, y down, in c
 - `st.spec(gid)['landmarks'][panel]` holds all of this as numbers; `st.outline(gid,panel,pp)` and `st.zone(gid,panel,'sleeves'|'yoke'|'pocket'|'collar'|'placket'|'waistband'|'cuffs'|'trim',pp)` give masks.
 
 
+
 ## essential-tee
 - **front** canvas_cm [79.2, 80.9]; centre_x 39.6; neck_edge_y 10.0; neck_body_y 11.9; hem_y 79.1; body_x [13.1, 66.1]; cuff_centres_left_right [[6.7, 25.7], [72.5, 25.7]]; cuff_width 17.0; sleeve_angle_from_vertical 48
 - **back** canvas_cm [79.2, 79.1]; centre_x 39.6; neck_edge_y 3.2; neck_body_y 5.1; hem_y 77.9; body_x [13.1, 66.1]; cuff_centres_left_right [[6.7, 25.7], [72.5, 25.7]]; cuff_width 17.0; sleeve_angle_from_vertical 48
@@ -44,18 +45,18 @@ You draw on flat canvases, one per panel. Origin top-left, x right, y down, in c
 - **back** canvas_cm [108.4, 82.0]; centre_x 54.2; neck_edge_y 3.4; neck_body_y 5.8; hem_y 81.0; body_x [21.2, 87.2]; cuff_centres_left_right [[8.8, 35.9], [99.6, 35.9]]; cuff_width 22.5; sleeve_angle_from_vertical 46; yoke_seam_y 18.5
 
 ## sweatshirt
-- **front** canvas_cm [136.0, 75.0]; centre_x 68.0; neck_edge_y 9.0; neck_body_y 11.4; hem_y 74.0; body_x [36.0, 100.0]; rib_top_y 67.5; cuff_centres_left_right [[5.9, 49.0], [130.1, 49.0]]; cuff_width 14.5; sleeve_angle_from_vertical 48
-- **back** canvas_cm [136.0, 75.0]; centre_x 68.0; neck_edge_y 3.0; neck_body_y 5.4; hem_y 74.0; body_x [36.0, 100.0]; rib_top_y 67.5; cuff_centres_left_right [[5.9, 49.0], [130.1, 49.0]]; cuff_width 14.5; sleeve_angle_from_vertical 48
+- **front** canvas_cm [155.4, 75.0]; centre_x 77.7; neck_edge_y 9.0; neck_body_y 11.4; hem_y 74.0; body_x [45.7, 109.7]; rib_top_y 67.5; cuff_centres_left_right [[5.9, 57.7], [149.5, 57.7]]; cuff_width 14.5; sleeve_angle_from_vertical 48
+- **back** canvas_cm [155.4, 75.0]; centre_x 77.7; neck_edge_y 3.0; neck_body_y 5.4; hem_y 74.0; body_x [45.7, 109.7]; rib_top_y 67.5; cuff_centres_left_right [[5.9, 57.7], [149.5, 57.7]]; cuff_width 14.5; sleeve_angle_from_vertical 48
 
 ## hoodie
-- **front** canvas_cm [140.8, 73.0]; centre_x 70.4; neck_edge_y 10.0; neck_body_y 10.0; hem_y 72.0; body_x [35.4, 105.4]; rib_top_y 66.0; cuff_centres_left_right [[6.2, 49.4], [134.6, 49.4]]; cuff_width 15.5; sleeve_angle_from_vertical 48; pocket_polygon [[51.9, 65.0], [88.9, 65.0], [88.9, 58.0], [81.9, 45.5], [58.9, 45.5], [51.9, 58.0]]
-- **back** canvas_cm [140.8, 73.0]; centre_x 70.4; neck_edge_y 3.4; neck_body_y 3.4; hem_y 72.0; body_x [35.4, 105.4]; rib_top_y 66.0; cuff_centres_left_right [[6.2, 49.4], [134.6, 49.4]]; cuff_width 15.5; sleeve_angle_from_vertical 48
+- **front** canvas_cm [160.0, 73.0]; centre_x 80.0; neck_edge_y 10.0; neck_body_y 10.0; hem_y 72.0; body_x [45.0, 115.0]; rib_top_y 66.0; cuff_centres_left_right [[6.2, 58.1], [153.8, 58.1]]; cuff_width 15.5; sleeve_angle_from_vertical 48; pocket_polygon [[61.5, 65.0], [98.5, 65.0], [98.5, 58.0], [91.5, 45.5], [68.5, 45.5], [61.5, 58.0]]
+- **back** canvas_cm [160.0, 73.0]; centre_x 80.0; neck_edge_y 3.4; neck_body_y 3.4; hem_y 72.0; body_x [45.0, 115.0]; rib_top_y 66.0; cuff_centres_left_right [[6.2, 58.1], [153.8, 58.1]]; cuff_width 15.5; sleeve_angle_from_vertical 48
 - **hoodR** canvas_cm [30.1, 36.6]; centre_x 15.0; note "side of hood; face opening edge at left of canvas, neck seam at bottom"
 - **hoodL** canvas_cm [30.1, 36.6]; centre_x 15.0; note "side of hood; face opening edge at right of canvas, neck seam at bottom"
 
 ## oversized-hoodie
-- **front** canvas_cm [141.6, 78.0]; centre_x 70.8; neck_edge_y 10.0; neck_body_y 10.0; hem_y 77.0; body_x [37.3, 104.3]; rib_top_y 70.5; cuff_centres_left_right [[6.0, 50.6], [135.6, 50.6]]; cuff_width 15.0; sleeve_angle_from_vertical 48; pocket_polygon [[52.8, 70.0], [88.8, 70.0], [88.8, 62.5], [82.8, 49.0], [58.8, 49.0], [52.8, 62.5]]
-- **back** canvas_cm [141.6, 78.0]; centre_x 70.8; neck_edge_y 3.4; neck_body_y 3.4; hem_y 77.0; body_x [37.3, 104.3]; rib_top_y 70.5; cuff_centres_left_right [[6.0, 50.6], [135.6, 50.6]]; cuff_width 15.0; sleeve_angle_from_vertical 48
+- **front** canvas_cm [164.0, 78.0]; centre_x 82.0; neck_edge_y 10.0; neck_body_y 10.0; hem_y 77.0; body_x [48.5, 115.5]; rib_top_y 70.5; cuff_centres_left_right [[6.0, 60.6], [158.0, 60.6]]; cuff_width 15.0; sleeve_angle_from_vertical 48; pocket_polygon [[64.0, 70.0], [100.0, 70.0], [100.0, 62.5], [94.0, 49.0], [70.0, 49.0], [64.0, 62.5]]
+- **back** canvas_cm [164.0, 78.0]; centre_x 82.0; neck_edge_y 3.4; neck_body_y 3.4; hem_y 77.0; body_x [48.5, 115.5]; rib_top_y 70.5; cuff_centres_left_right [[6.0, 60.6], [158.0, 60.6]]; cuff_width 15.0; sleeve_angle_from_vertical 48
 - **hoodR** canvas_cm [28.9, 39.1]; centre_x 14.5; note "side of hood; face opening edge at left of canvas, neck seam at bottom"
 - **hoodL** canvas_cm [28.9, 39.1]; centre_x 14.5; note "side of hood; face opening edge at right of canvas, neck seam at bottom"
 

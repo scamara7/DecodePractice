@@ -49,7 +49,7 @@ def flat(gid, panel, a, c, pp, guides=False):
         im = np.dstack([lab.astype(np.float32)/255, np.ones((H, W), np.float32)])
     return im
 def mockup(gid, view, arts, c, bg='#d4d6d3', full=False):
-    import mock; s = mock.Shot(gid, view); im = s.compose(arts, color=c['garment'], trim=c.get('trim'), cord=c.get('cord'), button=c.get('button'), inside=c.get('inside'), zones=c.get('zones')); return im if full else mock.on_bg(im, bg)
+    import mock; s = mock.Shot(gid, view); im = s.compose(arts, color=c['garment'], trim=c.get('trim'), cord=c.get('cord'), button=c.get('button'), inside=c.get('inside'), zones=c.get('zones'), sheen=c.get('sheen', .55)); return im if full else mock.on_bg(im, bg)
 def has_shot(gid): return all(os.path.exists(f'{S}/garments/{gid}/{v}.npz') for v in ('front', 'back'))
 def colour(m, lat): return next(c for c in m.META['colors'] if c['lat'] == lat)
 def preview(d, lats=None, pp=14, guides=False):

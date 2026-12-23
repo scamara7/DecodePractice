@@ -697,7 +697,10 @@ def layout(mask, ppcm, pitch_mm, kind='contour', size_mm=None, single=True, grad
                 row = d[int(y)] >= r*.97; e = np.flatnonzero(np.diff(np.r_[0, row.astype(np.int8), 0]))
                 for a, b in zip(e[::2], e[1::2]-1):
                     c = max(1, int((b-a)/p+1.02)); pts += [(x, y, 0) for x in (np.linspace(a, b, c) if c > 1 else [(a+b)/2])]
-        pts = np.array(pts).reshape(-1, 3)
+        keep = []
+        for q in pts:
+            if all((q[0]-k[0])**2+(q[1]-k[1])**2 > (.9*p)**2 for k in keep[-160:]): keep.append(q)
+        pts = np.array(keep).reshape(-1, 3)
     else:
         from skimage.measure import find_contours
         ds = cv2.GaussianBlur(d, (0, 0), 1.0); G = {}; out = []
@@ -729,7 +732,7 @@ def layout(mask, ppcm, pitch_mm, kind='contour', size_mm=None, single=True, grad
                 cum = np.r_[0, np.cumsum(np.diff(s_)/(p*(sz[1:]+sz[:-1])/2))]; k = max(1, int(cum[-1]+.15))   # one unit = one local stone
                 for v in np.linspace(0, cum[-1], k+1):
                     x, y = np.interp(v, cum, t[:, 0]), np.interp(v, cum, t[:, 1]); i = min(int(np.searchsorted(cum, v)), len(t)-2); z = float(sz[i])
-                    if ok(x, y, p*.9*z): put(x, y, math.atan2(t[i+1, 1]-t[i, 1], t[i+1, 0]-t[i, 0]), z)
+                    if ok(x, y, p*.9*z): put(x, y, math.atan2(t[i+1, 1]-t[i, 1], t[i+1, 0]-t[i, 0]), min(z, .9999))   # <1 marks a centred row: later passes leave it alone
         lev = r*1.02; top = float(ds.max())
         while lev < top:
             for c in find_contours(ds, lev):
@@ -770,13 +773,22 @@ def layout(mask, ppcm, pitch_mm, kind='contour', size_mm=None, single=True, grad
                 for q in A[np.argsort(~fix, kind='stable')]:
                     if ok(q[0], q[1], p*.88*q[3]): put(*q)
             n0 = len(out); free = d >= lim
-            if len(A): free &= cv2.distanceTransform(_dots(H, W, A), cv2.DIST_L2, 5) > p*.90
+            if len(A): free &= cv2.distanceTransform(_dots(H, W, A), cv2.DIST_L2, 5) > p*.92
             yy, xx = np.nonzero(free); o = np.argsort(d[yy, xx], kind='stable')
             for i in o[::max(1, len(o)//40000)]:
-                if ok(xx[i], yy[i], p*.93): put(float(xx[i]), float(yy[i]), 0.)
+                if ok(xx[i], yy[i], p*.955): put(float(xx[i]), float(yy[i]), 0.)
             A = np.array(out, float).reshape(-1, 4)
             if len(out) == n0 and rnd > 0: break
-        pts = np.array(out).reshape(-1, 4)
+        A = np.array(out, float).reshape(-1, 4)
+        if len(A) > 2:      # a few squeezed strays in a channel too narrow for a row look like mistakes: drop them
+            from scipy.sparse import coo_matrix
+            from scipy.sparse.csgraph import connected_components
+            mv = np.flatnonzero((smp(d, A) >= r+.30*p) & (A[:, 3] >= 1)); T = cKDTree(A[:, :2]); near = T.query(A[:, :2], 2)[0][:, 1]
+            if len(mv) > 1:
+                pr = cKDTree(A[mv, :2]).query_pairs(1.4*p, output_type='ndarray'); nc, lb = connected_components(coo_matrix((np.ones(len(pr)), (pr[:, 0], pr[:, 1])), (len(mv),)*2), directed=False)
+                bad = [mv[lb == c] for c in range(nc) if (lb == c).sum() <= 4 and near[mv[lb == c]].min() < .985*p]
+                if bad: A = np.delete(A, np.concatenate(bad), 0)
+        pts = A
     pts = np.array(pts, np.float64); pts = pts.reshape(-1, 4) if kind == 'contour' else pts.reshape(-1, 3)
     if not graduated: pts = pts[:, :3]
     elif pts.shape[1] == 3: pts = np.c_[pts, np.ones(len(pts))]
@@ -857,6 +869,7 @@ def _stamp_h(kind, D, ang):
 def studs(points, w_px, h_px, ppcm, kind='dome', size_mm=6, metal='sterling', env='studio', finish='polished', tint=None, angle=None, shadow=.65, oxide=.8, scratches=.12, seed=0):
     """Row of heads on a transparent canvas. points: [[x,y,angle]] px, e.g. from layout() / layout_path()"""
     s = min(6, max(2 if ppcm > 60 and size_mm < 40 else _ss(ppcm, 1e9), int(math.ceil(70/(size_mm*ppcm/10))))); pp = ppcm*s; out = blank(w_px, h_px); g = rng(seed+3)
+    if len(points) == 0: return blank(w_px, h_px)
     P = np.asarray(points, np.float32); P = np.c_[P, np.zeros(len(P))] if P.shape[1] == 2 else P; D = size_mm*pp/10; W, H = out.shape[1], out.shape[0]; items = []; cov = np.zeros((H, W), np.float32)
     lathe = kind in ('screw', 'lancet')
     for i, (x, y, a0) in enumerate(P):
@@ -1156,7 +1169,7 @@ def guilloche(w_px, h_px, ppcm, pattern='flinque', pitch_mm=.9, radius_cm=None):
     else: raise ValueError('pattern must be '+'|'.join(DIALS))
     return h.astype(np.float32)
 
-def dial(diam_cm, ppcm, pattern='flinque', metal='sterling', color=None, pitch_mm=None, bezel='dodecagon', bezel_metal=None, markers='lancet', hands=(12, 0), hand_metal=None, env='studio', centre_ring=True, shadow=.6, seed=0):
+def dial(diam_cm, ppcm, pattern='flinque', metal='sterling', color=None, pitch_mm=None, bezel='dodecagon', bezel_metal=None, markers='lancet', hands=(12, 0), hand_metal=None, env='studio', shadow=.6, seed=0):
     """Sterile (nameless) Meridian watch face: engine-turned plate, applied lancet markers, twelve-sided bezel with lancet notches.
     color = translucent enamel over the engraving (hex). bezel='dodecagon'|'round'|None, markers='lancet'|'baton'|None, hands=(h,m)|None"""
     n = int(round(diam_cm*1.12*ppcm)); s = _ss(ppcm, n*n); s = max(s, min(5, int(math.ceil(420/(diam_cm*ppcm))))); N = n*s; pp = ppcm*s; mm = pp/10; Ro = diam_cm*5*mm; Rd = Ro*(.80 if bezel else 1.); bm = bezel_metal or metal; hm = hand_metal or (bm if color else '#16357f')

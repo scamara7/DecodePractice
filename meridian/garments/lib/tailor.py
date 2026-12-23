@@ -66,7 +66,8 @@ def edge(P, *names): """concatenate edges into one polyline (cm)"""; return np.v
 def neck_line(P): return np.vstack([P.v[P.edge['neckL']][:-1], P.v[P.edge['neckR']]])
 
 # ------------------------------------------------------------------ drape
-def drape(gid):
+LOW = dict(ang=21, fwd=5, elbow=3, elbow_fwd=9)     # arms let down beside the body, as on the app's blanks
+def drape(gid, low=None):
     import sew; from xpbd import Cloth
     t = time.time(); g = BOOK[gid]; C = Cloth(); out = dict()
     if g['kind'] == 'top':
@@ -100,7 +101,11 @@ def drape(gid):
             C.weld('hoodR', hd.edge['crown'], 'hoodL', hd.edge['crown'])
         C.build(gsm=g['gsm'], bend=g['bend'])
         for nm in C.names: C.tether(nm, P[nm].poly if nm in P else P['hoodR'].poly)
-        if 'rib_cuff' in g:
+        if low:     # start from the finished drape and only bring the arms down
+            hi = f'{G}/{gid}/drape_high.npz'; os.path.exists(hi) or __import__('shutil').copy(f'{G}/{gid}/drape.npz', hi); d0 = np.load(hi)
+            for nm in C.names: C.X[C.idx(nm, np.arange(len(d0[nm])))] = d0[nm]
+            C.V[:] = 0; A0 = dict(ang=float(arm), fwd=4., elbow=6., elbow_fwd=10.); g = {**g, 'hang': low}
+        elif 'rib_cuff' in g:
             Wg = wt(S[1][0]+S[2]*np.arange(S[0].shape[0]))[:, None, None]; K = 13
             for i in range(K): C.run((S[0]+3.*Wg*(1-(i+1)/K), S[1], S[2]), 2, damp=6, g=(0, 0, -981.*min(1, .15+i/K)), verbose=i == K-1)
         else: C.run(S, 25, off=(3., 0), damp=5)
@@ -109,10 +114,17 @@ def drape(gid):
             for i in range(1, K+1):
                 a = i/K; a = a*a*(3-2*a); A = [dict(ang=38-14*a, fwd=4+44*a, elbow=6, elbow_fwd=10+42*a), dict(ang=38-14*a, fwd=4-26*a, elbow=6, elbow_fwd=10+10*a)]; S = body('top', step=1.15, grid_only=True, girth=tr, arms=A); C.run(S, 4, damp=3, self_r=.5, verbose=i == K)
         if g.get('hang'):
-            C.run(S, 14, damp=3, self_r=.75); K = 16; h = g['hang']
+            low or C.run(S, 14, damp=3, self_r=.75); K = 10 if low else 14; h = g['hang']; import body as BM; wS = np.zeros(len(C.X)); tS = np.zeros(len(C.X)); an = np.radians(g['p']['sl_ang']); ax = np.array([np.sin(an), -np.cos(an)]); sh0 = np.array([g['armhole'][0], TOP-g['armhole'][1]-9.])
+            for nm in ('front', 'back'): v = P[nm].v; ts = (np.abs(v[:, 0])-sh0[0])*ax[0]+(v[:, 1]-sh0[1])*ax[1]; on = np.abs(v[:, 0]) > g['armhole'][0]-3; k = C.map[np.arange(len(v))+C.off[nm][0]]; u = np.clip((ts+4)/20, 0, 1)*on; wS[k] = np.maximum(wS[k], u*u*(3-2*u))
+            def rot(a, b):
+                a, b = a/np.linalg.norm(a), b/np.linalg.norm(b); c = np.cross(a, b); s2 = c@c; k = np.array([[0, -c[2], c[1]], [c[2], 0, -c[0]], [-c[1], c[0], 0]]); return np.eye(3)+k+k@k*((1-a@b)/max(s2, 1e-12))
+            A = A0
             for i in range(1, K+1):
-                a = i/K; a = a*a*(3-2*a); A = {k: A0[k]*(1-a)+h.get(k, A0[k])*a for k in A0}; S = body('top', step=1.15, grid_only=True, **{**kw, 'arms': [A, A]}); C.run(S, 4, damp=2.5, self_r=.55, verbose=i == K)
-        C.run(S, 45, damp=1.5, self_r=.75); C.run(S, 40, damp=5, self_r=.75)
+                a = i/K; a = a*a*(3-2*a); A1 = {k: A0[k]*(1-a)+h.get(k, A0[k])*a for k in A0}
+                for sd in (-1, 1):   # the cloth of each sleeve travels with the arm inside it
+                    J, E0, W0 = BM.arm_points(sd, **A); _, E1, W1 = BM.arm_points(sd, **A1); R1 = rot(E0-J, E1-J); R2 = rot(W0-E0, W1-E0+(E0-E1)); k = np.where((np.sign(C.X[:, 0]) == sd) & (wS > 0))[0]; X = C.X[k]; up = J+(X-J)@R1.T; fo = E1+(X-E0)@R2.T; f = np.clip(((X-E0)@((W0-E0)/np.linalg.norm(W0-E0))+6)/12, 0, 1); f = (f*f*(3-2*f))[:, None]; C.X[k] = X+(up*(1-f)+fo*f-X)*wS[k][:, None]
+                A = A1; S = body('top', step=1.15, grid_only=True, **{**kw, 'arms': [A, A]}); C.run(S, 4, damp=2.5, self_r=.55, verbose=i == K)
+        C.run(S, 30 if low else 45, damp=1.5, self_r=.75); C.run(S, 24 if low else 40, damp=5, self_r=.75)
         if hood == 'down':
             S2 = body('top', step=1.15, grid_only=True, **{**kw, 'head': False, 'arms': [A, A]}); C.run(S2, 34, g=(0, 760., -640.), damp=2.0, self_r=.8); C.run(S2, 40, g=(0, 160, -960.), damp=2., self_r=.8); C.run(S2, 50, damp=4, self_r=.8)
     else:
@@ -162,10 +174,29 @@ def canvases(gid, FL=None):
     M = Garment(gid)
     for n, q in (FL or flats(gid)).items(): M.frame(n, q.poly, flip=n in ('back', 'hoodL'))
     return M
+def iron(gid, P, d, R=5.5):
+    """press the neckline: rebuild a band of cloth R cm wide round the neck as one smooth surface, front and back together, using the calmer side for both"""
+    g = BOOK[gid]
+    if g['kind'] != 'top' or g.get('hood'): return d
+    from scipy.sparse import coo_matrix, diags; from scipy.sparse.linalg import splu
+    nF = len(d['front']); X = np.vstack([d['front'], d['back']]).astype(float); root = np.arange(len(X))
+    for e in ('shR', 'shL', 'sideR', 'sideL'):
+        if e in P['front'].edge: root[np.asarray(P['back'].edge[e])+nF] = np.asarray(P['front'].edge[e])
+    loops = []; dn = np.empty(len(X))
+    for n, o in (('front', 0), ('back', nF)):
+        ix = np.r_[np.asarray(P[n].edge['neckL'])[:-1], np.asarray(P[n].edge['neckR'])]; q = X[ix+o].copy(); m = q[::-1]*[-1, 1, 1]; c = len(ix)//2; rough = lambda z: np.abs(np.diff(z, 3, axis=0)).sum(); L, Rr = rough(q[:c+1]), rough(q[c:]); w = Rr**2/(L**2+Rr**2+1e-9)   # w = weight of the left half
+        t = np.linspace(0, 1, len(ix))[:, None]; wl = np.where(t < .5, w, 1-w); s = q*wl+m*(1-wl)
+        from scipy.ndimage import gaussian_filter1d; k = len(ix)*.05; ends = s[[0, -1]].copy(); s2 = gaussian_filter1d(s, k, axis=0, mode='nearest'); f = np.clip(np.minimum(t, 1-t)/.10, 0, 1); s = s*(1-f)+s2*f; loops.append((root[ix+o], s)); dn[o:o+len(P[n].v)] = cKDTree(neck_line(P[n])).query(P[n].v)[0]; print('  neck', n, 'roughness L %.2f R %.2f' % (L, Rr))
+    for k in (0, -1): p = (loops[0][1][k]+loops[1][1][k])/2; loops[0][1][k] = p; loops[1][1][k] = p     # shoulder points meet
+    F = root[np.vstack([P['front'].f, P['back'].f+nF])]; E = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); E = np.unique(np.sort(E, 1), axis=0); N = len(X); A = coo_matrix((np.ones(2*len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (N, N)).tocsr(); deg = np.asarray(A.sum(1)).ravel(); Lp = diags(np.ones(N))-diags(1/np.maximum(deg, 1))@A; B = (Lp.T@Lp).tocsr()
+    Y = X.copy(); fixed = np.zeros(N, bool)
+    for ix, s in loops: Y[ix] = s; fixed[ix] = True
+    free = np.where((dn < R) & (root == np.arange(N)) & ~fixed & (deg > 0))[0]; rest = np.setdiff1d(np.where(deg > 0)[0], free); lu = splu(B[free][:, free].tocsc()); Z = lu.solve(-(B[free][:, rest]@Y[rest])); b = np.clip((R-dn[free])/2.0, 0, 1)[:, None]; b = b*b*(3-2*b); Y[free] = X[free]*(1-b)+Z*b; Y = Y[root]; print('  neck ironed: moved up to %.1f cm' % np.linalg.norm(Y-X, axis=1).max())
+    return {**d, 'front': Y[:nF], 'back': Y[nF:]}
 def finish(gid, only_spec=False):
     import cv2; t = time.time(); g = BOOK[gid]; P = patterns(gid); FL = flats(gid, P); M = canvases(gid, FL); names = list(FL); canv = lambda n: n[:-1] if n[:-1] in ('front', 'back') and n[-1] in 'RL' else n; parts = []
     if not only_spec:
-        d = np.load(f'{G}/{gid}/drape.npz'); parts = list(d.files)
+        d = {k: v for k, v in np.load(f'{G}/{gid}/drape.npz').items()}; parts = list(d); d = iron(gid, P, d)
         for n in parts: M.panel(n, d[n], P[n].v, faces(P, n), canvas=canv(n))
         M.weld()
     Z = {n: np.zeros((int(M.canvas[n]['h']*12), int(M.canvas[n]['w']*12)), np.uint8) for n in names}
@@ -204,7 +235,7 @@ def finish(gid, only_spec=False):
         else:
             z0 = 109.; r = g['waistband'][0]; w = q.v[q.edge['waist']]; low = np.array([0, 60.]); h.ribs(w, .1, r-.1, pitch=.9, amp=.13); 
             for f in ((.33, .66) if gid != 'wide-leg-pants' else (.5,)): h.seam(off(w, r*f, low), .06, .10)
-            h.seam(off(w, r, low), .10, .16, .05); zone(n, band(q, ['waist'], r), 'waistband'); zone(n, band(q, ['waist'], r), 'trim'); crv = q.v[q.edge['crR']]; crv = crv[crv[:, 1] < z0-r]; h.seam(crv, .09, .14, .05).stitches(crv+[.45, 0]); h.seam(crv*[-1, 1]+[0, 0], .09, .14, .05)
+            h.seam(off(w, r, low), .10, .16, .05); zone(n, band(q, ['waist'], r), 'waistband'); zone(n, band(q, ['waist'], r), 'trim'); crv = q.v[q.edge['crR']]; crv = crv[(crv[:, 1] < z0-r) & (np.abs(crv[:, 0]) < .5)]; h.seam(crv, .09, .14, .05).stitches(crv+[.45, 0]); h.seam(crv*[-1, 1]+[0, 0], .09, .14, .05)
             for s in 'RL':
                 e = q.v[q.edge['hem'+s]]
                 for rr in g.get('hem_st', ()): h.stitches(off(e, rr, low+[0, 20]))
@@ -220,24 +251,36 @@ def finish(gid, only_spec=False):
         M.patch('front', K, lift, h=.4, name='pocket', thick=th*.8)
     if g.get('camp'):
         fr, bk = P['front'], P['back']; NF = lambda s: fr.v[fr.edge['neckR']]*[s, 1]; HPS = np.array([g['p']['neck'], TOP]); slope = (np.array([g['p']['sh'][0], TOP-g['p']['sh'][1]])-HPS); slope /= np.linalg.norm(slope); fd = g['p']['fdrop']
-        ptn = lambda t: NF(1)[int(t*(len(NF(1))-1))]     # t=0 bottom of V, 1 HPS
-        sh = HPS+slope*7.4; notch = ptn(.60)+[2.9, -.8]; ctip = np.array([14.6, TOP-10.2]); ltip = np.array([13.4, TOP-13.0])
-        leafF = np.vstack([NF(1)[int(.60*len(NF(1))):], [sh], bez(sh, sh+[.2, -2.5], ctip+[.5, 2.6], ctip, 10), [notch]]); lap = np.vstack([NF(1)[2:int(.60*len(NF(1)))+1], [notch], [ltip], bez(ltip, ltip+[-2.4, -3.0], ptn(0)+[3.4, .8], ptn(0)+[.75, -.9], 16)])
-        nb = bk.v[bk.edge['neckR']]; outer = bez(sh, sh+[-2.2, -3.6], np.array([6.5, TOP-10.4]), np.array([0, TOP-10.4]), 24); leafB = np.vstack([nb, [sh], outer]); leafB = np.vstack([leafB, (leafB*[-1, 1])[::-1]])
-        nline = {}; 
+        ptn = lambda t: NF(1)[int(round(t*(len(NF(1))-1)))]     # t=0 bottom of V, 1 HPS
+        gt = .60; ig = int(round(gt*(len(NF(1))-1))); STAND = 2.5; sh = HPS+slope*5.6; notch = np.array([7.5, TOP-8.1]); ctip = np.array([12.6, TOP-8.7]); ltip = np.array([10.2, TOP-12.0])
+        leafF = np.vstack([NF(1)[ig:], [sh], bez(sh, sh+[.9, -1.9], ctip+[-.2, 2.2], ctip, 12), [ctip+[-.35, -.30]], [notch]]); lap = np.vstack([NF(1)[1:ig+1], [notch], [ltip], bez(ltip, ltip+[-2.9, -2.4], ptn(0)+[3.0, 1.0], ptn(0)+[.55, -.75], 16)])
+        nb = bk.v[bk.edge['neckR']]; zc_ = nb[:, 1].min()-5.5; outer = bez(sh, sh+[-1.3, -2.3], np.array([5.2, zc_]), np.array([0, zc_]), 24); leafB = np.vstack([nb, [sh], outer]); leafB = np.vstack([leafB, (leafB*[-1, 1])[::-1]])
+        nline = {}
         for n in ('front', 'back'): pts = np.vstack([P[n].v[P[n].edge['neckL']][:-1], P[n].v[P[n].edge['neckR']]]); p3, n3 = M.maps[n](pts); nline[n] = (cKDTree(pts), pts, p3, n3)
-        def post(n, stand):
-            tr, pts, p3, n3 = nline[n]
-            def f(v2, v, p, nn):
-                dd, ii = tr.query(v2); out = p3[ii]*[1, 1, 0]; out = out-[0, 1.0, 0]; out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6); frac = np.clip((pts[ii, 1]-(TOP-fd*.62))/(fd*.50), 0, 1) if n == 'front' else np.ones(len(v2)); frac = frac*frac*(3-2*frac); T = np.c_[0*dd, 0*dd, stand*frac]+out*(.55*frac)[:, None]; w = np.exp(-(dd/2.5)**2); roll = .42*np.sin(np.clip(dd/1.6, 0, 1)*np.pi)
-                return v+T*w[:, None]+nn*roll[:, None]
-            return f
-        for s in (1, -1): M.patch('front', Polygon(lap*[s, 1]).buffer(0), .20, h=.3, name='lapel', thick=.10, post=post('front', 0)); M.patch('front', Polygon(leafF*[s, 1]).buffer(0), .42, h=.3, name='collar', thick=.10, post=post('front', 2.5)); zone('front', Polygon(lap*[s, 1]).buffer(0), 'collar'); zone('front', Polygon(leafF*[s, 1]).buffer(0), 'collar')
-        M.patch('back', Polygon(leafB).buffer(0), .42, h=.3, name='collarB', thick=.10, post=post('back', 2.5)); zone('back', Polygon(leafB).buffer(0), 'collar')
+        ctr = np.array([0., (nline['back'][2][:, 1].mean()+nline['front'][2][:, 1].mean())/2, 0.])
+        def near(n, v2):     # foot of each point on the neckline: distance, pattern point, 3-D point, fold height, outward direction
+            _, pts, p3, n3 = nline[n]; ln = LineString(pts); ac = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]; t = shapely.line_locate_point(ln, shapely.points(v2)); I = lambda A: np.stack([np.interp(t, ac, A[:, j]) for j in range(A.shape[1])], 1); sm = lambda A: np.stack([np.convolve(np.pad(A[:, j], 4, mode='edge'), np.ones(9)/9, 'valid') for j in range(A.shape[1])], 1)
+            q2, q3 = I(pts), I(sm(p3)*.5+p3*.5); o = (q3-ctr)*[1, 1, 0]; o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-6); u = np.clip((q2[:, 1]-(TOP-fd))/fd, 0, 1); S = np.full(len(v2), STAND) if n == 'back' else .42+(STAND-.42)*np.clip((u-.10)/.72, 0, 1)**1.35
+            return np.linalg.norm(v2-q2, axis=1), q2, q3, S, o
+        def leaf(n, f):      # fall of the collar: over the fold, down beside the neck, then flat on the garment
+            def go(v2, v, p, nn):
+                dd, q2, q3, S, o = near(n, v2); R = .30+.62*(S-f); A = np.hypot(R, S-f)*1.06+.12; u = np.clip(dd/A, 0, 1); d1 = np.where(dd < A, R*u, R+dd-A); dr = v2-q2; dr = dr/np.maximum(np.linalg.norm(dr, axis=1, keepdims=True), 1e-6); w2 = q2+dr*d1[:, None]; q, qn = M.maps[n](w2)
+                sx = np.sign(v2[:, 0]); sx[sx == 0] = 1; m2 = w2*np.c_[sx, np.ones(len(sx))]; a = np.clip((m2-HPS)@slope, 0, 9); sp = HPS+slope*a[:, None]; ds = np.linalg.norm(m2-sp, axis=1); sp = sp*np.c_[sx, np.ones(len(sx))]; na = M.maps['front'](sp)[1]+M.maps['back'](sp)[1]; na /= np.maximum(np.linalg.norm(na, axis=1, keepdims=True), 1e-6); w = np.exp(-(ds/1.3)**2)[:, None]; qn = qn*(1-w)+na*w; qn /= np.maximum(np.linalg.norm(qn, axis=1, keepdims=True), 1e-6)     # front and back leaves meet on the shoulder seam
+                h = f+(S-f)*(1+np.cos(np.pi*u**1.25))/2; k = (S/STAND)[:, None]; up = np.array([0, 0, 1.])*k+qn*(1-k); return q+qn*f+up*(h-f)[:, None]-o*(.55*k*(1-u[:, None])**2)
+            return go
+        def inner(n):        # the stand, seen from the front inside the neck
+            def go(v2, v, p, nn):
+                dd, q2, q3, S, o = near(n, v2); u = np.clip(dd/1.8, 0, 1); k = (S/STAND)[:, None]; return q3+np.array([0, 0, 1.])*((S-.16)*(1-u)-.25*u)[:, None]-o*(.72*k+.14*np.sin(np.pi*u)[:, None])
+            return go
+        def strip(e, w): return LineString(e).buffer(w, single_sided=False, cap_style='flat')
+        for s in (1, -1):
+            M.patch('front', Polygon(lap*[s, 1]).buffer(0), .20, h=.3, name='lapel', thick=.12, post=leaf('front', .22)); M.patch('front', Polygon(leafF*[s, 1]).buffer(0), .42, h=.3, name='collar', thick=.14, post=leaf('front', .44)); zone('front', Polygon(lap*[s, 1]).buffer(0), 'collar'); zone('front', Polygon(leafF*[s, 1]).buffer(0), 'collar')
+            e = NF(s)[int(.45*len(NF(s))):]; M.patch('front', strip(e, 1.8).intersection(Polygon(np.vstack([e, e[::-1]+np.array([s*-0., 0])+np.array([s*4., -2.])])).buffer(.01)), 0, h=.3, name='stand', thick=.06, post=inner('front'))
+        M.patch('back', Polygon(leafB).buffer(0), .42, h=.3, name='collarB', thick=.14, post=leaf('back', .44)); zone('back', Polygon(leafB).buffer(0), 'collar'); e = np.vstack([nb, (nb*[-1, 1])[::-1]]); e = e[np.argsort(e[:, 0])]; M.patch('back', strip(e, 1.8).intersection(Polygon(np.vstack([e, e[::-1]-[0, 4.]])).buffer(.01)), 0, h=.3, name='standB', thick=.06, post=inner('back'))
         zb = TOP-g['p']['length']; K = Polygon([(-1.7, zb), (1.7, zb), (1.7, TOP-fd-.3), (-1.7, TOP-fd-.3)]); M.patch('front', K, .10, h=.4, name='placket', thick=.09); zone('front', K, 'placket')
         for x in (-1.35, 1.35): h2 = None
         M.meta['buttons'] = [round(TOP-fd-2.2-i*10.4, 1) for i in range(6)][:6]
-        for z in M.meta['buttons']: M.button('front', (0, z), lift=.34)
+        for z in M.meta['buttons']: M.button('front', (0, z), lift=.34, r=.78)
     if g.get('hood'):
         fd = g['p']['fdrop']; hp = P['hoodR']
         for s, hn in ((1, 'hoodR'), (-1, 'hoodL')):
@@ -272,6 +315,7 @@ if __name__ == '__main__':
     st, gid = sys.argv[1:3]
     if st == 'drape': drape(gid); clay(gid)
     if st == 'clay': clay(gid)
+    if st == 'lower': drape(gid, {**LOW, **BOOK[gid].get('low', {})}); clay(gid)
     if st == 'finish': finish(gid)
     if st == 'spec': finish(gid, only_spec=True)
     if st == 'shoot': [shoot_(gid, v) for v in (sys.argv[3:] or ['front', 'back'])]

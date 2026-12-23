@@ -92,7 +92,8 @@ there is room. Resting orders pay no fee. Orders are watched every second and pu
 their risk: near 0 and 100¢ it asks for less and buys up to twice as much, and it halves its orders from 8 to 16 UTC, the weakest
 hours. Orders are full size at the account's best level and shrink to nothing at 40% below it.
 
-**On paper it meets the goal, unless other bots always get filled first.** Every month starts again at $25,000:
+**On paper it met the goal, but the edge is shrinking.** With days like the 50 since November 3, 10 of 12 months would double. The live model has also
+seen the weak last weeks and trusts itself less: as careful as it is now, it would be 3 to 7. If other bots always got filled first, 5 at most. Every month starts again at $25,000:
 
 |  | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-22 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -112,6 +113,7 @@ A year made of days like the 50 since November 3:
 | ½¢ worse | 2.6x | 7 of 12 | 37% | 9% |
 | Orders 5 s late | 2.3x | 6 of 12 | 28% | 12% |
 | Others in front | 1.9x | 5 of 12 | 14% | 14% |
+| As careful as now | 2.4x | 7 of 12 | 39% | 6% |
 
 - **Reading the tables.** Every month starts at $25,000: profit is taken out, a loss is topped up. Left alone, the account stops
   doubling, because orders stop at 800 contracts. The live paper account is never topped up. "9 or more" is the chance that at least
@@ -120,10 +122,19 @@ A year made of days like the 50 since November 3:
   year the account is 33% under its best level at some point.
 - **Others in front is the big unknown.** Other bots see a resting order and may step in front of it. Paper trading cannot show how
   often they do. Only small real orders can, and there is no code for those here.
-- **The edge is shrinking.** November 3 to 27 made +2.1¢ a contract, November 28 to December 22 +1.1¢. Their z is 3.7 and 1.6. z says
-  how far a result is from luck: above 2 is unlikely to be luck.
+- **The edge is shrinking.** With 400 contracts on every order the desk makes this much a day:
+
+  | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec |
+  | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+  | $2,800 | $2,010 | $1,440 | $3,560 | $2,780 | $2,820 | $2,400 | $1,900 | $860 |
+
+  Since July it has halved every three to four months. June was weak too, and July came back. November 3 to 27 made +2.1¢ a contract, November 28
+  to December 22 +1.1¢. Their z is 3.7 and 1.6. z says how far a result is from luck: above 2 is unlikely to be luck.
+- **As careful as now.** The model is trained again every two weeks. The live one has seen everything to December 22, a day that alone would have cost $7,308, and finds
+  about half as many bets from December 8 to 22 as the models that were tested. `careful.py` shrinks the tested opinions until they find as many and plays the same 50 days
+  again. On the newer half of them alone, since November 28, 3 of 12 months double and the average month makes 1.7x.
 - **No fair test yet.** Version 7 was picked on July to October, but November and December had been looked at before. The first fair
-  days start on December 23. At this edge, one or two months of them tell skill from luck.
+  days start on December 23. One to three months of them tell skill from luck, depending on how much of the edge is left.
 - **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $864 a day instead of $1,522,
   always asking for 400 contracts. The desk needs half a second, 0.3 s of it assumed for the way to Kalshi.
 - **Fills are strict.** Orders wait behind the usual queue. A shallow dip through our price only brings what was really sold there. A
@@ -157,12 +168,35 @@ Tried and dropped: looking every 5 seconds, selling a position back early, the o
 Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most: +1.6¢, z 1.2 on its test), the rules people teach.
 
 **Live, on paper:** `node server.mjs` trades the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is in
-`data/desk.json`. Leave the computer on day and night and keep it from going to sleep; a clock that is a little wrong is put right by
-itself. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
+`data/desk.json`. Leave the computer on day and night and keep it from going to sleep; a wrong clock is put right by itself. Kalshi answers an
+internet address about 4 times a second and the desk needs one of those. On a shared address (a cloud server, a school, a VPN) others use them
+up. Without a complete list of trades the desk is blind and does not bet; the page says how often that happened. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
 
 ## $250 TO $10,000
 
-40 times the money. A fair bet gets there 1 time in 40. Four kinds of small paper accounts try it beside the desk with the same model:
+40 times the money. **Started now: 1 in 25 to 40 in a week, 1 in 6 to 10 in four weeks.** A fair bet gets there 1 time in 40. The first number of each pair
+counts all days since November 3, the second only those since November 28. With other bots always in front it is <1% and 3%.
+
+**When to start.** A chance is a coin that offers a bet worth 4¢ or more in a 15-minute window. How many of them there are a day tells best what a start is
+worth. The page counts them live.
+
+| Chances a day | Shot, 1 week | Plan, 4 weeks |
+| --- | --- | --- |
+| 250, the average since November 3 | 22% | 68% |
+| 181 | 19% | 63% |
+| 155 | 14% | 57% |
+| 128 | 6% | 24% |
+| 110, as careful as the model is now | 4% | 16% |
+| 91 | 2% | 9% |
+| 76 | <1% | 3% |
+
+- From December 8 to December 22 the live model finds 85 chances a day, the models that were tested found 178. The last weeks were worse and it has learned
+  from them.
+- Shots started on every real day since April, by the chances a day in the week before: under 250 4 of 14, 250 to 350 17 of 36, 350 to 450 69 of 119, 450 or more 65 of 70 got there.
+  Until October these are the months the rule was picked on, and each bet earned more then.
+- A shot started now ends under $25 in 72% of the tries and at $1,211 on average, a four-week plan in 46% and at $3,056.
+
+**The average day since November 3.** Four kinds of small paper accounts try it beside the desk with the same model:
 
 | | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Broke |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -175,13 +209,14 @@ itself. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the
 - **The first two have a deadline.** They bet by Browne's formula of 1999 for goals with a deadline: more the less time is left, less near the
   goal. The shot takes 1.5 times the formula, about 11 times the desk's bets at the start, the plan 1.25 times, about 5 times the desk's. They aim 2% past
   $10,000, because just under its aim the formula bets almost nothing. The average shot ends at $2,398, the average plan at $7,042.
-- **More time is the best help.** With two weeks the formula gets there in 40% of the tries, with eight in 90%, with thirteen in 96%.
+- **More time helps only while the edge lasts.** With two, eight and thirteen weeks the formula gets there in 40%, 90% and 96% of the tries, with days like those since
+  November 28 in 25%, 65% and 78%, with a model as careful as now in 7%, 36% and 53%.
 - **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there. Typical times: 4 weeks and 10 weeks.
 - Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
-- **50 days tell these chances only roughly.** The shot could be anything from 8% to 38%, the four-week plan 34% to 93%, fast in 8 weeks 50% to 100%, safe in 13 weeks
+- **50 days tell these chances only roughly.** Even if orders fill as simulated, 1 time in 5 the true chance lies outside these ranges: the shot 8% to 38%, the four-week plan 34% to 93%, fast in 8 weeks 50% to 100%, safe in 13 weeks
   21% to 100%.
 - Of the 44 real weeks since November 3 the shot got there in 10. They came from two good stretches, November 10 to 22 and December 6 to 16. All 23 real
-  stretches of four weeks got there, but they overlap and share those good days.
+  stretches of four weeks got there, but they overlap and share those good days, and with others in front none of them does.
 - All of this was picked on July to October, with the edge there cut to what November left of it. November 3 to December 22 was read once with bets
   of one size, 10 times the desk's: 15% for the shot. Then one reviewer showed that the formula does better on July to October too, and another
   that it got stuck just under the goal. So its 22% is a third look at the same days.
@@ -194,6 +229,10 @@ itself. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the
 | ½¢ worse | 14% | 48% | 62% | 46% |
 | Others in front | 5% | 23% | 36% | 22% |
 | Only since November 28 | 14% | 44% | 56% | 41% |
+| As careful as now | 4% | 16% | 26% | 4% |
+| Careful and others in front | <1% | 3% | 9% | <1% |
+
+The 68% is the best of these cases. With others in front 58% of the four-week plans go broke.
 
 Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the others start again when they are done.
 
@@ -212,6 +251,7 @@ Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every da
       python3 race.py trades && python3 race.py score   # $250 to $10,000
       python3 speed.py                           # how fast Kalshi follows the coins
       python3 live.py                            # trains the live model on everything; writes public/desk-model.json
+      python3 careful.py                         # what a start is worth with that model; then now.py score and race.py score again
       python3 taught.py                          # the rules people teach, with Kalshi's fee
 
 How each rule was picked is written at the top of `lab/quant/exam.py`, `now.py` and `race.py`. The git history holds every frozen version.

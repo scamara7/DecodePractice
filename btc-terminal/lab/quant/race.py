@@ -100,12 +100,13 @@ def starts(T, found):
 
 
 def today(T, P, C):
-    """What a start is worth with a model that trusts itself as little as the live one does now, and with sizes in between (careful.py)."""
+    """What a start is worth with a model that trusts itself as little as the live one does now (careful.py): `now` on all the days and on the newer half alone, `levels` for more and fewer chances a day."""
     f = E.OUT + 'careful.pkl'
     if not os.path.exists(f): return None
-    c = pickle.load(open(f, 'rb')); last = c['levels'][-1]['trades']; by = lambda P, C: {g: chances(P, C, b)['by'][HORIZON[g]] for g, b in RULE['bets'].items()}; few = grids(last, 'usual')
-    return dict({q: c[q] for q in ('first', 'last', 'live', 'then', 'k')}, trained=c['model']['last'], levels=[dict(chances=c['tested'], **by(P, C)), *(dict(chances=x['chances'], **by(*grids(x['trades'], 'usual'))) for x in c['levels'])], ways={q: by(*grids(last, *a)) for q, a in WAYS.items()},
-                longer={d: float((play(*few, draw(P.shape[1], d, 20000), RULE['bets']['month'])[0] >= 0).mean()) for d in (14, 56, 91)}, starts=starts(T, c['found']))
+    c = pickle.load(open(f, 'rb')); own = next(x for x in c['levels'] if x['k'] == c['k'])['trades']; by = lambda P, C: {g: chances(P, C, b)['by'][HORIZON[g]] for g, b in RULE['bets'].items()}; p, q = grids(own, 'usual'); n = P.shape[1]; assert p.shape == P.shape
+    old, new = by(p, q), by(p[:, n // 2:], q[:, n // 2:]); week, month = chances(p, q, RULE['bets']['week']), chances(p, q, RULE['bets']['month'])
+    return dict({k: c[k] for k in ('first', 'last', 'live', 'then', 'k')}, trained=c['model']['last'], now={g: [old[g], new[g]] for g in old}, end=dict(week=week['end'], month=month['end']), levels=[dict(chances=c['tested'], own=False, **by(P, C)), *(dict(chances=x['chances'], own=x['k'] == c['k'], **by(*grids(x['trades'], 'usual'))) for x in c['levels'])], ways={k: by(*grids(own, *a)) for k, a in WAYS.items() if k != 'usual'},
+                longer={d: float((play(p, q, draw(n, d, 20000), RULE['bets']['month'])[0] >= 0).mean()) for d in (14, 56, 91)}, starts=starts(T, c['found']))
 
 
 def score():

@@ -147,6 +147,6 @@ if __name__ == '__main__':
     elif sys.argv[1] == 'placebo':
         r = json.load(open(FROZEN)); f = os.path.join(HERE, '../../public/goal.json'); R = json.load(open(f)); R['placebo'] = json.loads(json.dumps(placebo(r, lambda d: r['first'] <= d <= r['last'] and not first_batch(d)), default=float)); json.dump(R, open(f, 'w')); print({k: round(v, 2) for k, v in R['placebo'].items()})
     else:
-        R = report(); f = os.path.join(HERE, '../../public/goal.json'); old = json.load(open(f)) if os.path.exists(f) else {}; R.update({k: old[k] for k in ('placebo', 'speed', 'v3') if k in old}); json.dump(R, open(f, 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
+        R = report(); f = os.path.join(HERE, '../../public/goal.json'); old = json.load(open(f)) if os.path.exists(f) else {}; R.update({k: old[k] for k in ('placebo', 'speed', 'now') if k in old}); json.dump(R, open(f, 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
         for m in R['months']: print(m['month'], 'practice' if m.get('practice') else '', f"x{m['mult']:.2f}, worst fall {100 * m['fall']:.0f}%, {m['n']} trades, {m['cents']:+.2f}c, z {m['z']:+.2f}, strictest fills x{m['strictest']['mult']:.2f} -{100 * m['strictest']['fall']:.0f}%")
         for k in ('goal', 'goalUnseen', 'worse', 'sizes', 'stress', 'coins', 'calibration'): print(k, json.dumps(R[k]))

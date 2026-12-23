@@ -18,3 +18,4 @@ test('orders are placed, queued, pulled and filled as in the simulator', () => {
   });
   assert.ok(X.orders.filter(o => o.got > 0).length >= 3);
 });
+test('bets are shaped by their risk as in the simulator', () => { for (const [v, b, open, value, size] of X.shaped) { const [a, k] = D.shape(X.shape, v, b, open); near(a, value, 1e-9, `value at ${b}`); near(k, size, 1e-9, `size at ${b}`); } assert.ok(X.shaped.some(r => r[4] === 2) && X.shaped.some(r => r[4] < 1)); });

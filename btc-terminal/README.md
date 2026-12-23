@@ -87,22 +87,27 @@ The champion lost 6.0% a trade over 3,295 trades, the retrained one 3.6% over 5,
 Goal: turn $25,000 into $50,000 in 9 of 12 months, 2.5x in an average month, never more than 40% below the best level.
 
 Every 15 seconds a model prices both sides of the eight altcoin markets from the trades, the order flow, Bitcoin and
-one-second coin prices. When a side is worth 3¢ more than the best bid it rests an order there. Resting orders pay no fee.
-Orders are watched every second and pulled when the coin turns against them.
+one-second coin prices. When a side is worth about 3¢ more than the best bid it rests an order there. Resting orders pay no fee.
+Orders are watched every second and pulled when the coin turns against them. Bets follow their risk: near 0 and 100¢ it asks
+for less and buys more, and it halves its orders from 8 to 16 UTC, the weakest hours.
 
-**On paper it met the goal until November and falls short in December.** Every month starts again at $25,000:
+**On paper it met the goal until October and falls short since November.** Every month starts again at $25,000:
 
 | | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-21 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Became | 6.9x | 3.4x | 1.2x | 4.6x | 4.1x | 5.2x | 2.2x | 2.8x | 1.1x |
-| Worst fall | 9% | 15% | 32% | 15% | 18% | 13% | 30% | 24% | 30% |
+| Became | 6.5x | 4.5x | 2.1x | 6.1x | 6.4x | 6.1x | 4.5x | 1.7x | 1.7x |
+| Worst fall | 11% | 11% | 29% | 13% | 15% | 23% | 27% | 31% | 32% |
 
-A year of days like November and December would double about 6 months of 12, at 2.3x on average. December alone: 1 or 2 of 12.
+April to October helped to pick the rule, November and December are the test. A year of days like those two would double about
+5 months of 12, at 2.1x on average, and lose money in 1 month of 5.
 
 - **The exam.** Version 2 asked for 5¢ and was locked before 138 days nobody had looked at: +4.1¢ a contract, z 11.
 - **Version 3.** Kalshi's prices got faster and 5¢ became rare, so it asks for 3¢, chosen on August to October. On November 3 to
-  December 21 it made +1.4¢ a contract, z 2.6. The same orders with shuffled opinions lost 1.8¢.
-- **Speed matters.** With orders 5 seconds late, December loses money.
+  December 21 it made +1.4¢ a contract, $885 a day, z 2.6.
+- **Version 4** adds the bets that follow their risk, chosen on April to October, where they made the days much steadier. On November 3
+  to December 21 they made no more than version 3: +0.9¢ on more contracts, $934 a day, z 2.2. Shuffled opinions lost 1.5¢.
+- **The edge is thin now.** With prices ½¢ worse than simulated, December loses money.
+- **Speed matters.** With orders 5 seconds late, December drops from 1.7x to 1.2x.
 - **November and December are rebuilt** from Kalshi's public daily files, which do not say who started a trade. That is guessed
   from earlier prices, right 76% of the time. On October days this makes $1,594 a day where the exact tape makes $1,342, so these
   two months may look a little too good.
@@ -121,7 +126,7 @@ A year of days like November and December would double about 6 months of 12, at 
       python3 exam.py run && python3 exam.py score   # the exam; writes public/goal.json
       ./pub.sh 2026-11-01 2026-12-21             # newer days from Kalshi's public files
       python3 pub.py sides && python3 pub.py build 2026-11-02 2026-12-21
-      python3 now.py run && python3 now.py score # version 3; adds to public/goal.json
+      python3 now.py run && python3 now.py score # version 4; adds to public/goal.json
       python3 live.py                            # trains the live model on everything; writes public/desk-model.json
       python3 taught.py                          # the rules people teach, with Kalshi's fee
 

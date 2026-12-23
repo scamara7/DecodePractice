@@ -11,6 +11,11 @@
   "markets": ["GOLD", "SILVER", "WTI", "NATGAS", "COPPER", "BRENT", "PLATINUM", "PALLADIUM"],
   "models": "the average of two, retrained every 7 days on every day before: one on the commodity markets alone (from August 1), one that also sees the coins' last 120 days (every second row, weight 2/3)"
  },
+ "money": {
+  "size": 300, "cap": 600, "floor": 0.6,
+  "what": "orders of size x (account - floor x best level) / ((1 - floor) x 25000) contracts, at most cap: full size at the best level, half of it at 20% under, nothing at 40% under",
+  "why": "added while the weekly models of the test were still training, before any result: on the September and October days with every contract 0.75 cents worse it doubled 9.6 months of 12 instead of 9.0 and lost 1% of months instead of 6%, and no simulated year fell more than 40%. The first money rule (200, halve at 20%, stop at 35%) is reported next to it, and the test itself stays at 200 contracts"
+ },
  "chosen_on": "September 1 to November 1, 2026. Size: the largest of 200, 300 and 400 whose worst fall in a year stayed under 40% nine times in ten with every contract 0.75 cents worse",
  "passes": "commodity markets alone, November 3 to December 22, 200 contracts, from the rebuilt tapes: profit per contract above zero with z over 1.96, every 15-minute window counted once",
  "also_reported": "coins and commodities in one account by month and as one account that never restarts; only what was really traded; other bots always in front; 1 and 5 seconds instead of 2; half a cent worse; opinions of the next day (must lose); each market alone",

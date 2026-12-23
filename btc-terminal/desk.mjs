@@ -81,17 +81,20 @@ export const tick = b => b < .1 - 1e-9 || b >= .9 - 1e-9 ? .001 : .01;
 export class Order {
   constructor(rule, queue, crowd, want) { Object.assign(this, { rule, queue, crowd, want, full: want, side: -1, price: 0, ahead: 0, from: 0, got: 0, paid: 0, held: -1, left: crowd, plan: { side: -1, price: 0, ahead: 0 }, sent: [] }); }
   get busy() { return this.got < this.full && (this.side >= 0 || this.sent.length > 0); }
+  // The highest price it could still fill at: an old order stands until its change has arrived. `tied`: dollars spent, and those it could still spend.
+  get most() { return Math.max(0, ...[this, ...this.sent].map(n => n.side < 0 ? 0 : n.price)); }
+  get tied() { return this.paid + Math.max(0, this.full - this.got) * this.most; }
   send(side, price, ahead, ms) { this.plan = { side, price, ahead, ms }; this.sent.push(this.plan); }
   pull(ms) { if (this.plan.side >= 0) this.send(-1, 0, 0, ms); }
   // `book`: best YES bid and ask now; `value`: log-odds for [YES, NO]; `ms`: when a change made now would reach the exchange; `share`: part of `want` to ask for, per side.
-  // `purse`: dollars there are for this order.
+  // `purse`: dollars there are for this order, with what it has spent already. One that cannot pay for a single contract is pulled.
   decide(value, drift, book, ms, mark, share = [1, 1], purse = Infinity) {
-    if (this.got >= this.full) return; let { side, price, ahead } = this.plan; const R = this.rule, bid = d => d ? 1 - book.ask : book.bid, ask = d => d ? 1 - book.bid : book.ask, worth = d => sig(value[d] + R.kappa * (d ? -drift : drift));
+    if (this.got >= this.full) return; let { side, price, ahead } = this.plan; const R = this.rule, was = this.full, bid = d => d ? 1 - book.ask : book.bid, ask = d => d ? 1 - book.bid : book.ask, worth = d => sig(value[d] + R.kappa * (d ? -drift : drift));
     if (side >= 0) { const w = worth(side); if (!(w - price >= R.keep)) side = -1; else if (mark && bid(side) > price + 1e-6 && w - bid(side) > R.enter) { price = bid(side); ahead = this.queue; } }
     if (side < 0 && mark && book.bid === book.bid && book.ask === book.ask) {
       let best = R.enter; for (const d of [0, 1]) { if (this.got > 0 && d !== this.held) continue; const b = bid(d), a = ask(d), w = worth(d); if (!(b > R.least) || a >= 1 - R.least || !(w - b > best)) continue; best = w - b; side = d; if (!this.got) this.full = this.want * share[d]; const t = tick(b); if (a - b > 1.5 * t + 1e-9 && w - b - t > R.keep) { price = b + t; ahead = 0; } else { price = b; ahead = this.queue; } }
     }
-    if (side >= 0 && !this.got) this.full = Math.min(this.full, purse / price);
+    if (side >= 0 && purse < Infinity) { const room = Math.min(this.full, this.got + (purse - this.paid) / Math.max(price, this.most)); if (room - this.got < Math.min(1, this.full - this.got)) { side = -1; this.full = was; } else this.full = room; }
     if (side !== this.plan.side || side >= 0 && Math.abs(price - this.plan.price) > 1e-6) this.send(side, price, ahead, ms);
   }
   // The oldest change reaches the exchange: refused if it would cross the book by then, or if the other side has filled in the meantime. `real`: the bids that really stand there,

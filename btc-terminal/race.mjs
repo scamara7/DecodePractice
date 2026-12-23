@@ -38,7 +38,7 @@ export class Race {
     for (let c = 1; c < 9; c++) for (const d of [0, 1]) if (over(c, d) > enter) up[d].add(c);
     for (let c = 1; c < 9; c++) {
       const [bid, ask] = w.quote[c], share = [0, 1].map(d => { const x = over(c, d); return w.big[c][d] * (x === x ? clip(x / enter, 1, 3) ** this.R.grow : 1) / (1 + rho * Math.max(0, up[d].size - 1)); });
-      for (const t of w.teams) t.O[c].decide(w.val[c], 0, { bid, ask }, ms, true, share, t.S.cash - t.O.reduce((x, O) => O && O !== t.O[c] ? x + O.paid + (O.plan.side >= 0 ? (O.full - O.got) * O.plan.price : 0) : x, 0));
+      for (const t of w.teams) t.O[c].decide(w.val[c], 0, { bid, ask }, ms, true, share, t.S.cash - t.O.reduce((x, O) => O && O !== t.O[c] ? x + O.tied : x, 0));
     }
   }
   // A run with a deadline counts once its time is over, also when it got there early, and only if this computer was on for at least nine tenths of the windows it played in.

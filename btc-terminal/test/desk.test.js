@@ -137,6 +137,20 @@ test('a save that fails stays on the screen until one works', async () => {
   for (const status of ['trading', 'watching']) { d.status = status; await d.save(); assert.match(d.view().status, /^could not save: /); }
   d.file = at('desk.json'); await d.save(); assert.equal(d.view().status, 'watching'); d.race.unsaved = 'disk full'; assert.equal(d.view().status, 'could not save: disk full');
 });
+test('an account never has more at stake than it holds', () => {
+  let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, r = new Race(M7, RACE, null); let most = 0, tight = 0, filled = 0;
+  for (let k = 0; k < 60; k++) {
+    const S = { cash: 20 + rnd() * 400 }, w = { val: [], quote: [], big: [], teams: [{ S, want: 2000, O: D.COINS.map((_, i) => i ? new D.Order(r.rule, 50, 50, 2000) : null) }] }, O = w.teams[0].O.slice(1), at = () => O.reduce((x, o) => x + o.tied, 0);
+    for (let g = 240; g <= 765; g += 15) {
+      for (let c = 1; c < 9; c++) { const b = Math.round(5 + rnd() * 85) / 100; w.quote[c] = [b, +(b + .01 * (1 + Math.floor(rnd() * 3))).toFixed(2)]; const v = b + (rnd() - .4) * .25; w.val[c] = [L(Math.min(.98, Math.max(.02, v))), L(Math.min(.98, Math.max(.02, 1 - v + (rnd() - .5) * .1)))]; w.big[c] = [1, 1 + rnd()]; }
+      r.look(w, g * 1000 + 500); assert.ok(at() <= S.cash + 1e-6, `${at()} of ${S.cash}`); most = Math.max(most, at() / S.cash); tight += at() > .9 * S.cash;
+      for (let i = 0; i < 12; i++) { const c = 1 + Math.floor(rnd() * 8), o = w.teams[0].O[c], ms = g * 1000 + i * 1200; while (o.sent.length && o.sent[0].ms <= ms) o.arrive({ bid: w.quote[c][0], ask: w.quote[c][1] }); filled += o.print(ms, Math.min(.99, Math.max(.01, w.quote[c][0] + (rnd() - .5) * .3)), rnd() < .5, rnd() * 300) > 0; assert.ok(at() <= S.cash + 1e-6); }
+    }
+    assert.ok(O.reduce((x, o) => x + o.paid, 0) <= S.cash + 1e-6);
+  }
+  assert.ok(most > .999 && tight > 100 && filled > 200, `${most} ${tight} ${filled}`);
+});
+
 test('a clock that is wrong either way is put right', async () => {
   const real = globalThis.fetch, d = new Quiet(X.model), wrong = async ms => { globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 8)); return { ok: true, json: async () => ({ serverTime: Date.now() - 4 + ms }) }; }; await d.clock(); return Math.abs(D.now() - Date.now() - ms); };
   try {

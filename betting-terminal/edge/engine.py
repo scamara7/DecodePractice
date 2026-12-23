@@ -18,6 +18,7 @@ REG: dict[str, dict] = {}   # ticker -> what we know about it, used to validate 
 JOBS: dict[str, dict] = {}
 FUT_AT: dict[tuple, float] = {}  # when each futures series last loaded
 PROP_LISTS: dict[str, tuple] = {}  # {series: (when it loaded, its markets)}
+LATE: set[str] = set()            # jobs whose last try stopped partway: what they did get is kept longer, or a slow day would never finish
 
 
 def backtest(league):
@@ -103,9 +104,10 @@ def job_live(lg):
 
 def job_futures(lg):
     """Each series stands alone, so one failure doesn't throw away the rest, and trying again asks only for what's missing."""
-    have, failed = dict(RAW.get(f"futures_{lg}", {})), None
+    have, failed, keep = dict(RAW.get(f"futures_{lg}", {})), None, 900 if lg in LATE else 240
+    LATE.add(lg)
     for k, series in config.FUTURES[lg].items():
-        if time.time() - FUT_AT.get((lg, k), 0) < 240:
+        if time.time() - FUT_AT.get((lg, k), 0) < keep:
             continue
         try:
             have[k] = kalshi.events(series)
@@ -117,6 +119,7 @@ def job_futures(lg):
         RAW[f"futures_{lg}"] = dict(have)
     if failed:
         raise failed
+    LATE.discard(lg)
 
 
 def job_paper():
@@ -129,9 +132,12 @@ def job_paper():
 
 def job_props_kalshi():
     """Four long lists. When one fails, trying again asks only for that one."""
+    keep = 600 if "props" in LATE else 120
+    LATE.add("props")
     for s, stat in props.SERIES.items():
-        if time.time() - PROP_LISTS.get(s, (0,))[0] > 120:
+        if time.time() - PROP_LISTS.get(s, (0,))[0] > keep:
             PROP_LISTS[s] = (time.time(), props.index(kalshi.events(s), stat))
+    LATE.discard("props")
     RAW["props_index"] = {k: m for _, got in PROP_LISTS.values() for k, m in got.items()}
 
 

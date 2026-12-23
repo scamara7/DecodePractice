@@ -259,13 +259,28 @@ def test_a_retry_only_asks_for_what_failed(monkeypatch):
     monkeypatch.setattr(engine.kalshi, "events", events)
     assert engine.PROP_LISTS == {}                               # nothing else may live in here
     monkeypatch.setattr(engine, "PROP_LISTS", {})
+    monkeypatch.setattr(engine, "FUT_AT", {})
+    monkeypatch.setattr(engine, "LATE", set())
     monkeypatch.setattr(engine, "RAW", {})
+    older = lambda s: engine.PROP_LISTS.update({k: (t - s, v) for k, (t, v) in engine.PROP_LISTS.items()}) or engine.FUT_AT.update({k: t - s for k, t in engine.FUT_AT.items()})
     with pytest.raises(RuntimeError):
         engine.job_props_kalshi()
     assert "props_index" not in engine.RAW                       # half a list is not a list
+    older(300)                                                   # a slow try, but what it got still counts
     down.clear()
     engine.job_props_kalshi()
     assert asked.count("KXNBAPTS") == 1 and asked.count("KXNBAREB") == 2 and engine.RAW["props_index"] == {}
+    older(300)
+    engine.job_props_kalshi()
+    assert asked.count("KXNBAPTS") == 2                          # nothing failed last time, so now it's simply due
+
+    down.add("KXNCAAFSF")
+    with pytest.raises(RuntimeError):
+        engine.job_futures("cfb")
+    older(300)
+    down.clear()
+    engine.job_futures("cfb")
+    assert asked.count("KXNCAAF") == 1 and asked.count("KXNCAAFSF") == 2 and set(engine.RAW["futures_cfb"]) == set(engine.config.FUTURES["cfb"])
 
 
 def test_builds_follow_the_prices(monkeypatch):

@@ -6,7 +6,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
-from edge import arb, combo, config, engine, futures, kalshi, ladder, pricing as px, props, ratings, store
+from edge import arb, combo, config, engine, futures, http, kalshi, ladder, pricing as px, props, ratings, store
 from edge.names import norm
 
 
@@ -362,3 +362,22 @@ def test_combo_as_a_ladder_bet_settles(desk, monkeypatch):
     res["3PT"] = dict(status="finalized", settlement_value_dollars="1.0")
     engine.settle_combos([name])
     assert engine.current_run()[1]["balance"] == 3250
+
+
+def test_a_refused_connection_is_not_used_again(monkeypatch):
+    """On a shared address other people can use up Kalshi's limit, and a connection that stays open never leaves that address."""
+    class Session:
+        calls = closed = 0
+
+        def get(self, *a, **k):
+            self.calls += 1
+            busy = self.closed == 0
+            return type("R", (), dict(status_code=429 if busy else 200, json=lambda self: {"fine": 1}))()
+
+        def close(self):
+            self.closed += 1
+
+    s = Session()
+    monkeypatch.setattr(http, "session", lambda: s)
+    monkeypatch.setattr(http.time, "sleep", lambda t: None)
+    assert http.get("kalshi", "https://x.test") == {"fine": 1} and (s.calls, s.closed) == (2, 1)

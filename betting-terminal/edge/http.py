@@ -60,8 +60,11 @@ def get(source: str, url: str, params: dict | None = None, tries: int = 14, time
             err = type(e).__name__
             if attempt >= 4:
                 break
+        if limited:
+            # 429s are per IP address, which may be shared. A connection left open stays on one address, so if other people have
+            # that one maxed out, every retry on it fails too. Bucket keeps our own rate under the limit whichever address we get.
+            session().close()
         if attempt < tries - 1:
-            # 429s are per IP address, which may be shared, so they clear quickly and unpredictably
             time.sleep(min(6, 0.5 * 2 ** attempt) * random.uniform(0.6, 1.2))
     prev = HEALTH.get(source, {})
     HEALTH[source] = {"ok": False, "ms": None, "at": prev.get("at"), "error": err}

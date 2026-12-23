@@ -1,8 +1,9 @@
 # Binance 1-second klines -> one float32 array per coin and day: [close, high, low, quote volume, taker-buy quote volume], 86400 rows
+#   python3 k1s.py BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR 2025-12-10 2026-11-01
 import sys,io,os,zipfile,urllib.request,urllib.error,datetime as D,time
 import numpy as np
 from concurrent.futures import ThreadPoolExecutor
-OUT='/home/user/DecodePractice/btc-terminal/data/s1/';os.makedirs(OUT,exist_ok=True)
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../data/s1/');os.makedirs(OUT,exist_ok=True)
 coins=sys.argv[1].split(',');a=D.date.fromisoformat(sys.argv[2]);b=D.date.fromisoformat(sys.argv[3])
 def one(j):
     c,d=j;f=f'{OUT}{c}-{d}.npy'

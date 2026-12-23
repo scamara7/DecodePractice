@@ -3,6 +3,7 @@
 //   node lab/xrp.mjs walk     walk-forward: train on the past, trade the next stretch, five times, two ways of scoring
 //   node lab/xrp.mjs train    eight tournaments of 131,072 on Oct 24 to Dec 22; freezes the best as "trained"
 //   node lab/xrp.mjs exam     scores everything frozen on Oct 3 to 23, which no training ever reads
+//   node lab/xrp.mjs year     the same frozen rules on Apr 1 to Oct 2, from bars rebuilt out of the trades (first: python3 lab/quant/bars.py)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -65,4 +66,14 @@ if (what === 'train') {
 if (what === 'exam') {
   const F = await read('xrp-frozen.json'), files = await load(true), out = {}; for (const n of ['champion', 'trained']) { if (!F[n]) continue; const d = only(C.build(files, { late: true, cuts: F[n].cuts })), s = C.scorer(d), g = Int32Array.from(F[n].g), T = s.trades(g, 0, d.slots), e = s.edge(T), b = s.bankrolls(g, T, 0, d.slots, 1400, 4242, true); let E = C.START, i = 0; const real = [E]; for (let q = 0; q < d.slots; q += 96) { let j = i; while (j < T.n && T.slot[j] < q + 96) j++; E = s.play(T, i, j, E, C.SIZES[g[4]], g[3]); real.push(Math.round(E)); i = j; } out[n] = { ...e, hit: b.hit, bust: b.bust, median: Math.round(b.ends.sort((x, y) => x - y)[700]), real, model: F[n].model, train: F[n].train }; console.log(n, day(d.first), day(d.first + d.slots * 900), 'slots', d.slots, JSON.stringify({ ...out[n], model: 0 })); }
   let walk = null; try { walk = await read('../data/xrp-walk.json'); } catch { /* optional */ } await writeFile(at('../public/xrp.json'), JSON.stringify({ ...out, walk, tried: F.trained?.tried, from: files.XRP.markets[0][0], to: files.XRP.markets.at(-1)[0], contracts: files.XRP.markets.length }));
+}
+if (what === 'year') {
+  const F = await read('xrp-frozen.json'), A = Date.parse('2026-04-01T00:15Z') / 1000, Z = Date.parse('2026-10-03T00:00Z') / 1000, files = {}, out = await read('../public/xrp.json'), month = s => new Date(s * 1000 - 1000).toISOString().slice(0, 7);
+  for (const c of ['BTC', 'XRP']) { const o = await read(`../data/year/${c}.bars.json`); files[c] = { ...o, markets: o.markets.filter(m => m[0] >= A && m[0] <= Z && m[4].some(q => q)) }; }
+  out.year = { from: A, to: Z, contracts: files.XRP.markets.length };
+  for (const n of ['champion', 'trained']) {
+    const d = only(C.build(files, { late: true, cuts: F[n].cuts })), s = C.scorer(d), t = pull(s.trades(Int32Array.from(F[n].g), 0, d.slots), n), by = {}; for (const x of t) (by[month(d.first + x.slot * 900)] ||= []).push(x);
+    out.year[n] = { ...sum(t), months: Object.entries(by).filter(([k]) => k < '2026-10').map(([k, v]) => { const q = sum(v); return { month: k, n: q.n, roi: q.roi, z: q.z }; }) }; console.log(n, JSON.stringify(out.year[n]));
+  }
+  await writeFile(at('../public/xrp.json'), JSON.stringify(out));
 }

@@ -77,6 +77,31 @@ The settings were committed before the October exam ran. Slippage is one real pr
 
 The October 3 to 23 exam has now been used. The next fair test is live paper trading.
 
+## THE DESK
+
+Goal: turn $25,000 into $50,000 in 9 of 12 months, 2.5x in an average month, never more than 40% below the best level.
+
+Every 15 seconds a model prices both sides of the eight altcoin markets from the trades, the order flow, Bitcoin and
+one-second coin prices. When a side is worth 5¢ more than the best bid it rests an order there. Resting orders pay no fee.
+Orders are watched every second and pulled when the coin turns against them.
+
+      pip install numpy pandas scipy scikit-learn lightgbm numba
+      node lab/trades.mjs                        # every archived trade of the year, hours and about 10 GB
+      python3 lab/quant/k1s.py BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR 2025-12-10 2026-11-01   # one-second prices
+      cd lab/quant && python3 fine.py            # features and test orders, one file per day
+      python3 exam.py run && python3 exam.py score   # the exam; writes public/goal.json
+      python3 live.py                            # trains the live model on everything; writes public/desk-model.json
+      python3 taught.py                          # the rules people teach, with Kalshi's fee
+
+- **Fills are strict.** Orders wait behind the usual queue and take 2 seconds to arrive. A shallow dip through our price only
+  brings what was really sold there. A deep move fills the whole order, so losers never get away with a partial fill.
+- **No peeking.** Each week is traded by a model trained only on earlier days. A test scrambles the future and checks that no
+  feature moves.
+- **How the rule was picked** is written at the top of `lab/quant/exam.py`, with both frozen versions in the git history.
+- **What history cannot show:** other bots may step in front of our orders once they see them. Only live trading shows that.
+- **Live, on paper:** `node server.mjs` runs the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is
+  in `data/desk.json`. Retrain every week or two; the model goes stale.
+
 | File | Job |
 | --- | --- |
 | `server.mjs` | static files, plus a cached, rate-limited, read-only proxy |
@@ -89,6 +114,8 @@ The October 3 to 23 exam has now been used. The next fair test is live paper tra
 | `public/arena.js` | its results screen |
 | `lab/closer.mjs`, `public/closer.js` | the late-entry rule: tuning, exam, screen |
 | `lab/xrp.mjs`, `lab/archive.mjs`, `public/xrp.js` | the XRP camp |
+| `lab/quant/` | the desk's research: tape, features, order simulator, model, exam |
+| `desk.mjs`, `public/desk.js` | the desk live on paper, and its screen |
 | `public/lab.js` | strategy lab screen |
 | `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

@@ -10,9 +10,11 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { ticker } from './archive.mjs';
 const [coins = 'BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR', from = '2025-12-11', to = '2026-11-01', last = '0'] = process.argv.slice(2), LAST = Number(last), DIR = LAST ? 'late/' : 'trades/', CUTOFF = Date.parse('2026-11-02') / 1000, K = 'https://api.elections.kalshi.com/trade-api/v2', at = p => new URL('../data/' + p, import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms)), DAY = 86400, DEV = Date.parse('2026-10-03') / 1000 / DAY;
+const PACE = Number(process.env.PACE || 0); // ms each of the 14 workers waits before a request; leaves room for the live desk
 let ok = 0, refused = 0;
 async function get(path) {
   for (let k = 0; ; k++) {
+    if (PACE) await sleep(PACE * (.5 + Math.random()));
     const r = await fetch(K + path, { signal: AbortSignal.timeout(40000), headers: { 'user-agent': 'btc-terminal' } }).then(async r => r.ok ? { body: await r.json() } : (await r.arrayBuffer(), { status: r.status })).catch(() => ({ status: 599 })); // a dropped connection is just another retry
     if (r.body) { ok++; return r.body; } if (r.status === 404) return null; if (r.status !== 429 && r.status < 500 || k > 600) throw new Error(`${path}: ${r.status}`); if (r.status === 429) refused++; await sleep(200 + Math.random() * 150);
   }

@@ -8,6 +8,7 @@ You draw on flat canvases, one per panel. Origin top-left, x right, y down, in c
 
 
 
+
 ## essential-tee
 - **front** canvas_cm [79.2, 80.9]; centre_x 39.6; neck_edge_y 10.0; neck_body_y 11.9; hem_y 79.1; body_x [13.1, 66.1]; cuff_centres_left_right [[6.7, 25.7], [72.5, 25.7]]; cuff_width 17.0; sleeve_angle_from_vertical 48
 - **back** canvas_cm [79.2, 79.1]; centre_x 39.6; neck_edge_y 3.2; neck_body_y 5.1; hem_y 77.9; body_x [13.1, 66.1]; cuff_centres_left_right [[6.7, 25.7], [72.5, 25.7]]; cuff_width 17.0; sleeve_angle_from_vertical 48
@@ -33,8 +34,8 @@ You draw on flat canvases, one per panel. Origin top-left, x right, y down, in c
 - **back** canvas_cm [75.0, 109.0]; centre_x 37.5; waist_y 1.0; waistband_bottom_y 5.4; crotch [37.5, 34.0]; hem_y 108.0; leg_hem_centres_x [20.9, 54.1]; leg_width_at_hem 30.0
 
 ## wide-leg-unisex
-- **front** canvas_cm [77.0, 109.0]; centre_x 38.5; waist_y 1.0; waistband_bottom_y 5.6; crotch [38.5, 34.0]; hem_y 108.0; leg_hem_centres_x [17.0, 60.0]; leg_width_at_hem 22.0
-- **back** canvas_cm [77.0, 109.0]; centre_x 38.5; waist_y 1.0; waistband_bottom_y 5.6; crotch [38.5, 34.0]; hem_y 108.0; leg_hem_centres_x [17.0, 60.0]; leg_width_at_hem 22.0
+- **front** canvas_cm [77.0, 109.0]; centre_x 38.5; waist_y 1.0; waistband_bottom_y 5.6; crotch [38.5, 34.0]; hem_y 108.0; leg_hem_centres_x [19.0, 58.0]; leg_width_at_hem 23.5
+- **back** canvas_cm [77.0, 109.0]; centre_x 38.5; waist_y 1.0; waistband_bottom_y 5.6; crotch [38.5, 34.0]; hem_y 108.0; leg_hem_centres_x [19.0, 58.0]; leg_width_at_hem 23.5
 
 ## basketball-jersey
 - **front** canvas_cm [64.0, 85.6]; centre_x 32.0; neck_edge_y 16.0; neck_body_y 18.2; hem_y 84.1; body_x [3.5, 60.5]

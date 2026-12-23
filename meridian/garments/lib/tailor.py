@@ -58,7 +58,7 @@ BOOK = {
  'button-up': dict(kind='top', p=dict(half=31.5, hem_half=32.5, fhem=2.4, length=80, neck=9.2, fdrop=17.5, bdrop=2.2, v=True, sh=(25.8, 5.6), sl_top=(51.0, 29.0), sl_open=20.5, sl_ang=43, under=(31.5, 30)), arm=36, gsm=160, bend=130, rib=0, armhole=(25, 5.6), hem_st=(2.6,), thick=.12, camp=True, trunk=1.12),
  'cotton-shorts': dict(kind='leg', p=dict(waist=37, hip=39.5, rise=31.5, inseam=18.5, hem_c=19.8, hem_w=36.5, hem_round=2.2, side_curve=1.2, fork=(6, 11)), spread=3.0, leg_wide=6.0, gsm=240, bend=170, waistband=(4.6, .70), hem_st=(2.0,), thick=.16),
  'wide-leg-pants': dict(kind='leg', p=dict(waist=35, hip=36.5, rise=33, inseam=74, hem_c=16.6, hem_w=30.0, fork=(6, 11)), spread=2.6, leg_wide=4.2, gsm=320, bend=300, waistband=(4.4, .74), hem_st=(2.6,), thick=.2),
- 'wide-leg-unisex': dict(kind='leg', p=dict(waist=36, hip=37.5, rise=33, inseam=74, hem_c=21.5, hem_w=22.0, knee_w=27.0, fork=(6, 11)), spread=8.0, leg_wide=2.0, gsm=340, bend=330, waistband=(4.6, .72), leg_cuff=(4.2, .60), thick=.24),
+ 'wide-leg-unisex': dict(kind='leg', p=dict(waist=36, hip=37.5, rise=33, inseam=74, hem_c=19.5, hem_w=23.5, knee_w=28.0, fork=(6, 11)), spread=5.5, leg_wide=2.6, gsm=340, bend=330, waistband=(4.6, .72), leg_cuff=(4.2, .86), thick=.24),
 }
 ORDER = list(BOOK)
 
@@ -193,11 +193,41 @@ def iron(gid, P, d, R=5.5):
     for ix, s in loops: Y[ix] = s; fixed[ix] = True
     free = np.where((dn < R) & (root == np.arange(N)) & ~fixed & (deg > 0))[0]; rest = np.setdiff1d(np.where(deg > 0)[0], free); lu = splu(B[free][:, free].tocsc()); Z = lu.solve(-(B[free][:, rest]@Y[rest])); b = np.clip((R-dn[free])/2.0, 0, 1)[:, None]; b = b*b*(3-2*b); Y[free] = X[free]*(1-b)+Z*b; Y = Y[root]; print('  neck ironed: moved up to %.1f cm' % np.linalg.norm(Y-X, axis=1).max())
     return {**d, 'front': Y[:nF], 'back': Y[nF:]}
+def seal_hood(M, P):
+    """after subdivision: smooth the neck seam and bring the hood's edge exactly onto it (no cracks)"""
+    from scipy.ndimage import gaussian_filter1d
+    part = {p['name']: p for p in M.parts}; ring = []; ids = []
+    def rim(p):  # vertices on the open edge of a panel
+        e = np.sort(np.vstack([p['f'][:, [0, 1]], p['f'][:, [1, 2]], p['f'][:, [2, 0]]]), 1); u, c = np.unique(e, axis=0, return_counts=True); m = np.zeros(len(p['v']), bool); m[u[c == 1].ravel()] = True; return m
+    for n in ('front', 'back'):
+        p = part[n]; ln = LineString(neck_line(P[n])); pt = shapely.points(p['uv']); p['dn'] = shapely.distance(ln, pt); b = np.where(rim(p) & (p['dn'] < .4))[0]; o = b[np.argsort(shapely.line_locate_point(ln, pt[b]))]; o = o if n == 'front' else o[::-1]; ring.append(p['v'][o]); ids.append((n, o))
+    X = np.vstack(ring); nf = len(ring[0]); keep = np.ones(len(X), bool); keep[nf] = False; keep[-1] = False     # shoulder points are shared
+    Y = gaussian_filter1d(X[keep], 3.2, axis=0, mode='wrap'); S = np.empty_like(X); S[keep] = Y; S[nf] = S[nf-1]; S[-1] = S[0]
+    for (n, o), q in zip(ids, (S[:nf], S[nf:])):
+        p = part[n]; dv = q-p['v'][o]; near = np.where(p['dn'] < 1.6)[0]; _, j = cKDTree(p['uv'][o]).query(p['uv'][near]); w = (1-p['dn'][near]/1.6)[:, None]**2; p['v'][near] += dv[j]*w; p['v'][o] = q
+    C = np.vstack([Y, Y[:1]]); D = np.vstack([np.linspace(C[i], C[i+1], 9)[:-1] for i in range(len(C)-1)]); T = cKDTree(D)
+    for n in ('hoodR', 'hoodL'):
+        p = part[n]; ln = LineString(P[n].v[P[n].edge['neck']]); dn = shapely.distance(ln, shapely.points(p['uv'])); b = np.where(rim(p) & (dn < .4))[0]; _, j = T.query(p['v'][b]); dv = D[j]-p['v'][b]; print('  ', n, 'edge moved', np.linalg.norm(dv, axis=1).max().round(2), 'cm'); near = np.where(dn < 2.2)[0]; _, k = cKDTree(p['uv'][b]).query(p['uv'][near]); w = (1-dn[near]/2.2)[:, None]**2; p['v'][near] += dv[k]*w; p['v'][b] = D[j]
+def trim_cuffs(P, d, reach=8., tol=.25):
+    """short sleeves: the underarm corner of a lowered sleeve can droop past the hem in a little tail; bring it back to the plane of the hem"""
+    d = {k: v.copy() for k, v in d.items()}
+    for sd in 'RL':
+        L = [(n, P[n].edge['cuff'+sd], P[n].edge['und'+sd]) for n in d if hasattr(P.get(n), 'edge') and 'cuff'+sd in P[n].edge and 'und'+sd in P[n].edge]
+        if len(L) < 2: continue
+        U = []
+        for n, c, u in L:
+            q = P[n].v; near = min((c[0], c[-1]), key=lambda i: np.linalg.norm(q[u]-q[i], axis=1).min()); U.append(np.linalg.norm(q[c]-q[near], axis=1))
+        A = np.vstack([d[n][c][w > 6] for (n, c, _), w in zip(L, U)]); m = A.mean(0); nn = np.linalg.svd(A-m)[2][2]; ins = np.vstack([d[n][np.linalg.norm(P[n].v-P[n].v[c].mean(0), axis=1) < 12] for n, c, _ in L]).mean(0); nn = nn if nn@(ins-m) < 0 else -nn; big = 0
+        for (n, c, _), w in zip(L, U):
+            o = (d[n][c]-m)@nn; fix = np.where(o > tol, tol-o, 0)*np.clip((14-w)/6, 0, 1); big = min(big, fix.min()); h, j = cKDTree(P[n].v[c]).query(P[n].v); k = np.clip(1-h/reach, 0, 1); k = k*k*(3-2*k); d[n] = d[n]+(fix[j]*k)[:, None]*nn
+        print('   cuff', sd, 'pulled back', round(float(-big), 2), 'cm')
+    return d
 def finish(gid, only_spec=False):
     import cv2; t = time.time(); g = BOOK[gid]; P = patterns(gid); FL = flats(gid, P); M = canvases(gid, FL); names = list(FL); canv = lambda n: n[:-1] if n[:-1] in ('front', 'back') and n[-1] in 'RL' else n; parts = []
     if not only_spec:
-        d = {k: v for k, v in np.load(f'{G}/{gid}/drape.npz').items()}; parts = list(d); d = iron(gid, P, d)
+        d = {k: v for k, v in np.load(f'{G}/{gid}/drape.npz').items()}; parts = list(d); d = iron(gid, P, d); d = trim_cuffs(P, d) if g.get('low') is not False and g['kind'] == 'top' and 'rib_cuff' not in g and gid not in ('basketball-jersey', 'walking-tee') else d
         for n in parts: M.panel(n, d[n], P[n].v, faces(P, n), canvas=canv(n))
+        if g.get('hood'): seal_hood(M, P)
         M.weld()
     Z = {n: np.zeros((int(M.canvas[n]['h']*12), int(M.canvas[n]['w']*12)), np.uint8) for n in names}
     def zone(n, poly, z):

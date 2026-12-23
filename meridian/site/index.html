@@ -417,7 +417,7 @@ function show(){
   const d=cd,c=d.colors[idx(d)];$('#dname').textContent=d.name;$('#dhour').textContent=`${d.g.name}, ${HS[d.hour]}`;$('#dstory').textContent=d.story;$('#dtech').textContent=d.technique;$('#dprint').textContent=d.print;$('#dcname').textContent=`${c.name}, ${LN[c.lat]}`;
   const V=[['f','Front'],['b','Back']];if(d.crop)V.push(['z','Close up']);
   $('#dside').replaceChildren(...V.map(([k,t])=>{const b=el('button',{type:'button',textContent:t,on:{click(){cv=k;show()}}});b.setAttribute('aria-pressed',k===cv);return b}));
-  const I=$('#bigi');$('#big').classList.toggle('zoom',cv==='z');$('#big').style.background=ground(c);I.src=cv==='z'?`z/${d.id}-${c.lat.toLowerCase()}.webp`:src(d,c,cv);I.alt=`${d.name}, ${V.find(x=>x[0]===cv)[1].toLowerCase()}, in ${c.name}`;
+  const I=$('#bigi');$('#big').classList.toggle('zoom',cv==='z');$('#big').style.background=ground(c);const L=d.colors[d.lead];I.src=cv==='z'?`z/${d.id}.webp`:src(d,c,cv);I.alt=`${d.name}, ${V.find(x=>x[0]===cv)[1].toLowerCase()}, in ${cv==='z'?L.name:c.name}`;
   swatches(d,$('#dsw'),()=>{show();d._card&&d._card._paint()});
   $('#dmsg').textContent='';drawSave();
 }

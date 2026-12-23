@@ -80,7 +80,7 @@ def check(d):
     if len({c['garment'].lower() for c in M['colors']}) < 5: bad.append('garment colours repeat')
     if len(M['line']) > 110: bad.append('line longer than 110 characters')
     import re
-    if re.search(r'rolex|audemars|\bAP\b|royal oak|chrome hearts|ralph lauren|\bpolo\b|young ?la|travis|drake|kendrick|cactus|nike|jordan|lakers|\bNBA\b|\bNFL\b|yankee|supreme|louis|gucci', json.dumps(M), re.I): bad.append('real brand or person named in META')
+    if re.search(r'rolex|audemars|\bAP\b|royal oak|chrome hearts|ralph lauren|\bpolo\b|young ?la|travis|drake|kendrick|cactus|nike|jordan|lakers|\bNBA\b|\bNFL\b|yankee|supreme|louis|gucci', repr(M), re.I): bad.append('real brand or person named in META')
     c = M['colors'][2]
     for p in panels(g):
         a = render(m, p, c, 10)

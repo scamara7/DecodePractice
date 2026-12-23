@@ -2,7 +2,7 @@
 photos: dist/m/<id>-<lat>-<f|b>.webp   art: dist/a/<id>-<lat>-<panel>.webp (cropped, transparent)   close: dist/z/<id>.webp   data: dist/index.html"""
 import sys, os, json, glob, time, re; H=os.path.dirname(os.path.abspath(__file__)); S=os.path.dirname(H); sys.path.insert(0,S); D=H+'/dist'
 import numpy as np, cv2; import studio as st; from atelier.core import *
-G=[('essential-tee','Essential Unisex Tee','Essential tee','Light jersey, about 180 gsm, close fit.'),('youth-tee','Youth Crew Tee','Youth tee','Mid-weight jersey, about 210 gsm.'),('walking-tee','Walking Tee','Walking tee','Heavy jersey, about 280 gsm, shown in motion.'),('oversized-tee','Oversized Tee','Oversized tee','Heavy jersey, about 280 gsm, boxy and dropped.'),('cotton-shorts','Cotton Shorts','Cotton shorts','Mid-weight cotton, elastic waist.'),('wide-leg-pants','Wide-Leg Pants','Wide-leg pants','Heavy cotton, straight from hip to hem.'),('wide-leg-unisex','Wide-Leg Pant Unisex','Unisex pants','Heavy cotton with a gathered hem.'),('basketball-jersey','Basketball Jersey','Basketball','Open mesh, V-neck.'),('football-jersey','Football Jersey','Football','Mesh body with a shoulder yoke.'),('sweatshirt','Cotton Sweatshirt','Sweatshirt','Heavy loopback, about 400 gsm.'),('hoodie','Hoodie','Hoodie','Heavy fleece, about 450 gsm, hood up.'),('oversized-hoodie','Oversized Cotton Hoodie','Big hoodie','Heavy fleece, about 420 gsm, dropped shoulder.'),('button-up','Button-Up Shirt','Button-up','Camp collar, short sleeve, light woven cloth.')]
+G=[('essential-tee','Essential Unisex Tee','Essential tee','Light jersey, about 180 gsm, close fit.'),('youth-tee','Youth Crew Tee','Youth tee','Mid-weight jersey, about 210 gsm.'),('walking-tee','Walking Tee','Walking tee','Heavy jersey, about 280 gsm, shown in motion.'),('oversized-tee','Oversized Tee','Oversized tee','Heavy jersey, about 280 gsm, boxy and dropped.'),('cotton-shorts','Cotton Shorts','Cotton shorts','Mid-weight cotton, elastic waist.'),('wide-leg-pants','Wide-Leg Pants','Wide-leg pants','Heavy cotton, straight from hip to hem.'),('wide-leg-unisex','Wide-Leg Pant Unisex','Unisex pants','Heavy cotton with a gathered hem.'),('basketball-jersey','Basketball Jersey','Basketball','Open mesh, V-neck.'),('football-jersey','Football Jersey','Football','Smooth athletic knit with a shoulder yoke.'),('sweatshirt','Cotton Sweatshirt','Sweatshirt','Heavy loopback, about 400 gsm.'),('hoodie','Hoodie','Hoodie','Heavy fleece, about 450 gsm, hood up.'),('oversized-hoodie','Oversized Cotton Hoodie','Big hoodie','Heavy fleece, about 420 gsm, dropped shoulder.'),('button-up','Button-Up Shirt','Button-up','Camp collar, short sleeve, light woven cloth.')]
 HR=['06','12','18','00']; low=lambda c: c['lat'].lower()
 def designs(only=()): return [f'{g[0]}/{h}' for g in G for h in HR if os.path.exists(f'{S}/designs/{g[0]}/{h}/art.py') and (not only or f'{g[0]}/{h}' in only or g[0] in only)]
 def stale(out,*src): return not os.path.exists(out) or any(os.path.getmtime(s)>os.path.getmtime(out) for s in src if os.path.exists(s))
@@ -34,7 +34,7 @@ def art(ds,force,px=2400):
             open(mk,'w').write(''); print('art',d,lat,round(time.time()-t,1),'s',flush=True)
 def lead(m): return int(m.META.get('lead',2))
 def close(ds,force,w=16,h=20,pp=70):
-    from atelier import ink as I
+    import atelier.ink; I=sys.modules['atelier.ink']
     for d in ds:
         o=f'{D}/z/{d.replace("/","-")}.webp'
         if not force and not stale(o,*srcs(d)): continue

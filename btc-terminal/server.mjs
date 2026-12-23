@@ -83,10 +83,11 @@ async function cached(url, ttl, transform = x => x) {
 }
 
 export const server = http.createServer(async (req, res) => {
-  const u = new URL(req.url, 'http://x');
   const send = (code, body, type = 'application/json', extra = {}) =>
     res.writeHead(code, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', ...extra }).end(body);
   try {
+    if (!URL.canParse(req.url, 'http://x')) return send(400, '{"error":"bad address"}');
+    const u = new URL(req.url, 'http://x');
     if (req.method !== 'GET') return send(405, '{"error":"read only"}');
     if (u.pathname === '/api/health') return send(200, '{"terminal":true}');
     if (u.pathname === '/api/desk') return send(200, JSON.stringify(D.desk ? D.desk.view() : { off: deskOff }));

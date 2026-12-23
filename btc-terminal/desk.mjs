@@ -89,7 +89,7 @@ export class Order {
     if (this.got >= this.full) return; let { side, price, ahead } = this.plan; const R = this.rule, bid = d => d ? 1 - book.ask : book.bid, ask = d => d ? 1 - book.bid : book.ask, worth = d => sig(value[d] + R.kappa * (d ? -drift : drift));
     if (side >= 0) { const w = worth(side); if (!(w - price >= R.keep)) side = -1; else if (mark && bid(side) > price + 1e-6 && w - bid(side) > R.enter) { price = bid(side); ahead = this.queue; } }
     if (side < 0 && mark && book.bid === book.bid && book.ask === book.ask) {
-      let best = R.enter; for (const d of [0, 1]) { if (this.got > 0 && d !== this.held) continue; const b = bid(d), a = ask(d), w = worth(d); if (!(b > R.least) || a >= 1 - R.least || !(w - b > best)) continue; best = w - b; side = d; if (!this.got) this.full = this.want * share[d]; const t = tick(b); if (a - b > 1.5 * t && w - b - t > R.keep) { price = b + t; ahead = 0; } else { price = b; ahead = this.queue; } }
+      let best = R.enter; for (const d of [0, 1]) { if (this.got > 0 && d !== this.held) continue; const b = bid(d), a = ask(d), w = worth(d); if (!(b > R.least) || a >= 1 - R.least || !(w - b > best)) continue; best = w - b; side = d; if (!this.got) this.full = this.want * share[d]; const t = tick(b); if (a - b > 1.5 * t + 1e-9 && w - b - t > R.keep) { price = b + t; ahead = 0; } else { price = b; ahead = this.queue; } }
     }
     if (side >= 0 && !this.got) this.full = Math.min(this.full, purse / price);
     if (side !== this.plan.side || side >= 0 && Math.abs(price - this.plan.price) > 1e-6) this.send(side, price, ahead, ms);
@@ -116,12 +116,17 @@ export async function get(url, tries = 5) {
 const names = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: '2-digit', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const ticker = (coin, close) => { const p = Object.fromEntries(names.formatToParts(new Date(close * 1000)).map(x => [x.type, x.value])); return `KX${coin}15M-${p.year}${p.month.toUpperCase()}${p.day}${p.hour}${p.minute}-${p.minute}`; };
 
-// Writes the account `A.S` to `A.file`, one write at a time: several coins can fill in the same moment.
-export const keep = A => A.saving = (A.saving || Promise.resolve()).catch(() => 0).then(async () => { if (!A.file) return; await mkdir(new URL('.', A.file), { recursive: true }); const t = new URL(A.file.href + '.tmp'); await writeFile(t, JSON.stringify(A.S)); await rename(t, A.file); });
+// Writes the account `A.S` to `A.file`, one write at a time: several coins can fill in the same moment. `A.unsaved` says what went wrong until a write works again.
+export const keep = A => A.saving = (A.saving || Promise.resolve()).then(async () => { if (!A.file) return; try { await mkdir(new URL('.', A.file), { recursive: true }); const t = new URL(`${A.file.href}.${process.pid}.tmp`); await writeFile(t, JSON.stringify(A.S)); await rename(t, A.file); A.unsaved = null; } catch (e) { A.unsaved = e.message; } });
+// The account in `file`, or null if there is none. A file that holds no account (`good` says so) is put aside and a new account starts.
+export async function saved(file, good) {
+  let S = null; const text = file && await readFile(file, 'utf8').catch(e => { if (e.code !== 'ENOENT') throw e; }); if (text === undefined || !file) return null;
+  try { S = JSON.parse(text); } catch {} if (S && good(S)) return S; await rename(file, new URL(file.href.replace(/\.json$/, `-damaged-${Date.now()}.json`))); return null;
+}
 
 export class Desk {
   constructor(model, file) { this.M = model; this.file = file; this.status = 'starting'; this.spots = []; this.w = null; this.S = { cash: CASH, since: Date.now(), peak: CASH, open: [], trades: [], sum: [0, 0, 0], curve: [[Date.now(), CASH]] }; }
-  save() { return keep(this).catch(e => { this.status = 'could not save: ' + e.message; }); }
+  save() { return keep(this); }
   // New seconds of one coin, as Binance sends them: [start in ms, open, high, low, close, volume, end, quote volume, trades, taker volume, taker quote volume].
   // One from the stream is final. The REST list still changes a second for a moment after it has ended, so one read less than two seconds later only stands in until a final one
   // comes: `firm` is the first second that is not final, `tail` holds what is known from there on. Seconds a REST answer (asked for at `asked`) skips had no trades.
@@ -184,23 +189,25 @@ export class Desk {
       }
     };
     for (; w.seen[c] < T.length && T[w.seen[c]][0] < ms; w.seen[c]++) { const t = T[w.seen[c]]; all.forEach((a, i) => { land(a.O[c], t[0], !i); fill[i] += a.O[c].print(...t); }); }
-    all.forEach((a, i) => { land(a.O[c], ms, !i); if (!fill[i]) return; const O = a.O[c]; a.S.open = a.S.open.filter(p => p.coin !== COINS[c] || p.close !== w.open + 900).concat({ coin: COINS[c], close: w.open + 900, side: O.held, n: O.got, paid: O.paid, want: a.want }); (i ? this.race : this).save(); });
+    all.forEach((a, i) => { land(a.O[c], ms, !i); if (!fill[i]) return; const O = a.O[c]; a.S.open = a.S.open.filter(p => p.coin !== COINS[c] || p.close !== w.open + 900).concat({ coin: COINS[c], close: w.open + 900, side: O.held, n: O.got, paid: O.paid, want: a.want }); });
+    if (fill[0]) this.save(); if (fill.some((f, i) => i && f)) this.race.save();
   }
   // Orders are full size at the account's best level and shrink as it nears the floor, a share of that level it is never allowed to reach (goal.want in lab/quant).
   size() { const S = this.S, R = this.M.rule; return Math.round(Math.min(R.cap, R.size * Math.max(0, S.cash - R.floor * S.peak) / ((1 - R.floor) * CASH))); }
   window(open, want) { return { open, want, tr: COINS.map(() => []), ids: COINS.map(() => new Set()), where: new Map(COINS.map((c, i) => [ticker(c, open + 900), i])), since: open * 1000, gaps: [], mark: 0, seen: COINS.map(() => 0), val: [], said: [], big: [], v0: [], quote: [], good: [new Set(), new Set()], prev: COINS.map(() => 0), O: COINS.map((c, i) => i ? new Order(this.M.rule, this.M.depth[c], this.M.depth[c], want) : null) }; }
   opinion(x) { return [value(this.M, x, 0), value(this.M, x, 1)]; }
   // Before the first look of a window: the one before has settled by now, so orders get the size that fits the account.
-  begin(w) { w.want = this.size(); for (const O of w.O) if (O) O.want = O.full = w.want; this.race?.begin(w); if (this.ahead > 50) { w.late = true; this.status = `this computer's clock is ${Math.round(this.ahead)} ms ahead: no trading until it is right`; } }
-  // How far this computer's clock is ahead of Binance's, at the very least (a request takes time to get there). Ahead, the desk would take an unfinished second for a finished one.
-  async clock() { let ahead = -Infinity; for (let i = 0; i < 5; i++) { const sent = Date.now(), d = await get(TIME, 1).catch(() => null); if (d?.serverTime) ahead = Math.max(ahead, sent - d.serverTime); } this.ahead = ahead; }
+  begin(w) { w.want = this.size(); for (const O of w.O) if (O) O.want = O.full = w.want; this.race?.begin(w); const off = this.ahead > 50 ? [this.ahead, 'ahead'] : this.behind > 250 ? [this.behind, 'behind'] : null; if (off) { w.late = true; this.status = `this computer's clock is ${Math.round(off[0])} ms ${off[1]}: no trading until it is right`; } }
+  // How far this computer's clock is ahead of Binance's or behind it, at the very least (a request takes time to get there and back). Ahead, the desk would take an unfinished second for a
+  // finished one. Behind, its paper orders would meet a book from after they arrived and be spared the bad fills.
+  async clock() { let ahead = -Infinity, behind = -Infinity; for (let i = 0; i < 5; i++) { const sent = Date.now(), d = await get(TIME, 1).catch(() => null); if (d?.serverTime) { ahead = Math.max(ahead, sent - d.serverTime); behind = Math.max(behind, d.serverTime - Date.now()); } } Object.assign(this, { ahead, behind }); }
   arrival(w) { return Date.now() - w.open * 1000 + 300; }      // when an order sent now would be live, in ms since the open
   async tickAt(sec, w) {
     const g = GRID0 + Math.floor((sec - GRID0) / STEP) * STEP, mark = g >= FIRST && g <= LAST && g > w.mark && sec - g <= 4, everyone = c => [w.O[c], ...(w.teams || []).map(t => t.O[c])], busy = COINS.map((_, c) => c).filter(c => everyone(c).some(O => O?.busy)), lag = (c, t) => this.lag(c, w.open + t), at = (c, t) => lag(c, t) > OLD ? NaN : logit(spotFair(this.spots[c], w.open, t - 1, lag(c, t)), 1e-4);
     if (sec >= LAST + STEP) { const ms = this.arrival(w, sec); for (const c of busy) for (const O of everyone(c)) if (O.busy) O.pull(ms); return; }      // too late in the window: pull everything
     if (sec >= 120 && sec < FIRST && sec >= (w.ask || 0) && w.prev.includes(0)) { w.ask = sec + 35; w.prev = await this.before(w.open); return; }
     if (mark) {      // a mark the loop reached a little late still uses only what was known at its own time, as in training
-      w.mark = g; const all = COINS.map((_, c) => c); this.depth(w).then(books => { w.real = { ms: Date.now() - w.open * 1000, books }; }).catch(() => 0);      // what really stands in the books, for the moment our orders arrive
+      w.mark = g; const all = COINS.map((_, c) => c);
       await Promise.all([this.fresh((w.open + g) * 1000), this.prices(all, w.open + g, 2500)]); const blind = !(this.polled >= (w.open + g) * 1000), T = w.tr.map(t => tape(t, g)), late = COINS.map((_, c) => lag(c, g)), X = features(T, this.spots, w.open, g, w.prev, late.map(s => Math.min(s, OLD))), old = c => late[c] > OLD;
       for (let c = 1; c < 9; c++) {
         const bid = T[c].b[g - 1], ask = T[c].a[g - 1]; w.val[c] = !blind && !old(c) && !old(0) && bid === bid && ask === ask && T[0].a[g - 1] === T[0].a[g - 1] ? this.opinion(X[c], c, w) : [NaN, NaN]; w.v0[c] = at(c, g); w.quote[c] = [bid, ask]; w.said[c] = [...w.val[c]]; w.big[c] = [1, 1];
@@ -209,13 +216,15 @@ export class Desk {
       }
       const share = w.good.map(s => 1 / (1 + (this.M.rule.rho || 0) * Math.max(0, s.size - 1)));      // many coins pointing one way are one bet
       for (let c = 1; c < 9; c++) { const [bid, ask] = w.quote[c]; w.O[c].decide(w.val[c], 0, { bid, ask }, this.arrival(w, sec), true, share.map((x, d) => x * w.big[c][d])); }
-      this.race?.look(w, this.arrival(w, sec));
+      this.race?.look(w, this.arrival(w, sec)); this.books(w, g);
       this.react = (this.react || []).slice(-119).concat(this.arrival(w) - g * 1000);
       this.note?.(w, g, late);
     } else if (busy.length) {
       await this.prices(busy, w.open + sec, 800); for (const c of busy) { const t = tape(w.tr[c], sec), d = at(c, sec) - w.v0[c], ms = this.arrival(w, sec); for (const O of everyone(c)) if (O.busy) O.decide(w.val[c], d, { bid: t.b[sec - 1], ask: t.a[sec - 1] }, ms, false); }
     }
   }
+  // What really stands in the books when the orders just sent arrive, 300 ms after they left: asked for a moment before, because the answer takes 40 to 170 ms.
+  async books(w, g) { await sleep(250); try { const books = await this.depth(w); w.real = { ms: Date.now() - w.open * 1000, books }; this.booked?.(w, g); } catch {} }
   async depth(w) { const T = Object.fromEntries(COINS.slice(1).map(c => [ticker(c, w.open + 900), c])), d = await get(`${KAL}/markets/orderbooks?tickers=${Object.keys(T).join('&tickers=')}`, 1); return Object.fromEntries(d.orderbooks.map(b => [T[b.ticker], ['yes_dollars', 'no_dollars'].map(k => new Map((b.orderbook_fp[k] || []).map(([p, n]) => [+(+p).toFixed(3), +n])))])); }
   // Which way each coin's last window finished.
   async before(open) { const d = await get(`${KAL}/markets?tickers=${COINS.map(c => ticker(c, open)).join()}`); return COINS.map(c => { const r = d.markets.find(m => m.ticker === ticker(c, open))?.result; return r === 'yes' ? 1 : r === 'no' ? -1 : 0; }); }
@@ -231,7 +240,7 @@ export class Desk {
   }
   // Goes on with the account on disk. A new version of the model starts a new one, so that every record belongs to one rule; the old file stays as desk-<version>.json.
   async load() {
-    const v = this.M.rule.name, S = this.file && await readFile(this.file, 'utf8').then(JSON.parse, () => null); if (S && S.version === v) Object.assign(this.S, S); else if (S) await rename(this.file, new URL(`desk-${S.version || 'older'}.json`, this.file)); this.S.version = v;
+    const v = this.M.rule.name, S = await saved(this.file, S => Number.isFinite(S.cash) && Array.isArray(S.trades)); if (S && S.version === v) Object.assign(this.S, S); else if (S) await rename(this.file, new URL(`desk-${S.version || 'older'}.json`, this.file)); this.S.version = v;
   }
   async run() {
     await this.load(); while (!await this.history().then(() => true, e => { this.status = 'no prices yet, trying again: ' + e.message; })) await sleep(10000); this.status = 'waiting for the next window'; this.stream(); this.feed(); let last = 0, hour = 0;
@@ -247,12 +256,18 @@ export class Desk {
     }
   }
   view() {
-    const w = this.w, S = this.S; return { version: S.version, status: this.status, behind: this.polled && !w?.late ? Date.now() - this.polled : null, react: this.react?.length ? [...this.react].sort((a, b) => a - b)[this.react.length >> 1] : null, mark: w?.mark, cash: S.cash, start: CASH, since: S.since, peak: S.peak, size: w && w.want * (this.M.rule.shape?.big || 1), open: S.open, trades: S.trades.slice(-60).reverse(), count: S.sum[0], won: S.sum[1], staked: S.sum[2], curve: S.curve, real: S.real, race: this.race?.view(), close: w && w.open + 900,
+    const w = this.w, S = this.S; const lost = this.unsaved || this.race?.unsaved; return { version: S.version, status: lost ? 'could not save: ' + lost : this.status, behind: this.polled && !w?.late ? Date.now() - this.polled : null, react: this.react?.length ? [...this.react].sort((a, b) => a - b)[this.react.length >> 1] : null, mark: w?.mark, cash: S.cash, start: CASH, since: S.since, peak: S.peak, size: w && w.want * (this.M.rule.shape?.big || 1), open: S.open, trades: S.trades.slice(-60).reverse(), count: S.sum[0], won: S.sum[1], staked: S.sum[2], curve: S.curve, real: S.real, race: this.race?.view(), close: w && w.open + 900,
       coins: COINS.slice(1).map((c, i) => { const O = w?.O[i + 1], v = w?.said[i + 1], q = w?.quote[i + 1]; return { coin: c, bid: q?.[0], ask: q?.[1], yes: v && sig(v[0]), no: v && sig(v[1]), side: O?.side, price: O?.price, got: O?.got, held: O?.held, paid: O?.paid }; }) };
   }
 }
 export let desk = null;
 export async function start() {
-  const json = async f => JSON.parse(await readFile(new URL(f, import.meta.url))), model = await json('./public/desk-model.json'), { Race } = await import('./race.mjs'); desk = new Desk(model, new URL('./data/desk.json', import.meta.url)); const race = new Race(model, await json('./lab/quant/race.json'), new URL('./data/race.json', import.meta.url)); await race.load(); desk.race = race;
-  if (process.env.DESK_LOG) desk.note = (w, g, late) => appendFile(new URL('./data/desk-log.jsonl', import.meta.url), JSON.stringify({ open: w.open, g, at: Date.now() - (w.open + g) * 1000, behind: (w.open + g) * 1000 - desk.polled, late, n: w.tr.map(t => t.length), v: w.said.map((v, c) => v && [...w.quote[c], sig(v[0]), sig(v[1])].map(x => +x.toFixed(4))) }) + '\n').catch(() => {});      // what the model saw at every mark
-  desk.run().catch(e => { desk.status = 'stopped: ' + e.message; }); return desk; }
+  const json = async f => JSON.parse(await readFile(new URL(f, import.meta.url))), data = f => new URL('./data/' + f, import.meta.url), model = await json('./public/desk-model.json'), D = new Desk(model, data('desk.json'));
+  try { const { Race } = await import('./race.mjs'), race = new Race(model, await json('./lab/quant/race.json'), data('race.json')); await race.load(); D.race = race; } catch (e) { console.error('The desk runs without the race: ' + e.message); }
+  if (process.env.DESK_LOG) {      // what the model saw at every look, and the five best prices on each side of every book as the orders arrived
+    const log = x => appendFile(data('desk-log.jsonl'), JSON.stringify(x) + '\n').catch(() => {}), top = m => [...m].sort((a, b) => b[0] - a[0]).slice(0, 5);
+    D.note = (w, g, late) => log({ open: w.open, g, at: Date.now() - (w.open + g) * 1000, behind: (w.open + g) * 1000 - D.polled, late, n: w.tr.map(t => t.length), v: w.said.map((v, c) => v && [...w.quote[c], sig(v[0]), sig(v[1])].map(x => +x.toFixed(4))) });
+    D.booked = (w, g) => log({ open: w.open, g, ms: w.real.ms, books: Object.fromEntries(Object.entries(w.real.books).map(([c, b]) => [c, b.map(top)])) });
+  }
+  D.run().catch(e => { D.status = 'stopped: ' + e.message; }); return desk = D;
+}

@@ -20,7 +20,7 @@ def book(coin, day):
 
 def arrival(b, lat):
     """Ask and bid as they are `lat` ms after the end of every second, when an order sent then arrives: the quotes we saw, unless trades have moved them since."""
-    f = lambda ms: P.state(b['k'], ms, b['p'], b['yes'], b['n'], len(b['close']), cent=b['cent'])[:2]; return [np.where(new == old, seen, new) for new, old, seen in zip(f(b['ms'] - lat), f(b['ms']), (b['A'], b['B']))]
+    f = lambda ms: P.state(b['k'], ms, b['p'], b['yes'], b['n'], len(b['close']), cent=b['cent'])[:2]; return [np.where(np.abs(new - old) < 1e-6, seen, new) for new, old, seen in zip(f(b['ms'] - lat), f(b['ms']), (b['A'], b['B']))]
 
 
 @nb.njit(cache=True)
@@ -58,7 +58,7 @@ def trade(first, ms, p, yes, n, A, B, V, sig, grid, g0, g1, e0, keep, kappa, lat
                     if b <= least or a >= 1 - least: continue
                     if w - b > best:
                         best = w - b; ns = d; tk = .001 if (b < .1 - 1e-9 or b >= .9 - 1e-9) and not cent else .01
-                        if a - b > 1.5 * tk and w - b - tk > keep: np_ = b + tk; na = 0.
+                        if a - b > 1.5 * tk + 1e-9 and w - b - tk > keep: np_ = b + tk; na = 0.
                         else: np_ = b; na = queue
                         if got == 0:
                             ev = w - np_

@@ -106,7 +106,7 @@ A year made of days like the 50 since November 3:
 
 | | Average month | Months doubled | 9 or more | Months that lose |
 | --- | --- | --- | --- | --- |
-| As simulated | 3.6x | 10 of 12 | 77% | 2% |
+| As simulated | 3.6x | 10 of 12 | 76% | 2% |
 | 15% less profit | 3.1x | 9 of 12 | 59% | 5% |
 | Only real trades | 2.9x | 9 of 12 | 60% | 3% |
 | ½¢ worse | 2.6x | 7 of 12 | 40% | 9% |
@@ -116,7 +116,7 @@ A year made of days like the 50 since November 3:
 - **Reading the tables.** Every month starts at $25,000: profit is taken out, a loss is topped up. Left alone, the account stops
   doubling, because orders stop at 800 contracts. The live paper account is never topped up. "9 or more" is the chance that at least
   9 of the 12 months double. It allows for 50 days being too few to know the true edge; if every day were just like one of
-  them it would be 94%. The middle month makes 3.6x and a losing month loses $3,612 on average. In a typical
+  them it would be 94%. The middle month makes 3.5x and a losing month loses $3,611 on average. In a typical
   year the account is 33% under its best level at some point.
 - **Others in front is the big unknown.** Other bots see a resting order and may step in front of it. Paper trading cannot show how
   often they do. Only small real orders can, and there is no code for those here.
@@ -124,7 +124,7 @@ A year made of days like the 50 since November 3:
   how far a result is from luck: above 2 is unlikely to be luck.
 - **No fair test yet.** Version 7 was picked on July to October, but November and December had been looked at before. The first fair
   days start on December 23. At this edge, one or two months of them tell skill from luck.
-- **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $899 a day instead of $1,548,
+- **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $900 a day instead of $1,544,
   always asking for 400 contracts. The desk needs half a second, 0.3 s of it assumed for the way to Kalshi.
 - **Fills are strict.** Orders wait behind the usual queue. A shallow dip through our price only brings what was really sold there. A
   deep move fills the whole order, so losers never get away with a partial fill. That also fills contracts nobody traded: "only real
@@ -133,10 +133,11 @@ A year made of days like the 50 since November 3:
   of these orders would be refused and most others stand behind somebody. Where the real quotes are known, at every full minute, using
   them changes the profit by less than 5%. The live desk checks every order against the real book.
 - **November and December are rebuilt** from Kalshi's public daily files. They do not say who started a trade; that is guessed, right 77%
-  of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On October
-  days that have both, the rebuilt tape made 5 to 15% more than the true one. That is the "15% less profit" line.
+  of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On 23
+  October days that have both, the rebuilt tape made between 4% less and 1% more than the true one, give or take 15%. That is why
+  there is a "15% less profit" line.
 - **No peeking.** Every model is trained only on earlier days. Tests scramble the future and check that nothing the model sees moves.
-  With another day's opinions the same orders lose $1,290 a day.
+  With another day's opinions the same orders lose $1,284 a day.
 
 What each version changed:
 
@@ -161,25 +162,31 @@ Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most
 
 | | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Typical time |
 | --- | --- | --- | --- | --- | --- | --- |
-| One-week shot | 10 times the desk’s | **15%** |  |  |  |  |
+| One-week shot | a deadline formula | **21%** |  |  |  |  |
 | Fast | 3 times the desk’s | <1% | 45% | 84% | 94% | 4 weeks |
-| Safe | the desk’s | 0% | <1% | 26% | 76% | 10 weeks |
+| Safe | the desk’s | 0% | <1% | 26% | 75% | 10 weeks |
 
-- The shot stops after a week. A typical one ends at $296, the average one at $2,155, because a few get all the way. 21% end under $25. With a second week 31% would get there.
-- Fast and safe play on until they are there. 1% of the fast accounts fall under $25 on the way, almost none of the safe ones.
+- **The shot is all or nothing.** It has one week and bets by Browne's formula of 1999 for goals with a deadline, times 1.5: about
+  11 times the desk's bets at the start, more the less time is left, less near the goal. 71% of the shots end under $25, the average one at $2,542.
+  With two weeks 37% would get there, with four 58%.
+- **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there. 1% of the fast accounts fall under $25 on
+  the way, almost none of the safe ones.
 - Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
-- All of this was picked on July to October, with the edge there cut to what November left of it. Then November 3 to December 22 was read once.
-- Of the 44 real weeks since November 3, the shot got there in 7. They came from two good stretches, mid-November and December 12 and 13.
-- 50 days tell these chances only roughly. For the shot it could be anything from 5% to 28%.
-- Cleverer ways to bet against a deadline (Browne's formula of 1999, a dynamic programme) did no better than bets of one size: near the goal the
-  orders get too big for the market.
+- **50 days tell these chances only roughly.** The shot could be anything from 9% to 36%, fast in 8 weeks 53% to 100%, safe in 13 weeks
+  25% to 100%.
+- Of the 44 real weeks since November 3 the shot got there in 8. They came from two good stretches, November 10 to 22 and December 9 to 16.
+- All of this was picked on July to October, with the edge there cut to what November left of it. November 3 to December 22 was read once with bets
+  of one size, 10 times the desk's: 15% for the shot. Then a reviewer showed that the formula does better on July to October too, so its
+  21% is a second look at the same days.
+- The chances need a computer that is on day and night. Shots that miss more than a tenth of their week are not counted.
 
 | | Shot, 1 week | Fast, 8 weeks | Safe, 13 weeks |
 | --- | --- | --- | --- |
-| As simulated | 15% | 84% | 76% |
-| Only real trades | 10% | 79% | 72% |
-| ½¢ worse | 10% | 64% | 49% |
+| As simulated | 21% | 84% | 75% |
+| Only real trades | 13% | 79% | 72% |
+| ½¢ worse | 14% | 64% | 49% |
 | Others in front | 4% | 40% | 26% |
+| Only since November 28 | 14% | 60% | 44% |
 
 Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the other two start again when they are done.
 

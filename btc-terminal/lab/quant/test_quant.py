@@ -141,4 +141,23 @@ class Version7(unittest.TestCase):
         finally: T.DIR, B.HERE, Q.GOODS = keep; shutil.rmtree(tmp)
 
 
+class Race(unittest.TestCase):
+    def test_the_height_of_the_normal_curve(self):
+        import race as R; from scipy.stats import norm
+        p = np.array([1e-6, .001, .0242, .0243, .1, .5, .7, .9999]); np.testing.assert_allclose([R.height(x) for x in p], norm.pdf(norm.ppf(p)), rtol=1e-6); self.assertEqual([R.height(x) for x in (-1., 0., 1.)], [0, 0, 0])
+
+    def test_the_deadline_formula(self):
+        """One day of coin flips that win or lose half of what they cost: after every window the account must be where the formula says."""
+        import race as R; from scipy.stats import norm
+        W = np.array(R.SIZES); rng = np.random.default_rng(4); up = rng.integers(0, 2, 96); C = np.repeat(.5 * W[:, None, None], 96, 2); P = np.where(up, .25, -.25) * W[:, None, None]; x = 250.
+        for s in range(96):
+            n = min(1.5 * 10000 * norm.pdf(norm.ppf(x / 10000)) / (.771 * np.sqrt(96 - s)), 2000.)
+            if n >= 1: x += (.25 if up[s] else -.25) * min(n, x / .5)
+            if x >= 10000: break
+        hit, low, path = R.race(P, C, W, np.zeros((1, 1), int), 1.5, 10000., 250., 2000., .771); self.assertAlmostEqual(path[0, 1] if hit[0] < 0 else 10000., min(x, 10000.), places=4)
+        hit, _, path = R.race(P, C, W, np.zeros((1, 1), int), 1., 1e9, 250., 2000.); y = 250.
+        for u in up: y += (.25 if u else -.25) * min(.016 * y, y / .5) if .016 * y >= 1 else 0
+        self.assertAlmostEqual(path[0, 1], y, places=6)
+
+
 if __name__ == '__main__': unittest.main()

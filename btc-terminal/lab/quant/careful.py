@@ -1,17 +1,20 @@
-"""What is a start worth now? After a bad stretch a newly trained model trusts itself less, finds fewer chances and bets less often than the models that played the days before.
+"""What is a start worth now? After a bad stretch a newly trained model trusts itself less and bets less often than the models that played the days before.
 
-A chance is a coin that offers something worth the race's 4 cents or more at any look of a window, so there can be 768 a day. In the 20 two-week blocks from April to December 22 their number told
-what the race's bets brought (correlation 0.83), better than the value of the chances or the number of bets, and a model finds no fewer of them on days it was trained on.
-This counts them for the live model (public/desk-model.json) on the last two weeks, shrinks the opinions of the tested models until they find as many there, and plays November 3 to December 22 again
-with those and with some sizes above and below. `python3 now.py score` and `python3 race.py score` read the result.
+A chance is a coin that offers something worth the race's 4 cents or more at any look of a window, so there can be 768 a day. This counts them for the live model (public/desk-model.json) on November 3 to
+December 22, shrinks the opinions of the models that were tested until they find as many, and plays those days again with the shrunken opinions, and with some sizes above and below. The live model has
+seen these days, but a model finds no fewer chances on days it was trained on, so their number can be compared.
 
-python3 careful.py          after live.py; three minutes; writes data/exam/careful.pkl
+A model that bets less often moves the account less, and the race's formula for a goal with a deadline has to know by how much: with the `swing` of a bolder model it bets too little and runs out of time.
+So the swing is measured here for the live model and written into its file, where race.mjs finds it. honest() checks that the caution itself is no mistake.
+`python3 now.py score` and `python3 race.py score` read the result.
+
+python3 careful.py          after live.py; three minutes; writes data/exam/careful.pkl and `race` in public/desk-model.json
 """
-import os, json, time, pickle, numpy as np, numba as nb
+import os, json, time, pickle, datetime as D, numpy as np, numba as nb
 from concurrent.futures import ProcessPoolExecutor
 import now as N, race as Z, desk as K, exam as E, pub as B, fine as F
 
-OUT = E.OUT + 'careful.pkl'; DAYS = 15; ABOVE, BELOW = (1., .92, .84), (.9, .8)      # sizes to play besides the live model's own: above it, and shares of it
+OUT = E.OUT + 'careful.pkl'; MODEL = os.path.join(E.HERE, '../../public/desk-model.json'); DAYS = 15; ABOVE, BELOW = (1., .92, .84), (.9, .8)      # sizes to play besides the live model's own: above it, and shares of it
 
 
 @nb.njit(parallel=True, cache=True)
@@ -42,12 +45,24 @@ def count(S, r):
     with ProcessPoolExecutor(4) as ex: return np.array(list(ex.map(chances, [(d, q, r) for d, q in S.items()], chunksize=4)))
 
 
+def honest(r, last):
+    """Is a model right to trust itself less? For every two weeks, each with a model of its own: how far its opinions lay from Kalshi's prices (`size`, in log-odds) and what share of that came true (`slope`)."""
+    raw = np.load(N.RAW); days = [d for d in sorted(raw.files) if d <= last]; out = []; a = N.day(r['from']); fit = lambda A: N.trust(np.concatenate(A))[1]
+    with ProcessPoolExecutor(4) as ex: S = dict(zip(days, ex.map(N.seen, [(d, raw[d]) for d in days], chunksize=4)))
+    while str(a) <= last:
+        b = a + D.timedelta(r['retrain_days']); A = [S[d] for d in days if str(a) <= d < str(b)]; j = np.array([fit(A[:i] + A[i + 1:]) for i in range(len(A))]); w, x = np.concatenate(A)[:, [0, 3]].T      # the error comes from leaving out one day at a time
+        out.append(dict(start=str(a), size=float(np.sqrt((w * x * x).sum() / w.sum())), slope=float(fit(A)), error=float(np.sqrt((len(A) - 1) * j.var())))); a = b
+    s, y, e = (np.array([o[k] for o in out]) for k in ('size', 'slope', 'error')); w = 1 / e ** 2; mean = float((w * y).sum() / w.sum()); x = np.log(s) - (w * np.log(s)).sum() / w.sum(); tilt = (w * x * y).sum() / (w * x * x).sum()
+    more = max(1., ((w * (y - mean - tilt * x) ** 2).sum() / (len(y) - 2)) ** .5); return dict(blocks=out, slope=mean, tilt=float(tilt), error=float(more * (w * x * x).sum() ** -.5))      # tilt: 0 if small opinions are as right as big ones, -slope if their size meant nothing; its error grows when the blocks differ by more than their own errors allow
+
+
 if __name__ == '__main__':
-    t = time.time(); r = json.load(open(N.RULE)); R = Z.RULE; m = json.load(open(os.path.join(E.HERE, '../../public/desk-model.json'))); raw, own = np.load(N.RAW), np.load(N.SIG); days = [d for d in own.files if R['first'] <= d <= R['last']]; new = days[-DAYS:]; a, b = m['trained']['a'], m['trained']['b']; B.use(); lm = {}
+    t = time.time(); r = json.load(open(N.RULE)); R = Z.RULE; m = json.load(open(MODEL)); raw, own = np.load(N.RAW), np.load(N.SIG); days = [d for d in own.files if R['first'] <= d <= R['last']]; a, b = m['trained']['a'], m['trained']['b']; B.use(); lm = {}; say = lambda *x: print(*x, f'{time.time() - t:.0f} s', flush=True)
     for d in days: x = np.load(f'{F.OUT}{d}.npz')['X'][..., F.NAMES.index('lm')]; lm[d] = np.stack([x, -x], -1)
-    small = lambda k, ds: {d: (lm[d] + a + b * k * (raw[d] - lm[d])).astype(np.float32) for d in ds}
-    live = count({d: opinions(m, d) for d in new}, r).mean(); ks = np.arange(1.2, .35, -.05); n = np.array([count(small(k, new), r).mean() for k in ks]); k = float(np.interp(-live, -n, ks)); found = dict(zip([d for d in own.files if d >= '2026-04-01'], count({d: own[d] for d in own.files if d >= '2026-04-01'}, r).tolist())); B.use(); tested = np.array([found[d] for d in days]); print(f'the live model finds {live:.0f} chances a day from {new[0]} to {new[-1]}, those that were tested {tested[-DAYS:].mean():.0f} there and {tested.mean():.0f} since {days[0]}; opinions x {k:.2f} find as many as the live model', f'{time.time() - t:.0f} s', flush=True)
-    s = lambda w, **kw: E.setting(r, w, e0=R['enter'], keep=R['keep'], grow=R['grow'], **kw); race = {('usual', w): s(w) for w in Z.SIZES}; more = {('real', w): s(w, mm=0.) for w in Z.SIZES} | {('behind', w): s(w, last=1) for w in Z.SIZES}; desk = {('desk', w): E.setting(r, w) for w in N.SIZES}; levels = []
+    small = lambda k: {d: (lm[d] + a + b * k * (raw[d] - lm[d])).astype(np.float32) for d in days}; three = lambda n: [float(n.mean()), float(n[len(n) // 2:].mean()), float(n[-DAYS:].mean())]      # chances a day: on all days, on the newer half, on the last two weeks
+    live = count({d: opinions(m, d) for d in days}, r); tested = count({d: own[d] for d in days}, r); say('chances a day, live model', three(live), 'tested models', three(tested)); ks = np.arange(1.05, .45, -.1); k = float(np.interp(-live.mean(), [-count(small(q), r).mean() for q in ks], ks)); say(f'opinions x {k:.3f} find as many as the live model')
+    s = lambda w, **kw: E.setting(r, w, e0=R['enter'], keep=R['keep'], grow=R['grow'], **kw); race = {('usual', w): s(w) for w in Z.SIZES}; more = {('real', w): s(w, mm=0.) for w in Z.SIZES} | {('behind', w): s(w, last=1) for w in Z.SIZES} | {(n, w): E.setting(r, w, **kw) for w in N.SIZES for n, kw in (('desk', {}), ('desk real', dict(mm=0.)), ('desk behind', dict(last=1)))}; levels = []
     for q in (*(x for x in ABOVE if x > k), k, *(k * x for x in BELOW)):
-        S = small(q, days); g = race | more | desk if q == k else race; B.use(); T = dict(zip(g, K.run({d: np.repeat(v[..., None], 2, -1) for d, v in S.items()}, list(g.values())))); levels.append(dict(k=q, chances=float(count(S, r).mean()), trades=T)); print(f"x {q:.2f}: {levels[-1]['chances']:.0f} chances a day, {len(T['usual', 40.]) / len(days):.0f} race bets", f'{time.time() - t:.0f} s', flush=True)
-    B.back(); f = OUT + '.tmp'; pickle.dump(dict(model=m['trained'], first=new[0], last=new[-1], live=float(live), tested=float(tested.mean()), then=float(tested[-DAYS:].mean()), k=k, found=found, levels=levels), open(f, 'wb')); os.replace(f, OUT)
+        S = small(q); g = race | more if q == k else race; B.use(); T = dict(zip(g, K.run({d: np.repeat(v[..., None], 2, -1) for d, v in S.items()}, list(g.values())))); levels.append(dict(k=q, chances=three(count(S, r)), swing=Z.swing(T), trades=T)); say(f"x {q:.2f}: {levels[-1]['chances'][0]:.0f} chances a day, {len(T['usual', 20.]) / len(days):.0f} race bets, swing {levels[-1]['swing']:.3f}")
+    B.back(); pickle.dump(dict(model=m['trained'], first=days[-DAYS], last=days[-1], live=three(live), tested=three(tested), k=k, levels=levels, honest=honest(r, R['last'])), open(OUT + '.tmp', 'wb')); os.replace(OUT + '.tmp', OUT)
+    m['race'] = dict(swing=round(next(x['swing'] for x in levels if x['k'] == k), 3)); json.dump(m, open(MODEL + '.tmp', 'w'), separators=(',', ':')); os.replace(MODEL + '.tmp', MODEL); say('the live model has', m['race'])

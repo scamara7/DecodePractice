@@ -12,7 +12,8 @@ easily, so it can afford to be picky. Four plans, by how much they bet:
 Orders, bet growth and speeds were picked on July 1 to November 1 only, with the edge there brought down to what November left of it (race.json has the numbers): `week` and
 `month` have the best chance within their time, `fast` the smallest bets whose typical time is within a tenth of the shortest. November 3 to December 22 was read once with 10 times the desk's bets for
 the week (15%), and once more after a reviewer had shown that the formula does better: that second number is less fresh. Another reviewer saw that the formula bets
-almost nothing just under its aim, where shots got stuck. It has aimed 2% past the goal since. That is also when `month` was added.
+almost nothing just under its aim, where shots got stuck. It has aimed 2% past the goal since. That is also when `month` was added. The formula needs to know how much the account moves in a
+typical window (`swing`). The live model bets less often than those that were tested, so it brings its own (careful.py).
 
 python3 race.py trades [days]      the small account's trades at every size, to data/exam/race.pkl
 python3 race.py score              chances and times; adds "race" to public/goal.json
@@ -90,23 +91,44 @@ def chances(P, C, bets, tries=20000, days=182):
     end = lambda w: dict(middle=float(np.median(w)), mean=float(w.mean()), out=float((w < .1 * RULE['start']).mean())); return dict(by={d: float((t <= d).mean()) for d in DAYS if d <= days}, middle=num(q(.5)), lucky=num(q(.2)), unlucky=num(q(.8)), out=float((low < .1 * RULE['start']).mean()), week=end(path[:, 7]), end=end(path[:, -1]))
 
 
-def starts(T, found):
-    """One-week shots started on every real day since April: how many got there, by the chances a day in the week before (careful.py)."""
-    out = []
+def swing(T):
+    """The dollars a contract wins or loses in a typical window, with orders of 20 contracts. A model that bets less often has a smaller one."""
+    return float(np.sqrt((grids(T, 'usual')[0][SIZES.index(20.)] ** 2).mean()) / 20)
+
+
+def starts(T):
+    """One-week shots with the models of the time, started on every real day since April, by the month they started in: how many there were and how many got there. Those from October 27 to November 2 are missing, because November 2 has no trades."""
+    out = {}
     for way in ('before', 'usual'):
-        P, C = grids(T, way); days = [str(np.datetime64('2025-12-11') + int(x)) for x in np.unique(np.concatenate([T[way, w][:, 1].astype(int) // 96 for w in SIZES]))]; n = np.array([found[d] for d in days], float); at = np.arange(7, len(days) - 6)
-        assert (np.diff(np.array(days, 'datetime64[D]')).astype(int) == 1).all(); h, _, _ = play(P, C, at[:, None] + np.arange(7), RULE['bets']['week']); out += [(n[i - 7:i].mean(), x >= 0) for i, x in zip(at, h)]
-    x = np.array(out); return [dict(low=a, high=b, of=int(m.sum()), hit=int(x[m, 1].sum())) for a, b in ((0, 250), (250, 350), (350, 450), (450, 768)) for m in [(x[:, 0] >= a) & (x[:, 0] < b)]]
+        P, C = grids(T, way); days = [str(np.datetime64('2025-12-11') + int(x)) for x in np.unique(np.concatenate([T[way, w][:, 1].astype(int) // 96 for w in SIZES]))]; assert (np.diff(np.array(days, 'datetime64[D]')).astype(int) == 1).all()
+        at = np.arange(len(days) - 6)
+        for i, h in zip(at, play(P, C, at[:, None] + np.arange(7), RULE['bets']['week'])[0]): m = out.setdefault(days[i][:7], [0, 0]); m[0] += 1; m[1] += int(h >= 0)
+    return [dict(month=m, of=a, hit=b) for m, (a, b) in sorted(out.items())]
 
 
-def today(T, P, C):
-    """What a start is worth with a model that trusts itself as little as the live one does now (careful.py): `now` on all the days and on the newer half alone, `levels` for more and fewer chances a day."""
+def worlds(P, C, b, days, many=200):
+    """The chance of the goal in each of `many` worlds these few days could have come from."""
+    return (play(P, C, draw(P.shape[1], days, 200000 if days <= 28 else 40000, seed=2, worlds=many), b)[0] >= 0).reshape(-1, many).mean(0)
+
+
+def today(T, n):
+    """What a start is worth with a model that trusts itself as little as the live one does now, with bets sized for it (careful.py). Every pair: all days since November 3, and the newer half of them alone."""
     f = E.OUT + 'careful.pkl'
     if not os.path.exists(f): return None
-    c = pickle.load(open(f, 'rb')); own = next(x for x in c['levels'] if x['k'] == c['k'])['trades']; by = lambda P, C: {g: chances(P, C, b)['by'][HORIZON[g]] for g, b in RULE['bets'].items()}; p, q = grids(own, 'usual'); n = P.shape[1]; assert p.shape == P.shape
-    old, new = by(p, q), by(p[:, n // 2:], q[:, n // 2:]); week, month = chances(p, q, RULE['bets']['week']), chances(p, q, RULE['bets']['month'])
-    return dict({k: c[k] for k in ('first', 'last', 'live', 'then', 'k')}, trained=c['model']['last'], now={g: [old[g], new[g]] for g in old}, end=dict(week=week['end'], month=month['end']), levels=[dict(chances=c['tested'], own=False, **by(P, C)), *(dict(chances=x['chances'], own=x['k'] == c['k'], **by(*grids(x['trades'], 'usual'))) for x in c['levels'])], ways={k: by(*grids(own, *a)) for k, a in WAYS.items() if k != 'usual'},
-                longer={d: float((play(p, q, draw(n, d, 20000), RULE['bets']['month'])[0] >= 0).mean()) for d in (14, 56, 91)}, starts=starts(T, c['found']))
+    c = pickle.load(open(f, 'rb')); own = next(x for x in c['levels'] if x['k'] == c['k']); size = [x['size'] for x in c['honest']['blocks']]; plan = lambda s: {g: dict(b, swing=s) if isinstance(b, dict) else b for g, b in RULE['bets'].items()}; late = lambda g: tuple(x[:, n // 2:] for x in g)
+    ways = {q: grids(own['trades'], *a) for q, a in WAYS.items()}; assert ways['usual'][0].shape[1] == n; pair = lambda g, f: [f(*g), f(*late(g))]; out = {}
+    for g, b in plan(own['swing']).items():
+        h = HORIZON[g]; L = h if isinstance(b, dict) else 7; w = pair(ways['usual'], lambda P, C: worlds(P, C, b, h)); full = pair(ways['usual'], lambda P, C: chances(P, C, b, days=h)); real = play(*ways['usual'], np.arange(n - L + 1)[:, None] + np.arange(L), b)[0]
+        out[g] = dict(chance=[x['by'][h] for x in full], end=[x['end'] for x in full], sure=[[float(np.quantile(x, .1)), float(np.quantile(x, .9))] for x in w], poor=[float((x < RULE['start'] / RULE['goal']).mean()) for x in w], tries=dict(of=len(real), hit=int((real >= 0).sum())), **{q: pair(ways[q], lambda P, C: chances(P, C, b, days=h)['by'][h]) for q in ('real', 'worse', 'behind')},
+                      old=[chances(*x, RULE['bets'][g], days=h)['by'][h] for x in (ways['usual'], late(ways['usual']))])      # old: the same with bets sized for the models that were tested
+        if isinstance(b, dict): out[g].update(first=first(b), around=[chances(*ways['usual'], dict(b, swing=q * b['swing']))['by'][h] for q in (.7, .85, 1.2, 1.4)])      # around: the swing guessed wrong
+    month = plan(own['swing'])['month']; return dict({k: c[k] for k in ('first', 'last', 'live', 'tested', 'k')}, trained=c['model']['last'], swing=own['swing'], chances=own['chances'], bets=[len(x['usual', 20.]) / n for x in (own['trades'], T)], plans=out, longer={d: pair(ways['usual'], lambda P, C: float((play(P, C, draw(P.shape[1], d, 20000), month)[0] >= 0).mean())) for d in (14, 56, 91)},
+                levels=[dict(k=x['k'], chances=x['chances'], swing=x['swing'], **{g: [chances(*z, b)['by'][HORIZON[g]] for z in (y, late(y))] for g, b in plan(x['swing']).items() if isinstance(b, dict)}) for x in c['levels'] for y in [grids(x['trades'], 'usual')]], months=starts(T), honest=dict({k: c['honest'][k] for k in ('slope', 'tilt', 'error')}, newest=size[-1], biggest=max(size)))
+
+
+def first(b):
+    """How many times the desk's bets the first bet of a plan with a deadline is."""
+    G = b['aim'] * RULE['goal']; return b['times'] * G * height(RULE['start'] / G) / (b['swing'] * np.sqrt(b['days'] * 96)) / (.016 * RULE['start'])
 
 
 def score():
@@ -115,14 +137,14 @@ def score():
     out['trades'] = {q: {str(int(w)): {k: v for k, v in E.stats(T[q, w]).items() if k in ('n', 'cents', 'z', 'day')} for w in (5., 20., 80., 320., 1280.)} for q in ('usual', 'real', 'behind', 'shuffled', 'before')}
     for name, b in RULE['bets'].items():
         x = dict(name=name, bets=b, **{q: chances(*g[q], b) for q in (*WAYS, 'newer', 'before')}, shuffled=chances(*g['shuffled'], b, days=7)); k = x['horizon'] = HORIZON[name]
-        h, _, _ = play(P, C, draw(n, k, 40000, seed=2, worlds=200), b); p = (h >= 0).reshape(-1, 200).mean(0); x['sure'] = [float(np.quantile(p, .1)), float(np.quantile(p, .9))]      # the chance in the worlds these days could have come from
+        p = worlds(P, C, b, k); x['sure'] = [float(np.quantile(p, .1)), float(np.quantile(p, .9))]
         plan = isinstance(b, dict); L = b['days'] if plan else 7; real = np.array([[i + j for j in range(L)] for i in range(n - L + 1)]); h, _, path = play(P, C, real, b); x['weeks'] = dict(of=len(real), hit=int((h >= 0).sum()), best=float(path.max()), middle=float(np.median(path[:, -1])))      # every real week there was (every four weeks for `month`), one starting on each day
-        if plan: x['first'] = b['times'] * b['aim'] * RULE['goal'] * height(RULE['start'] / (b['aim'] * RULE['goal'])) / (b['swing'] * np.sqrt(L * 96)) / (.016 * RULE['start'])
+        if plan: x['first'] = first(b)
         if name == 'week': x['tries'] = np.round(path, 2).tolist()
         else: h, _, path = play(P, C, np.arange(L if plan else n)[None], b); x['path'] = [round(float(v), 2) for v in path[0]]; x['there'] = None if h[0] < 0 else float((h[0] + 1) / 96)
         if name == 'month': x['longer'] = {d: {q: float((play(*g[q], draw(g[q][0].shape[1], d, 20000), b)[0] >= 0).mean()) for q in ('usual', 'behind', 'newer')} for d in (14, 56, 91)}      # the same bets with another deadline
         out['gears'].append(x)
-    out['today'] = today(T, P, C)
+    out['today'] = today(T, n)
     return json.loads(json.dumps(out, default=float))
 
 

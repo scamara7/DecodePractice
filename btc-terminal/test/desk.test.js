@@ -108,9 +108,15 @@ test('a hole in the list of trades is closed before anything newer is read, howe
   try { await assert.rejects(d.feed(), /enough/); } finally { globalThis.fetch = real; }
   assert.deepEqual(asked, [null, null, '1000', '1000', '2000', '2000']); assert.deepEqual(took.map(t => t[0]), [0, 1000, 2000]); assert.deepEqual(took.slice(0, 2).map(t => t[1]), [-12000, -12000]); assert.ok(took[2][1] > -200 && took[2][1] < 1000, 'complete up to a tenth of a second before the first of them was asked for');
 });
-test('a coin that offers enough at any look is one chance, and windows with holes do not count', () => {
-  const r = new Race(M7, RACE, null), play = (open, looks, good) => { const w = { open, val: [], big: [], quote: [] }; for (let g = 240, i = 0; g <= D.LAST; g += 15, i++) { for (let c = 0; c < 9; c++) { const v = i >= looks ? NaN : L(good[c]?.includes(i) ? .56 : .5); w.val[c] = c ? [v, -v] : undefined; w.quote[c] = [.5, .51]; w.big[c] = [1, 1]; } w.mark = g; r.look(w, 0); } };
-  play(X.open, 36, { 2: [0], 5: [3, 4, 35], 8: [35] }); play(X.open + 900, 30, { 1: [1] }); play(X.open + 1800, 33, {}); assert.deepEqual(r.S.found, [[X.open, 3], [X.open + 1800, 0]]); assert.deepEqual(r.view().found, { windows: 2, day: 144 });
+test('after a refusal the next question arrives when Kalshi has room again', async () => {
+  const real = globalThis.fetch, d = new D.Desk(X.model, null), at = [], h = new Map(Object.entries({ cost: '50', limit: '600', remaining: '0', reset: '12' }).map(([k, v]) => ['x-ratelimit-' + k, v])); d.w = d.window(Math.floor(D.now() / 900000) * 900, 100); assert.equal(Math.round(D.pause(h)), 1000);
+  globalThis.fetch = async () => { at.push(performance.now()); if (at.length > 1) d.w = { get late() { throw new Error('enough'); } }; await new Promise(r => setTimeout(r, 300)); return { ok: false, status: 429, headers: h, arrayBuffer: async () => 0 }; };
+  try { await assert.rejects(d.feed(), /enough/); } finally { globalThis.fetch = real; } assert.ok(at[1] - at[0] > 980 && at[1] - at[0] < 1200, `${at[1] - at[0]} ms: a second after the first, not after its answer`);
+});
+test('a short or empty page does not close a hole', async () => {
+  const real = globalThis.fetch, d = new D.Desk(X.model, null), open = Math.floor(D.now() / 900000) * 900, t0 = D.now(), asked = [], took = []; d.w = d.window(open, 100); d.w.since = t0 - 4000; const page = (from, n) => ({ cursor: String(from + n), trades: Array.from({ length: n }, (_, i) => ({ ticker: 'OTHER', trade_id: from + i, created_time: new Date(t0 - (from + i) * 5).toISOString() })) }), pages = [{ trades: [] }, page(0, 300), {}, { trades: [] }, page(300, 100), page(400, 600)];
+  globalThis.fetch = async u => { asked.push(new URL(u).searchParams.get('cursor')); const p = pages.shift(); return { ok: true, json: async () => p }; }; d.take = (w, rows, polled) => { took.push([rows.length, polled > t0 - 1000]); if (!pages.length) throw new Error('enough'); };
+  try { await assert.rejects(d.feed(), /enough/); } finally { globalThis.fetch = real; } assert.deepEqual(asked, [null, null, '300', '300', '300', '400']); assert.deepEqual(took, [[300, false], [100, false], [600, true]]);
 });
 test('runs start, end and start again as they should', () => {
   const r = new Race(M7, RACE, null), DAY = 86400, w = t => { const w = { open: t }; r.begin(w); return w; }, of = g => r.S.runs.filter(x => x.gear === g), T = 20000 * DAY + 3600;
@@ -122,6 +128,7 @@ test('the shot bets by the deadline formula, as race.py does', () => {      // t
   const r = new Race(M7, RACE, null), T = 1e12, bet = (cash, left) => r.want({ gear: 'week', cash, end: T + left * 900000 }, T);
   for (const [cash, left, n] of [[250, 672, 43.86318], [250, 96, 116.05107], [40, 300, 13.3072], [2500, 400, 309.12118], [7000, 50, 956.63737], [9990, 4, 32.75379], [5000, 1, 2000]]) near(bet(cash, left), n, 1e-5 * n, `$${cash}, ${left} windows left`);
   const past = new Race(M7, { ...RACE, bets: { week: { days: 7, times: 1.5, swing: .771, aim: 1.02 } } }, null), beyond = (cash, left) => past.want({ gear: 'week', cash, end: T + left * 900000 }, T); near(beyond(250, 672), 44.0034, 1e-3, 'aimed past the goal'); near(beyond(9998, 240), 61.5048, 1e-3, 'just under the goal'); assert.ok(bet(9998, 240) < 1);      // aimed at the goal itself it would give up there
+  const own = new Race({ ...M7, race: { swing: .771 / 2 } }, RACE, null); near(own.want({ gear: 'week', cash: 250, end: T + 672 * 900000 }, T), 2 * 43.86318, 1e-3, 'a model that moves the account half as much bets twice as much'); near(own.want({ gear: 'fast', cash: 1000 }, T), 48, 1e-9, 'without a deadline nothing changes');
   assert.equal(bet(0, 10), 0); assert.equal(bet(-1, 10), 0); assert.equal(height(1), 0); near(r.want({ gear: 'fast', cash: 1000 }, T), 48, 1e-9, 'fast');
 });
 test('a shot counts when its week is over, and only if the computer was on', () => {
@@ -169,10 +176,20 @@ test('a clock that is wrong either way is put right, and setting it moves nothin
   try {
     assert.ok(d.jumped); for (const ms of [200, -30, 4500, -900, 0]) assert.ok(await wrong(ms) <= 8, `${ms}`); assert.ok(!d.jumped);
     globalThis.fetch = async () => null; await d.clock(); assert.ok(Math.abs(D.now() - clock()) <= 8 && !d.jumped);      // no answer: the time goes on as it was
+    globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 120)); const serverTime = clock(); return { ok: true, json: async () => ({ serverTime }) }; }; await d.clock(); assert.ok(Math.abs(D.now() - clock()) <= 8, 'answers that were slow on one way only do not spoil it');
     for (const h of [3600000, -3600000]) { Date.now = () => clock() + h; assert.ok(Math.abs(D.now() - clock()) <= 8 && d.jumped); } Date.now = clock; assert.ok(!d.jumped);
     let asked = 0;      // the computer sleeps for ten minutes while an answer is on its way: its stopwatch stands still
     globalThis.fetch = answer(0, () => { if (++asked === 2) { Date.now = () => clock() + 600000; globalThis.fetch = answer(600000); } }); await d.clock(); if (d.jumped) await d.clock(); assert.ok(!d.jumped && Math.abs(D.now() - clock() - 600000) <= 8);
+    Date.now = () => clock() + 1200000; globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 60)); const serverTime = clock() + 1200000; await new Promise(r => setTimeout(r, 60)); return { ok: true, json: async () => ({ serverTime }) }; }; await d.clock(); assert.ok(Math.abs(D.now() - clock() - 1200000) <= 25, 'when nothing is known the middle of the quickest answer counts');
   } finally { Date.now = clock; globalThis.fetch = real; await wrong(0); globalThis.fetch = real; }
+});
+test('the time is measured at the start and again in every new window', async () => {
+  let asked = 0, turns = 0; const opened = new Set(); class Still extends D.Desk { async load() {} async clock() { asked++; this.ran = Date.now() - performance.now(); } async history() {} async prices() {} stream() {} feed() {} begin(w) { opened.add(w.open); } async tickAt() {} get streaming() { if (++turns > 2) throw new Error('enough'); return true; } set streaming(x) {} }
+  await assert.rejects(new Still(X.model, null).run(), /enough/); assert.equal(asked, 1 + opened.size); assert.ok(opened.size);
+});
+test('looks without a complete list of trades are counted, also when nothing trades', async () => {
+  let kept = 0; class Blind extends Quiet { async prices() {} lag() { return 0; } async books() {} save() { kept++; } } const d = new Blind(X.model), w = d.w = d.window(X.open, 100); w.tr = X.trades; w.prev = X.prev;
+  await d.tickAt(240, w); d.polled = 0; await d.tickAt(255, w); assert.deepEqual(d.S.looks, [2, 1]); assert.ok(w.val.slice(1).every(v => v.every(Number.isNaN))); assert.equal(kept, 0); await d.tickAt(D.LAST, w); assert.deepEqual(d.S.looks, [3, 2]); assert.equal(kept, 1);
 });
 test('the real books are read when the orders arrive, not when the look begins', async () => {
   class Books extends Quiet { arrival() { return this.sec * 1000 + 300; } opinion() { return [L(.6), L(.4)]; } async depth() { this.read = Date.now(); return { ETH: [new Map([[.49, 5]]), new Map([[.5, 5]])] }; } }

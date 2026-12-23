@@ -72,17 +72,23 @@ def shape(q, bid, h):
     return np.log(w / (1 - w)), np.nan_to_num(np.minimum(.25 / v, h['big']), nan=1.) * np.where((t >= a) & (t < b), k, 1.)[:, None, None]
 
 
+def grown(q, bid, e0, power):
+    """More contracts for more value: (value over the best bid / the least we ask for) to the given power, from 1 to 3 times that least."""
+    return np.nan_to_num(np.clip((1 / (1 + np.exp(-q)) - bid) / e0, 1, 3) ** power, nan=1.)
+
+
 def trade(a):
     """All settings for one coin-day; `sig` holds every coin's opinions for that day. Rows: coin, slot (from START), won, dollars paid, contracts, ms, side, seconds live, value over price, price."""
     coin, d, every, grid = a; b = O.book(coin, d); c0 = F.ALT.index(coin)
     if b is None: return None
     bid = bids(d)
-    i0 = (D.date.fromisoformat(d) - D.date.fromisoformat('2025-12-11')).days * 96; base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); j = ((b['close'] - 900 - base) // 900).astype(int); out = []
+    books = {l: O.arrival(b, l) for l in {g['lat'] for g in grid} if l % 1000}; i0 = (D.date.fromisoformat(d) - D.date.fromisoformat('2025-12-11')).days * 96; base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); j = ((b['close'] - 900 - base) // 900).astype(int); out = []
     for g in grid:
         w = g.get('w', .5); q = (w * every[..., 0] + (1 - w) * every[..., 1]).astype(np.float64); G = F.GRID; lo, hi = np.searchsorted(G, g['lo']), np.searchsorted(G, g['hi'], 'right') - 1; size = 1.
         if g.get('shape'): q, size = shape(q, bid, g['shape']); size = size[c0]
+        if g.get('grow'): size = size * grown(q, bid, g['e0'], g['grow'])[c0]
         s = q[c0][j]; share = (1 / (1 + g['rho'] * np.maximum(same_way(q, bid, g['e0'], g['lo']) - 1, 0)) * size)[j] if g.get('rho') else None
-        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share, b['cent'], g.get('last', 0)); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
+        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share, b['cent'], g.get('last', 0), books.get(g['lat'])); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
         out.append(np.c_[np.full(m.sum(), Q.COINS.index(coin)), i0 + j[m], y, o[m, 2], o[m, 3], o[m, 4], o[m, 1], np.full(m.sum(), o[:, 6].mean()), o[m, 7], o[m, 5]])
     return out
 

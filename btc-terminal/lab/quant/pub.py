@@ -1,16 +1,19 @@
 """Days that Kalshi's archive does not serve yet, rebuilt from its public daily trade files (kalshi-public-docs, reporting/trade_data_<day>.json.gz).
 
-The files hold every trade with price, size and exact time, but not who started it. So:
+The files hold every trade with its price and size, but not who started it, and before December 7 they give the time in whole seconds. So:
 - the taker's side, needed for the best prices, the order flow and how our orders fill, comes from a classifier that is right about 77% of the time (`sides`);
-- best prices at the end of every minute are Kalshi's own (candles from lab/fetch.mjs and lab/archive.mjs), in between they come from the rebuilt tape,
-  which is within a tick of the truth 92% of the time.
-`check` runs the same steps on October days whose true tape we have. Version 6 makes $1,719 a day there against $1,493 on the true tape (24 days, 300 contracts):
-rebuilt days look about 15% too good.
+- where the time inside the second is missing it comes from the trade's place in the file, which is in time order across all markets (`ranked`). On December days that
+  have both it is typically 0.1 s off;
+- best prices at the end of every minute are Kalshi's own (candles from lab/fetch.mjs and lab/archive.mjs), in between they come from the rebuilt tape. That is
+  within a tick of the prices from the true tape about 90% of the time, and of Kalshi's own quotes 65 to 80%: trades do not show the whole book.
+`check` does all this to October days whose true tape we have. On 24 of them version 6 made 15% more on the rebuilt tapes than on the true ones when the exact times
+were kept, and 5% more with whole seconds; both are within luck. The results count on 15% less to be safe.
+A download that breaks off leaves a file that looks fine but ends early. `day` compares every window with the volume of Kalshi's own candles and refuses a day with holes.
 
 ./pub.sh <first day> <last day>            downloads and filters days (New York dates) into data/pub/<day>.rec and data/pub/all/<day>.rec
 python3 pub.py sides                       trains the classifier on three October days
 python3 pub.py build 2026-11-02 2026-12-22     tapes and features for whole UTC days
-python3 pub.py check 2026-10-06 2026-10-31     the same from the true tapes with the side thrown away
+python3 pub.py check 2026-10-06 2026-10-31     the same from the true tapes, with side and milliseconds thrown away
 """
 import os, sys, json, time, datetime as D, numpy as np, numba as nb
 from concurrent.futures import ProcessPoolExecutor
@@ -101,12 +104,28 @@ def features(d):
     np.savez(f'{out}{d}.tmp.npz', **X[False]); os.replace(f'{out}{d}.tmp.npz', f'{out}{d}.npz')
 
 
+def ranked(sec):
+    """Milliseconds from a trade's place among all trades of its second. The nine coins make about 80 trades a second, so that is many marks."""
+    u, st, cnt = np.unique(sec, return_index=True, return_counts=True); j = np.searchsorted(u, sec); return ((np.arange(len(sec)) - st[j] + .5) / cnt[j] * 1000).astype(np.uint16)
+
+
 def part(e):
-    """One day of Kalshi's public trades. Bitcoin, which only feeds features, comes from the older file without milliseconds."""
-    if Q.GOODS: return np.fromfile(f'{RAW}all/{e}.rec', ALL)
-    r = np.fromfile(f'{RAW}{e}.rec', REC); a = np.fromfile(f'{RAW}all/{e}.rec', ALL); b = np.zeros((r['coin'] == 0).sum(), ALL)
-    for n in REC.names: b[n] = r[n][r['coin'] == 0]
-    return np.concatenate([b, a[a['coin'] < 9]])
+    """One day of Kalshi's public trades. Files before December 7 only know the second, and Bitcoin, which only feeds features, comes from such a file on every day."""
+    a = np.fromfile(f'{RAW}all/{e}.rec', ALL); known = a['ms'].any()
+    if not known: a['ms'] = ranked(a['sec'])
+    if Q.GOODS: return a
+    a = a[a['coin'] < 9]; r = np.fromfile(f'{RAW}{e}.rec', REC); ms = ranked(r['sec']); btc = r['coin'] == 0; b = np.zeros(btc.sum(), ALL)
+    for n in REC.names: b[n] = r[n][btc]
+    if not known: assert (~btc).sum() == len(a) and (r['sec'][~btc] == a['sec']).all(), e; a['ms'] = ms[~btc]      # with Bitcoin's trades in between there are more marks in a second
+    return np.concatenate([b, a])
+
+
+def holes(coin, d):
+    """Windows of a rebuilt day that hold less than 90% of the contracts Kalshi's own candles count: a download that broke off."""
+    try: x = T.load(coin, d); got = dict(zip(x['close'].tolist(), np.bincount(x['k'], weights=x['n'], minlength=len(x['close']))))
+    except FileNotFoundError: got = {}
+    base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); f = f'{Q.FEED}{coin}.json' if Q.GOODS else f'{HERE}/../../data/{coin}.json'
+    return [int(m[0]) for m in json.load(open(f))['markets'] if base < m[0] <= base + 86400 and m[3] and got.get(int(m[0]), 0) < .9 * m[3]]
 
 
 def day(a):
@@ -115,14 +134,14 @@ def day(a):
     if os.path.exists(f'{PUB}{FINER}{d}.npz'): return d, 0
     t = time.time(); model = lgb.Booster(model_file=SIDES); base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); close = np.array([base + 900 * (i + 1) for i in range(96)])
     if fake:
-        T.DIR = TRUE
-        for c in dict.fromkeys(Q.COINS):
-            if not os.path.exists(f'{TRUE}{c}-{d}.bin'): continue
-            x = T.load(c, d); write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model, x['ms'] % 1000 if c != 'BTC' else None)
+        T.DIR = TRUE; X = {c: T.load(c, d) for c in dict.fromkeys(Q.COINS) if os.path.exists(f'{TRUE}{c}-{d}.bin')}; at = np.concatenate([(x['close'][x['k']].astype(np.int64) - 900) * 1000 + x['ms'] for x in X.values()]); o = np.argsort(at, kind='stable'); ms = np.empty(len(at), np.int64); ms[o] = ranked(at[o] // 1000)
+        for (c, x), m in zip(X.items(), np.split(ms, np.cumsum([len(x['ms']) for x in X.values()])[:-1])): write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model, m if c != 'BTC' else None)
     else:
         r = np.concatenate([part(e) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]);  K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
         for coin in dict.fromkeys(Q.COINS): m = r['coin'] == CODE.index(coin); m.any() and write(coin, d, close, k[m].astype(np.int64), sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model, r['ms'][m].astype(np.int64) if coin != 'BTC' else None)
-    use(); features(d); return d, time.time() - t
+    use(); bad = {} if fake else {c: n for c in dict.fromkeys(Q.COINS) for n in [len(holes(c, d))] if n}
+    if bad: raise ValueError(f'{d}: trades are missing, windows per market: {bad}. Delete that day and the day before in data/pub and data/pub/all, then run pub.sh again')
+    features(d); return d, time.time() - t
 
 
 if __name__ == '__main__':
@@ -135,7 +154,7 @@ if __name__ == '__main__':
                 if not os.path.exists(f'{T.DIR}{c}-{d}.bin'): continue
                 x = T.load(c, d); i = rng.random(len(x['p'])) < .3; A.append(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))[i]); B.append(x['yes'][i])
         g = lgb.train(dict(objective='binary', num_leaves=63, learning_rate=.15, num_threads=3, verbosity=-1), lgb.Dataset(np.concatenate(A), np.concatenate(B).astype(float)), 60); g.save_model(SIDES)
-        for d in ('2026-10-28',) if Q.GOODS else ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT for x in [T.load(c, d)]))
+        for d in ('2026-10-28',) if Q.GOODS else ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT if os.path.exists(f'{T.DIR}{c}-{d}.bin') for x in [T.load(c, d)]))
     else:
         a, b = D.date.fromisoformat(sys.argv[2]), D.date.fromisoformat(sys.argv[3]); days = [str(a + D.timedelta(i)) for i in range((b - a).days + 1)]; fake = sys.argv[1] == 'check'
         if not fake: days = [d for d in days if all(os.path.exists(f'{RAW}all/{e}.rec' if Q.GOODS else f'{RAW}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]

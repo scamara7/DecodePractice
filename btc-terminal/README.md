@@ -4,10 +4,10 @@ A hideous Bitcoin trading terminal for Kalshi's 15-minute and hourly BTC contrac
 Unofficial parody, not affiliated with Kalshi.
 
     cd btc-terminal
-    node server.mjs      # Node 18+, nothing to install
+    node server.mjs      # Node 22+, nothing to install
     # open http://127.0.0.1:4200
 
-`node --test` checks the indicators, fees, fills and settlement.
+`node --test test/*.test.js` checks the indicators, fees, fills, settlement and the desk.
 
 - **Live**: with the server running, prices come from Kalshi's public API and Coinbase. No account or key needed.
 - **Simulated**: without the server, the page makes up its own market and says so in the top banner.
@@ -15,7 +15,7 @@ Unofficial parody, not affiliated with Kalshi.
   remove liquidity from it or wait in a queue, so results are kinder than reality. Fees are estimates.
 - **Toy fair value**: a driftless lognormal on Coinbase spot. Kalshi settles on a 60-second average of
   CF Benchmarks' BRTI, so a "gap" is not an edge.
-- Behind an HTTPS proxy on Node 22.21+ or 24+, start it with `NODE_USE_ENV_PROXY=1`.
+- Behind an HTTPS proxy (Node 22.21+ or 24+), start it with `NODE_USE_ENV_PROXY=1`.
 
 ## Strategy lab
 
@@ -92,56 +92,115 @@ there is room. Resting orders pay no fee. Orders are watched every second and pu
 their risk: near 0 and 100¢ it asks for less and buys up to twice as much, and it halves its orders from 8 to 16 UTC, the weakest
 hours. Orders are full size at the account's best level and shrink to nothing at 40% below it.
 
-**On paper it met the goal until October and falls short since November.** Every month starts again at $25,000:
+**On paper it meets the goal, unless other bots always get filled first.** Every month starts again at $25,000:
 
-| | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-22 |
+|  | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-22 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| As simulated | 7.3x | 5.3x | 3.4x | 7.5x | 6.6x | 6.4x | 5.3x | 1.8x | 1.5x |
-| Others in front | 2.3x | 1.5x | 2.1x | 4.1x | 3.4x | 4.0x | 3.5x | 1.2x | 1.2x |
-| ½¢ worse | 6.2x | 4.2x | 2.3x | 6.2x | 5.0x | 4.8x | 3.6x | 1.0x | 1.0x |
-| Worst fall | 9% | 8% | 19% | 13% | 13% | 20% | 26% | 30% | 33% |
+| As simulated | 6.5x | 4.9x | 3.5x | 8.4x | 6.5x | 6.6x | 5.9x | 4.3x | 1.8x |
+| Only real trades | 2.6x | 1.7x | 2.9x | 5.3x | 4.0x | 5.3x | 5.4x | 3.6x | 1.5x |
+| Others in front | 2.2x | 1.3x | 2.4x | 4.4x | 2.6x | 4.3x | 3.9x | 2.1x | 1.1x |
+| ½¢ worse | 5.5x | 3.9x | 2.5x | 7.2x | 5.0x | 5.2x | 4.2x | 2.9x | 1.3x |
+| Worst fall | 12% | 9% | 16% | 10% | 13% | 24% | 20% | 22% | 28% |
 
-April to October helped to pick the rule. A year of days like November's and December's would make 2.3x in an average month and
-double about 6 months of 12. The chance of 9 or more is 1 in 4, and 1 month in 7 loses money.
+A year made of days like the 50 since November 3:
 
-- **What history cannot show.** Other bots see a resting order and may step in front of it. If they always did, the edge would be
-  within luck: $341 a day instead of $933. Only live trading shows how often they do.
-- **The exam.** Version 2 asked for 5¢ and was locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. It is the only
-  rule fixed before anyone had seen November and December, and it stayed below its mark there: +1.7¢, z 1.6.
-- **Version 3.** Kalshi's prices got faster and 5¢ became rare, so it asks for 3¢.
-- **Version 4** adds the bets that follow their risk.
-- **Version 5** took the same model to gold, silver, oil, gas, copper, platinum and palladium. It looked great in September and
-  October. Rule and size were locked, then it got one test, November 3 to December 22, and failed: +0.15¢ a contract, z 0.4. The
-  desk does not trade these markets.
-- **Version 6** is version 4 on the coins with a smoother brake and faster orders. Prices come by stream, so an order is live half a
-  second after a look instead of two. Versions 3, 4 and 6 were all picked with November and December in view, so those months are
-  no fair test of them. The first fair days start on December 23. At this edge it takes about four months of them to rule out luck.
-- **Speed matters.** With orders 5 seconds late the last two months make $502 a day instead of $933.
-- **The edge is thin now.** With every price ½¢ worse than simulated, November and December make nothing.
-- **November and December are rebuilt** from Kalshi's public daily files, which do not say who started a trade. That is guessed
-  from earlier prices, right 76% of the time. On 24 October days the rebuilt tape makes $1,719 a day and the true one $1,493, so
-  these two months may look about 15% too good.
+| | Average month | Months doubled | 9 or more | Months that lose |
+| --- | --- | --- | --- | --- |
+| As simulated | 3.6x | 10 of 12 | 77% | 2% |
+| 15% less profit | 3.1x | 9 of 12 | 59% | 5% |
+| Only real trades | 2.9x | 9 of 12 | 60% | 3% |
+| ½¢ worse | 2.6x | 7 of 12 | 40% | 9% |
+| Orders 5 s late | 2.3x | 6 of 12 | 30% | 11% |
+| Others in front | 1.9x | 5 of 12 | 14% | 14% |
+
+- **Reading the tables.** Every month starts at $25,000: profit is taken out, a loss is topped up. Left alone, the account stops
+  doubling, because orders stop at 800 contracts. The live paper account is never topped up. "9 or more" is the chance that at least
+  9 of the 12 months double. It allows for 50 days being too few to know the true edge; if every day were just like one of
+  them it would be 94%. The middle month makes 3.6x and a losing month loses $3,612 on average. In a typical
+  year the account is 33% under its best level at some point.
+- **Others in front is the big unknown.** Other bots see a resting order and may step in front of it. Paper trading cannot show how
+  often they do. Only small real orders can, and there is no code for those here.
+- **The edge is shrinking.** November 3 to 27 made +2.1¢ a contract, November 28 to December 22 +1.1¢. Their z is 3.7 and 1.6. z says
+  how far a result is from luck: above 2 is unlikely to be luck.
+- **No fair test yet.** Version 7 was picked on July to October, but November and December had been looked at before. The first fair
+  days start on December 23. At this edge, one or two months of them tell skill from luck.
+- **Speed matters.** With orders live 5 seconds after a look the days since November 3 make $899 a day instead of $1,548,
+  always asking for 400 contracts. The desk needs half a second, 0.3 s of it assumed for the way to Kalshi.
 - **Fills are strict.** Orders wait behind the usual queue. A shallow dip through our price only brings what was really sold there. A
-  deep move fills the whole order, so losers never get away with a partial fill.
-- **No peeking.** Each week is traded by a model trained only on earlier days. Tests scramble the future and check that nothing
-  the model sees moves.
-- **Tried and dropped:** looking every 5 seconds, the order flow of Binance's futures, one market of its own for Bitcoin, buying at the
-  offer, the rules people teach.
-- **Live, on paper:** `node server.mjs` trades the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is
-  in `data/desk.json`. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every week.
+  deep move fills the whole order, so losers never get away with a partial fill. That also fills contracts nobody traded: "only real
+  trades" leaves them out, a third of the profit until October and a fifth since.
+- **One tick above the bid** is rarely as good as it sounds. The trade files do not show the order book, and in the real one about half
+  of these orders would be refused and most others stand behind somebody. Where the real quotes are known, at every full minute, using
+  them changes the profit by less than 5%. The live desk checks every order against the real book.
+- **November and December are rebuilt** from Kalshi's public daily files. They do not say who started a trade; that is guessed, right 77%
+  of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On October
+  days that have both, the rebuilt tape made 5 to 15% more than the true one. That is the "15% less profit" line.
+- **No peeking.** Every model is trained only on earlier days. Tests scramble the future and check that nothing the model sees moves.
+  With another day's opinions the same orders lose $1,290 a day.
 
-      pip install numpy pandas scipy scikit-learn lightgbm numba
+What each version changed:
+
+| | |
+| --- | --- |
+| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. From November 3 to December 21, the only days any rule here met unseen: +2.4¢, z 2.1 (with December 22: +2.1¢, z 1.9) |
+| 3 | Asks for 3¢, because Kalshi's prices got faster and 5¢ became rare |
+| 4 | Bets follow their risk |
+| 5 | The same model on gold, silver, oil, gas, copper, platinum and palladium. Great in September and October, then one locked test: +0.15¢, z 0.4. Not traded |
+| 6 | Prices come by stream: an order is live half a second after a look instead of two. Smoother brake |
+| 7 | Seven models that remember different stretches of the past, averaged, and checked every week against the 84 days before. Since November 3 $1,565 a day against $1,430 for version 6, a lead within luck |
+
+Tried and dropped: looking every 5 seconds, selling a position back early, the order flow of Binance's futures, a market of its own for
+Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most: +1.6¢, z 1.2 on its test), the rules people teach.
+
+**Live, on paper:** `node server.mjs` trades the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is in
+`data/desk.json`. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
+
+## $250 TO $10,000
+
+40 times the money. A fair bet gets there 1 time in 40. Three small paper accounts try it beside the desk with the same model:
+
+| | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Typical time |
+| --- | --- | --- | --- | --- | --- | --- |
+| One-week shot | 10 times the desk’s | **15%** |  |  |  |  |
+| Fast | 3 times the desk’s | <1% | 45% | 84% | 94% | 4 weeks |
+| Safe | the desk’s | 0% | <1% | 26% | 76% | 10 weeks |
+
+- The shot stops after a week. A typical one ends at $296, the average one at $2,155, because a few get all the way. 21% end under $25. With a second week 31% would get there.
+- Fast and safe play on until they are there. 1% of the fast accounts fall under $25 on the way, almost none of the safe ones.
+- Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
+- All of this was picked on July to October, with the edge there cut to what November left of it. Then November 3 to December 22 was read once.
+- Of the 44 real weeks since November 3, the shot got there in 7. They came from two good stretches, mid-November and December 12 and 13.
+- 50 days tell these chances only roughly. For the shot it could be anything from 5% to 28%.
+- Cleverer ways to bet against a deadline (Browne's formula of 1999, a dynamic programme) did no better than bets of one size: near the goal the
+  orders get too big for the market.
+
+| | Shot, 1 week | Fast, 8 weeks | Safe, 13 weeks |
+| --- | --- | --- | --- |
+| As simulated | 15% | 84% | 76% |
+| Only real trades | 10% | 79% | 72% |
+| ½¢ worse | 10% | 64% | 49% |
+| Others in front | 4% | 40% | 26% |
+
+Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the other two start again when they are done.
+
+## Doing the research again
+
+      pip install numpy pandas scipy scikit-learn lightgbm numba      # and gcc for the public files
+      node lab/fetch.mjs 50 all && node lab/fetch.mjs 30 old          # Kalshi's one-minute quotes and results
       node lab/trades.mjs                        # every archived trade to November 1, hours and about 10 GB
       python3 lab/quant/k1s.py BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR 2025-12-10 2026-12-22   # one-second prices
       cd lab/quant && python3 fine.py            # features and test orders, one file per day
-      python3 exam.py run && python3 exam.py score   # the exam; writes public/goal.json
-      ./pub.sh 2026-11-01 2026-12-22             # newer days from Kalshi's public files
+      python3 exam.py run && python3 exam.py score   # version 2's exam; writes public/goal.json
+      ./pub.sh 2026-11-01 2026-12-22             # newer days from Kalshi's public files, about 14 GB to download, little kept
       python3 pub.py sides && python3 pub.py build 2026-11-02 2026-12-22
-      python3 now.py run && python3 now.py trades && python3 now.py score   # version 6; adds to public/goal.json
+      LAT=500 python3 fine.py && LAT=500 python3 pub.py build 2026-11-02 2026-12-22      # the same for orders live after half a second
+      python3 now.py run && python3 now.py trades && python3 now.py score   # version 7; adds to public/goal.json
+      python3 race.py trades && python3 race.py score   # $250 to $10,000
+      python3 speed.py                           # how fast Kalshi follows the coins
       python3 live.py                            # trains the live model on everything; writes public/desk-model.json
       python3 taught.py                          # the rules people teach, with Kalshi's fee
 
-How the rule was picked is written at the top of `lab/quant/exam.py` and `lab/quant/now.py`. The git history holds every frozen version.
+How each rule was picked is written at the top of `lab/quant/exam.py`, `now.py` and `race.py`. The git history holds every frozen version.
 
 | File | Job |
 | --- | --- |
@@ -157,6 +216,7 @@ How the rule was picked is written at the top of `lab/quant/exam.py` and `lab/qu
 | `lab/xrp.mjs`, `lab/archive.mjs`, `public/xrp.js` | the XRP camp |
 | `lab/quant/` | the desk's research: tape, features, order simulator, model, exam |
 | `desk.mjs`, `public/desk.js` | the desk live on paper, and its screen |
+| `race.mjs`, `public/race.js` | the $250 accounts, and their screen |
 | `public/lab.js` | strategy lab screen |
 | `public/draw.js` | every terminal chart |
 | `public/app.js` | tickets, tables, keys, noise, emoji |

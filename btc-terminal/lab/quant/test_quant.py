@@ -50,6 +50,16 @@ class Orders(unittest.TestCase):
         A = np.full((1, 900), .41); A[0, 240:] = .40; B = np.full((1, 900), .40); B[0, 240:] = .39; s = np.full((1, len(GRID), 2), np.nan); s[0, 4, 0] = 0.
         self.assertEqual(O.trade(*tape([(241500, .39, 0, 500)]), A, B, np.zeros((1, 900), np.float32), s, GRID, 4, 4, .04, .03, 1., 1000, 0., 100., .015, 1e9)[0][1], -1)
 
+    def test_post_only_half_a_second_later(self):                      # we see .40 and .42 and bid .41; 0.2 s later the offer falls to .41, so the order is refused; 0.7 s later it was already in the book
+        def fill(ms):
+            rows = [(1000, .42, 1, 10), (1500, .40, 0, 10), (239000, .42, 1, 10), (239500, .40, 0, 10), (240000 + ms, .41, 1, 10), (241000, .41, 0, 500)]; f, t, p, y, n = tape(rows); k = np.zeros(len(rows), np.int32); a, b, *_ = P.state(k, t, p, y, n, 1); s = np.full((1, len(GRID), 2), np.nan); s[0, 4, 0] = 0.
+            late = O.arrival(dict(k=k, ms=t, p=p, yes=y, n=n, A=a, B=b, close=[0], cent=False), 500); return O.trade(f, t, p, y, n, a, b, np.zeros((1, 900), np.float32), s, GRID, 4, 4, .04, .03, 1., 500, 0., 100., .015, 1e9, late=late)[0][3]
+        self.assertEqual(fill(200), 0); self.assertEqual(fill(700), 100)
+
+    def test_quotes_the_tape_does_not_know_stay_until_a_trade_moves_them(self):
+        f, t, p, y, n = tape([(1000, .42, 1, 10), (1500, .40, 0, 10), (5200, .41, 1, 10)]); a, b, *_ = P.state(np.zeros(3, np.int32), t, p, y, n, 1); A = a.copy(); A[0, 3:5] = .44
+        late = O.arrival(dict(k=np.zeros(3, np.int32), ms=t, p=p, yes=y, n=n, A=A, B=b, close=[0], cent=False), 500); self.assertEqual(late[0][0, 3], .44); self.assertEqual(late[0][0, 4], .41)
+
 
 class NoPeeking(unittest.TestCase):
     """Rewrites everything after second 420 of one 15-minute window with garbage and checks that no earlier feature, quote or fair value moves."""
@@ -108,6 +118,27 @@ class Money(unittest.TestCase):
         for i, w in enumerate(W): t = T[w]; s = t[:, 1].astype(int); np.add.at(X, (i, s // 96, s % 96), t[:, 2] * t[:, 4] - t[:, 3])
         for floor in (None, .6):
             p, low = G.month(T, 300, cap=600, floor=floor); m, f = G.play(X, W, np.arange(30)[None, None], 300., 600., -1. if floor is None else floor, True); self.assertAlmostEqual(p[-1] / G.CASH, m[0, 0], 6); self.assertAlmostEqual(low, f[0, 0], 6)
+
+
+class Version7(unittest.TestCase):
+    def test_the_weekly_correction_finds_what_is_there(self):
+        import now as N
+        rng = np.random.default_rng(3); n = 400000; lm = rng.normal(0, 1, n); d = rng.normal(0, .2, n); y = rng.random(n) < 1 / (1 + np.exp(-(lm - .05 + .7 * d))); a, b = N.trust(np.c_[rng.random(n), y, lm, d]); self.assertAlmostEqual(a, -.05, delta=.02); self.assertAlmostEqual(b, .7, delta=.07)
+
+    def test_many_models_in_one_file(self):
+        import lightgbm as lgb, live as V, desk as K
+        rng = np.random.default_rng(4); X = rng.normal(0, 1, (3000, len(F.NAMES))).astype(np.float32); y = (rng.random(3000) < 1 / (1 + np.exp(-X[:, 0]))).astype(float); M = [(rng.normal(0, .05, K.J), lgb.train(dict(objective='binary', num_leaves=7, verbosity=-1, seed=i), lgb.Dataset(X, y, init_score=X[:, 0]), 5)) for i in (1, 2)]
+        m = V.merge(M, -.02, .9, dict(mix=.2)); x = X[:50].astype(float); each = [.2 * (x[:, 0] + x[:, :K.J] @ l) + .8 * (x[:, 0] + g.predict(x, raw_score=True)) for l, g in M]; np.testing.assert_allclose([V.value(m, q) for q in x], x[:, 0] - .02 + .9 * (np.mean(each, 0) - x[:, 0]), atol=1e-4)
+
+    def test_a_broken_download_is_noticed(self):
+        import json, data as Q
+        keep = (T.DIR, B.HERE, Q.GOODS); tmp = tempfile.mkdtemp(); c = 1793491200 + 900      # November 1, 00:15 UTC
+        try:
+            os.makedirs(tmp + '/data'); T.DIR, B.HERE, Q.GOODS = tmp + '/', tmp + '/a/b', False; os.makedirs(B.HERE); r = np.zeros(2, T.REC); r['ms'] = 1000; r['px'] = 500; r['n'] = 50
+            with open(tmp + '/ETH-2026-11-01.bin', 'wb') as f:
+                for i in (0, 1): f.write(struct.pack('<II', c + 900 * i, 2) + r.tobytes())
+            json.dump(dict(markets=[[c, 0, 0, 100, []], [c + 900, 0, 0, 300, []], [c + 1800, 0, 0, 40, []]]), open(tmp + '/data/ETH.json', 'w')); self.assertEqual(B.holes('ETH', '2026-11-01'), [c + 900, c + 1800])
+        finally: T.DIR, B.HERE, Q.GOODS = keep; shutil.rmtree(tmp)
 
 
 if __name__ == '__main__': unittest.main()

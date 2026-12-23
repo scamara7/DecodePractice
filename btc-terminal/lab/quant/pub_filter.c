@@ -24,5 +24,5 @@ int main(void){
       else if(!strncmp(p,"price",5)){ r.px=(uint32_t)(atof(p+8)*10000+.5); fwrite(&r,sizeof r,1,stdout); ours++; on=0; }
     }
   }
-  fprintf(stderr,"%ld trades, %ld ours\n",all,ours); return 0;
+  fprintf(stderr,"%ld trades, %ld ours\n",all,ours); return fflush(stdout)||ferror(stdout)||ferror(stdin);
 }

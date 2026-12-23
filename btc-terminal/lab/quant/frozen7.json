@@ -1,0 +1,147 @@
+{
+ "name": "v7",
+ "first": "2026-11-03",
+ "last": "2026-12-22",
+ "retrain_days": 14,
+ "coins": [
+  "ETH",
+  "SOL",
+  "XRP",
+  "DOGE",
+  "BNB",
+  "HYPE",
+  "ZEC",
+  "NEAR"
+ ],
+ "enter": 0.03,
+ "keep": 0.02,
+ "kappa": 1.0,
+ "reaction_ms": 500,
+ "queue": 1.0,
+ "crowd": 1.0,
+ "strict": 1,
+ "fills": "hard",
+ "rho": 0.4,
+ "from_second": 240,
+ "to_second": 765,
+ "mix": 0.2,
+ "train_every": 2,
+ "trees": {
+  "objective": "binary",
+  "learning_rate": 0.03,
+  "num_leaves": 15,
+  "feature_fraction": 0.5,
+  "bagging_fraction": 0.7,
+  "bagging_freq": 1,
+  "lambda_l2": 50,
+  "verbosity": -1
+ },
+ "rounds": 250,
+ "ridge": 0.002,
+ "shape": {
+  "stretch": 3.0,
+  "big": 2.0,
+  "weak": [
+   8,
+   16,
+   0.5
+  ]
+ },
+ "what": "version 6 with a new model: seven models that remember different stretches of the past, averaged, and every week believed only as much as they deserved on the 84 days before (now.correct)",
+ "clean": "2026-12-23",
+ "money": {
+  "size": 400,
+  "cap": 800,
+  "floor": 0.6,
+  "what": "orders of size x (account - floor x best level) / ((1 - floor) x 25000) contracts, at most cap; with `shape` one order can be twice that",
+  "chosen": "as in version 6. The brake keeps the fall under 40% at every size, so the fall could not decide. On July 1 to November 1, with the edge brought down to 0.8 cents a contract, 200 contracts double 4.6 months of 12 and lose money in 3 of 100, 400 contracts 7.1 and 6, 600 contracts 7.7 and 10, 800 contracts 7.7 and 13"
+ },
+ "why": "How much of the past to learn from was the question. A model that knew only the days since August 1 had looked better than the desk's on November 3 to December 22, so those days are no test of this. The choice was made on July 1 to November 1, by daily profit at 400 contracts, with a rule written down before any memory was scored: the average of seven, corrected, made $2,738 a day against $2,664 for version 6, which is within luck (t 0.6). November 3 to December 22 was then read once for both",
+ "passes": "on days from December 23, 2026 on, from the rebuilt tapes: profit per contract above zero with z over 1.96, every 15-minute window counted once. At the profit of November and December that takes one to two months",
+ "from": "2026-02-24",
+ "memories": [
+  {
+   "days": null,
+   "half_life": 60
+  },
+  {
+   "days": null,
+   "half_life": 30
+  },
+  {
+   "days": null,
+   "half_life": 15
+  },
+  {
+   "days": 150,
+   "half_life": 60
+  },
+  {
+   "days": 90,
+   "half_life": 60
+  },
+  {
+   "days": 60,
+   "half_life": null
+  },
+  {
+   "days": 30,
+   "half_life": null
+  }
+ ],
+ "correct_days": 84,
+ "features": [
+  "lm",
+  "btc",
+  "eth",
+  "others",
+  "gap",
+  "gapb",
+  "d5",
+  "d15",
+  "d60",
+  "d180",
+  "bd5",
+  "bd15",
+  "bd60",
+  "z5",
+  "z15",
+  "z30",
+  "z60",
+  "z180",
+  "z600",
+  "z1800",
+  "z7200",
+  "b5",
+  "b15",
+  "b30",
+  "b60",
+  "b180",
+  "i60",
+  "i180",
+  "i600",
+  "o10",
+  "o30",
+  "o60",
+  "o300",
+  "bo10",
+  "bo30",
+  "bo60",
+  "k15",
+  "k60",
+  "k180",
+  "bk15",
+  "bk60",
+  "prev",
+  "t",
+  "spread",
+  "age",
+  "lv",
+  "cv",
+  "volr",
+  "volr2",
+  "sigma",
+  "bvolr",
+  "hour"
+ ]
+}

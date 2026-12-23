@@ -15,11 +15,16 @@ def book(coin, day):
     if not os.path.exists(f'{T.DIR}{coin}-{day}.bin'): return None
     x = P.build(coin, day)
     if x is None: return None
-    K = len(x['close']); first = np.searchsorted(x['k'], np.arange(K + 1)); return dict(first=first, ms=x['ms'], p=x['p'], yes=x['yes'], n=x['n'], A=x['a'], B=x['b'], V=lgt(x['fair']).astype(np.float32), close=x['close'], res=x['res'], cent=x['cent'])
+    K = len(x['close']); first = np.searchsorted(x['k'], np.arange(K + 1)); return dict(first=first, k=x['k'], ms=x['ms'], p=x['p'], yes=x['yes'], n=x['n'], A=x['a'], B=x['b'], V=lgt(x['fair']).astype(np.float32), close=x['close'], res=x['res'], cent=x['cent'])
+
+
+def arrival(b, lat):
+    """Ask and bid as they are `lat` ms after the end of every second, when an order sent then arrives: the quotes we saw, unless trades have moved them since."""
+    f = lambda ms: P.state(b['k'], ms, b['p'], b['yes'], b['n'], len(b['close']), cent=b['cent'])[:2]; return [np.where(new == old, seen, new) for new, old, seen in zip(f(b['ms'] - lat), f(b['ms']), (b['A'], b['B']))]
 
 
 @nb.njit(cache=True)
-def trade(first, ms, p, yes, n, A, B, V, sig, grid, g0, g1, e0, keep, kappa, lat, queue, want, least, crowd, strict=0, share=None, cent=False, last=0):
+def trade(first, ms, p, yes, n, A, B, V, sig, grid, g0, g1, e0, keep, kappa, lat, queue, want, least, crowd, strict=0, share=None, cent=False, last=0, late=None):
     """The model speaks at every `grid` time (seconds since the open), indices g0..g1. New orders go out only then, when a side is worth `e0` more
     than the best bid; they join it, or beat it by one tick when the spread leaves room. An order is re-valued at each grid time and watched every
     second in between: its value moves with the coin's own price (`kappa` times the change in spot-only log-odds), and it is pulled when value
@@ -32,6 +37,7 @@ def trade(first, ms, p, yes, n, A, B, V, sig, grid, g0, g1, e0, keep, kappa, lat
     fee, or when it was already offering at our price. Orders that dip and recover fill partly, orders that keep falling fill in full.
     `last`: other bots always stand in front of us, so we get only what trades below our price, and only as much as was traded.
     `share` [contract, grid, side]: part of `want` to ask for, settled by the last new order before the first fill.
+    `late`: the book when an order arrives (arrival), needed for reactions that are not whole seconds.
     Rows: contract, side, dollars paid, contracts, ms of first fill, its price, seconds with a live order, value over price at the first order."""
     K = len(first) - 1; out = np.zeros((K, 8)); out[:, 1] = -1; gap = grid[1] - grid[0]
     for k in range(K):
@@ -59,7 +65,7 @@ def trade(first, ms, p, yes, n, A, B, V, sig, grid, g0, g1, e0, keep, kappa, lat
                             if share is not None: full = want * share[k, g, d]
             t1 = (s + 1) * 1000 + lat; t2 = t1 + 1000
             if ns >= 0 and (ns != ls or abs(np_ - lp) > 1e-6):
-                s2 = t1 // 1000 - 1; a = A[k, s2] if ns == 0 else 1 - B[k, s2]       # the book as it arrives: post-only, so refused if it would cross
+                s2 = t1 // 1000 - 1; a = (A[k, s2] if ns == 0 else 1 - B[k, s2]) if late is None else late[0][k, s] if ns == 0 else 1 - late[1][k, s]      # the book as it arrives: post-only, so refused if it would cross
                 if np_ >= a - 1e-9: ns = -1
             mm = crowd if ns != ls or abs(np_ - lp) > 1e-6 else mm; ls = ns; lp = np_; la = na; on += ls >= 0
             while i < end and ms[i] < t2 and got < full:

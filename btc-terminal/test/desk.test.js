@@ -1,19 +1,22 @@
 // The live desk must agree with the Python that was tested on real history. The numbers come from lab/quant/fixture.py.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { pathToFileURL } from 'node:url';
 import * as D from '../desk.mjs';
+import { Race } from '../race.mjs';
 const X = JSON.parse(await readFile(new URL('./desk-fixture.json', import.meta.url))), N = 172800, FROM = X.open - 30 * 900 - 86400, near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} vs ${b}`);
 const spots = D.COINS.map((_, c) => { const p = [], q = [], b = []; for (let i = 0; i < N; i++) { p.push(100 * Math.exp(.0005 * Math.sin(i / 37 + c) + .001 * Math.sin(i / 911 + 2 * c) + .0002 * Math.sin(i * 1.7 + c))); q.push(1000 * (1.1 + Math.sin(i / 5 + c))); b.push(q[i] * (.5 + .4 * Math.sin(i / 11 + 2 * c))); } return D.sums(p, q, b, FROM); }), tapes = X.trades.map(t => D.tape(t));
 test('features and values match Python', () => {
   assert.deepEqual(X.model.names, D.NAMES);
-  X.grid.forEach((t, g) => { const F = D.features(X.trades.map(r => D.tape(r, t)), spots, X.open, t, X.prev); for (let c = 0; c < 8; c++) { D.NAMES.forEach((n, i) => near(F[c + 1][i], X.features[g][c][i], 2e-3 * Math.max(1, Math.abs(X.features[g][c][i])), `${D.COINS[c + 1]} ${n} at ${t}`)); for (const s of [0, 1]) near(D.value(X.model, X.features[g][c], s), X.value[g][c][s], 1e-4, `value ${t} ${c} ${s}`); } });
+  X.grid.forEach((t, g) => { const F = D.features(X.trades.map(r => D.tape(r, t)), spots, X.open, t, X.prev); for (let c = 0; c < 8; c++) { D.NAMES.forEach((n, i) => near(F[c + 1][i], X.features[g][c][i], 2e-3 * Math.max(1, Math.abs(X.features[g][c][i])), `${D.COINS[c + 1]} ${n} at ${t}`)); for (const s of [0, 1]) near(D.value(X.model, X.features[g][c], s), X.value[g][c][s], 1e-4, `value ${t} ${c} ${s}`); } }); near(D.value({ ...X.model, shift: -.02 }, X.features[0][0], 1), X.value[0][0][1] - .02, 1e-4, 'the weekly correction');
 });
 test('orders are placed, queued, pulled and filled as in the simulator', () => {
   for (const strict of [0, 1]) X.orders.forEach((r, c) => {
     const e = strict ? { signal: r.signal, share: r.share, side: r.strict[0], got: r.strict[1], paid: r.strict[2] } : r;
     const T = tapes[c + 1], R = X.trades[c + 1], V = Array.from({ length: 900 }, (_, s) => { const p = Math.min(1 - 1e-4, Math.max(1e-4, D.spotFair(spots[c + 1], X.open, s))); return Math.log(p / (1 - p)); }), O = new D.Order({ ...X.model.rule, enter: .04, keep: .03, strict }, 90, strict ? 400 : 40, strict ? 5000 : 300), book = s => ({ bid: T.b[s], ask: T.a[s] }); let i = R.findIndex(r => r[0] >= 241000);
-    for (let s = 239; s < 779; s++) { const g = Math.min(Math.floor((s + 1 - 180) / 15), 39), at = 180 + 15 * g - 1; O.decide(e.signal[g], V[s] - V[at], book(s), (s + 1) * 1000 + 1000, s === at, undefined, strict ? e.share[g] : undefined); O.arrive(book(s + 1)); while (i < R.length && R[i][0] < (s + 1) * 1000 + 2000) { O.print(R[i][0], R[i][1], !!R[i][2], R[i][3]); i++; } if (O.got >= O.full) break; }
+    for (let s = 239; s < 779; s++) { const g = Math.min(Math.floor((s + 1 - 180) / 15), 39), at = 180 + 15 * g - 1; O.decide(e.signal[g], V[s] - V[at], book(s), (s + 1) * 1000 + 1000, s === at, strict ? e.share[g] : undefined); O.arrive(book(s + 1)); while (i < R.length && R[i][0] < (s + 1) * 1000 + 2000) { O.print(R[i][0], R[i][1], !!R[i][2], R[i][3]); i++; } if (O.got >= O.full) break; }
     assert.equal(O.got > 0 ? O.held : -1, e.side, D.COINS[c + 1]); near(O.got, e.got, 1e-3, 'contracts'); near(O.paid, e.paid, 1e-3, 'paid');
   });
   assert.ok(X.orders.filter(o => o.got > 0).length >= 3);
@@ -21,12 +24,12 @@ test('orders are placed, queued, pulled and filled as in the simulator', () => {
 test('bets are shaped by their risk as in the simulator', () => { for (const [v, b, open, value, size] of X.shaped) { const [a, k] = D.shape(X.shape, v, b, open); near(a, value, 1e-9, `value at ${b}`); near(k, size, 1e-9, `size at ${b}`); } assert.ok(X.shaped.some(r => r[4] === 2) && X.shaped.some(r => r[4] < 1)); });
 // The whole second-by-second loop of the live desk, with changes that take two seconds to arrive, must trade what the simulator trades.
 class Quiet extends D.Desk { constructor(m) { super(m, null); this.spots = spots; this.polled = Infinity; } async fresh() {} async depth() { return {}; } save() {} }
-test('the live loop with a two-second reaction trades what the simulator trades', async () => {
-  class Replay extends Quiet { async prices() {} lag() { return 0; } arrival() { return this.sec * 1000 + 2000; } opinion(x, c, w) { return X.orders[c - 1].signal[(w.mark - 180) / 15]; } }
+test('the live loop trades what the simulator trades, with orders that take two seconds and half a second', async () => { for (const [wait, name] of [[2000, 'slow'], [500, 'fast']]) {
+  class Replay extends Quiet { async prices() {} lag() { return 0; } arrival() { return this.sec * 1000 + wait; } opinion(x, c, w) { return X.orders[c - 1].signal[(w.mark - 180) / 15]; } }
   const R = new Replay(X.model), w = R.window(X.open, 300); w.tr = X.trades; w.prev = X.prev; w.O = D.COINS.map((_, c) => c ? new D.Order(X.model.rule, 90, 40, 300) : null);
   for (R.sec = 240; R.sec < 900; R.sec++) { D.COINS.forEach((_, c) => R.advance(c, w, R.sec * 1000)); await R.tickAt(R.sec, w); } D.COINS.forEach((_, c) => R.advance(c, w, 900000));
-  X.orders.forEach((e, c) => { const O = w.O[c + 1]; assert.equal(O.got > 0 ? O.held : -1, e.slow[0], D.COINS[c + 1]); near(O.got, e.slow[1], 1e-3, 'contracts'); near(O.paid, e.slow[2], 1e-3, 'paid'); }); assert.ok(X.orders.some(e => e.slow[1] > 0) && X.orders.some(e => Math.abs(e.slow[2] - e.paid) > 1));
-});
+  X.orders.forEach((e, c) => { const O = w.O[c + 1]; assert.equal(O.got > 0 ? O.held : -1, e[name][0], `${D.COINS[c + 1]} ${name}`); near(O.got, e[name][1], 1e-3, 'contracts'); near(O.paid, e[name][2], 1e-3, 'paid'); }); assert.ok(X.orders.some(e => e[name][1] > 0) && X.orders.some(e => Math.abs(e[name][2] - e.paid) > 1));
+} });
 const L = p => Math.log(p / (1 - p)), rule = { enter: .03, keep: .02, kappa: 1, least: .015, strict: 1 };
 test('a change on its way is not sent again, and arrives when it was sent', () => {
   const O = new D.Order(rule, 100, 100, 400); O.decide([L(.6), L(.4)], 0, { bid: .55, ask: .57 }, 242000, true); O.arrive({ bid: .55, ask: .57 }); assert.equal(O.side, 0);
@@ -58,4 +61,57 @@ test('prices come by stream, a missed second is fetched, and nobody waits when t
 test('orders shrink towards the floor and are full size at a new best', () => {
   const d = new Quiet({ ...X.model, rule: { ...X.model.rule, size: 300, cap: 600, floor: .6 } }), size = (cash, peak) => { Object.assign(d.S, { cash, peak }); return d.size(); };
   assert.deepEqual([size(25000, 25000), size(20000, 25000), size(15000, 25000), size(14000, 25000), size(40000, 40000), size(90000, 90000)], [300, 150, 0, 0, 480, 600]);
+});
+test('a new version starts a new paper account and keeps the old one', async () => {
+  const dir = await mkdtemp(tmpdir() + '/desk-'), at = f => pathToFileURL(`${dir}/${f}`), model = v => ({ ...X.model, rule: { ...X.rule, name: v } }), read = f => readFile(at(f), 'utf8').then(JSON.parse);
+  try {
+    await writeFile(at('desk.json'), JSON.stringify({ cash: 24000, trades: [], sum: [3, 1, 90] }));
+    const d = new D.Desk(model('v7'), at('desk.json')); await d.load(); assert.equal(d.S.cash, 25000); assert.equal((await read('desk-older.json')).cash, 24000); d.S.cash = 26000; await d.save();
+    const e = new D.Desk(model('v7'), at('desk.json')); await e.load(); assert.equal(e.S.cash, 26000);
+    const f = new D.Desk(model('v8'), at('desk.json')); await f.load(); assert.equal(f.S.cash, 25000); assert.equal((await read('desk-v7.json')).cash, 26000);
+  } finally { await rm(dir, { recursive: true }); }
+});
+test('a window is sized after the one before has settled', () => {
+  const d = new Quiet({ ...X.model, rule: { ...X.model.rule, size: 300, cap: 600, floor: .6 } }), w = d.window(X.open, d.size()), full = w.want; d.S.cash = 20000; d.begin(w); assert.ok(w.want < full && w.want === d.size()); assert.ok(w.O.slice(1).every(O => O.want === w.want && O.full === w.want)); assert.ok(!w.late); d.ahead = 80; d.begin(w); assert.ok(w.late);
+});
+test('a second read too early is replaced, and one that never comes is flat', () => {
+  const d = new Quiet(X.model), n0 = 1000, row = (t, p) => [t * 1000, 1, 1, 1, p, 1, 0, 10, 1, 1, 5], seen = () => d.spots[0].close.slice(-3), fresh = () => { d.spots = [D.sums([100, 100], [10, 10], [5, 5], n0)]; }, S = () => d.spots[0];
+  fresh(); d.put(0, [row(1002, 101), row(1003, 102)], 1004100); assert.deepEqual(seen(), [100, 101, 102]); assert.equal(S().firm, 1002);      // both are younger than two seconds: they only stand in
+  d.put(0, [row(1002, 111)]); assert.deepEqual(seen(), [100, 111, 102]); assert.equal(S().firm, 1003); d.put(0, [row(1003, 112), row(1004, 113)], 1007100); assert.deepEqual(seen(), [111, 112, 113]); assert.equal(S().firm, 1005); assert.equal(S().n, S().lp.length); assert.equal(S().cs.length, S().n + 1); assert.equal(S().cq.at(-1), 50);
+  fresh(); d.put(0, [row(1003, 103)]); assert.equal(S().n, 2); d.put(0, [row(1002, 102)], 1003100); assert.deepEqual(seen(), [100, 102, 103]);      // the stream lost one second: its next one waits until REST has the lost one
+  fresh(); d.put(0, [row(1004, 104)], 1009000); assert.deepEqual(d.spots[0].close, [100, 100, 100, 100, 104]); assert.equal(S().firm, 1005);      // no trades in between
+});
+test('a silent stream is replaced, and other messages do no harm', t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: 1e12 }); const real = globalThis.WebSocket, W = []; globalThis.WebSocket = class { constructor() { W.push(this); } close() { this.closed = true; } };
+  try {
+    const d = new Quiet(X.model); d.stream(); W[0].onmessage({ data: '{"stream":"!serverShutdown","data":{"e":"serverShutdown"}}' }); W[0].onmessage({ data: 'x' }); t.mock.timers.tick(14000); assert.equal(W.length, 1);
+    W[0].onmessage({ data: '{}' }); t.mock.timers.tick(15000); assert.equal(W.length, 1); const [first] = W, late = first.onclose; t.mock.timers.tick(9000); assert.ok(first.closed); t.mock.timers.tick(3000); assert.equal(W.length, 2); late(); t.mock.timers.tick(4000); assert.equal(W.length, 2);
+  } finally { globalThis.WebSocket = real; }
+});
+test('a missing price is asked for again, and a halted coin is not waited for', async () => {
+  class S extends Quiet { async bars(c) { this.asked = (this.asked || 0) + 1; if (this.asked === 3) this.bar(c, { t: (this.spots[c].from + this.spots[c].n) * 1000, o: 1, h: 1, l: 1, c: 1, v: 1, T: 0, q: 1, n: 1, V: 1, Q: 1 }); } } const d = new S(X.model); d.spots = flat(0); let a = Date.now(); await d.prices([1], d.spots[1].from + d.spots[1].n + 1, 2500); assert.equal(d.asked, 3); assert.ok(Date.now() - a < 1200);
+  d.spots = flat(-10); d.asked = 10; a = Date.now(); await d.prices([1], X.open + 240, 2500); assert.ok(Date.now() - a < 1300);
+});
+const RACE = { name: 'r', start: 250, goal: 10000, enter: .04, keep: .03, grow: .5, bets: { week: 10, fast: 3, safe: 1 }, deadline_days: 7, cap: 2000 }, M7 = { ...X.model, rule: { ...X.model.rule, name: 't', shape: X.shape, rho: .4, strict: 1 } };
+test('a small account in the race trades what the simulator trades', async () => {
+  class Replay extends Quiet { async prices() {} lag() { return 0; } arrival() { return this.sec * 1000 + 500; } opinion(x, c, w) { return X.orders[c - 1].signal[(w.mark - 180) / 15]; } }
+  const d = new Replay(M7), w = d.window(X.open, 300); d.race = new Race(M7, { ...RACE, start: 18750, goal: 1e9, bets: { safe: 1 } }, null); w.tr = X.trades; w.prev = X.prev; d.race.begin(w); assert.equal(w.teams.length, 1); assert.equal(w.teams[0].want, 300);
+  for (d.sec = 240; d.sec < 900; d.sec++) { D.COINS.forEach((_, c) => d.advance(c, w, d.sec * 1000)); await d.tickAt(d.sec, w); } D.COINS.forEach((_, c) => d.advance(c, w, 900000));
+  X.race.forEach((e, c) => { const O = w.teams[0].O[c + 1]; assert.equal(O.got > 0 ? O.held : -1, e[0], D.COINS[c + 1]); near(O.got, e[1], 1e-3, 'contracts'); near(O.paid, e[2], 1e-3, 'paid'); }); assert.ok(X.race.filter(e => e[1] > 0).length >= 3); assert.equal(d.race.live[0].open.length, X.race.filter(e => e[1] > 0).length);
+});
+test('runs start, end and start again as they should', () => {
+  const r = new Race(M7, RACE, null), DAY = 86400, w = t => { const w = { open: t }; r.begin(w); return w; }, of = g => r.S.runs.filter(x => x.gear === g), T = 20000 * DAY + 3600;
+  w(T); w(T); assert.deepEqual(['week', 'fast', 'safe'].map(g => of(g).length), [1, 1, 1]); assert.equal(w(T + 900).teams.length, 3); w(T + DAY); assert.equal(of('week').length, 2); assert.equal(of('fast').length, 1);
+  of('fast')[0].cash = 10001; of('week')[0].cash = 900; w(T + DAY + 900); assert.equal(of('fast')[0].result, 'there'); assert.equal(of('fast').length, 2); assert.equal(of('fast')[1].cash, 250); assert.equal(of('week')[0].result, null); of('week')[1].cash = 2; of('safe')[0].open = [{}]; assert.ok(w(T + 2 * DAY).teams.every(t => t.S.gear !== 'safe')); assert.equal(of('week')[1].result, 'broke');
+  w(T + 7 * DAY); assert.equal(of('week')[0].result, 'late'); const v = r.view(); assert.deepEqual(v.tally.fast, { tries: 2, there: 1, late: 0, broke: 0 }); assert.equal(v.tally.week.late, 1); assert.equal(v.runs.length + v.last.length, r.S.runs.length);
+});
+test('no order asks for more money than there is', () => {
+  const r = new Race(M7, { ...RACE, start: 100, bets: { week: 1000 } }, null), w = { open: 86400 * 20000, val: [0, ...Array(8).fill([L(.7), L(.3)])], quote: [0, ...Array(8).fill([.5, .52])], big: [0, ...Array(8).fill([1, 1])] }; r.begin(w); r.look(w, 1000);
+  const cost = w.teams[0].O.slice(1).reduce((x, O) => x + (O.plan.side >= 0 ? O.full * O.plan.price : 0), 0); assert.ok(cost > 99 && cost <= 100.0001, `${cost}`);
+});
+test('the real book decides what an order meets', () => {
+  const real = [new Map([[.55, 120], [.5, 900]]), new Map([[.42, 60]])], go = (price, side = 0, book = { bid: .55, ask: .6 }) => { const O = new D.Order(rule, 100, 100, 400); O.send(side, price, 0, 1000); return [O.arrive(book, real), O.side, O.ahead]; };
+  assert.deepEqual(go(.56), [{ refused: false, first: true }, 0, 0]); assert.deepEqual(go(.55), [{ refused: false, first: false }, 0, 120]); assert.deepEqual(go(.58), [{ refused: true, first: false }, -1, 0]); assert.deepEqual(go(.5), [{ refused: false, first: false }, 0, 900]); assert.deepEqual(go(.43, 1), [{ refused: false, first: true }, 1, 0]); assert.equal(go(.45, 1)[1], -1);
+  const O = new D.Order(rule, 100, 100, 400); O.send(0, .56, 0, 1000); assert.equal(O.arrive({ bid: .55, ask: .6 }), null); assert.equal(O.side, 0);
+  Object.assign(O, { got: 5, held: 0 }); O.send(1, .43, 0, 2000); assert.deepEqual(O.arrive({ bid: .55, ask: .6 }, real), { refused: false, first: true }); assert.equal(O.side, -1, 'the other side has filled in the meantime');
 });

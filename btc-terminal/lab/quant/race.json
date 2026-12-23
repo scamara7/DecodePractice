@@ -1,0 +1,20 @@
+{
+ "name": "race 1",
+ "start": 250,
+ "goal": 10000,
+ "enter": 0.04,
+ "keep": 0.03,
+ "grow": 0.5,
+ "bets": {
+  "week": 10,
+  "fast": 3,
+  "safe": 1
+ },
+ "deadline_days": 7,
+ "cap": 2000,
+ "first": "2026-11-03",
+ "last": "2026-12-22",
+ "what": "orders of bets x 16 contracts for every $1,000 in the account, changed by the desk's crowd rule and shape and by (value over the bid / 4 cents) ^ 0.5, from 1 to 3 times that value",
+ "orders_chosen": "July 1 to November 1, 20 contracts, mean/sd of a week's profit: version 7's rule 3.48; asking for 2 cents 2.90, 2.5 cents 3.35, 4 cents 3.91; 4 cents with growing bets 3.99, better than version 7 by 0.51 with a standard error of 0.15",
+ "bets_chosen": "the same days with 2.46 cents taken off every contract, which leaves the mean/sd of a week that small orders had since November (1.32). Chance of the goal within 7 days: x8 8.5%, x10 10.4%, x12 10.5%, x16 10.0%; deadline formula 8 to 11.5%; dynamic programme 10.5%. Middle time without a deadline: x1 73 days, x2 46, x3 36, x4 33, x5 33"
+}

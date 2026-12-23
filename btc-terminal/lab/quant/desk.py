@@ -82,7 +82,7 @@ def trade(a):
         w = g.get('w', .5); q = (w * every[..., 0] + (1 - w) * every[..., 1]).astype(np.float64); G = F.GRID; lo, hi = np.searchsorted(G, g['lo']), np.searchsorted(G, g['hi'], 'right') - 1; size = 1.
         if g.get('shape'): q, size = shape(q, bid, g['shape']); size = size[c0]
         s = q[c0][j]; share = (1 / (1 + g['rho'] * np.maximum(same_way(q, bid, g['e0'], g['lo']) - 1, 0)) * size)[j] if g.get('rho') else None
-        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
+        o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share, b['cent'], g.get('last', 0)); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
         out.append(np.c_[np.full(m.sum(), Q.COINS.index(coin)), i0 + j[m], y, o[m, 2], o[m, 3], o[m, 4], o[m, 1], np.full(m.sum(), o[:, 6].mean()), o[m, 7], o[m, 5]])
     return out
 

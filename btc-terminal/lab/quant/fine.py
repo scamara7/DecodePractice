@@ -7,8 +7,8 @@ import os, sys, time, datetime as D, numpy as np, numba as nb
 from concurrent.futures import ProcessPoolExecutor
 import data as Q, ticks as T, tape as P
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../data/fine/'); ALT = Q.COINS[1:]; GRID = np.arange(180, 781, 15)
-DEPTH = dict(BTC=12000, ETH=1300, SOL=650, XRP=450, DOGE=250, BNB=300, HYPE=700, ZEC=430, NEAR=160)      # usual contracts at the best price (75th percentile, books.py)
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../data/fine' + Q.PLACE); ALT = Q.COINS[1:]; LEAD = Q.LEAD; GRID = np.arange(180, 781, 15)
+DEPTH = dict(BTC=12000, ETH=1300, SOL=650, XRP=450, DOGE=250, BNB=300, HYPE=700, ZEC=430, NEAR=160, GOLD=1500, SILVER=300, WTI=800, NATGAS=300, COPPER=450, BRENT=5000, PLATINUM=600, PALLADIUM=600)      # usual contracts at the best price (75th percentile, books.py)
 LAT = 1000; WANT = 100.; DROP = .01; LIFE = 60        # a probe order: reaction in ms, contracts, fall in value that pulls it, seconds it may live
 SIGNED = ['lm', 'btc', 'eth', 'others', 'gap', 'gapb', 'd5', 'd15', 'd60', 'd180', 'bd5', 'bd15', 'bd60', 'z5', 'z15', 'z30', 'z60', 'z180', 'z600', 'z1800', 'z7200', 'b5', 'b15', 'b30', 'b60', 'b180', 'i60', 'i180', 'i600', 'o10', 'o30', 'o60', 'o300', 'bo10', 'bo30', 'bo60', 'k15', 'k60', 'k180', 'bk15', 'bk60', 'prev']
 PLAIN = ['t', 'spread', 'age', 'lv', 'cv', 'volr', 'volr2', 'sigma', 'bvolr', 'hour']
@@ -17,7 +17,7 @@ lgt = lambda p: np.log(np.clip(p, .002, .998) / (1 - np.clip(p, .002, .998)))
 
 
 @nb.njit(cache=True)
-def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slot, out, strict=0):
+def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slot, out, strict=0, cent=False):
     """Contracts filled by a resting order placed at each grid time on each side, pulled when the coin's own price costs it `drop` dollars of value.
     `strict` as in orders.trade: a shallow dip through our price fills only what was sold there."""
     for k in range(len(first) - 1):
@@ -28,7 +28,7 @@ def probe(first, ms, p, yes, n, A, B, V, grid, lat, queue, want, drop, life, slo
             for d in range(2):
                 b = B[k, s] if d == 0 else 1 - A[k, s]; a = A[k, s] if d == 0 else 1 - B[k, s]
                 if np.isnan(b) or np.isnan(a) or b <= .001 or a >= .999: continue
-                tk = .001 if (b < .1 - 1e-9 or b >= .9 - 1e-9) else .01; q = b; ah = queue
+                tk = .001 if (b < .1 - 1e-9 or b >= .9 - 1e-9) and not cent else .01; q = b; ah = queue
                 if a - b > 1.5 * tk: q = b + tk; ah = 0.
                 s2 = t1 // 1000 - 1
                 if q >= (A[k, s2] if d == 0 else 1 - B[k, s2]) - 1e-9: continue
@@ -60,13 +60,13 @@ def day(d):
         if x is None: continue
         K = len(x['close']); j = ((x['close'] - 900 - base) // 900).astype(np.int64); v = lgt(x['fair']).astype(np.float32); bid[c, j] = x['b']; ask[c, j] = x['a']; V[c, j] = v; age[c, j] = x['age']; vb[c, j] = x['vb']; vs[c, j] = x['vs']; res[c, j] = x['res']; R = T.results(coin)
         for s in range(96): r = R.get(base + s * 900); prev[c, s] = 0 if r is None else 2 * r[1] - 1
-        for out, strict in ((fill, 0), (hard, 1)) if c else (): probe(np.searchsorted(x['k'], np.arange(K + 1)), x['ms'], x['p'], x['yes'], x['n'], x['a'], x['b'], v, GRID, LAT, float(DEPTH[coin]), WANT, DROP, LIFE, j, out[c], strict)
+        for out, strict in ((fill, 0), (hard, 1)) if c else (): probe(np.searchsorted(x['k'], np.arange(K + 1)), x['ms'], x['p'], x['yes'], x['n'], x['a'], x['b'], v, GRID, LAT, float(DEPTH[coin]), WANT, DROP, LIFE, j, out[c], strict, x['cent'])
     if np.isnan(bid[0]).all() or np.isnan(bid[1:]).all(): return 0
     u = (np.arange(96)[:, None] * 900 + GRID[None] - 1); q = GRID - 1; mid = (bid + ask) / 2; lm = lgt(mid); X = nan(N, 96, G, len(NAMES)); put = lambda n, v: X.__setitem__((Ellipsis, NAMES.index(n)), v)
-    take = lambda a, h=0: a[:, :, q - h]; now = take(lm); put('lm', now); put('btc', np.repeat(now[:1], N, 0)); put('eth', np.repeat(now[1:2], N, 0)); alt = now.copy(); alt[0] = np.nan; tot = np.nansum(alt, 0); cnt = np.isfinite(alt).sum(0); own = np.where(np.isfinite(alt), alt, 0); put('others', np.where(cnt - np.isfinite(alt) > 0, (tot - own) / np.maximum(cnt - np.isfinite(alt), 1), 0)); gap = take(V) - now; put('gap', gap); put('gapb', np.repeat(gap[:1], N, 0))
-    for h in (5, 15, 60, 180): v = now - (take(lm, h) if h < 180 else np.where((q - h >= 0)[None, None], lm[:, :, np.maximum(q - h, 0)], 0)); put(f'd{h}', v); h < 180 and put(f'bd{h}', np.repeat(v[:1], N, 0))
+    take = lambda a, h=0: a[:, :, q - h]; now = take(lm); put('lm', now); put('btc', now[LEAD]); put('eth', np.repeat(now[1:2], N, 0)); alt = now.copy(); alt[0] = np.nan; own = np.nan_to_num(alt); pal = (LEAD[:, None] == LEAD[None]).astype(float); tot = np.einsum('ab,b...->a...', pal, own); cnt = np.einsum('ab,b...->a...', pal, np.isfinite(alt).astype(float)); put('others', np.where(cnt - np.isfinite(alt) > 0, (tot - own) / np.maximum(cnt - np.isfinite(alt), 1), 0)); gap = take(V) - now; put('gap', gap); put('gapb', gap[LEAD])
+    for h in (5, 15, 60, 180): v = now - (take(lm, h) if h < 180 else np.where((q - h >= 0)[None, None], lm[:, :, np.maximum(q - h, 0)], 0)); put(f'd{h}', v); h < 180 and put(f'bd{h}', v[LEAD])
     cb = np.concatenate([np.zeros((N, 96, 1)), np.cumsum(vb - vs, 2)], 2); ct = np.concatenate([np.zeros((N, 96, 1)), np.cumsum(vb + vs, 2)], 2)
-    for h in (15, 60, 180): v = (cb[:, :, q + 1] - cb[:, :, np.maximum(q + 1 - h, 0)]) / (ct[:, :, q + 1] - ct[:, :, np.maximum(q + 1 - h, 0)] + 50); put(f'k{h}', v); h < 180 and put(f'bk{h}', np.repeat(v[:1], N, 0))
+    for h in (15, 60, 180): v = (cb[:, :, q + 1] - cb[:, :, np.maximum(q + 1 - h, 0)]) / (ct[:, :, q + 1] - ct[:, :, np.maximum(q + 1 - h, 0)] + 50); put(f'k{h}', v); h < 180 and put(f'bk{h}', v[LEAD])
     Z = {}
     for c, coin in enumerate(Q.COINS):
         s = []
@@ -78,10 +78,10 @@ def day(d):
         for h in (10, 30, 60, 300): X[c, :, :, NAMES.index(f'o{h}')] = (cv[w + 1] - cv[w + 1 - h]) / (cq[w + 1] - cq[w + 1 - h] + 1e-9)
         X[c, :, :, NAMES.index('volr')] = np.log((v3 + 1e-14) / (v36 + 1e-14)); X[c, :, :, NAMES.index('volr2')] = np.log((v36 + 1e-14) / (vd + 1e-14)); X[c, :, :, NAMES.index('sigma')] = np.log(sg)
     for c in range(N):
-        for h in (5, 15, 30, 60, 180): X[c, :, :, NAMES.index(f'b{h}')] = Z.get((0, h), 0)
-        for h in (60, 180, 600): X[c, :, :, NAMES.index(f'i{h}')] = np.clip(Z.get((c, h), 0) - Z.get((0, h), 0), -6, 6) if (c, h) in Z else 0
-        for h in (10, 30, 60): X[c, :, :, NAMES.index(f'bo{h}')] = X[0, :, :, NAMES.index(f'o{h}')]
-        X[c, :, :, NAMES.index('bvolr')] = X[0, :, :, NAMES.index('volr')]
+        for h in (5, 15, 30, 60, 180): X[c, :, :, NAMES.index(f'b{h}')] = Z.get((LEAD[c], h), 0)
+        for h in (60, 180, 600): X[c, :, :, NAMES.index(f'i{h}')] = np.clip(Z.get((c, h), 0) - Z.get((LEAD[c], h), 0), -6, 6) if (c, h) in Z else 0
+        for h in (10, 30, 60): X[c, :, :, NAMES.index(f'bo{h}')] = X[LEAD[c], :, :, NAMES.index(f'o{h}')]
+        X[c, :, :, NAMES.index('bvolr')] = X[LEAD[c], :, :, NAMES.index('volr')]
     put('prev', np.repeat(prev[:, :, None], G, 2)); put('t', np.broadcast_to(GRID / 60, (N, 96, G))); put('spread', take(ask) - take(bid)); put('age', np.minimum(take(age), 60)); vol = ct[:, :, q + 1]; put('lv', np.log1p(vol)); put('cv', np.log1p(ct[:, :, q + 1] - ct[:, :, np.maximum(q - 59, 0)])); put('hour', np.broadcast_to((np.arange(96) / 4)[None, :, None], (N, 96, G)))
     os.makedirs(OUT, exist_ok=True); np.savez(f + '.tmp.npz', X=X[1:], bid=take(bid)[1:], ask=take(ask)[1:], fill=fill[1:], hard=hard[1:], res=res[1:]); os.replace(f + '.tmp.npz', f); return 1
 

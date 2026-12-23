@@ -14,7 +14,7 @@ import sys, os, json, time, datetime as D, numpy as np, pickle, lightgbm as lgb
 from concurrent.futures import ProcessPoolExecutor
 import data as Q, fine as F, desk as K, goal as G
 
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../data/exam/'); FROZEN = os.path.join(HERE, 'frozen.json'); SIZES = (100., 200., 300., 400., 600., 800.)
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../data/exam' + Q.PLACE); FROZEN = os.path.join(HERE, 'frozen.json'); SIZES = (100., 200., 300., 400., 600., 800.)
 RULE = dict(name='v2', first='2026-04-01', last='2026-10-02', retrain_days=7, coins=F.ALT, enter=.05, keep=.04, kappa=1., reaction_ms=2000, queue=1., crowd=1., strict=1, fills='hard', rho=.4, from_second=240, to_second=765, mix=.2, train_every=2,
             half_life=60, trees=dict(K.TREES), rounds=K.ROUNDS, ridge=K.RIDGE, size=400, cap=800, halve_at=G.HALF, stop_at=G.STOP, bankroll=G.CASH,
             passes='on the unseen days: profit per contract above zero with z over 1.96 at 400 contracts, every 15-minute window counted once', features=F.NAMES)

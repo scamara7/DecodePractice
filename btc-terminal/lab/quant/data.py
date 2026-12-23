@@ -7,7 +7,11 @@ import json, os, datetime as D
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, '../../data/')
-COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR']
+GOODS = os.environ.get('DESK') == 'goods'             # the eight commodity markets instead of the coins; gold leads, so it is listed twice
+COINS = ['GOLD', 'GOLD', 'SILVER', 'WTI', 'NATGAS', 'COPPER', 'BRENT', 'PLATINUM', 'PALLADIUM'] if GOODS else ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR']
+LEAD = np.array([0, 0, 0, 3, 3, 0, 3, 0, 0] if GOODS else [0] * 9)      # whose market everyone in the group watches: Bitcoin; gold for metals, WTI for energy
+FEED = DATA + 'more/' if GOODS else DATA                                 # Kalshi's minute quotes and results since late October
+PLACE = '-goods/' if GOODS else '/'
 ts = lambda s: int(D.datetime.fromisoformat(s).replace(tzinfo=D.timezone.utc).timestamp())
 
 

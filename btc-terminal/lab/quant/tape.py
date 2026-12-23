@@ -4,7 +4,7 @@ import ticks as T
 
 
 @nb.njit(cache=True)
-def state(k, ms, p, yes, n, K, wait=1000, w=2):
+def state(k, ms, p, yes, n, K, wait=1000, w=2, cent=False):
     """Bid and ask at the end of every second, seconds since the last trade, and contracts bought and sold in the second.
 
     The ask is the last price a buyer paid, the bid the last price a seller got. When one side has not traded for `wait` ms longer
@@ -19,7 +19,7 @@ def state(k, ms, p, yes, n, K, wait=1000, w=2):
                 i += 1
             x = A; y = B; age[j, s] = min(999., (s + 1) - max(ta, tb) / 1000)
             if not np.isnan(A) and not np.isnan(B):
-                t = .001 if (B < .1 or B > .9) else .01
+                t = .001 if (B < .1 or B > .9) and not cent else .01
                 if tb - ta > wait: x = min(A, B + w * t)
                 elif ta - tb > wait: y = max(B, A - w * t)
                 if x <= y:
@@ -33,8 +33,9 @@ def state(k, ms, p, yes, n, K, wait=1000, w=2):
 def build(coin, day, res=None):
     x = T.load(coin, day); f = T.fair(coin, day, x['close'])
     if f is None or not len(x['ms']): return None
-    a, b, age, vb, vs = state(x['k'], x['ms'], x['p'], x['yes'], x['n'], len(x['close'])); R = T.results(coin)
-    return dict(x, fair=f, a=a, b=b, age=age, vb=vb, vs=vs, res=np.array([R.get(int(c), (0, -1))[1] for c in x['close']]))
+    tail = x['p'][(x['p'] < .1) | (x['p'] > .9)] * 100; cent = not (np.abs(tail - np.round(tail)) > 1e-6).any()      # a day without tenths of a cent: the market moves in whole cents
+    a, b, age, vb, vs = state(x['k'], x['ms'], x['p'], x['yes'], x['n'], len(x['close']), cent=cent); R = T.results(coin)
+    return dict(x, cent=cent, fair=f, a=a, b=b, age=age, vb=vb, vs=vs, res=np.array([R.get(int(c), (0, -1))[1] for c in x['close']]))
 
 
 @nb.njit(cache=True)

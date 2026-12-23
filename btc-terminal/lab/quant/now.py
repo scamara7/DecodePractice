@@ -33,19 +33,28 @@ def run(r):
     np.savez(SIG, **S)
 
 
-def trades(settings):
-    """The trades of every setting from April to December 21, with the weekly models' opinions."""
+def settings(r):
+    """Every way the trades are played: as the rule says, only what was really traded, other bots always in front, orders that take 5 seconds, and bets of one size (version 3)."""
+    s = lambda w, **kw: E.setting(r, w, **kw); out = {}
+    for w in SIZES: out['usual', w] = s(w); out['real', w] = s(w, mm=0.); out['behind', w] = s(w, last=1); out['slow', w] = s(w, lat=5000); out['flat', w] = s(w, shape=None)
+    for w in (200., 400.): out['fast', w] = s(w, lat=1000)
+    return out
+
+
+def save(r, true, rebuilt):
+    """Trades every setting on the days with true tapes and on the rebuilt ones, and the rebuilt ones once more with the next day's opinions: those must lose,
+    or the rebuilt tape hands out money. Opinions: {day: desk.predict(...)}. Writes {(setting, size): table} to now.pkl."""
+    t = time.time(); g = settings(r); B.back(); a = K.run(true, list(g.values())); B.use(); b = K.run(rebuilt, list(g.values())); T = {k: np.concatenate(x) for k, x in zip(g, zip(a, b))}; days = sorted(rebuilt); i = F.NAMES.index('lm'); own = {}
+    for d in days: x = np.load(f'{F.OUT}{d}.npz')['X'][..., i]; own[d] = np.stack([x, -x], -1)[..., None]
+    T.update({('shuffled', w): x for w, x in zip((200., 400.), K.run({d: (own[d] + np.nan_to_num(rebuilt[o] - own[o])).astype(np.float32) for d, o in zip(days, days[1:] + days[:1])}, [E.setting(r, 200.), E.setting(r, 400.)]))}); B.back(); pickle.dump(T, open(E.OUT + 'now.pkl', 'wb')); print(len(true), '+', len(rebuilt), 'days,', len(T), f'tables, {time.time() - t:.0f} s')
+
+
+def trades(r):
+    """The coins from April 1, with the weekly models' opinions."""
     S = {}
     for f in sorted(os.listdir(E.OUT)):
         if f.startswith('sig-v2-') and f.endswith('.npz'): z = np.load(E.OUT + f); S.update({d: z[d] for d in z.files})
-    B.back(); a = K.run(S, settings); z = np.load(SIG); B.use(); b = K.run({d: z[d] for d in z.files}, settings); B.back(); return [np.concatenate(x) for x in zip(a, b)]
-
-
-def shuffled(r):
-    """The test days with every opinion taken from the next day: must lose, or the rebuilt tape hands out money."""
-    z = np.load(SIG); S = {d: z[d] for d in z.files}; days = sorted(S); i = F.NAMES.index('lm'); own = {}; B.use()
-    for d in days: x = np.load(f'{F.OUT}{d}.npz')['X'][..., i]; own[d] = np.stack([x, -x], -1)[..., None]
-    t = K.run({d: (own[d] + np.nan_to_num(S[o] - own[o])).astype(np.float32) for d, o in zip(days, days[1:] + days[:1])}, [E.setting(r, 400.)])[0]; B.back(); return E.stats(t)
+    z = np.load(SIG); save(r, S, {d: z[d] for d in z.files})
 
 
 def account(tables, n, month, cap=800., extra=0.):

@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 from zoneinfo import ZoneInfo
 import data as Q, ticks as T, tape as P, fine as F
 
-HERE = os.path.dirname(os.path.abspath(__file__)); PUB = os.path.join(HERE, '../../data/pub/'); REC = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('px', '<u4'), ('n', '<f4')]); NY = ZoneInfo('America/New_York'); TRUE = T.DIR; SIDES = PUB + 'sides.txt'; build0 = P.build; FINE = F.OUT; LOOKS = F.GRID.copy()
+HERE = os.path.dirname(os.path.abspath(__file__)); RAW = os.path.join(HERE, '../../data/pub/'); PUB = RAW + ('goods/' if Q.GOODS else ''); REC = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('px', '<u4'), ('n', '<f4')]); NY = ZoneInfo('America/New_York'); TRUE = T.DIR; SIDES = PUB + 'sides.txt'; build0 = P.build; FINE = F.OUT; LOOKS = F.GRID.copy()
 
 
 def key(close): t = D.datetime.fromtimestamp(close, NY); return ((((t.year % 100) * 12 + t.month - 1) * 31 + t.day - 1) * 24 + t.hour) * 60 + t.minute
@@ -38,9 +38,12 @@ def past(k, sec, p, n, F):
     return X
 
 
-def write(coin, d, close, k, sec, p, n, model):
-    """One tape in the archive's format under data/pub/, trades spread evenly inside their second and the side filled in."""
-    o = np.argsort(k, kind='stable'); k, sec, p, n = k[o], sec[o].astype(np.int64), p[o], n[o]; g = k.astype(np.int64) * 1000 + sec; u, st, cnt = np.unique(g, return_index=True, return_counts=True); j = np.searchsorted(u, g); ms = np.maximum(1, sec * 1000 + ((np.arange(len(g)) - st[j] + .5) / cnt[j] * 1000).astype(np.int64)); X = None
+ALL = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('ms', '<u2'), ('px', '<u4'), ('n', '<f4')]); CODE = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR', 'GOLD', 'SILVER', 'WTI', 'NATGAS', 'COPPER', 'BRENT', 'PLATINUM', 'PALLADIUM']      # data/pub/all, written by pub_all.c
+
+
+def write(coin, d, close, k, sec, p, n, model, exact=None):
+    """One tape in the archive's format under data/pub/, the side filled in; without `exact` milliseconds trades are spread evenly inside their second."""
+    o = np.argsort(k if exact is None else k * 1000000 + sec.astype(np.int64) * 1000 + exact, kind='stable'); k, sec, p, n = k[o], sec[o].astype(np.int64), p[o], n[o]; g = k.astype(np.int64) * 1000 + sec; u, st, cnt = np.unique(g, return_index=True, return_counts=True); j = np.searchsorted(u, g); ms = np.maximum(1, sec * 1000 + ((np.arange(len(g)) - st[j] + .5) / cnt[j] * 1000).astype(np.int64)) if exact is None else np.maximum(1, sec * 1000 + exact[o]); X = None
     if coin == 'BTC': X = past(k, sec, p, n, np.zeros((len(close), 900))); yes = np.where(X[:, 0] != 0, X[:, 0], X[:, 5]) > 0        # dense enough for the plain rule: up is a buyer, down a seller, no change as before
     else: yes = model.predict(past(k, sec, p, n, T.fair(coin, d, close)), num_threads=1) > .5
     out = []; first = np.searchsorted(k, np.arange(len(close) + 1))
@@ -51,7 +54,7 @@ def write(coin, d, close, k, sec, p, n, model):
 def quotes(coin):
     """{close: Kalshi's own bid and ask at the end of each minute}"""
     q = {}
-    for f in (f'{HERE}/../../data/old/{coin}.json', f'{HERE}/../../data/{coin}.json'):
+    for f in (f'{Q.FEED}{coin}.json',) if Q.GOODS else (f'{HERE}/../../data/old/{coin}.json', f'{HERE}/../../data/{coin}.json'):
         for m in json.load(open(f))['markets']: q[int(m[0])] = m[4]
     return q
 
@@ -90,7 +93,8 @@ def features(d):
     for e, grid in ((False, LOOKS), (True, LOOKS[::4])):
         EXACT = e; F.GRID = grid
         if os.path.exists(f): os.remove(f)
-        F.day(d); X[e] = dict(np.load(f))
+        if not F.day(d): EXACT = True; F.GRID = LOOKS; F.OUT = out; return                # a closed market
+        X[e] = dict(np.load(f))
     EXACT = True; F.GRID = LOOKS; F.OUT = out; os.remove(f); keep = [F.NAMES.index(n) for n in ('d5', 'd15', 'bd5', 'bd15')]; X[True]['X'][..., keep] = X[False]['X'][:, :, ::4][..., keep]
     for n in ('X', 'bid', 'ask', 'fill', 'hard'): X[False][n][:, :, ::4] = X[True][n]
     np.savez(f'{out}{d}.tmp.npz', **X[False]); os.replace(f'{out}{d}.tmp.npz', f'{out}{d}.npz')
@@ -103,12 +107,12 @@ def day(a):
     t = time.time(); model = lgb.Booster(model_file=SIDES); base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); close = np.array([base + 900 * (i + 1) for i in range(96)])
     if fake:
         T.DIR = TRUE
-        for c in Q.COINS:
+        for c in dict.fromkeys(Q.COINS):
             if not os.path.exists(f'{TRUE}{c}-{d}.bin'): continue
             x = T.load(c, d); write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model)
     else:
-        r = np.concatenate([np.fromfile(f'{PUB}{e}.rec', REC) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]); K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
-        for c, coin in enumerate(Q.COINS): m = r['coin'] == c; m.any() and write(coin, d, close, k[m], sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model)
+        r = np.concatenate([np.fromfile(f'{RAW}all/{e}.rec', ALL) if Q.GOODS else np.fromfile(f'{PUB}{e}.rec', REC) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]); K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
+        for coin in dict.fromkeys(Q.COINS): m = r['coin'] == CODE.index(coin); m.any() and write(coin, d, close, k[m].astype(np.int64), sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model, r['ms'][m].astype(np.int64) if Q.GOODS else None)
     use(); features(d); return d, time.time() - t
 
 
@@ -118,11 +122,13 @@ if __name__ == '__main__':
         import lightgbm as lgb
         rng = np.random.default_rng(1); A = []; B = []
         for c in F.ALT:
-            for d in ('2026-10-05', '2026-10-19', '2026-10-25'): x = T.load(c, d); i = rng.random(len(x['p'])) < .3; A.append(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))[i]); B.append(x['yes'][i])
+            for d in ('2026-10-06', '2026-10-14', '2026-10-20') if Q.GOODS else ('2026-10-05', '2026-10-19', '2026-10-25'):
+                if not os.path.exists(f'{T.DIR}{c}-{d}.bin'): continue
+                x = T.load(c, d); i = rng.random(len(x['p'])) < .3; A.append(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))[i]); B.append(x['yes'][i])
         g = lgb.train(dict(objective='binary', num_leaves=63, learning_rate=.15, num_threads=3, verbosity=-1), lgb.Dataset(np.concatenate(A), np.concatenate(B).astype(float)), 60); g.save_model(SIDES)
-        for d in ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT for x in [T.load(c, d)]))
+        for d in ('2026-10-28',) if Q.GOODS else ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(past(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT for x in [T.load(c, d)]))
     else:
         a, b = D.date.fromisoformat(sys.argv[2]), D.date.fromisoformat(sys.argv[3]); days = [str(a + D.timedelta(i)) for i in range((b - a).days + 1)]; fake = sys.argv[1] == 'check'
-        if not fake: days = [d for d in days if all(os.path.exists(f'{PUB}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]
+        if not fake: days = [d for d in days if all(os.path.exists(f'{RAW}all/{e}.rec' if Q.GOODS else f'{PUB}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]
         with ProcessPoolExecutor(4) as ex:
             for d, s in ex.map(day, [(d, fake) for d in days]): print(d, f'{s:.0f} s', flush=True)

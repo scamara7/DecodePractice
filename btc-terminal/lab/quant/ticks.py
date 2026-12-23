@@ -4,6 +4,7 @@
 `fair(coin, day)`  -> [contracts, 900] fair YES probability at the END of each second, from 1-second spot prices only.
 """
 import os, json, functools, datetime as D, numpy as np
+import data as Q
 
 DIR = os.path.join(os.path.dirname(__file__), '../../data/trades/')
 S1 = os.path.join(os.path.dirname(__file__), '../../data/s1/')
@@ -14,7 +15,7 @@ REC = np.dtype([('ms', '<u4'), ('px', '<u2'), ('n', '<f4')])
 @functools.lru_cache(16)
 def results(coin):
     """{close time: (opening price, 1 if YES won)} from the archive list and, for days after Nov 1, from the candle file."""
-    r = {int(a): (b, int(c)) for a, b, c, _ in json.load(open(f'{MK}{coin}.markets.json'))}; f = f'{MK}../{coin}.json'
+    r = {int(a): (b, int(c)) for a, b, c, _ in json.load(open(f'{MK}{coin}.markets.json'))}; f = f'{Q.FEED}{coin}.json'
     if os.path.exists(f): r.update({int(m[0]): (m[1], int(m[2])) for m in json.load(open(f))['markets']})
     return r
 
@@ -55,6 +56,8 @@ def fair(coin, day, close, var=(.25, .35, .4), noise=1.5e-4, scale=1.):
     t = np.arange(900); u = o[:, None] + t + 1                          # prices with index < u are known at the end of second t
     A = (cs[o] - cs[o - 60]) / 60; now = p[u - 1]; v = lambda w: (c2[u] - c2[np.maximum(u - w, 0)]) / w
     s2 = var[0] * v(900) + var[1] * v(3600) + var[2] * v(86400); left = 899 - t; rem = np.minimum(left, 60)      # seconds still to be averaged
+    if Q.GOODS:                                                          # settles on one price at the close against one price at the open
+        sd = np.sqrt(np.maximum(s2 * left, 0) + noise ** 2) * scale; return norm.cdf(np.log(now / p[o - 1][:, None]) / sd)
     known = np.where(left < 60, cs[u] - cs[(o + 840)[:, None]], 0) * (left < 60); avg = (known + rem * now) / 60
     eff = np.where(left >= 60, left - 40, rem ** 3 / 10800.); sd = np.sqrt(np.maximum(s2 * eff, 0) + noise ** 2) * scale
     z = np.log(avg / A[:, None]) / sd; return norm.cdf(z)

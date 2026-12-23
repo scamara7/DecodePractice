@@ -1,5 +1,6 @@
 """Freezes the running terminal into one read-only HTML file: python snapshot.py"""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import requests
@@ -8,19 +9,23 @@ ROOT, BASE = Path(__file__).parent, "http://127.0.0.1:8787"
 
 
 def main():
-    get = lambda p: requests.get(BASE + p, timeout=90)
-    state = get("/api/state").json()
-    snap = {"/api/state": state}
+    state = requests.get(BASE + "/api/state", timeout=30).json()
+    snap, want = {"/api/state": state}, [f"/api/book/{s['ticker']}" for s in state["signals"][:12]]
     for d in state["desks"].values():
-        for g in [g for g in d["games"] if g["k"] and not g["over"]][:24]:
-            for path in [f"/api/history/{g['k']['home']['ticker']}"] + [f"/api/book/{g['k'][s]['ticker']}" for s in ("home", "away")]:
-                r = get(path)
-                if r.ok:
-                    snap[path] = r.json()
-    for s in state["signals"][:12]:
-        r = get(f"/api/book/{s['ticker']}")
-        if r.ok:
-            snap[f"/api/book/{s['ticker']}"] = r.json()
+        games = [g for g in d["games"] if g["k"] and not g["over"]]
+        for g in sorted(games, key=lambda g: "Playoff" not in g["notes"])[:14]:
+            want += [f"/api/history/{g['k']['home']['ticker']}", f"/api/book/{g['k']['home']['ticker']}"]
+
+    def fetch(path):
+        try:
+            r = requests.get(BASE + path, timeout=12)
+            return path, r.json() if r.ok else None
+        except requests.RequestException:
+            return path, None                        # the page says when something wasn't included
+
+    with ThreadPoolExecutor(6) as ex:
+        snap.update({k: v for k, v in ex.map(fetch, want) if v})
+    print(len(snap) - 1, "of", len(want), "books and charts included")
     p = {"paper": {"cash": 10000, "open_cost": 0, "realized": 0, "settled": 0, "clv": None, "clv_n": 0, "equity": 10000, "fills": []}}
     snap["/api/portfolio"] = p                       # never publish the real account
     data = json.dumps(snap, separators=(",", ":")).replace("<", "\\u003c")

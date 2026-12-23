@@ -110,6 +110,7 @@ function sources(g) {
 }
 function rungs(g) {
   const rows = g[ladder].filter(r => (r.bid || 0) > .03 && (r.ask || 1) < .97);
+  if (!rows.length && !S.jobs[`${ladder === "spreads" ? "spread" : "total"}_${lg()}`]?.at) return `<p class="mute">Kalshi's ${ladder === "spreads" ? "spread" : "total"} prices haven't loaded yet.</p>`;
   if (!rows.length) return `<p class="mute">No ${ladder === "spreads" ? "spread" : "total"} markets are quoting right now.</p>`;
   return `<div class="scroll"><table><thead><tr><th>Market</th><th>Buy yes</th><th>Buy no</th><th>Fair</th><th>Edge</th><th>24h volume</th></tr></thead><tbody>${rows.map(r => {
     const y = r.fair == null || !r.ask ? null : r.fair - r.ask - feeOf(r.ask), n = r.fair == null || !r.bid ? null : r.bid - r.fair - feeOf(r.bid), e = y == null || n == null ? null : Math.max(y, n);

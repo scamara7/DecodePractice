@@ -22,7 +22,7 @@ def passes(n,w,h):
 def lit(n,c,pp,w,h):
     L,I,a,t=passes(n,w,h); kn,kl,kg,gm=c['k']; g=np.clip(L[...,0]*kn+L[...,1]*kl+(L[...,2]*.10 if kl else 0),0,1); r=noise(w,h,1.6*pp,8,5)-.5; g=np.clip(g*(1+.20*t*(1-I[...,3]))+.10*r*(I[...,0]),0,1)
     g=np.clip((g-.045)*1.13,0,1)**gm; stops=lambda p:[(x,y) for x,y in zip((0,.22,.46,.72,1.),p)]
-    tot=I.sum(-1,keepdims=True)+1e-4; rgb=(ramp(g,stops(c['stone']))*I[...,0:1]+ramp(g*.92,stops(c['oak']))*I[...,1:2]+ramp(g,stops(c['iron']))*I[...,2:3])
+    tot=I.sum(-1,keepdims=True)+1e-4; rgb=(ramp(g,stops(c['stone']))*I[...,0:1]+ramp(g*.92,stops(c['oak']))*I[...,1:2]+ramp(g,stops(c['iron'] if n!='back' else [c['stone'][0],c['stone'][0],c['stone'][1],c['stone'][1],c['stone'][2]]))*I[...,2:3])
     G_=[hex2rgb(q) for q in c['gap']]; gl=I[...,3]
     if n=='back': tt=smoothstep(-.5,.5,t)[...,None]; y=np.linspace(0,1,h)[:,None,None]; lum=np.clip(1.05-.55*np.abs(y-.5),0,1); lc=(G_[1]*(1-tt)+G_[0]*tt)*lum+G_[2]*(1-lum)
     else:

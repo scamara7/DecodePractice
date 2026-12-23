@@ -1,6 +1,7 @@
 import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
 from atelier import *; from atelier import brand
 import studio as st, functools
+lerp=lambda a,b,t:(np.asarray(hex2rgb(a) if isinstance(a,str) else a))*(1-t)+(np.asarray(hex2rgb(b) if isinstance(b,str) else b))*t
 G='button-up'
 GILT=['#1c0d02','#6b3d0a','#c98d22','#f4cd5e','#fff6cf']
 META=dict(id='button-up-12', garment=G, hour='12', name='Gates',
@@ -26,20 +27,28 @@ def forged(n,c,pp,w,h):
     if c.get('rust'):
         r=noise(w,h,1.3*pp,9,5); r2=noise(w,h,.18*pp,12,3); q=np.clip((r-.5)*3.2+.5+(r2-.5)*1.2,0,1)[...,None]; ir=ir*(.62+.38*q)+hex2rgb('#2a1a12')*(1-q)*.30*(.4+t[...,None])
     gi=ramp(np.clip(g*.95+sp*.6,0,1),stops(c['gilt'])); tot=M[...,:3].sum(-1,keepdims=True)+1e-4; rgb=(ir*M[...,:1]+gi*M[...,1:2]+hex2rgb(c['iron'][0])*.5*M[...,2:3])/tot; im=np.dstack([np.clip(rgb,0,1),al]).astype(np.float32)
-    mv=lambda a,dx,dy:cv2.warpAffine(a,np.float32([[1,0,dx*pp],[0,1,dy*pp]]),(w,h)); hx,k=c['shadow']; s=1-(1-blur(mv(al,1.15,1.75),.13*pp)*.92)*(1-blur(mv(al,.25,.35),.12*pp)*.55); out=over(ink(np.clip(s*k,0,1),hx),im)
+    mv=lambda a,dx,dy:cv2.warpAffine(a,np.float32([[1,0,dx*pp],[0,1,dy*pp]]),(w,h)); hx,k=c['shadow']; s=1-(1-blur(mv(al,1.15,1.75),.13*pp)*.92)*(1-blur(mv(al,.25,.35),.12*pp)*.55); s=s if n=='front' else blur(mv(al,.10,.12),.10*pp)*.7; out=over(ink(np.clip(s*k,0,1),hx),im)
     if c.get('snow'):      # it settled in the night: on every rail, every curl and every spear, and nowhere else
         nz=noise(w,h,1.1*pp,21,2); sn=np.zeros_like(al)
         for d in np.linspace(.06,.52,8): sn=np.maximum(sn,mv(al,0,-d)*(nz>.28+d*.55))
-        top=np.clip(al-mv(al,0,.20),0,1); body=np.clip(blur(np.clip(sn-al*1.,0,1)+top*.9,.07*pp)*2.6-.75,0,1); lo=np.clip(blur(body,.10*pp)-blur(mv(body,0,-.16),.10*pp),-1,1); col=mix(np.broadcast_to(hex2rgb('#ffffff'),(h,w,3)),np.broadcast_to(hex2rgb('#8fa9c0'),(h,w,3)),np.clip(-lo*1.5+.02,0,1)[...,None]); out=over(out,np.dstack([col,body]).astype(np.float32))
+        top=np.clip(al-mv(al,0,.20),0,1); body=np.clip(blur(np.clip(sn-al*1.,0,1)+top*.9,.07*pp)*2.6-.75,0,1); lo=np.clip(blur(body,.10*pp)-blur(mv(body,0,-.16),.10*pp),-1,1); col=lerp('#ffffff','#8fa9c0',np.clip(-lo*1.5+.02,0,1)[...,None]); out=over(out,np.dstack([col,body]).astype(np.float32))
     return out
 def view(c,pp,w,h):
     P,M,al=layers('garden',w,h); y,x=np.mgrid[0:h,0:w].astype(np.float32); x=(x+.5)/pp-33; y=(y+.5)/pp; r=np.hypot(x,(y-35.2)); cv=np.zeros((h,w,4),np.float32); S=hex2rgb(c['sun'])
     gl=np.clip(.95*np.exp(-(r/5.)**2)+.42*np.exp(-(r/13.)**2),0,1); cv=over(cv,np.dstack([np.broadcast_to(S,(h,w,3)),gl*.9]).astype(np.float32))
-    on=P[...,3]; far=np.clip((y-38)/43,0,1); pc=hex2rgb(c['path'])*(1-.0)+0; a=np.clip(on*1.25,0,1)*(on>0); cv=over(cv,np.dstack([np.broadcast_to(mix(S,pc,.75),(h,w,3))*(.86+.14*np.clip(on,0,1))[...,None]*1.0+0*pc,np.clip((on>.02)*(.55+.40*on),0,1)]).astype(np.float32)); cv=over(cv,ink(P[...,1]*.85,c['joint']))
+    on=P[...,3]; far=np.clip((y-38)/43,0,1); pc=hex2rgb(c['path'])*(1-.0)+0; a=np.clip(on*1.25,0,1)*(on>0); cv=over(cv,np.dstack([np.broadcast_to(lerp(S,pc,.75),(h,w,3))*(.86+.14*np.clip(on,0,1))[...,None]*1.0+0*pc,np.clip((on>.02)*(.55+.40*on),0,1)]).astype(np.float32)); cv=over(cv,ink(P[...,1]*.85*np.clip(far*2.6-.08,0,1),c['joint'])); cv=over(cv,ink((on>.02)*np.clip(.95-far*2.0,0,1)*.9,c['sun'])); ax=np.abs(x)
+    # the light comes from the far gate, so every tub throws its shadow straight at you
+    sh=np.zeros((h,w),np.float32); hx,_=c['shadow']
+    for z in (1.22,1.62,2.15,2.85,3.8,5.05,6.7,9.0):
+        for sd in (-1,1):
+            k=1/z; b=np.array([sd*21.5*k,43.*k]); q=[(b[0]-3.3*k,b[1]),(b[0]+3.3*k,b[1]),((b[0]+5.2*k)*1.75,b[1]*1.75),((b[0]-5.2*k)*1.75,b[1]*1.75)]; m=np.zeros((h,w),np.float32); cv2.fillPoly(m,[np.round((np.array(q)+[33,38.])*pp*16).astype(np.int32)],1.,cv2.LINE_AA,4); sh=np.maximum(sh,blur(m,.16*pp)*np.clip(1.75-((y-38)/np.maximum(43.*k,1e-3)),0,.75)/.75*(y>38+43*k-.4*k))
+    cv=over(cv,ink(np.clip(sh*.55,0,1),hx))
     dep=P[...,2][...,None]; g=np.clip(P[...,0],0,1); tc=ramp(g,stops(c['tree'])); tub=ramp(np.clip(g*.85,0,1),stops(c['gilt'] if False else [c['tree'][0],c['joint'],c['path'],c['path'],c['sun']])); tot=M[...,3:5].sum(-1,keepdims=True)+1e-4; tr=(tc*M[...,3:4]+tub*M[...,4:5])/tot; hz=np.clip(1-dep*1.35,0,.86); tr=tr*(1-hz)+(hex2rgb(c['haze'])*.55+S*.45)*hz
-    # long shadows come straight at you from the end of the path
-    cv=over(cv,np.dstack([tr,al]).astype(np.float32)); cv=over(cv,ink(np.clip(1.6-r/.95*1.0,0,1)*1.,c['sun'])); return cv
+    # the far hedge: clipped yew with one tall opening, and noon standing in it
+    n=noise(w,h,.10*pp,31,3); hh=(ax<10.2+.12*np.sin(y*9))&(y<39.3)&(y>30.2-1.6*np.exp(-(ax/3.4)**2)*1.6+.10*np.sin(x*11)); hh=blur(hh.astype(np.float32),.035*pp); e=1.9; op=np.where(y<34.2,np.hypot(ax+e,(34.2-y))-e-1.12,ax-1.12); hg=np.clip(.12+.55*(n-.35)+.45*np.exp(-np.clip(op,0,9)/.55)+.20*np.clip((31.6-y)/2,0,1),0,1); hc=lerp(ramp(hg,stops(c['tree'])),c['haze'],.16)
+    cv=over(cv,np.dstack([hc,hh*np.clip(op*pp*.8+.5,0,1)]).astype(np.float32)); inn=np.clip(.5-op*pp*.8,0,1)*(y<39.35); cv=over(cv,ink(inn,c['sun'])); cv=over(cv,ink(np.clip(np.exp(-np.clip(op,0,9)/.9)*.55*(1-inn),0,1),c['sun']))
+    cv=over(cv,np.dstack([tr,al]).astype(np.float32)); return cv
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp)
     if panel=='front': im=forged('front',c,pp,int(round(64*pp)),int(round(84*pp))); return over(cv,im,int(round(20*pp)),0)
-    w,h=int(round(66*pp)),int(round(84*pp)); im=over(view(c,pp,w,h),forged('rail',{**c,'snow':c.get('snow')},pp,w,h)); return over(cv,im,int(round(19*pp)),0)
+    w,h=int(round(66*pp)),int(round(84*pp)); im=over(view(c,pp,w,h),forged('rail',{**c,'snow':c.get('snow')},pp,w,h)); return place(over(cv,im,int(round(19*pp)),0),brand.noonstitch(1.6,pp),52*pp,8.2*pp)

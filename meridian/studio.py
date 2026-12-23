@@ -69,6 +69,12 @@ def main(a):
     if cmd == 'crop':
         m = load_design(d); p, x0, y0, x1, y1 = r[0], *map(float, r[1:5]); c = colour(m, r[5] if len(r) > 5 else '0'); q = pp or 80; im = flat(m.META['garment'], p, render(m, p, c, q), c, q); save(f'{m.dir}/crop.png', im[int(y0*q):int(y1*q), int(x0*q):int(x1*q)]); print(f'{m.dir}/crop.png', int((x1-x0)*q), 'x', int((y1-y0)*q), 'px')
     if cmd == 'check': check(d)
+    if cmd == 'print':   # transparent artwork for a printer: studio.py print <garment/hour> [latitude] --pp 60 (150 dpi) or 118 (300 dpi)
+        m = load_design(d); c = colour(m, r[0] if r else '0'); g = m.META['garment']; q = pp or 60; os.makedirs(f'{m.dir}/print', exist_ok=True)
+        for p in panels(g):
+            a_ = render(m, p, c, q)
+            if a_ is None or a_[..., 3].max() < .02: continue
+            f_ = f"{m.dir}/print/{c['lat']}-{p}.png"; save(f_, a_); w_, h_ = size(g, p, 1); print(f_, a_.shape[1], 'x', a_.shape[0], 'px,', round(w_, 1), 'x', round(h_, 1), 'cm')
 def check(d):
     m = load_design(d); M = m.META; g = M['garment']; bad = []
     for k in ('id', 'garment', 'hour', 'name', 'line', 'story', 'technique', 'print', 'colors'): 

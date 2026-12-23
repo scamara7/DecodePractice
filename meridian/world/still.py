@@ -35,7 +35,7 @@ def pendant():
     D=box_on(D,x,y,z,-52,46,34,46,9.,1.6,(1,.96,.90)); 
     for q in (-52,): D*=np.where((np.abs(((np.degrees(np.arctan2(x,y))-q+180)%360-180)*np.cos(np.radians(46)))<1.0)&(z>.2),.05,1)[...,None]
     D=box_on(D,x,y,z,70,24,16,60,.9,5,(.75,.86,1.1)); D=box_on(D,x,y,z,8,18,70,9,.55,4,(1,.9,.8)); D=box_on(D,x,y,z,175,58,40,22,.5,8,(1,.95,.9)); set_env(D)
-    sun(mm([-.72,.50,.52]),3.0,1.6); camera((1.5,4.5,2),430,31,-5,field=66,fstop=7.5,focus=(-2,-6,4),w=w,h=h); a=shoot(TMP+f'/pendant_{MODE}',20 if DR else 56,clamp=6); finish(a,'pendant',ev=.35,contrast=1.12,glow=.06,grain=.013,black=.003)
+    sun(mm([-.72,.50,.52]),3.0,1.6); camera((1.5,4.5,2),430,31,-5,field=66,fstop=7.5,focus=(-2,-6,4),w=w,h=h); a=shoot(TMP+f'/pendant_{MODE}',20 if DR else 36,clamp=6); finish(a,'pendant',ev=.35,contrast=1.12,glow=.06,grain=.013,black=.003)
 def room(boxes,floor=.006,top=.02):
     x,y,z=env_dirs(384); D=np.ones(x.shape+(3,))*mm([.9,1.,1.15])*floor+np.clip(z,0,1)[...,None]**2*top*mm([.85,.95,1.1])
     for b in boxes: D=box_on(D,x,y,z,*b)
@@ -72,7 +72,7 @@ def watch():
                 sh=chev(wd,5.75,1.25*(wd/9)); o=T.solid(sh,3.0,.50,6,profile='chamfer',mat=pol,floor_mat=('brushed',dict(metal='steel',rough=.27,angle=90))); o.location=(dx,sd*y,z-(0 if dx==0 else .25)); o.rotation_euler=(-sd*th,0,0 if sd>0 else pi); lk.append(o)
     st=T.box(400,500,4,.5,('black_marble',dict(rough=.22)) if False else ('leather',dict(color='#0b0a0a',rough=.5))); T.put(st,0,0,-14)
     room([(-46,40,46,34,3.6,7,(1.,.97,.93)),(4,74,60,20,.62,10,(.95,.98,1.05)),(64,30,7,70,5.5,1.5,(.86,.93,1.08)),(-120,18,10,50,1.2,3,(1,.86,.72)),(180,62,50,14,.9,6,(1,1,1))],.004,.02)
-    camera((0,.6,3),330,17,0,field=54,fstop=5.,focus=(0,2,5),w=w,h=h); a=shoot(TMP+f'/watch_{MODE}',20 if DR else 56,clamp=8); finish(a,'watch',ev=.55,contrast=1.10,glow=.07,grain=.011,black=.002)
+    camera((0,.6,3),330,17,0,field=54,fstop=5.,focus=(0,2,5),w=w,h=h); a=shoot(TMP+f'/watch_{MODE}',20 if DR else 36,clamp=8); finish(a,'watch',ev=.55,contrast=1.10,glow=.07,grain=.011,black=.002)
 def stone_mat(name,key,size,tint=(1,1,1),bump=1.,rough=.8,step=1,off=(0,0),gain=1.):
     z=np.load(f'{W}/_cache/{key}.npz'); A=np.clip(z['a'][::step,::step]*mm(tint,float)*gain,0,.93).astype(np.float32); H=z['h'][::step,::step]; lo,sp=float(H.min()),float(np.ptp(H)); H=((H-lo)/sp).astype(np.float32); del z
     t=T._NT(name); p=t.n('NewGeometry').outputs['Position']; v=t.vm('ADD',t.vm('MULTIPLY',p,(1/size,)*3),(off[0],off[1],0)); f=lambda n,a,c: t.n('TexImage',v,_p=dict(image=image(name+n,a,c),projection='BOX',projection_blend=.2,extension='REPEAT')).outputs[0]
@@ -106,12 +106,12 @@ def box():
     r2=T.solid(T.ngon(11.).difference(sg.box(-8.2,-1.6,8.2,2.6)),1.7,.45,5,profile='chamfer',mat=ag); r2.location=(0,Y0,top-.1)
     dec=math.radians(-6); Hh=math.radians(17.5); sa_=math.sin(phi)*math.sin(dec)+math.cos(phi)*math.cos(dec)*math.cos(Hh); al=math.asin(sa_); az=math.asin(math.cos(dec)*math.sin(Hh)/math.cos(al)); D=mm([-math.sin(az)*math.cos(al),-math.cos(az)*math.cos(al),math.sin(al)]); print('sun altitude %.0f azimuth %.0f'%(math.degrees(al),math.degrees(az)))
     x,y,z=env_dirs(256); sky=np.clip(z,0,1)[...,None]; set_env((mm([.30,.42,.62])*(.55+.45*sky)+mm([.5,.42,.34])*(1-sky)**6*.5)*.62*np.where(z>-.02,1,.25)[...,None]); sun(D,5.2,.55,'#ffe9cd')
-    camera((14,-2,46),1250,54,24,field=540,fstop=11,focus=(0,-60,70),w=w,h=h); a=shoot(TMP+f'/box_{MODE}',16 if DR else 48,clamp=6); finish(a,'box',ev=-.05,contrast=1.18,glow=.04,grain=.011,sat=1.02)
+    camera((14,-2,46),1250,54,24,field=540,fstop=11,focus=(0,-60,70),w=w,h=h); a=shoot(TMP+f'/box_{MODE}',16 if DR else 36,clamp=6); finish(a,'box',ev=-.05,contrast=1.18,glow=.04,grain=.011,sat=1.02)
 def handshape(L,wd,hole): return sg.Polygon([(-wd*.44,0),(-wd*.5,L*.06),(-wd*.38,L*.14),(-wd*.035,L),(wd*.035,L),(wd*.38,L*.14),(wd*.5,L*.06),(wd*.44,0)]).difference(T.disc(hole,0,L*.075))
 def hardware():
     reset(); w,h=(540,360) if DR else (1380,920)
     n=240 if DR else 700; t=T._NT('slab'); p=t.n('NewGeometry').outputs['Position']; N=lambda sc,de=5,ro=.6: t.n('TexNoise',p,Scale=sc,Detail=de,Roughness=ro).outputs[0]
-    a_,b_,c_=N(.022,6,.62),N(.35,6,.7),N(1.6,4,.7); vo=t.n('TexVoronoi',t.vm('MULTIPLY',p,(.16,.16,.16)),_p=dict(feature='SMOOTH_F1')).outputs[0]; pit=t.map(b_,.30,.36); k=t.math('ADD',t.math('MULTIPLY',a_,.75),t.math('MULTIPLY',c_,.25)); col=t.mix(t.map(k,.36,.64),(.070,.069,.070),(.150,.148,.144)); col=t.mix(t.map(vo,.0,.16),t.mix(.5,col,(.26,.255,.245)),col); col=t.mix(pit,(.035,.035,.036),col)
+    a_,b_,c_=N(.022,6,.62),N(.35,6,.7),N(1.6,4,.7); vo=t.n('TexVoronoi',t.vm('MULTIPLY',p,(.16,.16,.16)),_p=dict(feature='SMOOTH_F1')).outputs[0]; pit=t.map(b_,.30,.36); k=t.math('ADD',t.math('MULTIPLY',a_,.75),t.math('MULTIPLY',c_,.25)); col=t.mix(t.map(k,.36,.64),(.017,.018,.020),(.046,.047,.050)); col=t.mix(t.map(vo,.0,.16),t.mix(.45,col,(.13,.13,.128)),col); col=t.mix(pit,(.008,.008,.009),col)
     t.P(Base_Color=col,Roughness=t.map(k,.3,.7,.52,.66),Specular_IOR_Level=.35,Normal=t.n('Bump',Height=pit,Strength=1.,Distance=.28,Normal=t.n('Bump',Height=c_,Strength=1.,Distance=.07).outputs[0]).outputs[0]); st=t.m
     sheet(420,320,n,lambda X,Y: -1.1*np.exp(-(Y/1.75)**6)+.10*fbm2(X,Y,.05,3),st)
     br=T.box(420,2.9,1.2,.3,('brushed',dict(metal='gold',color='#8f6a22',rough=.30,angle=0))); br.location=(0,0,-.75)
@@ -142,13 +142,13 @@ def hardware():
     # cord tips
     for x,a in ((4,3),(17,-5)):
         o=T.lathe([(0,0),(3.1,0),(3.3,.8),(3.3,3.4),(2.7,3.9),(3.1,4.5),(3.3,5.4),(.65,35),(0,35.6)],12,mat=ps,crease=20); o.rotation_euler=(0,0,0); at(o,x,-50,3.2,a,0,0)
-    # rivets with the three-lancet head
-    for x,y,a in ((40,-20,10),(52,-30,47),(39,-40,80)):
-        hd=T.disc(4.6).difference(T.spin(T.lancet(1.15,2.5,0,1.0),3)); at(T.solid(hd,2.0,.75,8,mat=ps),x,y,.05,a); at(T.turned([(0,0),(4.4,0),(4.4,.7),(0,.7)],mat=ant),x,y,0)
+    # rivets: one hand cut in a round head
+    for x,y,a in ((40,-20,4),(52,-30,-7),(39,-40,10)):
+        hd=T.disc(4.7).difference(sa.translate(handshape(7.0,2.3,.62),0,-2.9)); at(T.solid(hd,2.0,.75,8,mat=ps),x,y,.05,a); at(T.turned([(0,0),(4.4,0),(4.4,.7),(0,.7)],mat=ant),x,y,0)
     # key
     k=T.key(10,ps); k.scale=(5.2,)*3; k.location=(82,-32,2.2); k.rotation_euler=(0,0,math.radians(-14))
     room([(-64,46,60,36,1.5,9,(.90,.96,1.08)),(105,40,46,50,.32,10,(1.,.92,.82)),(20,80,40,16,.55,9,(.95,.98,1.04))],.035,.10)
-    al,az=math.radians(23),math.radians(-68); sun(mm([math.sin(az)*math.cos(al),math.cos(az)*math.cos(al)*.55,math.sin(al)]),6.0,.6,'#ffe2bd'); camera((1,0,3),620,24,0,field=205,fstop=9,focus=(0,-8,3),w=w,h=h); a=shoot(TMP+f'/hardware_{MODE}',16 if DR else 48,clamp=6); finish(a,'hardware',ev=.10,contrast=1.12,glow=.05,grain=.011)
+    al,az=math.radians(23),math.radians(-68); sun(mm([math.sin(az)*math.cos(al),math.cos(az)*math.cos(al)*.55,math.sin(al)]),6.0,.6,'#ffe2bd'); camera((1,0,3),620,24,0,field=205,fstop=9,focus=(0,-8,3),w=w,h=h); a=shoot(TMP+f'/hardware_{MODE}',16 if DR else 36,clamp=6); finish(a,'hardware',ev=.22,contrast=1.10,glow=.06,grain=.011)
 WF='/tmp/claude-0/s/640746637853/scratchpad/webfonts/'
 def mark_shape(k):
     import json; m=json.load(open(ROOT+'/brand/logo/marks.json'))[k]; return T.outline_svg(m['d'],'evenodd')
@@ -185,7 +185,7 @@ def label():
     n=460 if DR else 1100; sheet(FW,FH,n,shape,cloth,smooth=80)
     zs=lambda x,y: float(shape(mm([[x]],float),mm([[y]],float))[0,0])
     th=lambda c,ro=.5: (lambda t: (t.P(Base_Color=hexl(c),Roughness=ro,Specular_IOR_Level=.5,Sheen_Weight=.3,Sheen_Roughness=.4),t.m)[1])(T._NT('th'+c))
-    cream=th('#b9bbb5'); garn=th('#5a0b1a'); gold=(lambda t:(t.P(Base_Color=hexl('#b98f36'),Roughness=.34,Metallic=.35,Specular_IOR_Level=.6),t.m)[1])(T._NT('gold'))
+    cream=th('#b9bbb5'); garn=th('#5a0b1a'); gold=(lambda t:(t.P(Base_Color=hexl('#b98f36'),Roughness=.42,Metallic=.25,Specular_IOR_Level=.6),t.m)[1])(T._NT('gold'))
     def stitch(a,b,rad,m,lift=.35,k=9):
         a,b=mm(a,float),mm(b,float); q=np.linspace(0,1,k); xy=a+(b-a)*q[:,None]; z=mm([zs(*p) for p in xy]); z=np.maximum(z,z[0]+(z[-1]-z[0])*q)+lift*np.sin(q*pi)**.6-.12; return T.tube(np.c_[xy,z],rad*(.55+.45*np.sin(q*pi)**.35),sides=10,mat=m)
     for dv in (-2.6,2.9):
@@ -193,18 +193,18 @@ def label():
         for a in xs: stitch((a+.25,10+nc(a+.25)+dv),(a+2.75,10+nc(a+2.75)+dv),.30,cream)
     # --- main label
     LW,LH=66.,25.; pit=.21; ex,ey=int(LW/pit),int(LH/pit); wm=mark_shape('wordmark-small'); k=(LW-15.)/524.6; g=sa.affine_transform(wm,[k,0,0,k,-262.3*k,50*k]); g=sa.affine_transform(g,[1/pit,0,0,-1/pit,ex/2,ey/2]); m=fill_mask(g,ex,ey); m=np.pad(m,0); C=6 if DR else 9
-    c,hh=weave(m,C,hexl('#4a0714'),mm(hexl('#d9d8d2'))*.92,3); L_=pic('lab',c,hh,LW,LH,.13,.42,.5,.15); cy=-20.
+    c,hh=weave(m,C,hexl('#64061a'),mm(hexl('#d9d8d2'))*.92,3); L_=pic('lab',c,hh,LW,LH,.13,.46,.34,.03); cy=-20.
     def lz(X,Y): u=np.clip(1-(np.abs(X)/(LW/2))**2,0,1); return shape(X,Y+cy)+.45+1.0*u**.7
     o=sheet(LW,LH,160,lz,L_); o.location=(0,cy,.15)
     for sx in (-1,1):
         for i in range(10): yy=cy-LH/2+1.7+i*2.42; stitch((sx*(LW/2-1.5),yy),(sx*(LW/2-1.5),yy+1.9),.24,garn,1.05)
     # --- size tab, tucked under the lower edge
     TW,TH=15.,17.; ex,ey=int(TW/pit),int(TH/pit); from PIL import Image,ImageDraw,ImageFont; im=Image.new('L',(ex*6,ey*6),0); d=ImageDraw.Draw(im); f1=ImageFont.truetype(WF+'Grenze-600.ttf',int(6*6.6/pit)); f2=ImageFont.truetype(WF+'YsabeauOffice-600.ttf',int(6*3.4/pit)); d.text((ex*3,ey*6*.45),'L',255,f1,anchor='mm'); d.text((ex*3,ey*6*.80),'0°',255,f2,anchor='mm'); mt=np.asarray(im.resize((ex,ey),Image.BOX),np.float32)/255
-    c,hh=weave(mt,C,hexl('#4a0714'),mm(hexl('#d9d8d2'))*.92,5); ty=cy-LH/2-TH/2+3.2; o=sheet(TW,TH,60,lambda X,Y: shape(X,Y+ty)+.35+.9*np.clip((TH/2-Y)/TH,0,1)**2,pic('tab',c,hh,TW,TH,.13,.42,.5,.15)); o.location=(0,ty,.05)
+    c,hh=weave(mt,C,hexl('#64061a'),mm(hexl('#d9d8d2'))*.92,5); ty=cy-LH/2-TH/2+3.2; o=sheet(TW,TH,60,lambda X,Y: shape(X,Y+ty)+.35+.9*np.clip((TH/2-Y)/TH,0,1)**2,pic('tab',c,hh,TW,TH,.13,.46,.34,.03)); o.location=(0,ty,.05)
     # --- the house signature: one vertical bar of gold thread across the seam
     for i in range(60): v=-8.5+i*.42; j=rng.normal(0,.05); s_=1 if i%2 else -1; stitch((-1.25+j,10+v+.12*s_),(1.25+j,10+v-.12*s_),.25,gold,.75,7)
     room([(-60,50,60,40,.9,8,(.92,.97,1.05)),(100,40,60,50,.20,10,(1.,.93,.86))],.05,.20); al,az=math.radians(27),math.radians(-52); sun(mm([math.sin(az)*math.cos(al),math.cos(az)*math.cos(al),math.sin(al)]),4.2,1.1,'#fff0da')
-    camera((1.5,-7,2),430,33,6,field=112,fstop=8.5,focus=(0,-16,2),w=w,h=h); a=shoot(TMP+f'/label_{MODE}',16 if DR else 48,clamp=5); finish(a,'label',ev=.0,contrast=1.14,glow=.02,grain=.011)
+    camera((1.5,-7,2),430,33,6,field=112,fstop=8.5,focus=(0,-16,2),w=w,h=h); a=shoot(TMP+f'/label_{MODE}',16 if DR else 36,clamp=5); finish(a,'label',ev=.0,contrast=1.14,glow=.02,grain=.011)
 def tag():
     reset(); w,h=(400,500) if DR else (1040,1300); CW,CH,CT=64.,122.,1.7; R_=12 if DR else 24; PW,PH=int(CW*R_),int(CH*R_)
     from PIL import Image,ImageDraw,ImageFont; im=Image.new('L',(PW*2,PH*2),0); d=ImageDraw.Draw(im); q=2*R_; F=lambda n,s_: ImageFont.truetype(WF+n+'.ttf',int(round(s_*q))); T1=lambda x,y,s_,f,a='ls': d.text((x*q,y*q),s_,255,f,anchor=a)
@@ -228,6 +228,6 @@ def tag():
     al,az=math.radians(38),math.radians(-48); D=mm([math.sin(az)*math.cos(al),math.cos(az)*math.cos(al),math.sin(al)]); sun(D,6.5,.9,'#ffeccf'); L=sg.box(-420,-420,420,420)
     for x in (-37,37): L=L.difference(T.lancet(58,330,x,-150))
     L=L.difference(sg.box(0,0,.1,.1)); gb=T.solid(L,1.,None if False else .1,2,mat=('matte',dict(color='#000000'))); gb.matrix_world=Matrix.Translation(Vector(D)*300+Vector((0,4,0)))@Vector(D).to_track_quat('Z','Y').to_matrix().to_4x4(); gb.visible_camera=False; gb.visible_glossy=False; gb.visible_diffuse=False
-    room([(-50,48,50,44,.55,8,(.86,.94,1.1)),(110,35,40,50,.12,10,(1.,.9,.8))],.02,.09); camera((-1,2,2),620,24,-3,field=104,fstop=8,focus=(-2,-6,3),w=w,h=h); a=shoot(TMP+f'/tag_{MODE}',16 if DR else 48,clamp=5); finish(a,'tag',ev=.10,contrast=1.12,glow=.03,grain=.011)
+    room([(-50,48,50,44,.55,8,(.86,.94,1.1)),(110,35,40,50,.12,10,(1.,.9,.8))],.02,.09); camera((-1,2,2),620,24,-3,field=104,fstop=8,focus=(-2,-6,3),w=w,h=h); a=shoot(TMP+f'/tag_{MODE}',16 if DR else 36,clamp=5); finish(a,'tag',ev=.10,contrast=1.12,glow=.03,grain=.011)
 if __name__=='__main__':
     os.makedirs(TMP,exist_ok=True); t=time.time(); globals()[NAME](); print('%.0f s'%(time.time()-t))

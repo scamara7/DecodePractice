@@ -25,7 +25,7 @@ META=dict(id='button-up-06', garment=G, hour='06', name='Pit Crew', hero='back',
      **P('#17181d','#f2f0e6','#ff5a3c','#c9f04a','#7a63d8','#e7a0c8','#6d727e',s='#c9f04a',so='#7a63d8',m='#f2f0e6',mo='#ff5a3c',t='#5b606c',jk='#ff5a3c',j='#cdd2da',jd='#4a4e58',l='#c9f04a'))])
 # name, x, y, turn
 FRONT=[('noon',37.2,25.2,0),('buffer_',64.6,25.4,0),('tyre',34.4,40.8,0),('coffee',45.2,43.2,0),('late',62.9,38.4,0),('snooze',62.6,48.9,-3),
-       ('tomorrow',52.4,60.6,-5),('maps',31.9,74.4,-4),('sock',45.6,75.2,8),('rain',63.6,74.8,0),('pot',75.2,72.4,4),('snail',12.4,28.2,43),('hold',91.4,28.4,-43)]
+       ('tomorrow',52.4,60.6,-5),('sock',45.6,75.2,8),('maps',31.7,74.4,-4),('rain',63.6,74.8,0),('pot',75.2,72.4,4),('snail',12.4,28.2,43),('hold',91.4,28.4,-43)]
 BACK=[('word',52,28.4,-7),('pit',50.7,51.4,0),('script',52,61.6,0),('sorry',52,72.8,0),('roundel',12.4,28.2,43),('traffic',91.2,28.2,-43)]
 def half(L):
     """the same stitches at half size, for small pictures"""
@@ -49,11 +49,24 @@ YOKE=dict(front=[[(20,21.5),(27.6,24.6),(49.2,34.4),(52,35.0),(54.8,34.4),(76.4,
 def panelled(panel,c,pp,cv):
     """the yoke as a second cloth: cut to a soft chevron, corded piping in the seam, a row of topstitching under it"""
     H,W=cv.shape[:2]; pts=np.float32(YOKE[panel][0]); d='M%.2f %.2f'%tuple(pts[0])+''.join(' L%.2f %.2f'%tuple(p) for p in pts[1:]); body=1-smoothstep(.42,.58,blur(st.zone(G,panel,'sleeves',pp),.4*pp))
-    m=path_mask(d+' V-2 H20Z',W,H,viewbox=(0,0,W/pp,H/pp))*body; over(cv,ink(m,c['yk'])); pi=T.zigzag(d,c['pi'],W,H,pp,3.4,.44,.42,raise_mm=1.2) ; ts=T.running_stitch(' '.join([]) or 'M%.2f %.2f'%tuple(pts[0]+[0,.65])+''.join(' L%.2f %.2f'%tuple(p+[0,.65]) for p in pts[1:]),c['pi'],W,H,pp,stitch_mm=2.6,gap_mm=1.0,thread_mm=.4,wander=.2)
-    for a in (ts,pi): a[...,3]*=body; over(cv,a)
+    m=path_mask(d+' V-2 H20Z',W,H,viewbox=(0,0,W/pp,H/pp))*body; over(cv,ink(m,c['yk']))
+    x0,y0,x1,y1=int(19*pp),int((pts[:,1].min()-1)*pp),int(85*pp),int((pts[:,1].max()+2)*pp); o=np.float32([x0/pp,y0/pp]); w,h=x1-x0,y1-y0; D=lambda dy: 'M'+' L'.join('%.3f %.3f'%tuple(p-o+[0,dy]) for p in pts); kw=dict(stitch_mm=2.6,gap_mm=1.0,thread_mm=.4,wander=.2)
+    for a in (T.running_stitch(D(.65),c['pi'],w,h,pp,**kw),T.zigzag(D(0),c['pi'],w,h,pp,3.4,.44,.42,raise_mm=1.2)): a[...,3]*=body[y0:y1,x0:x1]; over(cv,a,x0,y0)
     return cv
 def art(panel,c,pp):
     if panel not in ('front','back'): return None
     cv=panelled(panel,c,pp,st.canvas(G,panel,pp))
     for n,x,y,r in (FRONT if panel=='front' else BACK): im=piece(n,r,c,pp); place(cv,im,x*pp,y*pp)
     return cv
+
+_draw=art
+def art(panel,c,pp):
+    """catalogue sizes are drawn once and kept"""
+    if pp>26: return _draw(panel,c,pp)
+    import hashlib,glob
+    k=hashlib.md5((''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
+    if os.path.exists(f): return load(f)
+    a=_draw(panel,c,pp)
+    if a is None: return None
+    for o in glob.glob(f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_*.png"): os.remove(o)
+    b=(np.clip(a,0,1)*255+.5).astype(np.uint8); cv2.imwrite(f,cv2.cvtColor(b,cv2.COLOR_RGBA2BGRA),[cv2.IMWRITE_PNG_COMPRESSION,1]); return np.asarray(a,np.float32)

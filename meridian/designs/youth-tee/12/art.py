@@ -10,7 +10,7 @@ META=dict(id='youth-tee-12',garment=G,hour='12',name='Gargoyle Club',
   line='A gargoyle on the night shift, in a watch four sizes too big. He is taking it very seriously.',
   story="Every cathedral has one who never goes home. Ours has an underbite, one chipped ear, dog feet and a grown man's watch, and he has not looked away from it since midnight. Turn around: he naps at noon, eyes shut, mid shift.",
   technique='Brush and burin drawing, seven-colour water-based screen print with a black key plate; highlights and lettering in raised puff ink you can feel.',
-  print='Front: 37 x 46 cm, centred, top edge 3 cm below the collar seam. Back: 14 cm wide, centred, 6 cm below the collar seam.',
+  print='Front: 37 x 46 cm, centred, top edge 3 cm below the collar seam. Back: 16 cm wide, centred, 6 cm below the collar seam.',
   hero='front',lead=2,crop=('front',34.,22.),
   colors=[dict(lat='66N',name='Frost Watch',garment='#e2eaee',swatch=['#13233c','#9dbdd0','#ff4d6d','#ffd23e'],**ks('#a6c4d5','#6b92ac','#d9e7ee','#ff9fae','#ff4d6d','#ffd23e','#c8d4db','#ffffff','#c5d1d7','#93a7b2','#ffffff','#13233c','#13233c')),
           dict(lat='23N',name='Terracotta',garment='#f0dfb8',swatch=['#2b120c','#d8764a','#58b79a','#fff6df'],**ks('#dd7f52','#ab4e2f','#f0b88a','#f6b9a0','#c4203a','#7fd6b8','#d3c7b0','#fff9e8','#e0b384','#bd8752','#fff6df','#2b120c','#2b120c')),
@@ -28,7 +28,7 @@ def plates(what,q):
     if what=='front': S=g.draw(q); let=g.lettering(S,49.5)
     else:
         S=g.nap(q); let=np.zeros((S.h,S.w),np.float32)
-        for i,t in enumerate(('we watch all night','we nap at noon')): o=L.outline(t,'GrenzeGotisch',800,5,tracking=.02).fit(w=30 if i==0 else 26).at(20,16.6+i*4.9); m=L.raster(o,q,box=(0,0,40,26)); let=np.maximum(let,m if m.shape==let.shape else cv2.resize(m,(S.w,S.h)))
+        for i,t in enumerate(('we watch all night','we nap at noon')): o=L.outline(t,'GrenzeGotisch',800,5,tracking=.02).fit(w=36 if i==0 else 31.).at(20,32.4+i*5.6); m=L.raster(o,q,box=(0,0,40,41)); let=np.maximum(let,m if m.shape==let.shape else cv2.resize(m,(S.w,S.h)))
     let=let*(1-S.a)
     if q==44: b=lambda x:(x*255).round().astype(np.uint8); np.savez_compressed(f,col=S.col,a=b(S.a),ink=b(S.ink),puff=b(S.puff),let=b(let))
     return S.col,S.a,S.ink,S.puff,let
@@ -44,4 +44,4 @@ def plate(what,c,k,pp):
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp)
     if panel=='front': return place(cv,plate('front',c,K,pp),CX*pp,(14.2+25*K)*pp)
-    if panel=='back': return place(cv,plate('nap',c,.46,pp),CX*pp,15.5*pp)
+    if panel=='back': return place(cv,plate('nap',c,.40,pp),CX*pp,17.4*pp)

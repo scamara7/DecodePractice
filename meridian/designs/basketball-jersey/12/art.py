@@ -10,12 +10,12 @@ def stone(c,hi='#ffffff'): c=hex2rgb(c); k=lambda t:rgb2hex(np.clip(c*t,0,1)); r
 ICE=[(0,'#10141c'),(.22,'#4c5566'),(.45,'#a9b4c4'),(.68,'#e4eaf2'),(.85,'#ffffff'),(1,'#ffffff')]
 META=dict(id='basketball-jersey-12', garment=G, hour='12', name='Reliquary', hero='front', lead=4, crop=('front',15.,37.),
   line='A jersey number kept in a cathedral treasury: 12, set in stones, inside its own silver chapel.',
-  story='Churches built gold houses for a single bone. This one is for a number nobody has worn yet. The arch carries the name one letter to a block and closes on a keystone at noon; the rose above has twelve petals. Over a thousand stones on the back, set in rows that follow the stroke the way a setter lays them.',
+  story='Churches built gold houses for a single bone. This one is for a number nobody has worn yet. The arch carries the name one letter to a block and closes on a keystone at noon; the rose above has twelve petals. The back drops the building and keeps the jewel.',
   technique='Photographic sublimation on polyester mesh, number and arch over-set by hand with hot-fix crystals (SS16 front, SS20 back) and eight acrylic cabochons in claw settings.',
-  print='Front: shrine 45 x 53 cm, from 1 cm below the neck point to 71 cm. Back: numerals 34 cm tall, 43 cm wide, top edge 21 cm down. One row of 5 mm beads inside the neck and arm binding.',
+  print='Front: shrine 45 x 53 cm, from 1 cm below the neck point to 72 cm. Back: numerals 34 cm tall, 40 cm wide, top edge 21 cm down. One row of 5 mm beads inside the neck and arm binding.',
   colors=[dict(lat='66N',name='Winter Treasury',garment='#e9edf0',trim='#1a2536',swatch=['#1a1e25','#ffffff','#1746b8'],sheen=.8,m1=DARK,m2=DARK,ps=stone('#3f78d8'),cab='#0b2f9c',g=(1.0,.92,.95),sh=('#1c2a3c',.55)),
           dict(lat='23N',name='Rose Dust',garment='#e6bfae',trim='#4b1020',swatch=['#1d1a1c','#8c0f28','#fff4ea'],sheen=.8,m1=DARK,m2=GOLD,ps=stone('#a3122e'),cab='#0f1016',g=(1.0,.9,.92),sh=('#4a1a14',.55)),
-          dict(lat='0',name='Imperial',garment='#5a17b4',trim='#ffc21c',swatch=['#ffd874','#ffffff','#0a9a5c'],sheen=1.0,m1=GOLD,m2=GOLD,ps=ICE,cab='#07a05f',g=(.95,.88,.9),sh=('#17033c',.7)),
+          dict(lat='0',name='Emerald Mass',garment='#00804f',trim='#ff5fa8',swatch=['#eef1f4','#ffffff','#ff2f8e'],sheen=1.0,m1=SIL,m2=SIL,ps=ICE,cab='#f01478',g=(.95,.85,.88),sh=('#00180e',.7)),
           dict(lat='23S',name='Terracotta Crypt',garment='#a63f22',trim='#1c1a1c',swatch=['#e9ecef','#12a7a0','#1b1a1c'],sheen=.8,m1=SIL,m2=SIL,ps=stone('#14a89e'),cab='#f3e3c2',g=(1.0,.85,.9),sh=('#2a0a03',.7)),
           dict(lat='66S',name='Black Sacristy',garment='#111216',trim='#0a0a0c',swatch=['#eef0f2','#ffffff','#c40d1e'],sheen=1.0,m1=SIL,m2=GOLD,ps=ICE,cab='#c00a1c',g=(.98,.9,.85),sh=('#000000',.8))])
 def _best(panel,mode):

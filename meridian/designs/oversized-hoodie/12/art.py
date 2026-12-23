@@ -14,9 +14,9 @@ META=dict(id='oversized-hoodie-12', garment=G, hour='12', name='Open Heart', her
   print='Front: 50 x 66 cm, from the neck seam to the top of the hem rib, centred. Back: 17 cm twelve-sided window, centred 6 cm left of the spine, 27 cm down, directly behind the balance on the front.',
   colors=[
     dict(lat='66N',name='Cold Open',garment='#d5dce0',swatch=['#c3ccd4','#274a86','#8ea6b8'],ink=inks('#e9eef5','#cfd6de','#2a55b0','#c01c34','#4d5c70','#eef2f6','#6f8ba3','#33475c'),glow='#9fc6ff',glowk=.35,deep=.22,exp=.12,shadow='#1a2734',sha=1.1),
-    dict(lat='23N',name='Tobacco and Gilt',garment='#c39a62',swatch=['#e0a94a','#5a2b16','#f0dcb4'],ink=inks('#f0c06a','#ffd592','#3a1c10','#b3122a','#5a3a1e','#f3d9a0','#5e2c17','#2a140b'),glow='#ffb35a',glowk=.6,deep=.20,exp=.08,shadow='#2a1405'),
-    dict(lat='0',name='Arterial',garment='#c4141d',swatch=['#dfe3e8','#e9a93c','#120608'],ink=inks('#eceef2','#f5b545','#3b0a12','#ff1f38','#3a1214','#f4f5f7','#4a3a40','#181012'),glow='#ff8a3c',glowk=.9,deep=.22,exp=.15,shadow='#200003'),
-    dict(lat='23S',name='Moss and Blush',garment='#3f4a33',swatch=['#eeb2b0','#e0a088','#cfd0c4'],ink=inks('#d6d3c9','#f0b096','#5b2130','#a50f2e','#3b3a30','#e9c0aa','#e39c9d','#8c4c52'),glow='#ff9f86',glowk=.6,deep=.22,exp=.1,shadow='#080b05',sheenk=.10,hicol='#c8d0a8'),
+    dict(lat='23N',name='Tobacco and Gilt',garment='#c39a62',swatch=['#e0a94a','#5a2b16','#f0dcb4'],ink=inks('#f0c06a','#ffd592','#5a3ac0','#b3122a','#5a3a1e','#f3d9a0','#a04a2a','#2a140b'),glow='#ffb35a',glowk=.6,deep=.20,exp=.08,shadow='#2a1405'),
+    dict(lat='0',name='Arterial',garment='#c4141d',swatch=['#dfe3e8','#e9a93c','#120608'],ink=inks('#eceef2','#f5b545','#3a5cc8','#ff1f38','#3a1214','#f4f5f7','#63525a','#181012'),glow='#ff8a3c',glowk=.9,deep=.22,exp=.15,shadow='#200003'),
+    dict(lat='23S',name='Moss and Blush',garment='#3f4a33',swatch=['#eeb2b0','#e0a088','#cfd0c4'],ink=inks('#d6d3c9','#f0b096','#8a3550','#a50f2e','#3b3a30','#e9c0aa','#e39c9d','#8c4c52'),glow='#ff9f86',glowk=.6,deep=.22,exp=.1,shadow='#080b05',sheenk=.10,hicol='#c8d0a8'),
     dict(lat='66S',name='Blackout',garment='#101113',swatch=['#d6dade','#ff9a2e','#3a3d43'],ink=inks('#cfd5dc','#ffc163','#28469c','#e0142c','#2c2e34','#f2f4f6','#8d939c','#24262b'),glow='#ff8f28',glowk=1.7,deep=.18,exp=.1,sheenk=.26,hicol='#aab2bd')])
 NP=1344
 @functools.lru_cache(16)

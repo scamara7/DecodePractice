@@ -1,1 +1,206 @@
-{"gallery":[],"seats":[],"drop":[],"logos":[["Symbol, SVG","symbol.svg"],["Wordmark, SVG","wordmark-noon.svg"],["Seal, SVG","seal-am.svg"],["Seal, solid, SVG","seal-pm.svg"],["Symbol with name, SVG","lockup-horizontal.svg"]]}
+{
+ "gallery": [
+  [
+   "pendant.webp",
+   1040,
+   1300,
+   "w3",
+   "A silver pendant of the Meridian symbol lying on dark red velvet.",
+   "The symbol cast in silver. The hole goes all the way through."
+  ],
+  [
+   "tag.webp",
+   1040,
+   1300,
+   "w3",
+   "A cream hang tag with a waxed cord, half in shadow, printed with the name, hour, latitude and cloth of one tee.",
+   "The hang tag reads like a watch certificate: name, hour, latitude, cloth, number."
+  ],
+  [
+   "box.webp",
+   1380,
+   920,
+   "w6",
+   "A dark red box with a sundial for a lid. A brass hand stands up and throws its shadow across the hour lines.",
+   "The box is a sundial. Stand the brass hand up in the sun and it tells the time."
+  ],
+  [
+   "hardware.webp",
+   1380,
+   920,
+   "w3",
+   "Silver buckle, signet ring, padlock, cufflinks, zip pulls, snaps, cord tips, rivets and a key laid out on black stone.",
+   "Silver hardware: buckle, ring, padlock, cufflinks, zip pulls, snaps, cord tips, rivets, key."
+  ],
+  [
+   "label.webp",
+   1380,
+   920,
+   "w3",
+   "A dark red woven label inside the neck of a sweatshirt, with a size tab and one gold stitch above it.",
+   "Woven neck label, a size tab marked in degrees, and the one gold stitch."
+  ]
+ ],
+ "seats": [
+  {
+   "name": "The dial with no name on it",
+   "text": "Collectors call a dial with no brand on it sterile. Ours has a plain plate above six o’clock, and that is where the watchmaker’s name goes. The case has twelve sides and twelve small window notches, so it copies nobody’s bezel.",
+   "calls": [
+    [
+     "Audemars Piguet",
+     "The realistic one. In December 2023 it released a watch with Cactus Jack, Travis Scott’s label."
+    ],
+    [
+     "Rolex",
+     "The long shot. It rarely works with clothing brands, so call it last, with the first collab already on your wrist."
+    ]
+   ],
+   "img": "img/watch.webp",
+   "w": 1040,
+   "h": 1300,
+   "alt": "A twelve-sided steel watch with a dark red dial. Both hands point at twelve. A small plate on the dial is blank."
+  },
+  {
+   "name": "Headliner: TBA",
+   "text": "The midnight pieces announce a show and leave out who is playing. The artist who says yes gets the top line, the first run and the stage light.",
+   "calls": [
+    [
+     "Travis Scott",
+     "The closest fit for the highway and stage pieces, with a watch collab already done."
+    ],
+    [
+     "Drake",
+     "Has a run of songs titled with a clock time and a city. A meridian is exactly that: a time and a place."
+    ],
+    [
+     "Kendrick Lamar",
+     "DAMN. was built to play front to back or back to front. Pitch one piece that reads both ways."
+    ]
+   ],
+   "img": "img/stage.webp",
+   "w": 1380,
+   "h": 920,
+   "alt": "An empty stage. One spotlight throws the Meridian symbol on the floor around a microphone. A road case is stencilled TBA."
+  },
+  {
+   "name": "The Twelve",
+   "text": "Every jersey is number 12, where the hand points at noon. The name strip is left blank. An athlete’s own name goes there once they sign, and never before.",
+   "calls": [
+    [
+     "Players who already wear 12",
+     "Start with them. The number is the story."
+    ],
+    [
+     "College players",
+     "They can sign their own deals, they cost less than a pro, and they post every day."
+    ],
+    [
+     "Fighters and runners",
+     "They train at dawn and have no team logo to clear."
+    ]
+   ],
+   "img": "img/banner.webp",
+   "w": 1380,
+   "h": 920,
+   "alt": "A dark red felt banner with a big stitched 12 hanging in the rafters of a dark arena. The strip for a name is blank."
+  }
+ ],
+ "drop": [
+  [
+   "essential-tee-06",
+   4,
+   "f"
+  ],
+  [
+   "oversized-tee-06",
+   2,
+   "b"
+  ],
+  [
+   "oversized-hoodie-06",
+   2,
+   "f"
+  ],
+  [
+   "oversized-tee-12",
+   2,
+   "b"
+  ],
+  [
+   "hoodie-12",
+   4,
+   "f"
+  ],
+  [
+   "wide-leg-pants-12",
+   2,
+   "f"
+  ],
+  [
+   "walking-tee-18",
+   3,
+   "f"
+  ],
+  [
+   "sweatshirt-18",
+   2,
+   "f"
+  ],
+  [
+   "button-up-06",
+   2,
+   "b"
+  ],
+  [
+   "walking-tee-00",
+   2,
+   "f"
+  ],
+  [
+   "basketball-jersey-00",
+   2,
+   "f"
+  ],
+  [
+   "button-up-00",
+   2,
+   "f"
+  ]
+ ],
+ "logos": [
+  [
+   "Symbol, SVG",
+   "symbol.svg"
+  ],
+  [
+   "Wordmark, SVG",
+   "wordmark-noon.svg"
+  ],
+  [
+   "Seal, SVG",
+   "seal-am.svg"
+  ],
+  [
+   "Seal, solid, SVG",
+   "seal-pm.svg"
+  ],
+  [
+   "Symbol with name, SVG",
+   "lockup-horizontal.svg"
+  ]
+ ],
+ "avatars": [
+  [
+   "Profile picture, garnet",
+   "avatar-garnet.png"
+  ],
+  [
+   "Profile picture, night",
+   "avatar-night.png"
+  ],
+  [
+   "Profile picture, stone",
+   "avatar-stone.png"
+  ]
+ ]
+}

@@ -22,6 +22,7 @@ def art(panel,c,pp):
     if panel not in ('front','back'): return None
     cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]; dark=hex2rgb(c['garment']).mean()<.45
     for n,L in B.passes(panel): cv=over(cv,_dye(L,c[n],W,H,g=1. if dark or n!='chalk' else .78))
+    if panel=='front': cv[...,3]*=1-st.zone(G,panel,'trim',pp)          # the rib stays a T-shirt
     P=max(pp,30.)
     def drop(im,q,x,y,rot=0): k=pp/q; return place(cv,im if abs(k-1)<1e-3 else resize(im,max(1,round(im.shape[1]*k)),max(1,round(im.shape[0]*k))),x*pp,y*pp,rot=rot)
     if panel=='front':

@@ -8,22 +8,27 @@ def _run():
 G = 'walking-tee'; Q = int(os.environ.get('RUN_Q', 640)); SC = 18.0; HX = 52.0; GY = 58.6; WRAP = 63.0      # cm per metre, hurdle x, ground y, front side seam -> back side seam
 OP = (.34, .42, .52, .64, .74, .82, .88, .90, .90, .92, .95, 1.0)
 # g = shade, mid, light of the exposures; a0 = how much the shaded side still covers; f = the final frame
-P = {'66N': dict(garment='#e4e8e8', g=('#061230', '#1f5594', '#eef6fa'), a=(1, .95, .85), f=('#5a0d06', '#ff4a1c', '#ffd9c2'), ln='#0f2d57', op=.5, sheen=.6),
-     '23N': dict(garment='#d9bc8c', g=('#22100b', '#8a4f2b', '#fff6e0'), a=(1, .85, .95), f=('#0a1346', '#1f4bd6', '#d5e4ff'), ln='#2e160d', op=.7, sheen=.5),
-     '0': dict(garment='#ef3a16', g=('#3a0610', '#c21d14', '#fff1e2'), a=(.95, .70, 1), f=('#5c2a00', '#ffd400', '#fffbd0'), ln='#3a0610', sheen=.6),
-     '23S': dict(garment='#43212b', g=('#1a0a12', '#b0686a', '#ffe0cc'), a=(.62, .85, 1), f=('#5e1c04', '#ff9a1a', '#fff0c4'), ln='#eab9a6', sheen=.5),
-     '66S': dict(garment='#0f1012', g=('#08090a', '#7f868e', '#f6f8fa'), a=(.62, .88, 1), f=('#2e3d00', '#c9f527', '#fbffdc'), ln='#c4cad1', sheen=.55)}
+P = {'66N': dict(garment='#e4e8e8', g=('#061230', '#1f5594', '#eef6fa'), a=(1, .95, .85), f=('#5a0d06', '#ff4a1c', '#ffd9c2'), ln='#0f2d57', op=.32, gm=1.2, sheen=.6),
+     '23N': dict(garment='#d9bc8c', g=('#22100b', '#8a4f2b', '#fff6e0'), a=(1, .85, .95), f=('#0a1346', '#1f4bd6', '#d5e4ff'), ln='#2e160d', op=.5, gm=.92, sheen=.5),
+     '0': dict(garment='#ef3a16', g=('#2a040c', '#a3101a', '#fff4e6'), a=(.97, .92, 1), op=.55, gm=.72, f=('#5c2a00', '#ffd400', '#fffbd0'), ln='#2a040c', sheen=.6),
+     '23S': dict(garment='#43212b', g=('#1a0a12', '#b9716f', '#ffe8d6'), a=(.70, .92, 1), op=.7, gm=.74, f=('#5e1c04', '#ff9a1a', '#fff0c4'), ln='#eab9a6', sheen=.5),
+     '66S': dict(garment='#0f1012', g=('#08090a', '#7f868e', '#f6f8fa'), a=(.70, .92, 1), op=.8, gm=.88, f=('#2e3d00', '#c9f527', '#fbffdc'), ln='#c4cad1', sheen=.55)}
 META = dict(id='walking-tee-06', garment=G, hour='06', name='Twelve Frames',
   line='One hurdler, twelve exposures, one shirt. He takes off on the front and gets away on the back.',
   story='In the 1880s the first motion photographs put a whole run on a single glass plate. This is that plate, wrapped round a body: takeoff at the right sleeve, over the bar at the chest, landing at the side seam, gone across the back. The fine lines between the figures are the joints, tracked ten times per frame. Only the last exposure is in colour.',
   technique='Two-ink collotype-grain screen print on the cut panels before sewing, plus one spot colour for frame twelve.',
   print='Front and back, full width, running through the left side seam and across the sleeves; between 18 and 60 cm down. Ground line 58.6 cm down.',
-  hero='front', lead=4, crop=('front', 40.0, 23.0),
+  hero='back', lead=4, crop=('back', 48.0, 23.0),
   colors=[dict(lat='66N', name='Cyanotype', swatch=['#0f2d57', '#2b5f96', '#ff4a1c'], **P['66N']), dict(lat='23N', name='Albumen and Cobalt', swatch=['#22100b', '#fff6e0', '#1f4bd6'], **P['23N']),
           dict(lat='0', name='Track Red', swatch=['#3a0610', '#fff1e2', '#ffd400'], **P['0']), dict(lat='23S', name='Oxblood Dusk', swatch=['#ffe0cc', '#b0686a', '#ff9a1a'], **P['23S']),
           dict(lat='66S', name='Glass Plate', swatch=['#f6f8fa', '#7f868e', '#c9f527'], **P['66S'])])
 @functools.lru_cache(16)
 def light(i):
+    """the lit figure, kept on disk as 16 bit so a preview costs seconds"""
+    fn = f'{HERE}/cache/lit{i:02d}_{Q}.npz'; src = [f'{HERE}/cache/f{i:02d}_{Q}.npz', f'{HERE}/runner.py']
+    if os.path.exists(fn) and all(not os.path.exists(a) or os.path.getmtime(fn) > os.path.getmtime(a) for a in src): z = np.load(fn); return z['L'].astype(np.float32)/65535, z['m'].astype(np.float32)/255, float(z['x0']), float(z['y1'])
+    L, m, x0, y1 = _light(i); np.savez(fn, L=(L*65535).astype(np.uint16), m=(m*255).astype(np.uint8), x0=x0, y1=y1); return L, m, x0, y1
+def _light(i):
     """light on the athlete, neutral: hard key from the front, thin rim from behind, no fill. returns lum, mask, x0, y1"""
     r = _run(); o, x0, y1 = r.frame(i, Q); N = o[..., :3]; m = (o[..., 6] > 0).astype(np.float32); key = np.clip(N@r.KEYL, 0, 1)*o[..., 5]; rim = np.clip(N@r.n_(np.array([-.80, .42, -.25])), 0, 1)**1.6; vx = np.clip(N[..., 0]*math.sin(r.YAW)+N[..., 2]*math.cos(r.YAW), 0, 1)
     alb = np.array([0, .56, 1.12, .20, 1.0, .20, 1.])[np.clip(o[..., 6], 0, 6).astype(int)]; hm = blur((np.round(o[..., 6]) == 5).astype(np.float32)*m, .011*Q)/np.maximum(blur(m, .011*Q), .05); hn = noise(m.shape[1], m.shape[0], .012*Q, i+40, 2)-.5; hm = smoothstep(.30, .72, hm+hn*.30); head = np.isin(np.round(o[..., 6]), (1, 5)); alb = np.where(head, .56*(1-hm)+.17*hm, alb); w = noise(m.shape[1], m.shape[0], .045*Q, i, 3)-.5; cloth = np.isin(np.round(o[..., 6]), (2, 3)); key = key*(1+cloth*w*.45)
@@ -86,7 +91,7 @@ def art(panel, c, pp):
         if a1-a0 < 2: continue
         if k > 1: s_ = .42*math.sqrt(max(k*k-1, 0)); L2, m2 = blur(L, s_), blur(m, s_)
         else: L2, m2 = L, m
-        A = np.float32([[k, 0, (a0+.5-X0*pp)*k-.5], [0, k, (b0+.5-Y0*pp)*k-.5]]); L2 = cv2.warpAffine(L2, A, (a1-a0, b1-b0), flags=(cv2.INTER_CUBIC if k < 1 else cv2.INTER_LINEAR) | cv2.WARP_INVERSE_MAP); m2 = np.clip(cv2.warpAffine(m2, A, (a1-a0, b1-b0), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP), 0, 1); l = np.clip(L2/np.maximum(m2, .15), 0, 1)
+        A = np.float32([[k, 0, (a0+.5-X0*pp)*k-.5], [0, k, (b0+.5-Y0*pp)*k-.5]]); L2 = cv2.warpAffine(L2, A, (a1-a0, b1-b0), flags=(cv2.INTER_CUBIC if k < 1 else cv2.INTER_LINEAR) | cv2.WARP_INVERSE_MAP); m2 = np.clip(cv2.warpAffine(m2, A, (a1-a0, b1-b0), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP), 0, 1); l = np.clip(L2/np.maximum(m2, .15), 0, 1); l = l if i == 12 else l**c.get('gm', 1.)
         gr = grainmap(i, pp, a1-a0, b1-b0); l = np.clip(l+gr*.16*(1-np.abs(2*l-1)*.4), 0, 1); last = i == 12; st3 = c['f'] if last else c['g']; md = .42 if last else .46
         rgb = ramp(l, [(0, st3[0]), (md*.5, mix(st3[0], st3[1], .55)), (md, st3[1]), (.97, st3[2])]); al = np.ones_like(l) if last else np.interp(l, (0, md, 1), c['a']).astype(np.float32)
         im = np.dstack([rgb[..., :3], m2*al*OP[i-1]**c.get('op', 1.)]).astype(np.float32); cv[b0:b1, a0:a1] = over(cv[b0:b1, a0:a1], im)

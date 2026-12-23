@@ -26,12 +26,14 @@ def base(panel,w,h):
     p=_rs(np.dstack([im*al,al]),w,h); s=w/a.shape[1]; r=max(.7,.75*s); p[...,0]+=(.5 if s>1 else .35)*(p[...,0]-cv2.GaussianBlur(p[...,0],(0,0),r)); p=np.clip(p,0,1)
     d=np.load(_best(panel,'id')).astype(np.float32); d=_rs(np.clip(d[...,:3],0,1),w,h).clip(0,1); d/=np.maximum(d.sum(-1,keepdims=True),.02)
     return np.where(p[...,1]>1e-3,p[...,0]/np.maximum(p[...,1],1e-3),0).clip(0,1),p[...,1],d
-def enamel(l,hexc):
+def enamel(l,hexc,x0,y0,pp):
     """poured glass: deep in the shade, pure in the middle, white only where the lamp is"""
-    c=hex2rgb(hexc)**2.2; t=np.clip(l,0,1)[...,None]; v=c*(.30+.95*smoothstep(.1,.85,t))+.012*t; g=smoothstep(.90,1.0,t)*.7; return np.clip(v*(1-g)+g,0,1)**(1/2.2)
+    h,w=l.shape; Y,X=np.mgrid[0:h,0:w].astype(np.float32)/pp; X+=x0; Y+=y0                       # wave engraving under the glass, and one slow window reflection over it
+    f=(Y+.09*np.sin(X*2*np.pi/.62))/.155; fl=np.sin(2*np.pi*f)*np.clip((pp*.155-2.2)/3,0,1); sh=.5+.5*np.sin((X*.8+Y*1.25)*.95+.6)
+    c=hex2rgb(hexc)**2.2; t=np.clip(l,0,1)[...,None]; m=(1+.30*fl)*(.62+.85*sh**1.6); v=(c*(.30+.95*smoothstep(.1,.85,t))+.012*t)*m[...,None]+(.10*sh**7)[...,None]; g=smoothstep(.90,1.0,t)*.7; return np.clip(v*(1-g)+g,0,1)**(1/2.2)
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp); x0,y0,x1,y1=BOX[panel]; w,h=int(round((x1-x0)*pp)),int(round((y1-y0)*pp)); l,a,d=base(panel,w,h)
-    rgb=ramp(l**c['g1'],c['m1'])*d[...,:1]+ramp(l**c['g2'],c['m2'])*d[...,1:2]+enamel(l,c['en'])*d[...,2:]
+    rgb=ramp(l**c['g1'],c['m1'])*d[...,:1]+ramp(l**c['g2'],c['m2'])*d[...,1:2]+enamel(l,c['en'],x0,y0,pp)*d[...,2:]
     col,k=c['sh']; pad=lambda q,dx,dy:cv2.warpAffine(q,np.float32([[1,0,dx*pp],[0,1,dy*pp]]),(w,h))
     sh=1-(1-.80*blur(pad(a,.14,.20),.13*pp))*(1-.58*blur(pad(a,.55,.80),.42*pp))*(1-.30*blur(pad(a,1.3,1.9),1.3*pp)); sh=np.clip(sh*k,0,1)
     A=a+sh*(1-a); C=(rgb*a[...,None]+hex2rgb(col)*(sh*(1-a))[...,None])/np.maximum(A,1e-4)[...,None]

@@ -13,7 +13,7 @@ META=dict(id='sweatshirt-18',garment=G,hour='18',name='Noon',
   line='The house dog, in needlepoint, wearing his watch. Turn around and he is ignoring you.',
   story='Noon is a borzoi, and he runs the house. He is worked stitch by stitch in tent stitch the way a grandmother would do a chair back, seated on his own cushion with a steel watch for a collar; the watch says noon. On the back he has not moved, he has simply stopped looking at you.',
   technique='Hand-charted needlepoint in 4-ply wool, tent stitch at 4 stitches per cm, worked through brushed fleece; knitted Fair Isle bands inset above the ribs.',
-  print='Front: 42 x 46 cm, centred, top edge 3 cm below the collar seam. Back: 42 x 46 cm, same height. Fair Isle bands 6 cm deep above hem and cuff ribs, all round.',
+  print='Front: 38 x 43 cm, centred, top edge 2.5 cm below the collar seam. Back: the same size, centred. Fair Isle bands 6 cm deep above the hem and cuff ribs, all round.',
   hero='front',lead=3,crop=('front',57.,14.),
   colors=[
   dict(lat='66N',name='Cold Nose',garment='#dbe4e8',swatch=['#2c3a52','#2450b8','#ff7a2e','#ffffff'],sheen=.35,**yarn(['#5d7288','#8ba0b2','#b3c4d0','#d3dfe6','#eef4f6','#ffffff'],['#10151f','#1e2737','#32405a','#4d6080','#7b8fac'],ST,['#0f2a70','#17398f','#2149ae','#2f5ecb','#4a7be0'],['#17398f','#2149ae','#7ea4ea','#c4d7f7','#e8f0fd'],['#a53c0c','#e05a16','#ff7a2e','#ffb27a'],['#e3ebf5','#ffffff'],'#0b1f55',['#ff7a2e','#ffa166'],'#ffffff',('#2149ae','#ffffff','#ff7a2e','#0f2a70'),'#2c3a52')),

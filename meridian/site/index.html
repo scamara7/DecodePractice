@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Meridian brand and catalog</title>
 <meta name="claude:search" content="Meridian clothing brand book and catalog: logo, seal, wordmark that follows the hour, colors, type, labels and silver hardware, 52 garment designs in five colorways each across tees, shorts, pants, jerseys, sweatshirts, hoodies and a camp shirt, collab program for watchmakers, artists and athletes, first drop plan, print files.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@500;600&family=Ysabeau+Office:wght@400;500;650&display=swap">
@@ -27,7 +27,7 @@ h2{font-size:clamp(38px,7.4vw,84px)}
 h3{font-size:clamp(26px,3.2vw,36px)}
 p{text-wrap:pretty;max-width:60ch}
 a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}
-img{display:block;max-width:100%}
+img{display:block;max-width:100%;height:auto}
 button,input{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--ring);outline-offset:3px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid currentColor;background:none;color:inherit;text-decoration:none;font-weight:500;cursor:pointer;border-radius:0}
@@ -45,16 +45,16 @@ section{position:relative}
 .bar.on{background:var(--ground);color:var(--ink)}
 
 /* the floor */
-.floor{position:relative;height:100svh;min-height:600px;max-height:1000px;overflow:hidden;background:#33393f url(img/floor-shade.webp) center/cover no-repeat;color:#ECEDE8;isolation:isolate;--x:0px;--bh:min(56svh,560px);--bw:calc(var(--bh)*.731)}
+.floor{--fh:clamp(600px,100svh,1000px);--wh:min(14.8vw,186px);position:relative;height:var(--fh);overflow:hidden;background:#33393f url(img/floor-shade.webp) center/cover no-repeat;color:#ECEDE8;isolation:isolate;--x:0px;--bh:min(calc(var(--fh)*.56),calc(var(--fh)*.625 - var(--wh) + 26px));--bw:calc(var(--bh)*.731)}
 .floor::before{content:"";position:absolute;inset:0;z-index:-2;background:#07090d;opacity:var(--dark,0)}
 .beam{position:absolute;top:8.5%;left:50%;width:var(--bw);height:var(--bh);margin-left:calc(var(--bw)/-2);transform:translate3d(var(--x),0,0);-webkit-mask:url(img/window.webp) center/100% 100% no-repeat;mask:url(img/window.webp) center/100% 100% no-repeat;overflow:hidden;z-index:-1}
 .lit{position:absolute;background:url(img/floor-sun.webp) center/cover no-repeat;transform:translate3d(calc(var(--x)*-1),0,0)}
 .tint{position:absolute;inset:0;background:var(--sun,#fff3df);mix-blend-mode:multiply}
-.word{position:absolute;left:0;right:0;bottom:clamp(196px,29svh,280px);height:0}
+.word{position:absolute;left:0;right:0;bottom:clamp(196px,calc(var(--fh)*.29),280px);height:0}
 .word svg{position:absolute;bottom:0;left:50%;overflow:visible;fill:#F0F1EC;filter:drop-shadow(0 1px 0 #0006)}
-.say{position:absolute;left:0;right:0;bottom:clamp(120px,18svh,176px);text-align:center;padding:0 24px;display:grid;justify-items:center}
+.say{position:absolute;left:0;right:0;bottom:clamp(120px,calc(var(--fh)*.18),176px);text-align:center;padding:0 24px;display:grid;justify-items:center}
 .say p{white-space:nowrap;background:#1a1d21cc;padding:4px 14px 6px;font-size:19px;text-wrap:balance}
-.day{position:absolute;left:var(--pad);right:var(--pad);bottom:max(18px,env(safe-area-inset-bottom));max-width:760px;margin:auto}
+.day{position:absolute;left:var(--pad);right:var(--pad);bottom:18px;max-width:760px;margin:auto}
 .day label{display:block;text-align:center;font-size:16px;margin-bottom:2px}
 .day input{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:grab;display:block}
 .day input::-webkit-slider-runnable-track{height:16px;background:linear-gradient(#ECEDE8,#ECEDE8) center/100% 1px no-repeat,repeating-linear-gradient(90deg,#ECEDE8 0 1px,transparent 1px calc((100% - 1px)/24)) center/100% 9px no-repeat}
@@ -78,9 +78,9 @@ section{position:relative}
 .pick{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x proximity;margin:28px calc(var(--pad)*-1) 0;padding:0 var(--pad) 10px;scrollbar-width:none}
 .pick::-webkit-scrollbar{display:none}
 .pick button{flex:0 0 auto;width:104px;scroll-snap-align:start;scroll-margin-left:var(--pad);background:none;border:0;padding:8px 6px 10px;cursor:pointer;display:grid;gap:6px;justify-items:center;font-size:15px;line-height:1.2;color:var(--soft)}
-.pick img{width:76px;height:84px;object-fit:contain;opacity:.62}
+.pick i{width:76px;height:84px;background:url(img/blanks.webp) 0 0/1300% 100%;opacity:.62}
 .pick button[aria-pressed="true"]{color:var(--ink);background:var(--lift);font-weight:650}
-.pick button[aria-pressed="true"] img{opacity:1}
+.pick button[aria-pressed="true"] i{opacity:1}
 .how{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px}
 .how button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 0;min-height:44px;cursor:pointer;color:var(--soft)}
 .how button[aria-pressed="true"]{color:var(--ink);border-color:var(--ink);font-weight:650}
@@ -110,8 +110,9 @@ dialog{border:0;padding:0;margin:0;width:100%;height:100%;max-width:none;max-hei
 dialog::backdrop{background:#0009}
 .sheet{display:grid;min-height:100%}
 .big{background:var(--photo);position:relative}
-.big img{width:100%;height:min(74svh,125vw);object-fit:contain}
-.big.zoom img{object-fit:cover}
+.big{display:grid;place-items:center}
+.big img{height:min(74svh,125vw);width:auto;aspect-ratio:4/5}
+.big.zoom img{object-fit:cover;width:100%}
 .info{padding:20px var(--pad) 48px}
 .info h2{font-size:clamp(38px,6vw,60px)}
 .info p{margin-top:12px}
@@ -119,7 +120,7 @@ dialog::backdrop{background:#0009}
 .info dt{font-weight:650}
 .x{position:fixed;top:10px;right:12px;z-index:3;width:48px;height:48px;border:0;background:var(--ground);cursor:pointer;display:grid;place-items:center}
 .save{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
-@media (min-width:940px){.sheet{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);height:100%}.big{height:100vh;position:sticky;top:0}.big img{height:100vh}.info{padding:72px 56px;align-self:center}}
+@media (min-width:940px){.sheet{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);height:100%}.big{height:100vh;position:sticky;top:0}.big img{height:min(100vh,66vw)}.big.zoom img{height:100vh}.info{padding:72px 56px;align-self:center}}
 
 /* the mark */
 .mark{background:var(--garnet);color:var(--on-garnet);padding-block:var(--gap)}
@@ -208,7 +209,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
 </section>
 
 <section class="story"><div class="wrap">
-  <figure><img src="img/nave.webp" width="1500" height="1125" alt="A dark cathedral. One beam of sun falls from a small hole in the roof onto a brass line set in the stone floor."></figure>
+  <figure><img src="img/nave.webp" width="1280" height="960" alt="A dark cathedral. One beam of sun falls from a small hole in the roof onto a brass line set in the stone floor."></figure>
   <div>
     <h2>Every clock already says our name</h2>
     <p>A.m. is <i>ante meridiem</i>. P.m. is <i>post meridiem</i>. The M in both is Meridian, and it means noon.</p>
@@ -219,8 +220,9 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
 
 <section class="cat" id="designs"><div class="wrap">
   <header>
-    <h2>52 designs with nothing in common</h2>
+    <h2 id="count">52 designs with nothing in common</h2>
     <p>Thirteen garments. Each one gets four designs, one from each quarter of the day: dawn is for athletes, noon is silver and watches, dusk is the club and the stable, midnight is the stage and the highway. Every design comes in five colors that run from the far north to the far south: cold light at 66° N, the loudest at the equator, black at 66° S. The inks change with the cloth.</p>
+    <p id="more" class="quiet" hidden></p>
   </header>
   <div class="how" role="group" aria-label="Sort designs"><button type="button" data-by="g" aria-pressed="true">By garment</button><button type="button" data-by="h" aria-pressed="false">By hour</button></div>
   <div class="pick" id="pick" role="group" aria-label="Choose"></div>
@@ -291,7 +293,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
 
 <section class="wrap" id="files" style="padding-bottom:var(--gap)">
   <h2>Files</h2>
-  <p style="margin-top:18px">Logos are vector files that scale to any size. Artwork for each garment is saved from its own page: open a design, then save the front or back as a transparent PNG.</p>
+  <p style="margin-top:18px">Logos are vector files that scale to any size, and the profile pictures are ready to upload. Artwork for each garment is saved from its own page: open a design, then save the front or back as a transparent PNG.</p>
   <div class="files" id="logos"></div>
   <p id="nosave" class="quiet" style="margin-top:14px" hidden>Saving files is not available in this view.</p>
 </section>
@@ -309,7 +311,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
       <div class="sw" id="dsw" role="group" aria-label="Color"></div>
       <p class="cname" id="dcname" style="margin-top:2px"></p>
       <p id="dstory"></p>
-      <dl><div><dt>How it’s made</dt><dd id="dtech"></dd></div><div><dt>Print size</dt><dd id="dprint"></dd></div></dl>
+      <dl><div><dt>Product number</dt><dd id="dsku"></dd></div><div><dt>How it’s made</dt><dd id="dtech"></dd></div><div><dt>Print size</dt><dd id="dprint"></dd></div></dl>
       <div class="save" id="dsave"></div>
       <p class="quiet" id="dmsg" role="status" style="min-height:1.5em"></p>
     </div>
@@ -341,7 +343,7 @@ function fit(){
 }
 function set(min){
   shown=min;const W=floor.clientWidth,h=min/60;
-  floor.style.setProperty('--x',((min-720)/720*W*.44).toFixed(1)+'px');floor.style.setProperty('--sun',tint(h));floor.style.setProperty('--dark',(.62*Math.pow(Math.abs(h-12)/12,1.6)).toFixed(3));
+  floor.style.setProperty('--x',((min-720)/720*Math.max(30,Math.min(W*.42,(W-beam.offsetWidth*.8)/2-10))).toFixed(1)+'px');floor.style.setProperty('--sun',tint(h));floor.style.setProperty('--dark',(.62*Math.pow(Math.abs(h-12)/12,1.6)).toFixed(3));
   const q=Math.round(min/15)%96,ww=Math.min(W*.70,880),k=ww/491.6;
   let gap=232.7;
   if(HR){gap=HR[q][1];if(q!==cur){wp.setAttribute('d',HR[q][0]);cur=q}}
@@ -373,7 +375,10 @@ function four(){
 const HOURS={'06':'First Light, 6 a.m.','12':'High Noon, 12 p.m.','18':'Golden Hour, 6 p.m.','00':'Dead of Night, 12 a.m.'},HS={'06':'First Light','12':'High Noon','18':'Golden Hour','00':'Dead of Night'};
 const HT={'06':'Athletes and proof of work.','12':'Cathedral silver and watchmaking.','18':'The club, the stable, the boat.','00':'The stage, the highway, the hotel.'};
 const LN={'66N':'66° N','23N':'23° N','0':'0°','23S':'23° S','66S':'66° S'};
-const src=(d,c,v)=>`m/${d.id}-${c.lat.toLowerCase()}-${v}.webp`;
+/* the lead color has its own two photos; the other four share one sheet: 4 columns, front over back */
+const GAP='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22840%22 height=%221050%22/%3E';
+const cell=(d,c,v)=>{const i=d.colors.indexOf(c);return i===d.lead?null:[i<d.lead?i:i-1,v==='f'?0:1]};
+const photo=(im,d,c,v)=>{const q=cell(d,c,v);if(q){im.style.background=`url(m/${d.f}-x.webp) ${q[0]*100/3}% ${q[1]*100}%/400% 200% no-repeat`;im.src=GAP}else{im.style.background='';im.src=`m/${d.f}-${v}.webp`}};
 const all=D.garments.flatMap(g=>g.designs.map(d=>(d.g=g,d))),byId=Object.fromEntries(all.map(d=>[d.id,d]));
 const lum=h=>{const[r,g,b]=hx(h).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
 const ground=c=>{const l=lum(c.garment);return l>.5?'#A8AEAD':l<.03?'#D3D6D2':'#CBCFCB'};
@@ -390,17 +395,18 @@ function card(d,showG){
   const go=i=>shots.scrollTo({left:i*shots.clientWidth,behavior:calm?'auto':'smooth'}),mark=i=>{s1.setAttribute('aria-pressed',i===0);s2.setAttribute('aria-pressed',i===1)};
   s1.onclick=()=>go(0);s2.onclick=()=>go(1);shots.addEventListener('scroll',()=>mark(Math.round(shots.scrollLeft/shots.clientWidth)),{passive:true});mark(0);
   const sw=el('div',{className:'sw'}),nm=el('p',{className:'cname'});sw.setAttribute('role','group');sw.setAttribute('aria-label','Color');
-  const paint=()=>{const c=d.colors[idx(d)];shots.style.background=ground(c);f.src=src(d,c,'f');b.src=src(d,c,'b');f.alt=`${d.name}, ${d.g.name}, front, in ${c.name}`;b.alt=`${d.name}, ${d.g.name}, back, in ${c.name}`;nm.textContent=`${c.name}, ${LN[c.lat]}`;swatches(d,sw,paint)};
+  const paint=()=>{const c=d.colors[idx(d)];shots.style.background=ground(c);photo(f,d,c,'f');photo(b,d,c,'b');f.alt=`${d.name}, ${d.g.name}, front, in ${c.name}`;b.alt=`${d.name}, ${d.g.name}, back, in ${c.name}`;nm.textContent=`${c.name}, ${LN[c.lat]}`;swatches(d,sw,paint)};
   paint();shots.addEventListener('click',()=>open(d,shots.scrollLeft>shots.clientWidth/2?'b':'f'));
   if(d.back)requestAnimationFrame(()=>{shots.scrollLeft=shots.clientWidth;mark(1)});
   A.append(shots,el('div',{className:'side'},s1,s2,hour),el('div',{},el('h3',{textContent:d.name}),el('p',{className:'line',textContent:d.line})),el('div',{},sw,nm),el('button',{type:'button',className:'btn',textContent:'Details and artwork',on:{click(){open(d,d.back?'b':'f')}}}));
   A._paint=paint;d._card=A;return A;
 }
+if(all.length<52){$('#count').textContent=`${all.length} designs with nothing in common`;$('#more').textContent=`The full set is 52. The rest are still being drawn and will appear here.`;$('#more').hidden=false}
 let by='g',selG=D.garments[0].id,selH='12';
 function draw(){
   const P=$('#pick');$$('.how button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.by===by));
   if(by==='g'){
-    P.replaceChildren(...D.garments.map(g=>{const b=el('button',{type:'button',on:{click(){selG=g.id;draw()}}},el('img',{src:`img/blank-${g.id}.webp`,alt:'',width:76,height:84,loading:'lazy'}),g.short);b.setAttribute('aria-pressed',g.id===selG);return b}));
+    P.replaceChildren(...D.garments.map(g=>{const b=el('button',{type:'button',on:{click(){selG=g.id;draw()}}},(()=>{const i=el('i');i.style.backgroundPosition=`${g.n*100/12}% 0`;return i})(),g.short);b.setAttribute('aria-pressed',g.id===selG);return b}));
     const g=D.garments.find(g=>g.id===selG);$('#gname').textContent=g.name;$('#gsub').textContent=g.sub;$('#cards').replaceChildren(...g.designs.map(d=>card(d,false)));
   }else{
     P.replaceChildren(...['06','12','18','00'].map(h=>{const b=el('button',{type:'button',textContent:HS[h],on:{click(){selH=h;draw()}}});b.setAttribute('aria-pressed',h===selH);return b}));
@@ -414,10 +420,10 @@ $$('.how button').forEach(b=>b.onclick=()=>{by=b.dataset.by;draw()});draw();
 const dlg=$('#dlg');let cd=null,cv='f';
 function open(d,v){cd=d;cv=v||'f';show();if(!dlg.open)dlg.showModal();dlg.scrollTop=0;history.replaceState(null,'','#'+d.id)}
 function show(){
-  const d=cd,c=d.colors[idx(d)];$('#dname').textContent=d.name;$('#dhour').textContent=`${d.g.name}, ${HS[d.hour]}`;$('#dstory').textContent=d.story;$('#dtech').textContent=d.technique;$('#dprint').textContent=d.print;$('#dcname').textContent=`${c.name}, ${LN[c.lat]}`;
+  const d=cd,c=d.colors[idx(d)];$('#dname').textContent=d.name;$('#dhour').textContent=`${d.g.name}, ${HS[d.hour]}`;$('#dstory').textContent=d.story;$('#dtech').textContent=d.technique;$('#dprint').textContent=d.print;$('#dsku').textContent=`MRD-${d.f.slice(0,2).toUpperCase()}-${d.hour}00-${c.lat}`;$('#dcname').textContent=`${c.name}, ${LN[c.lat]}`;
   const V=[['f','Front'],['b','Back']];if(d.crop)V.push(['z','Close up']);
   $('#dside').replaceChildren(...V.map(([k,t])=>{const b=el('button',{type:'button',textContent:t,on:{click(){cv=k;show()}}});b.setAttribute('aria-pressed',k===cv);return b}));
-  const I=$('#bigi');$('#big').classList.toggle('zoom',cv==='z');$('#big').style.background=ground(c);const L=d.colors[d.lead];I.src=cv==='z'?`z/${d.id}.webp`:src(d,c,cv);I.alt=`${d.name}, ${V.find(x=>x[0]===cv)[1].toLowerCase()}, in ${cv==='z'?L.name:c.name}`;
+  const I=$('#bigi');$('#big').classList.toggle('zoom',cv==='z');$('#big').style.background=ground(c);const L=d.colors[d.lead];if(cv==='z'){I.style.background='';I.src=`z/${d.f}.webp`}else photo(I,d,c,cv);I.alt=`${d.name}, ${V.find(x=>x[0]===cv)[1].toLowerCase()}, in ${cv==='z'?L.name:c.name}`;
   swatches(d,$('#dsw'),()=>{show();d._card&&d._card._paint()});
   $('#dmsg').textContent='';drawSave();
 }
@@ -427,29 +433,26 @@ $('#dx').onclick=()=>dlg.close();dlg.addEventListener('close',()=>history.replac
 let dl=null;
 const PN={front:'front',back:'back',hoodR:'hood right side',hoodL:'hood left side'};
 function drawSave(){
-  const box=$('#dsave');box.replaceChildren();if(!dl||!cd)return;const c=cd.colors[idx(cd)];
-  for(const p of cd.art)box.append(el('button',{type:'button',className:'btn full',textContent:`Save ${PN[p]} artwork`,on:{click(e){save(e.target,`a/${cd.id}-${c.lat.toLowerCase()}-${p}.webp`,`meridian-${cd.id}-${c.lat}-${p}.png`)}}}));
-  if(cv!=='z')box.append(el('button',{type:'button',className:'btn',textContent:'Save this photo',on:{click(e){save(e.target,src(cd,c,cv),`meridian-${cd.id}-${c.lat}-${cv==='f'?'front':'back'}-photo.png`)}}}));
+  const box=$('#dsave');box.replaceChildren();if(!dl||!cd)return;const d=cd,n=idx(d),c=d.colors[n];
+  for(const[p,x,y,w,h]of c.art)box.append(el('button',{type:'button',className:'btn full',textContent:`Save ${PN[p]} artwork`,on:{click(e){save(e.target,$('#dmsg'),`meridian-${d.id}-${c.lat}-${p}.png`,()=>cut(`a/${d.f}-${n}.webp`,x,y,w,h))}}}));
+  if(cv!=='z'){const v=cv,q=cell(d,c,v);box.append(el('button',{type:'button',className:'btn',textContent:'Save this photo',on:{click(e){save(e.target,$('#dmsg'),`meridian-${d.id}-${c.lat}-${v==='f'?'front':'back'}-photo.png`,()=>q?cut(`m/${d.f}-x.webp`,q[0]*840,q[1]*1050,840,1050):cut(`m/${d.f}-${v}.webp`,0,0,840,1050))}}}))}
 }
-async function save(btn,url,name){
-  const msg=btn.closest('dialog')?$('#dmsg'):$('#nosave'),was=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';
-  try{
-    let blob;
-    if(/\.webp$/.test(url)){const im=new Image;im.src=url;await im.decode();const k=el('canvas',{width:im.naturalWidth,height:im.naturalHeight});k.getContext('2d').drawImage(im,0,0);blob=await new Promise(r=>k.toBlob(r,'image/png'))}
-    else blob=await(await fetch(url)).blob();
-    await dl.save({filename:name,data:blob});msg.hidden=false;msg.textContent=`Saved ${name}`;
-  }catch(e){msg.hidden=false;msg.textContent='That did not save. Try again.'}
-  btn.disabled=false;btn.textContent=was;
+async function cut(url,x,y,w,h){const im=new Image;im.src=url;await im.decode();const k=el('canvas',{width:w,height:h});k.getContext('2d').drawImage(im,x,y,w,h,0,0,w,h);return new Promise(r=>k.toBlob(r,'image/png'))}
+async function save(btn,msg,name,make){
+  const was=btn.textContent;btn.disabled=true;btn.textContent='Preparing…';
+  try{await dl.save({filename:name,data:await make()});msg.textContent=`Saved ${name}`}catch(e){msg.textContent='That did not save. Try again.'}
+  msg.hidden=false;btn.disabled=false;btn.textContent=was;
 }
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){dl=null}
   const L=$('#logos');if(!dl){$('#nosave').hidden=false;return}
-  for(const[t,f]of D.logos)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,'logo/'+f,'meridian-'+f)}}}));drawSave();
+  for(const[t,f,x]of D.logos)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>new Blob([x],{type:'image/svg+xml'}))}}}));for(const[t,f]of D.avatars)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>(await fetch('img/'+f)).blob())}}}));drawSave();
 })();
 
 /* ---- pictures, seats, first drop ---- */
 $('#gal').replaceChildren(...D.gallery.map(([f,w,h,cls,alt,cap])=>{const g=el('figure',{className:cls},el('img',{src:'img/'+f,width:w,height:h,alt,loading:'lazy'}),el('figcaption',{textContent:cap}));return g}));
-$('#seats').replaceChildren(...D.seats.map(s=>{const u=el('ul');for(const[a,b]of s.calls)u.append(el('li',{},el('b',{textContent:a+'. '}),b));return el('div',{className:'seat'},el('div',{className:'pic'},el('img',{src:s.img,width:s.w,height:s.h,alt:s.alt,loading:'lazy'})),el('div',{},el('h3',{textContent:s.name}),el('p',{textContent:s.text}),u))}));
-$('#drop').replaceChildren(...D.drop.map(([id,ci,v])=>{const d=byId[id];if(!d)return el('span');const c=d.colors[ci],i=el('img',{src:src(d,c,v),alt:'',width:840,height:1050,loading:'lazy'});i.style.background=ground(c);return el('button',{type:'button',on:{click(){picked[d.id]=ci;open(d,v)}}},i,el('b',{textContent:d.name}),el('span',{textContent:d.g.name}))}));
+if(!D.gallery.length)$('#gal').closest('section').hidden=true;
+$('#seats').replaceChildren(...D.seats.map(s=>{const u=el('ul');for(const[a,b]of s.calls)u.append(el('li',{},el('b',{textContent:a+'. '}),b));return el('div',{className:'seat'},s.img?el('div',{className:'pic'},el('img',{src:s.img,width:s.w,height:s.h,alt:s.alt,loading:'lazy'})):null,el('div',{},el('h3',{textContent:s.name}),el('p',{textContent:s.text}),u))}));
+$('#drop').replaceChildren(...D.drop.filter(([id])=>byId[id]).map(([id,ci,v])=>{const d=byId[id];const c=d.colors[ci],i=el('img',{alt:'',width:840,height:1050,loading:'lazy'});photo(i,d,c,v);i.style.backgroundColor=ground(c);return el('button',{type:'button',on:{click(){picked[d.id]=ci;open(d,v)}}},i,el('b',{textContent:d.name}),el('span',{textContent:d.g.name}))}));
 
 /* ---- links straight to a garment or design ---- */
 function route(){const h=location.hash.slice(1);if(byId[h]){selG=byId[h].g.id;by='g';draw();open(byId[h],byId[h].back?'b':'f')}else{const g=D.garments.find(g=>g.id===h);if(g){selG=g.id;by='g';draw();$('#designs').scrollIntoView()}}}

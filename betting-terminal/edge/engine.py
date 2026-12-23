@@ -16,6 +16,7 @@ log = logging.getLogger("edge")
 RAW: dict = {}              # latest payload from each job
 REG: dict[str, dict] = {}   # ticker -> what we know about it, used to validate orders
 JOBS: dict[str, dict] = {}
+FUT_AT: dict[tuple, float] = {}  # when each futures series last loaded
 
 
 def backtest(league):
@@ -86,14 +87,20 @@ def job_live(lg):
     RAW[f"live_{lg}"] = out
 
 
-def job_ladders(lg):
-    c = config.LEAGUES[lg]
-    RAW[f"spread_{lg}"] = kalshi.events(c["spread"])
-    RAW[f"total_{lg}"] = kalshi.events(c["total"])
-
-
 def job_futures(lg):
-    RAW[f"futures_{lg}"] = {k: kalshi.events(s) for k, s in config.FUTURES[lg].items()}
+    """Each series stands alone, so one failure doesn't throw away the rest."""
+    have, failed = dict(RAW.get(f"futures_{lg}", {})), None
+    for k, series in config.FUTURES[lg].items():
+        try:
+            have[k] = kalshi.events(series)
+            FUT_AT[(lg, k)] = time.time()
+        except RuntimeError as e:
+            if time.time() - FUT_AT.get((lg, k), 0) > 900:      # slow markets, but not 15 minutes slow
+                have.pop(k, None)
+            failed = e
+        RAW[f"futures_{lg}"] = dict(have)
+    if failed:
+        raise failed
 
 
 def job_paper():
@@ -125,7 +132,8 @@ def schedule():
                  (f"game_{lg}", 20, lambda lg=lg, c=c: _set(f"game_{lg}", kalshi.events, c["game"])),
                  (f"poly_{lg}", 30, lambda lg=lg: _set(f"poly_{lg}", polymarket.moneylines, lg)),
                  (f"live_{lg}", 30, lambda lg=lg: job_live(lg)),
-                 (f"ladders_{lg}", 60, lambda lg=lg: job_ladders(lg)),
+                 (f"spread_{lg}", 60, lambda lg=lg, c=c: _set(f"spread_{lg}", kalshi.events, c["spread"])),
+                 (f"total_{lg}", 60, lambda lg=lg, c=c: _set(f"total_{lg}", kalshi.events, c["total"])),
                  (f"futures_{lg}", 300, lambda lg=lg: job_futures(lg)),
                  (f"ratings_{lg}", 3600, lambda lg=lg: job_ratings(lg))]
     return jobs
@@ -259,14 +267,14 @@ def build_game(g, lg, idx, poly):
             mu = (mu - dk["spread"]) / 2
         pmf = margin_pmf(mu, sigma, keys)
         out["proj_margin"] = round(mu, 1)
-    ladder_ok = usable and not bt.get("unproven") and fresh(f"ladders_{lg}")
+    ladder_ok = usable and not bt.get("unproven")
 
-    def rung(q, label, raw):
+    def rung(q, label, raw, kind):
         """Half our curve, half the market: a ladder rung is priced off a fitted shape, not observed."""
         md = kalshi.mid(q)
         p = expit((logit(raw) + logit(md)) / 2) if raw is not None and md else None
         register(q, label, event, p, g["start"], live)
-        if ladder_ok and p and q["ask"] - q["bid"] <= 0.04:
+        if ladder_ok and fresh(f"{kind}_{lg}") and p and q["ask"] - q["bid"] <= 0.04:
             out["signals"] += [s for s in (signal(q, sd, p, label if sd == "yes" else "Not: " + label, event, derived=True)
                                            for sd in ("yes", "no")) if s]
         return dict(q, fair=p, curve=raw)
@@ -282,7 +290,7 @@ def build_game(g, lg, idx, poly):
         if fair:
             raw = p_margin_over(pmf, q["strike"]) if home else p_margin_over(pmf[::-1], q["strike"])
         team = h if home else a
-        groups[home].append(dict(rung(q, f"{team['name']} -{q['strike']:g}", raw), home=home))
+        groups[home].append(dict(rung(q, f"{team['name']} -{q['strike']:g}", raw, "spread"), home=home))
     for rows in groups.values():
         rows.sort(key=lambda r: r["strike"])
         if not over:
@@ -295,7 +303,7 @@ def build_game(g, lg, idx, poly):
         if q["strike"] is None or not (q["bid"] or q["ask"]):
             continue
         raw = p_total_over(q["strike"], dk["total"], bt["total_shape"]) if fair and dk and dk.get("total") else None
-        out["totals"].append(rung(q, f"Over {q['strike']:g} ({a['abbr']}-{h['abbr']})", raw))
+        out["totals"].append(rung(q, f"Over {q['strike']:g} ({a['abbr']}-{h['abbr']})", raw, "total"))
     out["totals"].sort(key=lambda r: r["strike"])
     if not over:
         out["arbs"] += arb.ladder(f"{title}: total", out["totals"])

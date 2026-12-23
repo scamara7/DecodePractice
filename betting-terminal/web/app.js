@@ -9,6 +9,7 @@ const sg = (v, f) => v == null ? "–" : `<span class="${v > 0 ? "up" : v < 0 ? 
 const n0 = v => Math.round(v).toLocaleString("en-US");
 const when = t => new Date(t * 1000).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const day = t => new Date(t * 1000).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+const lab = s => esc(String(s).replace(/^Not: Over/, "Under"));
 const feeOf = p => .07 * p * (1 - p);
 const SNAP = window.SNAPSHOT;                       // set only in the read-only published copy
 
@@ -67,8 +68,8 @@ function drawTop() {
   $("nsig").textContent = S.signals.length + S.arbs.length || "";
   const N = { kalshi: "Kalshi", espn: "ESPN + DraftKings", poly: "Polymarket" };
   set($("feeds"), SNAP ? `<span>Snapshot from ${esc(when(S.at))}</span>` : Object.entries(N).map(([k, n]) => {
-    const h = S.health[k], wait = k === "kalshi" ? Object.entries(S.jobs).filter(([j, v]) => /^(game|ladders|futures)_/.test(j) && v.error).length : 0;
-    if (h && wait) return `<span class="off"><i></i>${n}: ${wait} of 6 feeds retrying</span>`;
+    const h = S.health[k], wait = k === "kalshi" ? Object.entries(S.jobs).filter(([j, v]) => /^(game|spread|total|futures)_/.test(j) && v.error).length : 0;
+    if (h && wait) return `<span class="off"><i></i>${n}: ${wait} of 8 feeds retrying</span>`;
     return `<span class="${h?.ok ? "" : "off"}"><i></i>${n}${h?.ok ? "" : h?.error ? ": " + esc(h.error) : ": waiting"}</span>`;
   }).join(""));
   const b = $("banner"), msg = down ? "Lost contact with the terminal. Prices below are old. Is it still running?" : S.halted ? "Trading is halted. Turn it back on under Account." : "";
@@ -118,7 +119,7 @@ function rungs(g) {
   }).join("")}</tbody></table></div>`;
 }
 const sigBtn = (s, where) => `<button class="sig" data-t="${esc(s.ticker)}" data-side="${s.side}" data-p="${s.price}" data-n="${s.count}" data-go="${esc(s.game || "")}" data-lg="${esc(s.league || "")}">
-  <b>${esc(s.label)}</b><b class="ev">+${c(s.ev, 1)} a contract</b>
+  <b>${lab(s.label)}</b><b class="ev">+${c(s.ev, 1)} a contract</b>
   <span class="tag">${where ? esc(where) + ". " : ""}Buy ${s.side} at ${c(s.price)}, fair ${c(s.fair, 1)}. ${{ strong: "Two outside books agree", lean: "One outside book agrees", derived: "From our curve, not observed" }[s.grade === "lean" && !s.agree.length ? "derived" : s.grade]}.</span><span class="tag">${n0(s.count)} × ${c(s.price)}</span></button>`;
 
 function drawDetail() {
@@ -267,7 +268,7 @@ function drawSignals() {
   set($("v-signals"), `<h2>${S.signals.length ? `${S.signals.length} price${S.signals.length > 1 ? "s" : ""} better than fair` : "Nothing is mispriced right now"}</h2>
     <p class="mute">Each beats our fair price by at least a cent after Kalshi's fee. Sizes are quarter Kelly, capped at ${pc(S.limits.order)} of bankroll. Press one to load the ticket.</p>
     <div class="blk">${S.signals.slice(0, 40).map(s => sigBtn(s, `${L[s.league]} ${s.match}, ${when(s.start)}`)).join("") || `<p class="mute">Liquid markets are usually priced right. Check back near tip-off, or when injury news lands.</p>`}</div>
-    ${S.near.length ? `<h2>Closest to fair</h2><p class="mute">The best prices on the board, including ones that don't clear the bar. A minus means the fee costs more than the discount.</p><div class="scroll blk"><table><thead><tr><th>Bet</th><th>Game</th><th>Side</th><th>Price</th><th>Fair</th><th>After fee</th></tr></thead><tbody>${S.near.map(x => `<tr><td>${esc(x.label)}</td><td>${esc(x.match)}</td><td>${x.side}</td><td>${c(x.price)}</td><td>${c(x.fair, 1)}</td><td>${sg(x.ev, v => c(v, 1))}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    ${S.near.length ? `<h2>Closest to fair</h2><p class="mute">The best prices on the board, including ones that don't clear the bar. A minus means the fee costs more than the discount.</p><div class="scroll blk"><table><thead><tr><th>Bet</th><th>Game</th><th>Side</th><th>Price</th><th>Fair</th><th>After fee</th></tr></thead><tbody>${S.near.map(x => `<tr><td>${lab(x.label)}</td><td>${esc(x.match)}</td><td>${x.side}</td><td>${c(x.price)}</td><td>${c(x.fair, 1)}</td><td>${sg(x.ev, v => c(v, 1))}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <h2>${a.length ? `${a.length} locked-in price conflict${a.length > 1 ? "s" : ""}` : "No price conflicts"}</h2>
     <p class="mute">Sets of Kalshi markets that contradict each other, so buying every leg pays more than it costs. You have to fill all the legs; one leg alone is just a bet. A cancelled game can settle legs at different prices.</p>
     <div class="blk">${a.slice(0, 40).map(x => `<div class="arb"><b>${esc(x.title)}</b><b class="ev">+${c(x.profit, 1)} a set, ${usd(x.total)} available</b><span class="tag">${x.legs.map(l => `${l.side === "yes" ? "Yes" : "No"} on ${esc(l.label)} at ${c(l.price)}`).join(" + ")}. ${esc(x.why)}</span><span class="tag">${pc(x.roi, 1)} on ${c(x.cost, 1)}</span></div>`).join("")}</div>`);
@@ -291,7 +292,7 @@ function drawAccount() {
   const p = P?.paper, d = P?.demo;
   set($("acct"), !p ? `<p class="mute">${esc(P?.error || "Loading the account.")}</p>` : `<h2>Paper account</h2><div class="kp"><div><b>${usd(p.equity)}</b><span class="mute">Value if sold now</span></div><div><b>${usd(p.cash)}</b><span class="mute">Cash</span></div><div><b>${sg(p.realized, usd)}</b><span class="mute">Settled profit, ${p.settled} bets</span></div><div><b>${p.clv == null ? "–" : sg(p.clv, v => pc(v, 1))}</b><span class="mute">Against the closing price, ${p.clv_n} bets</span></div></div>
     <p class="mute">Watch the last number. Beating the closing price shows skill long before profit does.</p>
-    ${p.fills.length ? `<div class="scroll blk"><table><thead><tr><th>Bet</th><th>Side</th><th>Contracts</th><th>Paid</th><th>Fee</th><th>Now</th><th>Close</th><th>Profit</th></tr></thead><tbody>${p.fills.map(f => { const pr = (f.payout ?? (f.mark == null ? null : f.mark * f.count)); return `<tr><td>${esc(f.label)}</td><td>${f.side}</td><td>${n0(f.count)}</td><td>${c(f.price, 1)}</td><td>${usd(f.fee)}</td><td>${f.payout != null ? "settled" : c(f.mark)}</td><td>${c(f.close_mid, 1)}</td><td>${pr == null ? "–" : sg(pr - f.count * f.price - f.fee, usd)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="blk">No bets yet. Pick a price on a desk and buy it on paper.</p>`}
+    ${p.fills.length ? `<div class="scroll blk"><table><thead><tr><th>Bet</th><th>Side</th><th>Contracts</th><th>Paid</th><th>Fee</th><th>Now</th><th>Close</th><th>Profit</th></tr></thead><tbody>${p.fills.map(f => { const pr = (f.payout ?? (f.mark == null ? null : f.mark * f.count)); return `<tr><td>${lab(f.label)}</td><td>${f.side}</td><td>${n0(f.count)}</td><td>${c(f.price, 1)}</td><td>${usd(f.fee)}</td><td>${f.payout != null ? "settled" : c(f.mark)}</td><td>${c(f.close_mid, 1)}</td><td>${pr == null ? "–" : sg(pr - f.count * f.price - f.fee, usd)}</td></tr>`; }).join("")}</tbody></table></div>` : `<p class="blk">No bets yet. Pick a price on a desk and buy it on paper.</p>`}
     <p class="blk"><button data-halt="${S.halted ? 0 : 1}">${S.halted ? "Resume trading" : "Halt all trading"}</button></p>
     ${d ? `<h2>Kalshi demo</h2><div class="kp"><div><b>${usd(+d.balance.balance_dollars)}</b><span class="mute">Demo cash</span></div><div><b>${usd(+(d.balance.portfolio_value_dollars || 0))}</b><span class="mute">Positions</span></div></div>
       ${d.positions.length ? `<div class="scroll"><table><thead><tr><th>Market</th><th>Contracts</th><th>Cost</th></tr></thead><tbody>${d.positions.map(x => `<tr><td>${esc(x.ticker)}</td><td>${n0(Math.abs(x.position_fp))} ${x.position_fp > 0 ? "yes" : "no"}</td><td>${usd(+x.market_exposure_dollars)}</td></tr>`).join("")}</tbody></table></div>` : ""}

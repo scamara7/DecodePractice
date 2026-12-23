@@ -21,7 +21,7 @@ RULE = dict(name='v2', first='2026-04-01', last='2026-10-02', retrain_days=7, co
 ALLROWS = {}
 
 
-def setting(r, want, **kw): return dict(dict(lo=r['from_second'], hi=r['to_second'], e0=r['enter'], keep=r['keep'], kappa=r['kappa'], lat=r['reaction_ms'], q=r['queue'], mm=r['crowd'], w=r['mix'], strict=r.get('strict', 0), rho=r.get('rho', 0), want=want), **kw)
+def setting(r, want, **kw): return dict(dict(lo=r['from_second'], hi=r['to_second'], e0=r['enter'], keep=r['keep'], kappa=r['kappa'], lat=r['reaction_ms'], q=r['queue'], mm=r['crowd'], w=r['mix'], strict=r.get('strict', 0), rho=r.get('rho', 0), want=want, shape=r.get('shape')), **kw)
 
 
 def on_disk(a, b, fourth=False): return [d for d in (f[:-4] for f in sorted(os.listdir(F.OUT)) if f.endswith('.npz') and 'tmp' not in f) if a <= d <= b and (not fourth or first_batch(d))]

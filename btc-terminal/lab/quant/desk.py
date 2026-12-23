@@ -56,19 +56,32 @@ def predict(m, d):
     return np.stack(out, 1).reshape(*sh, 2, 2).astype(np.float32)
 
 
-def same_way(sig, d, e0, w, lo):
+def bids(d): z = np.load(f'{F.OUT}{d}.npz'); return np.stack([z['bid'], 1 - z['ask']], -1).astype(np.float64)
+
+
+def same_way(q, b, e0, lo):
     """How many coins have shown a side worth `e0` more than its best bid by each grid time since `lo`: [slot, grid, side]. They mostly win or lose together."""
-    z = np.load(f'{F.OUT}{d}.npz'); q = w * sig[..., 0] + (1 - w) * sig[..., 1]; b = np.stack([z['bid'], 1 - z['ask']], -1); up = (1 / (1 + np.exp(-q)) - b > e0) & np.isfinite(b); up[:, :, F.GRID < lo] = False; return np.logical_or.accumulate(up, 2).sum(0)
+    up = (1 / (1 + np.exp(-q)) - b > e0) & np.isfinite(b); up[:, :, F.GRID < lo] = False; return np.logical_or.accumulate(up, 2).sum(0)
+
+
+def shape(q, bid, h):
+    """Bets shaped by their risk, as Kelly would. A contract at price p swings by the root of p(1-p), so near 0 and 1 less value is asked for (at most
+    h['stretch'] times less) and more contracts are bought, up to h['big'] times; in the weak hours (UTC) h['weak'] = [from, to, share] fewer.
+    q: log-odds [coin, slot, grid, side], bid: best bid of each side. Returns log-odds with the value over the bid stretched, and the size factor."""
+    v = np.clip(bid * (1 - bid), 1e-4, 1); m = np.minimum(.5 / np.sqrt(v), h['stretch']); w = np.clip(bid + (1 / (1 + np.exp(-q)) - bid) * m, 1e-4, 1 - 1e-4); t = np.arange(96) / 4; a, b, k = h['weak']
+    return np.log(w / (1 - w)), np.nan_to_num(np.minimum(.25 / v, h['big']), nan=1.) * np.where((t >= a) & (t < b), k, 1.)[:, None, None]
 
 
 def trade(a):
     """All settings for one coin-day; `sig` holds every coin's opinions for that day. Rows: coin, slot (from START), won, dollars paid, contracts, ms, side, seconds live, value over price, price."""
-    coin, d, every, grid = a; b = O.book(coin, d); sig = every[F.ALT.index(coin)]
+    coin, d, every, grid = a; b = O.book(coin, d); c0 = F.ALT.index(coin)
     if b is None: return None
+    bid = bids(d)
     i0 = (D.date.fromisoformat(d) - D.date.fromisoformat('2025-12-11')).days * 96; base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); j = ((b['close'] - 900 - base) // 900).astype(int); out = []
     for g in grid:
-        w = g.get('w', .5); s = (w * sig[j, :, :, 0] + (1 - w) * sig[j, :, :, 1]).astype(np.float64); G = F.GRID; lo, hi = np.searchsorted(G, g['lo']), np.searchsorted(G, g['hi'], 'right') - 1
-        share = 1 / (1 + g['rho'] * np.maximum(same_way(every, d, g['e0'], w, g['lo'])[j] - 1, 0)) if g.get('rho') else None
+        w = g.get('w', .5); q = (w * every[..., 0] + (1 - w) * every[..., 1]).astype(np.float64); G = F.GRID; lo, hi = np.searchsorted(G, g['lo']), np.searchsorted(G, g['hi'], 'right') - 1; size = 1.
+        if g.get('shape'): q, size = shape(q, bid, g['shape']); size = size[c0]
+        s = q[c0][j]; share = (1 / (1 + g['rho'] * np.maximum(same_way(q, bid, g['e0'], g['lo']) - 1, 0)) * size)[j] if g.get('rho') else None
         o = O.trade(b['first'], b['ms'], b['p'], b['yes'], b['n'], b['A'], b['B'], b['V'], s, G, lo, hi, g['e0'], g['keep'], g['kappa'], g['lat'], g['q'] * F.DEPTH[coin], g['want'], .015, g['mm'] * F.DEPTH[coin], g.get('strict', 0), share); m = (o[:, 1] >= 0) & (b['res'] >= 0); y = np.where(o[m, 1] == 0, b['res'][m] == 1, b['res'][m] == 0)
         out.append(np.c_[np.full(m.sum(), Q.COINS.index(coin)), i0 + j[m], y, o[m, 2], o[m, 3], o[m, 4], o[m, 1], np.full(m.sum(), o[:, 6].mean()), o[m, 7], o[m, 5]])
     return out

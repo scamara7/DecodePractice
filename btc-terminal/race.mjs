@@ -18,13 +18,13 @@ export class Race {
   async load() { const v = this.S.version, S = await saved(this.file, S => Array.isArray(S.runs)); if (S?.version === v) this.S = S; else if (S) await rename(this.file, new URL(`race-${S.version.replace(/\W+/g, '-')}.json`, this.file)); }
   save() { return keep(this); }
   get live() { return this.S.runs.filter(r => !r.result); }
-  // Before the first look of a window: ends the runs that are done, starts new ones (a new try with a deadline every day, the others when the last one has ended) and gives each its orders.
+  // Before the first look of a window: ends the runs that are done, starts new ones (a one-week shot every day, the others when the last one has ended) and gives each its orders.
   begin(w) {
-    const now = w.open * 1000, { start, goal, bets, deadline_days } = this.R; let news = false;
+    const now = w.open * 1000, { start, goal, bets } = this.R; let news = false;
     for (const r of this.live) { if (r.open.length) continue; const end = r.cash >= goal ? 'there' : r.end && now >= r.end ? 'late' : this.want(r, now) < 1 ? 'broke' : null; if (end) { Object.assign(r, { result: end, done: now, curve: thin(r.curve, 60) }); news = true; } }
     for (const gear of Object.keys(bets)) {
-      const mine = this.S.runs.filter(r => r.gear === gear), week = gear === 'week'; if (week ? mine.some(r => Math.floor(r.since / DAY) === Math.floor(now / DAY)) : mine.some(r => !r.result)) continue;
-      this.S.runs.push({ id: this.S.next++, gear, since: now, end: week ? now + deadline_days * DAY : null, cash: start, peak: start, open: [], sum: [0, 0, 0], windows: 0, curve: [[now, start]], result: null }); news = true;
+      const mine = this.S.runs.filter(r => r.gear === gear), { days } = bets[gear]; if (days === 7 ? mine.some(r => Math.floor(r.since / DAY) === Math.floor(now / DAY)) : mine.some(r => !r.result)) continue;
+      this.S.runs.push({ id: this.S.next++, gear, since: now, end: days ? now + days * DAY : null, cash: start, peak: start, open: [], sum: [0, 0, 0], windows: 0, curve: [[now, start]], result: null }); news = true;
     }
     if (this.S.runs.length > 400) this.S.runs = this.S.runs.filter((r, i, a) => !r.result || i >= a.length - 400); if (news) this.save();
     w.teams = this.live.filter(r => !r.open.length).map(r => { const want = this.want(r, now); return { S: r, want, O: COINS.map((c, i) => i ? new Order(this.rule, this.M.depth[c], this.M.depth[c], want) : null) }; });
@@ -41,7 +41,7 @@ export class Race {
       for (const t of w.teams) t.O[c].decide(w.val[c], 0, { bid, ask }, ms, true, share, t.S.cash - t.O.reduce((x, O) => O && O !== t.O[c] ? x + O.paid + (O.plan.side >= 0 ? (O.full - O.got) * O.plan.price : 0) : x, 0));
     }
   }
-  // A shot counts once its week is over, also when it got there early, and only if this computer was on for at least nine tenths of the windows it played in.
+  // A run with a deadline counts once its time is over, also when it got there early, and only if this computer was on for at least nine tenths of the windows it played in.
   tally(gear, now = Date.now()) {
     const a = { tries: 0, there: 0, late: 0, broke: 0, early: 0, asleep: 0 }; for (const r of this.S.runs) { if (r.gear !== gear) continue; a.tries++; if (!r.result) continue; const over = !r.end || now >= r.end; if ((r.windows || 0) < .9 * (Math.min(r.done, r.end || r.done) - r.since) / WINDOW) a.asleep++; else if (over) a[r.result]++; else if (r.result === 'there') a.early++; } return a;
   }

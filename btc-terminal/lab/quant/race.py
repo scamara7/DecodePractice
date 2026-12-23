@@ -1,17 +1,18 @@
 """$250 to $10,000: how likely, and how fast?
 
 A small account trades the desk's markets with the desk's model, but asks for 4 cents instead of 3 and buys more when the edge is bigger (desk.grown): small orders fill
-easily, so it can afford to be picky. Three speeds, by how much it bets:
+easily, so it can afford to be picky. Four plans, by how much they bet:
 
-  week   has 7 days and bets by Browne's formula of 1999 for a goal with a deadline, times 1.5: more the less time is left, less near the goal. At the start that is 11 times
-         the desk's bets, for $250 on the last day 30 times and more
+  week    has 7 days and bets by Browne's formula of 1999 for a goal with a deadline, times 1.5: more the less time is left, less near the goal. At the start that is 11 times
+          the desk's bets, for $250 on the last day 30 times and more
+  month   has 28 days and bets by the same formula, times 1.25: at the start 5 times the desk's bets
   fast    3 times the desk's bets (the desk: 16 contracts an order for every $1,000 it owns)
   safe    as the desk
 
-Orders, bet growth and speeds were picked on July 1 to November 1 only, with the edge there brought down to what November left of it (race.json has the numbers): `week` has the
-best chance within 7 days, `fast` the smallest bets whose typical time is within a tenth of the shortest. November 3 to December 22 was read once with 10 times the desk's bets for
+Orders, bet growth and speeds were picked on July 1 to November 1 only, with the edge there brought down to what November left of it (race.json has the numbers): `week` and
+`month` have the best chance within their time, `fast` the smallest bets whose typical time is within a tenth of the shortest. November 3 to December 22 was read once with 10 times the desk's bets for
 the week (15%), and once more after a reviewer had shown that the formula does better: that second number is less fresh. Another reviewer saw that the formula bets
-almost nothing just under its aim, where shots got stuck. It has aimed 2% past the goal since.
+almost nothing just under its aim, where shots got stuck. It has aimed 2% past the goal since. That is also when `month` was added.
 
 python3 race.py trades [days]      the small account's trades at every size, to data/exam/race.pkl
 python3 race.py score              chances and times; adds "race" to public/goal.json
@@ -20,7 +21,7 @@ import sys, os, json, time, pickle, numpy as np, numba as nb
 import now as N, desk as K, exam as E, pub as B, fine as F
 
 RULE = json.load(open(os.path.join(E.HERE, 'race.json'))); SIZES = (2., 5., 10., 20., 40., 80., 160., 320., 640., 1280.); DAYS = (7, 14, 28, 42, 56, 91, 182)
-HORIZON = dict(week=7, fast=56, safe=91)
+HORIZON = dict(week=7, month=28, fast=56, safe=91)
 WAYS = dict(usual=('usual', 0.), real=('real', 0.), behind=('behind', 0.), worse=('usual', .005))
 
 
@@ -84,9 +85,9 @@ def play(P, C, pick, b):
 
 
 def chances(P, C, bets, tries=20000, days=182):
-    if isinstance(bets, dict): days = RULE['deadline_days']
+    if isinstance(bets, dict): days = bets['days']
     h, low, path = play(P, C, draw(P.shape[1], days, tries), bets); t = np.where(h >= 0, (h + 1) / 96, np.inf); q = lambda p: float(np.quantile(t, p, method='lower')); num = lambda x: x if np.isfinite(x) else None
-    w = path[:, 7]; return dict(by={d: float((t <= d).mean()) for d in DAYS if d <= days}, middle=num(q(.5)), lucky=num(q(.2)), unlucky=num(q(.8)), out=float((low < .1 * RULE['start']).mean()), week=dict(middle=float(np.median(w)), mean=float(w.mean()), out=float((w < .1 * RULE['start']).mean())))
+    end = lambda w: dict(middle=float(np.median(w)), mean=float(w.mean()), out=float((w < .1 * RULE['start']).mean())); return dict(by={d: float((t <= d).mean()) for d in DAYS if d <= days}, middle=num(q(.5)), lucky=num(q(.2)), unlucky=num(q(.8)), out=float((low < .1 * RULE['start']).mean()), week=end(path[:, 7]), end=end(path[:, -1]))
 
 
 def score():
@@ -96,9 +97,11 @@ def score():
     for name, b in RULE['bets'].items():
         x = dict(name=name, bets=b, **{q: chances(*g[q], b) for q in (*WAYS, 'newer', 'before')}, shuffled=chances(*g['shuffled'], b, days=7)); k = x['horizon'] = HORIZON[name]
         h, _, _ = play(P, C, draw(n, k, 40000, seed=2, worlds=200), b); p = (h >= 0).reshape(-1, 200).mean(0); x['sure'] = [float(np.quantile(p, .1)), float(np.quantile(p, .9))]      # the chance in the worlds these days could have come from
-        real = np.array([[i + j for j in range(7)] for i in range(n - 6)]); h, _, path = play(P, C, real, b); x['weeks'] = dict(of=len(real), hit=int((h >= 0).sum()), best=float(path.max()), middle=float(np.median(path[:, -1])))      # every real week there was, one starting on each day
-        if name == 'week': x['first'] = b['times'] * b['aim'] * RULE['goal'] * height(RULE['start'] / (b['aim'] * RULE['goal'])) / (b['swing'] * np.sqrt(7 * 96)) / (.016 * RULE['start']); x['tries'] = np.round(path, 2).tolist(); x['longer'] = {d: float((play(P, C, draw(n, d, 20000), b)[0] >= 0).mean()) for d in (14, 28, 56)}      # the same formula with more time
-        else: h, _, path = play(P, C, np.arange(n)[None], b); x['path'] = [round(float(v), 2) for v in path[0]]; x['there'] = None if h[0] < 0 else float((h[0] + 1) / 96)
+        plan = isinstance(b, dict); L = b['days'] if plan else 7; real = np.array([[i + j for j in range(L)] for i in range(n - L + 1)]); h, _, path = play(P, C, real, b); x['weeks'] = dict(of=len(real), hit=int((h >= 0).sum()), best=float(path.max()), middle=float(np.median(path[:, -1])))      # every real week there was (every four weeks for `month`), one starting on each day
+        if plan: x['first'] = b['times'] * b['aim'] * RULE['goal'] * height(RULE['start'] / (b['aim'] * RULE['goal'])) / (b['swing'] * np.sqrt(L * 96)) / (.016 * RULE['start'])
+        if name == 'week': x['tries'] = np.round(path, 2).tolist()
+        else: h, _, path = play(P, C, np.arange(L if plan else n)[None], b); x['path'] = [round(float(v), 2) for v in path[0]]; x['there'] = None if h[0] < 0 else float((h[0] + 1) / 96)
+        if name == 'month': x['longer'] = {d: {q: float((play(*g[q], draw(g[q][0].shape[1], d, 20000), b)[0] >= 0).mean()) for q in ('usual', 'behind', 'newer')} for d in (14, 56, 91)}      # the same bets with another deadline
         out['gears'].append(x)
     return json.loads(json.dumps(out, default=float))
 
@@ -109,5 +112,5 @@ if __name__ == '__main__':
         f = os.path.join(E.HERE, '../../public/goal.json'); g = json.load(open(f)); v = g['race'] = score(); json.dump(g, open(f, 'w'))
         for q, x in v['trades'].items(): print(q.ljust(9), ' | '.join(f"{w}: {y['cents']:+.2f}c z {y['z']:+.1f} ${y['day']:.0f}/day" for w, y in x.items()))
         for x in v['gears']:
-            print(f"\n{x['name']} {x['bets']}: within {x['horizon']} days in worlds like these {100 * x['sure'][0]:.0f}% to {100 * x['sure'][1]:.0f}%; {x['weeks']}; {x.get('longer') or 'from the first day on: ' + ('there after %.1f days' % x['there'] if x['there'] else 'not there, $%.0f' % x['path'][-1])}")
+            print(f"\n{x['name']} {x['bets']}: within {x['horizon']} days in worlds like these {100 * x['sure'][0]:.0f}% to {100 * x['sure'][1]:.0f}%; {x['weeks']}; {x.get('longer', '')} {'' if x['name'] == 'week' else 'from the first day on: ' + ('there after %.1f days' % x['there'] if x['there'] else 'not there, $%.0f' % x['path'][-1])}")
             for q in (*WAYS, 'newer', 'before', 'shuffled'): y = x[q]; print(f'  {q:9}', ' '.join(f'{d}d {100 * p:.1f}%' for d, p in y['by'].items()), f"| middle {y['middle'] and round(y['middle'])} days, lucky fifth {y['lucky'] and round(y['lucky'])}, unlucky fifth {y['unlucky'] and round(y['unlucky'])} | under $25: {100 * y['out']:.0f}% | after a week: middle ${y['week']['middle']:.0f}, average ${y['week']['mean']:.0f}, under $25 {100 * y['week']['out']:.0f}%")

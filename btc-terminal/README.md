@@ -161,38 +161,40 @@ Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most
 
 ## $250 TO $10,000
 
-40 times the money. A fair bet gets there 1 time in 40. Three small paper accounts try it beside the desk with the same model:
+40 times the money. A fair bet gets there 1 time in 40. Four kinds of small paper accounts try it beside the desk with the same model:
 
-| | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Typical time |
+| | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Broke |
 | --- | --- | --- | --- | --- | --- | --- |
-| One-week shot | a deadline formula | **22%** |  |  |  |  |
-| Fast | 3 times the desk’s | <1% | 43% | 82% | 94% | 4 weeks |
-| Safe | the desk’s | 0% | <1% | 25% | 74% | 10 weeks |
+| One-week shot | a deadline formula | **22%** |  |  |  | 72% |
+| Four-week plan | the same formula | 0% | **68%** |  |  | 26% |
+| Fast | 3 times the desk’s | <1% | 43% | 82% | 94% | 1% |
+| Safe | the desk’s | 0% | <1% | 25% | 74% | 0% |
 
-- **The shot is all or nothing.** It has one week and bets by Browne's formula of 1999 for goals with a deadline, times 1.5: about
-  11 times the desk's bets at the start, more the less time is left, less near the goal. It aims 2% past $10,000, because just under its aim
-  it bets almost nothing. 72% of the shots end under $25, the average one at $2,398.
-  With two weeks 41% would get there, with four 68%.
-- **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there. 1% of the fast accounts fall under $25 on
-  the way, almost none of the safe ones.
+- **Broke** means under $25: at the deadline for the first two, at any time for the others.
+- **The first two have a deadline.** They bet by Browne's formula of 1999 for goals with a deadline: more the less time is left, less near the
+  goal. The shot takes 1.5 times the formula, about 11 times the desk's bets at the start, the plan 1.25 times, about 5 times the desk's. They aim 2% past
+  $10,000, because just under its aim the formula bets almost nothing. The average shot ends at $2,398, the average plan at $7,042.
+- **More time is the best help.** With two weeks the formula gets there in 40% of the tries, with eight in 90%, with thirteen in 96%.
+- **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there. Typical times: 4 weeks and 10 weeks.
 - Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
-- **50 days tell these chances only roughly.** The shot could be anything from 8% to 38%, fast in 8 weeks 50% to 100%, safe in 13 weeks
+- **50 days tell these chances only roughly.** The shot could be anything from 8% to 38%, the four-week plan 34% to 93%, fast in 8 weeks 50% to 100%, safe in 13 weeks
   21% to 100%.
-- Of the 44 real weeks since November 3 the shot got there in 10. They came from two good stretches, November 10 to 22 and December 6 to 16.
+- Of the 44 real weeks since November 3 the shot got there in 10. They came from two good stretches, November 10 to 22 and December 6 to 16. All 23 real
+  stretches of four weeks got there, but they overlap and share those good days.
 - All of this was picked on July to October, with the edge there cut to what November left of it. November 3 to December 22 was read once with bets
   of one size, 10 times the desk's: 15% for the shot. Then one reviewer showed that the formula does better on July to October too, and another
   that it got stuck just under the goal. So its 22% is a third look at the same days.
-- The chances need a computer that is on day and night. Shots that miss more than a tenth of their week are not counted.
+- The chances need a computer that is on day and night. Runs that miss more than a tenth of their time are not counted.
 
-| | Shot, 1 week | Fast, 8 weeks | Safe, 13 weeks |
-| --- | --- | --- | --- |
-| As simulated | 22% | 82% | 74% |
-| Only real trades | 14% | 77% | 70% |
-| ½¢ worse | 14% | 62% | 46% |
-| Others in front | 5% | 36% | 22% |
-| Only since November 28 | 14% | 56% | 41% |
+| | Shot, 1 week | Plan, 4 weeks | Fast, 8 weeks | Safe, 13 weeks |
+| --- | --- | --- | --- | --- |
+| As simulated | 22% | 68% | 82% | 74% |
+| Only real trades | 14% | 59% | 77% | 70% |
+| ½¢ worse | 14% | 48% | 62% | 46% |
+| Others in front | 5% | 23% | 36% | 22% |
+| Only since November 28 | 14% | 44% | 56% | 41% |
 
-Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the other two start again when they are done.
+Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every day; the others start again when they are done.
 
 ## Doing the research again
 

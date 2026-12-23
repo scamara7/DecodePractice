@@ -4,6 +4,8 @@
     python -m edge.dogdata logs      # every rotation player's game log for the same seasons
     python -m edge.dogdata kalshi    # Kalshi's last pregame bid and ask for every NBA game it has listed
     python -m edge.dogdata stars     # the same for each clear best player's points markets
+    python -m edge.dogdata old       # eight older seasons of odds and game logs, kept apart: a fresh exam for theories that looked good
+    python -m edge.dogdata old-cfb   # the same for college football
 """
 import json
 import sys
@@ -16,7 +18,10 @@ NOW = config.LEAGUES["nba"]["season"]
 SEASONS = range(NOW - 4, NOW + 1)
 WEB = "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba"
 BOOKS = ("DraftKings", "ESPN BET", "Caesars Sportsbook (New Jersey)", "Caesars Sportsbook (Colorado)")
+OLD_BOOKS = BOOKS + ("Caesars", "Caesars Sportsbook", "Caesar's", "Westgate", "MGM", "BOVADA.lv", "SportsBetting.ag", "BETONLINE.ag", "Unibet", "5Dimes.eu", "CG Technology")
 ODDS, LOGS, KX, STARS = (config.CACHE / f"dogs_{n}.json" for n in ("odds", "logs", "kalshi", "stars"))
+OLD = range(2015, 2023)                          # seasons nobody looks at while making up a theory
+OLD_ODDS, OLD_LOGS, OLD_CFB = (config.CACHE / f"old_{n}.json" for n in ("odds", "logs", "cfb"))
 
 
 def _american(side):
@@ -29,13 +34,14 @@ def _american(side):
     return v if abs(v) >= 100 else None
 
 
-def odds():
-    have = json.loads(ODDS.read_text()) if ODDS.exists() else {}
-    games = [g for s in SEASONS for g in espn.season_games("nba", s) if g["done"] and g["id"] not in have]
+def odds(league="nba", seasons=SEASONS, file=ODDS, books=BOOKS):
+    have = json.loads(file.read_text()) if file.exists() else {}
+    games = [g for s in seasons for g in espn.season_games(league, s) if g["done"] and g["id"] not in have]
+    print(len(games), "games to look up", flush=True)
 
     def one(g):
         try:
-            j = http.get("espn", f"{espn.CORE}/basketball/leagues/nba/events/{g['id']}/competitions/{g['id']}/odds", tries=3)
+            j = http.get("espn", f"{espn.CORE}/{config.LEAGUES[league]['core']}/events/{g['id']}/competitions/{g['id']}/odds", tries=3)
         except RuntimeError:
             return g["id"], None
         got = {}
@@ -44,22 +50,22 @@ def odds():
             h, a = _american(o.get("homeTeamOdds") or {}), _american(o.get("awayTeamOdds") or {})
             if "live" not in name.lower() and h and a:
                 got[name] = [name, h, a, o.get("spread"), o.get("overUnder")]
-        return g["id"], next((got[b] for b in BOOKS if b in got), None)
+        return g["id"], next((got[b] for b in books if b in got), None)
 
     with ThreadPoolExecutor(16) as ex:
         for i, (k, v) in enumerate(ex.map(one, games)):
             have[k] = v
             if i % 500 == 499:
-                ODDS.write_text(json.dumps(have))
+                file.write_text(json.dumps(have))
                 print(i + 1, "of", len(games), flush=True)
-    ODDS.write_text(json.dumps(have))
+    file.write_text(json.dumps(have))
     print(len(have), "games,", sum(v is not None for v in have.values()), "with odds")
 
 
-def logs():
+def logs(seasons=SEASONS, file=LOGS):
     """{season: {player id: [name, [[game id, home?, minutes, points, rebounds, assists, threes], ...]]}}"""
     out = {}
-    for s in SEASONS:
+    for s in seasons:
         ath = [a for p in (1, 2) for a in http.get("espn", f"{WEB}/statistics/byathlete", dict(
             season=s, seasontype=2, limit=300, page=p, sort="offensive.avgPoints:desc")).get("athletes", [])]
         keep = []
@@ -94,7 +100,7 @@ def logs():
 
         with ThreadPoolExecutor(12) as ex:
             out[s] = {i: [n, r] for (i, n), r in ex.map(one, keep) if r}
-        LOGS.write_text(json.dumps(out))
+        file.write_text(json.dumps(out))
         print(s, len(out[s]), "players", sum(len(r) for _, r in out[s].values()), "games", flush=True)
 
 
@@ -109,9 +115,8 @@ def last(candles, start, widest=.06):
     return got
 
 
-def kalshi_closes():
-    """{game id: [bid, ask]} for the home team, from the last hourly candle before the scheduled start."""
-    have = json.loads(KX.read_text()) if KX.exists() else {}
+def tickers() -> dict:
+    """{(day as 26JAN15, team): Kalshi market for that team to win}, for every NBA game Kalshi has listed."""
     index, cursor = {}, ""
     while cursor is not None:                                # archived events no longer list their markets, but the tickers follow a pattern
         j = http.get("kalshi", f"{config.KALSHI_READ}/events", dict(series_ticker="KXNBAGAME", status="settled", limit=200,
@@ -121,7 +126,13 @@ def kalshi_closes():
             for team in (head[7:10], head[10:13]):
                 index[head[:7], team] = f"{e['event_ticker']}-{team}"
         cursor = j.get("cursor") or None
-    by_day = {}
+    return index
+
+
+def kalshi_closes():
+    """{game id: [bid, ask]} for the home team, from the last hourly candle before the scheduled start."""
+    have = json.loads(KX.read_text()) if KX.exists() else {}
+    index, by_day = tickers(), {}
     for s in SEASONS:
         for g in espn.season_games("nba", s):
             t = index.get((time.strftime("%y%b%d", time.strptime(g["day"], "%Y-%m-%d")).upper(), g["home"]["abbr"]))
@@ -236,4 +247,6 @@ def stars():
 
 
 if __name__ == "__main__":
-    {"odds": odds, "logs": logs, "kalshi": kalshi_closes, "stars": stars}[sys.argv[1]]()
+    {"odds": odds, "logs": logs, "kalshi": kalshi_closes, "stars": stars,
+     "old": lambda: (odds("nba", OLD, OLD_ODDS, OLD_BOOKS), logs(OLD, OLD_LOGS)),
+     "old-cfb": lambda: odds("cfb", range(2015, 2025), OLD_CFB, OLD_BOOKS)}[sys.argv[1]]()

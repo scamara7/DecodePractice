@@ -1,0 +1,60 @@
+{
+ "generated": "2026-12-23",
+ "games": 315,
+ "rows": [
+  {
+   "step": "first",
+   "what": "one contract",
+   "n": 2950,
+   "hit": 0.0841,
+   "cost": 0.0957,
+   "ret": -0.1219,
+   "lo": -0.2069,
+   "hi": -0.0374
+  },
+  {
+   "step": "first",
+   "what": "combo",
+   "n": 207,
+   "hit": 0.1111,
+   "cost": 0.0981,
+   "ret": 0.1375,
+   "lo": -0.2462,
+   "hi": 0.5739
+  },
+  {
+   "step": "second",
+   "what": "one contract",
+   "n": 2881,
+   "hit": 0.0705,
+   "cost": 0.0852,
+   "ret": -0.1725,
+   "lo": -0.276,
+   "hi": -0.0677
+  },
+  {
+   "step": "second",
+   "what": "combo",
+   "n": 220,
+   "hit": 0.0909,
+   "cost": 0.0816,
+   "ret": 0.1205,
+   "lo": -0.2815,
+   "hi": 0.5894
+  },
+  {
+   "step": "climb",
+   "what": "one contract",
+   "n": 39123,
+   "hit": 0.6553,
+   "cost": 0.6776,
+   "ret": -0.0336,
+   "lo": -0.0398,
+   "hi": -0.0272
+  }
+ ],
+ "combos": {
+  "n": 5023,
+  "ret": -0.2046
+ }
+}

@@ -30,7 +30,7 @@ def clean(b: dict) -> dict:
     if not isinstance(b, dict) or not re.fullmatch(r"[A-Za-z0-9_-]{6,40}", str(b.get("id") or "")):
         raise ValueError("That isn't a bet.")
     out = dict(id=b["id"], what=_text(b.get("what"), 300), book=_text(b.get("book"), 40), note=_text(b.get("note"), 500),
-               type=b.get("type") if b.get("type") in TYPES else "other", ladder=bool(b.get("ladder")),
+               type=b.get("type") if b.get("type") in TYPES else "other", ladder=bool(b.get("ladder")), paper=bool(b.get("paper")),
                stake=_num(b.get("stake"), .01, 1e7, "stake"), pays=_num(b.get("pays"), 1.0001, 100_000, "odds"),
                p=_num(b.get("p"), 1e-6, .999999, "chance", False), at=_num(b.get("at"), 1e12, 1e13, "date"),
                close=_num(b.get("close"), 1e-6, .999999, "closing chance", False), start=_num(b.get("start"), 1e9, 1e11, "start time", False), legs=[])

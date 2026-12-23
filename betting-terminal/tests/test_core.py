@@ -222,11 +222,38 @@ def test_ladder_steps():
     assert n([(250, 240.0)])["step"] == "first"              # voided bet isn't a loss
 
 
+def test_the_ladder_never_asks_for_a_bet_that_cannot_clear_its_bar():
+    """A bet paying 1.08x returns 8% at best, so asking for +15% would leave the ladder stuck."""
+    n, L = ladder.next_step, lambda s: (s, 0.0)
+    a = n([L(250), (250, 2500)]); assert (a["step"], a["balance"], a["stake"], a["skip"]) == ("second", 3000, 500, 3250)
+    assert n([L(250), (250, 2500), L(500)])["skip"] is None                                         # said once, right after the hit
+    b = n([(250, 2500)] + [L(500)] * 3 + [(500, 6000)]); assert (b["balance"], b["target"], b["skip"]) == (7250, 12500, 7500)
+    c = n([L(250), (250, 2500), (3000, 3250)]); assert (c["step"], c["balance"]) == ("second", 3250)   # someone who made the small bet anyway
+    assert n([(250, 2500), (500, 6000), (8750, 95_000)])["step"] == "done"
+    for first in range(4):
+        for second in range(-1, 7):
+            r = [L(250)] * first + [(250, 2500)]
+            if n(r)["step"] == "top_up":
+                r.append((n(r)["stake"], 3250.0))
+            shots = 0
+            while second >= 0 and n(r)["step"] == "second":
+                s = n(r)["stake"]
+                r.append((s, 12 * s) if shots == second else L(s))
+                shots += 1
+            s = n(r)
+            assert s["step"] == "out" or s["payout"] >= ladder.SMALL, (first, second, s)
+
+
 def test_ladder_odds_are_exact():
     z = ladder.odds(0.0)
     assert z["rungs"][-1] == pytest.approx(.01) and z["mean"] == pytest.approx(1000)      # no edge, no free money
     assert z["first"] == pytest.approx(1 - .9 ** 4)
+    every = ladder.odds(0.0, small=1)                        # making every top-up, however small
+    assert every["rungs"][0] == pytest.approx(.1259912, abs=1e-6) and every["rungs"][-1] == pytest.approx(z["rungs"][-1])
     assert ladder.odds(.15)["rungs"][-1] > z["rungs"][-1] > ladder.odds(-.1)["rungs"][-1]
+    steps = lambda *e: ladder.odds(dict(zip(("first", "second", "climb"), e)))
+    assert steps(.1, .1, .1)["rungs"] == ladder.odds(.1)["rungs"] and steps(.1, 0, 0)["first"] == ladder.odds(.1)["first"]
+    assert steps(0, 0, -.1)["second"] < z["second"] and steps(0, -.1, 0)["base"] == z["base"]             # topping up is priced like the climb
     lo, hi = ladder.band(10)
     assert lo < ladder.price_for(10) < hi and 1 / (ladder.price_for(10) + px.unit_fee(ladder.price_for(10))) == pytest.approx(10)
 
@@ -301,6 +328,10 @@ def test_combo_nested_and_impossible_legs():
     a, b = _leg("total", .6), _leg("total", .4)
     assert combo.price([a, b], {})["p"] == pytest.approx(.4, abs=.004)                       # over 210 and over 220
     assert combo.price([_leg("margin", .4), _leg("margin", .4, home=False)], {})["p"] == 0       # both teams winning
+    z = np.random.default_rng(1).standard_normal((1_000_000, 2))
+    for p, q, r in ((.28, .39, .18), (.05, .04, .7), (.9, .6, -.5)):                          # the exact answer against brute force
+        both = (z[:, 0] < combo.N.inv_cdf(p)) & (r * z[:, 0] + (1 - r * r) ** .5 * z[:, 1] < combo.N.inv_cdf(q))
+        assert combo.pair_up(p, q, r) == pytest.approx(both.mean(), abs=.0015)
 
 
 def test_combo_reads_tickers_and_quotes_terms():
@@ -309,7 +340,10 @@ def test_combo_reads_tickers_and_quotes_terms():
     assert combo.leg("KXNBASPREAD-26DEC23GSWLAC-LAC9", "yes", .4)["home"] and combo.leg("KXNHLGAME-X", "yes", .5) is None
     t = combo.terms(.115)
     assert t["pays"] == pytest.approx(10) and t["american"] == 900
-    assert .115 / (t["kalshi"] + px.unit_fee(t["kalshi"])) == pytest.approx(1.15, abs=.002)
+    for p in np.linspace(.02, .9, 60):                                 # whatever it says to take must really clear the bar
+        t = combo.terms(p)
+        a = t["american"]
+        assert p * t["pays"] >= 1.15 - 1e-9 and p * (1 + a / 100 if a > 0 else 1 - 100 / a) >= 1.15 - 1e-9 and p * (t["pays"] - .02) < 1.15
 
 
 def test_combo_as_a_ladder_bet_settles(desk, monkeypatch):

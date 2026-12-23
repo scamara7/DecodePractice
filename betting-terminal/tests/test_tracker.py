@@ -8,7 +8,7 @@ import time
 import numpy as np
 import pytest
 
-from edge import combo, config, dogtest, engine, lab, ladder, store, tracker
+from edge import combo, config, dogtest, engine, lab, ladder, links, store, tracker
 from edge.pricing import unit_fee
 
 MS = 1_797_000_000_000
@@ -103,7 +103,7 @@ def test_page_and_terminal_agree_on_every_bet():
     rng, rows = random.Random(4), []
     for i in range(300):
         b = bet(id=f"bet-{i:05}", stake=round(rng.uniform(.01, 5000), 2), pays=round(rng.uniform(1.01, 60), 4), type=rng.choice(["dog", "combo", "single", "??"]),
-                status=rng.choice(["open", "won", "lost", "void", "cashed", "?"]), back=round(rng.uniform(0, 900), 2), done=MS + i, ladder=rng.random() < .3, note=" a  b ",
+                status=rng.choice(["open", "won", "lost", "void", "cashed", "?"]), back=round(rng.uniform(0, 900), 2), done=MS + i, ladder=rng.random() < .3, paper=rng.random() < .2, note=" a  b ",
                 p=rng.choice([None, "", .25]), legs=[dict(ticker="KXNBAGAME-26DEC23CLEWAS-WAS", side="yes", label="Washington", won=rng.choice([None, 0, 1, .5, 7]))])
         rows.append(b)
     js = node(f"console.log(JSON.stringify({json.dumps(rows)}.map(b=>B.clean(b))))")
@@ -121,13 +121,14 @@ def test_page_follows_the_same_ladder():
             s = ladder.next_step(res)
             if s["step"] in ("out", "done"):
                 break
-            res.append((s["stake"], round(s["stake"] * s["payout"], 2) if rng.random() < .55 else s["stake"] if rng.random() < .1 else 0.0))
+            res.append((s["stake"], round(s["stake"] * s["payout"] * rng.uniform(.95, 1.1), 2) if rng.random() < .55 else s["stake"] if rng.random() < .1 else 0.0))
         runs.append(res)
     for a, r in zip(node(f"console.log(JSON.stringify({json.dumps(runs)}.map(r=>B.step(r))))"), runs):
         b = ladder.next_step(r)
         assert a["step"] == b["step"], r
         assert a["balance"] == pytest.approx(b["balance"], abs=.02) and a["stake"] == pytest.approx(b["stake"] or 0, abs=.02)
-        assert (a["target"] or 0) == (b["target"] or 0)
+        assert (a["target"] or 0) == (b["target"] or 0) and a["skip"] == b["skip"]
+    assert {ladder.next_step(r)["skip"] for r in runs} >= {None, 3250, 7500}                   # both kinds of skip came up
 
 
 def test_reading_odds():
@@ -135,6 +136,14 @@ def test_reading_odds():
     nine = 1 / (.09 + unit_fee(.09))
     want = [10, 10, 1 + 100 / 110, 1 + 100 / 110, 10, 10, nine, nine, None, None, None, None, None, 13]
     assert [g if g is None else round(g, 6) for g in got] == [w if w is None else round(w, 6) for w in want]
+
+
+def test_bets_read_in_plain_words():
+    nots = ["Not: Over 63.5 (ALA-IND)", "Not: Utah −11.5", "Not: Utah -3", "Not: Utah to win", "Not: Ja Morant 20+ points", "Not: Ja Morant 1+ threes", "Not: something new", "Over 5.5"]
+    legs = ["Memphis to win", "Ja Morant 25+ points", "Ja Morant 5+ assists", "Ja Morant under 6 rebounds", "Under 215.5 (DAL-SAC)"]
+    plain, one, two = node(f"console.log(JSON.stringify([{json.dumps(nots)}.map(B.plain),B.join({json.dumps(legs)}),B.join(['Utah to lose','Ja Morant with no threes'])]))")
+    assert plain == ["Under 63.5 (ALA-IND)", "Utah not to win by 12 or more", "Utah not to win by 4 or more", "Utah to lose", "Ja Morant under 20 points", "Ja Morant with no threes", "Not: something new", "Over 5.5"]
+    assert one == "Memphis to win + Ja Morant 25+ points, 5+ assists and under 6 rebounds + Under 215.5 (DAL-SAC)" and two == "Utah to lose + Ja Morant with no threes"
 
 
 def test_tracker_totals():
@@ -146,6 +155,13 @@ def test_tracker_totals():
     assert t["profit"] == pytest.approx(150 - 100 + 30) and t["roi"] == pytest.approx(80 / 300) and t["risk"] == 100
     assert t["known"] == 2 and t["wins"] == pytest.approx(.9) and t["hits"] == 1 and t["clv"] == pytest.approx(.25)
     assert L["used"] and L["open"]["id"] == "bet-aaa5" and L["balance"] == 1000
+
+
+def test_practice_bets_never_move_the_ladder():
+    lost = bet(id="bet-aaa6", status="lost", done=MS, stake=250, pays=10, ladder=True, paper=True)
+    real = bet(id="bet-aaa7", status="won", done=MS, stake=250, pays=10, ladder=True)
+    a, b = node(f"const r={json.dumps([lost, real])}.map(b=>B.clean(b));console.log(JSON.stringify([B.ladder(r),B.ladder(r.slice(0,1))]))")
+    assert a["balance"] == 3250 and a["step"] == "second" and not b["used"] and b["balance"] == 1000
 
 
 # ---------------------------------------------------------------- underdogs and their stars
@@ -162,6 +178,15 @@ def test_roles_change_the_link():
     assert m(star("dog 1", home=False)) == -.24                  # he's on the other team
     assert m(star("dog 3")) == .13 and m(star(None)) == .13      # not measured: falls back to all players
     assert combo.price([win, star("dog 1")], t)["lift"] > combo.price([win, star("fav 1")], t)["lift"] > 1
+    t = {"same player|PTS|REB|fav 1": dict(r=.08), "same player|PTS|REB": dict(r=.23), "total|PTS|dog 1": dict(r=.23), "total|PTS": dict(r=.15),
+         "teammates|PTS|AST|dog 2|dog 1": dict(r=.12), "teammates|PTS|AST|dog 1|dog 2": dict(r=.09), "teammates|PTS|AST": dict(r=.05), "opponents|PTS|PTS|dog 1|fav 1": dict(r=.1)}
+    s = lambda stat, role, player="x", home=True: dict(var="stat", game="g", home=home, over=True, p=.5, stat=stat, player=player, **({"role": role} if role else {}))
+    m = lambda a, b: combo.matrix([a, b], t)[0, 1]
+    assert m(s("PTS", "fav 1"), s("REB", "fav 1")) == .08 and m(s("REB", "dog 3"), s("PTS", "dog 3")) == .23
+    assert m(s("PTS", "dog 1"), dict(var="total", game="g", over=True, p=.5)) == .23
+    passer, scorer = s("AST", "dog 1"), s("PTS", "dog 2", "y")   # who passes and who scores matters, not which leg was picked first
+    assert m(passer, scorer) == m(scorer, passer) == .12 and m(s("PTS", "dog 1"), s("AST", "dog 2", "y")) == .09
+    assert m(s("PTS", "fav 1"), s("PTS", "dog 1", "y", False)) == .1 and m(s("PTS", None), s("AST", None, "y")) == .05
 
 
 def test_link_math():
@@ -172,8 +197,30 @@ def test_link_math():
     rng = np.random.default_rng(1)
     z = rng.multivariate_normal([0, 0], [[1, .25], [.25, 1]], 9000)
     p = np.clip(rng.uniform(.15, .5, 9000), .02, .98)
-    f = dogtest.fit(z[:, 0] > np.array([-dogtest.N.inv_cdf(v) for v in p]), p, z[:, 1])
+    f = links.fit(links.wins(p, z[:, 0] > np.array([-dogtest.N.inv_cdf(v) for v in p]), z[:, 1]))
     assert f["r"] == pytest.approx(.25, abs=.03)
+    assert links.fit(links.overs(z[:, 0], z[:, 1]))["r"] == pytest.approx(.25, abs=3 * f["se"])
+
+
+def test_link_levels_come_from_the_sharper_lines():
+    long = {f"same player|PTS|REB|{r}": dict(r=v, se=.01, n=9000) for r, v in (("dog 1", .24), ("fav 1", .17), ("dog 3", .39))} | {"total|PTS|dog 1": dict(r=.23, se=.01, n=9000)}
+    short = {k: dict(r=v["r"] - .1, se=.05, n=400) for k, v in long.items() if k.startswith("same")} | {"total|PTS|dog 1": dict(r=.231, se=.05, n=400)}
+    t = links.table(long, short)
+    assert t["same player|PTS|REB|dog 3"]["r"] - t["same player|PTS|REB|fav 1"]["r"] == pytest.approx(.22, abs=.005)      # the gap between roles stays
+    assert t["same player|PTS|REB|dog 1"]["r"] == pytest.approx(.148, abs=.003)          # .24, moved most of the way down by the .1 the sharper lines show
+    assert t["total|PTS|dog 1"]["r"] == pytest.approx(.23, abs=.002)                    # they agree here, so it stays
+    assert links.table(long)["same player|PTS|REB|dog 1"]["r"] == pytest.approx(.24, abs=.001)
+
+
+def test_links_are_measured_from_each_side():
+    rng, rows = np.random.default_rng(4), []
+    for i in range(1500):
+        home, m = .3 if i % 2 else .7, rng.normal()              # the underdog's star rides on the margin; nobody else does
+        star = lambda dog: {"PTS": (.8 * m * (1 if home < .5 else -1) + .6 * rng.normal()) if dog else rng.normal(), "REB": rng.normal()}
+        rows.append((2026, home, m * 12, m * 12, rng.normal(), [star(home < .5)], [star(home > .5)]))
+    got = links.measure(links.pack(rows))
+    assert got["team margin|PTS|dog 1"]["r"] == pytest.approx(.8, abs=.06) and abs(got["team margin|PTS|fav 1"]["r"]) < .1
+    assert abs(got["same player|PTS|REB|dog 1"]["r"]) < .1 and abs(got["opponents|PTS|PTS|dog 1|fav 1"]["r"]) < .1 and "same player|PTS|AST|dog 1" not in got
 
 
 def _game(star=25, second=18, win=.3):
@@ -198,6 +245,54 @@ def test_dog_plays_need_an_underdog_with_a_clear_star(monkeypatch):
         assert o["legs"][0]["ticker"].startswith("KXNBAGAME") and o["legs"][1]["ticker"].startswith("KXNBAPTS")
     assert not plays(_game(star=20, second=19))                  # nobody stands out
     assert plays(_game(win=.7)) and plays(_game(win=.7))[0]["team"] == "Denver"
+
+
+def test_a_retry_only_asks_for_what_failed(monkeypatch):
+    asked, down = [], {"KXNBAREB"}
+
+    def events(series):
+        asked.append(series)
+        if series in down:
+            raise RuntimeError("HTTP 429")
+        return []
+
+    monkeypatch.setattr(engine.kalshi, "events", events)
+    assert engine.PROP_LISTS == {}                               # nothing else may live in here
+    monkeypatch.setattr(engine, "PROP_LISTS", {})
+    monkeypatch.setattr(engine, "RAW", {})
+    with pytest.raises(RuntimeError):
+        engine.job_props_kalshi()
+    assert "props_index" not in engine.RAW                       # half a list is not a list
+    down.clear()
+    engine.job_props_kalshi()
+    assert asked.count("KXNBAPTS") == 1 and asked.count("KXNBAREB") == 2 and engine.RAW["props_index"] == {}
+
+
+def test_builds_follow_the_prices(monkeypatch):
+    """A build is found every two minutes. By the time it's shown its legs may cost something else, or be gone."""
+    g, picks = _game(), [("KXNBAGAME-X-MEM", "yes"), ("KXNBAPTS-X-JA-25", "yes")]
+    monkeypatch.setattr(engine, "combo_games", lambda: [g])
+    first = dict(engine.combo_price(picks, [g]), picks=picks, game="Denver at Memphis")
+    monkeypatch.setitem(engine.RAW, "builds", {"10": [first]})
+    assert engine.combo_state()["builds"]["10"] == [first]                   # nothing moved, so it isn't priced again
+    star = next(x for x in g["legs"] if x["ticker"] == picks[1][0])
+    star["p"] /= 2
+    now, = engine.combo_state()["builds"]["10"]
+    assert now["p"] < first["p"] * .7 and now["need"]["pays"] > first["need"]["pays"] and now["game"] == first["game"]
+    g["legs"].remove(star)
+    assert engine.combo_state()["builds"]["10"] == []
+
+
+def test_the_phone_page_gets_climb_prices_for_every_rung(desk, monkeypatch):
+    monkeypatch.setattr(engine, "state", lambda: None)
+    monkeypatch.setattr(engine, "REG", {f"T-{c}-{i}": dict(ok=True, kind="winner", src={}, label=f"Team {c}-{i} to win", event="e", fair=c / 100 + i / 500, start=time.time() + 9e4, live=False,
+                                                          quote=dict(ticker=f"T-{c}-{i}", bid=c / 100 - .01, ask=c / 100, bid_size=50, ask_size=50)) for c in range(5, 98, 4) for i in range(6)})
+    d = engine.plays(climbs=True)
+    assert "climbs" not in engine.plays() and all(.15 <= p["price"] <= .97 for p in d["climbs"])
+    by = {}
+    for p in d["climbs"]:
+        by.setdefault(int(p["price"] * 100), []).append(p["roi"])
+    assert len(by) > 15 and all(len(v) == 4 and v == sorted(v, reverse=True) for v in by.values())
 
 
 # ---------------------------------------------------------------- the lab
@@ -233,7 +328,7 @@ def test_phone_page_prices_combos_like_the_terminal(monkeypatch):
     code = f"const P=require({json.dumps(str(config.ROOT / 'web/price.js'))});console.log(JSON.stringify({json.dumps(sets)}.map(s=>P.price(s,{json.dumps([g])},{json.dumps(engine.CORR)}))))"
     for s, js in zip(sets, node(code)):
         py = engine.combo_price(s, [g])
-        assert js["p"] == pytest.approx(py["p"], abs=.004), s
+        assert abs(js["p"] - py["p"]) < 1e-4 + 4 * (2 * py["p"] * (1 - py["p"]) / 200_000) ** .5, s       # two simulations of 200,000 draws each
         assert js["alone"] == pytest.approx(py["alone"], abs=1e-4) and [x["label"] for x in js["legs"]] == [x["label"] for x in py["legs"]]
         assert sorted(abs(x[0]) for x in js["pairs"]) == pytest.approx(sorted(abs(x[0]) for x in py["pairs"]), abs=.002)
-        assert js["need"]["pays"] == pytest.approx(py["need"]["pays"], rel=.03)
+        assert js["need"]["pays"] == pytest.approx(combo.terms(js["p"])["pays"], abs=.011)

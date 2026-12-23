@@ -62,8 +62,9 @@ def parse(e: dict, league: str) -> dict | None:
 def _chunks(league, season):
     """(name, params) blocks that together cover a season."""
     if league == "nba":
+        first, last = {2020: (10, 3), 2021: (12, 7)}.get(season, (10, 6))         # 2020 stopped in March (the bubble is left out), 2021 started at Christmas
         return [(f"{y}{m:02d}", dict(dates=f"{y}{m:02d}", limit=1000)) for y, m in
-                [(season - 1, 10), (season - 1, 11), (season - 1, 12)] + [(season, m) for m in range(1, 7)]]
+                [(season - 1, m) for m in range(first, 13)] + [(season, m) for m in range(1, last + 1)]]
     return [(f"{season}w{w}", dict(dates=season, seasontype=2, week=w, groups=80, limit=300)) for w in range(1, 17)] + \
            [(f"{season}post", dict(dates=season, seasontype=3, week=1, groups=80, limit=300))]
 

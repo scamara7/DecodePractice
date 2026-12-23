@@ -1,0 +1,266 @@
+{
+ "games": 15599,
+ "seasons": 13,
+ "rows": [
+  {
+   "name": "Underdog wins + the favorite's team total under",
+   "legs": 2,
+   "n": 15431,
+   "real": 0.2487,
+   "alone": 0.16,
+   "boost": 1.555,
+   "old": 1.55,
+   "new": 1.563
+  },
+  {
+   "name": "Underdog wins + its own team total over",
+   "legs": 2,
+   "n": 15409,
+   "real": 0.2463,
+   "alone": 0.1619,
+   "boost": 1.521,
+   "old": 1.521,
+   "new": 1.521
+  },
+  {
+   "name": "Underdog wins + its best player over on points + on rebounds",
+   "legs": 3,
+   "n": 14788,
+   "real": 0.1114,
+   "alone": 0.0734,
+   "boost": 1.518,
+   "old": 1.497,
+   "new": 1.551
+  },
+  {
+   "name": "Underdog's best player over on points + on threes",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.3077,
+   "alone": 0.212,
+   "boost": 1.451,
+   "old": 1.436,
+   "new": 1.475
+  },
+  {
+   "name": "Favorite's best player over on points + on threes",
+   "legs": 2,
+   "n": 14781,
+   "real": 0.3034,
+   "alone": 0.2173,
+   "boost": 1.397,
+   "old": 1.406,
+   "new": 1.382
+  },
+  {
+   "name": "Underdog wins + its top two scorers both over on points",
+   "legs": 3,
+   "n": 14785,
+   "real": 0.1086,
+   "alone": 0.08,
+   "boost": 1.357,
+   "old": 1.339,
+   "new": 1.387
+  },
+  {
+   "name": "Underdog wins + its best player over on points, rebounds and assists added up",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.2027,
+   "alone": 0.1626,
+   "boost": 1.247,
+   "old": 1.242,
+   "new": 1.256
+  },
+  {
+   "name": "Underdog wins + its best player over on points",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.192,
+   "alone": 0.1588,
+   "boost": 1.209,
+   "old": 1.205,
+   "new": 1.218
+  },
+  {
+   "name": "Favorite covers + the underdog's best player under on points",
+   "legs": 2,
+   "n": 14598,
+   "real": 0.3002,
+   "alone": 0.2509,
+   "boost": 1.197,
+   "old": 1.186,
+   "new": 1.213
+  },
+  {
+   "name": "Underdog's best player over on points + on rebounds",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.2706,
+   "alone": 0.2316,
+   "boost": 1.168,
+   "old": 1.183,
+   "new": 1.145
+  },
+  {
+   "name": "Underdog wins + its best player over on threes",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.1558,
+   "alone": 0.134,
+   "boost": 1.163,
+   "old": 1.152,
+   "new": 1.178
+  },
+  {
+   "name": "Underdog wins + its second scorer over on points",
+   "legs": 2,
+   "n": 14785,
+   "real": 0.1853,
+   "alone": 0.1596,
+   "boost": 1.161,
+   "old": 1.165,
+   "new": 1.154
+  },
+  {
+   "name": "Underdog wins + its best player over on rebounds",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.1697,
+   "alone": 0.1464,
+   "boost": 1.16,
+   "old": 1.155,
+   "new": 1.167
+  },
+  {
+   "name": "Underdog wins + its best player over on assists",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.1774,
+   "alone": 0.1535,
+   "boost": 1.156,
+   "old": 1.156,
+   "new": 1.156
+  },
+  {
+   "name": "Underdog's best player over on points + the game goes over",
+   "legs": 2,
+   "n": 14650,
+   "real": 0.2872,
+   "alone": 0.2505,
+   "boost": 1.147,
+   "old": 1.158,
+   "new": 1.129
+  },
+  {
+   "name": "Favorite's best player over on points + the game goes over",
+   "legs": 2,
+   "n": 14643,
+   "real": 0.2893,
+   "alone": 0.2537,
+   "boost": 1.14,
+   "old": 1.151,
+   "new": 1.122
+  },
+  {
+   "name": "Favorite's best player over on points + on rebounds",
+   "legs": 2,
+   "n": 14781,
+   "real": 0.2717,
+   "alone": 0.2433,
+   "boost": 1.117,
+   "old": 1.113,
+   "new": 1.122
+  },
+  {
+   "name": "Underdog's best player over on points + on assists",
+   "legs": 2,
+   "n": 14788,
+   "real": 0.2655,
+   "alone": 0.2429,
+   "boost": 1.093,
+   "old": 1.096,
+   "new": 1.087
+  },
+  {
+   "name": "Underdog wins + the favorite's best player under on points",
+   "legs": 2,
+   "n": 14781,
+   "real": 0.1683,
+   "alone": 0.1559,
+   "boost": 1.079,
+   "old": 1.087,
+   "new": 1.066
+  },
+  {
+   "name": "Both teams' best players over on points",
+   "legs": 2,
+   "n": 14775,
+   "real": 0.2718,
+   "alone": 0.2548,
+   "boost": 1.067,
+   "old": 1.069,
+   "new": 1.063
+  },
+  {
+   "name": "Favorite wins + its best player over on points",
+   "legs": 2,
+   "n": 14781,
+   "real": 0.3594,
+   "alone": 0.347,
+   "boost": 1.036,
+   "old": 1.039,
+   "new": 1.03
+  },
+  {
+   "name": "Underdog's top two scorers both over on points",
+   "legs": 2,
+   "n": 14785,
+   "real": 0.2613,
+   "alone": 0.2524,
+   "boost": 1.035,
+   "old": 1.028,
+   "new": 1.047
+  },
+  {
+   "name": "Underdog wins + the game goes under",
+   "legs": 2,
+   "n": 15443,
+   "real": 0.1636,
+   "alone": 0.1596,
+   "boost": 1.025,
+   "old": 1.012,
+   "new": 1.048
+  },
+  {
+   "name": "Favorite's best player over on points + on assists",
+   "legs": 2,
+   "n": 14781,
+   "real": 0.2542,
+   "alone": 0.2514,
+   "boost": 1.011,
+   "old": 1.004,
+   "new": 1.023
+  },
+  {
+   "name": "Favorite covers + its best player over on points",
+   "legs": 2,
+   "n": 14591,
+   "real": 0.2521,
+   "alone": 0.2547,
+   "boost": 0.99,
+   "old": 0.988,
+   "new": 0.993
+  },
+  {
+   "name": "Favorite's top two scorers both over on points",
+   "legs": 2,
+   "n": 14778,
+   "real": 0.2458,
+   "alone": 0.2518,
+   "boost": 0.976,
+   "old": 0.978,
+   "new": 0.974
+  }
+ ]
+}

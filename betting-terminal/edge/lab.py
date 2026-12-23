@@ -10,7 +10,9 @@ choose the rule on the earlier part, and believe it only if the later part agree
 import json
 import re
 import time
+from contextlib import contextmanager
 from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -37,6 +39,22 @@ def buy(quote, side="yes") -> float | None:
     b, a = quote
     p = a if side == "yes" else 1 - b
     return p + unit_fee(p) if 0 < b < a < 1 and .01 <= p <= .99 else None
+
+
+def sell(quote, side="yes") -> float | None:
+    """What a contract you already hold brings if you sell it into this quote, fee taken off. None if nobody is bidding."""
+    if not quote:
+        return None
+    p = quote[0] if side == "yes" else 1 - quote[1]
+    return p - unit_fee(p) if p > 0 else None
+
+
+def chance(p, lead, left, sd=13.0) -> float:
+    """The home team's chance from the score alone: `p` its chance before the tip, `lead` now, `left` = minutes left in regulation.
+    A plain textbook formula to compare Kalshi's live price with. In overtime use left=2.5."""
+    from statistics import NormalDist
+    n, f = NormalDist(), max(left, .1) / 48
+    return n.cdf((lead + n.inv_cdf(p) * sd * f) / (sd * f ** .5))
 
 
 def _roi(rows, draws=4000, seed=5) -> dict:
@@ -146,6 +164,23 @@ def cfb() -> list[dict]:
     return out
 
 
+@contextmanager
+def older():
+    """Inside this block games() and players() cover 2014-15 to 2021-22, seasons nobody looked at while picking theories.
+    A rule that made money lately has to do it here too before anyone believes it."""
+    global SPLIT
+    keep, SPLIT = (dogdata.SEASONS, dogdata.ODDS, dogdata.LOGS, SPLIT), dict(SPLIT, seasons=2019)
+    dogdata.SEASONS, dogdata.ODDS, dogdata.LOGS = dogdata.OLD, dogdata.OLD_ODDS, dogdata.OLD_LOGS
+    for f in (games, players, cutoff):
+        f.cache_clear()
+    try:
+        yield
+    finally:
+        dogdata.SEASONS, dogdata.ODDS, dogdata.LOGS, SPLIT = keep
+        for f in (games, players, cutoff):
+            f.cache_clear()
+
+
 # ---------------------------------------------------------------- Kalshi
 
 
@@ -158,25 +193,78 @@ def _people() -> dict[str, str]:
     return out
 
 
-@lru_cache(2)
-def board(lg="nba") -> list[dict]:
+@lru_cache(3)
+def board(part="nba") -> list[dict]:
     """Every Kalshi market on this season's games since early November: quotes [bid, ask] at 24, 12, 6, 3, 1 and 0 hours
-    before the start, the lowest ask and highest bid in the last six hours, and whether YES paid."""
-    f, by = config.CACHE / f"board_{lg}.json", {g["id"]: g for g in espn.season_games(lg, config.LEAGUES[lg]["season"])}
+    before the start, the lowest ask and highest bid in the last six hours, and whether YES paid. "nba-side" is the quieter
+    part of the board: halves (1H), quarters (1Q), double-doubles (2D), steals, blocks and so on."""
+    lg = part.split("-")[0]
+    f, by = config.CACHE / f"board_{part}.json", {g["id"]: g for g in espn.season_games(lg, config.LEAGUES[lg]["season"])}
     out = []
     for t, (gid, series, strike, label, won, quotes, low, high, vol) in json.loads(f.read_text()).items():
         g, kind = by[gid], re.sub(r"^KX(NBA|NCAAF)", "", series)
         r = dict(ticker=t, id=gid, day=g["day"], kind=kind, strike=strike, label=label, won=won, q=dict(zip(HOURS, quotes)), low=low, high=high, vol=vol, home=None, pid=None, name=None)
         tail = t.split("-", 2)[2] if t.count("-") >= 2 else ""
-        if lg == "nba" and kind in ("GAME", "SPREAD", "TEAMTOTAL", "PTS", "REB", "AST", "3PT", "PRA"):
+        if part == "nba-side":
+            r["home"] = {g["home"]["abbr"]: True, g["away"]["abbr"]: False}.get(tail[3:6] if kind == "RACE" else tail[:3])
+            if kind == "RACE":
+                r["strike"] = int(tail[:2])                                    # first team to this many points
+        elif lg == "nba" and kind in ("GAME", "SPREAD", "TEAMTOTAL", "PTS", "REB", "AST", "3PT", "PRA"):
             r["home"] = tail[:3] == g["home"]["abbr"]
         elif kind in ("GAME", "SPREAD", "TEAMTOTAL"):
             from .names import norm
             r["home"] = norm(re.split(r" wins by| over | to ", label)[0]) == norm(g["home"]["name"])
-        if kind in ("PTS", "REB", "AST", "3PT", "PRA"):
+        if kind in ("PTS", "REB", "AST", "3PT", "PRA", "2D", "3D", "STL", "BLK", "STOCK", "PTSLEADER"):
             r["name"] = label.split(":")[0]
             r["pid"] = _people().get(_props.who(r["name"]))
         out.append(r)
+    return out
+
+
+@lru_cache(2)
+def live(part="now") -> list[dict]:
+    """This season's NBA games since early November minute by minute, one row per game ("old" = the 1,500 before that, most of them last season's). `mins` has a row for every minute from the tip to the end:
+    `q` = [bid, ask] on the HOME team at the end of that minute, `lead` = home score minus away score by then, `left` = minutes left
+    in regulation (0 in overtime), `per` = period, `vol`. A price already knows the score of its own minute, so to act on something
+    you just saw, pay the NEXT minute's quote. `pre` = the last quote before the tip. `at` = the minutes that sit in each break."""
+    by, out = {g["id"]: g for s in ((SEASON,) if part == "now" else dogdata.SEASONS) for g in espn.season_games("nba", s)}, []
+    for gid, v in json.loads((config.CACHE / ("live_nba.json" if part == "now" else "live_nba_old.json")).read_text()).items():
+        g, score, tip, end = by[gid], v["score"], v["score"][0][0], v["score"][-1][0]
+        pre = [q for q in v["quotes"] if q[0] <= tip]
+        mins, i = [], 0
+        for t, bid, ask, vol in v["quotes"]:
+            if not tip < t <= end + 60:
+                continue
+            while i + 1 < len(score) and score[i + 1][0] <= t:
+                i += 1
+            _, per, left, h, a = score[i]
+            mins.append(dict(min=(t - tip) / 60, t=t, q=[bid, ask], lead=h - a, points=h + a, per=per, left=round(max(0, 4 - per) * 12 + left / 60 if per <= 4 else 0, 2), vol=vol))
+        at = {}
+        for name, per in (("q1", 2), ("half", 3), ("q3", 4)):                  # a minute before play starts again
+            again = next((s[0] for s in score if s[1] == per), None)
+            k = [j for j, m in enumerate(mins) if again and m["t"] <= again - 45]
+            if k:
+                at[name] = k[-1]
+        if pre and mins:
+            out.append(dict(id=gid, day=g["day"], home=g["home"]["abbr"], away=g["away"]["abbr"], margin=g["home"]["score"] - g["away"]["score"], won=int(g["home"]["score"] > g["away"]["score"]),
+                            pre=pre[-1][1:3], mins=mins, at=at))
+    return out
+
+
+@lru_cache(2)
+def poly(lg="nba") -> list[dict]:
+    """Kalshi's board rows that Polymarket also priced, with `poly` = Polymarket's chance of the same YES at the same moments
+    and `money` = dollars traded on it there."""
+    want = {}
+    for gid, kind, line, home, money, at, _ in json.loads((config.CACHE / f"poly_{lg}.json").read_text()).values():
+        want[gid, {"moneyline": "GAME", "spreads": "SPREAD", "totals": "TOTAL"}[kind], None if kind == "moneyline" else abs(line), None if home is None else bool(home)] = (at, money, kind)
+    out = []
+    for r in board(lg):
+        k = (r["id"], r["kind"], None if r["kind"] == "GAME" else r["strike"], None if r["kind"] == "TOTAL" else r["home"])
+        flip = r["kind"] == "GAME" and k not in want                            # Polymarket prices one team; the other is the rest
+        v = want.get((r["id"], "GAME", None, not r["home"]) if flip else k)
+        if v:
+            out.append(dict(r, poly={h: None if p is None else round(1 - p, 4) if flip else p for h, p in zip(HOURS, v[0])}, money=v[1]))
     return out
 
 
@@ -202,9 +290,10 @@ def combos() -> list[dict]:
     Working out every fair price takes a minute, so it's kept on disk."""
     import pickle
 
-    from . import combotest
+    from . import combo, combotest
     f, src = config.CACHE / "lab_combos.pkl", [config.CACHE / n for n in ("combos.json", "combo_legs.json", "combo_first.json")]
-    if f.exists() and f.stat().st_mtime > max(x.stat().st_mtime for x in src):
+    needs = (*src, combo.FILE, combo.ROLE_FILE, dogdata.LOGS, *(config.CACHE / n for n in ("nba_box.json", "board_nba.json", "dk_nba.json")), Path(combo.__file__), Path(combotest.__file__))
+    if f.exists() and f.stat().st_mtime > max(x.stat().st_mtime for x in needs):
         return pickle.loads(f.read_bytes())
     px = json.loads(src[1].read_text())
     raw = {c["t"]: c for c in json.loads(src[0].read_text())}

@@ -4,11 +4,11 @@ Each leg is an event on a bell curve. Legs in the same game share correlated cur
 correlations measured from real box scores. A combo's fair chance is the chance they all land
 together, which can be well above or below what you get by multiplying the legs.
 
-    python -m edge.combo        # measures the correlations and tests them on later games
+    python -m edge.combo        # measures the correlations; edge.links then splits the NBA ones by role and tests them
 """
 import json
+import math
 import re
-import sys
 import time
 from functools import lru_cache
 from itertools import combinations
@@ -17,17 +17,28 @@ from statistics import NormalDist
 import numpy as np
 
 from . import config
-from .pricing import logit, unit_fee
 
 N, STATS = NormalDist(), ("PTS", "REB", "AST", "3PT")
-FILE, ROLE_FILE = config.DATA / "correlations.json", config.DATA / "backtest_dogs.json"      # the second comes from edge.dogtest
+FILE, ROLE_FILE = config.DATA / "correlations.json", config.DATA / "links.json"               # the second comes from edge.links
 
 
 # ---------------------------------------------------------------- pricing
 
 
+def pair(kind: str, s: str, ra: str, t: str, rb: str) -> str:
+    """The name of the link between two players' stats, the same whichever way round they come."""
+    (s, ra), (t, rb) = sorted(((s, ra), (t, rb)), key=lambda v: (STATS.index(v[0]), v[1]))
+    return f"{kind}|{s}|{t}|{ra}|{rb}"
+
+
+def plain(name: str) -> str:
+    """A link's name without the players' roles."""
+    p = name.split("|")
+    return "|".join(p[:2] if p[0] in ("total", "team wins", "team margin") else p[:3])
+
+
 def key(a: dict, b: dict) -> tuple[str, float] | None:
-    """Which measured correlation links two legs, and its sign. A leg is dict(var, home, stat, player)."""
+    """Which measured correlation links two legs, and its sign. A leg is dict(var, home, stat, player, role)."""
     if a["game"] != b["game"]:
         return None
     va, vb = a["var"], b["var"]
@@ -40,22 +51,23 @@ def key(a: dict, b: dict) -> tuple[str, float] | None:
         return "favorite|total", m.get("fav", 0.0) * (1 if m["home"] else -1)
     if "stat" in (va, vb) and va != vb:
         s, o = (a, b) if va == "stat" else (b, a)
+        role = f"|{s['role']}" if s.get("role") else ""
         if o["var"] == "total":
-            return f"total|{s['stat']}", 1.0
-        name = f"{'team wins' if o.get('win') else 'team margin'}|{s['stat']}" + (f"|{s['role']}" if s.get("role") else "")
-        return name, 1.0 if s["home"] == o["home"] else -1.0
+            return f"total|{s['stat']}{role}", 1.0
+        return f"{'team wins' if o.get('win') else 'team margin'}|{s['stat']}{role}", 1.0 if s["home"] == o["home"] else -1.0
     x, y = sorted((a["stat"], b["stat"]), key=STATS.index)
     if a["player"] == b["player"]:
-        return ("same", 1.0) if x == y else (f"same player|{x}|{y}", 1.0)
-    return f"{'teammates' if a['home'] == b['home'] else 'opponents'}|{x}|{y}", 1.0
+        return ("same", 1.0) if x == y else (f"same player|{x}|{y}" + (f"|{a['role']}" if a.get("role") else ""), 1.0)
+    kind = "teammates" if a["home"] == b["home"] else "opponents"
+    return pair(kind, a["stat"], a["role"], b["stat"], b["role"]) if a.get("role") and b.get("role") else f"{kind}|{x}|{y}", 1.0
 
 
 def strength(name: str, table: dict) -> float:
     """The measured link, or the all-players figure when this kind of player or bet hasn't been measured."""
     if name == "same":
         return 1.0
-    if name not in table and name.startswith("team "):
-        name = "team margin|" + name.split("|")[1]
+    if name not in table:
+        name = plain(name).replace("team wins", "team margin")
     return table.get(name, {}).get("r", 0.0)
 
 
@@ -84,30 +96,48 @@ def matrix(legs: list[dict], table: dict) -> np.ndarray:
     return m
 
 
-@lru_cache(4)
-def _normals(n: int, draws: int) -> np.ndarray:
-    z = np.random.default_rng(11).standard_normal((draws // 2, n))
+def _draw(n: int, draws: int, seed: int) -> np.ndarray:
+    z = np.random.default_rng(seed).standard_normal((draws // 2, n))
     return np.concatenate([z, -z])
 
 
+_normals = lru_cache(4)(_draw)
+_ANGLES = (np.arange(400) + .5) / 400
+
+
+def pair_up(p: float, q: float, r: float) -> float:
+    """Exact chance of two linked legs: multiply them, then add what the link is worth."""
+    if abs(r) > 1 - 1e-9:
+        return min(p, q) if r > 0 else max(0.0, p + q - 1)
+    a, b, t = N.inv_cdf(p), N.inv_cdf(q), _ANGLES * np.arcsin(r)
+    link = np.exp(-(a * a + b * b - 2 * a * b * np.sin(t)) / (2 * np.cos(t) ** 2)).mean() * np.arcsin(r) / (2 * np.pi)
+    return float(np.clip(p * q + link, max(0.0, p + q - 1), min(p, q)))
+
+
 def joint(probs: list[float], corr: np.ndarray, draws: int = 200_000) -> float:
-    """Chance every leg lands. Exact when nothing is correlated, simulated otherwise."""
-    n = len(probs)
+    """Chance every leg lands. Exact for two legs or when nothing is linked, simulated otherwise."""
+    n, probs = len(probs), [min(max(p, 1e-6), 1 - 1e-6) for p in probs]
     if np.allclose(corr, np.eye(n)):
         return float(np.prod(probs))
+    if n == 2:
+        return pair_up(*probs, float(np.clip(corr[0, 1], -1, 1)))
     w, v = np.linalg.eigh(corr)
     a = v * np.sqrt(np.clip(w, 0, None))                      # measured pieces may not fit together perfectly; use the nearest that do
     a /= np.linalg.norm(a, axis=1, keepdims=True)
-    cut = np.array([N.inv_cdf(min(max(p, 1e-6), 1 - 1e-6)) for p in probs])
-    return float((_normals(n, draws) @ a.T < cut).all(1).mean())
+    cut = np.array([N.inv_cdf(p) for p in probs])
+    land = lambda z: float((z @ a.T < cut).all(1).mean())
+    p = land(_normals(n, draws, 11))
+    if p < .03 and draws >= 200_000:                          # a long shot lands too rarely for one batch to settle
+        p = float(np.mean([p] + [land(_draw(n, draws, s)) for s in range(12, 16)]))
+    return p
 
 
 @lru_cache(4)
 def links(league: str) -> dict:
-    """Every measured correlation: this season's, plus five seasons of how each kind of NBA player leans on his team winning."""
+    """Every measured correlation: this season's for everybody, plus thirteen NBA seasons of how it differs by a player's role."""
     out = dict(json.loads(FILE.read_text())[league]["table"]) if FILE.exists() else {}
     if league == "nba" and ROLE_FILE.exists():
-        out.update(json.loads(ROLE_FILE.read_text())["links"])
+        out.update(json.loads(ROLE_FILE.read_text())["table"])
     return out
 
 
@@ -133,13 +163,10 @@ def leg(ticker: str, side: str, p_yes: float, fav: float = 0.0) -> dict | None:
 
 
 def terms(p: float, ev: float = 0.15) -> dict:
-    """The worst price you can take and still have the EV you want."""
-    pays = (1 + ev) / p                                       # decimal odds a sportsbook has to offer
-    lo, hi = 0.0, 1.0
-    for _ in range(40):
-        m = (lo + hi) / 2
-        lo, hi = (m, hi) if m + unit_fee(m) < 1 / pays else (lo, m)
-    return dict(pays=round(pays, 2), american=round((pays - 1) * 100) if pays >= 2 else round(-100 / (pays - 1)), kalshi=round(lo, 4))
+    """The worst odds you can take and still have the EV you want, rounded so that they really clear it."""
+    pays = (1 + ev) / p
+    up = lambda v: math.ceil(v - 1e-9)
+    return dict(pays=up(pays * 100) / 100, american=up((pays - 1) * 100 if pays >= 2 else -100 / (pays - 1)))
 
 
 # ---------------------------------------------------------------- measuring the correlations
@@ -191,7 +218,7 @@ def load(league: str) -> list[dict]:
           if g["done"] and g["home"]["score"] is not None and (v := dk.get(g["id"])) and v.get("spread") is not None and v.get("total")]
     m = _rank_normal([g["home"]["score"] - g["away"]["score"] + dk[g["id"]]["spread"] for g in gs])
     t = _rank_normal([g["home"]["score"] + g["away"]["score"] - dk[g["id"]]["total"] for g in gs])
-    out = {g["id"]: dict(id=g["id"], day=g["day"], margin_z=float(a), total_z=float(b), fav=float(-np.sign(dk[g["id"]]["spread"])), players=[], lines=[])
+    out = {g["id"]: dict(id=g["id"], day=g["day"], margin_z=float(a), total_z=float(b), fav=float(-np.sign(dk[g["id"]]["spread"])), players=[])
            for g, a, b in zip(gs, m, t)}
     if league == "nba":
         box = json.loads((config.CACHE / "nba_box.json").read_text())
@@ -199,60 +226,13 @@ def load(league: str) -> list[dict]:
             rows = [(b, r) for b in box for r in b["rows"] if r[2] == st]
             z = _rank_normal([(r[5] - r[3]) / r[3] ** .5 for _, r in rows])
             for (b, r), v in zip(rows, z):
-                g = out.setdefault(b["id"], dict(id=b["id"], day=b["day"], margin_z=None, total_z=None, fav=0.0, players=[], lines=[]))
+                g = out.setdefault(b["id"], dict(id=b["id"], day=b["day"], margin_z=None, total_z=None, fav=0.0, players=[]))
                 g["players"].append((r[0], r[1], st, float(v)))
-                g["lines"].append(dict(var="stat", game=b["id"], player=r[0], home=r[1], stat=st, p=r[4], hit=r[5] > r[3]))
     return sorted(out.values(), key=lambda g: g["day"])
 
 
-def check(games: list[dict], table: dict, per_game: int = 40) -> list[dict]:
-    """On games the correlations never saw: how often random same-game combos hit, against both prices."""
-    rng, rows = np.random.default_rng(4), []
-    for g in games:
-        legs = list(g["lines"])
-        if g["margin_z"] is not None:
-            legs += [dict(var="margin", game=g["id"], home=True, fav=g["fav"], p=.5, hit=g["margin_z"] > 0),
-                     dict(var="total", game=g["id"], p=.5, hit=g["total_z"] > 0)]
-        if len(legs) < 6:
-            continue
-        mine: dict = {}
-        for x in legs:
-            if x["var"] == "stat":
-                mine.setdefault(x["player"], []).append(x)
-        mine = [v for v in mine.values() if len(v) > 1]
-        for k in range(per_game):                             # half at random, half from one player's stats, where the links are strong
-            pool = mine[int(rng.integers(len(mine)))] if k % 2 and mine else legs
-            pick = [pool[i] for i in rng.choice(len(pool), min(len(pool), int(rng.integers(2, 5))), replace=False)]
-            flip = bool(rng.random() < .5)
-            pick = [dict(x, over=(o := flip if k % 4 == 1 else bool(rng.random() < .5)), p=x["p"] if o else 1 - x["p"], hit=x["hit"] == o) for x in pick]
-            r = price(pick, table, 20_000)
-            rows.append((r["lift"], r["alone"], r["p"], all(x["hit"] for x in pick), g["id"]))
-    lift = np.array([r[0] for r in rows])
-    out = []
-    for lo, hi in ((0, .7), (.7, .9), (.9, 1.1), (1.1, 1.4), (1.4, 9)):
-        s = [r for r, x in zip(rows, lift) if lo <= x < hi]
-        if len(s) > 30:
-            by: dict = {}
-            for r in s:
-                by.setdefault(r[4], []).append(r[3] - r[2])
-            se = float(np.sqrt(sum(np.sum(v) ** 2 for v in by.values())) / len(s))
-            out.append(dict(lo=lo, hi=hi, n=len(s), alone=round(float(np.mean([r[1] for r in s])), 4), ours=round(float(np.mean([r[2] for r in s])), 4),
-                            hit=round(float(np.mean([r[3] for r in s])), 4), se=round(se, 4)))
-    return out
-
-
 def run() -> dict:
-    out = dict(generated=time.strftime("%Y-%m-%d"))
-    for lg in ("nba", "cfb"):
-        g = load(lg)
-        res = dict(games=len(g), table=measure(g))
-        if lg == "nba":
-            withp = [x for x in g if x["players"]]
-            cut = withp[int(len(withp) * .6)]["day"]
-            res.update(player_games=len(withp), check=check([x for x in withp if x["day"] >= cut], measure([x for x in g if x["day"] < cut])),
-                       check_from=cut)
-        out[lg] = res
-    return out
+    return dict(generated=time.strftime("%Y-%m-%d"), **{lg: dict(games=len(g), table=measure(g)) for lg in ("nba", "cfb") for g in [load(lg)]})
 
 
 if __name__ == "__main__":
@@ -262,5 +242,3 @@ if __name__ == "__main__":
         print(lg, r[lg]["games"])
         for k, v in sorted(r[lg]["table"].items(), key=lambda x: -abs(x[1]["r"])):
             print(f"  {k:28s} {v['raw']:+.3f} ±{v['se']:.3f} -> {v['r']:+.3f}  n={v['n']}")
-    for c in r["nba"]["check"]:
-        print(c)

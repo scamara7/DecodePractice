@@ -40,18 +40,52 @@ The Ladder tab runs the main strategy on paper: $1,000 toward $100,000, one atte
 2. **Second hit:** six $500 shots and one $250 paying about 12x, then on to $7,500.
 3. **Climb:** all in at each rung: $12.5K, $17.5K, $22.5K, $30K, $45K, $78K, $100K.
 
-- Big shots need +15% EV after fees. On the climb, +10% is enough when two outside prices agree; otherwise 15%.
+An all-in bet that would pay under 1.15x is skipped, and the money goes to the next step. It could never be 15% ahead, not even by winning every time. Skipping it leaves the chance of $100K about the same.
+
+- Big shots need +15% EV after fees. On the climb, +10% is enough when two outside prices agree; otherwise 15%. That lower bar is untested: in seven weeks of real prices it only came up on long shots.
 - The server refuses a bet that misses its EV bar, pays the wrong amount, or can't be filled at the offered size.
 - A shot can be a single Kalshi contract at about 7 to 10 cents, or a combo from the Combos tab at the odds you were offered.
 - `python -m edge.props` replays the season's player props. DraftKings' line only moves our fair price if that test says it should; the measured weight is currently zero, so props are off.
 
+The tab also shows what bets at each step's price have really returned (`python -m edge.costs`). That is the bill an edge has to beat.
+
 ## Combos
 
-The Combos tab prices any set of legs and gives the worst odds worth taking for +15% EV. Leg chances are Kalshi's midpoints. They are joined with a Gaussian copula whose correlations come from this season's box scores against closing lines.
+The Combos tab prices any set of legs and gives the worst odds worth taking for +15% EV. Leg chances are Kalshi's midpoints. They are joined with a Gaussian copula, using links measured over 13 seasons. A link depends on the player's role: an underdog's best player isn't treated like a favorite's or a role player.
 
-- `python -m edge.combodata box`, then `python -m edge.combo`: measures the correlations and tests them on later games. Needs the closing lines cached by `edge.backtest`.
-- `python -m edge.combodata combos`, then `first`, then `python -m edge.combotest`: replays combos that people really bought on Kalshi. Takes about 20 minutes because of rate limits.
+- `python -m edge.combodata box`, then `python -m edge.combo`: spreads, totals and college football. Needs the closing lines cached by `edge.backtest`.
+- `python -m edge.links`: the NBA links by role. It learns on eight older seasons, tests on the five after them, then sets the level with this season's DraftKings player lines.
+- `python -m edge.combodata combos`, then `first`, then `python -m edge.combotest`: replays combos that people really bought on Kalshi. Takes about half an hour, mostly waiting on rate limits. It also needs the game logs (`edge.dogdata logs`) and the board (`edge.boarddata nba`).
+- Two legs are priced exactly. Longer combos are simulated, so the same one can come out a little different on the phone and on your computer.
 - Kalshi quotes combos privately on request, so live combo offers can't be shown. Type in the odds you see.
+
+## Dogs
+
+Lists every underdog on the board with a clear best player, prices his team winning plus his points as one bet, and says what odds make it worth taking. `python -m edge.dogtest` checks the idea on 13 seasons and on Kalshi's own closing prices. It needs `python -m edge.dogdata odds`, `logs`, `kalshi`, `stars` and `old` first.
+
+## Tracker
+
+Logs bets from any sportsbook and shows profit, return, expected wins against real wins, and how the ladder is going. Practice bets are counted on their own and never move the ladder. On your computer bets are kept in `data/desk.db`. On the phone page they are kept with Claude, where only the signed-in user can open them.
+
+## Theories
+
+Every betting theory we tested, with its rule, its result and whether it held up. `edge/theories.py` decides what each result means, the same way for all of them:
+
+- Every bet gets the same stake at a price someone could really have paid, fees included. Ranges cover 90% and come from resampling whole games. About one theory in eight had no real price to test against. Those only say how often something happens, and never count as winners.
+- A theory has to make money in the early and the late part of the games, survive a second analyst trying to break it, and be too good for luck given how many were tried.
+- Where older prices exist, the same rules were then run, unchanged, on older games nobody had looked at. Combos and most pregame player prices don't have any yet.
+
+The scripts are in `research/`, one folder per family. `python research/run.py` runs them again and says where a number moved. They need everything downloaded first. `research/README.md` lists it in order. Beyond the downloads named under Combos and Dogs, that means these:
+
+| Command | What it downloads |
+|---|---|
+| `python -m edge.boarddata nba`, `nba-side`, `cfb` | Kalshi's whole pregame board at six moments before each game |
+| `python -m edge.livedata`, `python -m edge.livedata old` | Prices and scores minute by minute: this season, then April 2025 to early November 2026 |
+| `python -m edge.polydata nba 2026-11-06 2026-12-22`, or `cfb` | Polymarket's prices at the same moments, between two dates |
+| `python -m edge.dogdata old`, `old-cfb` | Older seasons of odds and game logs, kept apart for the second test |
+| `python -m edge.propexam list`, then `pull` | Player prices from Kalshi's archive, November 2025 to early November 2026, for the player rules' second test |
+
+`python -m edge.pairs` measures the "What really goes together" table.
 
 ## How prices are made
 
@@ -79,4 +113,4 @@ excludes zero *and* blending it in beats DraftKings' close this season. Results 
 pip install -r requirements-dev.txt && python -m pytest
 ```
 
-`python snapshot.py` freezes the running terminal into one shareable HTML file.
+`python snapshot.py` freezes the running terminal into one HTML file for a phone. Prices in it don't update, but the tracker saves when the page is opened as a Claude artifact.

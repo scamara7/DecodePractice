@@ -27,11 +27,16 @@ def who(name: str) -> str:
     return re.sub(r"\s+(jr|sr|ii|iii|iv)$", "", s.strip())
 
 
-def athlete(aid: str) -> str:
+def names() -> dict[str, str]:
+    """ESPN's player ids and plain names, kept from earlier runs."""
     f = config.CACHE / "nba_names.json"
     if not _names and f.exists():
         _names.update(json.loads(f.read_text()))
-    if aid not in _names:
+    return _names
+
+
+def athlete(aid: str) -> str:
+    if aid not in names():
         j = http.get("espn", f"{NBA_CORE}/seasons/{config.LEAGUES['nba']['season']}/athletes/{aid}", tries=4)
         _names[aid] = who(j["displayName"])
     return _names[aid]

@@ -25,6 +25,7 @@ def one_box(g):
     for t in (s.get("boxscore") or {}).get("players", []):
         home, st = t["team"]["id"] == g["home"]["id"], t["statistics"][0]
         for a in st["athletes"]:
+            props.names().setdefault(a["athlete"]["id"], props.who(a["athlete"]["displayName"]))
             if a.get("stats") and not a.get("didNotPlay"):
                 v = dict(zip(st["names"], a["stats"]))
                 got[a["athlete"]["id"]] = (home, {k: float(str(v[k]).split("-")[0]) for k in STATS.values() if v.get(k) not in (None, "", "--")})
@@ -40,6 +41,7 @@ def box():
     with ThreadPoolExecutor(12) as ex:
         out = [b for b in ex.map(one_box, games) if b and b["rows"]]
     (config.CACHE / "nba_box.json").write_text(json.dumps(out))
+    props.save_names()
     print(len(out), "games", sum(len(b["rows"]) for b in out), "player lines")
 
 

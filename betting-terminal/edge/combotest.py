@@ -1,6 +1,6 @@
 """Were real Kalshi combos worth buying? Replays combos that traded, at the price paid plus the fee.
 
-    python -m edge.combotest
+    python -m edge.combotest      # needs edge.combodata, edge.dogdata logs and edge.boarddata nba to have run first
 """
 import json
 import re
@@ -8,7 +8,7 @@ import time
 
 import numpy as np
 
-from . import combo, config, espn, props
+from . import boarddata, combo, config, dogdata, espn, props
 from .pricing import unit_fee
 
 
@@ -34,9 +34,33 @@ def roles():
     return out
 
 
-def load(table=None):
+PLAYER = re.compile(r"^KXNBA(PTS|REB|AST|3PT|PRA)-")
+
+
+def man(ticker):
+    """(game, player code) of a player market."""
+    _, head, who, *_ = ticker.split("-")
+    return head, re.sub(r"\d+$", "", who[3:])
+
+
+def played(combos):
+    """Everyone who got on the floor. When a player sits out, his markets pay a fair price instead of yes or no, and so do his
+    combos, except the ones another leg already lost. Counting only those would make buyers look worse than they did."""
+    head = {g["id"]: time.strftime("%y%b%d", time.strptime(g["day"], "%Y-%m-%d")).upper() + g["away"]["abbr"] + g["home"]["abbr"]
+            for g in espn.season_games("nba", config.LEAGUES["nba"]["season"])}
+    logs = json.loads(dogdata.LOGS.read_text())[str(config.LEAGUES["nba"]["season"])]
+    out = {(head[r[0]], code(name)) for name, rows in logs.values() for r in rows if r[0] in head and r[2] > 0}
+    out |= {(head[b["id"]], code(props.athlete(r[0]))) for b in json.loads((config.CACHE / "nba_box.json").read_text()) for r in b["rows"]}
+    out |= {man(t) for t in json.loads(boarddata.path("nba").read_text()) if PLAYER.match(t)}          # only yes/no results are kept there
+    return out | {man(t) for c in combos if c["won"] for t, _ in c["legs"] if PLAYER.match(t)}         # a combo that won had everyone playing
+
+
+def load(table=None, everyone=False):
+    """Every combo somebody bought before its games began. everyone keeps the ones with a player who sat out."""
     table, role = table or combo.links("nba"), roles()
     cs = json.loads((config.CACHE / "combos.json").read_text())
+    on = played(cs)
+    cs = [c for c in cs if everyone or all(man(t) in on for t, _ in c["legs"] if PLAYER.match(t))]
     px = json.loads((config.CACHE / "combo_legs.json").read_text())
     paid = json.loads((config.CACHE / "combo_first.json").read_text())
     starts, homes, dk = {}, {}, json.loads((config.CACHE / "dk_nba.json").read_text())
@@ -64,7 +88,7 @@ def load(table=None):
             continue
         cost = c["price"] + unit_fee(c["price"])
         out.append(dict(t=c["t"], price=c["price"], cost=cost, won=float(c["won"]), p=r["p"], alone=r["alone"], lift=r["lift"], n=len(legs), vol=c["vol"],
-                        day=c["hour"] // 86400, same=len({x["game"] for x in legs}) == 1, dog=star_build(legs, "dog"), fav=star_build(legs, "fav"), linked=any(abs(v) > .05 for v in
+                        day=(c["hour"] - 5 * 3600) // 86400, same=len({x["game"] for x in legs}) == 1, dog=star_build(legs, "dog"), fav=star_build(legs, "fav"), linked=any(abs(v) > .05 for v in
                         combo.matrix(legs, table)[np.triu_indices(len(legs), 1)])))
     return out
 
@@ -96,7 +120,7 @@ def run():
     rows = load()
     same = [r for r in rows if r["same"]]
     near = lambda lo, hi: [r for r in rows if lo <= r["price"] < hi]
-    out = dict(generated=time.strftime("%Y-%m-%d"), n=len(rows), days=len({r["day"] for r in rows}), groups=[
+    out = dict(generated=time.strftime("%Y-%m-%d"), n=len(rows), days=len({r["day"] for r in rows}), sat_out=len(load(everyone=True)) - len(rows), groups=[
         dict(name="All combos", **returns(rows)),
         dict(name="Same game", **returns(same)),
         dict(name="Different games", **returns([r for r in rows if not r["same"]])),

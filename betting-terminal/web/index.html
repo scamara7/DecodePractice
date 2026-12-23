@@ -10,8 +10,8 @@
 <body data-desk="nba">
 <header>
   <h1>Edge Desk</h1>
-  <nav aria-label="Desks">
-    <a href="#nba">NBA</a><a href="#cfp">CFP</a><a href="#signals">Signals <b id="nsig"></b></a><a href="#dogs">Dogs</a><a href="#plays">Ladder</a><a href="#combos">Combos</a><a href="#tracker">Tracker</a><a href="#account">Account</a><a href="#model">Model</a>
+  <nav aria-label="Pages">
+    <a href="#plays">Ladder</a><a href="#dogs">Dogs</a><a href="#combos">Combos</a><a href="#tracker">Tracker</a><a href="#theories">Theories</a><a href="#nba">NBA</a><a href="#cfp">CFP</a><a href="#signals">Signals <b id="nsig"></b></a><a href="#account">Account</a><a href="#model">Model</a>
   </nav>
   <div id="feeds" aria-live="off"></div>
 </header>
@@ -39,9 +39,10 @@
       <div><label for="t-stake">Stake, $</label><input id="t-stake" inputmode="decimal" placeholder="250"></div>
       <div><label for="t-book">Where</label><input id="t-book" maxlength="40" list="t-books" placeholder="DraftKings"><datalist id="t-books"></datalist></div>
       <div><label for="t-type">Kind</label><select id="t-type"></select></div>
+      <label class="chk full"><input id="t-paper" type="checkbox"> Practice bet, no real money</label>
       <label class="chk full"><input id="t-ladder" type="checkbox"> Counts toward my $1,000 ladder</label>
-      <details class="full" id="t-more"><summary>True chance, date and note</summary><div class="grid">
-        <div><label for="t-p">True chance, %</label><input id="t-p" inputmode="decimal" placeholder="Leave empty if unsure"></div>
+      <details class="full" id="t-more"><summary>Estimated chance, date and note</summary><div class="grid">
+        <div><label for="t-p">Estimated chance, %</label><input id="t-p" inputmode="decimal" placeholder="Leave empty if unsure"></div>
         <div><label for="t-day">Date, if not today</label><input id="t-day" type="date"></div>
         <div class="full"><label for="t-note">Note</label><input id="t-note" maxlength="500"></div></div></details>
       <p id="tev" class="full" role="status"></p>
@@ -49,6 +50,7 @@
     </form>
     <div id="tlist"></div>
   </section>
+  <section id="v-theories" class="wide" hidden></section>
   <section id="v-account" class="wide" hidden><div id="acct"></div><div id="setup"></div></section>
   <section id="v-model" class="wide" hidden></section>
 </main>

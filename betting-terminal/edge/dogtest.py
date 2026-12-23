@@ -1,6 +1,6 @@
-"""Does it pay to buy an underdog together with its clear best player? Five seasons of NBA games.
+"""Does it pay to buy an underdog together with its clear best player? Thirteen seasons of NBA games.
 
-    python -m edge.dogtest      # needs edge.dogdata, edge.combodata and edge.backtest nba to have run first
+    python -m edge.dogtest      # needs edge.dogdata, edge.dogdata old and edge.links to have run first
 
 Everything a bet uses is known before tip-off: the closing odds, and a scoring projection built
 only from the player's earlier games.
@@ -74,16 +74,6 @@ def surprise(rows: list[dict]):
             r["z"][k][st] = float(z)
 
 
-def link(pairs) -> dict:
-    """Correlation and its error, counting each game once."""
-    a = np.array(pairs, float)
-    if len(a) < 50:
-        return dict(n=len(a))
-    x, y = a[:, 0] - a[:, 0].mean(), a[:, 1] - a[:, 1].mean()
-    r = float((x * y).sum() / np.sqrt((x * x).sum() * (y * y).sum()))
-    return dict(r=round(r, 4), se=round(float((1 - r * r) / np.sqrt(len(a))), 4), n=len(a))
-
-
 def ret(rows, cost, hit, by=lambda r: r["id"]) -> dict:
     """Profit per dollar at equal stakes, with a 90% range from resampling games."""
     if not rows:
@@ -98,8 +88,6 @@ def ret(rows, cost, hit, by=lambda r: r["id"]) -> dict:
                 ret=round(float(tot.sum() / cnt.sum()), 4), lo=round(float(np.percentile(b, 5)), 4), hi=round(float(np.percentile(b, 95)), 4))
 
 
-# ---------------------------------------------------------------- how hard each kind of player leans on winning
-
 _x, _w = np.polynomial.legendre.leggauss(12)
 _cdf = np.vectorize(N.cdf)
 _inv = np.vectorize(N.inv_cdf)
@@ -113,59 +101,18 @@ def both_over(a, b, r):
     return _cdf(-a) * _cdf(-b) + (f * w).sum(1)
 
 
-def fit(event, p, z, cuts=(0.0, 0.5, 1.0)) -> dict:
-    """The correlation that best explains how often the event and the over happened together, at three strikes."""
-    event, z = np.asarray(event, bool), np.asarray(z)
-    a = -_inv(np.clip(p, .02, .98))
-    pe, grid, ll = _cdf(-a), np.linspace(-.25, .55, 17), np.zeros(17)
-    for c in cuts:
-        o = z > c
-        b, q = np.full(len(z), -N.inv_cdf(float(o.mean()))), float(o.mean())
-        for i, r in enumerate(grid):
-            j = both_over(a, b, r)
-            pr = np.where(event, np.where(o, j, pe - j), np.where(o, q - j, 1 - pe - q + j))
-            ll[i] += np.log(np.clip(pr, 1e-9, 1)).sum() / len(cuts)
-    k = int(np.clip(ll.argmax(), 1, len(grid) - 2))
-    h, d1, d2 = grid[1] - grid[0], (ll[k + 1] - ll[k - 1]) / 2, ll[k + 1] - 2 * ll[k] + ll[k - 1]
-    r, se = float(grid[k] - h * d1 / d2), float(h / np.sqrt(-d2))
-    return dict(r=round(r ** 3 / (r * r + se * se), 4), raw=round(r, 4), se=round(se, 4), n=len(z))      # noisy ones shrink toward zero
-
-
-def pairs(rows, role, stat):
-    """(won?, chance, covered?, surprise) for every player with this role."""
-    side, tier = role.split()
-    ks = dict(zip("123", ([0], [1, 2], range(3, 9))))[tier]
-    out = [(r["won"], r["p"], r["mz"] > 0, r["z"][k][stat]) for r in rows if (r["p"] < .5) == (side == "dog") for k in ks if k < len(r["z"])]
-    if len(out) > 9000:                              # plenty; more only costs time
-        out = [out[i] for i in np.random.default_rng(1).choice(len(out), 9000, replace=False)]
-    return map(np.array, zip(*out))
-
-
-ROLES = tuple(f"{s} {t}" for s in ("dog", "fav") for t in "123")
-
-
-def links(rows, stats=STATS) -> dict:
-    rows, out = [r for r in rows if "mz" in r], {}
-    for st in stats:
-        for role in ROLES:
-            won, p, covered, z = pairs(rows, role, st)
-            out[f"team wins|{st}|{role}"] = fit(won, p, z)
-            out[f"team margin|{st}|{role}"] = fit(covered, np.full(len(z), .5), z)
-    return out
-
-
 # ---------------------------------------------------------------- checks on real results
 
 
-def check(rows, late=dogdata.NOW - 1) -> list[dict]:
+def check(rows, learned, late) -> list[dict]:
     """Links learned from the earlier seasons, tried on the later ones: how often did "team wins + his over" really land?"""
     rows = [r for r in rows if "mz" in r and r["gap"] is not None]
-    tb, flat = links([r for r in rows if r["season"] < late], ("PTS",)), json.loads(combo.FILE.read_text())["nba"]["table"]["team margin|PTS"]["r"]
+    flat = json.loads(combo.FILE.read_text())["nba"]["table"]["team margin|PTS"]["r"]
     out = []
     for name, side in (("Underdog + its clear best player", True), ("Favorite + its clear best player", False)):
         s = [r for r in rows if r["season"] >= late and (r["p"] < .5) == side and r["gap"] >= CLEAR]
         a = -_inv(np.clip([r["p"] for r in s], .02, .98))
-        new = tb[f"team wins|PTS|{'dog' if side else 'fav'} 1"]["r"]
+        new = learned[f"team wins|PTS|{'dog' if side else 'fav'} 1"]["r"]
         for c in (0.0, 0.5, 1.0):
             o = np.array([r["z"][0]["PTS"] > c for r in s])
             hit, b = o & np.array([r["won"] for r in s]), np.full(len(s), -N.inv_cdf(float(o.mean())))
@@ -183,8 +130,8 @@ def moneylines(rows) -> list[dict]:
     band = lambda lo, hi: [r for r in dogs if lo <= r["p"] < hi]
     return [dict(name="Every underdog, sportsbook close", **ret(dogs, book, won)),
             dict(name="Underdogs with a clear best player", **ret([r for r in dogs if r["gap"] >= CLEAR], book, won)),
-            dict(name="Under 15% to win", **ret(band(0, .15), book, won)), dict(name="15% to 35%", **ret(band(.15, .35), book, won)),
-            dict(name="35% to 50%", **ret(band(.35, .5), book, won)),
+            dict(name="Underdogs under 15% to win", **ret(band(0, .15), book, won)), dict(name="Underdogs 15% to 35% to win", **ret(band(.15, .35), book, won)),
+            dict(name="Underdogs 35% to 50% to win", **ret(band(.35, .5), book, won)),
             dict(name="Every underdog, Kalshi close", **ret(k, ask, won)),
             dict(name="Kalshi, with a clear best player", **ret([r for r in k if r["gap"] >= CLEAR], ask, won))]
 
@@ -228,18 +175,24 @@ def together(P, table) -> list[dict]:
         alone = np.array([r["p"] * r["mid"] for r in s])
         # what you'd get back per dollar at the odds a seller asks if he multiplies the two prices after their fees
         cost = np.array([(1 / r["pays"]) * (r["ask"] + unit_fee(r["ask"])) for r in s])
+        at_ours = {id(r): (float(x), 1 / combo.terms(float(o))["pays"]) for r, x, o in zip(s, both, ours)}
         out.append(dict(name=name, n=len(s), games=len(k), alone=round(float(alone.mean()), 4), ours=round(float(ours.mean()), 4), hit=round(float(both.mean()), 4),
                         ratio=round(float(both.sum() / ours.sum()), 3), lo=round(float(np.percentile(bs, 5)), 3), hi=round(float(np.percentile(bs, 95)), 3),
-                        multiplied=round(float((both / cost).mean() - 1), 4)))
+                        multiplied=round(float((both / cost).mean() - 1), 4),
+                        taken={k: v for k, v in ret(s, lambda r: at_ours[id(r)][1], lambda r: at_ours[id(r)][0]).items() if k in ("ret", "lo", "hi")}))
     return out
 
 
 def run() -> dict:
-    rows = load()
+    from . import lab, links                         # both of them read this module
+    with lab.older():
+        rows = load()
+    rows, g, late = rows + load(), links.history(), dogdata.NOW - 1
     surprise(rows)
-    table, P = links(rows), priced(rows)
-    return dict(generated=time.strftime("%Y-%m-%d"), seasons=len(dogdata.SEASONS), games=len({r["id"] for r in rows}), clear=CLEAR, links=table, check=check(rows),
-                moneyline=moneylines(rows), stars=stars(P), together=together(P, table), priced_from=min(r["day"] for r in P), players=len({(r["id"], r["who"]) for r in P}))
+    learned, table, P = links.table(links.measure(links.only(g, g.season < late))), combo.links("nba"), priced(rows)
+    return dict(generated=time.strftime("%Y-%m-%d"), seasons=len({r["season"] for r in rows}), games=len(g.p), clear=CLEAR,
+                links={k: v for k, v in table.items() if k.startswith("team wins")}, check=check(rows, learned, late), moneyline=moneylines(rows), stars=stars(P), together=together(P, table),
+                priced_from=min(r["day"] for r in P), players=len({(r["id"], r["who"]) for r in P}))
 
 
 if __name__ == "__main__":

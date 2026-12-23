@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import config, engine, kalshi, store, tracker
+from . import config, engine, kalshi, store, theories, tracker
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 WEB = config.ROOT / "web"
@@ -81,8 +81,8 @@ def order(o: Order):
 
 
 @app.get("/api/plays")
-def plays():
-    return engine.plays()
+def plays(climbs: bool = False):
+    return engine.plays(climbs)
 
 
 class LadderBet(BaseModel):
@@ -125,6 +125,11 @@ def ladder_combo(b: Combo):
 @app.get("/api/dogs")
 def dogs():
     return engine.dog_state()
+
+
+@app.get("/api/theories")
+def every_theory():
+    return theories.load() or {}
 
 
 class Tracked(BaseModel):

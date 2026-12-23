@@ -17,6 +17,7 @@ RAW: dict = {}              # latest payload from each job
 REG: dict[str, dict] = {}   # ticker -> what we know about it, used to validate orders
 JOBS: dict[str, dict] = {}
 FUT_AT: dict[tuple, float] = {}  # when each futures series last loaded
+PROP_LISTS: dict[str, tuple] = {}  # {series: (when it loaded, its markets)}
 
 
 def backtest(league):
@@ -34,9 +35,13 @@ PROPS = json.loads(_props.read_text()) if _props.exists() else None
 PROP_WEIGHT = PROPS["weight"] if PROPS else 0.0      # how far DraftKings' line has earned the right to move Kalshi's price
 _corr = json.loads(combo.FILE.read_text()) if combo.FILE.exists() else {}
 CORR = {lg: combo.links(lg) if lg in _corr else {} for lg in config.LEAGUES}
-DOG_TEST = json.loads(combo.ROLE_FILE.read_text()) if combo.ROLE_FILE.exists() else None
+_ROLES = {k: v for k, v in json.loads(combo.ROLE_FILE.read_text()).items() if k != "table"} if combo.ROLE_FILE.exists() else {}
+_dt = config.DATA / "backtest_dogs.json"
+DOG_TEST = json.loads(_dt.read_text()) if _dt.exists() else None
 _ct = config.DATA / "backtest_combos.json"
 COMBO_TEST = json.loads(_ct.read_text()) if _ct.exists() else None
+_costs = config.DATA / "costs.json"
+COSTS = json.loads(_costs.read_text()) if _costs.exists() else None
 LEGS: dict[str, dict] = {}  # ticker -> how it moves with the rest of its game
 KEYS = {lg: np.array(b["key_numbers"]) if b.get("key_numbers") else None for lg, b in BT.items()}
 
@@ -97,9 +102,11 @@ def job_live(lg):
 
 
 def job_futures(lg):
-    """Each series stands alone, so one failure doesn't throw away the rest."""
+    """Each series stands alone, so one failure doesn't throw away the rest, and trying again asks only for what's missing."""
     have, failed = dict(RAW.get(f"futures_{lg}", {})), None
     for k, series in config.FUTURES[lg].items():
+        if time.time() - FUT_AT.get((lg, k), 0) < 240:
+            continue
         try:
             have[k] = kalshi.events(series)
             FUT_AT[(lg, k)] = time.time()
@@ -121,7 +128,11 @@ def job_paper():
 
 
 def job_props_kalshi():
-    RAW["props_index"] = {k: m for s, stat in props.SERIES.items() for k, m in props.index(kalshi.events(s), stat).items()}
+    """Four long lists. When one fails, trying again asks only for that one."""
+    for s, stat in props.SERIES.items():
+        if time.time() - PROP_LISTS.get(s, (0,))[0] > 120:
+            PROP_LISTS[s] = (time.time(), props.index(kalshi.events(s), stat))
+    RAW["props_index"] = {k: m for _, got in PROP_LISTS.values() for k, m in got.items()}
 
 
 def job_props_dk():
@@ -230,6 +241,7 @@ def _loop(name, every, fn):
 
 
 def start():
+    store.flag("since") or store.flag("since", str(time.time()))
     for n, e, f in schedule():
         threading.Thread(target=_loop, args=(n, e, f), daemon=True, name=n).start()
 
@@ -433,7 +445,7 @@ def _fut(q, team, model, group, label, logo=None):
 def near_misses(games, n=12):
     """Best available price in each upcoming game, whether or not it clears the bar."""
     best = {}
-    names = {g["id"]: f"{g['away']['abbr']} @ {g['home']['abbr']}" for g in games if not g["live"] and not g["over"]}
+    names = {g["id"]: f"{g['away']['name']} at {g['home']['name']}" for g in games if not g["live"] and not g["over"]}
     for r in REG.values():
         q, p = r["quote"], r["fair"]
         if r["event"] not in names or p is None or not (q["bid"] and q["ask"]):
@@ -474,6 +486,12 @@ def _offers():
             yield t, r, side, round(price, 4), int(size), fair
 
 
+def _row(t, r, side, price, size, fair, step):
+    roi, (need, why) = fair / (price + unit_fee(price)) - 1, ladder.bar(r["kind"], price, side, r["src"], step)
+    return dict(ticker=t, side=side, label=r["label"] if side == "yes" else "Not: " + r["label"], price=price, fair=round(fair, 4), roi=round(roi, 4),
+                size=size, need=need, why=why, play=roi >= need, start=r["start"], event=r["event"], kind=r["kind"])
+
+
 def scan(per_band=6):
     """Best EV on the board for each kind of bet the ladder makes."""
     first, second = ladder.band(10), ladder.band(12)
@@ -482,10 +500,7 @@ def scan(per_band=6):
     for t, r, side, price, size, fair in _offers():
         for k, (lo, hi) in bands.items():
             if lo <= price <= hi:
-                roi, (need, why) = fair / (price + unit_fee(price)) - 1, ladder.bar(r["kind"], price, side, r["src"], k)
-                out[k].append(dict(ticker=t, side=side, label=r["label"] if side == "yes" else "Not: " + r["label"], price=price,
-                                   fair=round(fair, 4), roi=round(roi, 4), size=size, need=need, why=why, play=roi >= need,
-                                   start=r["start"], event=r["event"], kind=r["kind"]))
+                out[k].append(_row(t, r, side, price, size, fair, k))
     for k, v in out.items():
         v.sort(key=lambda p: -p["roi"])
         store.saw([dict(p, phase=k) for p in v if p["play"]])
@@ -591,7 +606,7 @@ def combo_price(picks, games=None):
         raise Rejected("Pick from 2 to 10 legs.")
     known = {x["ticker"]: x for g in games or combo_games() for x in g["legs"]}
     if any(t not in known or side not in ("yes", "no") for t, side in picks):
-        raise Rejected("One of those legs isn't available any more. Refresh and pick again.")
+        raise Rejected("One of those legs isn't on the board any more. Take it out and try again.")
     if len({t for t, _ in picks}) < len(picks):
         raise Rejected("The same leg is in there twice.")
     legs = [_take(known[t], side) for t, side in picks]
@@ -666,7 +681,7 @@ def dog_plays():
                 continue
             opts, star = [], sorted((y for y in g["legs"] if y["var"] == "stat" and y["stat"] == "PTS" and y["player"] == pts[0][0]), key=lambda y: y["strike"])
             for y in star:
-                r = combo.price([_take(x, "yes"), _take(y, "yes")], CORR, 60_000)
+                r = combo.price([_take(x, "yes"), _take(y, "yes")], CORR)
                 if r["p"] >= .01:
                     opts.append(dict(points=int(y["strike"] + .5), over=y["p"], p=round(r["p"], 4), alone=round(r["alone"], 4), need=combo.terms(r["p"]),
                                      legs=[dict(ticker=z["ticker"], side="yes", label=z["label"]) for z in (x, y)]))
@@ -682,8 +697,22 @@ def dog_state():
 
 
 def combo_state():
-    return dict(games=combo_games(), builds=RAW.get("builds", {}), test=COMBO_TEST, corr={lg: dict(games=v.get("games"), player_games=v.get("player_games"),
-                table=CORR[lg], check=v.get("check")) for lg, v in _corr.items() if isinstance(v, dict)})
+    games = combo_games()
+    known = {x["ticker"]: x for g in games for x in g["legs"]}
+
+    def current(b):
+        """Builds are found every two minutes. Prices move faster than that, and legs come off the board."""
+        if any(t not in known for t, _ in b["picks"]):
+            return None
+        if all(abs(_take(known[t], side)["p"] - x["p"]) < 1e-4 for (t, side), x in zip(b["picks"], b["legs"])):
+            return b
+        try:
+            return dict(b, **combo_price(b["picks"], games))
+        except Rejected:
+            return None
+
+    return dict(games=games, builds={k: [x for x in map(current, v) if x] for k, v in RAW.get("builds", {}).items()}, test=COMBO_TEST, corr={lg: dict(dict(games=v.get("games")) if lg != "nba" else _ROLES, table=CORR[lg])
+                for lg, v in _corr.items() if isinstance(v, dict)})
 
 
 def ladder_combo(picks, pays):
@@ -707,19 +736,22 @@ def ladder_combo(picks, pays):
         return dict(stake=run["stake"], pays=count, ev=round(ev, 4))
 
 
-def plays():
+def plays(climbs=False):
+    """The ladder's next step and the best prices for it. climbs adds the best few prices at every cent, for a page that can't ask again."""
     state()                                          # makes sure the board has been priced
     n, run, mine = current_run()
-    now = []
-    if run.get("band"):
-        for t, r, side, price, size, fair in _offers():
-            if run["band"][0] <= price <= run["band"][1]:
-                roi, (need, why) = fair / (price + unit_fee(price)) - 1, ladder.bar(r["kind"], price, side, r["src"], run["step"])
-                now.append(dict(ticker=t, side=side, label=r["label"] if side == "yes" else "Not: " + r["label"], price=price,
-                                fair=round(fair, 4), roi=round(roi, 4), size=size, need=need, why=why, play=roi >= need))
-    now.sort(key=lambda p: -p["roi"])
-    return dict(ladder.table(), run=run, runs=n, bets=mine, open=next((f for f in mine if f["payout"] is None), None),
-                now=now[:8], now_n=len(now), scan=scan(), seen=store.seen(), props=PROPS)
+    lo, hi = run.get("band") or (1, 0)
+    now = sorted((_row(*x, run["step"]) for x in _offers() if lo <= x[3] <= hi), key=lambda p: -p["roi"])
+    out = dict(ladder.table(COSTS), run=run, runs=n, bets=mine, open=next((f for f in mine if f["payout"] is None), None),
+               now=now[:8], now_n=len(now), scan=scan(), seen=store.seen(), since=float(store.flag("since") or time.time()), props=PROPS, costs=COSTS,
+               cheap=next((f for f in (COMBO_TEST or {}).get("floors", []) if f["floor"] == 0 and f["n"] >= 30 and f["ret"] < 0), None))
+    if climbs:
+        by: dict = {}
+        for x in _offers():
+            if .15 <= x[3] <= .97:
+                by.setdefault(int(x[3] * 100), []).append(_row(*x, "climb"))
+        out["climbs"] = [p for v in by.values() for p in sorted(v, key=lambda p: -p["roi"])[:4]]
+    return out
 
 
 def build_cfp(games):
@@ -855,7 +887,7 @@ def state():
         arbs = [a for lg in desks for g in desks[lg]["games"] for a in g["arbs"]]
         for x in (desks["cfb"]["cfp"], desks["nba"]["futures"]):
             arbs += (x or {}).get("arbs", [])
-        sig = sorted((dict(s, league=lg, game=g["id"], match=f"{g['away']['abbr']} @ {g['home']['abbr']}", start=g["start"])
+        sig = sorted((dict(s, league=lg, game=g["id"], match=f"{g['away']['name']} at {g['home']['name']}", start=g["start"])
                       for lg in desks for g in desks[lg]["games"] for s in g["signals"]), key=lambda s: -s["ev"])
         _state = dict(at=time.time(), desks=desks, signals=sig, near=near_misses([g for d in desks.values() for g in d["games"]]),
                       arbs=sorted(arbs, key=lambda a: -a["profit"]),

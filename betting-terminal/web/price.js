@@ -1,7 +1,7 @@
 "use strict";
 /* Prices a combo on the page itself, so it works on a phone. The same math as edge/combo.py, and tests hold the two together. */
 const Pricer = (() => {
-  const STATS = ["PTS", "REB", "AST", "3PT"], fee = p => .07 * p * (1 - p);
+  const STATS = ["PTS", "REB", "AST", "3PT"];
 
   /* Which measured link joins two legs, and its sign. A leg is { game, var, home, stat, player, role, win, over, p }. */
   function key(a, b) {
@@ -11,17 +11,16 @@ const Pricer = (() => {
     if (va === "total" && vb === "total") return ["same", 1];
     if (va !== "stat" && vb !== "stat") { const m = va === "margin" ? a : b; return ["favorite|total", (m.fav || 0) * (m.home ? 1 : -1)]; }
     if (va !== "stat" || vb !== "stat") {
-      const [s, o] = va === "stat" ? [a, b] : [b, a];
-      if (o.var === "total") return [`total|${s.stat}`, 1];
-      return [`${o.win ? "team wins" : "team margin"}|${s.stat}${s.role ? "|" + s.role : ""}`, s.home === o.home ? 1 : -1];
+      const [s, o] = va === "stat" ? [a, b] : [b, a], role = s.role ? "|" + s.role : "";
+      return o.var === "total" ? [`total|${s.stat}${role}`, 1] : [`${o.win ? "team wins" : "team margin"}|${s.stat}${role}`, s.home === o.home ? 1 : -1];
     }
-    const [x, y] = [a.stat, b.stat].sort((p, q) => STATS.indexOf(p) - STATS.indexOf(q));
-    if (a.player === b.player) return x === y ? ["same", 1] : [`same player|${x}|${y}`, 1];
-    return [`${a.home === b.home ? "teammates" : "opponents"}|${x}|${y}`, 1];
+    const [x, y] = [a, b].sort((p, q) => STATS.indexOf(p.stat) - STATS.indexOf(q.stat) || (p.role < q.role ? -1 : p.role > q.role ? 1 : 0)), stats = `${x.stat}|${y.stat}`;
+    if (a.player === b.player) return x.stat === y.stat ? ["same", 1] : [`same player|${stats}${a.role ? "|" + a.role : ""}`, 1];
+    return [`${a.home === b.home ? "teammates" : "opponents"}|${stats}${a.role && b.role ? `|${x.role}|${y.role}` : ""}`, 1];
   }
   function strength(name, table) {
     if (name === "same") return 1;
-    if (!(name in table) && name.startsWith("team ")) name = "team margin|" + name.split("|")[1];
+    if (!(name in table)) { const p = name.split("|"); name = p.slice(0, /^t(otal|eam )/.test(name) ? 2 : 3).join("|").replace("team wins", "team margin"); }
     return table[name]?.r ?? 0;
   }
   function matrix(legs, corr) {
@@ -61,9 +60,17 @@ const Pricer = (() => {
     }
     return v.map(r => { const w = r.map((x, j) => x * Math.sqrt(Math.max(a[j][j], 0))), z = Math.hypot(...w); return w.map(x => x / z); });
   }
-  /* Chance every leg lands. Exact when nothing is linked, simulated with a fixed seed otherwise, so a price never flickers. */
+  /* Exact chance of two linked legs: multiply them, then add what the link is worth. */
+  function pairUp(p, q, r) {
+    if (Math.abs(r) > 1 - 1e-9) return r > 0 ? Math.min(p, q) : Math.max(0, p + q - 1);
+    const a = cut(p), b = cut(q), w = Math.asin(r); let s = 0;
+    for (let i = 0; i < 400; i++) { const t = (i + .5) / 400 * w; s += Math.exp(-(a * a + b * b - 2 * a * b * Math.sin(t)) / (2 * Math.cos(t) ** 2)); }
+    return Math.min(p, q, Math.max(0, p + q - 1, p * q + s / 400 * w / (2 * Math.PI)));
+  }
+  /* Chance every leg lands. Exact for two legs or when nothing is linked, simulated with a fixed seed otherwise, so a price never flickers. */
   function joint(ps, m, draws = 200000) {
     if (m.every((r, i) => r.every((x, j) => i === j || Math.abs(x) < 1e-9))) return ps.reduce((a, b) => a * b, 1);
+    if (ps.length === 2) return pairUp(...ps, Math.max(-1, Math.min(1, m[0][1])));
     const n = ps.length, L = loadings(m), t = ps.map(cut), z = new Float64Array(n + 1);
     let s = 20261223, hit = 0;
     const rnd = () => { s = s + 0x6D2B79F5 | 0; let x = Math.imul(s ^ s >>> 15, 1 | s); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; };
@@ -73,20 +80,19 @@ const Pricer = (() => {
       for (let i = 0; i < n && (up || dn); i++) { let x = 0; for (let j = 0; j < n; j++) x += L[i][j] * z[j]; if (x >= t[i]) up = 0; if (-x >= t[i]) dn = 0; }
       hit += up + dn;
     }
-    return hit / (2 * Math.floor(draws / 2));
+    const p = hit / (2 * Math.floor(draws / 2));
+    return p < .03 && draws < 1e6 ? joint(ps, m, 1e6) : p;                    // a long shot lands too rarely for so few tries to settle
   }
-  /* The worst odds that still leave the EV you want. */
+  /* The worst odds that still leave the EV you want, rounded so that they really clear it. */
   function terms(p, ev = .15) {
-    const pays = (1 + ev) / p;
-    let lo = 0, hi = 1;
-    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (m + fee(m) < 1 / pays) lo = m; else hi = m; }
-    return { pays: Math.round(pays * 100) / 100, american: Math.round(pays >= 2 ? (pays - 1) * 100 : -100 / (pays - 1)), kalshi: lo };
+    const pays = (1 + ev) / p, up = v => Math.ceil(v - 1e-9);
+    return { pays: up(pays * 100) / 100, american: up(pays >= 2 ? (pays - 1) * 100 : -100 / (pays - 1)) };
   }
   /* picks: [[ticker, "yes"|"no"], …]. Gives back exactly what the terminal's /api/combos/price does. */
   function price(picks, games, corr) {
     if (picks.length < 2 || picks.length > 10) throw Error("Pick from 2 to 10 legs.");
     const known = new Map(games.flatMap(g => g.legs.map(l => [l.ticker, l])));
-    if (picks.some(([t]) => !known.has(t))) throw Error("One of those legs isn't available any more. Refresh and pick again.");
+    if (picks.some(([t]) => !known.has(t))) throw Error("One of those legs isn't on the board any more. Take it out and try again.");
     const legs = picks.map(([t, side]) => { const x = known.get(t); return { ...x, over: side === "yes", p: side === "yes" ? x.p : 1 - x.p }; });
     const m = matrix(legs, corr), p = joint(legs.map(l => l.p), m), alone = legs.reduce((a, l) => a * l.p, 1), names = legs.map(l => l.over ? l.label : "Not: " + l.label), pairs = [];
     if (p < 1e-4) throw Error("Those legs can't realistically all happen together.");

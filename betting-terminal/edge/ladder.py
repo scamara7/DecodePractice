@@ -4,10 +4,9 @@
     Second hit   six $500 shots and one $250 paying about 12x, then on to $7,500.
     Climb        all in, rung by rung, to $100,000.
 
-A payout of 10x means $10 back per $1 staked, fee included.
+An all-in bet that would pay less than 1.15x is skipped, and the money goes to the next step: it could never be 15% ahead, not even
+by winning every time. A payout of 10x means $10 back per $1 staked, fee included.
 """
-from functools import lru_cache
-
 import numpy as np
 
 from .pricing import unit_fee
@@ -15,7 +14,7 @@ from .pricing import unit_fee
 START, BASE = 1000.0, 3250.0
 RUNGS = [7500.0, 12500.0, 17500.0, 22500.0, 30000.0, 45000.0, 78000.0, 100000.0]
 NEAR = 0.97                                  # contract prices never land exactly on a rung
-STEPS = {"first": "First hit", "top_up": "Top up to $3,250", "second": "Second hit", "climb": "Climb"}
+SMALL = 1.15                                 # an all-in bet has to pay at least this much to be worth making
 SHOTS = {"first": (250.0, 10.0), "second": (500.0, 12.0)}      # stake, payout
 
 
@@ -46,75 +45,73 @@ def band(payout: float) -> tuple[float, float]:
 
 def next_step(results: list[tuple[float, float]]) -> dict:
     """Replays a run's settled bets [(stake, returned)] and says what it does next."""
-    bal, step = START, "first"
+    bal, step, skip = START, "first", None
     for stake, back in results:
         bal += back - stake
         if 0 < back <= stake:                 # voided at a fair price: neither a win nor a loss
             continue
-        won = back > stake
+        won, skip = back > stake, None
         if step == "first" and won:
-            step = "second" if bal >= BASE * NEAR else "top_up"
+            step = "second" if bal * SMALL > BASE else "top_up"
+            skip = BASE if step == "second" and bal < BASE * NEAR else None
         elif step == "top_up" and won:
             step = "second"
-        elif step == "second" and won:
+        elif step == "second" and won and (back > 3 * stake or bal * SMALL > RUNGS[0]):       # anything smaller was only a top-up
             step = "climb"
         elif step in ("top_up", "climb") and not won:
             step = "out"
         if bal < 1:
             step = "out"
-        if bal >= RUNGS[-1] * NEAR:
+        if bal * SMALL > RUNGS[-1]:
             step = "done"
         if step in ("out", "done"):
             break
-    out = dict(balance=round(bal, 2), step=step, stake=0.0, payout=None, target=None)
+    out = dict(balance=round(bal, 2), step=step, stake=0.0, payout=None, target=None, skip=skip if step == "second" else None)
     if step in SHOTS:
         out.update(stake=min(SHOTS[step][0], bal), payout=SHOTS[step][1])
     elif step in ("top_up", "climb"):
-        target = BASE if step == "top_up" else next(r for r in RUNGS if r * NEAR > bal)
-        out.update(stake=bal, payout=target / bal, target=target)
+        target = BASE if step == "top_up" else next(r for r in RUNGS if r >= bal * SMALL)
+        out.update(stake=bal, payout=target / bal, target=target, skip=next((r for r in RUNGS if bal < r * NEAR and r < target), None) if step == "climb" else None)
     out["stake"] = round(out["stake"], 2)
     if out["payout"]:
         out["band"] = band(out["payout"])
     return out
 
 
-def odds(ev: float) -> dict:
-    """Exact chance of getting to each stage when every bet has the same EV. No simulation needed."""
-    win = lambda payout: min(1.0, (1 + ev) / payout)
+def odds(ev: float | dict, small: float = SMALL) -> dict:
+    """Exact chance of getting to each stage, for one EV on every bet or for one per step. No simulation needed. small=1 makes every top-up."""
+    at = ev if isinstance(ev, dict) else dict.fromkeys(("first", "second", "climb"), ev)
+    win = lambda payout, step="climb": min(1.0, (1 + at[step]) / payout)
 
     def climb(bal):
-        p, out = 1.0, []
-        for r in RUNGS:
-            if r > bal + 1e-6:
-                p, bal = p * win(r / bal), r
-            out.append(p)
-        return out
+        """The chance of having each rung's money at some point, from here."""
+        p, out = 1.0, [0.0] * len(RUNGS)
+        while True:
+            out = [max(o, p) if bal >= r * NEAR else o for o, r in zip(out, RUNGS)]
+            goal = next((r for r in RUNGS if r * NEAR > bal and r >= bal * small), None)
+            if goal is None:
+                return np.array(out)
+            p, bal = p * win(goal / bal), goal
 
-    q, base, bal = win(10.0), 0.0, START
+    q, q2 = win(10.0, "first"), win(12.0, "second")
+    base, second, bal, gates = 0.0, 0.0, START, np.zeros(len(RUNGS))
     for i in range(4):
         bal -= 250
-        got = bal + 2500
-        base += (1 - q) ** i * q * (1.0 if got >= BASE else win(BASE / got))
-    q2, bal, gates = win(12.0), BASE, np.zeros(len(RUNGS))
-    for i in range(7):
-        s = min(500.0, bal)
-        bal -= s
-        gates += (1 - q2) ** i * q2 * np.array(climb(bal + 12 * s))
-    gates *= base
-    return dict(ev=ev, first=1 - (1 - q) ** 4, base=base, second=base * (1 - (1 - q2) ** 7), rungs=[float(g) for g in gates],
+        got, p = bal + 2500, (1 - q) ** i * q
+        if got < BASE and got * small <= BASE:
+            got, p = BASE, p * win(BASE / got)
+        base += p
+        while got > 1e-6:                        # the 12x shots, from whatever the first hit left
+            s = min(500.0, got)
+            got -= s
+            gates += p * q2 * climb(got + 12 * s)
+            second += p * q2
+            p *= 1 - q2
+    return dict(ev=ev, first=1 - (1 - q) ** 4, base=base, second=second, rungs=[float(g) for g in gates],
                 mean=float(gates[-1] * RUNGS[-1]), cash_7500=float(gates[0] * RUNGS[0]))
 
 
-def kelly_path(roi: float, bets: int, fraction: float = 0.5, price: float = 0.5, n: int = 20_000, seed: int = 6) -> dict:
-    """The same $1,000 staked at a fraction of Kelly on coin-flip prices instead."""
-    m = 1 / (price + unit_fee(price))
-    f = max(0.0, roi / (m - 1)) * fraction
-    wins = np.random.default_rng(seed).binomial(bets, min(1.0, (1 + roi) / m), n)
-    final = START * np.exp(wins * np.log1p(f * (m - 1)) + (bets - wins) * np.log1p(-f))
-    return dict(stake=f, median=float(np.median(final)), p_loss=float((final < START).mean()), p_goal=float((final >= RUNGS[-1]).mean()))
-
-
-@lru_cache(1)
-def table() -> dict:
-    return dict(odds=[odds(e) for e in (-0.15, 0.0, 0.05, 0.10, 0.15, 0.20)], rungs=RUNGS, steps=STEPS, start=START, base=BASE,
-                kelly=[dict(bets=b, **kelly_path(0.15, b)) for b in (50, 200, 500)])
+def table(costs: dict | None = None) -> dict:
+    """The plan's odds with fair bets and with a 15% edge every time, and at what single contracts like these have really returned (edge.costs)."""
+    real = {r["step"]: r["ret"] for r in (costs or {}).get("rows", []) if r["what"] == "one contract"}
+    return dict(odds=dict(real=odds(real) if real else None, fair=odds(0.0), edge=odds(0.15)), rungs=RUNGS, start=START, base=BASE)

@@ -136,8 +136,8 @@ A year made of days like the 50 since November 3:
   of the time. Before December 7 they give whole seconds only, so the time inside a second comes from the trade's place in the file. On 24
   October days that have both, the rebuilt tape made 3% less than the true one with models like these, give or take 15%, and 22% more
   with an older one. That is why there is a "15% less profit" line.
-- **Why this page once said less.** Version 6 showed $933 a day since November 3. Two trade files had been cut off, which spoiled five
-  days: a third of the rise. Better times inside a second, orders refused when they would cross, and the new model are the rest, and
+- **Why this page once said less.** Version 6 showed $933 a day since November 3. Two trade files had been cut off, which spoiled three
+  days: a fifth to a third of the rise. Better times inside a second, orders refused when they would cross, and the new model are the rest, and
   that may be luck.
 - **No peeking.** Every model is trained only on earlier days. Tests scramble the future and check that nothing the model sees moves.
   With another day's opinions the same orders lose $1,240 a day.
@@ -146,7 +146,7 @@ What each version changed:
 
 | | |
 | --- | --- |
-| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. November 3 to December 21 are the only days any rule here met unseen. First reading: +1.7¢, z 1.6, below the mark of 1.96 set before. With the trade files repaired: +2.0 to 2.4¢, z 1.9 to 2.2, depending on the model |
+| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. Since then, November 3 to December 21 are the only days a rule here met unseen. First reading: +1.7¢, z 1.6, below the mark of 1.96 set before. With the trade files repaired: +2.0 to 2.4¢, z 1.9 to 2.2, depending on the model |
 | 3 | Asks for 3¢, because Kalshi's prices got faster and 5¢ became rare |
 | 4 | Bets follow their risk |
 | 5 | The same model on gold, silver, oil, gas, copper, platinum and palladium. Great in September and October, then one locked test: +0.15¢, z 0.4. Not traded |
@@ -157,7 +157,8 @@ Tried and dropped: looking every 5 seconds, selling a position back early, the o
 Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most: +1.6¢, z 1.2 on its test), the rules people teach.
 
 **Live, on paper:** `node server.mjs` trades the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is in
-`data/desk.json`. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
+`data/desk.json`. Leave the computer on day and night and keep it from going to sleep; a clock that is a little wrong is put right by
+itself. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
 
 ## $250 TO $10,000
 

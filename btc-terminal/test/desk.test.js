@@ -72,7 +72,7 @@ test('a new version starts a new paper account and keeps the old one', async () 
   } finally { await rm(dir, { recursive: true }); }
 });
 test('a window is sized after the one before has settled', () => {
-  const d = new Quiet({ ...X.model, rule: { ...X.model.rule, size: 300, cap: 600, floor: .6 } }), w = d.window(X.open, d.size()), full = w.want; d.S.cash = 20000; d.begin(w); assert.ok(w.want < full && w.want === d.size()); assert.ok(w.O.slice(1).every(O => O.want === w.want && O.full === w.want)); assert.ok(!w.late); d.ahead = 80; d.begin(w); assert.ok(w.late);
+  const d = new Quiet({ ...X.model, rule: { ...X.model.rule, size: 300, cap: 600, floor: .6 } }), w = d.window(X.open, d.size()), full = w.want; d.S.cash = 20000; d.begin(w); assert.ok(w.want < full && w.want === d.size()); assert.ok(w.O.slice(1).every(O => O.want === w.want && O.full === w.want)); assert.ok(!w.late);
 });
 test('a second read too early is replaced, and one that never comes is flat', () => {
   const d = new Quiet(X.model), n0 = 1000, row = (t, p) => [t * 1000, 1, 1, 1, p, 1, 0, 10, 1, 1, 5], seen = () => d.spots[0].close.slice(-3), fresh = () => { d.spots = [D.sums([100, 100], [10, 10], [5, 5], n0)]; }, S = () => d.spots[0];
@@ -137,9 +137,12 @@ test('a save that fails stays on the screen until one works', async () => {
   for (const status of ['trading', 'watching']) { d.status = status; await d.save(); assert.match(d.view().status, /^could not save: /); }
   d.file = at('desk.json'); await d.save(); assert.equal(d.view().status, 'watching'); d.race.unsaved = 'disk full'; assert.equal(d.view().status, 'could not save: disk full');
 });
-test('a clock that is wrong either way stops the trading', async () => {
-  const real = globalThis.fetch, off = async ms => { globalThis.fetch = async () => ({ ok: true, json: async () => ({ serverTime: Date.now() + ms }) }); const d = new Quiet(X.model); await d.clock(); const w = d.window(X.open, 400); d.begin(w); return w.late ? d.status : 'fine'; };
-  try { for (const ms of [0, 200, -30]) assert.equal(await off(ms), 'fine'); assert.match(await off(4500), /ms behind/); assert.match(await off(-900), /ms ahead/); } finally { globalThis.fetch = real; }
+test('a clock that is wrong either way is put right', async () => {
+  const real = globalThis.fetch, d = new Quiet(X.model), wrong = async ms => { globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 8)); return { ok: true, json: async () => ({ serverTime: Date.now() - 4 + ms }) }; }; await d.clock(); return Math.abs(D.now() - Date.now() - ms); };
+  try {
+    assert.ok(d.jumped); for (const ms of [200, -30, 4500, -900, 0]) assert.ok(await wrong(ms) <= 8, `${ms}`); assert.ok(!d.jumped);
+    d.ran += 40; assert.ok(d.jumped); d.ran -= 40; globalThis.fetch = async () => null; await d.clock(); assert.ok(Math.abs(D.now() - Date.now()) <= 8);
+  } finally { globalThis.fetch = real; await wrong(0); globalThis.fetch = real; }
 });
 test('the real books are read when the orders arrive, not when the look begins', async () => {
   class Books extends Quiet { arrival() { return this.sec * 1000 + 300; } opinion() { return [L(.6), L(.4)]; } async depth() { this.read = Date.now(); return { ETH: [new Map([[.49, 5]]), new Map([[.5, 5]])] }; } }

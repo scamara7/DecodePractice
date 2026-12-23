@@ -1,4 +1,5 @@
 """Small HTTP layer: throttled, retried, and it remembers how healthy each source is."""
+import os
 import random
 import threading
 import time
@@ -28,7 +29,8 @@ class Bucket:
             time.sleep(pause)
 
 
-BUCKETS = {"kalshi": Bucket(140, 400), "demo": Bucket(50, 100), "espn": Bucket(25, 25), "poly": Bucket(5, 10)}
+BUCKETS = {"kalshi": Bucket(float(os.environ.get("KALSHI_RATE", 140)), 400),       # set KALSHI_RATE lower when two programs share the limit
+            "demo": Bucket(50, 100), "espn": Bucket(25, 25), "poly": Bucket(5, 10)}
 
 
 def session() -> requests.Session:

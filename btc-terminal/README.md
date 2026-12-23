@@ -87,25 +87,45 @@ The champion lost 6.0% a trade over 3,295 trades, the retrained one 3.6% over 5,
 Goal: turn $25,000 into $50,000 in 9 of 12 months, 2.5x in an average month, never more than 40% below the best level.
 
 Every 15 seconds a model prices both sides of the eight altcoin markets from the trades, the order flow, Bitcoin and
-one-second coin prices. When a side is worth 5¢ more than the best bid it rests an order there. Resting orders pay no fee.
+one-second coin prices. When a side is worth 3¢ more than the best bid it rests an order there. Resting orders pay no fee.
 Orders are watched every second and pulled when the coin turns against them.
 
+**On paper it met the goal until November and falls short in December.** Every month starts again at $25,000:
+
+| | Apr | May | Jun | Jul | Aug | Sep | Oct | Nov | Dec 1-21 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Became | 6.9x | 3.4x | 1.2x | 4.6x | 4.1x | 5.2x | 2.2x | 2.8x | 1.1x |
+| Worst fall | 9% | 15% | 32% | 15% | 18% | 13% | 30% | 24% | 30% |
+
+A year of days like November and December would double about 6 months of 12, at 2.3x on average. December alone: 1 or 2 of 12.
+
+- **The exam.** Version 2 asked for 5¢ and was locked before 138 days nobody had looked at: +4.1¢ a contract, z 11.
+- **Version 3.** Kalshi's prices got faster and 5¢ became rare, so it asks for 3¢, chosen on August to October. On November 3 to
+  December 21 it made +1.4¢ a contract, z 2.6. The same orders with shuffled opinions lost 1.8¢.
+- **Speed matters.** With orders 5 seconds late, December loses money.
+- **November and December are rebuilt** from Kalshi's public daily files, which do not say who started a trade. That is guessed
+  from earlier prices, right 76% of the time. On October days this makes $1,594 a day where the exact tape makes $1,342, so these
+  two months may look a little too good.
+- **Fills are strict.** Orders wait behind the usual queue and take 2 seconds to arrive. A shallow dip through our price only
+  brings what was really sold there. A deep move fills the whole order, so losers never get away with a partial fill.
+- **No peeking.** Each week is traded by a model trained only on earlier days. Tests scramble the future and check that nothing
+  the model sees moves.
+- **What history cannot show:** other bots may step in front of our orders once they see them. Only live trading shows that.
+- **Live, on paper:** `node server.mjs` trades the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is
+  in `data/desk.json`. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every week.
+
       pip install numpy pandas scipy scikit-learn lightgbm numba
-      node lab/trades.mjs                        # every archived trade of the year, hours and about 10 GB
-      python3 lab/quant/k1s.py BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR 2025-12-10 2026-11-01   # one-second prices
+      node lab/trades.mjs                        # every archived trade to November 1, hours and about 10 GB
+      python3 lab/quant/k1s.py BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR 2025-12-10 2026-12-21   # one-second prices
       cd lab/quant && python3 fine.py            # features and test orders, one file per day
       python3 exam.py run && python3 exam.py score   # the exam; writes public/goal.json
+      ./pub.sh 2026-11-01 2026-12-21             # newer days from Kalshi's public files
+      python3 pub.py sides && python3 pub.py build 2026-11-02 2026-12-21
+      python3 now.py run && python3 now.py score # version 3; adds to public/goal.json
       python3 live.py                            # trains the live model on everything; writes public/desk-model.json
       python3 taught.py                          # the rules people teach, with Kalshi's fee
 
-- **Fills are strict.** Orders wait behind the usual queue and take 2 seconds to arrive. A shallow dip through our price only
-  brings what was really sold there. A deep move fills the whole order, so losers never get away with a partial fill.
-- **No peeking.** Each week is traded by a model trained only on earlier days. A test scrambles the future and checks that no
-  feature moves.
-- **How the rule was picked** is written at the top of `lab/quant/exam.py`, with both frozen versions in the git history.
-- **What history cannot show:** other bots may step in front of our orders once they see them. Only live trading shows that.
-- **Live, on paper:** `node server.mjs` runs the same model with $25,000 of pretend money (`DESK=0` turns it off). Its state is
-  in `data/desk.json`. Retrain every week or two; the model goes stale.
+How the rule was picked is written at the top of `lab/quant/exam.py` and `lab/quant/now.py`. The git history holds every frozen version.
 
 | File | Job |
 | --- | --- |

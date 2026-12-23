@@ -1,7 +1,7 @@
 """python3 -m unittest test_quant     Checks the order simulator by hand-made tapes, and that nothing in the pipeline can see the future."""
 import os, sys, shutil, tempfile, unittest, struct, warnings, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); warnings.filterwarnings('ignore')
-import orders as O, fine as F, ticks as T, tape as P
+import orders as O, fine as F, ticks as T, tape as P, pub as B
 
 GRID = np.arange(180, 781, 15)
 
@@ -83,6 +83,12 @@ class NoPeeking(unittest.TestCase):
             np.testing.assert_allclose(self.a[k][:, :self.slot], self.b[k][:, :self.slot], rtol=1e-5, atol=1e-5, equal_nan=True)                    # every earlier window
             np.testing.assert_allclose(self.a[k][:, self.slot][:, g], self.b[k][:, self.slot][:, g], rtol=1e-4, atol=1e-4, equal_nan=True)          # this window up to the cut
         self.assertFalse(np.allclose(self.a['X'][:, self.slot][:, ~g], self.b['X'][:, self.slot][:, ~g], equal_nan=True))                            # and the garbage did reach the rest
+
+
+class Rebuilt(unittest.TestCase):
+    def test_sides_know_only_the_past(self):                            # who started a trade is guessed from the trades before it and the coin a second earlier
+        rng = np.random.default_rng(2); k = np.repeat([0, 1], 200); sec = np.concatenate([np.sort(rng.integers(0, 900, 200)) for _ in (0, 1)]); p = rng.integers(20, 80, 400) / 100; n = rng.random(400) * 50; f = rng.random((2, 900)); cut = 150; a = B.past(k, sec, p, n, f)
+        p[cut:200] = rng.integers(1, 99, 50) / 100; n[cut:200] *= 3; f[0, sec[cut]:] = rng.random(900 - sec[cut]); b = B.past(k, sec, p, n, f); np.testing.assert_array_equal(a[:cut], b[:cut]); np.testing.assert_array_equal(a[200:], b[200:]); self.assertFalse(np.array_equal(a[cut:200], b[cut:200]))
 
 
 if __name__ == '__main__': unittest.main()

@@ -10,11 +10,13 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { ticker } from './archive.mjs';
 const [coins = 'BTC,ETH,SOL,XRP,DOGE,BNB,HYPE,ZEC,NEAR', from = '2025-12-11', to = '2026-11-01', last = '0'] = process.argv.slice(2), LAST = Number(last), DIR = LAST ? 'late/' : 'trades/', CUTOFF = Date.parse('2026-11-02') / 1000, K = 'https://api.elections.kalshi.com/trade-api/v2', at = p => new URL('../data/' + p, import.meta.url), sleep = ms => new Promise(r => setTimeout(r, ms)), DAY = 86400, DEV = Date.parse('2026-10-03') / 1000 / DAY;
-const PACE = Number(process.env.PACE || 0); // ms each of the 14 workers waits before a request; leaves room for the live desk
+const UNTIL = Number(process.env.UNTIL || 0); // for days after Nov 1: only the first UNTIL seconds of each contract (the desk never trades after 780)
+const GAP = Number(process.env.GAP || 0); let next = 0; // at least this many ms between any two requests
+const turn = () => { const now = Date.now(), at = Math.max(now, next); next = at + GAP; return sleep(at - now); };
 let ok = 0, refused = 0;
 async function get(path) {
   for (let k = 0; ; k++) {
-    if (PACE) await sleep(PACE * (.5 + Math.random()));
+    await turn();
     const r = await fetch(K + path, { signal: AbortSignal.timeout(40000), headers: { 'user-agent': 'btc-terminal' } }).then(async r => r.ok ? { body: await r.json() } : (await r.arrayBuffer(), { status: r.status })).catch(() => ({ status: 599 })); // a dropped connection is just another retry
     if (r.body) { ok++; return r.body; } if (r.status === 404) return null; if (r.status !== 429 && r.status < 500 || k > 600) throw new Error(`${path}: ${r.status}`); if (r.status === 429) refused++; await sleep(200 + Math.random() * 150);
   }
@@ -26,7 +28,7 @@ async function list(c) {
   out.sort((a, b) => a[0] - b[0]); await writeFile(f, JSON.stringify(out)); return out;
 }
 async function trades(c, close) {
-  const rows = []; let cur = ''; do { const d = await get(`/${close > CUTOFF ? 'markets' : 'historical'}/trades?ticker=${ticker(c, close)}&limit=1000${LAST ? `&min_ts=${close - LAST}&max_ts=${close}` : ''}${cur && '&cursor=' + cur}`); if (!d?.trades.length) break; for (const t of d.trades) if (!t.is_block_trade) rows.push([Date.parse(t.created_time) - (close - 900) * 1000, Math.round(t.yes_price_dollars * 1000) + (t.taker_outcome_side === 'yes' ? 32768 : 0), Number(t.count_fp)]); cur = d.cursor; } while (cur);
+  const rows = []; let cur = ''; do { const d = await get(`/${close > CUTOFF ? 'markets' : 'historical'}/trades?ticker=${ticker(c, close)}&limit=1000${LAST ? `&min_ts=${close - LAST}&max_ts=${close}` : UNTIL && close > CUTOFF ? `&max_ts=${close - 900 + UNTIL}` : ''}${cur && '&cursor=' + cur}`); if (!d?.trades.length) break; for (const t of d.trades) if (!t.is_block_trade) rows.push([Date.parse(t.created_time) - (close - 900) * 1000, Math.round(t.yes_price_dollars * 1000) + (t.taker_outcome_side === 'yes' ? 32768 : 0), Number(t.count_fp)]); cur = d.cursor; } while (cur);
   rows.sort((a, b) => a[0] - b[0]); const b = Buffer.alloc(8 + rows.length * 10); b.writeUInt32LE(close, 0); b.writeUInt32LE(rows.length, 4); rows.forEach(([t, p, n], i) => { b.writeUInt32LE(Math.max(0, Math.min(4294967295, t)), 8 + i * 10); b.writeUInt16LE(p, 12 + i * 10); b.writeFloatLE(n, 14 + i * 10); }); return b;
 }
 const C = coins.split(','), M = {}; for (const c of C) { M[c] = await list(c); if (Date.parse(to) / 1000 >= CUTOFF) M[c] = [...new Map([...M[c], ...JSON.parse(await readFile(at(`${c}.json`))).markets.map(m => m.slice(0, 4))].map(m => [m[0], m])).values()]; console.log(c, M[c].length, 'contracts since', new Date(M[c][0][0] * 1000).toISOString().slice(0, 10)); }

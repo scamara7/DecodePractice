@@ -75,7 +75,12 @@ The settings were committed before the October exam ran. Slippage is one real pr
 
       node lab/xrp-stress.mjs        # worse fills, single weeks, single rules, random look-alikes
 
-The October 3 to 23 exam has now been used. The next fair test is live paper trading.
+The October 3 to 23 exam has now been used. A second test on older data settled it:
+
+      python3 lab/quant/bars.py      # one-minute bars for April to October, rebuilt from the trades (see THE DESK)
+      node lab/xrp.mjs year          # the frozen rules on April 1 to October 2
+
+The champion lost 6.0% a trade over 3,295 trades, the retrained one 3.6% over 5,308. Its October profit was luck.
 
 ## THE DESK
 

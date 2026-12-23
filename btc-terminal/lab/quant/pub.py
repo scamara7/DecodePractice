@@ -1,0 +1,134 @@
+"""Days that Kalshi's archive does not serve yet, rebuilt from its public daily trade files (kalshi-public-docs, reporting/trade_data_<day>.json.gz).
+
+The files hold every trade in order with price, size and second, but not who started it. So:
+- quotes at the end of every minute are Kalshi's own (candles from lab/fetch.mjs and lab/archive.mjs); the model may only look then, once a minute;
+- the taker's side, needed for order flow and for how our orders fill, comes from a classifier that is right about 77% of the time (`sides`).
+`check` runs the same steps on October days whose true tape we have, to see what the shortcut does to the profit.
+
+./pub.sh <day>...                          downloads and filters days (New York dates) into data/pub/<day>.rec
+python3 pub.py sides                       trains the classifier on three October days
+python3 pub.py build 2026-11-03 2026-12-21     tapes and features for whole UTC days
+python3 pub.py check 2026-10-03 2026-10-31     the same from the true tapes with side and milliseconds thrown away
+"""
+import os, sys, json, time, datetime as D, numpy as np, numba as nb
+from concurrent.futures import ProcessPoolExecutor
+from zoneinfo import ZoneInfo
+import data as Q, ticks as T, tape as P, fine as F
+
+HERE = os.path.dirname(os.path.abspath(__file__)); PUB = os.path.join(HERE, '../../data/pub/'); REC = np.dtype([('coin', 'u1'), ('key', '<u4'), ('sec', '<u4'), ('px', '<u4'), ('n', '<f4')]); NY = ZoneInfo('America/New_York'); TRUE = T.DIR; SIDES = PUB + 'sides.txt'; build0 = P.build
+F.GRID = F.GRID[::4]      # one look a minute, at the minute marks
+
+
+def key(close): t = D.datetime.fromtimestamp(close, NY); return ((((t.year % 100) * 12 + t.month - 1) * 31 + t.day - 1) * 24 + t.hour) * 60 + t.minute
+
+
+@nb.njit(cache=True)
+def past(k, sec, p, n, F):
+    """What a trade looks like against the ones before it and the coin's own fair value."""
+    N = len(k); X = np.zeros((N, 16), np.float32); s0 = 1; last = 0; f0 = 0.; st = 0; q = 0.
+    for i in range(N):
+        t = .001 if (p[i] < .1 or p[i] > .9) else .01; new = i == 0 or k[i] != k[i - 1]; f = F[k[i], max(sec[i] - 1, 0)]; f1 = F[k[i], max(sec[i] - 2, 0)]
+        if new: s0 = 1; last = sec[i]; f0 = f; st = i; q = p[i]
+        for h in range(1, 6): X[i, h - 1] = (p[i] - p[i - h]) / t if i - h >= st else 0.
+        d = X[i, 0]; X[i, 5] = s0; X[i, 6] = min(sec[i] - last, 60); X[i, 7] = (f - f0) / t; X[i, 8] = (f - f1) / t; X[i, 9] = np.log1p(n[i]); X[i, 10] = (p[i] - f) / t; X[i, 11] = 0 if new else sec[i] - sec[i - 1]; X[i, 12] = p[i]; X[i, 13] = (p[i] - q) / t; X[i, 14] = (f - F[k[i], max(sec[i] - 6, 0)]) / t; X[i, 15] = n[i] == round(n[i])
+        if d > 0: s0 = 1
+        elif d < 0: s0 = -1
+        if d != 0: last = sec[i]; f0 = f
+        q += .2 * (p[i] - q)
+    return X
+
+
+def look(k, sec, p, n, f):
+    """`past` plus the prices that came next: hindsight is fine here, sides only decide how orders fill and how much was bought or sold."""
+    X = past(k, sec, p, n, f); N = len(p); t = np.where((p < .1) | (p > .9), .001, .01); Z = [X]
+    for h in (1, 2, 3, 4, 6):
+        d = np.zeros(N, np.float32)
+        if N > h: d[:-h] = np.where(k[h:] == k[:-h], (p[h:] - p[:-h]) / t[:-h], 0)
+        Z.append(d[:, None])
+    return np.concatenate(Z + [((f[k, np.minimum(sec + 1, 899)] - f[k, np.maximum(sec - 1, 0)]) / t)[:, None].astype(np.float32)], 1)
+
+
+def write(coin, d, close, k, sec, p, n, model):
+    """One tape in the archive's format under data/pub/, trades spread evenly inside their second and the side filled in."""
+    o = np.argsort(k, kind='stable'); k, sec, p, n = k[o], sec[o].astype(np.int64), p[o], n[o]; g = k.astype(np.int64) * 1000 + sec; u, st, cnt = np.unique(g, return_index=True, return_counts=True); j = np.searchsorted(u, g); ms = np.maximum(1, sec * 1000 + ((np.arange(len(g)) - st[j] + .5) / cnt[j] * 1000).astype(np.int64)); X = None
+    if coin == 'BTC': X = past(k, sec, p, n, np.zeros((len(close), 900))); yes = np.where(X[:, 0] != 0, X[:, 0], X[:, 5]) > 0        # dense enough for the plain rule: up is a buyer, down a seller, no change as before
+    else: yes = model.predict(look(k, sec, p, n, T.fair(coin, d, close)), num_threads=1) > .5
+    out = []; first = np.searchsorted(k, np.arange(len(close) + 1))
+    for i, c in enumerate(close): a, b = first[i], first[i + 1]; r = np.empty(b - a, T.REC); r['ms'] = ms[a:b]; r['px'] = np.round(p[a:b] * 1000).astype(np.uint16) + 32768 * yes[a:b]; r['n'] = n[a:b]; out.append(np.array([c, b - a], '<u4').tobytes() + r.tobytes())
+    open(f'{PUB}{coin}-{d}.bin', 'wb').write(b''.join(out))
+
+
+def quotes(coin):
+    """{close: Kalshi's own bid and ask at the end of each minute}"""
+    q = {}
+    for f in (f'{HERE}/../../data/old/{coin}.json', f'{HERE}/../../data/{coin}.json'):
+        for m in json.load(open(f))['markets']: q[int(m[0])] = m[4]
+    return q
+
+
+QUOTES = {}
+
+
+def build(coin, d, res=None):
+    x = build0(coin, d)
+    if x is None or not EXACT: return x
+    q = QUOTES.setdefault(coin, None) or quotes(coin); QUOTES[coin] = q
+    for i, c in enumerate(x['close']):
+        for j, z in enumerate(q.get(int(c)) or []):
+            if z and z[0] is not None and z[1] is not None: x['b'][i, 60 * j + 59] = z[0] / 1000; x['a'][i, 60 * j + 59] = z[1] / 1000
+            else: x['b'][i, 60 * j + 59] = x['a'][i, 60 * j + 59] = np.nan
+    return x
+
+
+EXACT = True
+
+
+def use():
+    """Points the simulator at the rebuilt days."""
+    T.DIR = PUB; F.OUT = PUB + 'fine/'; P.build = build; os.makedirs(F.OUT, exist_ok=True)
+
+
+def features(d):
+    """Features at the minute marks. Changes over 5 and 15 seconds compare rebuilt quotes with each other, everything else uses Kalshi's own."""
+    global EXACT
+    if os.path.exists(f'{PUB}fine/{d}.npz'): return
+    X = {}
+    for e in (False, True):
+        EXACT = e; F.OUT = PUB + ('fine/' if e else 'raw/'); os.makedirs(F.OUT, exist_ok=True); f = f'{F.OUT}{d}.npz'
+        if os.path.exists(f): os.remove(f)
+        F.day(d); X[e] = dict(np.load(f))
+    EXACT = True
+    for n in ('d5', 'd15', 'bd5', 'bd15'): i = F.NAMES.index(n); X[True]['X'][..., i] = X[False]['X'][..., i]
+    np.savez(f'{PUB}fine/{d}.npz', **X[True]); os.remove(f'{PUB}raw/{d}.npz')
+
+
+def day(a):
+    import lightgbm as lgb
+    d, fake = a
+    if os.path.exists(f'{PUB}fine/{d}.npz'): return d, 0
+    t = time.time(); model = lgb.Booster(model_file=SIDES); base = int(D.datetime.fromisoformat(d).replace(tzinfo=D.timezone.utc).timestamp()); close = np.array([base + 900 * (i + 1) for i in range(96)])
+    if fake:
+        T.DIR = TRUE
+        for c in Q.COINS:
+            if not os.path.exists(f'{TRUE}{c}-{d}.bin'): continue
+            x = T.load(c, d); write(c, d, x['close'], x['k'], x['ms'] // 1000, x['p'], x['n'], model)
+    else:
+        r = np.concatenate([np.fromfile(f'{PUB}{e}.rec', REC) for e in (str(D.date.fromisoformat(d) - D.timedelta(1)), d)]); K = np.array([key(int(c)) for c in close]); o = np.argsort(K); i = np.searchsorted(K[o], r['key']); ok = i < 96; ok[ok] = K[o][i[ok]] == r['key'][ok]; r = r[ok]; k = o[i[ok]]; sec = r['sec'].astype(np.int64) - (close[k] - 900); ok = (sec >= 0) & (sec < 900); r, k, sec = r[ok], k[ok], sec[ok]
+        for c, coin in enumerate(Q.COINS): m = r['coin'] == c; m.any() and write(coin, d, close, k[m], sec[m], r['px'][m] / 1e4, r['n'][m].astype(np.float64), model)
+    use(); features(d); return d, time.time() - t
+
+
+if __name__ == '__main__':
+    os.makedirs(PUB, exist_ok=True)
+    if sys.argv[1] == 'sides':
+        import lightgbm as lgb
+        rng = np.random.default_rng(1); A = []; B = []
+        for c in F.ALT:
+            for d in ('2026-10-05', '2026-10-19', '2026-10-25'): x = T.load(c, d); i = rng.random(len(x['p'])) < .3; A.append(look(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))[i]); B.append(x['yes'][i])
+        g = lgb.train(dict(objective='binary', num_leaves=63, learning_rate=.15, num_threads=3, verbosity=-1), lgb.Dataset(np.concatenate(A), np.concatenate(B).astype(float)), 60); g.save_model(SIDES)
+        for d in ('2026-10-29', '2026-12-21'): print(d, 'sides right:', ' '.join(f"{c} {100 * ((g.predict(look(x['k'], x['ms'] // 1000, x['p'], x['n'], T.fair(c, d, x['close']))) > .5) == x['yes']).mean():.0f}%" for c in F.ALT for x in [T.load(c, d)]))
+    else:
+        a, b = D.date.fromisoformat(sys.argv[2]), D.date.fromisoformat(sys.argv[3]); days = [str(a + D.timedelta(i)) for i in range((b - a).days + 1)]; fake = sys.argv[1] == 'check'
+        if not fake: days = [d for d in days if all(os.path.exists(f'{PUB}{e}.rec') for e in (d, str(D.date.fromisoformat(d) - D.timedelta(1))))]
+        with ProcessPoolExecutor(3) as ex:
+            for d, s in ex.map(day, [(d, fake) for d in days]): print(d, f'{s:.0f} s', flush=True)

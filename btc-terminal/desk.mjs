@@ -1,7 +1,7 @@
 // THE DESK: the 15-second model from lab/quant, running live on paper. `import { start } from './desk.mjs'` inside the server.
 // Reads public data only (Kalshi trades, books and results, Binance 1-second prices). There is no code here that can place a real order.
 // The arithmetic below mirrors lab/quant/ticks.py, tape.py and fine.py line for line; test/desk.test.js checks it against numbers Python made.
-import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
+import { appendFile, readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 
 export const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE', 'ZEC', 'NEAR'], GRID0 = 180, STEP = 15;
 const clip = (x, a, b) => Math.min(b, Math.max(a, x)), logit = (p, e) => { p = clip(p, e, 1 - e); return Math.log(p / (1 - p)); }, sig = x => 1 / (1 + Math.exp(-x));
@@ -95,7 +95,7 @@ export class Order {
 // ---- live, on paper ----
 const KAL = 'https://api.elections.kalshi.com/trade-api/v2', BIN = 'https://data-api.binance.vision/api/v3/klines', CASH = 25000, FIRST = 240, LAST = 765, sleep = ms => new Promise(r => setTimeout(r, ms));
 export async function get(url, tries = 5) {
-  for (let i = 0; ; i++) { const r = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { 'user-agent': 'btc-terminal' } }).catch(() => null); if (r?.ok) return r.json(); if (i >= tries) throw new Error(`${r?.status || 'no answer'} from ${new URL(url).host}`); await sleep(350 + 200 * i); }
+  for (let i = 0; ; i++) { const r = await fetch(url, { signal: AbortSignal.timeout(4000), headers: { 'user-agent': 'btc-terminal' } }).catch(() => null); if (r?.ok) return r.json(); await r?.arrayBuffer().catch(() => 0); if (i >= tries) throw new Error(`${r?.status || 'no answer'} from ${new URL(url).host}`); await sleep(350 + 200 * i); }
 }
 const names = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: '2-digit', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const ticker = (coin, close) => { const p = Object.fromEntries(names.formatToParts(new Date(close * 1000)).map(x => [x.type, x.value])); return `KX${coin}15M-${p.year}${p.month.toUpperCase()}${p.day}${p.hour}${p.minute}-${p.minute}`; };
@@ -112,11 +112,24 @@ export class Desk {
     this.spots = pages.map(p => { const S = sums(); for (const x of p) this.add(S, x); return S; });
   }
   async bars(c) { const S = this.spots[c]; this.add(S, await get(`${BIN}?symbol=${COINS[c]}USDT&interval=1s&startTime=${(S.from + S.n) * 1000}&limit=1000`)); if (S.n > 200000) { const k = S.n - 95000; this.spots[c] = Object.assign(S, { from: S.from + k, n: S.n - k, close: S.close.slice(k), lp: S.lp.slice(k), cs: S.cs.slice(k), c2: S.c2.slice(k), cq: S.cq.slice(k), cv: S.cv.slice(k) }); } }
-  async prints(c, w) {
-    const T = w.tr[c], since = w.last[c], polled = Date.now(), add = []; let cur = '';
-    do { const d = await get(`${KAL}/markets/trades?ticker=${ticker(COINS[c], w.open + 900)}&limit=1000&min_ts=${Math.floor(since / 1000)}${cur && '&cursor=' + cur}`); for (const t of d.trades) if (!w.ids[c].has(t.trade_id)) { w.ids[c].add(t.trade_id); if (!t.is_block_trade) add.push([Date.parse(t.created_time) - w.open * 1000, +t.yes_price_dollars, t.taker_outcome_side === 'yes', +t.count_fp]); } cur = d.trades.length === 1000 ? d.cursor : ''; } while (cur);
-    add.sort((a, b) => a[0] - b[0]); T.push(...add); w.last[c] = Math.max(since, polled - 1500); this.advance(c, w, polled - w.open * 1000);
+  // Every trade on Kalshi, about once a second, newest first: one request covers all nine coins, so no coin waits for its turn at the rate limit.
+  // After refused requests the newest trades still come first; the stretch in between is a gap, filled page by page, and nothing read so far is lost.
+  async feed() {
+    for (let next = 0; ;) {
+      const t0 = Date.now(), w = this.w, newest = t0 >= next, gap = w?.gaps.at(-1); if (!w || w.late || !newest && !gap) { await sleep(Math.max(20, Math.min(200, next - t0))); continue; }
+      const d = await get(`${KAL}/markets/trades?limit=1000${newest ? '' : '&cursor=' + gap.cur}`, 0).catch(() => null); if (!d) { await sleep(250); continue; }
+      const to = newest ? w.since : gap.to, done = d.trades.length < 1000 || Date.parse(d.trades.at(-1).created_time) < to;
+      if (newest) { next = t0 + 1000; w.since = t0 - 700; w.read = t0; if (!done) w.gaps.push({ cur: d.cursor, to }); } else if (done) w.gaps.splice(w.gaps.indexOf(gap), 1); else gap.cur = d.cursor;
+      this.take(w, d.trades, Math.min(w.read, ...w.gaps.map(g => g.to)));
+    }
   }
+  take(w, rows, polled) {
+    const add = COINS.map(() => []), time = (a, b) => a[0] - b[0];
+    for (const t of rows) { const c = w.where.get(t.ticker); if (c === undefined || w.ids[c].has(t.trade_id)) continue; w.ids[c].add(t.trade_id); const ms = Date.parse(t.created_time) - w.open * 1000; if (!t.is_block_trade && ms > 0) add[c].push([ms, +t.yes_price_dollars, t.taker_outcome_side === 'yes', +t.count_fp]); }
+    add.forEach((a, c) => { const T = w.tr[c]; a.sort(time); if (a.length && T.length && a[0][0] < T.at(-1)[0]) a = T.splice(w.seen[c]).concat(a).sort(time); for (const x of a) T.push(x); this.advance(c, w, polled - w.open * 1000); }); this.polled = polled;
+  }
+  // Waits until every trade before `t` has been read, two and a half seconds at most. Still blind after that: no new orders and the old ones are pulled.
+  async fresh(t) { while ((this.polled || 0) < t && Date.now() < t + 2500) await sleep(40); }
   // Runs one contract's order through every trade up to `ms`, letting pending changes arrive at their own time.
   advance(c, w, ms) {
     const O = w.O[c], T = w.tr[c]; if (!O) return; const land = () => { const s = Math.max(0, Math.min(899, Math.floor(O.next.ms / 1000) - 1)), t = tape(T, s + 1); O.arrive({ bid: t.b[s], ask: t.a[s] }); }; let fill = 0;
@@ -126,23 +139,23 @@ export class Desk {
   size() {
     const m = new Date().toISOString().slice(0, 7), S = this.S; if (S.month !== m) { S.month = m; S.peak = S.cash; } const fall = 1 - S.cash / S.peak, R = this.M.rule; return Math.round(Math.min(R.cap, R.size * S.cash / CASH) * (fall > .35 ? 0 : fall > .2 ? .5 : 1));
   }
-  window(open, want) { return { open, want, tr: COINS.map(() => []), ids: COINS.map(() => new Set()), last: COINS.map(() => open * 1000), seen: COINS.map(() => 0), val: [], v0: [], quote: [], good: [new Set(), new Set()], prev: COINS.map(() => 0), O: COINS.map((c, i) => i ? new Order(this.M.rule, this.M.depth[c], this.M.depth[c], want) : null) }; }
+  window(open, want) { return { open, want, tr: COINS.map(() => []), ids: COINS.map(() => new Set()), where: new Map(COINS.map((c, i) => [ticker(c, open + 900), i])), since: open * 1000, gaps: [], mark: 0, seen: COINS.map(() => 0), val: [], v0: [], quote: [], good: [new Set(), new Set()], prev: COINS.map(() => 0), O: COINS.map((c, i) => i ? new Order(this.M.rule, this.M.depth[c], this.M.depth[c], want) : null) }; }
   arrival(w) { return Date.now() - w.open * 1000 + 300; }      // when an order sent now would be live, in ms since the open
   async tickAt(sec, w) {
-    const mark = sec >= FIRST && sec <= LAST && (sec - GRID0) % STEP === 0, busy = COINS.map((_, c) => c).filter(c => w.O[c] && w.O[c].got < w.O[c].full && (w.O[c].side >= 0 || w.O[c].next)), lag = c => clip(w.open + sec - this.spots[c].from - this.spots[c].n, 0, 30), at = c => logit(spotFair(this.spots[c], w.open, sec - 1, lag(c)), 1e-4), arrive = () => this.arrival(w, sec);
-    if (sec >= LAST + STEP) { if (busy.length) { await Promise.all(busy.map(c => this.prints(c, w))); for (const c of busy) if (w.O[c].side >= 0 && !(w.O[c].next?.side < 0)) w.O[c].next = { side: -1, price: 0, ahead: 0, ms: arrive() }; } return; }      // too late in the window: pull everything
-    if (sec === 120 || sec === 200) w.prev = await this.before(w.open);
-    if (sec < FIRST && sec % 20 === 5) return void await Promise.all(COINS.map((_, c) => this.prints(c, w)));      // spreads the reading of a busy window
-    if (mark) {
-      await Promise.all(COINS.flatMap((_, c) => [this.bars(c), this.prints(c, w)])); const T = w.tr.map(t => tape(t, sec)), X = features(T, this.spots, w.open, sec, w.prev, COINS.map((_, c) => lag(c))), depth = await this.depth(w).catch(() => ({}));
+    const g = GRID0 + Math.floor((sec - GRID0) / STEP) * STEP, mark = g >= FIRST && g <= LAST && g > w.mark && sec - g <= 4, busy = COINS.map((_, c) => c).filter(c => w.O[c] && w.O[c].got < w.O[c].full && (w.O[c].side >= 0 || w.O[c].next)), lag = (c, t) => clip(w.open + t - this.spots[c].from - this.spots[c].n, 0, 30), at = (c, t) => logit(spotFair(this.spots[c], w.open, t - 1, lag(c, t)), 1e-4);
+    if (sec >= LAST + STEP) { for (const c of busy) if (w.O[c].side >= 0 && !(w.O[c].next?.side < 0)) w.O[c].next = { side: -1, price: 0, ahead: 0, ms: this.arrival(w, sec) }; return; }      // too late in the window: pull everything
+    if (sec >= 120 && sec < FIRST && sec >= (w.ask || 0) && w.prev.includes(0)) { w.ask = sec + 35; w.prev = await this.before(w.open); return; }
+    if (mark) {      // a mark the loop reached a little late still uses only what was known at its own time, as in training
+      w.mark = g; const [depth] = await Promise.all([this.depth(w).catch(() => ({})), this.fresh((w.open + g) * 1000), ...COINS.map((_, c) => this.bars(c))]), blind = !(this.polled >= (w.open + g) * 1000), T = w.tr.map(t => tape(t, g)), late = COINS.map((_, c) => lag(c, g)), X = features(T, this.spots, w.open, g, w.prev, late);
       for (let c = 1; c < 9; c++) {
-        const bid = T[c].b[sec - 1], ask = T[c].a[sec - 1]; w.val[c] = bid === bid && ask === ask && T[0].a[sec - 1] === T[0].a[sec - 1] ? [value(this.M, X[c], 0), value(this.M, X[c], 1)] : [NaN, NaN]; w.v0[c] = at(c); w.quote[c] = [bid, ask];
+        const bid = T[c].b[g - 1], ask = T[c].a[g - 1]; w.val[c] = !blind && bid === bid && ask === ask && T[0].a[g - 1] === T[0].a[g - 1] ? [value(this.M, X[c], 0), value(this.M, X[c], 1)] : [NaN, NaN]; w.v0[c] = at(c, g); w.quote[c] = [bid, ask];
         for (const d of [0, 1]) if (sig(w.val[c][d]) - (d ? 1 - ask : bid) > this.M.rule.enter) w.good[d].add(c);
       }
       const share = w.good.map(s => 1 / (1 + (this.M.rule.rho || 0) * Math.max(0, s.size - 1)));      // many coins pointing one way are one bet
-      for (let c = 1; c < 9; c++) { const [bid, ask] = w.quote[c]; w.O[c].decide(w.val[c], 0, { bid, ask }, arrive(), true, [0, 1].map(d => depth[COINS[c]]?.[d]?.get(+(d ? 1 - ask : bid).toFixed(3))), share); }
+      for (let c = 1; c < 9; c++) { const [bid, ask] = w.quote[c]; w.O[c].decide(w.val[c], 0, { bid, ask }, this.arrival(w, sec), true, [0, 1].map(d => depth[COINS[c]]?.[d]?.get(+(d ? 1 - ask : bid).toFixed(3))), share); }
+      this.note?.(w, g, late);
     } else if (busy.length) {
-      await Promise.all(busy.flatMap(c => sec % 3 ? [this.bars(c)] : [this.bars(c), this.prints(c, w)])); for (const c of busy) { const t = tape(w.tr[c], sec); w.O[c].decide(w.val[c], at(c) - w.v0[c], { bid: t.b[sec - 1], ask: t.a[sec - 1] }, arrive(), false); }
+      await Promise.all(busy.map(c => this.bars(c))); for (const c of busy) { const t = tape(w.tr[c], sec); w.O[c].decide(w.val[c], at(c, sec) - w.v0[c], { bid: t.b[sec - 1], ask: t.a[sec - 1] }, this.arrival(w, sec), false); }
     }
   }
   async depth(w) { const T = Object.fromEntries(COINS.slice(1).map(c => [ticker(c, w.open + 900), c])), d = await get(`${KAL}/markets/orderbooks?tickers=${Object.keys(T).join('&tickers=')}`, 1); return Object.fromEntries(d.orderbooks.map(b => [T[b.ticker], ['yes_dollars', 'no_dollars'].map(k => new Map((b.orderbook_fp[k] || []).map(([p, n]) => [+(+p).toFixed(3), +n])))])); }
@@ -156,7 +169,7 @@ export class Desk {
     }
   }
   async run() {
-    if (this.file) Object.assign(this.S, await readFile(this.file, 'utf8').then(JSON.parse, () => ({}))); await this.history(); this.status = 'waiting for the next window'; let last = 0;
+    if (this.file) Object.assign(this.S, await readFile(this.file, 'utf8').then(JSON.parse, () => ({}))); await this.history(); this.status = 'waiting for the next window'; this.feed(); let last = 0;
     for (;;) {
       await sleep(1000 - (Date.now() - 350) % 1000); const t = Math.floor(Date.now() / 1000), open = Math.floor(t / 900) * 900, sec = t - open;
       try {
@@ -167,9 +180,12 @@ export class Desk {
     }
   }
   view() {
-    const w = this.w, S = this.S; return { status: this.status, cash: S.cash, start: CASH, since: S.since, peak: S.peak, size: w?.want, open: S.open, trades: S.trades.slice(-60).reverse(), count: S.trades.length, won: S.trades.filter(t => t.won).length, staked: S.trades.reduce((a, t) => a + t.paid, 0), curve: S.curve, close: w && w.open + 900,
+    const w = this.w, S = this.S; return { status: this.status, behind: this.polled && !w?.late ? Date.now() - this.polled : null, mark: w?.mark, cash: S.cash, start: CASH, since: S.since, peak: S.peak, size: w?.want, open: S.open, trades: S.trades.slice(-60).reverse(), count: S.trades.length, won: S.trades.filter(t => t.won).length, staked: S.trades.reduce((a, t) => a + t.paid, 0), curve: S.curve, close: w && w.open + 900,
       coins: COINS.slice(1).map((c, i) => { const O = w?.O[i + 1], v = w?.val[i + 1], q = w?.quote[i + 1]; return { coin: c, bid: q?.[0], ask: q?.[1], yes: v && sig(v[0]), no: v && sig(v[1]), side: O?.side, price: O?.price, got: O?.got, held: O?.held, paid: O?.paid }; }) };
   }
 }
 export let desk = null;
-export async function start() { const model = JSON.parse(await readFile(new URL('./public/desk-model.json', import.meta.url))); desk = new Desk(model, new URL('./data/desk.json', import.meta.url)); desk.run().catch(e => { desk.status = 'stopped: ' + e.message; }); return desk; }
+export async function start() {
+  const model = JSON.parse(await readFile(new URL('./public/desk-model.json', import.meta.url))); desk = new Desk(model, new URL('./data/desk.json', import.meta.url));
+  if (process.env.DESK_LOG) desk.note = (w, g, late) => appendFile(new URL('./data/desk-log.jsonl', import.meta.url), JSON.stringify({ open: w.open, g, at: Date.now() - (w.open + g) * 1000, behind: (w.open + g) * 1000 - desk.polled, late, n: w.tr.map(t => t.length), v: w.val.map((v, c) => v && [...w.quote[c], sig(v[0]), sig(v[1])].map(x => +x.toFixed(4))) }) + '\n').catch(() => {});      // what the model saw at every mark
+  desk.run().catch(e => { desk.status = 'stopped: ' + e.message; }); return desk; }

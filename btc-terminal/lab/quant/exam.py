@@ -110,15 +110,23 @@ WORDS = {'reaction 1 s': 'Orders take 1 second', 'reaction 5 s': 'Orders take 5 
          'enter at 4c': 'Looser: 4¢ of value', 'enter at 6c': 'Pickier: 6¢ of value', 'linear model alone': 'Simple model alone', 'trees alone': 'Tree model alone', 'full size always': 'Same size every time'}
 
 
+def cautious(t, n, months):
+    """The same months if an order never gets more contracts than really changed hands at its price or below. One order size only, scaled with the account."""
+    out = {}
+    for x in months: p, low = G.month({float(n): pick(t, lambda d: d[:7] == x)}, n); out[x] = dict(mult=float(p[-1] / G.CASH), fall=float(low))
+    return out
+
+
 def report(tag='sealed', most=25, some=20):
     """Everything the page shows. `T`: all days of the exam months; `U`: only the days nobody had looked at; `P`: October, where the rule was tuned."""
-    r = json.load(open(FROZEN)); A = pickle.load(open(f'{OUT}{tag}.pkl', 'rb')); n = r['size']; k = str(n); T, U, P = ({w: pick(t, ok) for w, t in A.items()} for ok in (lambda d: d <= r['last'], lambda d: d <= r['last'] and not first_batch(d), lambda d: d >= '2026-10-03'))
+    r = json.load(open(FROZEN)); A = pickle.load(open(f'{OUT}{tag}.pkl', 'rb')); n = r['size']; k = str(n); T, U, P = ({w: pick(t, ok) for w, t in A.items()} for ok in (lambda d: d <= r['last'], lambda d: d <= r['last'] and not first_batch(d), lambda d: '2026-10-01' <= d <= '2026-10-31'))
     main = stats(U[k]); main['pass'] = bool(main['cents'] > 0 and main['z'] > 1.96); full = lambda M, least: [m for m in M if m['days'] >= least]; M = full(monthly(T, n), most); V = full(monthly(U, n), some); one = lambda M: dict(doubled=sum(m['mult'] >= 2 for m in M), of=len(M), mean=float(np.mean([m['mult'] for m in M])), fall=max(m['fall'] for m in M))
     sizes = []
     for q in (100, 200, 300, 400, 600):
         m, f = G.resample({float(w): t for w, t in U.items() if w.isdigit()}, q, times=300); sizes.append(dict(size=q, **one(full(monthly(T, q), most)), year=dict(mean=float(m.mean()), doubled=float(12 * (m >= 2).mean()), nine=float(((m >= 2).sum(1) >= 9).mean()), fall=float(np.median(f.max(1))), bad=float(np.quantile(f.max(1), .9)))))
-    out = dict(rule={x: r[x] for x in ('first', 'last', 'enter', 'keep', 'reaction_ms', 'retrain_days', 'size', 'cap', 'halve_at', 'stop_at')}, exam=main, all=stats(T[k]), practice=stats(P[k]) if len(P[k]) else None, goal=one(M), goalUnseen=one(V), months=M + [dict(m, practice=True) for m in full(monthly(P, n), most)], unseen=[dict(month=m['month'], days=m['days'], mult=m['mult'], cents=m['cents'], z=m['z']) for m in V],
-               stress=[dict(name=WORDS[x], **stats(U[x])) for x in WORDS], calibration=calibration(U[k]), coins=[dict(coin=c, **stats(t)) for c in r['coins'] for t in [U[k][U[k][:, 0] == Q.COINS.index(c)]] if len(t) > 50], sizes=sizes, worse={str(x): one(full(monthly(T, n, extra=x / 100), most)) for x in (.5, 1.)})
+    c = cautious(A['volume-limited fills'], n, [m['month'] for m in M] + ['2026-10'])
+    out = dict(rule={x: r[x] for x in ('first', 'last', 'enter', 'keep', 'reaction_ms', 'retrain_days', 'size', 'cap', 'halve_at', 'stop_at')}, exam=main, all=stats(T[k]), practice=stats(P[k]) if len(P[k]) else None, goal=one(M), goalUnseen=one(V), months=[dict(m, strictest=c[m['month']]) for m in M + [dict(m, practice=True) for m in full(monthly(P, n), most)]], unseen=[dict(month=m['month'], days=m['days'], mult=m['mult'], cents=m['cents'], z=m['z']) for m in V],
+               stress=[dict(name=WORDS[x], **stats(U[x])) for x in WORDS], calibration=calibration(U[k]), coins=[dict(coin=x, **stats(t)) for x in r['coins'] for t in [U[k][U[k][:, 0] == Q.COINS.index(x)]] if len(t) > 50], sizes=sizes, worse={str(x): one(full(monthly(T, n, extra=x / 100), most)) for x in (.5, 1.)})
     return json.loads(json.dumps(out, default=float))
 
 
@@ -139,6 +147,6 @@ if __name__ == '__main__':
     elif sys.argv[1] == 'placebo':
         r = json.load(open(FROZEN)); f = os.path.join(HERE, '../../public/goal.json'); R = json.load(open(f)); R['placebo'] = json.loads(json.dumps(placebo(r, lambda d: r['first'] <= d <= r['last'] and not first_batch(d)), default=float)); json.dump(R, open(f, 'w')); print({k: round(v, 2) for k, v in R['placebo'].items()})
     else:
-        R = report(); json.dump(R, open(os.path.join(HERE, '../../public/goal.json'), 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
-        for m in R['months']: print(m['month'], 'practice' if m.get('practice') else '', f"x{m['mult']:.2f}, worst fall {100 * m['fall']:.0f}%, {m['n']} trades, {m['cents']:+.2f}c, z {m['z']:+.2f}")
+        R = report(); f = os.path.join(HERE, '../../public/goal.json'); old = json.load(open(f)) if os.path.exists(f) else {}; R.update({k: old[k] for k in ('placebo', 'speed', 'recent') if k in old}); json.dump(R, open(f, 'w')); e = R['exam']; print('PASSED' if e['pass'] else 'FAILED', {k: round(v, 2) for k, v in e.items()})
+        for m in R['months']: print(m['month'], 'practice' if m.get('practice') else '', f"x{m['mult']:.2f}, worst fall {100 * m['fall']:.0f}%, {m['n']} trades, {m['cents']:+.2f}c, z {m['z']:+.2f}, strictest fills x{m['strictest']['mult']:.2f} -{100 * m['strictest']['fall']:.0f}%")
         for k in ('goal', 'goalUnseen', 'worse', 'sizes', 'stress', 'coins', 'calibration'): print(k, json.dumps(R[k]))

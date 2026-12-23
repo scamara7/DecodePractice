@@ -5,8 +5,7 @@ import { Desk, COINS, ticker, get } from '../desk.mjs';
 const KAL = 'https://api.elections.kalshi.com/trade-api/v2', at = p => new URL(p, import.meta.url), cents = (paid, n) => (100 * paid / n).toFixed(0) + 'c', show = p => p ? `${p.side ? 'NO ' : 'YES'} ${String(Math.round(p.n)).padStart(4)} at ${cents(p.paid, p.n)}` : 'nothing        ';
 class Replay extends Desk {
   arrival(w, sec) { return sec * 1000 + 2000; }
-  async bars() {} async depth() { return {}; } save() {}
-  async prints(c, w) { this.advance(c, w, this.sec * 1000); }
+  async bars() {} async fresh() { this.polled = Infinity; } async depth() { return {}; } save() {}
   async tapeOf(c, open) { const out = []; let cur = ''; do { const d = await get(`${KAL}/markets/trades?ticker=${ticker(COINS[c], open + 900)}&limit=1000${cur && '&cursor=' + cur}`, 60); for (const t of d.trades) if (!t.is_block_trade) out.push([Date.parse(t.created_time) - open * 1000, +t.yes_price_dollars, t.taker_outcome_side === 'yes', +t.count_fp]); cur = d.trades.length === 1000 ? d.cursor : ''; } while (cur); return out.sort((a, b) => a[0] - b[0]); }
   async play(open, want) {
     const w = this.window(open, want); w.prev = await this.before(open); w.tr = await Promise.all(COINS.map((_, c) => this.tapeOf(c, open)));

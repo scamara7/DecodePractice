@@ -1,7 +1,7 @@
 // Writes the whole site to dist/.   node tools/build.mjs [pictures folder, else ./pictures] [--url https://the-address, else SITE in wrangler.jsonc] [--out dist] [--strict]
 // --strict stops when the address or a picture is missing, so a half-finished shop never goes online.
 // The pictures folder holds i k s t z g b o (see tools/pictures.py, extras.py, pack3d.py). It is linked, not copied, when it can be.
-import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, existsSync, readdirSync, linkSync, copyFileSync } from 'node:fs'
+import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, existsSync, readdirSync, linkSync, copyFileSync, rmSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), args = proc
 const url = (opt('url') || /"SITE":\s*"([^"]*)"/.exec(read(join(root, 'wrangler.jsonc'), 'utf8'))?.[1] || '').replace(/\/$/, ''), out = resolve(opt('out') || join(root, 'dist')), strict = args.includes('--strict'), pics = resolve(args.find(a => !a.startsWith('--')) || join(root, 'pictures'))
 if (strict && !/^https:\/\/[^/]+$/.test(url)) { console.log('Write the shop\'s address into wrangler.jsonc first, as SITE. It starts with https:// and has nothing after the name.'); process.exit(1) }
 const json = f => JSON.parse(read(join(root, f), 'utf8')), cat = json('data/catalog.json'), marks = json('data/marks.json'), trims = json('data/trims.json')
-mk(out, { recursive: true })                                                     // writes over an earlier build and removes nothing
+mk(out, { recursive: true })                                                     // writes over an earlier build and keeps its code: a page somebody has open still needs it
 
 // What the browser needs of the catalog. The words are already in the pages.
 const slim = { hours: cat.hours, lats: cat.lats, dial: cat.dial, garments: cat.garments.map(({ code, name, sizes, price }) => ({ code, name, sizes, price })), pieces: cat.pieces.map(({ code, garment, hour, slug, name, lead, side, colors }) => ({ code, garment, hour, slug, name, lead, side, colors: colors.map(({ name, hex }) => ({ name, hex })) })), trims }
@@ -25,6 +25,7 @@ cpSync(join(root, 'web/fonts'), join(dir, 'fonts'), { recursive: true })
 
 const x = { cat, ...paths(cat), word: marks.hours[24][0], symbol: marks.symbol, early: `<script>${EARLY}</script>`, first: `<script>${FIRST}</script>` }, pages = routes(cat).map(([name, arg, make]) => ({ path: name === 'home' ? '/' : name === 'piece' ? `/p/${arg}` : `/${name}`, page: { ...make(x), piece: name === 'piece' && cat.pieces.find(p => p.slug === arg) } }))
 mk(join(out, 'p'), { recursive: true }); for (const { path, page } of pages) write(join(out, path === '/' ? 'index.html' : path.slice(1) + '.html'), doc(x, page, { path, v, url }))
+for (const f of readdirSync(join(out, 'p'))) if (!pages.some(p => p.path + '.html' === '/p/' + f)) rmSync(join(out, 'p', f))      // a piece that was renamed or dropped leaves no old page behind
 write(join(out, '404.html'), doc(x, lost(x), { path: '/404', v, url }))
 
 // The desk has its own page, script and style.

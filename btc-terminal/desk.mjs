@@ -209,10 +209,10 @@ export class Desk {
   begin(w) { w.want = this.size(); for (const O of w.O) if (O) O.want = O.full = w.want; this.race?.begin(w); }
   // What time it is, by Binance's clock: the quickest of five answers tells it to a few hundredths of a second. With a time that runs ahead the desk would take an unfinished second for a finished
   // one; with one far behind, its paper orders would meet a book from after they arrived and be spared the bad fills. An answer during which the computer slept says nothing.
-  // The server read its clock at some moment between question and answer. So a time that was right before is only moved as far as the answer proves it wrong: a slow answer must not spoil it.
+  // The server read its clock at some moment between question and answer, most likely in the middle. An answer more than twice as slow as usual says little: it only moves the time as far as it proves it wrong.
   async clock() {
     const ran = () => Date.now() - performance.now(), all = []; for (let i = 0; i < 5; i++) { const r = ran(), a = performance.now(), d = await get(TIME, 0).catch(() => null), b = performance.now(); if (d?.serverTime && Math.abs(ran() - r) < 1000) all.push([b - a, d.serverTime - (a + b) / 2, r]); }
-    if (all.length) { const [took, mid, r] = all.sort((x, y) => x[0] - y[0])[0]; base = this.jumped ? mid : clip(base, mid - took / 2, mid + took / 2); this.ran = r; }
+    if (all.length) { const [took, mid, r] = all.sort((x, y) => x[0] - y[0])[0]; this.quick = Math.min(this.quick * 1.02 || took, took); base = this.jumped || took <= 2 * this.quick ? mid : clip(base, mid - took / 2, mid + took / 2); this.ran = r; }
   }
   // The computer's clock and its stopwatch no longer run together: it slept, and the stopwatch may have stood still, or the clock was set. Until the time is measured again it is not known.
   get jumped() { return !(Math.abs(Date.now() - performance.now() - this.ran) <= 1000); }
@@ -223,7 +223,7 @@ export class Desk {
     if (sec >= 120 && sec < FIRST && sec >= (w.ask || 0) && w.prev.includes(0)) { w.ask = sec + 35; w.prev = await this.before(w.open); return; }
     if (mark) {      // a mark the loop reached a little late still uses only what was known at its own time, as in training
       w.mark = g; const all = COINS.map((_, c) => c);
-      await Promise.all([this.fresh((w.open + g) * 1000), this.prices(all, w.open + g, 2500)]); const blind = !(this.polled >= (w.open + g) * 1000), n = this.S.looks ||= [0, 0], T = w.tr.map(t => tape(t, g)), late = COINS.map((_, c) => lag(c, g)), X = features(T, this.spots, w.open, g, w.prev, late.map(s => Math.min(s, OLD))), old = c => late[c] > OLD; n[0]++; n[1] += blind; if (g === LAST) this.save();
+      await Promise.all([this.fresh((w.open + g) * 1000), this.prices(all, w.open + g, 2500)]); const blind = !(this.polled >= (w.open + g) * 1000), n = this.S.looks ||= [0, 0], T = w.tr.map(t => tape(t, g)), late = COINS.map((_, c) => lag(c, g)), X = features(T, this.spots, w.open, g, w.prev, late.map(s => Math.min(s, OLD))), old = c => late[c] > OLD; n[0]++; n[1] += blind; if (g === LAST) { this.save(); this.race?.save(); }
       for (let c = 1; c < 9; c++) {
         const bid = T[c].b[g - 1], ask = T[c].a[g - 1]; w.val[c] = !blind && !old(c) && !old(0) && bid === bid && ask === ask && T[0].a[g - 1] === T[0].a[g - 1] ? this.opinion(X[c], c, w) : [NaN, NaN]; w.v0[c] = at(c, g); w.quote[c] = [bid, ask]; w.said[c] = [...w.val[c]]; w.big[c] = [1, 1];
         if (this.M.rule.shape && bid === bid && ask === ask) for (const d of [0, 1]) [w.val[c][d], w.big[c][d]] = shape(this.M.rule.shape, w.val[c][d], d ? 1 - ask : bid, w.open);

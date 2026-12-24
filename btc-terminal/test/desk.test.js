@@ -183,6 +183,14 @@ test('a clock that is wrong either way is put right, and setting it moves nothin
     Date.now = () => clock() + 1200000; globalThis.fetch = async () => { await new Promise(r => setTimeout(r, 60)); const serverTime = clock() + 1200000; await new Promise(r => setTimeout(r, 60)); return { ok: true, json: async () => ({ serverTime }) }; }; await d.clock(); assert.ok(Math.abs(D.now() - clock() - 1200000) <= 25, 'when nothing is known the middle of the quickest answer counts');
   } finally { Date.now = clock; globalThis.fetch = real; await wrong(0); globalThis.fetch = real; }
 });
+test('a stopwatch that runs fast is put right by every ordinary answer, and a slow answer does not spoil the time', async () => {
+  const real = globalThis.fetch, clock = Date.now, d = new Quiet(X.model), pass = (ms, ppm = 0) => { T += ms; P += ms * (1 + ppm / 1e6); }; let T = clock(), P = 0, net = [60, .5];
+  Date.now = () => T; performance.now = () => P; globalThis.fetch = async () => { pass(net[0] * net[1]); const serverTime = T; pass(net[0] * (1 - net[1])); return { ok: true, json: async () => ({ serverTime }) }; };
+  try {
+    await d.clock(); for (let i = 0; i < 40; i++) { pass(900000, i % 2 ? 50 : -20); await d.clock(); assert.ok(Math.abs(D.now() - T) <= 1, `${D.now() - T} ms after ${i + 1} windows`); }
+    net = [1000, .9]; await d.clock(); assert.ok(Math.abs(D.now() - T) <= 1, 'answers that were slow on one way only'); P -= 700; await d.clock(); assert.ok(Math.abs(D.now() - T) <= 101, 'but they do put right a time that is far off');
+  } finally { Date.now = clock; delete performance.now; globalThis.fetch = async () => ({ ok: true, json: async () => ({ serverTime: clock() }) }); await d.clock(); globalThis.fetch = real; assert.ok(Math.abs(D.now() - clock()) <= 8); }
+});
 test('the time is measured at the start and again in every new window', async () => {
   let asked = 0, turns = 0; const opened = new Set(); class Still extends D.Desk { async load() {} async clock() { asked++; this.ran = Date.now() - performance.now(); } async history() {} async prices() {} stream() {} feed() {} begin(w) { opened.add(w.open); } async tickAt() {} get streaming() { if (++turns > 2) throw new Error('enough'); return true; } set streaming(x) {} }
   await assert.rejects(new Still(X.model, null).run(), /enough/); assert.equal(asked, 1 + opened.size); assert.ok(opened.size);
@@ -190,6 +198,7 @@ test('the time is measured at the start and again in every new window', async ()
 test('looks without a complete list of trades are counted, also when nothing trades', async () => {
   let kept = 0; class Blind extends Quiet { async prices() {} lag() { return 0; } async books() {} save() { kept++; } } const d = new Blind(X.model), w = d.w = d.window(X.open, 100); w.tr = X.trades; w.prev = X.prev;
   await d.tickAt(240, w); d.polled = 0; await d.tickAt(255, w); assert.deepEqual(d.S.looks, [2, 1]); assert.ok(w.val.slice(1).every(v => v.every(Number.isNaN))); assert.equal(kept, 0); await d.tickAt(D.LAST, w); assert.deepEqual(d.S.looks, [3, 2]); assert.equal(kept, 1);
+  d.race = { look() {}, save() { kept += 10; }, live: [] }; w.mark = 240; await d.tickAt(255, w); assert.equal(kept, 1); await d.tickAt(D.LAST, w); assert.equal(kept, 12, 'the $250 accounts also keep how long the computer was on');
 });
 test('the real books are read when the orders arrive, not when the look begins', async () => {
   class Books extends Quiet { arrival() { return this.sec * 1000 + 300; } opinion() { return [L(.6), L(.4)]; } async depth() { this.read = Date.now(); return { ETH: [new Map([[.49, 5]]), new Map([[.5, 5]])] }; } }

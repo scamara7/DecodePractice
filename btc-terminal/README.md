@@ -175,32 +175,38 @@ up. Without a complete list of trades the desk is blind and does not bet; the pa
 
 ## $250 TO $10,000
 
-40 times the money. **Started now: 1 in 14 to 16 in a week, 1 in 4 to 6 in four weeks.** A fair bet gets there 1 time in 40. The first number of each pair counts all
-days since November 3, the second only those since November 28. With the models that were tested it was 22% and 68%, but the edge is shrinking and the live model trusts
-itself less. If other bots always got filled first it would be 1 in 85 and 1 in 15.
+40 times the money. **Started now: about 1 in 15 in a week, 1 in 4 in four weeks.** These come from all days since November 3. The newest days say less: since November 28 alone it is
+1 in 18 in a week and 1 in 6 in four weeks, since December 8 alone 1 in 60 and 1 in 10. The same bets without any edge: 1 in 40 and 1 in 19.
+
+With the models that were tested it was 21% in a week and 68% in four weeks, but the edge is shrinking and the live model trusts itself less. If other bots always got filled first it
+would be 1 in 90 in a week and 1 in 14 in four weeks.
 
 | A start now | Shot, 1 week | Plan, 4 weeks | Fast, 8 weeks | Safe, 13 weeks |
 | --- | --- | --- | --- | --- |
 | Days since November 3 | 7% | 26% | 18% | 1% |
-| Only since November 28 | 6% | 17% | 11% | 1% |
-| 8 of 10 cases lie here | 2% to 13% | 3% to 56% | 0% to 47% | 0% to 2% |
+| Only since November 28 | 6% | 17% | 12% | 1% |
+| Only since December 8 | 2% | 10% | 6% | <1% |
+| No edge at all, counted the same way | 3% | 5% | 2% | <1% |
+| 8 of 10 cases lie here | 2% to 12% | 3% to 55% | <1% to 47% | 0% to 2% |
 | Only real trades | 3% | 18% | 13% | 1% |
 | ½¢ worse | 5% | 17% | 9% | <1% |
 | Others in front | 1% | 7% | 4% | <1% |
-| The models that were tested | 22% | 68% | 82% | 74% |
+| The models that were tested | 21% | 68% | 82% | 74% |
 
-- **All or nothing.** Of the shots started now 87% end under $25, and so do 67% of the four-week plans. The averages, $966 and $2,894, come from the few that get there.
-- **The numbers are rough.** They come from 50 days. In 8 of 10 worlds these days could have come from, the chances lie where the third row says. In 12% of them the shot is worse
-  than a fair bet, with the days since November 28 alone in 34%.
+- **All or nothing.** Of the shots started now 87% end under $25, and so do 67% of the four-week plans. The averages, $940 and $2,896, come from the few that get there.
+- **The numbers are rough.** They come from 50 days. Of 10 worlds these days could have come from, 8 lie in the range in the table. In 13% of them the shot is worse
+  than a fair bet, with the days since November 28 alone in 36%.
+- **Without an edge** a fair bet gets there 1 time in 40. The table says 3% and 5%, because nobody knows the edge exactly: every try first draws a world from these few days, and some of those
+  worlds have an edge. Only what lies above this row comes from the edge that was measured. With the days since November 28 alone the row would say 4% and 9%.
 - **On the real days** a model as careful as the live one got there in none of the 44 weeks since November 3 and in 3 of the 23 stretches of four weeks. The tested models got there in 10 and in all 23. These
   stretches overlap, so they are fewer than they look.
 - **How the live model is copied.** A chance is a coin that offers a bet worth 4¢ or more in a 15-minute window, less near 0 and 100¢. On the days since November 3 the live model finds 99 a day, the tested
   ones found 250. `careful.py` shrinks their opinions until they find as many and plays the same days again.
 - **The bets fit the model.** The formula for a goal with a deadline has to know how much the account moves in a typical window. The live model bets 64 times a day, the
-  tested ones did 199 times. With the old size it would run out of time, 1 in 50 in a week and 1 in 11 in four. So `careful.py` measures it for every new model, and the shot and the plan now bet 2.0 times as much
-  each time. If that is 15% to 20% off, the chances change by 1.5 points at most.
+  tested ones did 199 times. With the old size it would run out of time, 1 in 60 in a week and 1 in 11 in four. So `careful.py` measures it for every new model, and the shot and the plan now bet 2.0 times as much
+  each time. If that is 15% to 20% off, the chances change by 1.5 points at most. The price: 87% of the shots end broke instead of 71%, and the average shot ends with $940 instead of $964.
 - **The caution is no mistake.** Every two weeks since February a new model was trained. From April to December their opinions shrank to a third, and what they claimed came true at about the same
-  rate whether they were bold or careful, 98% on average.
+  rate whether they were bold or careful, 98% on average. For the models since November 3 it was 80%, give or take 12, and for the newest, with only 8 days so far, 21%, give or take 35.
 - **More time** helps as long as the edge does not shrink further: started now, the formula gets there in 13% of the tries with two weeks, 45% with eight, 60% with thirteen.
 
 **The edge is shrinking.** Shots with the models of the time, one started on every real day, and how many got there:
@@ -215,7 +221,7 @@ The rule was picked on July to October.
 
 | | Bets | 1 week | 4 weeks | 8 weeks | 13 weeks | Broke |
 | --- | --- | --- | --- | --- | --- | --- |
-| One-week shot | a deadline formula | **22%** |  |  |  | 72% |
+| One-week shot | a deadline formula | **21%** |  |  |  | 72% |
 | Four-week plan | the same formula | 0% | **68%** |  |  | 26% |
 | Fast | 3 times the desk’s | <1% | 43% | 82% | 94% | 1% |
 | Safe | the desk’s | 0% | <1% | 25% | 74% | 0% |
@@ -225,8 +231,8 @@ The rule was picked on July to October.
   1.25 times. Started now that is about 22 and 9 times the desk's bets. They aim 2% past $10,000, because just under its aim the formula bets almost nothing.
 - **Fast** bets 3 times as much as the desk, **safe** the same. Both play on until they are there.
 - Small orders are easy to fill, so these accounts can be picky: they ask for 4¢ and bet more when the edge is bigger.
-- 1 time in 5 the true chance lies outside these ranges, even if orders fill as simulated: the shot 8% to 33%, the four-week plan 36% to 93%, fast in 8 weeks 50% to 100%, safe in 13
-  weeks 21% to 100%. With others in front the shot gets there in 5% and the plan in 23%.
+- 1 time in 5 the true chance lies outside these ranges, even if orders fill as simulated: the shot 9% to 33%, the four-week plan 35% to 93%, fast in 8 weeks 50% to 100%, safe in 13
+  weeks 21% to 100%. With others in front the shot gets there in 4% and the plan in 23%.
 - All of this was picked on July to October, with the edge there cut to what November left of it. November 3 to December 22 was read once with bets of one size, 10 times the desk's: 15% for the
   shot. Then one reviewer showed that the formula does better on July to October too, another that it got stuck just under the goal, and a third that the live model is more careful than the tested
   ones. So these numbers are a third look at the same days, and those for a start now a fourth.

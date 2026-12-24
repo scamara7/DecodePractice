@@ -39,7 +39,7 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .top .home{display:block;padding:4px 10px}
 /* the garment you tap travels to its own page */
 @view-transition{navigation:auto}
-.top{view-transition-name:top}.view{view-transition-name:shot}::view-transition-group(shot){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.8,.2,1);z-index:2}::view-transition-old(shot),::view-transition-new(shot){height:100%;width:100%;object-fit:contain}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+.top{view-transition-name:top}.view{view-transition-name:shot}::view-transition-group(shot){animation-duration:.38s;animation-timing-function:cubic-bezier(.3,.8,.2,1);z-index:2}::view-transition-old(shot),::view-transition-new(shot){height:100%;width:100%;object-fit:contain}::view-transition-old(root),::view-transition-new(root){animation-duration:.24s}
 .mark{height:44px;width:auto;fill:currentColor}
 .bagbtn{justify-self:end}.bagbtn b{font-family:var(--head);font-size:24px;line-height:1;min-width:.6em;text-align:right}
 .bagbtn.tick b{animation:tick .5s}@keyframes tick{40%{transform:translateY(-9px)}}
@@ -47,7 +47,7 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 /* front page */
 .day{--h:clamp(232px,46svh,540px);--R:clamp(270px,calc(var(--h)*.86),620px);--rim:calc(var(--h) + 46px);position:relative;height:calc(100svh - var(--bar));min-height:570px;max-height:1040px;overflow:hidden;background:var(--sky)}
 .brass{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--brass);transition:background-color .7s}
-.name{display:contents}.word{position:absolute;z-index:1;left:50%;top:6px;width:min(70vw,calc(var(--h)*1.75));overflow:visible;transform:translateX(calc(var(--gap,47.3%)*-1));fill:currentColor}
+.name{display:contents}.word{position:absolute;z-index:1;left:50%;top:6px;width:min(67vw,calc(var(--h)*1.75));overflow:visible;transform:translateX(calc(var(--gap,47.3%)*-1));fill:currentColor}
 .sun{position:absolute;z-index:0;left:50%;top:8%;width:min(74vw,520px);max-width:none;opacity:var(--sun);transform:translateX(calc(-50% + var(--sx,0)*min(34vw,420px))) skewX(calc(var(--sx,0)*-24deg)) scaleY(calc(1 + var(--sx,0)*var(--sx,0)*.25));transition:opacity .7s;pointer-events:none}
 .wheel{position:absolute;z-index:2;left:50%;top:var(--rim);width:0;height:0}
 .rim{position:absolute;left:calc(var(--R)*-1);top:0;width:calc(var(--R)*2);height:calc(var(--R)*2);overflow:visible;fill:none;stroke:currentColor;stroke-width:1.4}

@@ -29,9 +29,11 @@ The photos, the 3D garments and the cloth for them are about 150 MB, so they are
 
 `npm run deploy` stops if one is missing.
 
+You do not have to make them again. The private preview page holds a copy of every one. Save its files into a folder and run `node tools/unpack.mjs that-folder`.
+
 ## Put it online
 
-1. `npx wrangler login`, then `npx wrangler d1 create meridian-store`. Copy the id it prints into `wrangler.jsonc`.
+1. Make a free account at Cloudflare. Then `npx wrangler login` (or `npx wrangler login --device`, which gives you a code to approve on your phone) and `npx wrangler d1 create meridian-store`. Copy the id it prints into `wrangler.jsonc`.
 2. Write the shop's address into `wrangler.jsonc` too, as `SITE`: your own domain, or `https://meridian-store.your-name.workers.dev`. Links people send each other need it to show a picture.
 3. `npm run seed -- --remote` makes the tables and adds every piece and size. Run it again after adding pieces. It leaves prices and stock alone.
 4. `npm run deploy`.

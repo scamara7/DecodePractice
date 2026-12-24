@@ -267,6 +267,14 @@ export function start(setup) {
     for (const el of $$('[data-fly]')) { el.style.viewTransitionName = ''; delete el.dataset.fly }
     const im = a.matches('.cell') ? $('.pic', a) : $$('.hang')[+a.dataset.i]; if (im) { im.style.viewTransitionName = 'shot'; im.dataset.fly = 1 }
   }, true)
+  // While one page glides into the next, the browser gives every touch to the root and nothing under it hears of it.
+  // So the first touch ends the glide, and a tap is passed on to what lies under the finger.
+  const root = document.documentElement
+  addEventListener('pointerdown', e => { if (e.target === root) for (const a of document.getAnimations()) if (a.effect?.pseudoElement?.startsWith('::view-transition')) a.finish() }, true)
+  addEventListener('click', e => {
+    if (e.target !== root || !e.isTrusted) return
+    let frames = 12; const pass = () => { const at = document.elementFromPoint(e.clientX, e.clientY); if (at && at !== root) at.closest('a, button, label, summary, input')?.click(); else if (frames--) requestAnimationFrame(pass) }; pass()
+  }, true)
   setInterval(beat, 1000); open(); picked(); refresh(); if ($('main')?.dataset.page !== 'order' && !X.here().back) back()
   window.awake = true; if (window.tap?.isConnected && !window.tap.disabled) window.tap.click()   // pressed before this script was there
 }

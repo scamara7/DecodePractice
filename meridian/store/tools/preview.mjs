@@ -3,7 +3,7 @@ import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, 
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frame, home } from '../web/pages.js'
-import { loose, packOf } from '../web/preview/packs.js'
+import { loose, packer } from '../web/preview/packs.js'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), [pics, sql, o] = process.argv.slice(2), out = resolve(o || join(root, 'preview')), json = f => JSON.parse(read(join(root, f), 'utf8'))
 mk(join(out, 'data'), { recursive: true })                                      // writes over an earlier preview and removes nothing
 for (const d of ['web', 'server', 'desk']) cpSync(join(root, d), join(out, d), { recursive: true, filter: f => !/fonts|touch\.png|live\.js|doc\.js|paths\.js|start\.js|index\.html/.test(f.slice(root.length)) })
@@ -31,6 +31,7 @@ write(join(out, 'index.html'), `<!DOCTYPE html>
 let n = 0; const files = [], put = (from, to) => { n++; files.push(to); mk(dirname(join(out, to)), { recursive: true }); copyFileSync(from, join(out, to)) }
 for (const d of 'sgb') if (existsSync(join(pics, d))) for (const f of readdirSync(join(pics, d))) put(join(pics, d, f), `${d}/${f}`)
 for (const f of loose(cat)) put(join(pics, f + '.webp'), f + '.webp')
-const packs = {}; for (const p of cat.pieces) for (const f of ['z/' + p.code, ...[0, 1, 2, 3, 4].flatMap(i => [`i/${p.code}-${i}-f`, `i/${p.code}-${i}-b`, `t/${p.code}-${i}`, `k/${p.code}-${i}`])]) if (!loose(cat).has(f)) (packs[packOf(f)] ||= {})[f] = read(join(pics, f + '.webp')).toString('base64')
+const packs = {}, packOf = packer(cat); for (const p of cat.pieces) for (const f of ['z/' + p.code, ...[0, 1, 2, 3, 4].flatMap(i => [`i/${p.code}-${i}-f`, `i/${p.code}-${i}-b`, `t/${p.code}-${i}`, `k/${p.code}-${i}`])]) if (!loose(cat).has(f)) (packs[packOf(f)] ||= {})[f] = read(join(pics, f + '.webp')).toString('base64')
+if (existsSync(join(pics, 'o'))) packs['o.json'] = Object.fromEntries(readdirSync(join(pics, 'o')).map(f => ['o/' + f, read(join(pics, 'o', f)).toString('base64')]))
 for (const [f, all] of Object.entries(packs)) { n += Object.keys(all).length; files.push(f); mk(dirname(join(out, f)), { recursive: true }); write(join(out, f), JSON.stringify(all)) }
 console.log('preview', out, n, 'pictures in', files.length, 'files')

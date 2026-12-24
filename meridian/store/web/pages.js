@@ -1,5 +1,5 @@
 // Page templates. They run in Node when the site is built and in the browser in the preview, so they only make strings.
-// x = { cat, href(page, arg), pic(code, color, side), sheet(code), close(code), img(name), word /* wordmark path at noon */, symbol /* path */ }
+// x = { cat, href(page, arg), pic(code, color, side), mid(code, color, side) /* only what is on the dial */, small(code, color), sheet(code), close(code), img(name), word /* wordmark path at noon */, symbol /* path */ }
 import { LINE, HOURS, ABOUT, HELP, PRIVACY, TERMS } from './words.js'
 import { esc, money, lat, tagNo, hourOf, when, shirt, piece } from './kit.js'
 
@@ -34,13 +34,13 @@ export function home(x) {
 <section class="day" id="day" aria-label="The first twelve pieces">
 <h1 class="name"><svg class="word" id="word" viewBox="0 -2 492 104" role="img" aria-label="Meridian"><path d="${x.word}"/></svg></h1><i class="brass"></i><img class="sun" src="${x.img('window.webp')}" alt="" width="456" height="624">
 <div class="wheel" id="wheel" aria-hidden="true"><svg class="rim" viewBox="-500 -500 1000 1000"><circle r="498"/>${ticks}${marks}</svg>
-${day.map((d, i) => `<span class="hang" data-i="${i}"><img ${i < 2 || i > 10 ? 'src' : 'data-src'}="${x.pic(d.code, d.color, d.side)}" alt="" width="1200" height="1500"></span>`).join('')}</div>
+${day.map((d, i) => `<span class="hang" data-i="${i}" data-h="${d.p.hour}"><img data-src="${x.mid(d.code, d.color, d.side)}" alt="" width="800" height="1000">${i ? '' : `<noscript><img src="${x.mid(d.code, d.color, d.side)}" alt=""></noscript>`}</span>`).join('')}</div>
 <ol class="track" id="track">${day.map((d, i) => `<li><a href="${x.href('piece', d.p.slug, d.color)}" data-i="${i}" draggable="false">${esc(d.p.name)}, ${low(shirt(cat, d.p).name)}</a></li>`).join('')}</ol>
 <button class="step back" id="back" type="button" aria-label="Earlier piece"></button><button class="step on" id="next" type="button" aria-label="Later piece"></button>
-<div class="tell" id="tell">${day.map((d, i) => `<article data-i="${i}"${i ? ' hidden' : ''}><p class="when">${when(cat, d.p.hour)}</p><h2>${esc(d.p.name)}</h2><p class="line">${esc(d.p.line)}</p><a class="go" href="${x.href('piece', d.p.slug, d.color)}">${esc(shirt(cat, d.p).name)}, <span data-price="${d.code}">${money(shirt(cat, d.p).price)}</span></a></article>`).join('')}</div>
+<div class="tell" id="tell">${day.map((d, i) => `<article data-i="${i}"${i ? ' hidden' : ''}><p class="when">${when(cat, d.p.hour)}</p><h2>${esc(d.p.name)}</h2><p class="line">${esc(d.p.line)}</p><a class="go" href="${x.href('piece', d.p.slug, d.color)}">${esc(shirt(cat, d.p).name)}, <span data-price="${d.code}">${money(shirt(cat, d.p).price)}</span></a></article>`).join('')}</div>${x.first || ''}
 </section>
 <section class="gate" id="gate" hidden></section>
-<section class="four" aria-label="Shop by hour">${[['06', 'ot06', 2, 'b'], ['12', 'hd12', 4, 'f'], ['18', 'sw18', 2, 'f'], ['00', 'bu00', 2, 'f']].map(([h, c, n, v]) => `<a href="${x.href('shop', h)}" data-hour="${h}"><img src="${x.pic(c, n, v)}" alt="" width="1200" height="1500" loading="lazy"><span><b>${hourOf(cat, h).time}</b>${HOURS[h]}</span></a>`).join('')}</section>
+<section class="four" aria-label="Shop by hour">${[['06', 'ot06', 2, 'b'], ['12', 'hd12', 4, 'f'], ['18', 'sw18', 2, 'f'], ['00', 'bu00', 2, 'f']].map(([h, c, n, v]) => `<a href="${x.href('shop', h)}" data-hour="${h}"><img src="${x.mid(c, n, v)}" alt="" width="800" height="1000" loading="lazy"><span><b>${hourOf(cat, h).time}</b>${HOURS[h]}</span></a>`).join('')}</section>
 <section class="hold"><h2>Before it leaves, it gets a tag, a label and one gold stitch</h2>
 <figure class="a"><img src="${x.img('tag.webp')}" alt="A cream hang tag on a waxed cord, half in shadow, printed with the name, hour, latitude and cloth of one tee." width="1040" height="1300" loading="lazy"><figcaption>The tag reads like a watch certificate: name, hour, latitude, cloth, number.</figcaption></figure>
 <figure class="b"><img src="${x.img('label.webp')}" alt="A dark red woven label inside the neck of a sweatshirt, with a size tab and one gold stitch above it." width="1380" height="920" loading="lazy"><figcaption>Woven neck label. The one gold stitch sits on the outside, at the back.</figcaption></figure>
@@ -49,14 +49,14 @@ ${day.map((d, i) => `<span class="hang" data-i="${i}"><img ${i < 2 || i > 10 ? '
 }
 
 // ——— the chart: thirteen garments down, four hours across
-const cell = (x, p) => { const g = shirt(x.cat, p); return `<a class="cell" href="${x.href('piece', p.slug)}" data-hour="${p.hour}" data-code="${p.code}" style="--lead:${p.lead};--side:${p.side === 'b' ? 1 : 0}"><span class="pic"><img src="${x.sheet(p.code)}" alt="${esc(p.name)}, ${low(g.name)}" width="2200" height="1100" loading="lazy"></span><span class="cap"><b>${esc(p.name)}</b><i data-state="${p.code}"></i></span></a>` }
+const cell = (x, p, quick) => { const g = shirt(x.cat, p); return `<a class="cell" href="${x.href('piece', p.slug)}" data-hour="${p.hour}" data-code="${p.code}" style="--lead:${p.lead};--side:${p.side === 'b' ? 1 : 0}"><span class="pic"><img src="${x.sheet(p.code)}" alt="${esc(p.name)}, ${low(g.name)}" width="2200" height="1100" loading="lazy">${quick ? `<img class="pre" src="${x.small(p.code, p.lead)}" alt="" width="320" height="400">` : ''}</span><span class="cap"><b>${esc(p.name)}</b><i data-state="${p.code}"></i></span></a>` }
 export function shop(x) {
   const { cat } = x
   return { title: 'All 52 pieces', desc: 'Thirteen garments, each drawn four times: at dawn, at noon, at dusk and at midnight.', page: 'shop', html: `<main id="main" class="chart" data-page="shop">
 <header class="head"><h1>Thirteen garments, four hours each</h1></header>
 <nav class="jump" aria-label="Garments">${cat.garments.map(g => `<a href="#g-${g.code}" data-jump="g-${g.code}">${esc(g.name)}</a>`).join('')}</nav>
 <div class="hourbar" role="group" aria-label="Hours">${cat.hours.map(h => `<button type="button" data-only="${h.id}" data-hour="${h.id}" aria-pressed="false"><b>${h.time}</b><span>${h.name}</span></button>`).join('')}</div>
-<div class="rows" id="rows">${cat.garments.map(g => `<section class="row" id="g-${g.code}"><h2>${esc(g.name)}<span data-from="${g.code}">${money(g.price)}</span></h2><p>${esc(g.fabric)}</p><div class="cells">${cat.hours.map(h => cell(x, cat.pieces.find(p => p.garment === g.code && p.hour === h.id))).join('')}</div></section>`).join('')}</div>
+<div class="rows" id="rows">${cat.garments.map((g, i) => `<section class="row" id="g-${g.code}"><h2>${esc(g.name)}<span data-from="${g.code}">${money(g.price)}</span></h2><p>${esc(g.fabric)}</p><div class="cells">${cat.hours.map(h => cell(x, cat.pieces.find(p => p.garment === g.code && p.hour === h.id), x.first && i < 2)).join('')}</div></section>`).join('')}</div>
 <fieldset class="latbar" id="latbar"><legend>Turn all 52 to</legend><label class="best"><input type="radio" name="all" value="" checked><span>Mixed<small>our pick</small></span></label>${[['66N', 'cold'], ['23N', 'dry'], ['0', 'loud'], ['23S', 'earth'], ['66S', 'black']].map(([l, t], i) => `<label><input type="radio" name="all" value="${i}"><span>${lat(l)}<small>${t}</small></span></label>`).join('')}</fieldset></main>` }
 }
 

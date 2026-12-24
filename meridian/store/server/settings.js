@@ -1,10 +1,11 @@
 import { refuse, clean, isEmail, note } from './web.js';
-import { realDate, noon } from './noon.js';
+import { realDate, noon, firstNoon } from './noon.js';
+import { catalog } from './catalog.js';
 
 export const DEFAULTS = {
   mode: 'soon', drop_date: null, currency: 'usd', countries: ['US'],
   ship: { flat: 900, free_over: 20000, min_days: 3, max_days: 7 },
-  made_days: 15, per_sku: 3, per_order: 12, tax: false, company: 'Meridian', address: '', email: '', order_note: '',
+  made_days: 15, made_of: {}, per_sku: 3, per_order: 12, tax: false, company: 'Meridian', address: '', email: '', order_note: '',
 };
 
 export const readSettings = c => c.sql('SELECT name, value FROM settings');
@@ -15,11 +16,19 @@ export function settingsFrom(rows) {
 }
 export const settings = async c => settingsFrom((await readSettings(c).all()).results);
 
+/** Where the law lets a customer call off an online order: the EU, Iceland, Liechtenstein, Norway and the UK. */
+export const EUROPE = 'AT BE BG CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ');
+
+/** True when we know where a visitor is and do not ship there. */
+export const away = (c, s) => !!c.cf?.country && !s.countries.includes(c.cf.country);
+
 /** Whether this visitor may buy now, and when they may if not. */
 export function opening(c, s) {
   if (s.mode === 'open') return { open: true, opens_at: null };
   if (s.mode !== 'drop' || !realDate(s.drop_date)) return { open: false, opens_at: null };
-  const opens_at = noon(s.drop_date, c.tz);
+  let opens_at = noon(s.drop_date, c.tz);
+  // Someone we cannot ship to waits for noon at home, the first country on the list. Or a robot in Auckland would empty the shelf while New York sleeps.
+  if (away(c, s)) opens_at = Math.max(opens_at, firstNoon(s.drop_date, s.countries[0]));
   return { open: c.now >= opens_at, opens_at };
 }
 
@@ -43,6 +52,8 @@ const CHECK = {
   ship: [v => v && whole(v.flat, 0, 100000) && (v.free_over === null || whole(v.free_over, 0, 10000000)) && whole(v.min_days, 1, 60) && whole(v.max_days, v.min_days, 60)
     ? { flat: v.flat, free_over: v.free_over, min_days: v.min_days, max_days: v.max_days } : undefined, 'Check the shipping price, the free shipping amount and the days (1 to 60, shortest first).'],
   made_days: [v => whole(v, 1, 60) ? v : undefined, 'Use a whole number of working days from 1 to 60.'],
+  made_of: [v => v && typeof v === 'object' && Object.entries(v).every(([g, t]) => catalog.garments.some(x => x.code === g) && typeof t === 'string' && t.length <= 200)
+    ? Object.fromEntries(Object.entries(v).map(([g, t]) => [g, clean(t, 200)]).filter(([, t]) => t)) : undefined, 'Use up to 200 characters for each garment.'],
   per_sku: [v => whole(v, 1, 20) ? v : undefined, 'Use a whole number from 1 to 20.'],
   per_order: [v => whole(v, 1, 100) ? v : undefined, 'Use a whole number from 1 to 100.'],
   tax: [v => typeof v === 'boolean' ? v : undefined, 'Use on or off.'],
@@ -61,8 +72,12 @@ export async function saveSettings(c, input) {
   }
   const next = { ...await settings(c), ...good };
   if (!Object.keys(fields).length && next.mode === 'drop' && !next.drop_date) fields.drop_date = 'Choose the day of the drop first.';
+  // Shoppers must be able to see who they are buying from.
+  const missing = next.mode === 'soon' ? [] : ['company', 'address', 'email'].filter(k => !next[k]);
+  if (missing.length && 'mode' in good) fields.mode = 'Add your company name, street address and email first. Shoppers must see them before they pay.';
+  else for (const k of missing) if (k in good) fields[k] = 'The shop needs this for as long as it is open.';
   const bad = Object.keys(fields);
-  if (bad.length) refuse(400, 'settings', `${bad[0]}: ${fields[bad[0]]}`, { fields });
+  if (bad.length) refuse(400, 'settings', fields[bad[0]], { fields });
   if (Object.keys(good).length) await c.db.batch([
     ...Object.entries(good).map(([name, v]) => c.sql('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(v))),
     note(c, '', 'settings', good),

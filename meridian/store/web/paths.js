@@ -9,6 +9,7 @@ export const paths = cat => ({
     return `/${page}${arg ? '#' + arg : ''}`
   },
   pic: (code, color, side) => `/i/${code}-${color}-${side}.webp`,
+  mid: (code, color, side) => `/m/${code}-${color}-${side}.webp`,
   small: (code, color) => `/k/${code}-${color}.webp`,
   sheet: code => `/s/${code}.webp`,
   close: code => `/z/${code}.webp`,

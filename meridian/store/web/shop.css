@@ -106,7 +106,7 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .cells{display:grid;grid-template-columns:repeat(2,1fr)}
 .cell{position:relative;display:block;aspect-ratio:4/5.35;background:var(--sky);color:var(--ink);text-decoration:none;overflow:hidden}
 .pic{position:absolute;inset:0 0 auto;aspect-ratio:4/5;overflow:hidden}
-.pic img{width:500%;max-width:none;height:200%;transform:translate(calc(var(--n,var(--lead))*-20%),calc(var(--side)*-50%));transition:transform .8s cubic-bezier(.3,.8,.2,1)}
+.pic .pre{position:absolute;inset:0;width:100%;height:100%;transform:none}.pic img:not(.pre){width:500%;max-width:none;height:200%;transform:translate(calc(var(--n,var(--lead))*-20%),calc(var(--side)*-50%));transition:transform .8s cubic-bezier(.3,.8,.2,1)}
 .cap{position:absolute;inset:auto 0 0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 10px;padding:0 12px 11px;line-height:1.1}.cap b{font:600 clamp(20px,5.2vw,27px)/1 var(--head)}.cap i{font-style:normal;font-size:15px}
 .cell:focus-visible{outline-offset:-5px}
 .chart[data-only] .cell{display:none}.chart[data-only="06"] [data-hour="06"].cell,.chart[data-only="12"] [data-hour="12"].cell,.chart[data-only="18"] [data-hour="18"].cell,.chart[data-only="00"] [data-hour="00"].cell{display:block}

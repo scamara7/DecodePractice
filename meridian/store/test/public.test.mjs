@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { open, from, SITE } from './shop.mjs';
 import { freshDb, nodeD1 } from './d1.mjs';
-import { noon, wall, day, safeZone, realDate } from '../server/noon.js';
+import { noon, firstNoon, wall, day, safeZone, realDate } from '../server/noon.js';
 import { network, isEmail, same } from '../server/web.js';
 import { LETTERS, trackLink } from '../server/mail.js';
 import { DEFAULTS } from '../server/settings.js';
@@ -52,14 +52,49 @@ test('the drop opens at each visitor’s own noon, and checkout checks it again'
   assert.deepEqual([soon.error, soon.opens_at], ['closed', null]);
 });
 
-test('the store in one look: shape, stock levels, three queries', async () => {
+test('somebody we cannot ship to waits for noon at home', async () => {
+  const t = await open({ settings: { mode: 'drop', drop_date: '2027-03-20', countries: ['US', 'CA'] }, stock: { [A]: 9 } });
+  const see = async (country, timezone) => { const s = await t.get('/api/store', { cf: { country, timezone } }); return [s.away, new Date(s.opens_at).toISOString().slice(0, 16)]; };
+  assert.deepEqual(await see('US', 'America/Los_Angeles'), [false, '2027-03-20T19:00']);
+  assert.deepEqual(await see('CA', 'America/St_Johns'), [false, '2027-03-20T14:30']);
+  assert.deepEqual(await see('NZ', 'Pacific/Auckland'), [true, '2027-03-20T16:00']); // noon in New York
+  assert.deepEqual(await see('T1', 'Asia/Tokyo'), [true, '2027-03-20T16:00']); // Tor
+  assert.deepEqual(await see('WS', 'Pacific/Pago_Pago'), [true, '2027-03-20T23:00']); // later than home: still their own noon
+  assert.deepEqual([firstNoon('2027-03-20', 'NZ'), firstNoon('2027-07-01', 'GB'), firstNoon('2027-03-20', '??')].map(x => new Date(x).toISOString().slice(0, 16)), ['2027-03-19T22:15', '2027-07-01T11:00', '2027-03-20T16:00']);
+  t.ms = utc('2027-03-20T15:59Z');
+  assert.equal((await t.buy({ [A]: 1 }, { cf: { country: 'NZ', timezone: 'Pacific/Auckland' } })).status, 409);
+});
+
+test('the shelf is read once and then remembered, until something a visitor can see changes', async () => {
+  const t = await open({ stock: { [A]: 30 } }), prepare = t.db.prepare.bind(t.db);
+  await t.signIn();
+  let n = 0;
+  t.db.prepare = q => (n++, prepare(q));
+  const see = async () => { n = 0; const s = await t.get('/api/store'); return [n, s.pieces.ot12?.stock[1], s.pieces.ot12?.price]; };
+  assert.deepEqual(await see(), [6, '002000', 15000]);
+  assert.deepEqual(await see(), [2, '002000', 15000]);
+  await t.buy({ [A]: 3 });
+  assert.deepEqual(await see(), [2, '002000', 15000]); // 27 left looks like 30
+  await t.setLeft(A, 3);
+  assert.deepEqual(await see(), [6, '001000', 15000]);
+  await t.setLeft(A, null);
+  assert.deepEqual(await see(), [6, '00m000', 15000]);
+  await t.desk('piece', { code: 'ot12', price: 9900 });
+  assert.deepEqual(await see(), [6, '00m000', 9900]);
+  await t.desk('piece', { code: 'ot12', state: 'off' });
+  assert.deepEqual((await see()).slice(1), [undefined, undefined]);
+  await t.db.exec(`UPDATE shelf SET made = '1 1'`); // from another version of the catalog
+  assert.equal((await see())[0], 6);
+});
+
+test('the store in one look: shape and stock levels', async () => {
   const t = await open({ stock: { 'OT12-66N-XS': 1, 'OT12-66N-S': 3, 'OT12-66N-M': 4, 'OT12-66N-L': null } });
   await t.db.exec(`UPDATE pieces SET state = 'off' WHERE code = 'ot06'`);
   const prepare = t.db.prepare.bind(t.db);
   let n = 0;
   t.db.prepare = q => (n++, prepare(q));
   const s = await t.get('/api/store', { tz: 'America/New_York' });
-  assert.ok(n <= 3, `${n} queries`);
+  assert.ok(n <= 6, `${n} queries`);
   assert.equal(Object.keys(s.pieces).length, 51);
   assert.deepEqual(s.pieces.ot12, { price: 15000, state: 'on', stock: ['112m00', '000000', '000000', '000000', '000000'] });
   assert.equal(s.pieces.yt12.stock[0].length, 5);
@@ -124,9 +159,10 @@ test('the list and the message box: checked, limited, and no addresses kept', as
 
 test('small things: networks, emails, comparing', () => {
   assert.equal(network('2001:db8:1:2:3:4:5:6'), network('2001:0db8:1:2::9'));
-  assert.notEqual(network('2001:db8:1:2::1'), network('2001:db8:1:3::1'));
+  assert.equal(network('2001:db8:1:2::1'), network('2001:db8:1:ff::1')); // one home line
+  assert.notEqual(network('2001:db8:1:2::1'), network('2001:db8:1:102::1'));
   assert.equal(network('::ffff:192.0.2.1'), '192.0.2.1');
-  assert.equal(network('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(network('2001:db8::1'), '2001:db8:0:0::/56');
   assert.ok(isEmail('a.b+c@mail.example.co.uk') && !isEmail('a@b@example.com') && !isEmail('a\n@example.com'));
   assert.ok(same('abc', 'abc') && !same('abc', 'abd') && !same('abc', 'ab') && !same('ab', 'abc') && !same('', 'a') && !same('a', '') && same('', ''));
 });

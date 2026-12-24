@@ -1,4 +1,4 @@
-// Three letters to customers, sent through Resend when it is set up. A letter that fails is noted, nothing more.
+// Four letters to customers, sent through Resend when it is set up. A letter that fails is noted, nothing more.
 import { note } from './web.js';
 import { settings } from './settings.js';
 
@@ -58,6 +58,13 @@ export const LETTERS = {
       ...(link ? [{ label: 'Follow the parcel', link }] : []), page(o),
     ]);
   },
+  withdrawn(o, lines, s) {
+    return letter(s, `You withdrew from order ${o.id}`, [
+      `We received your withdrawal from order ${o.id} on ${new Date(o.asked).toUTCString()}.`,
+      'Please send the pieces back within 14 days. We refund the price and the standard shipping you paid as soon as they are back with us.',
+      { rows: lines.map(l => [l.name, `× ${l.qty}`]) }, page(o),
+    ]);
+  },
   refunded(o, lines, s, amount) {
     return letter(s, `Refund for order ${o.id}`, [
       `We have refunded ${money(amount, o.currency)} for your order ${o.id}. It goes back to the way you paid, usually within 5 to 10 days.`, page(o),
@@ -72,6 +79,7 @@ export async function mail(c, kind, id, amount = 0) {
     const o = await c.sql('SELECT * FROM orders WHERE id = ?', id).first();
     if (!o?.email) return;
     const lines = (await c.sql('SELECT * FROM lines WHERE order_id = ? ORDER BY rowid', id).all()).results, s = await settings(c);
+    o.asked = c.now;
     const { subject, text, html } = LETTERS[kind](o, lines, s, amount);
     const go = c.env.MAIL_FETCH || fetch; // MAIL_FETCH: tests only
     const r = await go('https://api.resend.com/emails', {

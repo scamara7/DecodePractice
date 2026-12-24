@@ -23,7 +23,7 @@ const pix = pictures(cat), paths = {
     if (page === 'order' && arg) { know(arg.id, arg.key); return '#order-' + arg.id }
     return '#' + page + (arg ? '-' + arg : '')
   },
-  pic: (c, n, v) => pix.url(`i/${c}-${n}-${v}`), small: (c, n) => pix.url(`k/${c}-${n}`), sheet: c => `s/${c}.webp`, close: c => pix.url(`z/${c}`), img: n => `b/${n}`, mesh: g => `g/${g}.json`, light: g => `g/${g}.webp`, cloth: (c, n) => pix.later(`t/${c}-${n}`),
+  pic: (c, n, v) => pix.url(`i/${c}-${n}-${v}`), mid: (c, n, v) => `m/${c}-${n}-${v}.webp`, small: (c, n) => pix.url(`k/${c}-${n}`), sheet: c => `s/${c}.webp`, close: c => pix.url(`z/${c}`), img: n => `b/${n}`, mesh: g => `g/${g}.json`, light: g => `g/${g}.webp`, cloth: (c, n) => pix.later(`t/${c}-${n}`),
 }
 const x = { cat, ...paths, word: marks.hours[24][0], symbol: marks.symbol }, all = routes(cat)
 
@@ -37,7 +37,7 @@ let db, jar = '', saving = 0, session = null, away = null
 const env = { STRIPE_KEY: 'sk_test_preview', STRIPE_HOOK: 'whsec_preview', DESK_PASSWORD: 'the preview needs none', JAR: { get: () => jar, set: c => { jar = c.split(';')[0] } } }, ctx = { waitUntil: p => p?.catch?.(() => {}) }
 const till = fakeStripe({ hook: env.STRIPE_HOOK, onEvent: (body, signature) => handle(new Request(SITE + '/api/stripe', { method: 'POST', body, headers: { 'stripe-signature': signature } }), env, ctx) })
 env.STRIPE_FETCH = till.fetch
-const keep = () => { clearTimeout(saving); saving = setTimeout(() => store.set({ v: 1, db: db.export(), till: till.save(), at: Date.now() }), 300) }
+const keep = () => { clearTimeout(saving); saving = setTimeout(() => store.set({ v: 2, db: db.export(), till: till.save(), at: Date.now() }), 300) }
 let sql = null
 async function engine(file) {                                                      // SQLite as WebAssembly, or as plain JavaScript where that is not allowed
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'web/preview/' + file; s.onload = ok; s.onerror = () => no(new Error('The preview could not load its database.')); document.head.append(s) })
@@ -45,7 +45,7 @@ async function engine(file) {                                                   
 }
 async function setUp(fresh) {
   const SQL = sql ||= await engine('sql-wasm-inline.js').catch(() => engine('sql-asm.js')), old = fresh ? null : await store.get()
-  if (old?.v === 1 && Date.now() - old.at < 20 * 86400000) { db = openD1(SQL, old.db); till.load(old.till) } else { db = openD1(SQL); await db.exec(SCHEMA); await db.exec(seed(cat)); till.load(await demo(db, cat, Date.now())); keep() }
+  if (old?.v === 2 && Date.now() - old.at < 20 * 86400000) { db = openD1(SQL, old.db); till.load(old.till) } else { db = openD1(SQL); await db.exec(SCHEMA); await db.exec(seed(cat)); till.load(await demo(db, cat, Date.now())); keep() }
   env.DB = db
 }
 let ready = null

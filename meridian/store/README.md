@@ -19,13 +19,13 @@ A new store starts closed ("coming soon") with every size at zero. Count the sto
 
 ## Pictures
 
-The photos, the 3D garments and the cloth for them are about 150 MB, so they are not in this repository. Put them in `pictures/` (folders `i k s t z g b o`). They are made from the artwork in `../designs`:
+The photos, the 3D garments and the cloth for them are about 150 MB, so they are not in this repository. Put them in `pictures/` (folders `i k m s t z g b o`). They are made from the artwork in `../designs`:
 
 | Step | What it makes |
 | --- | --- |
 | `tools/pictures.py` | product photos, card sheets, cloth |
 | `tools/bake3d.py`, then `tools/pack3d.py` | the garments you can turn |
-| `tools/extras.py` | thumbnails, close-ups, link cards, marks |
+| `tools/extras.py` | thumbnails, front page pictures, close-ups, link cards, marks |
 
 `npm run deploy` stops if one is missing.
 

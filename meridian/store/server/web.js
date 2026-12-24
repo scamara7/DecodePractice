@@ -76,13 +76,13 @@ export async function who(c) {
   const ip = (c.request.headers.get('cf-connecting-ip') || 'local').trim().toLowerCase();
   return (await hmac(`address:${c.env.STRIPE_KEY || ''}:${c.env.DESK_PASSWORD || ''}`, network(ip))).slice(0, 32);
 }
-/** One home or phone gets a whole IPv6 /64, so that is what counts as one address. */
+/** One home line gets up to a whole IPv6 /56, so that is what counts as one address. */
 export function network(ip) {
   if (!ip.includes(':') || /^::ffff:\d+\./.test(ip)) return ip.replace('::ffff:', '');
   const [head, tail] = ip.split('::');
   const a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
   const full = tail === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
-  return full.slice(0, 4).map(g => parseInt(g, 16).toString(16)).join(':') + '::/64';
+  return full.slice(0, 4).map((g, i) => (parseInt(g, 16) & (i < 3 ? 0xffff : 0xff00)).toString(16)).join(':') + '::/56';
 }
 
 /** Counts one try and returns how many there were in this window. A single statement, so parallel tries all count. */

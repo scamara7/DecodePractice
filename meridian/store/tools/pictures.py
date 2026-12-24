@@ -61,7 +61,7 @@ def put(path, p, q):
 def one(d):
     gid, hr = d.split('/'); code = CODE[gid]+hr; mk = f'{OUT}/mk/{code}'; src = max(os.path.getmtime(f'{S}/designs/{d}/{f}') for f in os.listdir(f'{S}/designs/{d}') if f.endswith('.py'))
     if os.path.exists(mk) and os.path.getmtime(mk) > src: return
-    t = time.time(); fresh(); m = st.load_design(d); sh = {v: mock.Shot(gid, v) for v in ('front', 'back')}; lining(sh, m.META.get('hood') == 'lining'); Q = atlas(gid); ps = st.panels(gid); pp = min(2400/max(max(st.size(gid, p, 1)) for p in ps), 30); sheet = np.zeros((2*CH, 5*CW, 4), np.float32)
+    t = time.time(); fresh(); m = st.load_design(d); sh = {v: mock.Shot(gid, v) for v in ('front', 'back')}; lining(sh, m.META.get('hood') == 'lining'); b = sh['back']; i = b.names.index('back')+1 if 'back' in b.names else 0; b.c[(b.c == 2*i+1) & (i > 0)] = 2*i; Q = atlas(gid); ps = st.panels(gid); pp = min(2400/max(max(st.size(gid, p, 1)) for p in ps), 30); sheet = np.zeros((2*CH, 5*CW, 4), np.float32)
     for n, c in enumerate(m.META['colors']):
         A = {p: st.render(m, p, c, pp) for p in ps}; A = {p: None if a is None else np.array(a, np.float32) for p, a in A.items()}; tex = np.empty((Q['h'], Q['w'], 3), np.float32); tex[:] = lin(hex2rgb(c['garment'])); P = {}
         for p in ps: w, h = st.size(gid, p, pp); P[p] = cloth(sh['front'], p, c, A[p], w, h); x, y, w, h = Q['panels'][p]; tex[y:y+h, x:x+w] = cv2.resize(P[p], (w, h), interpolation=cv2.INTER_AREA)[:Q['h']-y, :Q['w']-x]

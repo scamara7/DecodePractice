@@ -52,10 +52,11 @@ export async function demo(db, catalog, now) {
   const log = (at, ref, what, detail = '') => add('INSERT INTO log (at, ref, what, detail) VALUES (?, ?, ?, ?)', at, ref, what, detail);
 
   for (const [name, value] of Object.entries({
-    mode: 'open', countries: ['US', 'CA', 'GB', 'FR', 'DE', 'JP', 'AU'], ship: SHIP, company: 'Meridian', email: 'help@example.com',
+    mode: 'open', countries: ['US', 'CA', 'GB', 'FR', 'DE', 'JP', 'AU'], ship: SHIP, company: 'Meridian', address: 'Your street address goes here', email: 'help@example.com',
     order_note: 'Every piece is folded by hand. If something is not right, write to us and we fix it.',
   })) add('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value', name, JSON.stringify(value));
   add(`UPDATE pieces SET state = 'soon' WHERE code = ?`, SOON);
+  add('INSERT INTO events (id, at) VALUES (?, ?)', 'evt_demo', now); // Stripe is heard
 
   // Middle sizes sell most, so more of them are made.
   const usual = { XS: 6, S: 12, M: 18, L: 18, XL: 12, XXL: 6 }, left = {};

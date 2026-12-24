@@ -27,6 +27,19 @@ export function wall(date, hour, zone) {
 }
 export const noon = (date, zone) => wall(date, 12, zone);
 
+/** The first noon a country has on `date`, in its easternmost zone. The last answer is kept: asking about thirty zones takes a while. */
+let kept = { key: '', at: 0 };
+export function firstNoon(date, country) {
+  const key = date + country, about = Date.parse(date + 'T12:00:00Z');
+  if (kept.key !== key) {
+    let zones = [];
+    try { const l = new Intl.Locale('und-' + country); zones = (l.getTimeZones ? l.getTimeZones() : l.timeZones) || []; } catch { /* no such list here */ }
+    const [east = 'America/New_York'] = zones.map(z => [z, offset(about, z)]).sort((a, b) => b[1] - a[1]).map(z => z[0]);
+    kept = { key, at: noon(date, east) };
+  }
+  return kept.at;
+}
+
 /** Today's date in a zone, `back` days ago. */
 export function day(ms, zone, back = 0) {
   const p = parts(ms, zone);

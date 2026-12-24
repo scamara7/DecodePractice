@@ -62,7 +62,7 @@ function put(sku, qty = 1) { const l = lines.find(l => l.sku === sku), max = sho
 const trouble = {}                                                               // sku → what the server said is left
 function bagHTML(tag) {
   const rows = lines.map(l => ({ l, i: readSku(X.cat, l.sku) })).filter(r => r.i), sub = tag === 'h1' ? 'h2' : 'h3'
-  if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.pic('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi called Noon." width="1200" height="1500"><h2>Nothing in here yet</h2><p>Noon is guarding an empty bag.</p><a class="btn main" href="${X.href('shop')}">See all 52</a></div></div>`
+  if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.mid('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi called Noon." width="800" height="1000"><h2>Nothing in here yet</h2><p>Noon is guarding an empty bag.</p><a class="btn main" href="${X.href('shop')}">See all 52</a></div></div>`
   const goods = rows.reduce((a, { l, i }) => a + price(i.p.code) * l.qty, 0), s = shop?.ship, free = s && (s.flat === 0 || (s.free_over !== null && goods >= s.free_over)), post = s ? free ? 0 : s.flat : 0, bad = rows.some(({ l, i }) => l.sku in trouble || level(i.p.code, i.color, i.size) === '0'), made = rows.some(({ i }) => level(i.p.code, i.color, i.size) === 'm')
   return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div>${rows.map(({ l, i }) => {
     const out = shop && level(i.p.code, i.color, i.size) === '0', left = trouble[l.sku], msg = left === 0 || out ? 'Sold out. Take it out to go on.' : left ? `Only ${left} left.` : ''
@@ -135,6 +135,7 @@ const pages = {
   },
   shop() {
     const main = $('.chart'), rows = $('#rows')
+    for (const pre of $$('.pre', rows)) { const big = pre.previousElementSibling; big.complete ? pre.remove() : big.addEventListener('load', () => pre.remove(), { once: true }) }   // small pictures hold the place
     const only = h => { h ? main.dataset.only = h : delete main.dataset.only; lightUp(h || ambient()); $$('[data-only]', $('.hourbar')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.only === h))) }
     $('.hourbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; only(on ? '' : b.dataset.only); const y = rows.getBoundingClientRect().top + scrollY - 112; if (scrollY > y) scrollTo({ top: y }) })
     $('#latbar').addEventListener('change', e => { const v = e.target.value; v === '' ? rows.style.removeProperty('--n') : rows.style.setProperty('--n', v); $$('.cell', rows).forEach(a => { const p = piece(X.cat, a.dataset.code); a.href = X.href('piece', p.slug, v === '' ? undefined : +v) }) })

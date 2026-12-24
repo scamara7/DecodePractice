@@ -12,7 +12,7 @@ for (const f of ['sql-wasm-inline.js', 'sql-asm.js']) copyFileSync(join(sql, f),
 const c = join(out, 'server/catalog.js'), t = read(c, 'utf8'), line = "import catalog from '../data/catalog.json' with { type: 'json' };"
 if (!t.includes(line)) throw new Error('server/catalog.js changed: adjust tools/preview.mjs')
 write(c, t.replace(line, "const catalog = await (await fetch(new URL('../data/catalog.json', import.meta.url))).json();"))
-const cat = json('data/catalog.json'), marks = json('data/marks.json'), x = { cat, href: (p, a, n) => p === 'home' ? '#home' : p === 'piece' ? `#p-${a}` : '#' + p + (a ? '-' + a : ''), pic: (c, n, v) => `i/${c}-${n}-${v}.webp`, sheet: c => `s/${c}.webp`, img: n => `b/${n}`, word: marks.hours[24][0], symbol: marks.symbol }
+const cat = json('data/catalog.json'), marks = json('data/marks.json'), x = { cat, href: (p, a, n) => p === 'home' ? '#home' : p === 'piece' ? `#p-${a}` : '#' + p + (a ? '-' + a : ''), pic: (c, n, v) => `i/${c}-${n}-${v}.webp`, mid: (c, n, v) => `m/${c}-${n}-${v}.webp`, sheet: c => `s/${c}.webp`, img: n => `b/${n}`, word: marks.hours[24][0], symbol: marks.symbol }
 write(join(out, 'index.html'), `<!DOCTYPE html>
 <html lang="en" data-page="home" data-hour="12">
 <head><meta charset="utf-8"><title>Meridian store</title>

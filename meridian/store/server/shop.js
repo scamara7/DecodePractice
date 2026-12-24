@@ -1,27 +1,36 @@
 // What customers can ask for.
-import { item, pieces, skusOf } from './catalog.js';
-import { readSettings, settingsFrom, settings, opening } from './settings.js';
-import { body, bytes, refuse, limit, hit, who, same, token, isEmail, clean } from './web.js';
+import { item, pieces, skusOf, EDITION } from './catalog.js';
+import { readSettings, settingsFrom, settings, opening, away, EUROPE } from './settings.js';
+import { body, bytes, refuse, limit, hit, who, same, token, isEmail, clean, note } from './web.js';
 import { signed } from './stripe.js';
-import { trackLink } from './mail.js';
+import { mail, trackLink } from './mail.js';
 import { reserve, openPayment, reconcile, handleEvent, getOrder, getLines, lineView, isOrderId } from './orders.js';
 
 const level = left => left === undefined ? '0' : left === null ? 'm' : left <= 0 ? '0' : left <= 3 ? '1' : '2';
 
 export async function store(c) {
+  const [set, kept] = await c.db.batch([readSettings(c), c.sql('SELECT version, made, pieces FROM shelf')]);
+  const s = settingsFrom(set.results), shelf = kept.results[0];
+  return {
+    now: c.now, mode: s.mode, ...opening(c, s), tz: c.tz, city: c.cf.city || (c.tz.includes('/') ? c.tz.split('/').at(-1).replace(/_/g, ' ') : null), country: c.cf.country || null, away: away(c, s),
+    europe: s.countries.some(x => EUROPE.includes(x)),
+    currency: s.currency, countries: s.countries, ship: s.ship, made_days: s.made_days, made_of: s.made_of, per_sku: s.per_sku, per_order: s.per_order,
+    company: s.company, address: s.address, email: s.email, pieces: shelf?.made === `${shelf?.version} ${EDITION}` ? JSON.parse(shelf.pieces) : await lookAtShelf(c),
+  };
+}
+
+/** Goes through every size and keeps the answer for the visits after this one, until a trigger in schema.js says that something changed. */
+async function lookAtShelf(c) {
   // The condition matches the index stock_there word for word, so sold-out rows are not even read.
-  const [set, own, stock] = await c.db.batch([readSettings(c), c.sql('SELECT code, price, state FROM pieces'), c.sql('SELECT sku, left FROM stock WHERE left IS NULL OR left > 0')]);
-  const s = settingsFrom(set.results), left = new Map(stock.results.map(r => [r.sku, r.left]));
-  const shown = {};
+  const [shelf, own, stock] = await c.db.batch([c.sql('SELECT version FROM shelf'), c.sql('SELECT code, price, state FROM pieces'), c.sql('SELECT sku, left FROM stock WHERE left IS NULL OR left > 0')]);
+  const left = new Map(stock.results.map(r => [r.sku, r.left])), shown = {}, { version } = shelf.results[0];
   for (const { code, price, state } of own.results) {
     const piece = pieces.get(code);
     if (piece && state !== 'off') shown[code] = { price, state, stock: skusOf(piece).map(row => row.map(sku => level(left.get(sku))).join('')) };
   }
-  return {
-    now: c.now, mode: s.mode, ...opening(c, s), tz: c.tz, city: c.cf.city || (c.tz.includes('/') ? c.tz.split('/').at(-1).replace(/_/g, ' ') : null),
-    currency: s.currency, countries: s.countries, ship: s.ship, made_days: s.made_days, per_sku: s.per_sku, per_order: s.per_order,
-    company: s.company, address: s.address, email: s.email, pieces: shown,
-  };
+  // Not kept if it changed again in the meantime: then the next visit looks.
+  await c.sql('UPDATE shelf SET pieces = ?, made = ? WHERE version = ?', JSON.stringify(shown), `${version} ${EDITION}`, version).run();
+  return shown;
 }
 
 const bag = (message, more) => refuse(400, 'bag', message, more);
@@ -53,7 +62,7 @@ async function readBag(c, lines, s) {
 
 export async function checkout(c) {
   const input = await body(c.request), name = await who(c);
-  await limit(c, name, 'checkout', 30, 10);
+  await limit(c, name, 'checkout', 120, 10);
   const s = await settings(c), { open, opens_at } = opening(c, s);
   if (!open) refuse(409, 'closed', opens_at ? 'The doors open at noon, your time.' : 'Nothing is for sale yet.', { opens_at });
   const lines = await readBag(c, input.lines, s);
@@ -79,19 +88,35 @@ async function fresh(c, order, close) {
 export async function cancel(c) {
   const { id, key } = await body(c.request);
   const order = await fresh(c, await mine(c, id, key), true);
-  return { ok: true, state: order.state };
+  return { ok: true, state: order.state, pending: !!order.pending };
 }
 
 export async function order(c) {
   const q = c.url.searchParams, o = await fresh(c, await mine(c, q.get('id'), q.get('key') || ''), false);
-  const lines = await getLines(c, o.id), s = await settings(c);
+  const lines = await getLines(c, o.id), s = await settings(c), europe = canWithdraw(o);
   return {
     id: o.id, state: o.state, pending: !!o.pending, created: o.created, paid: o.paid, shipped: o.shipped, delivered: o.delivered,
     items: lines.map(lineView), made: lines.some(l => l.made), made_days: s.made_days, count: o.count, currency: o.currency,
     subtotal: o.subtotal, shipping: o.shipping, tax: o.tax, discount: o.discount, total: o.total, refunded: o.refunded,
     city: o.city || '', country: o.country || '', email: o.email ? o.email[0] : '',
     carrier: o.carrier || '', tracking: o.tracking || '', track: trackLink(o.carrier, o.tracking), note: s.order_note,
+    can_withdraw: europe, withdrawn: europe ? await withdrawn(c, o) : null,
   };
+}
+
+// In the EU and the UK an online order can be called off with a button, for 14 days after it arrives. We take it later too: the desk decides.
+const canWithdraw = o => EUROPE.includes(o.country) && ['paid', 'shipped', 'delivered'].includes(o.state);
+const withdrawn = (c, o) => c.sql(`SELECT at FROM log WHERE ref = ? AND what = 'withdrawn'`, o.id).first('at');
+export async function withdraw(c) {
+  const { id, key } = await body(c.request), o = await mine(c, id, key);
+  if (!canWithdraw(o)) refuse(409, 'state', 'This order cannot be called off here. Please write to us.');
+  let at = await withdrawn(c, o);
+  if (!at) {
+    at = c.now;
+    await c.db.batch([note(c, o.id, 'withdrawn'), c.sql('UPDATE orders SET flag = ? WHERE id = ?', 'The customer withdrew from this order. Refund it within 14 days, or once the pieces are back.', o.id)]);
+    c.later(mail(c, 'withdrawn', o.id));
+  }
+  return { ok: true, withdrawn: at };
 }
 
 const email = x => isEmail(x = clean(x, 300)) ? x.toLowerCase() : refuse(400, 'email', 'That email address does not look right.');
@@ -109,7 +134,8 @@ export async function message(c) {
   if (text.length < 2) refuse(400, 'text', 'Please write your message first.');
   if (text.length > 4000) refuse(400, 'text', 'Please keep it under 4,000 characters.');
   await limit(c, await who(c), 'message', 5, 60);
-  await c.sql('INSERT INTO messages (at, email, order_id, text) VALUES (?, ?, ?, ?)', c.now, from, clean(input.order, 20), text).run();
+  const about = clean(input.order, 20), id = about.toUpperCase().replace(/^#/, '');
+  await c.sql('INSERT INTO messages (at, email, order_id, text) VALUES (?, ?, ?, ?)', c.now, from, isOrderId(id) ? id : about, text).run();
   return { ok: true };
 }
 

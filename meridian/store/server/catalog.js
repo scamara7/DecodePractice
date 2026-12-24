@@ -23,3 +23,6 @@ export function item(sku) {
 
 /** Every SKU of a piece: one array per color, in lats order, sizes in the garment's order. */
 export const skusOf = piece => catalog.lats.map(lat => garmentOf(piece).sizes.map(size => `${piece.code.toUpperCase()}-${lat}-${size}`));
+
+/** A number that changes when the list of SKUs does. */
+export const EDITION = [...[...pieces.values()].flatMap(skusOf).join()].reduce((n, x) => Math.imul(n, 31) + x.charCodeAt(0) | 0, 7);

@@ -160,7 +160,7 @@ test('slow banks: finished but unpaid keeps the stock until the bank has spoken'
     const { t, r, session } = await held();
     await t.pay.pay(session, { later: true });
     let row = await t.row(r.id);
-    assert.deepEqual([row.state, row.pending, row.slot], ['hold', 1, null]);
+    assert.deepEqual([row.state, row.pending, row.who], ['hold', 1, null]);
     t.ms += 90 * MIN;
     await t.sweep();
     assert.equal((await t.post('/api/checkout/cancel', { id: r.id, key: r.key })).state, 'hold');
@@ -239,4 +239,35 @@ test('a page that keeps asking does not hammer Stripe', async () => {
   t.calls.length = 0;
   for (let i = 0; i < 80; i++) assert.equal((await t.get(`/api/order?id=${r.id}&key=${r.key}`)).state, 'hold');
   assert.equal(t.calls.length, 60);
+});
+
+test('a payment for something else on the same Stripe account cannot pay for an order', async () => {
+  const { t, r } = await held();
+  // What a Payment Link sends when its buyer writes our order number into the link.
+  await send(t, event(t, 'checkout.session.completed', { id: 'cs_link', object: 'checkout.session', status: 'complete', payment_status: 'paid', client_reference_id: r.id, metadata: {}, amount_total: 100, currency: 'usd' }));
+  assert.equal(await state(t, r), 'hold');
+});
+
+test('coming back while the bank is still working: the page learns that it is on its way', async () => {
+  const { t, r, session } = await held();
+  await t.pay.pay(session, { later: true });
+  const back = await t.post('/api/checkout/cancel', { id: r.id, key: r.key });
+  assert.deepEqual([back.state, back.pending], ['hold', true]);
+});
+
+test('withdrawing: only orders from Europe, only with the key, once, and the desk sees it', async () => {
+  const { t, r, session } = await held({ settings: { mode: 'open', countries: ['US', 'FR'] }, env: { RESEND_KEY: 'x', MAIL_FROM: 'a@example.com' } });
+  const off = key => t.post('/api/order/withdraw', { id: r.id, key }), look = () => t.get(`/api/order?id=${r.id}&key=${r.key}`);
+  assert.equal((await off(r.key)).status, 409); // not paid yet
+  await t.pay.pay(session, { email: 'pia@example.com', name: 'Pia', address: { line1: '1 Rue X', city: 'Paris', postal_code: '75001', country: 'FR' } });
+  assert.deepEqual(await look().then(o => [o.state, o.can_withdraw, o.withdrawn]), ['paid', true, null]);
+  assert.equal((await off('nope')).status, 404);
+  const [one, two] = [await off(r.key), await off(r.key)];
+  assert.deepEqual([one.status, one.withdrawn, two.withdrawn, (await look()).withdrawn], [200, t.ms, t.ms, t.ms]);
+  await t.rest();
+  assert.deepEqual(t.mails.map(m => m.body.subject), [`Order ${r.id} is confirmed`, `You withdrew from order ${r.id}`]);
+  assert.match((await t.row(r.id)).flag, /withdrew/);
+  const us = await held();
+  await us.t.pay.pay(us.session);
+  assert.deepEqual([(await us.t.get(`/api/order?id=${us.r.id}&key=${us.r.key}`)).can_withdraw, (await us.t.post('/api/order/withdraw', { id: us.r.id, key: us.r.key })).status], [false, 409]);
 });

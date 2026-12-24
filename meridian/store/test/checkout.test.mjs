@@ -150,14 +150,14 @@ test('a lost answer from Stripe is asked for again with the same key, and makes 
   assert.deepEqual([n, t.pay.sessions.length], [2, 1]);
 });
 
-test('one address holds at most ten; only a hold older than ten minutes makes room for the next', async () => {
-  const t = await open({ stock: { [A]: 50 } }), got = [];
-  for (let i = 0; i < HOLDS; i++) { got.push(await t.buy({ [A]: 1 })); t.ms += MIN / 2; }
+test('one address holds at most forty pieces; only a hold older than ten minutes makes room for the next', async () => {
+  const t = await open({ stock: { [A]: 100 } }), got = [];
+  for (let i = 0; i < HOLDS; i++) { got.push(await t.buy({ [A]: 1 })); t.ms += MIN / 6; }
   assert.ok(got.every(r => r.status === 200));
-  // Five minutes in: nobody loses the payment page while typing a card number.
-  assert.equal((await t.buy({ [A]: 1 })).status, 429);
-  assert.equal(await t.left(A), 50 - HOLDS);
-  t.ms += 6 * MIN;
+  // Seven minutes in: nobody loses the payment page while typing a card number.
+  assert.deepEqual(await t.buy({ [A]: 1 }).then(r => [r.status, r.error]), [429, 'slow']);
+  assert.equal(await t.left(A), 100 - HOLDS);
+  t.ms += 5 * MIN;
   assert.equal((await t.buy({ [A]: 1 })).status, 200);
   assert.deepEqual(await Promise.all(got.slice(0, 2).map(async r => (await t.row(r.id)).state)), ['lapsed', 'hold']);
   assert.equal(t.pay.sessions[0].status, 'expired');
@@ -166,27 +166,29 @@ test('one address holds at most ten; only a hold older than ten minutes makes ro
   await t.pay.pay(await t.session(got[1].id));
   assert.equal((await t.buy({ [A]: 1 })).status, 200);
   assert.equal((await t.row(got[1].id)).state, 'paid');
-  assert.equal(await t.left(A), 50 - HOLDS - 1);
+  assert.equal(await t.left(A), 100 - HOLDS - 1);
 });
 
-test('a flood from one address: never more than ten holds, then "slow"', async () => {
-  const t = await open({ stock: { [A]: 100 } });
-  const all = await Promise.all(Array.from({ length: 40 }, () => t.buy({ [A]: 1 })));
-  assert.ok(all.filter(r => r.status === 429).length >= 10);
-  const n = await t.db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE state = 'hold'`).first('n');
-  assert.ok(n <= HOLDS, String(n));
-  assert.equal(await t.left(A), 100 - n);
-  t.ms += 11 * MIN;
-  assert.equal((await t.buy({ [A]: 1 })).status, 200);
+test('sixty checkouts from one address in the same instant: exactly forty get a place', async () => {
+  const t = await open({ stock: { [A]: 200 } });
+  const all = await Promise.all(Array.from({ length: 60 }, () => t.buy({ [A]: 1 })));
+  assert.deepEqual([200, 429].map(s => all.filter(r => r.status === s).length), [40, 20]);
+  assert.equal(await t.left(A), 160);
+  const other = await t.buy({ [A]: 1 }, from(2));
+  assert.equal(other.status, 200);
+  const c = context(t.env, {});
+  await assert.rejects(reserve(c, { lines: [{ sku: A, qty: 1, price: 1, name: 'x' }], settings: DEFAULTS, site: SITE, name: (await t.row(all.find(r => r.id).id)).who, key: 'k' }), e => e instanceof Refusal && e.status === 429);
 });
 
-test('twenty-five reservations from one address in the same instant share its ten places', async () => {
-  const t = await open({ stock: { [A]: 100 } }), c = context(t.env, {});
-  await Promise.all(Array.from({ length: 25 }, () => reserve(c, { lines: [{ sku: A, qty: 1, price: 1, name: 'x' }], settings: DEFAULTS, site: SITE, name: 'someone', key: 'k' })
-    .catch(e => assert.ok(e instanceof Refusal && e.status === 429, e))));
-  const n = await t.db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE state = 'hold'`).first('n');
-  assert.ok(n >= 1 && n <= HOLDS, String(n));
-  assert.equal(await t.left(A), 100 - n);
+test('nobody gets to hold more than half of a size, and the last few can still be bought', async () => {
+  const t = await open({ stock: { [A]: 8, [B]: 2 } });
+  for (const want of [200, 200, 200, 200, 429]) assert.equal((await t.buy({ [A]: 1 })).status, want);
+  assert.equal((await t.buy({ [A]: 3 }, from(2))).status, 200); // somebody else still can
+  assert.deepEqual([(await t.buy({ [B]: 1 })).status, (await t.buy({ [B]: 1 })).status, await t.left(B)], [200, 200, 0]);
+  // A robot that orders as much as it may, again and again.
+  const four = ['S', 'M', 'L', 'XL'].map(z => `BU00-0-${z}`), r = await open({ stock: Object.fromEntries(four.map(s => [s, 30])) });
+  for (let i = 0; i < 40; i++) { await r.buy(Object.fromEntries(four.map(s => [s, 3]))); r.ms += 2 * MIN; }
+  for (const s of four) assert.ok(await r.left(s) >= 15, `${s}: ${await r.left(s)}`);
 });
 
 test('order numbers: right alphabet, evenly spread, no repeats', () => {

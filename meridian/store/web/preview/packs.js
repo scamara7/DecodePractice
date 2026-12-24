@@ -1,7 +1,7 @@
 // The preview has more pictures than its host takes files, so most of them travel in packs: one .json per piece, name → base64.
 // p/<code>.json  the photos and the close-up      c/<code>.json  the cloth for the 3D view      k/<garment>.json  thumbs
 // The pictures that a first look needs stay files of their own.
-export const loose = cat => new Set([...cat.pieces.map(p => `i/${p.code}-${p.lead}-${p.side}`), ...cat.dial.map(d => `i/${d.code}-${d.color}-${d.side}`), 'i/ot06-2-b', 'i/hd12-4-f', 'i/sw18-2-f', 'i/bu00-2-f'])
+export const loose = cat => new Set([...cat.pieces.map(p => `i/${p.code}-${p.lead}-${p.side}`), ...cat.dial.map(d => `m/${d.code}-${d.color}-${d.side}`)])
 export const packOf = name => { const code = name.slice(2, 6); return name[0] === 't' ? `c/${code}.json` : name[0] === 'k' ? `k/${code.slice(0, 2)}.json` : `p/${code}.json` }
 
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#'

@@ -194,12 +194,19 @@ test('stock, pieces and settings are checked before they are stored, and logged'
   for (const p of [{ code: 'xx' }, { code: 'ot12' }, { code: 'ot12', price: 0 }, { code: 'ot12', price: '5' }, { code: 'ot12', state: 'gone' }]) assert.equal((await t.desk('piece', p)).status, 400);
   assert.deepEqual((await t.get('/api/store')).pieces.ot12, { price: 12000, state: 'soon', stock: ['000000', '002000', '00m000', '000000', '000000'] });
 
-  const bad = { mode: 'x', drop_date: '2027-02-30', currency: 'jpy', countries: ['US', 'KP'], ship: { flat: -1 }, made_days: 0, per_sku: 0, per_order: 1e6, tax: 1, company: 5, email: 'x', address: 'y'.repeat(301), nope: 1, __proto__x: 1 };
+  const bad = { mode: 'x', drop_date: '2027-02-30', currency: 'jpy', countries: ['US', 'KP'], ship: { flat: -1 }, made_days: 0, made_of: { zz: 'x' }, per_sku: 0, per_order: 1e6, tax: 1, company: 5, email: 'x', address: 'y'.repeat(301), nope: 1, __proto__x: 1 };
   for (const [k, v] of Object.entries(bad)) { const r = await t.desk('settings', { [k]: v }); assert.equal(r.status, 400, k); assert.ok(r.fields[k]); }
   assert.equal((await t.desk('settings', { mode: 'drop' })).status, 400); // no date yet
-  s = await t.desk('settings', { mode: 'drop', drop_date: '2027-03-21', countries: ['US', 'CA'], ship: { flat: 500, free_over: null, min_days: 2, max_days: 4 }, made_days: 20, company: ' Meridian LLC ' });
+  // Nobody can buy from a shop that does not say who it is.
+  s = await t.desk('settings', { mode: 'open' });
+  assert.deepEqual([s.status, /street address/.test(s.message), !!s.fields.mode], [400, true, true]);
+  s = await t.desk('settings', { mode: 'drop', drop_date: '2027-03-21', countries: ['US', 'CA'], ship: { flat: 500, free_over: null, min_days: 2, max_days: 4 }, made_days: 20, company: ' Meridian LLC ', address: '1 Noon St', email: 'help@example.com' });
   assert.deepEqual([s.status, s.mode, s.company, s.made_days], [200, 'drop', 'Meridian LLC', 20]);
   assert.equal((await t.desk('settings', { drop_date: null })).status, 400);
+  assert.deepEqual((await t.desk('settings', { address: '' })).fields, { address: 'The shop needs this for as long as it is open.' });
+  assert.equal((await t.desk('home')).made_of, 13);
+  assert.deepEqual((await t.desk('settings', { made_of: { ot: ' 100% cotton. Made in Portugal. ', cs: '' } })).made_of, { ot: '100% cotton. Made in Portugal.' });
+  assert.deepEqual([(await t.get('/api/store')).made_of.ot, (await t.desk('home')).made_of, (await t.desk('home')).who], ['100% cotton. Made in Portugal.', 12, true]);
   assert.deepEqual((await t.desk('settings')).ship, { flat: 500, free_over: null, min_days: 2, max_days: 4 });
   assert.equal((await t.db.prepare(`SELECT COUNT(DISTINCT what) AS n FROM log WHERE what IN ('stock', 'piece', 'settings')`).first('n')), 3);
 });
@@ -240,4 +247,51 @@ test('the preview’s cookie jar works where headers cannot', async () => {
   assert.equal((await plain('home')).status, 401);
   assert.equal((await plain('in', { password: PASSWORD })).status, 200);
   assert.equal((await plain('home')).status, 200);
+});
+
+test('the list: taking somebody off removes every line of theirs and does not note whom', async () => {
+  const t = await open();
+  await t.signIn();
+  for (const code of [undefined, 'ot12']) await t.post('/api/list', { email: 'Ada@example.com', code });
+  await t.post('/api/list', { email: 'bea@example.com' }, from(2));
+  assert.equal((await t.desk('list', { email: 'ada@example.com' })).status, 200);
+  assert.deepEqual((await t.desk('list')).list.map(x => x.email), ['bea@example.com']);
+  assert.equal((await t.desk('list', { email: 'ada@example.com' })).status, 404);
+  assert.ok(!JSON.stringify((await t.db.prepare('SELECT * FROM log').all()).results).includes('ada@'));
+});
+
+test('messages come a hundred at a time, those to answer first', async () => {
+  const t = await open();
+  await t.signIn();
+  for (let i = 0; i < 230; i++) await t.db.prepare('INSERT INTO messages (at, email, text, done) VALUES (?, ?, ?, ?)').bind(i, `p${i}@example.com`, 'x', i < 5 ? 0 : 1).run();
+  const pages = []; let from = 0;
+  do { const d = await t.desk('messages?from=' + from); pages.push(d.messages.length); if (!from) assert.deepEqual(d.messages.slice(0, 6).map(m => m.id), [5, 4, 3, 2, 1, 230]); from = d.next; } while (from);
+  assert.deepEqual(pages, [100, 100, 30]);
+});
+
+test('today says so when Stripe’s own messages stop arriving', async () => {
+  const t = await open({ stock: { [A]: 9 } }), deaf = async () => (await t.desk('home')).deaf;
+  await t.signIn();
+  assert.equal(await deaf(), false);
+  t.drop = true; // the wrong signing secret: every message is lost
+  const r = await t.buy({ [A]: 1 });
+  await t.pay.pay(await t.session(r.id));
+  await t.get(`/api/order?id=${r.id}&key=${r.key}`); // the customer's own page settles it
+  assert.equal(await deaf(), false); // it may still come
+  t.ms += 11 * MIN;
+  assert.equal(await deaf(), true);
+  t.drop = false;
+  const s = await t.buy({ [A]: 1 });
+  await t.pay.pay(await t.session(s.id));
+  t.ms += 11 * MIN;
+  assert.equal(await deaf(), false);
+});
+
+test('finding an order by a long email address', async () => {
+  const t = await open({ stock: { [A]: 9 } }), email = 'a-very-long-name-with-many-words-in-it-indeed@mail.some-company.example.com';
+  await t.signIn();
+  const r = await t.buy({ [A]: 1 });
+  await t.pay.pay(await t.session(r.id), { email, name: 'Émile Zola', address: { line1: '1 X', city: 'Paris', postal_code: '1', country: 'US' } });
+  for (const q of [email, email.toUpperCase(), 'Émile', 'zola', r.id.toLowerCase(), '#' + r.id, 'PARIS']) assert.deepEqual((await t.desk('orders?q=' + encodeURIComponent(q))).orders.map(o => o.id), [r.id], q);
+  assert.equal((await t.desk('orders?q=nobody')).orders.length, 0);
 });

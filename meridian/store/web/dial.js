@@ -6,18 +6,18 @@ export function dial(box, { start = 0, words, onPiece }) {
   const $ = s => box.querySelector(s), track = $('#track'), rim = $('.rim'), sun = $('.sun'), word = $('#word'), path = word.firstElementChild, hangs = [...box.querySelectorAll('.hang')], N = hangs.length, still = matchMedia('(prefers-reduced-motion: reduce)').matches
   const own = [...track.children], copy = () => own.map(li => { const c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.firstElementChild.tabIndex = -1; return c })
   track.prepend(...copy()); track.append(...copy())
-  let W = track.clientWidth, now = -1, frame = -1, frames = null, raf = 0, idle = 0
+  let W = track.clientWidth, now = -1, frame = -1, frames = null, raf = 0, idle = 0, ring = .6   // ring: how near the front a picture has to be to load
   words?.().then(f => { frames = f; frame = -1; draw() }).catch(() => {})
   const at = () => track.scrollLeft / W - N
   const to = (i, smooth = !still) => track.scrollTo({ left: (i + N) * W, behavior: smooth ? 'smooth' : 'instant' })
   function draw() {
     raf = 0
     if (track.clientWidth !== W) return
-    const t = mod(at(), N)
+    const t = mod(at(), N); if (Math.abs(t - start) > .05) ring = 3.2
     hangs.forEach((h, i) => {
       const d = mod(i - t + N / 2, N) - N / 2, a = Math.abs(d), on = a < 2.7
       h.style.visibility = on ? 'visible' : 'hidden'
-      if (a < 3.2) { const im = h.firstElementChild; if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src } }
+      if (a < ring) { const im = h.firstElementChild; if (im.dataset.src) { im.src = im.dataset.src; delete im.dataset.src } }
       if (on) { h.style.transform = `rotate(${d * 30}deg)`; h.style.zIndex = 9 - Math.round(a); h.firstElementChild.style.transform = `scale(${1 - Math.min(a, 1) * .24})` }
     })
     rim.style.transform = `rotate(${-t * 30}deg)`
@@ -42,5 +42,8 @@ export function dial(box, { start = 0, words, onPiece }) {
   // the browser moves the scroller itself when the width changes, so go by the piece that was in front, not by the old position
   const size = new ResizeObserver(() => { const w = track.clientWidth; if (w && w !== W) { const i = now; W = w; track.scrollLeft = (i + N) * W; draw() } }); size.observe(track)
   track.scrollLeft = (start + N) * W; draw()
+  // the piece in front first, then its neighbours, then the ones you would turn to
+  const front = hangs[start].firstElementChild, wide = r => { if (r > ring) { ring = r; draw() } }, next = () => { wide(1.6); setTimeout(wide, 1200, 3.2) }
+  front.complete ? next() : ['load', 'error'].forEach(e => front.addEventListener(e, next, { once: true }))
   return () => size.disconnect()
 }

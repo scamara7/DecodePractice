@@ -5,7 +5,9 @@ import { stripe, StripeError, sessionParams, HOLD_MINUTES } from './stripe.js';
 import { refuse, note } from './web.js';
 import { mail } from './mail.js';
 
-export const HOLDS = 10; // open holds per address: an office or a phone network can put many customers behind one
+// What one address may hold at once without having paid. A campus or an office can put many customers behind one address, so this is not small.
+// What keeps one robot from emptying the shelf is the rule next to it: nobody gets to hold more than half of a size.
+export const HOLDS = 40, PIECES = 40;
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const isOrderId = s => typeof s === 'string' && s.length === 8 && s[0] === 'M' && [...s.slice(1)].every(x => LETTERS.includes(x));
 
@@ -23,21 +25,28 @@ export const getLines = async (c, id) => (await c.sql('SELECT * FROM lines WHERE
 
 const failed = (e, what) => String(e?.message).includes(what);
 
+// The new order asks for more than half of a size that its address already holds some of. ?6 address, ?12 lines, ?13 always fine up to this many
+const GREEDY = `SELECT 1 FROM json_each(?12) w JOIN stock s ON s.sku = w.value ->> 'sku' AND s.left IS NOT NULL
+  JOIN (SELECT l.sku, SUM(l.took) AS mine FROM orders o JOIN lines l ON l.order_id = o.id WHERE o.who = ?6 AND o.state = 'hold' GROUP BY l.sku) h ON h.sku = s.sku
+  WHERE h.mine > 0 AND h.mine + (w.value ->> 'qty') > MAX(?13, (s.left + h.mine) / 2)`;
+
 /** Reserves the lines. Returns the new order, or refuses with what is left. */
 export async function reserve(c, { lines, settings, site, name, key }) {
   const wanted = JSON.stringify(lines.map(({ sku, qty, price, name }) => ({ sku, qty, price, name })));
-  const subtotal = lines.reduce((n, l) => n + l.qty * l.price, 0);
+  const subtotal = lines.reduce((n, l) => n + l.qty * l.price, 0), count = lines.reduce((n, l) => n + l.qty, 0);
   const { flat, free_over } = settings.ship;
   const shipping = free_over !== null && subtotal >= free_over ? 0 : flat;
-  for (let round = 0; round < 6; round++) {
-    const slot = await freeSlot(c, name);
-    if (slot < 0) break;
+  for (let round = 0; round < 5; round++) {
     const id = orderId(), until = c.now + (HOLD_MINUTES + 1) * 60000; // a minute after Stripe's own expiry
     try {
       const done = await c.db.batch([
-        c.sql(`INSERT INTO orders (id, key, state, created, until, site, who, slot, currency, count, subtotal, shipping, total)
-          VALUES (?, ?, 'hold', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, key, c.now, until, site, name, slot, settings.currency,
-          lines.reduce((n, l) => n + l.qty, 0), subtotal, shipping, subtotal + shipping),
+        // The limits are part of this statement, so requests in the same instant cannot slip past them. When there is no room the
+        // currency stays empty, NOT NULL objects, and the whole batch is undone. A first order always fits.
+        c.sql(`INSERT INTO orders (id, key, state, created, until, site, who, count, subtotal, shipping, total, currency)
+          SELECT ?1, ?2, 'hold', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10,
+            CASE WHEN COUNT(*) = 0 OR (COUNT(*) < ${HOLDS} AND SUM(count) + ?7 <= ${PIECES} AND NOT EXISTS (${GREEDY})) THEN ?11 END
+          FROM orders WHERE who = ?6 AND state = 'hold'`,
+          id, key, c.now, until, site, name, count, subtotal, shipping, subtotal + shipping, settings.currency, wanted, settings.per_sku),
         // left NULL means made to order: nothing is taken, so nothing will be given back. A SKU without a stock row trips NOT NULL.
         c.sql(`INSERT INTO lines (order_id, sku, qty, price, name, took, made)
           SELECT ?1, w.value ->> 'sku', w.value ->> 'qty', w.value ->> 'price', w.value ->> 'name',
@@ -49,13 +58,14 @@ export async function reserve(c, { lines, settings, site, name, key }) {
       ]);
       return { id, key, site, until, subtotal, made: !!done.at(-1).results[0].made };
     } catch (e) {
-      if (failed(e, 'CHECK') || failed(e, 'NOT NULL')) {
+      if (failed(e, 'orders.currency')) { if (!await makeRoom(c, name)) break; }
+      else if (failed(e, 'CHECK') || failed(e, 'NOT NULL')) {
         const short = await shortages(c, lines);
         if (short.length) refuse(409, 'stock', short.some(l => l.left) ? 'Someone was faster. There are fewer left than you asked for.' : 'Someone was faster. That one is gone for now.', { lines: short });
-      } else if (!failed(e, 'UNIQUE')) throw e; // the slot was taken in the meantime (or, very rarely, the id): go again
+      } else if (!failed(e, 'UNIQUE')) throw e; // very rarely two orders draw the same id: go again
     }
   }
-  refuse(429, 'slow', 'A few payments are already open from your connection. Finish or cancel one of them, then try again.');
+  refuse(429, 'slow', 'Many people on your connection are paying right now. Try again in a few minutes, or switch between Wi-Fi and mobile data.');
 }
 
 export async function shortages(c, lines) {
@@ -64,15 +74,13 @@ export async function shortages(c, lines) {
   return lines.filter(l => !left.has(l.sku) || (left.get(l.sku) !== null && left.get(l.sku) < l.qty)).map(l => ({ sku: l.sku, left: left.get(l.sku) ?? 0 }));
 }
 
-/** A free place among this address's holds. When all are taken, the oldest are let go, but never one from the last ten minutes: somebody may be typing a card number. */
-async function freeSlot(c, name) {
-  const read = async () => (await c.sql(`SELECT * FROM orders WHERE who = ? AND slot IS NOT NULL AND state = 'hold' ORDER BY created, id`, name).all()).results;
-  let open = await read();
-  if (open.length >= HOLDS) {
-    for (const o of open.slice(0, open.length - HOLDS + 1).filter(o => c.now - o.created > 600000)) await reconcile(c, o, true).catch(e => { if (!(e instanceof StripeError)) throw e; });
-    open = await read();
-  }
-  return Array.from({ length: HOLDS }, (_, i) => i).find(i => !open.some(o => o.slot === i)) ?? -1;
+/** Lets go of this address's oldest hold, but never of one from the last ten minutes: somebody may be typing a card number. True when it is worth trying again. */
+async function makeRoom(c, name) {
+  const oldest = await c.sql(`SELECT * FROM orders WHERE who = ? AND state = 'hold' ORDER BY created, id LIMIT 1`, name).first();
+  if (!oldest) return true;
+  if (c.now - oldest.created <= 600000) return false;
+  await reconcile(c, oldest, true).catch(e => { if (!(e instanceof StripeError)) throw e; });
+  return (await getOrder(c, oldest.id)).who !== name;
 }
 
 /** Makes the payment page for a reserved order. If that fails the stock goes straight back. */
@@ -100,7 +108,7 @@ export async function release(c, id, why) {
   const out = await c.db.batch([
     c.sql(`INSERT INTO log (at, ref, what, detail) SELECT ?2, ?1, 'lapsed', ?3 WHERE ${holding}`, id, c.now, why),
     ...giveBack(c, id, holding),
-    c.sql(`UPDATE orders SET state = 'lapsed', who = NULL, slot = NULL, pending = 0 WHERE id = ?1 AND state = 'hold'`, id),
+    c.sql(`UPDATE orders SET state = 'lapsed', who = NULL, pending = 0 WHERE id = ?1 AND state = 'hold'`, id),
   ]);
   return out.at(-1).meta.changes > 0;
 }
@@ -134,7 +142,7 @@ export async function settle(c, id, s) {
     c.sql(`UPDATE orders SET
         flag = CASE WHEN state = 'lapsed' AND EXISTS (SELECT 1 FROM lines WHERE order_id = ?1 AND short = 1)
           THEN 'Paid after the hold ran out, and some of it had sold by then. Make more or refund.' ELSE flag END,
-        state = 'paid', who = NULL, slot = NULL, pending = 0, paid = ?2, session = ?3, intent = ?4,
+        state = 'paid', who = NULL, pending = 0, paid = ?2, session = ?3, intent = ?4,
         currency = COALESCE(?5, currency), subtotal = COALESCE(?6, subtotal), shipping = ?7, tax = ?8, discount = ?9, total = COALESCE(?10, total),
         email = ?11, name = ?12, phone = ?13, address = ?14, city = ?15, country = ?16
       WHERE id = ?1 AND state IN ('hold', 'lapsed')`, id, c.now, s.id, idOf(s.payment_intent),
@@ -146,8 +154,8 @@ export async function settle(c, id, s) {
   return true;
 }
 
-/** Checkout is finished but the bank is not (a delayed payment method): keep the stock, free the address's place. */
-const wait = (c, id, session) => c.sql(`UPDATE orders SET pending = 1, slot = NULL, session = COALESCE(session, ?3), until = ?2 WHERE id = ?1 AND state = 'hold'`, id, c.now + 3600000, session).run();
+/** Checkout is finished but the bank is not (a delayed payment method): keep the stock, but it no longer counts for the address. */
+const wait = (c, id, session) => c.sql(`UPDATE orders SET pending = 1, who = NULL, session = COALESCE(session, ?3), until = ?2 WHERE id = ?1 AND state = 'hold'`, id, c.now + 3600000, session).run();
 
 /** Closes a session at Stripe. No idempotency key: closing twice is harmless, and a key would replay an old "not now". */
 const expire = (c, session) => stripe(c, 'POST', `checkout/sessions/${session}/expire`);
@@ -232,7 +240,8 @@ export async function refund(c, order, amount, restock) {
 
 // ---- Webhook
 
-const orderOf = x => [x.metadata?.order, x.client_reference_id].find(isOrderId);
+// Only what we wrote there ourselves. A buyer can choose the client_reference_id of a Payment Link on the same Stripe account.
+const orderOf = x => isOrderId(x.metadata?.order) ? x.metadata.order : undefined;
 
 /** Does what an event asks. Throws when it could not, so that Stripe sends it again. */
 export async function handleEvent(c, { type, data }) {

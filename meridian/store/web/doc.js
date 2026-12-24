@@ -6,6 +6,8 @@ import { frame } from './pages.js'
 export const LIGHT = `(function(d,h,v){try{v=JSON.parse(localStorage.getItem('meridian.light'))}catch(e){}if(!d.dataset.own)d.dataset.hour=v||(h>4&&h<10?'06':h>9&&h<16?'12':h>15&&h<20?'18':'00')})(document.documentElement,new Date().getHours())`
 // Right behind the big picture: a link to another color shows that color from the start.
 export const EARLY = `(function(c,s){if(c)s.src=s.src.replace(/-[0-4]-([fb])/,'-'+c[1]+'-$1')})(/[?&]c=([0-4])/.exec(location.search),document.getElementById('shot'))`
+// Right behind the dial: the piece of your hour is asked for before any other picture.
+export const FIRST = `(function(h,p,t,i,m){while(i<p.length&&p[i].dataset.h!==h)i++;if(!p[i])i=0;m=p[i].firstElementChild;m.fetchPriority='high';m.src=m.dataset.src;m.removeAttribute('data-src');t[0].hidden=true;t[i].hidden=false})(document.documentElement.dataset.hour,document.querySelectorAll('.hang'),document.querySelectorAll('#tell article'),0)`
 export const FONTS = (dir = 'fonts') => [['Grenze', 600, 'Grenze-600'], ['Ysabeau Office', '400 700', 'YsabeauOffice']].flatMap(([name, w, f]) => [['latin-ext', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0'], ['latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212']].map(([s, r]) => `@font-face{font-family:"${name}";font-weight:${w};font-display:swap;src:url(${dir}/${f}-${s}.woff2) format("woff2");unicode-range:${r}}`)).join('\n')
 
 const SKY = { '06': '#9db4c4', 12: '#dfe0db', 18: '#d0913f', '00': '#121316' }

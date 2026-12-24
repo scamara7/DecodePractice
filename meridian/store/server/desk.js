@@ -1,5 +1,5 @@
 // The back office. Everything here needs a session, except asking for one.
-import { pieces, skusOf, item } from './catalog.js';
+import { catalog, pieces, skusOf, item } from './catalog.js';
 import { settings, saveSettings } from './settings.js';
 import { wall, day } from './noon.js';
 import { body, refuse, json, file, hit, who, same, token, hmac, clean, note } from './web.js';
@@ -71,16 +71,20 @@ export async function home(c) {
   const today = wall(day(c.now, c.tz), 0, c.tz), week = wall(day(c.now, c.tz, 6), 0, c.tz);
   const sum = from => c.sql(`SELECT COUNT(*) AS orders, COALESCE(SUM(total - refunded), 0) AS total FROM orders WHERE paid >= ? AND ${SOLD}`, from);
   const count = (table, where = '1') => c.sql(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`);
-  const [a, b, ship, holds, messages, list, flags, low, counted] = await c.db.batch([
+  const [a, b, ship, holds, messages, list, flags, low, counted, last] = await c.db.batch([
     sum(today), sum(week), count('orders', `state = 'paid'`), count('orders', `state = 'hold'`), count('messages', 'done = 0'), c.sql('SELECT COUNT(DISTINCT email) AS n FROM list'), count('orders', `flag <> ''`),
     // Running out comes before already gone.
     c.sql(`SELECT s.sku, s.left FROM stock s JOIN pieces p ON p.code = lower(substr(s.sku, 1, 4)) WHERE s.left <= 3 AND p.state = 'on' ORDER BY s.left = 0, s.left, s.sku LIMIT 12`),
     c.sql('SELECT EXISTS (SELECT 1 FROM stock WHERE left IS NULL OR left > 0) AS n'),
+    c.sql('SELECT (SELECT MAX(paid) FROM orders WHERE paid > ?) AS paid, (SELECT MAX(at) FROM events) AS heard', c.now - 7 * 86400000),
   ]);
-  const s = await settings(c), n = r => r.results[0].n, key = c.env.STRIPE_KEY || '';
+  const s = await settings(c), n = r => r.results[0].n, key = c.env.STRIPE_KEY || '', { paid, heard } = last.results[0];
   return {
     today: { ...a.results[0] }, week: { ...b.results[0] }, to_ship: n(ship), holds: n(holds), messages: n(messages), list: n(list), flags: n(flags), low: low.results, counted: !!n(counted),
     mode: s.mode, drop_date: s.drop_date, currency: s.currency, pay: !key ? 'off' : /^[sr]k_live_/.test(key) ? 'live' : 'test', hook: !!c.env.STRIPE_HOOK, mail: mailOn(c.env),
+    // Somebody paid and Stripe's own message about it never came: usually the signing secret of the other mode, test or live.
+    deaf: !!paid && paid < c.now - 600000 && (heard || 0) < paid - 60000,
+    made_of: catalog.garments.filter(g => !s.made_of[g.code]).length, who: !!(s.company && s.address && s.email),
   };
 }
 
@@ -91,8 +95,8 @@ export async function orders(c) {
   const exact = find.toUpperCase().replace(/^#/, '');
   if (state) add('state = ?', state); else add(`(${SOLD} OR id = ?)`, exact);
   if (find) {
-    const like = `%${find.replace(/[\\%_]/g, x => '\\' + x)}%`;
-    add(`(id LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR city LIKE ? ESCAPE '\\' OR tracking LIKE ? ESCAPE '\\')`, `%${like.slice(1).replace(/^#/, '')}`, like, like, like, like);
+    const low = find.replace(/[A-Z]+/g, x => x.toLowerCase()); // SQLite's lower() knows only these letters too. No LIKE: D1 takes no pattern over 50 characters, and an email address can be longer
+    add('(instr(id, ?) OR instr(lower(email), ?) OR instr(lower(name), ?) OR instr(lower(city), ?) OR instr(lower(tracking), ?))', exact, low, low, low, low);
   }
   const before = /^(\d{1,15})(?:\.(M\w{7}))?$/.exec(q.get('before') || '');
   if (before) add('(created < ? OR (created = ? AND id < ?))', +before[1], +before[1], before[2] || '');
@@ -104,7 +108,7 @@ export async function orders(c) {
 const find = async (c, id) => await getOrder(c, String(id)) || refuse(404, 'order', 'There is no such order.');
 
 export async function order(c, id = c.url.searchParams.get('id')) {
-  const { key, who: _, slot, until, site, address, ...o } = await find(c, id);
+  const { key, who: _, until, site, address, ...o } = await find(c, id);
   const lines = await getLines(c, o.id);
   const { results: log } = await c.sql('SELECT at, what, detail FROM log WHERE ref = ? ORDER BY id DESC LIMIT 100', o.id).all();
   return {
@@ -208,7 +212,18 @@ export async function list(c) {
   const [n, rows] = await c.db.batch([c.sql('SELECT COUNT(*) AS total, COUNT(DISTINCT email) AS people FROM list'), c.sql('SELECT email, code, at FROM list ORDER BY at DESC, email LIMIT 500')]);
   return { ...n.results[0], list: rows.results };
 }
-export const messages = async c => ({ messages: (await c.sql('SELECT id, at, email, order_id AS "order", text, done FROM messages ORDER BY id DESC LIMIT 300').all()).results.map(m => ({ ...m, done: !!m.done })) });
+export async function takeOff(c) {
+  const { email } = await body(c.request);
+  const [r] = await c.db.batch([c.sql('DELETE FROM list WHERE email = ?', clean(email, 300)), note(c, '', 'taken off the list')]); // not whom: they asked us to forget them
+  if (!r.meta.changes) refuse(404, 'list', 'That address is not on the list.');
+  return { ok: true };
+}
+/** Those to answer come first, so that junk cannot push a customer out of sight. */
+export async function messages(c) {
+  const from = Math.max(0, parseInt(c.url.searchParams.get('from'), 10) || 0);
+  const { results } = await c.sql('SELECT id, at, email, order_id AS "order", text, done FROM messages ORDER BY done, id DESC LIMIT 101 OFFSET ?', from).all();
+  return { messages: results.slice(0, 100).map(m => ({ ...m, done: !!m.done })), next: results.length > 100 ? from + 100 : null };
+}
 export async function setMessage(c) {
   const { id, done } = await body(c.request);
   if (!Number.isInteger(id) || typeof done !== 'boolean') refuse(400, 'message', 'Say which message, and whether it is done.');

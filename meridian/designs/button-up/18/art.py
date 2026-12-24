@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; from atelier import brand
 import studio as st, functools, importlib.util, hashlib
 G='button-up'
@@ -29,20 +29,20 @@ def item(lat,name):
     if not os.path.exists(f): a=ITEMS[name](paint(),{**BASE,**P[lat]}); cv2.imwrite(f,(np.dstack([a[...,2::-1],a[...,3]])*255+.5).astype(np.uint8)); 
     b=cv2.imread(f,-1).astype(np.float32)/255; return np.dstack([b[...,2::-1],b[...,3]])
 @functools.lru_cache(60)
-def sized(lat,name,pp,rot,half):
+def sized(lat,name,pp,rot,half,zoom):
     im=item(lat,name); 
     if half is not None: im=paint().cut(im,half)
-    q=48.; pm=im.copy(); pm[...,:3]*=pm[...,3:]; h,w=pm.shape[:2]; k=pp/q; a=math.radians(rot); W,H=int((abs(w*math.cos(a))+abs(h*math.sin(a)))*k)+2,int((abs(h*math.cos(a))+abs(w*math.sin(a)))*k)+2
+    q=48.; pm=im.copy(); pm[...,:3]*=pm[...,3:]; h,w=pm.shape[:2]; k=pp/q*zoom; a=math.radians(rot); W,H=int((abs(w*math.cos(a))+abs(h*math.sin(a)))*k)+2,int((abs(h*math.cos(a))+abs(w*math.sin(a)))*k)+2
     if k<.75: pm=cv2.resize(pm,(max(1,int(w*k)),max(1,int(h*k))),interpolation=cv2.INTER_AREA)
     s=k*w/pm.shape[1]; c,n=math.cos(a)*s,math.sin(a)*s; M=np.float32([[c,-n,W/2-c*pm.shape[1]/2+n*pm.shape[0]/2],[n,c,H/2-n*pm.shape[1]/2-c*pm.shape[0]/2]]); pm=np.clip(cv2.warpAffine(pm,M,(W,H),flags=cv2.INTER_CUBIC),0,1); al=pm[...,3:]; return np.concatenate([np.clip(pm[...,:3]/np.maximum(al,1e-3),0,1),al],-1)
 # name, x, y, turn, cut angle or None (cm on the panel)
-LAY=dict(back=[('kelp',27,65,-8,None),('kelp2',80,70,30,None),('kelp2',90,33,60,None),('two',52,34,0,None),('o1',24,74,0,None),('lemon',44.5,68,0,None),('o3',61,71,0,None),('round',33,59.5,20,None),('round',72,61,0,40),('o2',13,29,0,None),('o4',92,26,0,None),('bottle',77.5,75,64,None)],
-  front=[('kelp',38,31,64,None),('kelp2',16,31,40,None),('kelp',62,73,12,None),('noon',74,38,0,None),('two',23,76,0,None),('bottle',36.5,31,-24,None),('round',27.5,43,0,None),('o2',44,51.5,-20,None),('lemon',57,70,0,None),('o1',75,70,40,None),('o3',12,27,30,None),('round',47,78,0,-30),('round',49,63.5,0,60)])
+LAY=dict(back=[('kelp2',21,73,-62,None,1.15),('kelp',88,37,66,None,1.),('two',52,34,0,None,1),('lemon',42,69.5,0,None,1.3),('o3',64,69.5,0,None,1.2),('round',29,61,20,None,1.05),('o2',12,30,0,None,1.25),('o4',93.5,24,0,None,1.2),('bottle',79,72,62,None,1.25)],
+  front=[('kelp',12,27,40,None,1.),('kelp2',68,75.5,-14,None,1.25),('noon',74,38,0,None,1),('two',23,77,0,None,1),('bottle',37.5,36,-19,None,1.42),('o3',13,29,30,None,1.25),('lemon',67.5,69.5,0,None,1.35),('round',46,59.5,0,-32,1.25)])
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]; lat=c['lat']; col,k=CLOTH[lat]
-    for name,x,y,r,half in LAY[panel]:
-        im=sized(lat,name,pp,r,half); h,w=im.shape[:2]; d=.9 if name in('two','noon') else .4; pad=int(2*pp); m=np.pad(im[...,3],pad); s=1-(1-blur(m,.55*pp*d*1.6)*.75)*(1-blur(m,.14*pp)*.5); X,Y=x*pp-w/2,y*pp-h/2
-        over(cv,ink(np.clip(s*k,0,1),col),X-pad+d*pp*.75,Y-pad+d*pp); over(cv,im,X,Y)
+    for name,x,y,r,half,zo in LAY[panel]:
+        im=sized(lat,name,pp,r,half,zo); h,w=im.shape[:2]; d=.9 if name in('two','noon') else .4; pad=int(2*pp); m=np.pad(im[...,3],pad); wn=noise(m.shape[1],m.shape[0],1.5*pp,31,3); sh=blur(m,.07*pp); s=np.clip(sh*(.62+(wn-.5)*1.5)+np.clip(sh-blur(m,.2*pp),0,1)*.7,0,1)*.9+blur(m,.5*pp)*.18; X,Y=x*pp-w/2,y*pp-h/2
+        over(cv,ink(np.clip(s*k,0,1),col),X-pad+d*pp*.62,Y-pad+d*pp*.85); over(cv,im,X,Y)
     g=rng(8).random((int(H/pp*30),int(W/pp*30)),dtype=np.float32); g=cv2.resize(blur(g,.8),(W,H),interpolation=cv2.INTER_CUBIC); cv[...,:3]=np.clip(cv[...,:3]*(1+(g-.5)[...,None]*.16),0,1); cv[...,3]=np.clip(cv[...,3],0,1); return cv
 if __name__=='__main__':
     for l in sys.argv[1:] or [c['lat'] for c in META['colors']]:

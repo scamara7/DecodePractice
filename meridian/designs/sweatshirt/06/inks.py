@@ -1,0 +1,6 @@
+COLORS=[
+ dict(lat='66N',name='Low Sun',garment='#e3e9eb',swatch=['#0d3f9c','#4c9cf0'],mode='acrylic',throw=3.6,ramp=['#04164a','#0a3f9e','#1f7fe6','#9fe0ff'],cast=['#3f8ff0','#0f55c8'],caustic='#f2fcff',grey='#5d7686',clear='#cfdde3',print='#1b3a66',dot='#1f7fe6',keycap='#fbfbf7',keyprint='#5c6a72',keydrop=.28,keywell='#7f8d94'),
+ dict(lat='23N',name='Travel Alarm',garment='#aeb198',swatch=['#1d221a','#8f9479'],mode='lcd',bar='#171c17',double='#2c3426',print='#1d221a',dot='#1d221a',keycap='#efe8d6',keyprint='#4a4638',keydrop=.35,keywell='#4d5140'),
+ dict(lat='0',name='Red Room',garment='#b30d18',swatch=['#fff0d0','#ff5a2a'],mode='lamp',ramp=['#ff3a18','#ff8a3a','#ffd9a0','#fffbee'],glow='#ff5a28',asleep='#5c030b',bleed=.8,print='#ffd9b0',keycap='#f6efe2',keyprint='#5a3a34'),
+ dict(lat='23S',name='Walnut Veneer',garment='#40251a',swatch=['#ff9a1c','#ffe0a0'],mode='lamp',ramp=['#3a1000','#d85a04','#ff9a1c','#ffeab8'],glow='#ff7e10',asleep='#1c0d06',print='#d9b48a',keycap='#efe3cb',keyprint='#5b4634'),
+ dict(lat='66S',name='Blackout Curtain',garment='#0b0b0c',swatch=['#ff2414','#b8080c'],mode='lamp',ramp=['#2a0002','#b8080c','#ff2414','#ffb084'],glow='#ff1e0e',asleep='#170305',print='#b9b4ac',keycap='#f1eee6',keyprint='#4a4744')]

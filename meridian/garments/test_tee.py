@@ -19,5 +19,5 @@ for P, s in ((F, -1), (B, 1)):
     y = sew.envelope(P, s, maps, clear=2.0, sewn=sewn); D.add(P.name, np.stack([P.v[:, 0]*cfg.get('sx',.87), y, P.v[:, 1]+cfg.get('lift',1.5)], 1), np.stack([P.v[:, 0], np.zeros(len(y)), P.v[:, 1]], 1), P.f if s < 0 else P.f[:, ::-1])
 for e in sewn: D.weld('front', F.edge[e], 'back', B.edge[e])
 r = D.run(thin, bd['v'], frames=cfg.get('frames',70), body_faces=bd['f'], fabric=cfg.get('fab'), body_friction=cfg.get('bf',.5), quality=cfg.get('q',7), self_coll=cfg.get('sc',False))
-np.savez('/tmp/claude-0/s/640746637853/scratchpad/lab/'+out+'.npz', f=r['front'], b=r['back'], ff=F.f, bf=B.f[:, ::-1])
-quick.clay([(r['front'], F.f), (r['back'], B.f[:, ::-1])], '/tmp/claude-0/s/640746637853/scratchpad/lab/'+out+'.png'); print('total', round(time.time()-t, 1))
+np.savez((__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../lab/'+out+'.npz', f=r['front'], b=r['back'], ff=F.f, bf=B.f[:, ::-1])
+quick.clay([(r['front'], F.f), (r['back'], B.f[:, ::-1])], (__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../lab/'+out+'.png'); print('total', round(time.time()-t, 1))

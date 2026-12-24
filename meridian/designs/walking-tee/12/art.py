@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; from atelier import three as T
 import studio as st, functools, glob, re, importlib.util
 _s=importlib.util.spec_from_file_location('bando12_geo',HERE+'/geo.py'); g=importlib.util.module_from_spec(_s); _s.loader.exec_module(g)

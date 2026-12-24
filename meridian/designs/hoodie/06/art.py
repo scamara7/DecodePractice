@@ -1,4 +1,4 @@
-import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian'); sys.path.insert(0,HERE)
+import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())); sys.path.insert(0,HERE)
 from atelier import *
 from atelier import brand, lettering as L, thread as T
 import studio as st, numpy as np, pickle, functools
@@ -9,16 +9,16 @@ from shapely.ops import unary_union
 G='hoodie'
 META=dict(id='hoodie-06', garment=G, hour='06', name='Ring Walk',
   line='A champion\'s robe with a hood. Twelve rounds, before breakfast.',
-  story='The walk to the ring, worn to the gym at six. Quilted satin lapels cross over the chest and a satin belt ties at the waist; on the back, twelve letters stand for twelve rounds, and the O is the bell. The rope is real enough that somebody will try to pull it. The punchline is below the belt.',
+  story='The walk to the ring, worn to the gym at six. Quilted satin lapels cross over the chest and a satin belt ties at the waist; on the back, twelve letters stand for twelve rounds, and the O is the bell. The rope is real enough that somebody will try to pull it. The hood is lined in the lapel satin with one card stitched inside: round 12. The punchline is below the belt.',
   technique='Cut and sew: diamond-quilted satin lapels, hood edge and cuffs with corded piping; pleated satin belt; chenille on tackle twill with satin-stitched edge; bell in metallic thread. Also prints as one all-over panel.',
   hero='front', lead=2,
-  print='Front: lapels from neck to waist, belt 45 cm down, tails to the rib. Back: lettering 38 x 25 cm, 10 cm below the neck; bell rope to 64 cm down; script 22 cm wide right under the belt. Hood: 14 x 18 cm round cards.',
+  print='Front: lapels from neck to waist, belt 45 cm down, tails to the rib. Back: lettering 38 x 25 cm, 10 cm below the neck; bell rope to 64 cm down; script 21 cm wide right under the belt. Hood lining: quilted satin both sides, one 13.6 x 18 cm round card on the wearer\'s left; drawn mirrored on the hood panel so it reads right when you look in.',
   colors=[
-    dict(lat='66N', name='Ice Bath',    sheen=1.35, garment='#e6ecee', trim='#d5dfe3', swatch=['#16264a','#a9c8dc','#c9ced6'], satin=('#4f7391','#a9cbe0','#e6f4fb'), belt=('#0b1430','#1d3263','#6f8fc4'), pipe=('#0a1226','#1b2c55','#5d78ad'), felt='#16264a', edge='#0e1a36', pile='#f3f7f8', bell=('#5d6570','#aeb6c0','#f4f8fb'), bellm='metallic', script='#16264a', rope=('#8b99a5','#f2f6f7','#ffffff'), card='#f6f8f7', num='#16264a', numedge='#7fa9c4', cardedge='#16264a', shade='#1a2b44'),
-    dict(lat='23N', name='Raw Eggs',    sheen=1.3, garment='#f2e7cb', trim='#ead9b2', swatch=['#f2a51d','#23190f','#ffffff'], satin=('#a85a06','#f3a81f','#ffe08a'), belt=('#0d0906','#2a1f16','#7a6552'), pipe=('#0d0906','#231910','#6b5a4a'), felt='#23190f', edge='#120c07', pile='#fff8e6', bell=('#a55a05','#f2a51d','#ffeaa3'), bellm='rayon', script='#23190f', rope=('#a99874','#fff6de','#ffffff'), card='#fffaf0', num='#ee9c14', numedge='#23190f', cardedge='#23190f', shade='#4a2c0c'),
-    dict(lat='0',   name='Main Event',  sheen=1.4, garment='#cf1a1e', trim='#b31418', swatch=['#f7a3bf','#fff3dc','#e0a53a'], satin=('#a23a5f','#f59ab9','#ffdbe6'), belt=('#a23a5f','#f59ab9','#ffdbe6'), pipe=('#8a7a5e','#fbf0d8','#ffffff'), felt='#5a0712', edge='#f59ab9', pile='#fff3dc', bell=('#8a5410','#e0a53a','#fff0b4'), bellm='metallic', script='#fff3dc', rope=('#a08a66','#fbf0d8','#ffffff'), card='#fff7e6', num='#cf1a1e', numedge='#5a0712', cardedge='#f59ab9', shade='#2a0408'),
+    dict(lat='66N', name='Ice Bath',    sheen=1.35, garment='#e6ecee', trim='#d5dfe3', swatch=['#16264a','#a9c8dc','#c9ced6'], satin=('#4f7391','#a9cbe0','#e6f4fb'), belt=('#0b1430','#1d3263','#6f8fc4'), pipe=('#0a1226','#1b2c55','#5d78ad'), felt='#16264a', edge='#0e1a36', pile='#f3f7f8', bell=('#5d6570','#aeb6c0','#f4f8fb'), bellm='metallic', script='#16264a', rope=('#0b1430','#24407c','#8fb0e0'), card='#f6f8f7', num='#16264a', numedge='#7fa9c4', cardedge='#16264a', fringe=('#4f7391','#9cc3dc','#e6f4fb'), shade='#1a2b44'),
+    dict(lat='23N', name='Raw Eggs',    sheen=1.3, garment='#f2e7cb', trim='#ead9b2', swatch=['#f2a51d','#23190f','#ffffff'], satin=('#a85a06','#f3a81f','#ffe08a'), belt=('#0d0906','#2a1f16','#7a6552'), pipe=('#0d0906','#231910','#6b5a4a'), felt='#23190f', edge='#120c07', pile='#fff8e6', bell=('#a55a05','#f2a51d','#ffeaa3'), bellm='rayon', script='#23190f', rope=('#a85a06','#f3a81f','#ffe08a'), card='#fffaf0', num='#ee9c14', numedge='#23190f', cardedge='#23190f', fringe=('#a85a06','#f3a81f','#ffe08a'), shade='#4a2c0c'),
+    dict(lat='0',   name='Main Event',  sheen=1.4, garment='#cf1a1e', trim='#b31418', swatch=['#f7a3bf','#fff3dc','#e0a53a'], satin=('#a23a5f','#f59ab9','#ffdbe6'), belt=('#9a8560','#faeed4','#ffffff'), pipe=('#8a7a5e','#fbf0d8','#ffffff'), felt='#5a0712', edge='#f59ab9', pile='#fff3dc', bell=('#8a5410','#e0a53a','#fff0b4'), bellm='metallic', script='#fff3dc', rope=('#8a5410','#e0a53a','#fff0b4'), card='#fff7e6', num='#cf1a1e', numedge='#5a0712', cardedge='#f59ab9', fringe=('#8a5410','#e0a53a','#fff0b4'), tie='#a81317', shade='#2a0408'),
     dict(lat='23S', name='Cut Man',     sheen=1.35, garment='#4b2a1c', trim='#3b2015', swatch=['#d8793a','#f0dcb4','#7fa3a0'], satin=('#7c3512','#d67a3c','#ffc58a'), belt=('#2c4a4a','#7da39f','#d3e8e0'), pipe=('#8b795a','#f0dcb4','#fff6e0'), felt='#1f0f0a', edge='#d67a3c', pile='#f0dcb4', bell=('#7a4a18','#cf9440','#ffe2a0'), bellm='metallic', script='#f0dcb4', rope=('#8b795a','#f0dcb4','#fff6e0'), card='#f4e4c2', num='#4b2a1c', numedge='#d67a3c', cardedge='#7da39f', shade='#120805'),
-    dict(lat='66S', name='Undisputed',  sheen=1.4, garment='#121216', trim='#0c0c0f', swatch=['#d9a441','#34343c','#f4ead2'], satin=('#0b0b0f','#30313a','#a9abb8'), belt=('#7a4c0c','#d9a441','#fff0b8'), pipe=('#6d4510','#d9a441','#ffeeb0'), felt='#8e6218', edge='#e6b552', pile='#f6eedb', bell=('#7a4c10','#dba540','#fff2bc'), bellm='metallic', script='#e2ad48', rope=('#7a4c0c','#d9a441','#fff0b8'), card='#f6eedb', num='#121216', numedge='#d9a441', cardedge='#d9a441', shade='#000000')])
+    dict(lat='66S', name='Undisputed',  sheen=1.2, garment='#121216', trim='#0c0c0f', swatch=['#d9a441','#34343c','#f4ead2'], satin=('#0b0b0f','#30313a','#a9abb8'), belt=('#7a4c0c','#d9a441','#fff0b8'), pipe=('#6d4510','#d9a441','#ffeeb0'), felt='#8e6218', edge='#e6b552', pile='#f6eedb', bell=('#7a4c10','#dba540','#fff2bc'), bellm='metallic', script='#e2ad48', rope=('#7a4c0c','#d9a441','#fff0b8'), card='#f6eedb', num='#121216', numedge='#d9a441', cardedge='#d9a441', shade='#000000')])
 def cached(name,pp,fn):
     f=f'{HERE}/cache/{name}_{pp:g}.pkl'; src=max(os.path.getmtime(f'{HERE}/{k}.py') for k in ('rw_robe','rw_cloth'))
     if os.path.exists(f) and os.path.getmtime(f)>src: return pickle.load(open(f,'rb'))
@@ -71,16 +71,19 @@ def back(c,pp):
     cv=dress(cv,cached('back0',pp,lambda p:RB.collarback(p)+RB.cuff(p,0)+RB.cuff(p,1)+RB.beltback(p)),c,pp,D)
     t=T.tackle_twill(u,c['felt'],c['edge'],pp,width_mm=2.6); cv=over(cv,ink(drop(t[...,3],pp,.4,.2,.3,.45),c['shade']),x,y); cv=over(cv,t,x,y); cv=over(cv,T.chenille(m,c['pile'],pp,yarn_mm=1.6,loop_mm=2.7,pile_mm=3.4),x,y)
     b,r=bell(c,o,pp); cv=over(cv,b,int(round((o[0]+D-r)*pp)),int(round((o[1]-r)*pp)))
-    s=L.outline('before breakfast','Yesteryear',400,5).fit(w=22.5); s=L.map_points(s,lambda X,Y:(X,Y-.045*X)).at(75.6,52.7); bb=(60,46,94,60); cv=over(cv,T.satin(L.raster(L.grow_shape(s,.03,corner='round'),pp,box=bb),c['script'],pp,raise_mm=1.0),int(round((60+D)*pp)),int(46*pp))
+    s=L.outline('before breakfast','Yesteryear',400,5).fit(w=21.4); s=L.map_points(s,lambda X,Y:(X,Y-.045*X)).at(75.0,52.7); bb=(60,46,94,60); cv=over(cv,T.satin(L.raster(L.grow_shape(s,.03,corner='round'),pp,box=bb),c['script'],pp,raise_mm=1.0),int(round((60+D)*pp)),int(46*pp))
     cv=dress(cv,cached('ropeb',pp,lambda p:RB.bellrope(p,o[0],o[1]+o[2]-.9)),c,pp,D); return cv
 def front(c,pp): return dress(st.canvas(G,'front',pp),cached('front',pp,lambda p:RB.front(p)+RB.cuff(p,0)+RB.cuff(p,1)),c,pp,off('front'))
 def hood(c,pp,right):
-    p='hoodR' if right else 'hoodL'; cv=dress(st.canvas(G,p,pp),cached(p,pp,lambda q:RB.hoodedge(q,right)),c,pp); cx=18.4 if right else 11.7; W,H=14.4,18.0; bb=(cx-10,6,cx+10,31); w,h=int(20*pp),int(25*pp)
+    p='hoodR' if right else 'hoodL'; cv=dress(st.canvas(G,p,pp),cached(p+'lin',pp,lambda q:RB.hoodlining(q,right)),c,pp)
+    if not right: return cv            # one card only: the last round, on the side the cornerman sees
+    cx=20.6 if right else 9.5; W,H=13.6,18.0; bb=(cx-10,6,cx+10,31); w,h=int(20*pp),int(25*pp)
     from shapely import affinity as AF; from shapely.geometry import box as bxx
-    tilt=4 if right else -4; cy=18.6; rot=lambda g:AF.rotate(g,tilt,origin=(cx,cy)); card=L.raster(L.shape(rot(bxx(cx-W/2,cy-H/2,cx+W/2,cy+H/2).buffer(-.5).buffer(.5,8))),pp,box=bb)
-    n=L.numerals('1' if right else '12',height=10.6,width=.62,stroke=.235,chamfer=.2,gap=.11); n=n.fit(w=10.2) if not right else n; n=n.at(cx,cy+1.9); n=L.shape(rot(n.geom)); r=L.outline('ROUND','AlfaSlabOne',400,3,.05,optical=.6).fit(w=9.6).at(cx,cy-6.1); r=L.shape(rot(r.geom)); R=lambda g:L.raster(g,pp,box=bb)
+    tilt=4 if right else -4; cy=18.6; rot=lambda g:AF.rotate(AF.scale(g,-1,1,origin=(cx,cy)),tilt,origin=(cx,cy))   # lining: drawn from the wrong side of the panel, so it reads right when you look into the hood
+    card=L.raster(L.shape(rot(bxx(cx-W/2,cy-H/2,cx+W/2,cy+H/2).buffer(-.5).buffer(.5,8))),pp,box=bb)
+    n=L.numerals('12' if right else '1',height=10.6,width=.62,stroke=.235,chamfer=.2,gap=.11); n=n.fit(w=10.2) if right else n; n=n.at(cx,cy+1.9); n=L.shape(rot(n.geom)); r=L.outline('ROUND','AlfaSlabOne',400,3,.05,optical=.6).fit(w=9.6).at(cx,cy-6.1); r=L.shape(rot(r.geom)); R=lambda g:L.raster(g,pp,box=bb)
     a=T.patch(card,pp,'twill',c['card'],[T.satin(R(r),c['num'],pp,raise_mm=.8),T.tackle_twill(R(L.grow_shape(n,.30,corner='mitre')),c['numedge'],c['numedge'],pp,width_mm=1.8),T.satin(R(n),c['num'],pp,raise_mm=1.2,max_mm=14)],c['cardedge'],border_mm=3.4)
-    return over(cv,a,int(round(bb[0]*pp)),int(round(bb[1]*pp)))
+    return over(over(cv,ink(drop(a[...,3],pp,.45,.2,.3,.5),c['shade']),int(round(bb[0]*pp)),int(round(bb[1]*pp))),a,int(round(bb[0]*pp)),int(round(bb[1]*pp)))
 def art(panel,c,pp):
     c=dict(c); c.setdefault('fringe',c['rope']); c.setdefault('tie',c['belt'][1])
     return front(c,pp) if panel=='front' else back(c,pp) if panel=='back' else hood(c,pp,panel=='hoodR')

@@ -1,5 +1,5 @@
 """The noon floor: limestone slabs, one brass line, lit twice. shade = what the room does, sun = what the beam does."""
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 import numpy as np, cv2; from atelier.core import *
 W,H=2000,1500; rng=np.random.default_rng(12); cx=W/2
 def fb(sc,seed,o=5): return noise(W,H,scale=sc,seed=seed,octaves=o)

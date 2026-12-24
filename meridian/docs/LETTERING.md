@@ -1,6 +1,6 @@
 # atelier.lettering: the lettering engine
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *
 from atelier import lettering as L      # do NOT star-import it: outline/mask would hide the core helpers of the same name
 pp = 40                                 # 24-40 preview, 118 print. Same call, same look.

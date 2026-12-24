@@ -1,6 +1,6 @@
 # atelier.light: the gaffer (everything that glows, for print on cloth)
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *; from atelier import light as L
 ```
 **Rules that hold for every function**

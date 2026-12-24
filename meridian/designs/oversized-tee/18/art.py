@@ -1,4 +1,4 @@
-import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian'); sys.path.insert(0,HERE)
+import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())); sys.path.insert(0,HERE)
 from atelier import *; import studio as st, importlib.util, functools, hashlib
 def _mod(n):
     k='house18_'+n

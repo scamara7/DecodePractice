@@ -1,8 +1,8 @@
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/work')
+import sys; sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/work')
 from final import *
 from scipy.optimize import brentq
 import shutil
-OUT='/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/'
+OUT=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/'
 S=500
 f=lambda p:f'{p[0]*S+0:.2f} {-p[1]*S+0:.2f}'.replace('-0.00','0.00')
 m=lambda p:(-p[0],p[1])

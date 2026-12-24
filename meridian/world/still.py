@@ -149,7 +149,7 @@ def hardware():
     k=T.key(10,ps); k.scale=(5.2,)*3; k.location=(82,-32,2.2); k.rotation_euler=(0,0,math.radians(-14))
     room([(-64,46,60,36,1.5,9,(.90,.96,1.08)),(105,40,46,50,.32,10,(1.,.92,.82)),(20,80,40,16,.55,9,(.95,.98,1.04))],.035,.10)
     al,az=math.radians(23),math.radians(-68); sun(mm([math.sin(az)*math.cos(al),math.cos(az)*math.cos(al)*.55,math.sin(al)]),6.0,.6,'#ffe2bd'); camera((1,0,3),620,24,0,field=205,fstop=9,focus=(0,-8,3),w=w,h=h); a=shoot(TMP+f'/hardware_{MODE}',16 if DR else 36,clamp=6); finish(a,'hardware',ev=.22,contrast=1.10,glow=.06,grain=.011)
-WF='/tmp/claude-0/s/640746637853/scratchpad/webfonts/'
+WF=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../webfonts/'
 def mark_shape(k):
     import json; m=json.load(open(ROOT+'/brand/logo/marks.json'))[k]; return T.outline_svg(m['d'],'evenodd')
 def fill_mask(shape,W_,H_,ss=4):

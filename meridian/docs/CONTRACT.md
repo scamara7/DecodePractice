@@ -3,7 +3,7 @@ Folder: `designs/<garment>/<hour>/` (hour = 06, 12, 18, 00). You own that folder
 
 ## art.py
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *                      # core drawing
 from atelier import brand, lettering as L, light as Lt, thread as T, ornament as O     # what you need; also engrave, metal, ink, three
 import studio as st

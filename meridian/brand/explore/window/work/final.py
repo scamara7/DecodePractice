@@ -2,7 +2,7 @@ from r12 import fit, ring
 from mark import *
 from PIL import Image, ImageDraw, ImageFont
 import shutil
-OUT='/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/window/'
+OUT=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/window/'
 o1=fit(12.5,a=28,s=48,w=23,hr=19,Rk=4,px=51,py=-150,vy=-10,hy=-84,leg=84,tip=162,th=90)
 o2=blade(a=26,s=46,w=20,Rk=4,px=48,py=-150,vy=-56,leg=88,fh=68,tip=168,th=96)
 o3=ring(a=37,s=30,w=14.5,ro=31,ri=16.5,by=-108,py=-128,px=54,vx=-3,vy=-42,leg=88,tip=164,th=88)

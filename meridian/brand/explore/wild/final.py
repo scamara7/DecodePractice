@@ -1,6 +1,6 @@
 """Meridian wildcard marks: exact Bezier outlines. y down, units arbitrary."""
 import math,sys
-sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 f2=lambda v:('%.3f'%v).rstrip('0').rstrip('.').replace('-0','-0') if abs(v)>5e-4 else '0'
 SC=10
 pt=lambda p:f2(p[0]*SC)+' '+f2(p[1]*SC)

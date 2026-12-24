@@ -21,7 +21,7 @@ def zone(gid, panel, name, pp):
     w, h = size(gid, panel, pp); z = np.load(f'{S}/garments/{gid}/trim.npz')[panel]; return cv2.resize(((z >> spec(gid)['zones'].index(name)) & 1).astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)
 def panels(gid): return list(spec(gid)['canvas'])
 def load_design(d):
-    d = d.strip('/'); d = d if d.startswith('/') else f'{S}/designs/{d}'; p = f'{d}/art.py'; sys.path.insert(0, d); sp = importlib.util.spec_from_file_location('art_'+d.replace('/', '_').replace('-', '_'), p); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); m.dir = d; return m
+    d = d.strip('/'); d = d if d.startswith('/') else f'{S}/designs/{d}'; p = f'{d}/art.py'; os.path.exists(p) and os.makedirs(f'{d}/cache', exist_ok=True); sys.path.insert(0, d); sp = importlib.util.spec_from_file_location('art_'+d.replace('/', '_').replace('-', '_'), p); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m); m.dir = d; return m
 def render(m, panel, c, pp):
     a = m.art(panel, c, pp)
     if a is None: return None

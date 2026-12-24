@@ -6,7 +6,7 @@ from mathutils import Vector, Matrix, Euler
 import atelier.three as T; T.bpy,T.bmesh,T.Vector,T.Matrix=bpy,bmesh,Vector,Matrix
 from silver_common import develop, save, hexl, image, symbol_at, env_dirs, set_env
 import silver_common as SC
-NAME=sys.argv[1]; MODE=sys.argv[2] if len(sys.argv)>2 else 'draft'; DR=MODE=='draft'; mm=np.array; pi=math.pi; WF='/tmp/claude-0/s/640746637853/scratchpad/webfonts/'
+NAME=sys.argv[1]; MODE=sys.argv[2] if len(sys.argv)>2 else 'draft'; DR=MODE=='draft'; mm=np.array; pi=math.pi; WF=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../webfonts/'
 def fbm2(X,Y,sc,seed,o=4,g=.5):
     r=np.random.default_rng(seed); out=0; am=1; s=0
     for i in range(o): G=r.standard_normal((64,64)).astype(np.float32); q=sc*2**i; out=out+am*cv2.remap(G,np.mod(X*q+17.3*i+31,64).astype(np.float32),np.mod(Y*q+9.1*i+31,64).astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_WRAP); s+=am*am; am*=g

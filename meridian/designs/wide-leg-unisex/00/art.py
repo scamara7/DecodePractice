@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *
 import studio as st, importlib.util
 if 'robe00' not in sys.modules: s_=importlib.util.spec_from_file_location('robe00',f'{HERE}/robe.py'); sys.modules['robe00']=importlib.util.module_from_spec(s_); s_.loader.exec_module(sys.modules['robe00'])
@@ -10,11 +10,11 @@ META=dict(id='wide-leg-unisex-00', garment=G, hour='00', name='After Hours',
   technique='Six-colour screen print on washed silk satin, 38.5 x 30 cm repeat, engineered meter-bridge border at each hem, solid ribbed waist and cuffs.',
   print='All over, front and back, one repeat per leg so both legs match and the side seams meet; 10.5 cm border directly above each cuff.',
   hero='front', lead=2, crop=('front',48.0,44.0),
-  colors=[dict(lat='66N',name='Pressed Pearl',swatch=['#1c2c4a','#8ea6bd','#a8432f'],trim='#1c2c4a',sheen=1.1,**silk('#e6e3da','#d3d2cb','#1c2c4a','#8ea6bd','#c9d3da','#f7f5ee','#b5482f')),
+  colors=[dict(lat='66N',name='Cold Mint',swatch=['#262030','#5fa595','#b9aed6','#e8b713'],trim='#262030',sheen=1.1,**silk('#e9e8e1','#d3d2cb','#262030','#5fa595','#b9aed6','#fbfaf5','#e8b713')),
           dict(lat='23N',name='Brandy Hour',swatch=['#c98a2c','#1e2a4d','#f8e9c6','#8e2f1f'],trim='#1e2a4d',sheen=1.25,**silk('#cc8f30','#b97e25','#fbeecd','#8e2f1f','#2a4a63','#1b1a2c','#f3c14b')),
           dict(lat='0',name='Green Room',swatch=['#0b6a50','#f0468c','#faecd0','#16264f'],trim='#16264f',sheen=1.3,**silk('#0b6a50','#085540','#faecd0','#f0468c','#1c2f66','#0d0f1c','#ffb22c')),
-          dict(lat='23S',name='Last Orders',swatch=['#3d1530','#c4703a','#ead7b4','#6f7a4a'],trim='#2a0e22',sheen=1.25,**silk('#43172f','#371226','#ead7b4','#c0683a','#66733f','#1c0a18','#e2a748')),
-          dict(lat='66S',name='Signal, No Light',swatch=['#101014','#e9dfc8','#3a3a44','#ff8a1e'],trim='#0c0c0f',sheen=1.5,**silk('#121217','#1b1b22','#c9c1b0','#33333e','#23232c','#08080b','#ff8a1e'))])
+          dict(lat='23S',name='Last Orders',swatch=['#451238','#dd5f2c','#f3dfc2','#8468ad'],trim='#2a0e22',sheen=1.25,**silk('#451238','#380d2d','#f3dfc2','#dd5f2c','#8468ad','#1b0817','#f2b03e')),
+          dict(lat='66S',name='Signal, No Light',swatch=['#101014','#e9dfc8','#3a3a44','#ff8a1e'],trim='#0c0c0f',sheen=1.5,**silk('#111115','#1b1b22','#cfc5b0','#2c2c37','#3d3d4b','#060608','#ff8418'))])
 def art(panel,c,pp):
     if panel not in('front','back'): return None
     W,H=st.size(G,panel,pp); m,b=R.tiles(); pal=np.stack([hex2rgb(h) for h in c['silks']]); im=R.dye(m,pal,W,H,pp,0,3.2 if panel=='front' else 3.2)

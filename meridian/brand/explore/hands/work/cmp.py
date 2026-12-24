@@ -1,6 +1,6 @@
 from geo import *
 import re
-D='/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/'
+D=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/'
 C=np.ones((900,1800,3),np.float32); C[450:]=.04
 def sm(n,h):
     s=open(D+n).read(); vb=[float(v) for v in re.search('viewBox="([^"]+)"',s)[1].split()]; d=re.search(' d="([^"]+)"',s)[1]

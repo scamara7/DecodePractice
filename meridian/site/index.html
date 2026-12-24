@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Meridian brand and catalog</title>
+<link rel="artifact-thumbnail" href="thumb.jpg">
 <meta name="claude:search" content="Meridian clothing brand book and catalog: logo, seal, wordmark that follows the hour, colors, type, labels and silver hardware, 52 garment designs in five colorways each across tees, shorts, pants, jerseys, sweatshirts, hoodies and a camp shirt, collab program for watchmakers, artists and athletes, first drop plan, print files.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,12 +46,12 @@ section{position:relative}
 .bar.on{background:var(--ground);color:var(--ink)}
 
 /* the floor */
-.floor{--fh:clamp(600px,100svh,1000px);--wh:min(14.8vw,186px);position:relative;height:var(--fh);overflow:hidden;background:#33393f url(img/floor-shade.webp) center/cover no-repeat;color:#ECEDE8;isolation:isolate;--x:0px;--bh:min(calc(var(--fh)*.56),calc(var(--fh)*.625 - var(--wh) + 26px));--bw:calc(var(--bh)*.731)}
+.floor{--fh:clamp(600px,100svh,1000px);--wh:min(14.8vw,186px);--wb:clamp(196px,calc(var(--fh)*.29),280px);position:relative;height:var(--fh);overflow:hidden;background:#33393f url(img/floor-shade.webp) center/cover no-repeat;color:#ECEDE8;isolation:isolate;--x:0px;--bh:min(calc(var(--fh)*.56),calc(var(--fh)*.915 - var(--wb) - var(--wh) + 10px));--bw:calc(var(--bh)*.731)}
 .floor::before{content:"";position:absolute;inset:0;z-index:-2;background:#07090d;opacity:var(--dark,0)}
 .beam{position:absolute;top:8.5%;left:50%;width:var(--bw);height:var(--bh);margin-left:calc(var(--bw)/-2);transform:translate3d(var(--x),0,0);-webkit-mask:url(img/window.webp) center/100% 100% no-repeat;mask:url(img/window.webp) center/100% 100% no-repeat;overflow:hidden;z-index:-1}
 .lit{position:absolute;background:url(img/floor-sun.webp) center/cover no-repeat;transform:translate3d(calc(var(--x)*-1),0,0)}
 .tint{position:absolute;inset:0;background:var(--sun,#fff3df);mix-blend-mode:multiply}
-.word{position:absolute;left:0;right:0;bottom:clamp(196px,calc(var(--fh)*.29),280px);height:0}
+.word{position:absolute;left:0;right:0;bottom:var(--wb);height:0}
 .word svg{position:absolute;bottom:0;left:50%;overflow:visible;fill:#F0F1EC;filter:drop-shadow(0 1px 0 #0006)}
 .say{position:absolute;left:0;right:0;bottom:clamp(120px,calc(var(--fh)*.18),176px);text-align:center;padding:0 24px;display:grid;justify-items:center}
 .say p{white-space:nowrap;background:#1a1d21cc;padding:4px 14px 6px;font-size:19px;text-wrap:balance}

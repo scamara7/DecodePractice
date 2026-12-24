@@ -1,4 +1,4 @@
-import sys, os, functools; sys.path.insert(0, '/tmp/claude-0/s/640746637853/scratchpad/meridian'); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys, os, functools; sys.path.insert(0, (__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from atelier import *
 from atelier import brand, thread as T
 import studio as st, sky

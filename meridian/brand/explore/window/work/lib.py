@@ -1,5 +1,5 @@
 import sys, math, numpy as np
-sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *
 from shapely.geometry import Polygon, Point, box, MultiPolygon
 from shapely.ops import unary_union as U

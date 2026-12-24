@@ -25,4 +25,6 @@ python3 studio.py print oversized-tee/12 0 --pp 118
 
 The last word is the colorway: `66N`, `23N`, `0`, `23S` or `66S`. Files land in the design's own `print/` folder.
 
-The garment meshes, fonts and finished pictures are too large to store here. Fonts are listed in `fonts.txt`; all are free to use.
+Before the first export, run `pip install -r requirements.txt`, put the fonts listed in `fonts.txt` in a folder called `fonts/`, and run the command from inside this folder. A few pieces have parts modeled in 3D (`football-jersey/12`, `sweatshirt/12`, `oversized-hoodie/12` and the other folders with a `scene.py` or `scene3d.py`). Those need their 3D passes rendered once with Blender's Python module, using the script in the same folder.
+
+The garment meshes, fonts and finished pictures are too large to store here. The fonts are all open source and free to use.

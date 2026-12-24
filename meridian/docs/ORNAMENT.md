@@ -1,6 +1,6 @@
 # atelier.ornament: gothic and decorative drawing
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *; from atelier import ornament as o
 ```
 All sizes are **cm**, y points **down**, drawings are centred on 0,0 unless noted. Nothing is raster until you say `ppcm`, so preview (30) and print (118) are the same drawing. Light is always top left, even after rotating, flipping or bending. See `demos/ornament_*.png`.

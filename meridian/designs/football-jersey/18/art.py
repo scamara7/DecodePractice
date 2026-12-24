@@ -1,4 +1,4 @@
-import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian'); sys.path.insert(0,HERE)
+import sys,os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())); sys.path.insert(0,HERE)
 from atelier import *
 import studio as st, numpy as np
 import sk_silk as SK, sk_stable as SB, sk_dress as DR
@@ -26,5 +26,5 @@ def art(panel,c,pp):
     for g,*_ in P[::-1]: q=g if top is None else g.difference(top); vis.append(q); top=g if top is None else top.union(g)
     s=SK.stitches(W,H,pp,[q for q in vis if q.area>2],.30,L=.30,gap=.12,w=.05); lum=cv[...,:3].mean(-1,keepdims=True); cv[...,:3]=cv[...,:3]*(1-.42*s[...,None])+(.42*s[...,None])*np.where(lum>.32,cv[...,:3]*.45,cv[...,:3]*.5+.42)
     if panel=='back': cv=DR.saddlecloth(cv,c,pp); cv=DR.racecard(cv,c,pp,39.,HEM+3.0,(CX_-27,HEM,CX_+27,HEM+6))
-    cv=DR.stock(cv,c,pp,panel=='back'); return cv
+    cv=DR.stock(cv,c,pp,panel=='back'); return np.clip(cv,0,1)
 CX_=SB.CX

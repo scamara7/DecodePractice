@@ -1,6 +1,6 @@
 # atelier.engrave: engraving, woodcut, etching, stipple, halftone, guilloche, contour
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *; from atelier.engrave import *
 ```
 **Read this first**

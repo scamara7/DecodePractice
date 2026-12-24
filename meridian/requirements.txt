@@ -1,0 +1,16 @@
+numpy
+opencv-python-headless
+numba
+scipy
+shapely
+pillow
+resvg_py
+fonttools
+uharfbuzz
+skia-python
+scikit-image
+triangle
+mapbox_earcut
+trimesh
+OpenEXR
+bpy

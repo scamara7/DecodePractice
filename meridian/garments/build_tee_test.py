@@ -20,4 +20,4 @@ shoot.shoot('oversized-tee-test.npz', 'oversized-tee-test/raw', res=(960, 1200),
 k = 1200*.84/((g.V[:, 2].max()-g.V[:, 2].min())); json.dump(dict(panels=['front', 'back'], canvas=g.canvas, pxcm=k), open('oversized-tee-test/spec.json', 'w')); import mock; mock.pack('oversized-tee-test'); s = mock.Shot('oversized-tee-test', 'front')
 from atelier.core import *
 c = g.canvas['front']; W, Hh = int(c['w']*40), int(c['h']*40); X, Y = grid(W, Hh, 40, center=False); chk = ink((((X//4).astype(int)+(Y//4).astype(int)) % 2).astype(np.float32), '#e9e4d6')
-save('/tmp/claude-0/s/640746637853/scratchpad/lab/m1.png', contact([mock.on_bg(s.compose(color='#ececea')), mock.on_bg(s.compose(color='#16171a')), mock.on_bg(s.compose(art={'front': chk}, color='#4a0d18'))], 3, bg='#d9dad7', pad=0)); print('all', round(time.time()-t, 1))
+save((__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../lab/m1.png', contact([mock.on_bg(s.compose(color='#ececea')), mock.on_bg(s.compose(color='#16171a')), mock.on_bg(s.compose(art={'front': chk}, color='#4a0d18'))], 3, bg='#d9dad7', pad=0)); print('all', round(time.time()-t, 1))

@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; from atelier import brand
 import studio as st, importlib.util, functools, hashlib
 def _mod(n):
@@ -9,7 +9,7 @@ G='oversized-tee'; CX,TOP,SC=52.0,10.0,.82
 META=dict(id='oversized-tee-00', garment=G, hour='00', name='Must Be This Late to Ride',
   line='A roller coaster shaped like an M that opens at midnight. You must be this late to ride.',
   story='A wooden coaster in the desert, one car over the top, everybody screaming except the man in the hat and the dog. The queue is standing on the sign. On the front, a ride-height board measures you in hours.',
-  technique='Three-colour water-based screen print with a coarse 9 line-per-inch halftone, trapped by eye and left a hair out of register so the inks overprint. On dark cloth the timber is bare fabric: no black ink is used.',
+  technique='Three-colour water-based screen print with a coarse 10 line-per-inch halftone, trapped by eye and left a hair out of register so the inks overprint. On dark cloth the timber is bare fabric: no black ink is used.',
   print='Back: 38 x 47 cm, centred, top edge 6 cm below the collar. Front: 9 x 18 cm at left chest.',
   hero='back', lead=4, crop=('back',34.0,13.0),
   colors=[dict(lat='66N',name='Cold Front',garment='#dbe6ee',dark=False,inks=('#161f4d','#ffe23d','#3d86ea'),swatch=['#161f4d','#ffe23d','#3d86ea']),

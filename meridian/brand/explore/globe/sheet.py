@@ -1,7 +1,7 @@
-import sys; sys.path[:0]=['/tmp/claude-0/s/640746637853/scratchpad/meridian']
+import sys; sys.path[:0]=[(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())]
 from atelier import *
 import numpy as np, cv2, wordmark as w
-FF='/tmp/claude-0/s/640746637853/scratchpad/meridian/fonts/'
+FF=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/fonts/'
 def wm(h,ht,cut='display',ss=1):
     d,wd=w.wordmark_path(h,ht,cut); p=max(2,ht*.05)
     W,HH=int(np.ceil(wd+2*p)),int(np.ceil(ht+2*p))

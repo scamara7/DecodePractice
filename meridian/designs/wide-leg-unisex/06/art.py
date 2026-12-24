@@ -1,4 +1,4 @@
-import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, '/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, (__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; import studio as st, functools, importlib.util
 from PIL import Image, ImageDraw, ImageFont
 def _heat():
@@ -30,7 +30,7 @@ def temp(panel):
     return np.clip(q, 0, 1).astype(np.float32), blur(f, .22*R), R
 ISO = (.17, .33, .50, .68, .85)
 def text(s, h_cm, pp, track=.06):
-    k = 4; f = ImageFont.truetype('/tmp/claude-0/s/640746637853/scratchpad/meridian/fonts/'+FONT, int(h_cm*pp*k/.72)); x = 0; g = []
+    k = 4; f = ImageFont.truetype((__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/fonts/'+FONT, int(h_cm*pp*k/.72)); x = 0; g = []
     for ch in s: g.append((ch, x)); x += f.getlength(ch)+track*h_cm*pp*k
     im = Image.new('L', (int(x+20), int(h_cm*pp*k*1.6))); d = ImageDraw.Draw(im)
     for ch, x0 in g: d.text((x0+4, h_cm*pp*k*1.3), ch, 255, f, anchor='ls')

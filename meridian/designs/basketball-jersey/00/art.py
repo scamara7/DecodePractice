@@ -1,4 +1,4 @@
-import sys,os; sys.path[:0]=['/tmp/claude-0/s/640746637853/scratchpad/meridian',os.path.dirname(os.path.abspath(__file__))]
+import sys,os; sys.path[:0]=[(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()),os.path.dirname(os.path.abspath(__file__))]
 import functools, math
 from atelier import *
 from atelier import brand, lettering as L, light as Lt

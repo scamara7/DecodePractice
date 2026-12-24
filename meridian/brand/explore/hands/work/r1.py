@@ -56,4 +56,4 @@ G.append(('n',mir(unary_union([P((-.8,1),(-.8+.3,1-.3/t30*1),(-.62,-1)),P((-.8,1
 # o dodec w needle slit + 60 wedge
 o=dodec(1,.5).difference(P((0,-.35),(-3*t30,2.65),(3*t30,2.65))).difference(box(-.035,-.75,.035,0))
 G.append(('o',o))
-contact_marks(G,'/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/work/r1.png')
+contact_marks(G,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/work/r1.png')

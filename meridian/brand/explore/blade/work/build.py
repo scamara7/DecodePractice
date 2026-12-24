@@ -3,7 +3,7 @@ from kit import *
 import final as F
 from PIL import ImageFont,ImageDraw,Image
 import cv2,shutil
-OUT='/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/blade/'
+OUT=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/blade/'
 main=dict(sp=202,a=45,kw=77,L=322,r=37)
 sm=dict(s=118,sp=214,a=40,kw=86,L=250,r=44,hol=2,w=0)
 specs=[('option1',twelve(**main),'Meridian, Twelve'),('option2',noon(mode='dia'),'Meridian, Noon'),('option3',floor(),'Meridian, Floor line'),('best_small',twelve(**sm),'Meridian, Twelve, small-size cut')]

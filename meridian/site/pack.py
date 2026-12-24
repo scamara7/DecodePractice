@@ -4,7 +4,7 @@ m/<c>-f.webp, m/<c>-b.webp   the lead colour, front and back
 m/<c>-x.webp                  the other four colours: 4 columns, front over back, 840 x 1050 each
 a/<c>-<n>.webp                print art of colour n, all panels on one sheet; the rectangles go into the page data
 img/blanks.webp                the thirteen plain garments, 228 x 252 each, in the order of build.G"""
-import os, sys, json, glob, shutil, cv2, numpy as np; H=os.path.dirname(os.path.abspath(__file__)); D=H+'/dist'; P='/tmp/claude-0/s/640746637853/scratchpad/p'; F='--force' in sys.argv
+import os, sys, json, glob, shutil, cv2, numpy as np; H=os.path.dirname(os.path.abspath(__file__)); D=H+'/dist'; P=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/../p'; F='--force' in sys.argv
 from PIL import Image
 import build as B
 LAT=['66n','23n','0','23s','66s']; new=lambda o,*s: F or not os.path.exists(o) or any(os.path.getmtime(x)>os.path.getmtime(o) for x in s)

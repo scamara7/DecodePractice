@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; import atelier.ink; I=sys.modules['atelier.ink']
 import studio as st, functools
 G='youth-tee'; X0=45.6; W=14.; UP=24.; H=UP+72.5; SEAM=3.2

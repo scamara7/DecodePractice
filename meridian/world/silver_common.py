@@ -1,6 +1,6 @@
 """shared studio for pendant.py and hardware.py. 1 unit = 1 mm. X right, Y away, Z up (things lie on the table)."""
 import sys, os, math, time, numpy as np
-ROOT = '/tmp/claude-0/s/640746637853/scratchpad/meridian'; sys.path.insert(0, ROOT)
+ROOT = (__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()); sys.path.insert(0, ROOT)
 W = ROOT+'/world'; TMP = W+'/tmp_silver'
 import bpy, bmesh
 from mathutils import Vector, Matrix, Euler

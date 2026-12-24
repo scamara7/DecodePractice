@@ -1,4 +1,4 @@
-import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, '/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, (__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *; from atelier import brand; import studio as st, functools, importlib.util, math
 from PIL import Image, ImageDraw, ImageFont
 def _run():
@@ -35,7 +35,7 @@ def _light(i):
     L = (1.75*key**1.35+.62*rim+.05*(.6+.4*N[..., 1])+.10*(1-vx)**2)*alb*(.35+.65*o[..., 4]); L = np.clip(L, 0, 2.); L = 1-np.exp(-1.6*L); L = L/.93; k = Q/600.
     return cv2.GaussianBlur(np.clip(L, 0, 1).astype(np.float32)*m, (0, 0), .8*k+.01), cv2.GaussianBlur(m, (0, 0), .8*k+.01), x0, y1
 def digits(s, h, pp):
-    k = 4; f = ImageFont.truetype('/tmp/claude-0/s/640746637853/scratchpad/meridian/fonts/B612Mono-400.ttf', max(4, int(h*pp*k/.72))); im = Image.new('L', (int(len(s)*h*pp*k*1.3+20), int(h*pp*k*2))); ImageDraw.Draw(im).text((4, h*pp*k*1.5), s, 255, f, anchor='ls'); a = np.asarray(im, np.float32)/255; ys, xs = np.where(a > .2); a = a[ys.min():ys.max()+1, xs.min():xs.max()+1]; return cv2.resize(a, (max(1, round(a.shape[1]/k)), max(1, round(a.shape[0]/k))), interpolation=cv2.INTER_AREA)
+    k = 4; f = ImageFont.truetype((__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/fonts/B612Mono-400.ttf', max(4, int(h*pp*k/.72))); im = Image.new('L', (int(len(s)*h*pp*k*1.3+20), int(h*pp*k*2))); ImageDraw.Draw(im).text((4, h*pp*k*1.5), s, 255, f, anchor='ls'); a = np.asarray(im, np.float32)/255; ys, xs = np.where(a > .2); a = a[ys.min():ys.max()+1, xs.min():xs.max()+1]; return cv2.resize(a, (max(1, round(a.shape[1]/k)), max(1, round(a.shape[0]/k))), interpolation=cv2.INTER_AREA)
 class Pen:      # antialiased vector strokes in cm, any resolution
     def __init__(s, W, H, pp): s.m = np.zeros((H, W), np.uint8); s.pp = pp
     def line(s, pts, w, v=1.):

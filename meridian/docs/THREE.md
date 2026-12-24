@@ -2,7 +2,7 @@
 Photoreal Cycles renders on a transparent ground, returned as normal atelier images (float32 RGBA, straight alpha, sRGB). See `demos/three_materials.png`, `three_objects.png`, `three_lights.png`.
 
 ```python
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys; sys.path.insert(0,'.')
 from atelier import *; from atelier.three import *
 def scene():                                   # runs inside a separate Blender process
     solid(outline_xii(10), depth=1.5, bevel=None, profile='chisel', mat='silver')

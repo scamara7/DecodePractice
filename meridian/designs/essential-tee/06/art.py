@@ -1,4 +1,4 @@
-import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian')
+import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd()))
 from atelier import *
 from atelier.ink import rubber_stamp
 from atelier import lettering as L
@@ -18,7 +18,7 @@ META=dict(id='essential-tee-06', garment=G, hour='06', name='Paid in Full',
    dict(lat='0',name='Carbon Copy',garment='#1b3bd1',swatch=['#ffdf3a','#16206e','#ffffff'],paper='#ffe03c',ink='#15196a',copy='CUSTOMER COPY',glow='#ffc21a',shade='#02062e',sh=.72,stamp='#ffe03c',thread='#0d1f86'),
    dict(lat='23S',name='Left in the Glovebox',garment='#43472b',swatch=['#ecd9ae','#6b3f7c','#c9803c'],paper='#efdcb2',ink='#5b3576',copy="MOTHER'S COPY",glow='#e8b86c',shade='#0c0e04',sh=.72,stamp='#e2b36a',thread='#23260f',old=1),
    dict(lat='66S',name='Till Roll',garment='#111215',swatch=['#f4f3ee','#3b465c','#8d97a8'],paper='#f7f6f1',ink='#1f2a44',copy='YOUR COPY',glow='#f2e6d2',shade='#000000',sh=.8,stamp='#e9e7e0',thread='#33363d')])
-F=ImageFont.truetype('/tmp/claude-0/s/640746637853/scratchpad/meridian/fonts/VT323-400.ttf',200)
+F=ImageFont.truetype((__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/fonts/VT323-400.ttf',200)
 @functools.lru_cache(256)
 def glyph(ch):                                             # VT323 lives on a 10 x 20 dot cell; read the dots back out of the outline
     im=Image.new('L',(80,200),0); ImageDraw.Draw(im).text((0,160),ch,font=F,fill=255,anchor='ls'); return (np.array(im)[4::8,4::8]>127)

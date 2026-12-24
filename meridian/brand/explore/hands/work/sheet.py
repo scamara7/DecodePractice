@@ -1,7 +1,7 @@
-import sys; sys.path.insert(0,'/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/work')
+import sys; sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/work')
 from geo import *
 import re
-D='/tmp/claude-0/s/640746637853/scratchpad/meridian/brand/explore/hands/'
+D=(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())+'/brand/explore/hands/'
 def sm(n,h):
     s=open(D+n).read(); vb=[float(v) for v in re.search('viewBox="([^"]+)"',s)[1].split()]; d=re.search(' d="([^"]+)"',s)[1]
     # box the mark in a square of side h

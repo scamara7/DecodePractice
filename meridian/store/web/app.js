@@ -31,7 +31,7 @@ const nowMs = () => Date.now() + (shop?.skew || 0)
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
 const land = c => { const n = /^[A-Z]{2}$/.test(c || '') ? names.of(c) : c; return !n || n === c ? '' : (/^(US|GB|AE|NL|PH|DO|BS|MV|GM|CF)$/.test(c) ? 'the ' : '') + n }
 const away = () => shop?.away ? `We do not ship to ${land(shop.country) || 'your country'} yet.` : ''
-const listing = a => new Intl.ListFormat('en').format(a)
+const listing = (a, type = 'conjunction') => new Intl.ListFormat('en', { type }).format(a)
 function settingText(k) {
   const s = shop.ship, m = { min_days: s.min_days, max_days: s.max_days, made_days: shop.made_days, costs: s.flat === 0 ? 'Shipping is free' : `Shipping is ${cash(s.flat)} an order${s.free_over === null ? '' : `, and free from ${cash(s.free_over)}`}`, currency: { usd: 'US dollars', eur: 'euros', gbp: 'British pounds', cad: 'Canadian dollars', aud: 'Australian dollars' }[shop.currency] || shop.currency.toUpperCase(), who: [shop.company || 'Meridian', shop.address.replace(/\s*\n\s*/g, ', '), shop.email].filter(Boolean).join(', '), countries: listing(shop.countries.slice(0, 12).map(c => land(c) || c)) + (shop.countries.length > 12 ? ` and ${shop.countries.length - 12} more countries` : '') }
   return m[k] ?? ''
@@ -82,7 +82,7 @@ function bagHTML(tag) {
   return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div>${rows.map(({ l, i }) => {
     const out = shop && level(i.p.code, i.color, i.size) === '0', left = trouble[l.sku], msg = left === 0 || out ? 'Sold out. Take it out to go on.' : left ? `Only ${left} left.` : ''
     return `<div class="item" data-hour="${i.p.hour}" data-sku="${esc(l.sku)}"><img src="${X.small(i.p.code, i.color)}" alt="" width="1200" height="1500"><div><${sub}><a href="${X.href('piece', i.p.slug, i.color)}">${esc(i.p.name)}</a></${sub}><p>${esc(i.g.name)}, ${esc(i.name)}, ${esc(i.size)}</p>${level(i.p.code, i.color, i.size) === 'm' ? '<p>Made to order</p>' : ''}${msg ? `<p class="bad">${msg}</p>` : ''}<div class="end"><div class="qty"><button type="button" data-q="-1" aria-label="One less">−</button><b aria-label="Quantity">${l.qty}</b><button type="button" data-q="1" aria-label="One more"${l.qty >= (shop?.per_sku ?? 3) ? ' disabled' : ''}>+</button></div><b>${cash(price(i.p.code) * l.qty)}</b></div></div></div>` }).join('')}</div>
-<div class="sum"><div><span>Pieces</span><span>${cash(goods)}</span></div><div><span>Shipping</span><span>${!s ? '…' : free ? 'Free' : cash(post)}</span></div>${shop?.away ? `<small>${away()} You can still order to an address in ${listing(shop.countries.slice(0, 3).map(c => land(c) || c))}${shop.countries.length > 3 ? ' and elsewhere' : ''}.</small>` : s && !free && s.free_over !== null ? `<small>${cash(s.free_over - goods)} more and shipping is free.</small>` : ''}<div class="big"><span>Total</span><span>${s ? cash(goods + post) : '…'}</span></div><p class="oops" role="alert" hidden></p><button class="btn main" type="button" data-pay${bad ? ' aria-disabled="true"' : ''}>${shop && !shop.open ? 'The shop is not open yet' : 'Go to payment'}</button><small>${made ? `We cut made-to-order pieces after you buy them, so this order leaves within ${shop.made_days} working days. ` : ''}You pay on Stripe’s page. We hold your sizes for half an hour while you do.</small></div></div>`
+<div class="sum"><div><span>Pieces</span><span>${cash(goods)}</span></div><div><span>Shipping</span><span>${!s ? '…' : free ? 'Free' : cash(post)}</span></div>${shop?.away ? `<small>${away()} You can still order to an address in ${listing([...shop.countries.slice(0, 3).map(c => land(c) || c), ...(shop.countries.length > 3 ? [`${shop.countries.length - 3} more ${shop.countries.length > 4 ? 'countries' : 'country'}`] : [])], 'disjunction')}.</small>` : s && !free && s.free_over !== null ? `<small>${cash(s.free_over - goods)} more and shipping is free.</small>` : ''}<div class="big"><span>Total</span><span>${s ? cash(goods + post) : '…'}</span></div><p class="oops" role="alert" hidden></p><button class="btn main" type="button" data-pay${bad ? ' aria-disabled="true"' : ''}>${shop && !shop.open ? 'The shop is not open yet' : 'Go to payment'}</button><small>${made ? `We cut made-to-order pieces after you buy them, so this order leaves within ${shop.made_days} working days. ` : ''}You pay on Stripe’s page. We hold your sizes for half an hour while you do.</small></div></div>`
 }
 function drawBag() { const p = $('#bagpage'), d = $('#bagbox'); if (p) p.innerHTML = bagHTML('h1'); if (d && $('#bag').open) d.innerHTML = bagHTML('h2') }
 function openBag() { if ($('#bagpage')) return scrollTo({ top: 0, behavior: 'smooth' }); const d = $('#bag'); $('#bagbox').innerHTML = bagHTML('h2'); if (!d.open) d.showModal() }
@@ -152,6 +152,13 @@ function beat() {
   if (++pulse % 20 === 0) noonline()
 }
 
+// ——— the chart's pictures: a small one holds the place, the big one with all ten views comes when its cell is nearly on the screen
+function bigger(cell) {
+  const [big, pre] = $$('.pic img', cell); if (!big.dataset.src) return
+  big.addEventListener('load', () => { big.alt = pre.alt; pre.remove() }, { once: true })
+  big.src = big.dataset.src; delete big.dataset.src
+}
+
 // ——— pages
 const pages = {
   home() {
@@ -160,10 +167,9 @@ const pages = {
   },
   shop() {
     const main = $('.chart'), rows = $('#rows')
-    for (const pre of $$('.pre', rows)) { const big = pre.previousElementSibling; big.complete ? pre.remove() : big.addEventListener('load', () => pre.remove(), { once: true }) }   // small pictures hold the place
     const only = h => { h ? main.dataset.only = h : delete main.dataset.only; lightUp(h || ambient()); X.mark?.('shop', h); $$('[data-only]', $('.hourbar')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.only === h))) }
     $('.hourbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; only(on ? '' : b.dataset.only); const y = rows.getBoundingClientRect().top + scrollY - 112; if (scrollY > y) scrollTo({ top: y }) })
-    $('#latbar').addEventListener('change', e => { const v = e.target.value; v === '' ? rows.style.removeProperty('--n') : rows.style.setProperty('--n', v); $$('.cell', rows).forEach(a => { const p = piece(X.cat, a.dataset.code); a.href = X.href('piece', p.slug, v === '' ? undefined : +v) }) })
+    $('#latbar').addEventListener('change', e => { const v = e.target.value; v === '' ? rows.style.removeProperty('--n') : rows.style.setProperty('--n', v); $$('.cell', rows).forEach(a => { const p = piece(X.cat, a.dataset.code); a.href = X.href('piece', p.slug, v === '' ? undefined : +v); const pre = $('.pre', a); if (pre) pre.src = X.small(p.code, v === '' ? p.lead : +v) }) })
     $('.jump').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('#' + a.dataset.jump).scrollIntoView({ behavior: calm() }) })
     if (matchMedia('(hover: hover)').matches) rows.addEventListener('pointerover', e => { const a = e.target.closest('.cell'); if (!a || a.dataset.on) return; a.dataset.on = 1; const im = $('img', a), s = getComputedStyle(a).getPropertyValue('--side').trim(); im.style.setProperty('--side', s === '1' ? 0 : 1); a.addEventListener('pointerleave', () => { im.style.removeProperty('--side'); delete a.dataset.on }, { once: true }) })
     const h = X.here().arg; if (/^(06|12|18|00)$/.test(h || '')) only(h)
@@ -262,6 +268,7 @@ export function start(setup) {
     const im = a.matches('.cell') ? $('.pic', a) : $$('.hang')[+a.dataset.i]; if (im) { im.style.viewTransitionName = 'shot'; im.dataset.fly = 1 }
   }, true)
   setInterval(beat, 1000); open(); picked(); refresh(); if ($('main')?.dataset.page !== 'order' && !X.here().back) back()
+  window.awake = true; if (window.tap?.isConnected && !window.tap.disabled) window.tap.click()   // pressed before this script was there
 }
 // After Back the browser ticks the color, the size or the unit you had. Follow it.
 const picked = () => { for (const i of $$('main input[type=radio]:checked')) if (!i.defaultChecked) i.dispatchEvent(new Event('change', { bubbles: true })) }
@@ -273,6 +280,8 @@ export function open() {
   const f = $('.foot [data-list]'); if (f) form(f, 'list', null, 'You are on the list.')
   const l = $('#light'), v = keep.get('light') || ''; $(`[value="${v}"]`, l).checked = true
   l.addEventListener('change', e => { keep.set('light', e.target.value || null); if (page !== 'piece' && page !== 'home') lightUp(ambient()) })
+  const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { near.unobserve(e.target); bigger(e.target) } }, { rootMargin: '200px 0px' })
+  $$('.cell').forEach(c => near.observe(c)); leave.push(() => near.disconnect())
   pages[page]?.(); paint()
   for (const b of $$('[data-wait]')) { b.disabled = false; b.removeAttribute('data-wait') }   // from here on somebody listens to these buttons
 }

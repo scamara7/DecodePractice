@@ -3,7 +3,8 @@ import { esc, shirt } from './kit.js'
 import { frame } from './pages.js'
 
 // Runs before the first paint: the light of your own hour, or the one you chose. Pages about one piece keep the light of that piece.
-export const LIGHT = `(function(d,h,v){try{v=JSON.parse(localStorage.getItem('meridian.light'))}catch(e){}if(!d.dataset.own)d.dataset.hour=v||(h>4&&h<10?'06':h>9&&h<16?'12':h>15&&h<20?'18':'00')})(document.documentElement,new Date().getHours())`
+// It also remembers a button you press before the shop's script is there. The script then presses it for you.
+export const LIGHT = `(function(d,h,v){try{v=JSON.parse(localStorage.getItem('meridian.light'))}catch(e){}if(!d.dataset.own)d.dataset.hour=v||(h>4&&h<10?'06':h>9&&h<16?'12':h>15&&h<20?'18':'00')})(document.documentElement,new Date().getHours());addEventListener('click',function(e){var b=!window.awake&&e.target.closest&&e.target.closest('button');if(b){window.tap=b;e.preventDefault()}},true)`
 // Right behind the big picture: a link to another color shows that color from the start.
 export const EARLY = `(function(c,s){if(c)s.src=s.src.replace(/-[0-4]-([fb])/,'-'+c[1]+'-$1')})(/[?&]c=([0-4])/.exec(location.search),document.getElementById('shot'))`
 // Right behind the dial: the piece of your hour is asked for before any other picture.

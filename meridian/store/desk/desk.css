@@ -96,7 +96,9 @@
 .desk .row, .desk .flat { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .desk section > .row { margin-top: 0; }
 .desk section > .row:first-child { border-top: 1px solid var(--line); }
-.desk .row > .soft { text-align: right; }
+.desk .row > .soft { flex: none; max-width: 46%; text-align: right; }
+.desk .flat.ask { flex-wrap: wrap; justify-content: flex-start; padding-bottom: 14px; }
+.desk .flat.ask .grow { flex: 1 0 100%; }
 .desk .grow { flex: 1; min-width: 0; display: grid; }
 .desk .end { display: grid; text-align: right; flex: none; max-width: 48%; }
 .desk .num { font: 600 21px/1 var(--head); white-space: nowrap; }

@@ -11,9 +11,9 @@ ICE=[(0,'#10141c'),(.22,'#4c5566'),(.45,'#a9b4c4'),(.68,'#e4eaf2'),(.85,'#ffffff
 META=dict(id='basketball-jersey-12', garment=G, hour='12', name='Reliquary', hero='front', lead=4, crop=('front',15.,37.),
   line='A jersey number kept in a cathedral treasury: 12, set in stones, inside its own silver chapel.',
   story='Churches built gold houses for a single bone. This one is for a number nobody has worn yet. The arch carries the name one letter to a block and closes on a keystone at noon; the rose above has twelve petals. The back drops the building and keeps the jewel.',
-  technique='Photographic sublimation on polyester mesh, number and arch over-set by hand with hot-fix crystals (SS16 front, SS20 back) and eight acrylic cabochons in claw settings.',
+  technique='Photographic sublimation on polyester mesh, number and arch over-set by hand with hot-fix crystals (SS16 front, SS20 back) and ten acrylic cabochons in claw settings.',
   print='Front: shrine 45 x 53 cm, from 1 cm below the neck point to 72 cm. Back: numerals 34 cm tall, 40 cm wide, top edge 21 cm down. One row of 5 mm beads inside the neck and arm binding.',
-  colors=[dict(lat='66N',name='Winter Treasury',garment='#e9edf0',trim='#1a2536',swatch=['#1a1e25','#ffffff','#1746b8'],sheen=.8,m1=DARK,m2=DARK,ps=stone('#3f78d8'),cab='#0b2f9c',g=(1.0,.92,.95),sh=('#1c2a3c',.55)),
+  colors=[dict(lat='66N',name='Winter Treasury',garment='#e9edf0',trim='#1a2536',swatch=['#1a1e25','#ffffff','#1746b8'],sheen=.8,m1=DARK,m2=SIL,ps=stone('#3f78d8'),cab='#0b2f9c',g=(1.0,1.08,.95),sh=('#1c2a3c',.55)),
           dict(lat='23N',name='Rose Dust',garment='#e6bfae',trim='#4b1020',swatch=['#1d1a1c','#8c0f28','#fff4ea'],sheen=.8,m1=DARK,m2=GOLD,ps=stone('#a3122e'),cab='#0f1016',g=(1.0,.9,.92),sh=('#4a1a14',.55)),
           dict(lat='0',name='Emerald Mass',garment='#00804f',trim='#ff5fa8',swatch=['#eef1f4','#ffffff','#ff2f8e'],sheen=1.0,m1=SIL,m2=SIL,ps=ICE,cab='#f01478',g=(.95,.85,.88),sh=('#00180e',.7)),
           dict(lat='23S',name='Terracotta Crypt',garment='#a63f22',trim='#1c1a1c',swatch=['#e9ecef','#12a7a0','#1b1a1c'],sheen=.8,m1=SIL,m2=SIL,ps=stone('#14a89e'),cab='#f3e3c2',g=(1.0,.85,.9),sh=('#2a0a03',.7)),
@@ -53,11 +53,13 @@ def beadline(panel):
                 if len(run)>60: r=np.array(run); s=np.r_[0,np.cumsum(np.hypot(*np.diff(r,axis=0).T))]; n=int(s[-1]/.62); v=(np.arange(n)+.5)*s[-1]/n; pts+=list(zip(np.interp(v,s,r[:,0]),np.interp(v,s,r[:,1])))
                 run=[]
     return np.array(pts)
+@functools.lru_cache(4)
+def beads(panel,W,H,pp): b=M.studs(beadline(panel)*pp,W,H,pp,'dome',5.0,shadow=.5).astype(np.float32); b[...,0]=b[...,:3].mean(-1); return b
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp)
     if panel not in BOX: return None
     H,W=cv.shape[:2]; P=beadline(panel)
-    if len(P): b=M.studs(P*pp,W,H,pp,'dome',5.0,shadow=.5); lum=b[...,:3].mean(-1); b[...,:3]=ramp(lum,c['m2']); over(cv,b.astype(np.float32),0,0)
+    if len(P): b=beads(panel,W,H,pp).copy(); b[...,:3]=ramp(b[...,0],c['m2']); over(cv,b,0,0)
     x0,y0,x1,y1=BOX[panel]; w,h=int(round((x1-x0)*pp)),int(round((y1-y0)*pp)); l,a,d=base(panel,w,h); k1,k2,k3=c['g']
     rgb=ramp(l**k1,c['m1'])*d[...,:1]+ramp(l**k2,c['m2'])*d[...,1:2]+ramp(l**k3,c['ps'])*d[...,2:]; rgb=paint_cabs(rgb,l,panel,c,pp)
     col,k=c['sh']; pad=lambda q,dx,dy:cv2.warpAffine(q,np.float32([[1,0,dx*pp],[0,1,dy*pp]]),(w,h))

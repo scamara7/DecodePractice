@@ -16,7 +16,7 @@ META=dict(id='button-up-06', garment=G, hour='06', name='Pit Crew', hero='back',
    dict(lat='66N',name='Cold Start',garment='#e6ebea',swatch=['#1f3f86','#e2492b','#f1b52f'],zones=dict(collar='#1f3f86',cuffs='#1f3f86'),button='#1f3f86',yk='#1f3f86',pi='#e2492b',
      **P('#172038','#f7f2e4','#dd3f24','#f2b530','#2a6fb0','#9dbb96','#7f8aa0',s='#dd3f24',so='#172038',m='#1f3f86',mo='#dd3f24',t='#20263a',jk='#dd3f24',j='#aab4c2',jd='#39435c',l='#1f3f86')),
    dict(lat='23N',name='Pink Slip',garment='#eeb1ae',swatch=['#6a1526','#f6ead2','#2f7f78'],zones=dict(collar='#6a1526',cuffs='#6a1526'),button='#f6ead2',yk='#6a1526',pi='#f6ead2',
-     **P('#4a0f1c','#f9efda','#c8322f','#f0b844','#2f7f78','#e79a8c','#a8797a',s='#6a1526',so='#f9efda',m='#f9efda',mo='#6a1526',t='#4a0f1c',jk='#2f7f78',j='#f3dcc0',jd='#8a3a44',l='#6a1526')),
+     **P('#4a0f1c','#f9efda','#c8322f','#f0b844','#2f7f78','#e79a8c','#a8797a',s='#6a1526',so='#f9efda',m='#c8322f',mo='#4a0f1c',t='#4a0f1c',jk='#2f7f78',j='#f3dcc0',jd='#8a3a44',l='#6a1526')),
    dict(lat='0',name='Red Mist',garment='#d8301c',swatch=['#f6ead0','#14233f','#ffc02e'],zones=dict(collar='#f6ead0',cuffs='#f6ead0'),button='#14233f',yk='#f6ead0',pi='#14233f',
      **P('#14203a','#faf0da','#e23a20','#ffc02e','#1f7fae','#8cc0a0','#7a86a0',s='#faf0da',so='#14203a',m='#ffc02e',mo='#14203a',t='#14203a',jk='#1f7fae',j='#dfe2e2',jd='#54607a',l='#faf0da')),
    dict(lat='23S',name='Barn Find',garment='#2c4a38',swatch=['#e3b45c','#d9622b','#f2e6c8'],zones=dict(collar='#d9b779',cuffs='#d9b779'),button='#3a2416',yk='#d9b779',pi='#d9622b',
@@ -59,12 +59,12 @@ def art(panel,c,pp):
     for n,x,y,r in (FRONT if panel=='front' else BACK): im=piece(n,r,c,pp); place(cv,im,x*pp,y*pp)
     return cv
 
+import hashlib,glob; _SRC=''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))     # read once, with the code that draws
 _draw=art
 def art(panel,c,pp):
     """catalogue sizes are drawn once and kept"""
     if pp>26: return _draw(panel,c,pp)
-    import hashlib,glob
-    k=hashlib.md5((''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
+    k=hashlib.md5((_SRC+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
     if os.path.exists(f): return load(f)
     a=_draw(panel,c,pp)
     if a is None: return None

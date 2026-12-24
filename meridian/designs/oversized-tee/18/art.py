@@ -8,7 +8,7 @@ A=_mod('arms'); C=_mod('inks').C; G='oversized-tee'; CX=52.
 META=dict(id='oversized-tee-18',garment=G,hour='18',name='House Arms',
   line='A full coat of arms for a family that got rich last Tuesday. The crest is a croissant.',
   story='Granted to nobody, in proper heraldic order: an espresso martini, a sneaker on a cushion, a car key and a padel racket, quartered. The helm is a motorcycle helmet, the mantling is gift ribbon, and the supporters are two borzois wearing their watches. The motto means late but surely.',
-  technique='Dense machine embroidery on a tatami ground: silk-finish rayon thread painting for the dogs, satin for the charges, couched metallic bullion cord for every edge; about 240,000 stitches, cut-away backing.',
+  technique='Dense machine embroidery on a tatami ground: silk-finish rayon thread painting for the dogs, satin for the charges, couched metallic bullion cord for every edge, on a cut-away backing.',
   print='Front: 38 x 42 cm, centred, top edge 4.5 cm below the collar seam. Back: one 4 cm embroidered croissant at the nape, 3 cm below the collar seam.',
   hero='front',lead=3,crop=('front',44.,33.),
   colors=[dict(lat='66N',name='New Silver',garment='#dfe6ea',swatch=['#17305f','#c22434','#b98a34','#ffffff']),

@@ -6,7 +6,7 @@ def _mod(n):
     if k in sys.modules: return sys.modules[k]
     sp=importlib.util.spec_from_file_location(k,f'{HERE}/{n}.py'); m=importlib.util.module_from_spec(sp); sys.modules[k]=m; sp.loader.exec_module(m); return m
 R=_mod('rug'); K=_mod('tack'); G='hoodie'; CX=80.
-META=dict(id='hoodie-18', garment=G, hour='18', name='Stable Blanket', hero='front', lead=1, crop=('front',82.0,14.0),
+META=dict(id='hoodie-18', garment=G, hour='18', name='Stable Blanket', hero='front', lead=4, crop=('front',82.0,14.0),
   line="A hoodie cut from a horse's night rug, buckled shut. The name plate says he does not share.",
   story="Heavy herringbone twill in our own stable check, bound in tape at the hem, cuffs and hood. Two leather straps run right round the body, close in front on brass roller buckles, and pass behind a saddler's pad blocked with the stall number. The plate belongs to Noon, the borzoi. The horse has been told.",
   technique='Woven twelve-ounce brushed twill look, all-over photographic print matched at every seam on 480 g fleece; straps, pad and plate as raised high-density print with a clear gloss pass on brass and leather creases.',
@@ -69,7 +69,7 @@ def front_straps(cv,c,pp):
             return f
         hide(cv,d,(42,y-4,tip+1.2,y+4),c,pp,21+i,fold=fold,st_=[seg(42,y-h+.62,tip-2.6,y-h+.62),seg(42,y+h-.62,tip-2.6,y+h-.62)])
         for q in holes: r=path_mask(f'M{q-.19} {y}a.19 .19 0 1 0 .38 0a.19 .19 0 1 0 -.38 0Z',int(1.2*pp),int(1.2*pp),viewbox=(q-.6,y-.6,int(1.2*pp)/pp,int(1.2*pp)/pp)); place(cv,ink(r*.92,'#120906'),q*pp,y*pp)
-        for q in (BX+7.6,BX+12.6): hide(cv,f'M{q-.65} {y-h-.42} h1.3 q.2 0 .2 .2 v{SW+.44} q0 .2 -.2 .2 h-1.3 q-.2 0 -.2 -.2 v{-SW-.44} q0 -.2 .2 -.2Z',(q-2,y-4,q+2,y+4),c,pp,31+i,crease=.24,edge=.3,thick=.34,lift=2.4)
+        for q in (BX+7.6,BX+11.75): hide(cv,f'M{q-.65} {y-h-.42} h1.3 q.2 0 .2 .2 v{SW+.44} q0 .2 -.2 .2 h-1.3 q-.2 0 -.2 -.2 v{-SW-.44} q0 -.2 .2 -.2Z',(q-2,y-4,q+2,y+4),c,pp,31+i,crease=.24,edge=.3,thick=.34,lift=2.4)
         metal(cv,'buckle',BX+.1,y,pp,h=6.35)
     return cv
 def plate(cv,c,pp):
@@ -125,12 +125,12 @@ def art(panel,c,pp):
     sew(cv,P,c['thread'],pp); cv[...,3]*=(r<255); return cv
 CUFF=-4.4
 
+import hashlib,glob; _SRC=''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))     # read once, with the code that draws
 _draw=art
 def art(panel,c,pp):
     """catalogue sizes are drawn once and kept"""
     if pp>26: return _draw(panel,c,pp)
-    import hashlib,glob
-    k=hashlib.md5((''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
+    k=hashlib.md5((_SRC+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
     if os.path.exists(f): return load(f)
     a=_draw(panel,c,pp)
     if a is None: return None

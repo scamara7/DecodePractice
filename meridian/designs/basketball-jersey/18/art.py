@@ -36,12 +36,12 @@ def art(panel,c,pp):
             x,y,s=SPOT[k]; q=60 if pp<=50 else pp*1.0; im=sewn(k,json.dumps(val),q); s0=8.0 if k=='crest' else 3.0; r=s/s0*pp/q; cv=place(cv,rs4(im,(max(2,round(im.shape[1]*r)),max(2,round(im.shape[0]*r)))),x*pp,y*pp)
     return cv
 
+import hashlib,glob; _SRC=''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))     # read once, with the code that draws
 _draw=art
 def art(panel,c,pp):
     """catalogue sizes are drawn once and kept"""
     if pp>26: return _draw(panel,c,pp)
-    import hashlib,glob
-    k=hashlib.md5((''.join(open(f).read() for f in sorted(glob.glob(HERE+'/*.py')))+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
+    k=hashlib.md5((_SRC+repr(sorted(c.items(),key=str))+panel+f'{pp:g}').encode()).hexdigest()[:14]; f=f"{HERE}/cache/done_{panel}_{c['lat']}_{pp:g}_{k}.png"
     if os.path.exists(f): return load(f)
     a=_draw(panel,c,pp)
     if a is None: return None

@@ -33,7 +33,7 @@ def plates(what,q):
     if q==44: b=lambda x:(x*255).round().astype(np.uint8); np.savez_compressed(f,col=S.col,a=b(S.a),ink=b(S.ink),puff=b(S.puff),let=b(let))
     return S.col,S.a,S.ink,S.puff,let
 def plate(what,c,k,pp):
-    col,a,ink_,puff,let=plates(what,round(pp*k,3)); lut=np.zeros((14,3),np.float32)
+    col,a,ink_,puff,let=plates(what,round(pp*k,3)); ink_,puff=(ink_*a,puff*a) if what=='nap' else (ink_,puff); lut=np.zeros((14,3),np.float32)
     for i,h in c['flat'].items(): lut[i]=hex2rgb(h)
     im=lut[np.minimum(col,13)]; i=ink_[...,None]; im=im*(1-i)+hex2rgb(c['ink'])*i
     q=col.shape[1]/40.

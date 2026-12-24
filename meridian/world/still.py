@@ -97,8 +97,8 @@ def box():
         for k in range(-6,7):
             th=math.atan2(math.sin(phi)*math.sin(math.radians(15*k)),math.cos(math.radians(15*k))); d=np.abs(x*math.cos(th)-y*math.sin(th)); al=x*math.sin(th)+y*math.cos(th); w_=.75 if k%3 else 1.15; end=np.minimum((Bw/2-20)/max(abs(math.sin(th)),1e-3),(Bd/2-Y0-20)/max(math.cos(th),1e-3)); m=np.maximum(m,np.clip((w_-d)/.45+.5,0,1)*(al>34)*(al<end)*(k!=0))
         return m
-    s=relief(hours,Bw-.6,Bd-.6,500 if DR else 1500,.85,.5,cl,1.1); s.location=(0,0,top)
-    S=symbol_at(46.); f=relief(lambda X,Y: np.where(np.abs(X)<30,raster(S,np.clip(X,-30,30),Y,.6),0),Bw-6,Bh-Lh-2,900 if DR else 2200,1.15,.5,cl); f.rotation_euler=(pi/2,0,0); f.location=(0,-(Bd-5)/2-1.35,(Bh-Lh)/2+.4)
+    s=relief(hours,Bw-.6,Bd-.6,500 if DR else 1500,1.15,.5,cl,1.1); s.location=(0,0,top)
+    S=symbol_at(42.); b_=S.bounds; S=sa.translate(S,-(b_[0]+b_[2])/2,-(b_[1]+b_[3])/2-1.); f=relief(lambda X,Y: np.where(np.abs(X)<30,raster(S,np.clip(X,-30,30),Y,.6),0),Bw-6,Bh-Lh-2,900 if DR else 2200,1.9,.5,cl); f.rotation_euler=(pi/2,0,0); f.location=(0,-(Bd-5)/2-1.35,(Bh-Lh)/2+.4)
     br=T.box(2.6,Bd-1,1.0,.25,('brushed',dict(metal='gold',color='#a57c2c',rough=.24,angle=0))); br.location=(0,0,top-.02); b2=T.box(2.6,1.,Lh-3,.25,('brushed',dict(metal='gold',color='#a57c2c',rough=.24,angle=0))); b2.location=(0,-Bd/2-.2,Bh-Lh/2+1)
     ag=silver('ag',brush=.6,rough=.16,aniso=.4,scratch=.6,oxide=.2,tarnish=.05); L=118.
     g=T.solid(handshape(L,15.,3.),2.2,.5,6,profile='chamfer',mat=ag); g.matrix_world=Matrix.Translation((0,Y0,top-.6))@Matrix.Rotation(phi,4,'X')@Matrix.Translation((0,0,-1.1))

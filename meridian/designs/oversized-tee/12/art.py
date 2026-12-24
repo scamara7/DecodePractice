@@ -6,12 +6,12 @@ def _mod(n):
     if k in sys.modules: return sys.modules[k]
     sp=importlib.util.spec_from_file_location(k,f'{HERE}/{n}.py'); m=importlib.util.module_from_spec(sp); sys.modules[k]=m; sp.loader.exec_module(m); return m
 paint=_mod('paint'); S=_mod('schemes').S
-G='oversized-tee'; CX,CY,DIA=52.0,34.5,48.0            # window: 48 cm across, centre 34.5 cm down the back
+G='oversized-tee'; CX,CY,DIA=52.0,31.5,41.0            # window: 41 cm across, centre 31.5 cm down the back; wider than this it wraps into the side folds
 META=dict(id='oversized-tee-12', garment=G, hour='12', name='Grand Complication',
   line='A cathedral rose window with a watch movement for a skeleton. All 24 wheels are in mesh.',
   story='At two metres it is a rose window. At twenty centimetres the tracery is horology: steel bridges for mullions, twelve wheels turning on ruby bearings, a sprung balance where the altar light would be. The twelve medallions keep the moon, full at noon and new at the bottom, and the brightest pane is always twelve.',
   technique='Full-colour water-based digital print on a white discharge underbase, over pre-shrunk heavyweight jersey; the glow round the window is printed with no underbase so it sinks into the cloth.',
-  print='Back: 48 cm rose window, centred, top edge 4.5 cm below the collar seam, with soft coloured light falling a further 10 cm below. Front: one 5.4 cm roundel at centre chest, 9 cm below the collar.',
+  print='Back: 41 cm rose window, centred, top edge 5 cm below the collar seam, with soft coloured light falling a further 10 cm below. Front: one 5.4 cm roundel at centre chest, 9 cm below the collar.',
   colors=[dict(lat='66N',name='Ice and Pearl',swatch=['#17396f','#3f93bd','#fbf4e2'],**S['66N']),
           dict(lat='23N',name='Smoke and Rust',swatch=['#5a4438','#b04a1c','#fff0cc'],**S['23N']),
           dict(lat='0',name='Ruby at Noon',swatch=['#c8142a','#1a35b4','#ffb01c'],**S['0']),

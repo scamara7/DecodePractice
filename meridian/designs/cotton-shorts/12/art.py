@@ -12,10 +12,10 @@ META=dict(id='cotton-shorts-12', garment=G, hour='12', name='Valet', hero='front
   technique='Full-colour water-based digital print on a discharge underbase with a printed contact shadow; the enamel fields are finished with a clear gloss pass.',
   print='Front: chatelaine 19 x 39 cm hung from the waistband on the wearer\'s right leg. Chain crosses the right side seam 29.5 cm below the waist and climbs to the back right hip. Back: one key, 15 cm, at the right hip. The left leg is empty.',
   colors=[dict(lat='66N',name='Lilac Frost',garment='#d3cbe8',swatch=['#1b1d24','#b98a35','#2a1a6e'],m1=DARK,m2=GOLD,en='#3216a0',g1=1.0,g2=1.0,sh=('#2a1c55',.60)),
-          dict(lat='23N',name='Butter and Iron',garment='#f2d67e',swatch=['#17191c','#d9dde2','#8c1420'],m1=DARK,m2=SIL,en='#9c1322',g1=1.12,g2=1.1,sh=('#5a3405',.55)),
+          dict(lat='23N',name='Butter and Iron',garment='#f2d67e',swatch=['#17191c','#d9dde2','#8c1420'],m1=DARK,m2=SIL,en='#7e0d1a',g1=1.0,g2=.66,sh=('#5a3405',.55)),
           dict(lat='0',name='Hot Pink, Real Silver',garment='#e8186e',swatch=['#f3f5f7','#101218','#ffd23a'],m1=SIL,m2=GOLD,en='#0c0f1c',g1=.92,g2=.92,sh=('#3a0018',.68)),
-          dict(lat='23S',name='Cocoa and Gold',garment='#3b2318',swatch=['#f1c869','#fff3cf','#19a69a'],m1=GOLD,m2=ROSE,en='#0b8f88',g1=.92,g2=.85,sh=('#0c0402',.75)),
-          dict(lat='66S',name='Night Porter',garment='#101114',swatch=['#eef0f2','#9aa0a8','#c9141f'],sheen=1.0,m1=SIL,m2=SIL,en='#c40f1c',g1=.95,g2=.8,sh=('#000000',.8))])
+          dict(lat='23S',name='Cocoa and Gold',garment='#3b2318',swatch=['#f1c869','#fff3cf','#19a69a'],m1=GOLD,m2=ROSE,en='#08746e',g1=.92,g2=.72,sh=('#0c0402',.75)),
+          dict(lat='66S',name='Night Porter',garment='#101114',swatch=['#eef0f2','#9aa0a8','#c9141f'],sheen=1.0,m1=SIL,m2=SIL,en='#a60a16',g1=.95,g2=.56,sh=('#000000',.8))])
 def _best(panel,mode):
     f=sorted((float(re.search(r'_([\d.]+)\.npy$',p).group(1)),p) for p in glob.glob(f'{HERE}/cache/{panel}_{mode}_*.npy')); return f[-1][1]
 def _rs(p,w,h):

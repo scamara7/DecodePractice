@@ -4,7 +4,7 @@ import studio as st, functools, glob, re, importlib.util
 _s=importlib.util.spec_from_file_location('bando12_geo',HERE+'/geo.py'); g=importlib.util.module_from_spec(_s); _s.loader.exec_module(g)
 G='walking-tee'; BOX=dict(front=(18.,-10.,98.,74.),back=(3.,-10.,83.,74.))
 # metal ramps, dark to light: every colorway is its own alloy and its own polish
-STER=[(0,'#05060a'),(.18,'#22262d'),(.42,'#6d737c'),(.66,'#b9bec5'),(.86,'#eef0f2'),(1,'#ffffff')]
+STER=[(0,'#040508'),(.2,'#181b21'),(.42,'#585e67'),(.64,'#b9bec5'),(.86,'#eef0f2'),(1,'#ffffff')]
 META=dict(id='walking-tee-12', garment=G, hour='12', name='Bandolier', hero='front', lead=4, crop=('front',33.,39.),
   line='A thorned silver chain worn like a bandolier, twelve links round you, with a lock that opens at noon.',
   story='Twelve cast lancet links, one for each hour, joined by rope links and carried over the right shoulder, down to the left hip and all the way up the back. The links meet at the shoulder and side seams, so it really does go round. The padlock is a clock with no hands: the hours are the letters OPENS AT NOON, and twelve is the gold one.',
@@ -28,7 +28,7 @@ def art(panel,c,pp):
     cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]; x0,y0,x1,y1=BOX[panel]; w,h=int(round((x1-x0)*pp)),int(round((y1-y0)*pp)); l,a=base(panel,w,h)
     rgb=paint(l,c['ramp'],c['gam'])
     if panel=='front':       # twelve o'clock is the only other metal on the piece
-        lx,ly=g.LOCK; u=((np.arange(w)+.5)/pp+x0-lx); v=((np.arange(h)+.5)/pp+y0-(ly-g.LOCKR+2.42)); U,V=np.meshgrid(u,v); hw=.56*np.clip(np.minimum(1,(V+1.12)/1.05),0,1)**.62; m=smoothstep(-.05,.05,hw-np.abs(U))*smoothstep(1.04,.96,V)
+        lx,ly=g.LOCK; u=((np.arange(w)+.5)/pp+x0-lx); v=((np.arange(h)+.5)/pp+y0-(ly-g.LOCKR+2.42)); U,V=np.meshgrid(u,v); hw=.56*np.clip(np.minimum(1,(V+1.12)/1.05),0,1)**.62; m=smoothstep(-.05,.05,hw-np.abs(U))*smoothstep(1.04,.96,V)*smoothstep(-1.13,-1.05,V)
         m=m[...,None]; rgb=rgb*(1-m)+m*ramp(np.clip(l*1.05,0,1),[(0,c['noon'][0]),(.55,c['noon'][1]),(1,c['noon'][2])])
     col,k=c['sh']; s=pp; pad=lambda q,dx,dy:cv2.warpAffine(q,np.float32([[1,0,dx*pp],[0,1,dy*pp]]),(w,h))
     sh=1-(1-.80*blur(pad(a,.18,.25),.16*s))*(1-.62*blur(pad(a,.75,1.05),.55*s))*(1-.34*blur(pad(a,1.7,2.5),1.7*s)); sh=np.clip(sh*k,0,1)

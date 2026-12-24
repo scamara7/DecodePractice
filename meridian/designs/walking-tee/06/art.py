@@ -8,7 +8,7 @@ def _run():
 G = 'walking-tee'; Q = int(os.environ.get('RUN_Q', 640)); SC = 18.0; HX = 52.0; GY = 58.6; WRAP = 63.0      # cm per metre, hurdle x, ground y, front side seam -> back side seam
 OP = (.34, .42, .52, .64, .74, .82, .88, .90, .90, .92, .95, 1.0)
 # g = shade, mid, light of the exposures; a0 = how much the shaded side still covers; f = the final frame
-P = {'66N': dict(garment='#e4e8e8', g=('#061230', '#1f5594', '#eef6fa'), a=(1, .95, .85), f=('#5a0d06', '#ff4a1c', '#ffd9c2'), ln='#0f2d57', op=.32, gm=1.2, sheen=.6),
+P = {'66N': dict(garment='#e4e8e8', g=('#061230', '#1f5594', '#eef6fa'), a=(1, .97, .97), f=('#5a0d06', '#ff4a1c', '#ffd9c2'), ln='#0f2d57', op=.32, gm=1.2, sheen=.6),
      '23N': dict(garment='#d9bc8c', g=('#22100b', '#8a4f2b', '#fff6e0'), a=(1, .85, .95), f=('#0a1346', '#1f4bd6', '#d5e4ff'), ln='#2e160d', op=.5, gm=.92, sheen=.5),
      '0': dict(garment='#ef3a16', g=('#2a040c', '#a3101a', '#fff4e6'), a=(.97, .92, 1), op=.55, gm=.72, f=('#5c2a00', '#ffd400', '#fffbd0'), ln='#2a040c', sheen=.6),
      '23S': dict(garment='#43212b', g=('#1a0a12', '#b9716f', '#ffe8d6'), a=(.70, .92, 1), op=.7, gm=.74, f=('#5e1c04', '#ff9a1a', '#fff0c4'), ln='#eab9a6', sheen=.5),

@@ -5,6 +5,7 @@ import numpy as np, cv2; import studio as st; from atelier.core import *
 G=[('essential-tee','Essential Unisex Tee','Essential tee','Light jersey, about 180 gsm, close fit.'),('youth-tee','Youth Crew Tee','Youth tee','Mid-weight jersey, about 210 gsm.'),('walking-tee','Walking Tee','Walking tee','Heavy jersey, about 280 gsm, shown in motion.'),('oversized-tee','Oversized Tee','Oversized tee','Heavy jersey, about 280 gsm, boxy and dropped.'),('cotton-shorts','Cotton Shorts','Cotton shorts','Mid-weight cotton, elastic waist.'),('wide-leg-pants','Wide-Leg Pants','Wide-leg pants','Heavy cotton, straight from hip to hem.'),('wide-leg-unisex','Wide-Leg Pant Unisex','Unisex pants','Heavy cotton with a gathered hem.'),('basketball-jersey','Basketball Jersey','Basketball','Open mesh, V-neck.'),('football-jersey','Football Jersey','Football','Smooth athletic knit with a shoulder yoke.'),('sweatshirt','Cotton Sweatshirt','Sweatshirt','Heavy loopback, about 400 gsm.'),('hoodie','Hoodie','Hoodie','Heavy fleece, about 450 gsm, hood up.'),('oversized-hoodie','Oversized Cotton Hoodie','Big hoodie','Heavy fleece, about 420 gsm, dropped shoulder.'),('button-up','Button-Up Shirt','Button-up','Camp collar, short sleeve, light woven cloth.')]
 import functools; _load=st.load_design; st.load_design=functools.lru_cache(2)(_load)
 CODE=dict(zip([g[0] for g in G],'et yt wt ot cs wp wu bj fj sw hd oh bu'.split())); code=lambda d: CODE[d.split('/')[0]]+d.split('/')[1]
+HERO={'oversized-tee/06':'back','oversized-tee/12':'back'}      # older designs that do not say which side leads
 HR=['06','12','18','00']; low=lambda c: c['lat'].lower()
 def designs(only=()): return [f'{g[0]}/{h}' for g in G for h in HR if os.path.exists(f'{S}/designs/{g[0]}/{h}/art.py') and (not only or f'{g[0]}/{h}' in only or g[0] in only)]
 def stale(out,*src): return not os.path.exists(out) or any(os.path.getmtime(s)>os.path.getmtime(out) for s in src if os.path.exists(s))
@@ -69,15 +70,27 @@ def close(ds,force,w=16,h=20,pp=70):
             k=best[1:]
         p,x,y=k[0],float(k[1]),float(k[2]); im=st.flat(gid,p,st.render(m,p,c,pp),c,pp)[int(y*pp):int((y+h)*pp),int(x*pp):int((x+w)*pp),:3]; n=I.knit(w,h,pp); n=cv2.resize(n.astype(np.float32),(im.shape[1],im.shape[0])); im=np.clip(im*(1+.16*(n-n.mean()))[...,None],0,1); webp(o,cv2.resize(im,(1000,1250),interpolation=cv2.INTER_AREA),80); print('close',d,k,round(time.time()-t,1),'s',flush=True)
 US={'louvre':'louver','louvres':'louvers','mum':'mom','lorry':'truck','burnt':'burned','colour':'color','centre':'center','centred':'centered','catalogue':'catalog','armour':'armor','panelled':'paneled','modelled':'modeled','modelling':'modeling','metre':'meter','metres':'meters','millimetre':'millimeter','millimetres':'millimeters','centimetre':'centimeter','grey':'gray','greys':'grays','coloured':'colored','colours':'colors','colourway':'colorway','colourways':'colorways','tyre':'tire','tyres':'tires','theatre':'theater','neighbour':'neighbor','neighbours':'neighbors','moulding':'molding','mouldings':'moldings','moulded':'molded','mould':'mold','jewelled':'jeweled','jewellery':'jewelry','enamelled':'enameled','aluminium':'aluminum','fibre':'fiber','fibres':'fibers','odour':'odor','favourite':'favorite','honour':'honor','labour':'labor','rumour':'rumor','flavour':'flavor','harbour':'harbor','licence':'license','programme':'program','storey':'story','plough':'plow','cosy':'cozy','travelled':'traveled','levelled':'leveled','quilted':'quilted','organised':'organized','recognise':'recognize','realise':'realize','apologise':'apologize','mitre':'miter','mitred':'mitered','sombre':'somber','lustre':'luster','spectre':'specter','sceptre':'scepter','ochre':'ocher','cheque':'check','pyjama':'pajama','pyjamas':'pajamas','draught':'draft','whilst':'while','bevelled':'beveled','channelled':'channeled','stencilled':'stenciled','swivelled':'swiveled','marvellous':'marvelous','ageing':'aging','artefact':'artifact','behaviour':'behavior','vapour':'vapor','parlour':'parlor','colourless':'colorless','multicoloured':'multicolored','greyed':'grayed','greyscale':'grayscale'}
+def inch(t):
+    """centimeters to inches, for US print shops: halves above 10 in, tenths below"""
+    q=lambda v: (lambda i: f'{round(i*2)/2:g}' if i>=10 else f'{round(i,1):g}')(float(v)/2.54); N=r'(\d+(?:\.\d+)?)'
+    t=re.sub(r'\bat y (\d+)(?: cm)?',r'\1 cm down',t); t=re.sub(r'\bto y (\d+)(?: cm)?',r'to \1 cm down',t); t=re.sub(r'\b(66|23)([NS])\b',r'\1° \2',t); t=re.sub(r'; 0:','; 0°:',t)
+    t=re.sub(N+r'(\s*(?:x|×|by|to|and|-|–)\s*)'+N+r'[\s-]?cm\b',lambda m: q(m[1])+(' × ' if m[2].strip() in 'x×by' else m[2])+q(m[3])+' in',t); return re.sub(N+r'[\s-]?cm\b',lambda m: q(m[1])+' in',t)
 def us(t): return re.sub(r'[A-Za-z]+',lambda m: (lambda w,r: w if r is None else r.capitalize() if w[0].isupper() else r)(m[0],US.get(m[0].lower())),t).replace("'","’")
+def metas(ds):
+    """the facts of every design; one that is being edited right now and cannot be read is left out with a note"""
+    o={}
+    for d in ds:
+        try: o[d]=st.load_design(d).META
+        except Exception as e: print('skipped',d,type(e).__name__,str(e)[:90])
+    return o
 def data(ds):
-    import pack as K_; marks=json.load(open(S+'/brand/logo/marks.json')); K={k:marks[n]['d'] for k,n in (('symbol','symbol'),('sealam','seal-am'),('sealpm','seal-pm'),('noon','wordmark-noon'))}; gs=[]; M_={d:st.load_design(d).META for d in ds}; ok,R=K_.pack([(d,int(M_[d].get('lead',2))) for d in ds]); K_.rest()
+    import pack as K_; marks=json.load(open(S+'/brand/logo/marks.json')); K={k:marks[n]['d'] for k,n in (('symbol','symbol'),('sealam','seal-am'),('sealpm','seal-pm'),('noon','wordmark-noon'))}; gs=[]; M_=metas(ds); ok,R=K_.pack([(d,int(M_[d].get('lead',2))) for d in M_]); K_.rest()
     for n,(gid,name,short,sub) in enumerate(G):
         L=[]
         for h in HR:
             d=f'{gid}/{h}'; k=f'{gid}-{h}'
             if d not in ok: continue
-            M=M_[d]; L.append(dict(id=k,f=code(d),hour=h,name=us(M['name']),line=us(M['line']),story=us(M['story']),technique=us(M['technique']),print=us(M['print']),crop=os.path.exists(f'{D}/z/{k}.webp'),lead=int(M.get('lead',2)),back=M.get('hero')=='back',colors=[dict(lat=c['lat'],name=us(c['name']),garment=c['garment'],swatch=c['swatch'][:2],art=R[f'{code(d)}-{i}']) for i,c in enumerate(M['colors'])]))
+            M=M_[d]; L.append(dict(id=k,f=code(d),hour=h,name=us(M['name']),line=us(M['line']),story=us(inch(M['story'])),technique=us(inch(M['technique'])),print=us(inch(M['print'])),crop=os.path.exists(f'{D}/z/{k}.webp'),lead=int(M.get('lead',2)),back=(M.get('hero') or HERO.get(d))=='back',colors=[dict(lat=c['lat'],name=us(c['name']),garment=c['garment'],swatch=c['swatch'][:2],art=R[f'{code(d)}-{i}']) for i,c in enumerate(M['colors'])]))
         if L: gs.append(dict(id=gid,n=n,name=name,short=short,sub=sub,designs=L))
     X=json.load(open(H+'/content.json')); has=lambda p: os.path.exists(f'{D}/{p}'); X['gallery']=[g for g in X['gallery'] if has('img/'+g[0])]; X['logos']=[[t,f,open(f'{D}/logo/{f}').read()] for t,f in X['logos']]
     for q in X['seats']:

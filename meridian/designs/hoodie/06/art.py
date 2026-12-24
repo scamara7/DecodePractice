@@ -11,7 +11,8 @@ META=dict(id='hoodie-06', garment=G, hour='06', name='Ring Walk',
   line='A champion\'s robe with a hood. Twelve rounds, before breakfast.',
   story='The walk to the ring, worn to the gym at six. Quilted satin lapels cross over the chest and a satin belt ties at the waist; on the back, twelve letters stand for twelve rounds, and the O is the bell. The rope is real enough that somebody will try to pull it. The punchline is below the belt.',
   technique='Cut and sew: diamond-quilted satin lapels, hood edge and cuffs with corded piping; pleated satin belt; chenille on tackle twill with satin-stitched edge; bell in metallic thread. Also prints as one all-over panel.',
-  print='Front: lapels from neck to waist, belt at y 45 cm, tails to the rib. Back: lettering 56 x 31 cm, 10 cm below the neck; bell rope to y 64; script 31 cm under the belt. Hood: 14 x 18 cm round cards.',
+  hero='front', lead=2,
+  print='Front: lapels from neck to waist, belt 45 cm down, tails to the rib. Back: lettering 38 x 25 cm, 10 cm below the neck; bell rope to 64 cm down; script 22 cm wide right under the belt. Hood: 14 x 18 cm round cards.',
   colors=[
     dict(lat='66N', name='Ice Bath',    garment='#e6ecee', trim='#d5dfe3', swatch=['#16264a','#a9c8dc','#c9ced6'], satin=('#4f7391','#a9cbe0','#e6f4fb'), belt=('#0b1430','#1d3263','#6f8fc4'), pipe=('#0a1226','#1b2c55','#5d78ad'), felt='#16264a', edge='#0e1a36', pile='#f3f7f8', bell=('#5d6570','#aeb6c0','#f4f8fb'), bellm='metallic', script='#16264a', rope=('#8b99a5','#f2f6f7','#ffffff'), card='#f6f8f7', num='#16264a', numedge='#7fa9c4', cardedge='#16264a', shade='#1a2b44'),
     dict(lat='23N', name='Raw Eggs',    garment='#f2e7cb', trim='#ead9b2', swatch=['#f2a51d','#23190f','#ffffff'], satin=('#a85a06','#f3a81f','#ffe08a'), belt=('#0d0906','#2a1f16','#7a6552'), pipe=('#0d0906','#231910','#6b5a4a'), felt='#23190f', edge='#120c07', pile='#fff8e6', bell=('#a55a05','#f2a51d','#ffeaa3'), bellm='rayon', script='#23190f', rope=('#a99874','#fff6de','#ffffff'), card='#fffaf0', num='#ee9c14', numedge='#23190f', cardedge='#23190f', shade='#4a2c0c'),
@@ -70,8 +71,8 @@ def back(c,pp):
     cv=dress(cv,cached('back0',pp,lambda p:RB.collarback(p)+RB.cuff(p,0)+RB.cuff(p,1)+RB.beltback(p)),c,pp,D)
     t=T.tackle_twill(u,c['felt'],c['edge'],pp,width_mm=2.6); cv=over(cv,ink(drop(t[...,3],pp,.4,.2,.3,.45),c['shade']),x,y); cv=over(cv,t,x,y); cv=over(cv,T.chenille(m,c['pile'],pp,yarn_mm=1.6,loop_mm=2.7,pile_mm=3.4),x,y)
     b,r=bell(c,o,pp); cv=over(cv,b,int(round((o[0]+D-r)*pp)),int(round((o[1]-r)*pp)))
-    s=L.outline('before breakfast','Yesteryear',400,5).fit(w=35); s=L.map_points(s,lambda X,Y:(X,Y-.07*X)).at(82.2,57.4); bb=(62,49,103,65); cv=over(cv,T.satin(L.raster(L.grow_shape(s,.03,corner='round'),pp,box=bb),c['script'],pp,raise_mm=1.0),int(round((62+D)*pp)),int(49*pp))
-    cv=dress(cv,cached('rope',pp,lambda p:RB.bellrope(p,o[0],o[1]+o[2]-.9)),c,pp,D); return cv
+    s=L.outline('before breakfast','Yesteryear',400,5).fit(w=22.5); s=L.map_points(s,lambda X,Y:(X,Y-.045*X)).at(75.6,52.7); bb=(60,46,94,60); cv=over(cv,T.satin(L.raster(L.grow_shape(s,.03,corner='round'),pp,box=bb),c['script'],pp,raise_mm=1.0),int(round((60+D)*pp)),int(46*pp))
+    cv=dress(cv,cached('ropeb',pp,lambda p:RB.bellrope(p,o[0],o[1]+o[2]-.9)),c,pp,D); return cv
 def front(c,pp): return dress(st.canvas(G,'front',pp),cached('front',pp,lambda p:RB.front(p)+RB.cuff(p,0)+RB.cuff(p,1)),c,pp,off('front'))
 def hood(c,pp,right):
     p='hoodR' if right else 'hoodL'; cv=dress(st.canvas(G,p,pp),cached(p,pp,lambda q:RB.hoodedge(q,right)),c,pp); cx=18.4 if right else 11.7; W,H=14.4,18.0; bb=(cx-10,6,cx+10,31); w,h=int(20*pp),int(25*pp)

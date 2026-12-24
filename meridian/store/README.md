@@ -32,13 +32,32 @@ The photos, the 3D garments and the cloth for them are about 150 MB, so they are
 ## Put it online
 
 1. `npx wrangler login`, then `npx wrangler d1 create meridian-store`. Copy the id it prints into `wrangler.jsonc`.
-2. `npm run seed -- --remote` makes the tables and adds every piece and size. Run it again after adding pieces. It leaves prices and stock alone.
-3. Set the secrets one by one with `npx wrangler secret put NAME`: `STRIPE_KEY`, `STRIPE_HOOK`, `DESK_PASSWORD`, and for customer emails `RESEND_KEY` and `MAIL_FROM`. `.dev.vars.example` says where each one comes from.
-4. `node tools/build.mjs --strict --url https://your-address`, then `npx wrangler deploy`. With the address, links people send each other show a picture.
-5. In Stripe, add a webhook to `https://your-address/api/stripe` with the events listed in `.dev.vars.example`.
-6. Open `/desk`: company name, address and email under More, then stock, then the drop date.
+2. Write the shop's address into `wrangler.jsonc` too, as `SITE`: your own domain, or `https://meridian-store.your-name.workers.dev`. Links people send each other need it to show a picture.
+3. `npm run seed -- --remote` makes the tables and adds every piece and size. Run it again after adding pieces. It leaves prices and stock alone.
+4. `npm run deploy`.
+5. Set the secrets one by one with `npx wrangler secret put NAME`: `STRIPE_KEY` (the test key), `STRIPE_HOOK`, `DESK_PASSWORD`, and for customer emails `RESEND_KEY` and `MAIL_FROM`. `.dev.vars.example` says where each one comes from.
+6. In Stripe's test mode, add a webhook to `https://your-address/api/stripe` with the events listed in `.dev.vars.example`.
+7. Open `/desk`: company name, address, email and what each garment is made of under More, then stock, then open the shop or set the drop date.
+8. Buy something with one of Stripe's test cards.
 
-Place one order with a Stripe test key before switching to the live key.
+Cloudflare's free plan is enough to start. It allows 100,000 requests to the program a day, and looking at a page is one. Pages and pictures themselves do not count.
+
+## From test to real money
+
+1. Refund the test order in the desk and put its pieces back on the shelf. This only works while the test key is still in place.
+2. Set `STRIPE_KEY` again, with the live key.
+3. Add the webhook again in Stripe's live mode. It has a signing secret of its own: set `STRIPE_HOOK` again.
+4. Buy something with your own card and close the tab right after paying, before the shop opens again. The order has to be in the desk a minute later. That proves Stripe's messages arrive. Refund it.
+
+If Stripe's messages ever stop arriving, Today in the desk says so.
+
+## Before you sell
+
+- Every garment needs a sewn-in label with its fibers, its country and your company. The shop shows the same line on every piece: Settings, "What each garment is made of".
+- The youth tee is a children's product. Most countries ask for a safety test and papers for those.
+- Have a trademark search done for the name and the symbol, and for the names of the pieces.
+- Before you ship to the EU or the UK: talk to a lawyer. The withdrawal button and the 14 days are built in, a contact inside the EU is not.
+- The list does not write by itself. Before a drop, take the file from the desk and write to people from your mail program.
 
 ## Change things
 

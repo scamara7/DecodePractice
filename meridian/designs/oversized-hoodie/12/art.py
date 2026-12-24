@@ -9,7 +9,7 @@ paint=_mod('paint'); G='oversized-hoodie'
 def inks(steel,gold,blue,ruby,plate,zipp,lining,tape): return dict(steel=steel,gold=gold,blue=blue,ruby=ruby,plate=plate,zip=zipp,cloth='#ffffff',lining=lining,tape=tape)
 META=dict(id='oversized-hoodie-12', garment=G, hour='12', name='Open Heart', hero='front', lead=2, crop=('front',80.5,17),
   line='Unzip it and there is no chest. The ribs are watch bridges and the heart is a balance wheel.',
-  story='A heavy silver zip runs open from neck to pocket and the cloth falls back on its own lining. Inside, a steel rib vault is screwed to a jewelled sternum over a running gear train, and the balance beats on the left, where a heart does. Turn around: the twelve-sided window in the back sits exactly behind it.',
+  story='A heavy silver zip runs open from neck to pocket and the cloth falls back on its own lining. Inside, a steel rib vault is screwed to a jewelled sternum over a running gear train, and the balance beats on the left, where a heart does. The twelve-sided window in the back sits exactly behind it.',
   technique='Photoreal 3D artwork, full-colour digital print with a white underbase under metal and lining only; the outer folds are a transparent shadow printed straight on to the fleece.',
   print='Front: 45 x 75 cm, from the shoulder and neck seam to the hem rib, centred, printed across the pocket. Back: 17 cm twelve-sided window, centred 6 cm left of the spine, 27 cm down, directly behind the balance on the front.',
   colors=[

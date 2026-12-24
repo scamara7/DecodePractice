@@ -7,10 +7,10 @@ def _mod(n):
     s=importlib.util.spec_from_file_location(k,f'{HERE}/{n}.py'); m=importlib.util.module_from_spec(s); sys.modules[k]=m; s.loader.exec_module(m); return m
 Q=_mod('quilt'); G='wide-leg-unisex'
 META=dict(id='wide-leg-unisex-18', garment=G, hour='18', name='Scrap Room',
-  line='Everything the mill threw away, sewn back together by someone who refused to.',
+  line='Everything the mill threw away, drawn back together by someone who refused to.',
   story='Thirty-odd offcuts per side: madras, seersucker, houndstooth, corduroy, foulard silk, one garden and one piece of old racing sail that still wears its number. Edges are left raw and stitched down where you can see it, and the thin places are mended with sashiko in the wrong colour on purpose.',
-  technique='Cut-and-sew patchwork of deadstock woven cloth on a cotton drill base; raw edges, 3 mm visible topstitch, hand sashiko mending, one stencilled sailcloth panel.',
-  print='All over, front and back, no two legs alike; the 23 x 31 cm sail panel sits on the thigh, wearer\'s left in three colorways and right in two. If printed: all-over sublimation or digital pigment at 300 dpi.',
+  technique='All-over print on brushed cotton: every patch, raw edge, topstitch and sashiko mend is drawn thread by thread. Nothing on it can fray.',
+  print='All over, front and back, no two legs alike. The 9.1 × 12 in sail panel with the number sits on one thigh.',
   hero='front', lead=1, crop=('front',44.5,29.0),
   colors=Q.COLORS)
 def art(panel,c,pp):

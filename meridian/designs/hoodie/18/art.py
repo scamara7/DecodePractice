@@ -9,7 +9,7 @@ R=_mod('rug'); K=_mod('tack'); G='hoodie'; CX=80.
 META=dict(id='hoodie-18', garment=G, hour='18', name='Stable Blanket', hero='front', lead=4, crop=('front',82.0,14.0),
   line="A hoodie cut from a horse's night rug, buckled shut. The name plate says he does not share.",
   story="Heavy herringbone twill in our own stable check, bound in tape at the hem, cuffs and hood. Two leather straps run right round the body, close in front on brass roller buckles, and pass behind a saddler's pad blocked with the stall number. The plate belongs to Noon, the borzoi. The horse has been told.",
-  technique='Woven twelve-ounce brushed twill look, all-over photographic print matched at every seam on 480 g fleece; straps, pad and plate as raised high-density print with a clear gloss pass on brass and leather creases.',
+  technique='All-over photographic print of a brushed twill rug on cotton fleece, matched at every seam; straps, pad and plate as raised high-density print with a clear gloss pass on brass and leather creases.',
   print='All over: front, back, sleeves and hood, check centred on the body and turned with the sleeves. Straps 4.8 cm, 29 and 41 cm below the shoulder point. Name plate 11.4 cm on the left chest. Twelve-sided back pad 29 x 28 cm, centred.',
   colors=[   # check = ground, second ground, line, band
    dict(lat='66N',name='Frost Rug',cord='#1e3358',garment='#dfdccf',swatch=['#1e3358','#b3322c','#a9bccb'],sheen=.3,inside='#c9c5b6',check=['#ebe6d8','#aebfcb','#b3322c','#1e3358'],tape='#1e3358',thread='#ebe6d8',hide='#a8632c',hthread='#f3e6c6',edge='#4a2712'),

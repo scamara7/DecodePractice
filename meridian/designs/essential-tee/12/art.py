@@ -7,8 +7,8 @@ G='essential-tee'
 CLEAR=((.3707,.5096),)
 QD=((12.03,2.5),(29,6),(33,74))
 META=dict(id='essential-tee-12', garment=G, hour='12', name='The Floor',
-  line='No graphic. Just noon, coming through a tall window and landing on you.',
-  story='In 1655 a hole in a cathedral roof and a brass line across the floor told a city when it was noon. This is that light, that line, and the moment they meet on you. Third look: one pane is missing exactly where the line runs, and a bird has landed on the ironwork.',
+  line='No words. Just noon, coming through a tall window and landing on you.',
+  story='In 1655 a hole in a cathedral roof and a line of metal across the floor told a city when it was noon. This is that light, that line, and the moment they meet on you. Third look: one pane is missing exactly where the line runs, and a bird has landed on the ironwork.',
   technique='Water-based high-density screen print on cut panels: 4-colour simulated process over a soft underbase, plus one brushed brass foil. Printed before sewing so the light turns the side seam without a break.',
   print='Front: light patch 50 x 78 cm, from the wearer\'s right shoulder to the left hip, off the side seam; brass line 0.5 cm wide, collar to hem on the centre front. Back: brass line on the spine, light spill at the wearer\'s left side.',
   colors=[

@@ -201,6 +201,8 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
         <button type="button" class="row" data-do="filter" data-to="hold"><span><b>${d.holds ? many(d.holds, 'customer') + ' paying now' : 'Nobody is paying right now'}</b></span><span class="soft">${d.holds ? 'See them' : ''}</span></button>
         ${d.flags > 0 && h`<button type="button" class="row" data-key="flags" data-do="filter" data-to=""><span><b>${many(d.flags, 'order needs', 'orders need')} a look</b></span><span class="soft">See them</span></button>`}
         <button type="button" class="row" data-do="tab" data-to="drop"><span><b>${modeLine(d)}</b></span><span class="soft">Change</span></button>
+        ${d.who === false && h`<button type="button" class="row" data-key="who" data-do="more" data-to="settings"><span><b>Say who you are before you open</b><span class="soft"> Company, address and email</span></span><span class="soft">Fill in</span></button>`}
+        ${d.made_of > 0 && h`<button type="button" class="row" data-key="madeof" data-do="more" data-to="settings"><span><b>${many(d.made_of, 'garment')} without fiber and country</b><span class="soft"> Shoppers must see them before they buy</span></span><span class="soft">Fill in</span></button>`}
       </section>
       ${d.counted !== false && h`<section><h2>${d.low.some((x) => x.left) || !d.low.length ? 'Selling out' : 'Sold out'}</h2>
         ${d.low.length ? h`<ul class="rows">${d.low.map(({ sku: s, left }) => { const r = read(s); return r && h`<li data-key="${s}"><button type="button" class="row" data-do="low" data-sku="${s}">${img(r.p.code, r.i, r.p.side, 'small')}<span class="grow"><b>${r.p.name}, ${r.size}</b><span class="soft">${r.color}</span></span><span class="num ${left ? '' : 'none'}">${left ? `${left} left` : 'Sold out'}</span></button></li>`; })}</ul>`
@@ -212,7 +214,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
         <tr><th scope="row">This week</th><td>${d.week.orders}</td><td>${cash(d.week.total)}</td></tr></tbody></table>
       </section>`)}`;
   }
-  const payment = (d) => h`${d.pay === 'off' && h`<p class="notice"><b>Payments are off.</b> Customers cannot buy until the Stripe key is set on the server.</p>`}${d.pay === 'test' && h`<p class="notice"><b>Payments are in test mode.</b> Orders are practice only. No real money moves.</p>`}${d.hook === false && d.pay !== 'off' && h`<p class="notice"><b>Stripe cannot report payments yet.</b> Orders still arrive, but can take a few minutes. Set the webhook secret on the server.</p>`}${d.mail === false && h`<p class="notice"><b>Emails are off.</b> Customers do not get a message when you ship. Send tracking numbers yourself.</p>`}`;
+  const payment = (d) => h`${d.pay === 'off' && h`<p class="notice"><b>Payments are off.</b> Customers cannot buy until the Stripe key is set on the server.</p>`}${d.pay === 'test' && h`<p class="notice"><b>Payments are in test mode.</b> Orders are practice only. No real money moves.</p>`}${d.hook === false && d.pay !== 'off' && h`<p class="notice"><b>Stripe cannot report payments yet.</b> Orders still arrive, but can take a few minutes. Set the webhook secret on the server.</p>`}${d.deaf && h`<p class="notice"><b>Stripe’s messages do not arrive.</b> Somebody paid and the store heard it late. In Stripe, check the address of the webhook, and that its signing secret comes from the same mode as your key: test or live.</p>`}${d.mail === false && h`<p class="notice"><b>Emails are off.</b> Customers do not get a message when you ship. Send tracking numbers yourself.</p>`}`;
   const dateWords = (date, o = {}) => fmt({ month: 'long', day: 'numeric', timeZone: 'UTC', ...o }).format(Date.parse(date + 'T12:00:00Z'));
   const modeLine = (d) => d.mode === 'open' ? 'The store is open' : d.mode === 'drop' && d.drop_date ? `The drop opens at noon on ${dateWords(d.drop_date)}` : 'The store is closed, people can join the list';
 
@@ -270,7 +272,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     const words = {
       paid: (d) => `Paid ${cash(o.total, o.currency)}${d === 'late' ? ', after the hold had run out' : ''}`, shipped: (d) => `Shipped${d && ', ' + d}`, delivered: () => 'Delivered',
       'back to packing': () => 'Shipping undone', refunded: (d) => `Refunded ${cash(+d || 0, o.currency)}`, 'refund refused': (d) => `A refund was refused: ${d}`,
-      lapsed: () => 'Not paid, pieces back on the shelf', note: (d) => d ? 'Note changed' : 'Note removed', 'mail failed': (d) => `An email did not go out: ${d}`, 'flag cleared': () => 'Seen to',
+      lapsed: () => 'Not paid, pieces back on the shelf', note: (d) => d ? 'Note changed' : 'Note removed', 'mail failed': (d) => `An email did not go out: ${d}`, 'flag cleared': () => 'Seen to', withdrawn: () => 'The customer withdrew from the order',
     };
     return [...(o.log || []).map((x) => [x.at, words[x.what]?.(x.detail) ?? x.what]), [o.created, 'Order started']];
   }
@@ -289,8 +291,8 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
   }
   // Pieces that came off a counted shelf and are not back on it yet.
   const counted = (o) => o.lines.some((l) => l.took > 0);
-  // Back on the shelf by default only when the whole order is called off before it was sent.
-  const toShelf = (o) => counted(o) && !!val(`refund-${o.id}-shelf`, o.state === 'paid' && val(`refund-${o.id}-kind`, 'all') === 'all');
+  // Only with the whole order, because nobody knows which piece a part of the money stands for. Ticked from the start when the order was not sent yet.
+  const toShelf = (o) => counted(o) && val(`refund-${o.id}-kind`, 'all') === 'all' && !!val(`refund-${o.id}-shelf`, o.state === 'paid');
   function refund(o) {
     const left = o.total - (o.refunded || 0), free = !o.total, cur = o.currency; // free: paid with a 100% code, so it can only be called off
     if (!['paid', 'shipped', 'delivered'].includes(o.state) || (left <= 0 && !free)) return '';
@@ -306,7 +308,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       ${!free && h`<label class="tick"><input type="radio" name="${k}-kind" value="all" ${kind === 'all' && 'checked'}><span>${o.refunded ? 'All that is left' : 'All of it'}, ${cash(left, o.currency)}</span></label>
       <label class="tick"><input type="radio" name="${k}-kind" value="part" ${kind === 'part' && 'checked'}><span>Part of it</span></label>
       ${kind === 'part' && field(k + '-amount', 'How much', { mode: 'decimal', cls: 'short', hint: `Up to ${cash(left, cur)}` })}`}
-      ${counted(o) ? tick(k + '-shelf', 'Put the pieces back on the shelf', shelf) : h`<p class="soft">No stock to put back: these pieces are made to order, or are back already.</p>`}</fieldset>
+      ${counted(o) ? kind === 'all' ? tick(k + '-shelf', 'Put the pieces back on the shelf', shelf) : h`<p class="soft">If a piece came back, add it under Stock.</p>` : h`<p class="soft">No stock to put back: these pieces are made to order, or are back already.</p>`}</fieldset>
       <div class="acts">${btn('Continue', 'x', { type: 'submit' })}${btn(free ? 'Keep the order' : 'Keep the money', 'refund-close', { data: { id: o.id } })}</div></form></section>`;
   }
 
@@ -385,7 +387,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     S.said = {};
   }
   function pieces() {
-    return h`${title('Pieces and prices')}${need('stock', 'stock', 'the pieces', () => h`<p class="soft lead">On sale can be bought. Coming soon can be seen but not bought. Hidden is not on the site at all.</p>
+    return h`${title('Pieces and prices')}${need('stock', 'stock', 'the pieces', () => h`<p class="soft lead">On sale can be bought. Coming soon can be seen but not bought. Hidden is gone from the shop page and can be neither opened nor bought. If it is one of the twelve on the front page, its picture stays there.</p>
       ${cat.garments.map((g) => {
         const k = 'every-' + g.code;
         return h`<section class="group" data-key="g${g.code}"><header class="bulk"><h2>${g.name}</h2>${S.form[k] == null && btn(`Price of ${every(g.name)}`, 'every', { cls: 'quiet', data: { code: g.code } })}</header>
@@ -419,22 +421,35 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     return h`${title('Drop')}${need('settings', 'settings', 'the store’s mode', (d) => {
       const mode = val('mode', d.mode), date = val('drop_date', d.drop_date || ''), same = mode === d.mode && (mode !== 'drop' || date === (d.drop_date || ''));
       const choice = (k, text, more) => h`<div class="mode ${mode === k ? 'on' : ''}" data-key="m${k}"><label><input type="radio" name="mode" value="${k}" ${mode === k && 'checked'}><span><b>${MODES[k]}</b>${d.mode === k && h` <em>now</em>`}<span class="soft">${text}</span></span></label>${mode === k && h`<div class="inside">${more}${same ? (told('mode') || h`<p class="told">This is how the store is now.</p>`) : h`${btn({ soon: 'Close the store', drop: date ? `Set the drop for ${dateWords(date)}` : 'Set the drop', open: 'Open the store now' }[k], 'mode', { cls: 'main', wait: 'Saving' })}${told('mode')}`}</div>`}</div>`;
-      return h`<fieldset class="modes"><legend class="hide">How the store is</legend>
+      const gaps = [['company', 'company name'], ['address', 'address'], ['email', 'support email']].filter(([k]) => !d[k]).map(([, t]) => t);
+      return h`${gaps.length > 0 && h`<div class="notice"><p><b>Say who you are first.</b> The store can only open with your ${list(gaps)}. Shoppers must see them before they pay.</p>${btn('Go to Settings', 'more', { data: { to: 'settings' } })}</div>`}<fieldset class="modes"><legend class="hide">How the store is</legend>
         ${choice('soon', 'Nothing is for sale. People can join the list.', sees(['Every piece, with its price.', 'No way to buy. In its place, a line to leave an email for the list.']))}
-        ${choice('drop', 'Opens at 12:00 noon wherever the customer is, on a date you pick.', h`${field('drop_date', 'Date', { type: 'date', start: d.drop_date || '', cls: 'short' })}${date && dropTimes(date)}`)}
-        ${choice('open', 'Everything on sale can be bought, all over the world.', h`${sees(['Every piece, with its price and what is left.', 'A bag, and payment by card on Stripe’s page.'])}${S.data.home?.pay === 'off' && h`<p class="told bad">Payments are off, so nobody can pay yet. The Stripe key has to be set first.</p>`}`)}</fieldset>`;
+        ${choice('drop', 'Opens at 12:00 noon wherever the customer is, on a date you pick.', h`${field('drop_date', 'Date', { type: 'date', start: d.drop_date || '', cls: 'short' })}${date && dropTimes(date, d.countries)}`)}
+        ${choice('open', `Everything on sale can be bought. You ship to ${d.countries.length > 3 ? many(d.countries.length, 'country', 'countries') : list(d.countries.map(country))}.`, h`${sees(['Every piece, with its price and what is left.', 'A bag, and payment by card on Stripe’s page.'])}${S.data.home?.pay === 'off' && h`<p class="told bad">Payments are off, so nobody can pay yet. The Stripe key has to be set first.</p>`}`)}</fieldset>`;
     })}`;
   }
   const sees = (a, head = 'What a customer sees') => h`<h2>${head}</h2><ul class="sees">${a.map((x) => h`<li>${x}</li>`)}</ul>`;
-  function dropTimes(date) {
-    const a = place(date, 14), b = place(date, -11), t = now(), own = Date.parse(date + 'T12:00:00');
+  // Noon that day in every time zone you ship to, earliest first. Empty when this browser does not know which zones a country has.
+  const noons = {};
+  const zones = (c) => { try { const l = new Intl.Locale('und-' + c); return l.getTimeZones?.() ?? l.timeZones ?? []; } catch { return []; } };
+  function noonsOf(date, lands) {
+    return noons[date + lands] ??= [...new Set(lands.flatMap(zones))].flatMap((zone) => {
+      const at = Date.parse(date + 'T12:00:00Z'), clock = fmt({ timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+      const ahead = (t) => { const p = Object.fromEntries(clock.formatToParts(t).map((x) => [x.type, +x.value])); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - t; };
+      const t = at - ahead(at - ahead(at));
+      return Number.isFinite(t) ? { t, city: zone.split('/').at(-1).replace(/_/g, ' ') } : [];
+    }).sort((x, y) => x.t - y.t);
+  }
+  function dropTimes(date, lands) {
+    const all = noonsOf(date, lands), first = all[0], last = all.at(-1), a = first?.t ?? place(date, 14), b = last?.t ?? place(date, -11), t = now(), own = Date.parse(date + 'T12:00:00');
     const day = dateWords(date, { weekday: 'long' });
     return h`${sees([`Before noon on ${day}, on their own clock: every piece with its price, the time it opens, and the list.`, 'From noon on their own clock: the open store.'])}
       <h2>In your time</h2><table class="times"><tbody>
-      <tr><th scope="row">First to open<span class="soft">Kiritimati, in the Pacific</span></th><td>${mine(a)}</td></tr>
+      <tr><th scope="row">First customers<span class="soft">${first ? first.city : 'Kiritimati, in the Pacific'}</span></th><td>${mine(a)}</td></tr>
       <tr><th scope="row">Where you are</th><td>${mine(own)}</td></tr>
-      <tr><th scope="row">Last to open<span class="soft">American Samoa</span></th><td>${mine(b)}</td></tr></tbody></table>
-      ${b < t ? h`<p class="told">That noon has passed everywhere. With this date the store is open for everyone.</p>` : a < t ? h`<p class="told">Noon has already come in some places. With this date the store is open there now.</p>` : ''}`;
+      ${b > a && h`<tr><th scope="row">Last customers<span class="soft">${last ? last.city : 'American Samoa'}</span></th><td>${mine(b)}</td></tr>`}</tbody></table>
+      <p class="soft">Visitors from countries you do not ship to wait at least until noon in ${country(lands[0])}, so that robots far to the east cannot empty the shelves first.</p>
+      ${b < t ? h`<p class="told">That noon has passed everywhere. With this date the store is open to all your customers.</p>` : a < t ? h`<p class="told">Noon has already come in some places. With this date the store is open there now.</p>` : ''}`;
   }
 
   /* ---------- more ---------- */
@@ -451,28 +466,30 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     if (!api.preview) return h`<p><a class="btn" href="/api/desk/${name}.csv" download="${name}.csv">${text}</a></p>`;
     return h`<section class="csv">${S.form['csv-' + name] == null ? btn(text, 'csv', { key: 'csv-' + name, data: { name }, wait: 'Loading' }) : h`<div class="field"><label for="csv-${name}">${text}</label><textarea id="csv-${name}" name="csv-${name}" rows="6" readonly>${S.form['csv-' + name]}</textarea></div>${btn('Copy it', 'copy', { key: 'copy-csv', data: { what: 'csv', text: S.form['csv-' + name] } })}${told('copy-csv')}`}${told('csv-' + name)}</section>`;
   }
-  const people = () => h`${title('The list')}${need('list', 'list', 'the list', (d) => d.list.length ? h`<p class="lead">${many(d.people, 'person asked', 'people asked')} to hear when the store opens. The store does not write to them by itself: put the addresses in your mail program before a drop.</p>${csv('list', 'The list as a spreadsheet file')}
-      <ul class="rows">${d.list.map((x) => { const p = P[x.code?.toLowerCase?.()]; return h`<li class="flat"><span class="grow"><b>${x.email}</b>${p && h`<span class="soft">Looking at ${p.name}</span>`}</span><span class="soft">${since(x.at)}</span></li>`; })}</ul>${d.total > d.list.length && h`<p class="wait">The newest ${d.list.length} are shown. The file has all of them.</p>`}` : h`<p class="wait">Nobody is on the list yet. People can join it from the store while it is closed.</p>`)}`;
+  const people = () => h`${title('The list')}${need('list', 'list', 'the list', (d) => d.list.length ? h`<p class="lead">${many(d.people, 'person asked', 'people asked')} to hear when the store opens. The store does not write to them by itself: put the addresses in your mail program before a drop.</p>${csv('list', 'The list as a spreadsheet file')}${told('take-off')}
+      <ul class="rows">${d.list.map((x) => { const p = P[x.code?.toLowerCase?.()]; const k = 'off-' + x.email + x.code; return h`<li class="flat" data-key="${k}"><span class="grow"><b>${x.email}</b><span class="soft">${since(x.at)}${p && `, wants to know when ${p.name} can be bought`}</span></span>${S.sure === k ? h`${btn('Yes, take them off', 'take-off', { data: { email: x.email }, wait: 'Taking off' })}${btn('Keep', 'unsure')}` : btn('Take off', 'sure', { cls: 'quiet', data: { key: k } })}</li>`; })}</ul>${d.total > d.list.length && h`<p class="wait">The newest ${d.list.length} are shown. The file has all of them.</p>`}` : h`${told('take-off')}<p class="wait">Nobody is on the list yet. People can join it at the foot of every page, and on any piece that is sold out or not out yet.</p>`)}`;
   const messages = () => h`${title('Messages')}${need('messages', 'messages', 'the messages', (d) => {
     const one = (m) => h`<li data-key="g${m.id}" class="msg"><p class="who"><b>${m.email}</b> <span class="soft">${when(m.at)}</span></p><p class="text">${m.text}</p>
       <div class="acts">${m.order && btn(`See order ${m.order}`, 'open', { data: { id: m.order } })}<a class="btn" href="mailto:${m.email}?subject=${encodeURIComponent(m.order ? 'Your order ' + m.order : 'Your message to Meridian')}">Reply by email</a>${btn(m.done ? 'Not answered after all' : 'Mark as answered', 'done', { key: 'done-' + m.id, data: { id: m.id, to: m.done ? '' : 1 }, wait: 'Saving' })}</div>${told('done-' + m.id)}</li>`;
     const open = d.messages.filter((m) => !m.done), old = d.messages.filter((m) => m.done);
-    return h`${open.length ? h`<ul class="msgs">${open.map(one)}</ul>` : h`<p class="wait">Nothing to answer.</p>`}${old.length > 0 && h`<h2>Answered</h2><ul class="msgs">${old.map(one)}</ul>`}`;
+    return h`${open.length ? h`<ul class="msgs">${open.map(one)}</ul>` : h`<p class="wait">Nothing to answer.</p>`}${old.length > 0 && h`<h2>Answered</h2><ul class="msgs">${old.map(one)}</ul>`}${d.next && h`<div class="acts">${btn('Show older', 'older-m', { wait: 'Loading' })}</div>${told('older-m')}`}`;
   })}`;
 
   /* ---------- settings ---------- */
   const NAMES = { company: 'Company name', address: 'Address', email: 'Support email', flat: 'Shipping price', free_over: 'Free shipping from', min_days: 'At least', max_days: 'At most', made_days: 'Made-to-order pieces leave within', countries: 'Countries', per_sku: 'Of one size', per_order: 'In one order', tax: 'Tax', order_note: 'Note to customers' };
-  const setValue = (d, k) => ({ flat: plain(d.ship.flat), free_over: d.ship.free_over === null ? '' : plain(d.ship.free_over), min_days: String(d.ship.min_days), max_days: String(d.ship.max_days), made_days: String(d.made_days), per_sku: String(d.per_sku), per_order: String(d.per_order), countries: d.countries.join(' '), tax: !!d.tax })[k] ?? d[k] ?? '';
-  const setChanged = (d) => Object.keys(NAMES).filter((k) => 'set-' + k in S.form && S.form['set-' + k] !== setValue(d, k));
+  const names = () => ({ ...NAMES, ...Object.fromEntries(cat.garments.map((g) => ['of-' + g.code, g.name])) }); // of-ot: what the oversized tee is made of
+  const setValue = (d, k) => k.startsWith('of-') ? d.made_of?.[k.slice(3)] || '' : ({ flat: plain(d.ship.flat), free_over: d.ship.free_over === null ? '' : plain(d.ship.free_over), min_days: String(d.ship.min_days), max_days: String(d.ship.max_days), made_days: String(d.made_days), per_sku: String(d.per_sku), per_order: String(d.per_order), countries: d.countries.join(' '), tax: !!d.tax })[k] ?? d[k] ?? '';
+  const setChanged = (d) => Object.keys(names()).filter((k) => 'set-' + k in S.form && S.form['set-' + k] !== setValue(d, k));
   function settings() {
     return h`${title('Settings')}${need('settings', 'settings', 'the settings', (d) => {
-      const f = (k, o = {}) => field('set-' + k, NAMES[k], { start: setValue(d, k), ...o }), n = setChanged(d).length;
+      const f = (k, o = {}) => field('set-' + k, names()[k], { start: setValue(d, k), ...o }), n = setChanged(d).length;
       const chosen = String(val('set-countries', setValue(d, 'countries'))).split(' ').filter(Boolean);
       return h`<form data-submit="settings"><section><h2>Who you are</h2>${f('company')}${f('address', { area: 3, hint: 'Shown on orders and in emails.' })}${f('email', { type: 'email', mode: 'email' })}</section>
         <section><h2>Shipping</h2><div class="pair">${f('flat', { mode: 'decimal', hint: `In ${unit()}` })}${f('free_over', { mode: 'decimal', hint: `In ${unit()}. Leave it empty for never.` })}</div><p class="soft">Working days a parcel travels. The shop adds two for packing.</p><div class="pair">${f('min_days', { mode: 'numeric' })}${f('max_days', { mode: 'numeric' })}</div>${f('made_days', { mode: 'numeric', hint: 'In working days, from the day it was paid.' })}</section>
         <section><h2>Countries you ship to</h2><ul class="lands">${chosen.map((c) => h`<li data-key="l${c}"><span>${country(c)}</span>${btn('Remove', 'land-off', { cls: 'quiet', data: { c } })}</li>`)}</ul>
-          <div class="field"><label for="add-land">Add a country</label><span class="sel"><select id="add-land" name="add-land"><option value="">Pick one</option>${LANDS.filter((c) => !chosen.includes(c)).map((c) => [c, country(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, t]) => h`<option value="${c}">${t}</option>`)}</select></span></div>${told('set-countries')}</section>
-        <section><h2>Most one customer can buy</h2><div class="pair">${f('per_sku', { mode: 'numeric' })}${f('per_order', { mode: 'numeric' })}</div></section>
+          <div class="field"><label for="add-land">Add a country</label><span class="sel"><select id="add-land" name="add-land"><option value="">Pick one</option>${LANDS.filter((c) => !chosen.includes(c)).map((c) => [c, country(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, t]) => h`<option value="${c}">${t}</option>`)}</select></span></div>${told('set-countries')}${chosen.some((c) => EUROPE.includes(c)) && h`<p class="soft">Shoppers in the EU and the UK can call off an order for 14 days after it arrives. Their order page has a button for that. The EU also wants a contact inside the EU for everything sold there. Get advice before you sell to Europe.</p>`}</section>
+        <section><h2>What each garment is made of</h2><p class="soft">Fiber and country, the way they stand on the sewn-in label. For example: 100% cotton. Made in Portugal. Shoppers read it on the page of every piece.</p>${cat.garments.map((g) => f('of-' + g.code, { max: 200 }))}</section>
+        <section><h2>Most in one order</h2><div class="pair">${f('per_sku', { mode: 'numeric' })}${f('per_order', { mode: 'numeric' })}</div></section>
         <section><h2>Tax</h2>${tick('set-tax', 'Let Stripe work out and add tax', !!d.tax)}<p class="soft">Turn on Stripe Tax in your Stripe account first, or payments will fail.</p></section>
         <section><h2>Order note</h2>${f('order_note', { area: 3, hint: 'A line every customer sees with their order.' })}</section>
         <div class="bar inform">${told('settings')}${n > 0 && h`<div class="acts">${btn(`Save ${many(n, 'change')}`, 'settings', { type: 'submit', cls: 'main', wait: 'Saving' })}${btn('Undo', 'settings-undo', { cls: 'quiet' })}</div>`}</div></form>`;
@@ -554,6 +571,8 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     filter({ to }) { S.filter = to; delete S.data.orders; if (S.tab === 'orders') { S.said = {}; draw(); getOrders(); } else go('orders', { order: null, pack: null, q: '' }); },
     open: ({ id }) => go('orders', { order: id, pack: null, filter: S.filter ?? '' }),
     older: () => run('older', async () => { const d = S.data.orders, more = await call(ordersPath(d.next)); S.data.orders = { orders: [...d.orders, ...more.orders], next: more.next }; }),
+    'older-m': () => run('older-m', async () => { const d = S.data.messages, more = await call('messages?from=' + d.next); S.data.messages = { messages: [...d.messages, ...more.messages], next: more.next }; }),
+    'take-off': ({ email }) => run('take-off', async () => { await call('list', { email }); S.data.list = await call('list'); load('home'); return `${email} is off the list.`; }),
     async copy({ what, text }) { say('copy-' + what, await copy(text) ? 'Copied.' : 'This browser does not allow copying here. Press and hold the text to copy it.'); draw(); },
     unflag: ({ id }) => run('unflag', () => act(id, { do: 'unflag' })),
     check: ({ id }) => run('check', async () => { await act(id, { do: 'check' }); return S.data['order-' + id].state === 'hold' ? 'Not paid yet.' : ''; }),
@@ -605,7 +624,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       return { soon: 'The store is closed. Nobody can buy.', drop: date && `Set. The store opens at noon on ${dateWords(date)}, everywhere in its own time.`, open: 'The store is open.' }[mode];
     }),
     'land-off': ({ c }) => { setLands((a) => a.filter((x) => x !== c)); },
-    'settings-undo': () => { clear(...Object.keys(NAMES).map((k) => 'set-' + k)); S.said = {}; draw(); },
+    'settings-undo': () => { clear(...Object.keys(names()).map((k) => 'set-' + k)); S.said = {}; draw(); },
     done: ({ id, to }) => run('done-' + id, async () => { await call('message', { id: +id, done: !!to }); S.data.messages = await call('messages'); load('home'); return to ? 'Marked as answered.' : 'Back with the ones to answer.'; }),
     csv: ({ name }) => run('csv-' + name, async () => { const d = await call(name + '.csv'); S.form['csv-' + name] = typeof d === 'string' ? d : d.csv ?? d.text ?? ''; }),
     out: () => run('out', async () => { await call('out', {}); reset(); }),
@@ -700,8 +719,9 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       for (const k of ['per_sku', 'per_order']) if (ch.includes(k)) body[k] = whole(v(k), k === 'per_sku' ? 20 : 100) || bad(k, `type a whole number from 1 to ${k === 'per_sku' ? 20 : 100}.`);
       if (ch.includes('countries')) { body.countries = v('countries').split(' ').filter(Boolean); if (!body.countries.length) bad('countries', 'keep at least one.'); }
       if (ch.includes('tax')) body.tax = !!v('tax');
-      await saveSettings(body);
-      clear(...Object.keys(NAMES).map((k) => 'set-' + k));
+      if (ch.some((k) => k.startsWith('of-'))) body.made_of = Object.fromEntries(cat.garments.map((g) => [g.code, v('of-' + g.code).trim()]).filter(([, t]) => t));
+      try { await saveSettings(body); } catch (e) { const [k, text] = Object.entries(e.fields || {})[0] || []; if (!k) throw e; bad(k, lower(text)); }
+      clear(...Object.keys(names()).map((k) => 'set-' + k));
       return `Saved ${many(ch.length, 'change')}.`;
     }),
   };
@@ -759,3 +779,4 @@ const LANDS = ('AC AD AE AF AG AI AL AM AO AQ AR AT AU AW AX AZ BA BB BD BE BF B
   'KI KM KN KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MK ML MM MN MO MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL ' +
   'PM PN PR PS PT PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SZ TA TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG ' +
   'VN VU WF WS XK YE YT ZA ZM ZW').split(' ');
+const EUROPE = 'AT BE BG CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK'.split(' ');

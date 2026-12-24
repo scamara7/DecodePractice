@@ -8,9 +8,9 @@ def _m(n):
 G='wide-leg-pants'
 META=dict(id='wide-leg-pants-00', garment=G, hour='00', name='Setlist',
   line='Twelve songs on gaffer tape, running down one leg. None of them exist yet.',
-  story='Every show has one: the running order in fat marker on cloth tape, stuck where the band can see it. Mom Called comes right before 12 Missed, Bad Knee is on the knee, and the last strip is only a question. When an artist takes the seat, their real set goes here, a different pair for every night of the tour.',
-  technique='Six-color water-based screen print with a matte high-density layer for the tape, so the strips stand off the cloth and the weave can be felt. On numbered pairs the strips are real cotton cloth tape, torn by hand, bonded and tacked at the corners.',
-  print='Front: twelve strips about 20 x 5 cm down the wearer left leg, from 13 cm below the waist to 5 cm above the hem. Cable 21 x 28 cm on the right thigh, X 14 cm below the right knee. Back: two strips, 20 x 11 cm, left calf.',
+  story='Every show has one: the running order in fat marker on cloth tape, stuck where the band can see it. Mom Called comes right before 12 Missed, Bad Knee is on the knee, and the last strip is only a question.',
+  technique='Six-color water-based screen print with a matte high-density layer for the tape, so the strips stand off the cloth and the weave can be felt.',
+  print='Front: twelve strips about 20 x 5 cm down the wearer’s left leg, from 13 cm below the waist to 5 cm above the hem. Cable 21 x 28 cm on the right thigh, X 14 cm below the right knee. Back: two strips, 20 x 11 cm, left calf.',
   hero='front', lead=2, crop=('front',46.5,52.5),
   colors=[
     dict(lat='66N', name='House Lights',   garment='#dfe5e8', trim='#cfd7db', swatch=['#17191c','#ff5f1f','#f4f6f5'], A='#17191c', Ak='#f3f6f5', B='#ff5f1f', Bk='#121314', cord='#1d1f23', plug='#dfe3e8'),

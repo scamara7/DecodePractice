@@ -107,8 +107,8 @@ function drawTill() {
 start({
   cat, ...paths, api: call, words: async () => marks.hours, trim: c => trims[c], lined: c => trims.lined[c],
   here() { const r = read(); if (r.page === 'bag' && away) { const a = away; away = null; return { ...r, back: a.id, key: a.key } } return r },
-  go(url) { if (url.startsWith('https://checkout.stripe.com/')) { session = url.split('/').pop(); clicked = true; location.hash = '#pay' } else location.hash = url },
-  mark(slug, color) { last = paths.href('piece', slug, color); history.replaceState(null, '', last) },
+  go(url, instead) { if (url.startsWith('https://checkout.stripe.com/')) { session = url.split('/').pop(); clicked = true; location.hash = '#pay' } else if (instead) { history.replaceState(null, '', url); show() } else location.hash = url },
+  mark(...to) { last = paths.href(...to); history.replaceState(null, '', last) },
 })
 $('#again').onclick = async e => { e.target.disabled = true; jar = ''; ready = setUp(true); await ready; e.target.disabled = false; await refresh(); show() }
 const hot = window.claude?.hot, fields = () => [...document.querySelectorAll('#app input[id]:not([type=radio],[type=checkbox],[type=password]),#app textarea[id]')]

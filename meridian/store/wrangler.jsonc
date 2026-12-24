@@ -3,6 +3,8 @@
   "name": "meridian-store",
   "main": "server/index.js",
   "compatibility_date": "2026-11-01",
+  // The shop's address, like "https://www.example.com" or "https://meridian-store.your-name.workers.dev". The builder writes it into links people share.
+  "vars": { "SITE": "" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",

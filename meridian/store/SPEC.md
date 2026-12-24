@@ -7,7 +7,7 @@ data/catalog.json   the pieces: names, colors, sizes, copy, default prices (made
 server/             index.js (fetch + scheduled), schema.js, small modules
 desk/               back office page: index.html, desk.js, desk.css
 web/                storefront: templates that run both in Node (build) and in the browser
-tools/              build.mjs → dist/, preview.mjs → the private preview, seed.mjs, pictures.py, garments3d.py
+tools/              build.mjs → dist/, preview.mjs → the private preview, seed.mjs, and the picture makers (see README)
 test/               node --test files, fake Stripe
 ```
 
@@ -23,14 +23,16 @@ test/               node --test files, fake Stripe
 
 ## Settings (table `settings`, JSON values; defaults in code)
 `mode`: `soon` (nothing for sale, people can join the list) | `drop` (opens at 12:00 noon **in each visitor's own time zone** on `drop_date`, e.g. `2027-03-20`) | `open`. Default `soon`.
-`currency` `usd`, `countries` (ISO list Stripe may ship to), `ship` `{flat:900, free_over:20000, min_days:3, max_days:7}` (cents), `made_days` 15 (working days until a made-to-order piece leaves), `per_sku` 3, `per_order` 12, `tax` false (Stripe Tax on or off), `company`, `address`, `email`, `order_note`.
+`currency` `usd`, `countries` (ISO list Stripe may ship to), `ship` `{flat:900, free_over:20000, min_days:3, max_days:7}` (cents), `made_days` 15 (working days until a made-to-order piece leaves), `made_of` `{}` (garment code → fiber and country, up to 200 characters), `per_sku` 3, `per_order` 12, `tax` false (Stripe Tax on or off), `company`, `address`, `email`, `order_note`.
+`drop` and `open` are refused while `company`, `address` or `email` is empty. A visitor from a country that is not in `countries` waits for their own noon or for the first noon in `countries[0]`, whichever is later: otherwise robots in Auckland would empty the shelf before anyone at home may buy.
 
 ## Public API (JSON in, JSON out; errors are `{error:'code', message:'plain sentence a customer can read', …}`)
-- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, currency, countries, ship, made_days, per_sku, per_order, company, address, email, pieces:{ot12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out.
-- `POST /api/checkout` `{lines:[{sku,qty}]}` → `{url, id, key}`. Prices come from the database, never from the browser. Reserves stock and writes the order (state `hold`) in **one atomic batch**, then creates a Stripe Checkout Session that expires in 31 minutes. If Stripe fails, the stock goes back. Errors: `409 stock` with `lines:[{sku,left}]`, `409 closed` with `opens_at`, `400 bag`, `503 pay` when no Stripe key is set, `429 slow`.
-- `POST /api/checkout/cancel` `{id,key}`: the customer came back from the payment page. Expires the Stripe session, returns the stock. Must never undo an order that was paid in the meantime.
-- `POST /api/stripe`: Stripe's webhook. Verifies the signature over the raw body, handles each event once, tolerates any order of delivery.
-- `GET /api/order?id=&key=` → what the customer may see: state, items, totals, city and country, first letter of the email, tracking. If the order is still `hold`, asks Stripe directly and settles it, so the page is right even when the webhook is late.
+- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, country, away /*we do not ship to this visitor's country*/, europe /*we ship to the EU or the UK*/, currency, countries, ship, made_days, made_of, per_sku, per_order, company, address, email, pieces:{ot12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out. `pieces` comes from the one-row table `shelf`, so a visit reads about 20 rows instead of 1,600. Triggers in `schema.js` raise `shelf.version` when a price, a state or a visible stock level changes, and the next visit counts again.
+- `POST /api/checkout` `{lines:[{sku,qty}]}` → `{url, id, key}`. Prices come from the database, never from the browser. Reserves stock and writes the order (state `hold`) in **one atomic batch**, then creates a Stripe Checkout Session that expires in 31 minutes. If Stripe fails, the stock goes back. Errors: `409 stock` with `lines:[{sku,left}]`, `409 closed` with `opens_at`, `400 bag`, `503 pay` when no Stripe key is set, `429 slow`. One address (IPv6: a /56) holds at most 40 unpaid orders and 40 pieces, and never more than half of what there is of a size; the first order always fits. The limits are part of the insert, so requests in the same instant cannot slip past them. When it is full, its oldest hold is let go, but only after ten minutes.
+- `POST /api/checkout/cancel` `{id,key}`: the customer came back from the payment page. Expires the Stripe session, returns the stock. Must never undo an order that was paid in the meantime. → `{ok, state, pending}`; `pending`: the bank is still working on it.
+- `POST /api/stripe`: Stripe's webhook. Verifies the signature over the raw body, handles each event once, tolerates any order of delivery. An order is found by `metadata.order` alone: `client_reference_id` can be written by anyone who opens a Payment Link.
+- `GET /api/order?id=&key=` → what the customer may see: state, items, totals, city and country, first letter of the email, tracking. If the order is still `hold`, asks Stripe directly and settles it, so the page is right even when the webhook is late. `can_withdraw` for paid orders from the EU, the EEA and the UK, `withdrawn` (ms) once they did.
+- `POST /api/order/withdraw` `{id,key}` → `{ok, withdrawn}`: notes it, flags the order for the desk and sends the confirmation. The refund stays a decision of the desk.
 - `POST /api/list` `{email, code?}` → `{ok:true}` whether or not the address was already there. `POST /api/message` `{email, order?, text}` → `{ok:true}`.
 
 ## Order states
@@ -39,12 +41,12 @@ Every 5 minutes a cron sweep looks at holds past their time, asks Stripe, then s
 
 ## Desk API (`/api/desk/*`, cookie session, JSON only, same-origin only)
 - `POST in {password}` / `POST out`. Password is the secret `DESK_PASSWORD`. Session: random token, only its hash stored, `HttpOnly; Secure; SameSite=Strict`, 14 days. Ten wrong tries in 15 minutes from one address locks that address out for 15 minutes.
-- `GET home` → `{today:{orders,total}, week:{orders,total}, to_ship, holds, messages, list, low:[{sku,left}] /*max 12*/, counted /*false while every size is still at zero*/, mode, drop_date, pay:'live'|'test'|'off', mail:true|false}`
+- `GET home` → `{today:{orders,total}, week:{orders,total}, to_ship, holds, messages, list, low:[{sku,left}] /*max 12*/, counted /*false while every size is still at zero*/, mode, drop_date, pay:'live'|'test'|'off', hook, mail, deaf /*somebody paid and Stripe's message about it never came*/, made_of /*garments without fiber and country*/, who /*company, address and email are there*/}`
 - `GET orders?state=&q=&before=` → `{orders:[{id,created,state,name,total,refunded,count,city,country}], next}` (50 a page, newest first; `lapsed` and `hold` only when asked for). `GET order?id=` → everything, with lines and address.
-- `POST order {id, do:'ship', carrier, tracking}` | `{do:'deliver'}` | `{do:'unship'}` | `{do:'note', note}` | `{do:'refund', amount /*cents*/, restock:bool}` (refund goes through Stripe with an idempotency key).
+- `POST order {id, do:'ship', carrier, tracking}` | `{do:'deliver'}` | `{do:'unship'}` | `{do:'note', note}` | `{do:'refund', amount /*cents*/, restock:bool}` (refund goes through Stripe with an idempotency key; `restock` puts every piece of the order back) | `{do:'check'}` | `{do:'unflag'}`.
 - `GET stock` → `{pieces:[{code,price,state,left:{SKU:number|null}}]}`; `POST stock {set:[{sku,left}]}` (`null` = made to order); `POST piece {code, price?, state?}`
 - `GET settings`, `POST settings {name:value,…}` (validated one by one)
-- `GET list`, `GET messages`, `POST message {id, done}`, `GET orders.csv`, `GET list.csv` (safe against spreadsheet formulas)
+- `GET list`, `POST list {email}` (takes that person off), `GET messages?from=` → `{messages, next}` (100 a page, those to answer first), `POST message {id, done}`, `GET orders.csv`, `GET list.csv` (safe against spreadsheet formulas)
 Every change is written to `log`.
 
 ## Runs in three places, same code

@@ -10,8 +10,8 @@ def met(steel,gilt,leather,mail,plack=None): return dict(steel=steel,gilt=gilt,l
 META=dict(id='football-jersey-12', garment=G, hour='12', name='Plate', hero='front', lead=0, crop=('front',44.5,21),
   line='Football pads are armour, so here is the armour: a full gothic harness, polished, number 12.',
   story='Fluted shoulders, a keeled breastplate and five lames at the hem, drawn full size so the seams of the shirt fall where a real harness is jointed. The steel mirrors open sky above and dark ground below. Every border is etched with oak leaves, acorns and the hours, and the number is split by the keel.',
-  technique='All-over sublimation on 240 g satin-back mesh, cut and sewn from printed panels; the collar rib is dyed to match.',
-  print='Front and back, all over, sleeves included, 1 cm bleed. Number 12 is 23 cm tall on the front and 24 cm on the back.',
+  technique='All-over sublimation on smooth athletic knit, cut and sewn from printed panels; the collar rib is dyed to match.',
+  print='Front and back, all over, sleeves included. Number 12 is 9.1 in tall on the front and 9.4 in on the back.',
   colors=[
     dict(lat='66N',name='White Harness',garment='#cfd8e0',trim='#1a2536',swatch=['#dfe8f0','#1d2a3c','#c9a45a'],metal=met('#f2f5f8','#f0c878','#3a2a22','#aab4c0'),sky='#cfe2f7',gnd='#8a7460',gndk=1.9,sun='#fff6e8',etch='#121a26',orn='#eef3f7',netch='#0e1624',norn='#f2cf86',nrim='#f2cf86',exp=.0,sheen=.9),
     dict(lat='23N',name='Gilt Bronze',garment='#b98a45',trim='#3a1410',swatch=['#e2b25c','#43150f','#fff0cf'],metal=met('#f4c77c','#fff0d8','#4a1a14','#a87c48'),sky='#ffeccb',gnd='#7a3a22',gndk=1.8,sun='#fff2da',etch='#2c0d08',orn='#ffe0a0',netch='#3a0d0a',norn='#ffdf9c',nrim='#fff0d4',exp=.02,sheen=.9),

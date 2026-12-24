@@ -3,9 +3,9 @@ from atelier import *
 from atelier import light as Lt
 import studio as st, functools
 G='basketball-jersey'
-META=dict(id='basketball-jersey-06', garment=G, hour='06', name='Shot Clock',
-  line='The whole jersey is the scoreboard. Three tenths left, and it is your ball.',
-  story='Every hole in the mesh is a lamp and the number is simply the lamps that are on. The front stops at 0:00.3, the least time in which you can still catch and shoot. Turn round: 0:00.0, and the backboard light has gone off around the neck and arms.',
+META=dict(id='basketball-jersey-06', garment=G, hour='06', name='Three Tenths',
+  line='The whole jersey is the scoreboard, the clock is all but gone, and it is your ball.',
+  story='Every hole in the mesh is a lamp and the number is simply the lamps that are on. The front stops at 0:00.3, the least time in which you can still catch and shoot. The back reads 0:00.0, and the backboard lights are on around the neck and arms.',
   technique='All-over sublimation on cut mesh panels, then a raised clear gel dome on every lit lamp. Silicone light-strip binding is printed, heat-bonded and gloss coated.',
   print='Front: 12 is 38 x 35 cm, top edge 11 cm below the neck; clock 22 cm wide above it, BONUS 23 cm below. Back: MERIDIAN 31 cm, 12 at 38 x 35 cm, clock under it. Unlit lamps on a 0.8 cm grid run off every edge.',
   colors=[

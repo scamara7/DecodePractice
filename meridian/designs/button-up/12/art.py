@@ -6,8 +6,8 @@ G='button-up'
 GILT=['#1c0d02','#6b3d0a','#c98d22','#f4cd5e','#fff6cf']
 META=dict(id='button-up-12', garment=G, hour='12', name='Gates',
   line='A pair of wrought iron gates across the chest. They open when you unbutton the shirt.',
-  story='The placket is the gap between two forged leaves, hung on hinges at the side seams and clasped in the middle by one twelve-sided lock. The lock is a dial and its keyhole is both hands at noon, so undoing the shirt opens it exactly in half. Turn round and you are looking through the railings, down the garden, at where the light is.',
-  technique='Full-colour water-based digital print on viscose twill, cut and sewn; gates matched across the placket to within 1 mm; spear tips, bosses and lock rim over-printed in metallic gold.',
+  story='The placket is the gap between two forged leaves, hung on hinges at the side seams and clasped in the middle by one twelve-sided lock. The lock is a dial and its keyhole is both hands at noon, so undoing the shirt opens it exactly in half. From behind you look through the railings, down the garden, to where the light is.',
+  technique='Full-colour water-based digital print on light woven cotton, cut and sewn; gates matched across the placket to within 1 mm; spear tips, bosses and lock rim over-printed in metallic gold.',
   print='Front: both leaves, 57 cm across, from the shoulder to 1 cm above the hem, meeting stiles exactly on the placket, lock centred between the third and fourth buttons. Back: railings side to side, garden path to a vanishing point 38 cm down.',
   hero='front', lead=2, crop=('front',44,37),
   colors=[dict(lat='66N',name='First Snow',garment='#a9bccb',swatch=['#171b22','#ffffff','#c98d22'],iron=['#050609','#161a21','#343b46','#6f7a88','#dfe8f0'],gilt=GILT,shadow=('#44566a',.62),snow=1,tree=['#0f1a24','#2b3f4e','#5c7585','#a4b9c6','#eef5f9'],path='#dfe9f0',joint='#6d8598',sun='#ffffff',haze='#c3d2dd',button='#1b2028'),

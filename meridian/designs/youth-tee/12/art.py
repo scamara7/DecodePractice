@@ -8,8 +8,8 @@ g=_mod('garg'); G='youth-tee'; CX=42.; K=.93                    # K: design spac
 def ks(stone,shade,light,skin,tongue,eye,steel,dial,ledge,ledge2,tooth,letter,ink): return dict(flat={1:stone,2:shade,3:light,4:skin,5:tongue,6:eye,7:steel,8:dial,9:ink,10:ledge,11:ledge2,12:tooth},letter=letter,ink=ink)
 META=dict(id='youth-tee-12',garment=G,hour='12',name='Gargoyle Club',
   line='A gargoyle on the night shift, in a watch four sizes too big. He is taking it very seriously.',
-  story="Every cathedral has one who never goes home. Ours has an underbite, one chipped ear, dog feet and a grown man's watch, and he has not looked away from it since midnight. Turn around: he naps at noon, eyes shut, mid shift.",
-  technique='Brush and burin drawing, seven-colour water-based screen print with a black key plate; highlights and lettering in raised puff ink you can feel.',
+  story="Every cathedral has one who never goes home. Ours has an underbite, one chipped ear, dog feet and a grown man's watch, and he has not looked away from it since midnight. On the back he naps at noon, eyes shut, mid shift.",
+  technique='Drawn in brush and burin line, seven-colour water-based screen print with a black key plate; highlights and lettering in raised puff ink you can feel.',
   print='Front: 37 x 46 cm, centred, top edge 3 cm below the collar seam. Back: 16 cm wide, centred, 6 cm below the collar seam.',
   hero='front',lead=2,crop=('front',34.,22.),
   colors=[dict(lat='66N',name='Frost Watch',garment='#e2eaee',swatch=['#13233c','#9dbdd0','#ff4d6d','#ffd23e'],**ks('#a6c4d5','#6b92ac','#d9e7ee','#ff9fae','#ff4d6d','#ffd23e','#c8d4db','#ffffff','#c5d1d7','#93a7b2','#ffffff','#13233c','#13233c')),

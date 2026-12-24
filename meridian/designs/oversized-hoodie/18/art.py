@@ -4,7 +4,7 @@ import studio as st, functools
 G='oversized-hoodie'; PR=54; X0,X1=46.,118.; ROW0,PITCH,MX,SX=22.0,2.62,64.6,87.0       # must match page.py
 META=dict(id='oversized-hoodie-18', garment=G, hour='18', name='The Waiting List',
   line='The page every dealer says does not exist. Eleven names crossed out. The twelfth is you.',
-  story='An old ledger ruled straight on to the cloth, kept by three clerks over forty years. Everyone above you has been struck off for a reason: moved to Monaco, wore a smartwatch, not a count. Turn round and the rest of the book is voided with a bookkeeper\'s Z, with your name showing through the paper from the other side.',
+  story='An old ledger ruled straight on to the cloth, kept by three clerks over forty years. Everyone above you has been struck off for a reason: moved to Monaco, wore a smartwatch, not a count. The back voids the rest of the book with a bookkeeper’s Z, your name showing through the paper from the other side.',
   technique='Five-colour water-based screen print, soft hand: rules, iron ink, strike ink, wet ink, pencil. Copperplate names are inked with pooling, starved strokes and blots.',
   print='Front: full body from collar to rib, 58 x 54 cm, running over the pocket. Back: full body, starting below the hood. Sleeves, hood and ribs are left bare.',
   hero='front', lead=1, crop=('front',66.,44.),

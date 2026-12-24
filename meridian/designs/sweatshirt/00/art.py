@@ -14,7 +14,7 @@ C={'66N':dict(garment='#dde5f0',moon=['#f4ff5c','#7dffb0','#2fc4ff'],index='#fff
 N={'66N':'Black Ice','23N':'Basement, 1974','0':'Hot Pink','23S':'Moss','66S':'Lights Off'}
 META=dict(id='sweatshirt-00', garment=G, hour='00', name='Black Velvet',
   line='The blacklight poster from a bedroom you were not allowed in. Pet it.',
-  story='A panther comes down the rocks at night in raised black velvet, with the colour printed underneath. The moon behind it is a watch dial with no name and no hands. Turn around and only the eyes are left.',
+  story='A panther comes down the rocks at night in raised black velvet, with the colour printed underneath. The moon behind it is a watch dial with no name and no hands. From behind, only the eyes are left.',
   technique='Six fluorescent water-based inks under a 0.6 mm black nylon flock, electrostatically applied, then heat set. Reacts under UV light.',
   print='Front: 37 x 44 cm, centred, top edge 4 cm below the collar. Back: two eyes, 23 cm across, at shoulder-blade height.',
   hero='front', lead=4, crop=('front',63.5,29.0),

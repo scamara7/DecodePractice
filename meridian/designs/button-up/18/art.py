@@ -11,8 +11,8 @@ P={'66N':dict(plate='#17406e',weed=('#8fb7a0','#3f7d78','#1b4550'),shell=('#a7ac
 CLOTH={'66N':('#50718a',.42),'23N':('#7a5a34',.46),'0':('#a85a00',.50),'23S':('#1f1c0e',.62),'66S':('#000000',.8)}
 META=dict(id='button-up-18', garment=G, hour='18', name='A Dozen', hero='back', lead=1, crop=('back',49,13),
   line='Twelve oysters on ice, told like a clock. The forks say two, because lunch runs long.',
-  story='On the front it is noon: twelve on ice, nothing touched, both forks straight up. Turn round and it is two o\'clock. Twelve and one are empty shells, the third is about to go, and somebody has left a pearl on the plate. The lemon in the middle was cut to show twelve segments.',
-  technique='Hand-painted watercolour and gouache, printed full width with reactive inks on a washed linen and viscose blend; shell buttons.',
+  story='On the front it is noon: twelve on ice, nothing touched, both forks straight up. On the back it is two o’clock. Twelve and one are empty shells, the third is about to go, and somebody has left a pearl on the plate. The lemon in the middle was cut to show twelve segments.',
+  technique='Watercolor and gouache artwork, printed full width with reactive inks on light woven cotton; shell buttons.',
   print='Back: one 42 cm platter centred, top edge 13 cm below the collar. Front: a second 42 cm platter across the wearer\'s left chest and sleeve, matched at the placket, and a third cut by the right hip and hem.',
   colors=[dict(lat='66N',name='Ice Water',garment='#d5e3e8',swatch=['#17406e','#fde656','#8a909c'],button='#f7f5ee'),
           dict(lat='23N',name='House Linen',garment='#dcc59a',swatch=['#1f55a4','#fde656','#e2502a'],button='#f3ead6'),

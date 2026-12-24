@@ -4,10 +4,10 @@ import studio as st
 from kit import *; from cloth import *; import badges as BG
 G = 'youth-tee'
 def pal(**k): return {**BG.PAL0, **k}
-META = dict(id='youth-tee-18', garment=G, hour='18', name='Merit Badges',
+META = dict(id='youth-tee-18', garment=G, hour='18', name='Found a Good Stick',
   line='A full sash of badges for things nobody gives you a badge for.',
   story='Eleven merrow-edged badges on a bound twill sash: held breath for sixty seconds, burnt toast, first double knot, found a good stick. The twelfth, for not crying (much), is on the back where nobody was meant to look. One stitched circle is still empty.',
-  technique='Trompe-l\'oeil sash, high-resolution water-based print with every thread drawn. Collector version: real twill sash with embroidered, merrow-edged badges, hand tacked.',
+  technique='Trompe-l’oeil sash, high-resolution water-based print with every thread drawn.',
   print='Front: sash 13.5 cm wide from right shoulder seam to left side seam, badges 6 to 8 cm. Back: sash continues from the shoulder to a knot at the left hip, tails to 2 cm above the hem.',
   colors=[dict(lat=l, name=n, garment=g, swatch=s, trim=t, sash=sa, bind=b, thr=th, pal=p, wait=w, tack=tk) for l, n, g, s, t, sa, b, th, p, w, tk in (
     ('66N', 'Snow Day', '#dfe7ea', ['#22345a', '#ff6a2b', '#8fc3da'], None, '#22345a', '#f2efe6', '#22345a', pal(), '#ff6a2b', ['#ff6a2b','#f2efe6']),

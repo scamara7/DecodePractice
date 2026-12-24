@@ -9,7 +9,7 @@ META=dict(id='essential-tee-00', garment=G, hour='00', name='Headliner TBA',
   line='A tour that plays 24 cities in one night, all at midnight. The back print is a working world timer.',
   story='The tour poster is a world-timer dial. Its city ring is set to the instant London strikes noon and Auckland strikes midnight, so every city sits beside its correct hour, with the date line cut between Auckland and Pago Pago. Where a watch puts its maker, this one says headliner, and nobody has been booked.',
   technique='Six-colour water-based screen print: two flats that break into engraved lines at dawn and dusk, metallic ink with halftone modelling, high-density clear on the TBA. Bare cloth is used as one of the colours.',
-  print='Back: 37 cm dial with one line of type under it, 37 x 42 cm overall, top edge 6.5 cm below the collar. Front: 00:00, 8.6 cm wide, wearer left chest, 13 cm below the collar.',
+  print='Back: 37 cm dial with one line of type under it, 37 x 42 cm overall, top edge 6.5 cm below the collar. Front: 00:00, 8.6 cm wide, wearer’s left chest, 13 cm below the collar.',
   hero="back", lead=3, crop=('back',31.0,10.5),
   colors=[
    dict(lat='66N', name='Blued Steel', garment='#dde5ea', swatch=['#1737a6','#0d1840','#f7fbff'], night='#10204f', day=None, ink_n='#f1f6fa', ink_d='#10204f', gt_n='#2c4a9c', gt_d='#aebfd0', accent='#ff4a1c', type='#10204f',

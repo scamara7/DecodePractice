@@ -8,7 +8,7 @@ def yarn(ground,tone,dark,cream,hot,gold,cool,pink): return dict(yarns=[ground,t
 META=dict(id='cotton-shorts-00', garment=G, hour='00', name='Casino Carpet',
   line='Casinos have no clocks. This is the carpet of one that is made of nothing else.',
   story='A true Axminster repeat, 324 by 216 tufts, drawn one knot at a time. The roulette wheel has twelve pockets and its hands say five to midnight; the other clock gave up around four and is running down the ribbon. Look into the ground: every dot is a small clock, and every one of them is wrong.',
-  technique='Eight-colour all-over jacquard loop terry, cut and carved like carpet pile; hems bound with a serged carpet edge; solid rib waistband.',
+  technique='Eight-color print all over cotton twill, every tuft of the carpet drawn one by one; hems bound with an overlocked edge; solid rib waistband.',
   print='All over, front and back, 40.5 x 27 cm repeat centred on the fly and matched at the side seams; 1.3 cm serged binding on both hems.',
   crop=('front',21.5,11.0), hero='front', lead=2,
   colors=[dict(lat='66N',name='Ice Bucket',swatch=['#1d2c56','#86b3d9','#e9643c','#d9b45e'],trim='#1d2c56',bind='#e9643c',**yarn('#d3deea','#b9c9dc','#1d2c56','#fbf6ea','#e9643c','#d9b45e','#86b3d9','#b9a4d8')),

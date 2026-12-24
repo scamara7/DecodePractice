@@ -5,7 +5,7 @@ G='cotton-shorts'
 META=dict(id='cotton-shorts-06', garment=G, hour='06', name='Lane 4', hero='front', lead=2, crop=('front',50,28),
   line='A running track that bends round your body. You are in lane 4, the one they save for the favourite.',
   story='Eight lanes come round the hip in one continuous bend, back to front, and meet again at both side seams. The rubber is drawn granule by granule, the paint is worn where the spikes land, and at the back, in lane 4, somebody has stuck down a strip of tape for the relay and written GO on it.',
-  technique='All-over sublimation-soft reactive print on heavy cotton twill, cut to match at both side seams; the 4 and lane lines over-printed in matte high-density ink.',
+  technique='All-over sublimation-soft reactive print on cotton twill, cut to match at both side seams; the 4 and lane lines over-printed in matte high-density ink.',
   print='All-over, front and back, waistband left plain. The 4 stands 45 cm tall on the wearer\'s left leg and runs off the hem.',
   colors=[dict(lat='66N',name='Frost on the Bend',garment='#a9c7d4',swatch=['#16294a','#a9c7d4','#ff5a36'],zones={'waistband':'#16294a'},cord='#ffffff',base='#a9c7d4',dark='#7399ac',light='#d6e8ee',paint='#16294a',mark='#ff5a36',mark2='#ffffff',ghost='#5d7f97'),
           dict(lat='23N',name='Desert Meet',garment='#d79a3c',swatch=['#fff4dc','#d79a3c','#1d5c63'],zones={'waistband':'#5b2f14'},cord='#fff4dc',base='#d79a3c',dark='#a4681f',light='#efc278',paint='#fff4dc',mark='#1d5c63',mark2='#5b2f14',ghost='#eec98a'),

@@ -5,9 +5,9 @@ if 'robe00' not in sys.modules: s_=importlib.util.spec_from_file_location('robe0
 R=sys.modules['robe00']; G='wide-leg-unisex'
 def silk(ground,tone,light,a,b,dark,accent): return dict(silks=[ground,tone,light,a,b,dark,accent],garment=ground)
 META=dict(id='wide-leg-unisex-00', garment=G, hour='00', name='After Hours',
-  line='An expensive silk robe from two metres. A recording studio from twenty centimetres.',
+  line='An expensive robe from across the room. A recording studio up close.',
   story='Every paisley is a record player: the bulb is the platter, the curl is the tonearm, and the wall around it is a whole take drawn bar by bar. The stems are patch cables, the blossoms are mixer knobs, and every VU meter in the place says five to midnight.',
-  technique='Six-colour screen print on washed silk satin, 38.5 x 30 cm repeat, engineered meter-bridge border at each hem, solid ribbed waist and cuffs.',
+  technique='Six-color screen print on brushed cotton, one 15 × 12 in repeat on each leg, with a border of VU meters above each cuff. Plain ribbed waist and cuffs.',
   print='All over, front and back, one repeat per leg so both legs match and the side seams meet; 10.5 cm border directly above each cuff.',
   hero='front', lead=2, crop=('front',48.0,44.0),
   colors=[dict(lat='66N',name='Cold Mint',swatch=['#262030','#5fa595','#b9aed6','#e8b713'],trim='#262030',sheen=1.1,**silk('#e9e8e1','#d3d2cb','#262030','#5fa595','#b9aed6','#fbfaf5','#e8b713')),

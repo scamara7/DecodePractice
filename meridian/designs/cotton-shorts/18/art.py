@@ -7,7 +7,7 @@ G='cotton-shorts'
 META=dict(id='cotton-shorts-18', garment=G, hour='18', name='Code Flags',
   line='Eight real signal flags, two legs, one name. If you can read them, you are already on the boat.',
   story='M, E, R, I down one leg and D, I, A, N down the other, in the international code that ships still use. Each flag is pieced from cotton bunting, lap-seamed, toggled to its halyard and flying in the same light breeze. Turn round for the signal nobody has to look up.',
-  technique='Photographic water-based print of pieced cotton bunting on garment-dyed twill; or real pieced bunting, lap-seamed and tacked at the hoist. Tape on the back: herringbone cotton with satin-stitched letters, sewn on.',
+  technique='Photographic water-based print of pieced cotton bunting on garment-dyed twill. The tape on the back is herringbone cotton with satin-stitched letters, sewn on.',
   print='Front: a four-flag hoist on each leg, each flag 17 x 10.2 cm, from 1.5 cm under the waistband to 1 cm above the hem. Back: one 19 x 2.6 cm tape on the wearer\'s right hip.',
   colors=[   # flags = white, blue, red, yellow, black, tabling
     dict(lat='66N', name='Regatta White', garment='#e9eeee', trim='#dfe6e7', cord='#143a86', swatch=['#143a86','#c9202b','#f3bb1c'], flags=['#fdfcf6','#143a86','#c9202b','#f3bb1c','#15161a','#d9d2bd'], rope=('#6d6a60','#d8cfb6','#fffaf0'), tape='#143a86', ink='#fdfcf6', sew='#fdfcf6', shade='#2a3a4a', sh=.75),

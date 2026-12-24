@@ -5,8 +5,8 @@ G='wide-leg-pants'
 META=dict(id='wide-leg-pants-18', garment=G, hour='18', name='Argyle, Melting',
   line='A country-club sock pattern that is perfect at the waist and has completely lost it by the shin.',
   story='The top is a correct argyle: ruled lozenges, true overplaid, a ribbed cuff for a waistband. Somewhere around the thigh the afternoon gets to it. Each leg melts its own way, and up close you can see it is the knitting itself that gives: the stitches in every drip are pulled long.',
-  technique='4-yarn intarsia jacquard in combed cotton-wool, 8-gauge look, melt programmed stitch by stitch; ribbed waistband with two knitted club stripes. Alternative: all-over sublimation or DTG of the stitch artwork on brushed jersey.',
-  print='All over, waist to hem, front and back, 75 x 109 cm per panel with 1 cm bleed. Lozenges 11.3 x 16 cm; pattern meets at the side seams.',
+  technique='All-over print on cotton twill, drawn stitch by stitch from a knitting chart so every drip pulls the stitches long; ribbed waistband with two club stripes.',
+  print='All over, waist to hem, front and back. Lozenges 4.4 × 6.3 in; the pattern meets at the side seams.',
   colors=[  # yarns: garment = ground, A = inner and outer columns, B = centre column of each leg, C = overplaid
    dict(lat='66N', name='Cold Cream', garment='#e6e4dc', A='#9db8cf', B='#26314f', C='#e2613a', swatch=['#9db8cf','#26314f','#e2613a']),
    dict(lat='23N', name='Dry Sherry', garment='#c98f3c', A='#f3e6c8', B='#6b1c2c', C='#119a9c', swatch=['#f3e6c8','#6b1c2c','#119a9c']),

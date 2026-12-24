@@ -6,7 +6,7 @@ META=dict(id='youth-tee-06', garment=G, hour='06', name='Growth Chart',
   line='The kitchen door frame, on a tee. The ruler is accurate and the family has been arguing on it for years.',
   story='A painted door frame runs up the left side, hem to shoulder, with every centimetre true: hold something against it and measure it. The whole family has written on it, in pencil, crayon and biro. It goes over the shoulder and the paint gives out before the kid does.',
   technique='Full-colour water-based digital print on a white underbase, with a soft-hand clear over the enamel so the paint feels a little glossier than the wood.',
-  print='Front: 14 cm wide, from the hem up and over the wearer left shoulder. Back: carries on 18 cm down from the shoulder seam and flakes away; keep going, 7 cm wide, below the collar. Print at exactly 100 percent.',
+  print='Front: 5.5 in wide, from the hem up and over the wearer’s left shoulder. Back: it carries on 7.1 in down from the shoulder seam and flakes away. The words “keep going”, 2.8 in wide, sit below the collar.',
   hero='front', lead=4, crop=('front',44.5,22.0),
   colors=[
    dict(lat='66N', name='Back Porch', garment='#a8c4d6', swatch=['#fbfaf4','#2f6f9f','#d8432b'], top='#fbfaf4', under='#2f6f9f', wood=['#4a321f','#9a7046','#cfa574'], num='#c8341f', tick='#26313c', gra='#33363d', cra='#d8432b', pen='#1d3f9a', grime='#8b9298', hand='#1c3550'),

@@ -11,8 +11,8 @@ def yarn(L,D,steel,cush,top,pipe,let,edge,dial,hand,band,line=None): return dict
 ST=['#23272e','#6d7782','#b3bcc4','#f4f7f8']
 META=dict(id='sweatshirt-18',garment=G,hour='18',name='Noon',
   line='The house dog, in needlepoint, wearing his watch. Turn around and he is ignoring you.',
-  story='Noon is a borzoi, and he runs the house. He is worked stitch by stitch in tent stitch the way a grandmother would do a chair back, seated on his own cushion with a steel watch for a collar; the watch says noon. On the back he has not moved, he has simply stopped looking at you.',
-  technique='Hand-charted needlepoint in 4-ply wool, tent stitch at 4 stitches per cm, worked through brushed fleece; knitted Fair Isle bands inset above the ribs.',
+  story='Noon is a borzoi, and he runs the house. He is drawn stitch by stitch, the way a grandmother would work a chair back, seated on his own cushion with a steel watch for a collar; the watch says noon. On the back he has not moved, he has simply stopped looking at you.',
+  technique='Charted stitch by stitch and printed to look like tent stitch in 4-ply wool. The Fair Isle bands are part of the print.',
   print='Front: 38 x 43 cm, centred, top edge 2.5 cm below the collar seam. Back: the same size, centred. Fair Isle bands 6 cm deep above the hem and cuff ribs, all round.',
   hero='front',lead=3,crop=('front',63.0,12.6),
   colors=[

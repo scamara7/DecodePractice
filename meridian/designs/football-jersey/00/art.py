@@ -127,7 +127,7 @@ W4=['#fff4e0','#ffe9c8','#cfe0ff','#ffe2c2']
 META=dict(id='football-jersey-00', garment=G, hour='00', name='Blimp View',
   line='The halftime show from the blimp. The dancers are the clock, the stage is empty, and one of them is late.',
   story='Shot straight down at half time. The front is a clock with both hands at midnight: 120 spinning skirts for the minute track, squads for the hours, and a round stage in the middle with a spotlight, a microphone and nobody at it. On the back 500 more dancers form the 12. There is one gap in the line, and one person running for it.',
-  technique='All-over dye-sublimated field on heavy football mesh, dancers over-printed in opaque water-based colour so they sit on top of the turf.', print='All-over, front, back and sleeves; yard lines match at the side seams. Front clock 47 x 43 cm, centred 44.5 cm down. Back number 12, 41 x 44 cm, top edge 13 cm below the collar.',
+  technique='All-over dye-sublimated field on smooth athletic knit, dancers over-printed in opaque water-based colour so they sit on top of the turf.', print='All-over, front, back and sleeves; yard lines match at the side seams. Front clock 47 x 43 cm, centred 44.5 cm down. Back number 12, 41 x 44 cm, top edge 13 cm below the collar.',
   hero='back', lead=4, crop=('back',44,30),
   colors=[
   dict(lat='66N',name='Snow Game',garment='#e6edf2',swatch=['#e8451c','#16264f','#8fb0d8'],line='#5f8fd0',line_a=.62,mow='#b9d0e6',mow_a=.5,tracks=.55,shade='#1f4f9c',shade_a=.88,pool=(40,44),power=1.79,amb=.42,lamps=['#fff2dc','#ffffff','#d8e6ff','#ffffff'],stage_sh=.55,

@@ -7,8 +7,8 @@ else: _s=importlib.util.spec_from_file_location(_k,f'{HERE}/bench.py'); B=import
 G='essential-tee'
 META=dict(id='essential-tee-18', garment=G, hour='18', name='First Fitting',
   line='A bespoke dinner jacket, forty hours before it is finished. The tailor has left notes.',
-  story='Life size, on the body it is meant for. One side is still raw canvas, the lapel pad-stitched by hand; the other side is only chalk, basting thread and opinion. Turn round and he has one more note about your posture.',
-  technique='High-resolution water-based digital print on a white underbase; the basting is finished on every piece with real cotton thread, run by hand through the printed holes.',
+  story='Life size, on the body it is meant for. One side is still raw canvas, the lapel pad-stitched by hand; the other side is only chalk, basting thread and opinion. On the back he has one more note, about your posture.',
+  technique='High-resolution water-based digital print on a white underbase. Every basting stitch is drawn with its own shadow.',
   print='Front: full-size jacket, shoulder to hem, lapel peak 16.6 cm down. Back: centre seam, vent and one 54 cm chalk arrow. Sleeves: grain lines, pitch marks and a basted cuff.',
   colors=[dict(lat='66N', name='Morning Grey', garment='#cfd4d6', swatch=['#173a96','#c9b184','#1b2238'], canvas='#cdb78d', lapel='#e2d2ae', pad='#3a2f26', tape='#fbf8ef', chalk='#173a96', baste='#1b2238', head='#c9281f'),
           dict(lat='23N', name='Tobacco Linen', garment='#d9b27a', swatch=['#560d19','#f4ecd8','#20190f'], canvas='#f0e6cf', lapel='#fbf5e6', pad='#8c2a22', tape='#c3a36c', chalk='#560d19', baste='#2a1a10', head='#1f7a6a'),

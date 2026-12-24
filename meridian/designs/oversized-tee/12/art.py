@@ -9,8 +9,8 @@ paint=_mod('paint'); S=_mod('schemes').S
 G='oversized-tee'; CX,CY,DIA=52.0,31.5,41.0            # window: 41 cm across, centre 31.5 cm down the back; wider than this it wraps into the side folds
 META=dict(id='oversized-tee-12', garment=G, hour='12', name='Grand Complication',
   line='A cathedral rose window with a watch movement for a skeleton. All 24 wheels are in mesh.',
-  story='At two metres it is a rose window. At twenty centimetres the tracery is horology: steel bridges for mullions, twelve wheels turning on ruby bearings, a sprung balance where the altar light would be. The twelve medallions keep the moon, full at noon and new at the bottom, and the brightest pane is always twelve.',
-  technique='Full-colour water-based digital print on a white discharge underbase, over pre-shrunk heavyweight jersey; the glow round the window is printed with no underbase so it sinks into the cloth.',
+  story='At two metres it is a rose window. At twenty centimetres the tracery is horology: steel bridges for mullions, 24 wheels turning on ruby bearings, a sprung balance where the altar light would be. The twelve medallions keep the moon, full at noon and new at the bottom, and the brightest pane is always twelve.',
+  technique='Full-colour water-based digital print on a white discharge underbase, over heavy cotton jersey; the glow round the window is printed with no underbase so it sinks into the cloth.',
   print='Back: 41 cm rose window, centred, top edge 5 cm below the collar seam, with soft coloured light falling a further 10 cm below. Front: one 5.4 cm roundel at centre chest, 9 cm below the collar.',
   colors=[dict(lat='66N',name='Ice and Pearl',swatch=['#17396f','#3f93bd','#fbf4e2'],**S['66N']),
           dict(lat='23N',name='Smoke and Rust',swatch=['#5a4438','#b04a1c','#fff0cc'],**S['23N']),

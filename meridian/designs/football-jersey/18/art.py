@@ -5,9 +5,9 @@ import sk_silk as SK, sk_stable as SB, sk_dress as DR
 G='football-jersey'; HEM=74.6
 W_=('#8f9399','#dfe1e0','#ffffff'); GOLD=('#6b4310','#d9a441','#fff3c4'); STEEL=('#4a5058','#b4bbc3','#ffffff')
 META=dict(id='football-jersey-18', garment=G, hour='18', name='Silks',
-  line='A football jersey cut from jockey silks. Number 12, and the race card is not flattering.',
-  story='Every racing stable owns a pattern, and it wins or loses in it for a hundred years. These are five stables that do not exist, cut and sewn the way real silks are, with a tied stock at the neck and the number on a saddle-cloth. Read the form along the back hem: late, late, first.',
-  technique='Cut and sewn heavyweight satin, felled seams with visible needle lines; saddle-cloth in padded cotton drill with bound edge; tackle-twill number; race card in fine satin stitch on ribbon. Also prints as an all-over sublimated satin with every seam and shadow drawn.',
+  line='A football jersey dressed as jockey silks. Number 12, and the race card is not flattering.',
+  story='Every racing stable owns a pattern, and it wins or loses in it for a hundred years. These are five stables that do not exist, drawn the way real silks are sewn, with a tied stock at the neck and the number on a saddle-cloth. Read the form along the back hem: late, late, first.',
+  technique='All-over print on smooth athletic knit, with every seam, needle line and shadow of real racing silks drawn in.',
   print='All over, front, back and sleeves, matched at the side seams. Saddle-cloth 37 x 44 cm from the back yoke seam; number 29 cm wide. Stock from the collar to 42 cm. Race card 39 cm wide, 4 cm above the back hem.',
   hero='back', lead=2, crop=('back',50,56),
   colors=[

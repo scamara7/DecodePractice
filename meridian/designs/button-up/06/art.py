@@ -10,7 +10,7 @@ def P(k,w,r,y,b,p,g,**q): return dict(k=k,w=w,r=r,y=y,b=b,p=p,g=g,**q)
 META=dict(id='button-up-06', garment=G, hour='06', name='Pit Crew', hero='back', lead=2, crop=('front',53.0,33.0),
   line='A racing team sponsored entirely by things that waste your time.',
   story='Fourteen sponsors, none of them in a hurry: an airline called Late, a fuel company run by a snail, an oil brand called Tomorrow. Each logo was drawn from nothing and sewn as its own patch. On the back the team name is the car, up on a trolley jack with one wheel to go, and the note underneath says when we will get to you.',
-  technique='Cut-and-sewn two-tone cotton twill with corded piping. Merrow-edged twill patches in satin and tatami stitch; TOMORROW OIL and the whole back in hand-guided chain stitch with satin outlines.',
+  technique='Cut and sewn in two tones of light woven cotton with corded piping. Merrow-edged twill patches in satin and tatami stitch; TOMORROW OIL and the whole back in hand-guided chain stitch with satin outlines.',
   print='Front: 12 patches from 9.5 to 18 cm and a 48 cm chain-stitched TOMORROW across the placket. Back: 48 x 60 cm chain stitch, top edge 12 cm below the collar, plus one patch on the back of each sleeve.',
   colors=[
    dict(lat='66N',name='Cold Start',garment='#e6ebea',swatch=['#1f3f86','#e2492b','#f1b52f'],zones=dict(collar='#1f3f86',cuffs='#1f3f86'),button='#1f3f86',yk='#1f3f86',pi='#e2492b',

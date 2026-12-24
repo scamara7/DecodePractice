@@ -11,7 +11,7 @@ const FRAG = `#version 300 es
 precision highp float; in vec3 N, E; in vec2 uv; in vec2 lit; flat in int kind; uniform sampler2D cloth, light; uniform vec3 inside, cord, button, plain; uniform vec4 lined; uniform float back, sheen; out vec4 o;
 float L(float v){ return pow(v,2.2)*2.2; }
 void main(){ vec3 n=normalize(N), e=normalize(E); bool face=gl_FrontFacing, satin=kind==0&&uv.x>lined.x&&uv.x<lined.z&&uv.y>lined.y&&uv.y<lined.w; if(!face) n=-n; float c=max(dot(n,e),0.), D; vec3 a; vec2 u=vec2(clamp(uv.x,.002,.998)/3.,uv.y);
- if(kind==0){ a=satin?plain:texture(cloth,uv).rgb; D=mix(L(texture(light,u).r),L(texture(light,u+vec2(1./3.,0)).r),back); if(!face){ float g=smoothstep(.12,.42,c); a=mix(a,satin?texture(cloth,uv).rgb:inside,g); D=mix(D,L(texture(light,u+vec2(2./3.,0)).r),g); } }
+ if(kind==0){ a=satin?plain:texture(cloth,uv).rgb; D=mix(L(texture(light,u).r),L(texture(light,u+vec2(1./3.,0)).r),back); if(!face){ float I=L(texture(light,u+vec2(2./3.,0)).r), g=max(smoothstep(.12,.42,c),smoothstep(.06,.14,I)); a=mix(a,satin?texture(cloth,uv).rgb:inside,g); D=mix(D,I,g); } }
  else { D=mix(L(lit.x),L(lit.y),back); a=kind==1?(face?texture(cloth,uv).rgb:inside):kind==2?cord:kind==3?button:kind==4?vec3(.58,.60,.63):vec3(.012); }
  float rim=pow(1.-c,3.); vec3 q=a*D+vec3(D*(.012+.10*rim)*sheen);
  if(kind==4){ float s=n.z*.5+.5; q=mix(vec3(.05),vec3(1.),smoothstep(.35,.75,s))*D*.8; } if(kind==3) q+=pow(max(dot(reflect(-e,n),normalize(vec3(-.6,-.7,.5))),0.),30.)*.5*D;

@@ -134,8 +134,10 @@ A year made of days like the 50 since November 3:
 - **As careful as now.** The model is trained again every two weeks. The live one has seen everything to December 22, a day that alone would have cost $7,308, and bets about half as often as the
   models that were tested. `careful.py` shrinks the tested opinions until they find as many chances as the live model and plays the same 50 days again: +1.7¢ a contract, $848 a day. On the
   newer half of them alone, since November 28, 3 of 12 months double and the average month makes 1.7x.
-- **No fair test yet.** Version 7 was picked on July to October, but November and December had been looked at before. The first fair
-  days start on December 23. One to three months of them tell skill from luck, depending on how much of the edge is left.
+- **The fair test has begun.** Version 7 was picked on July to October, but November and December had been looked at before. December 23 is
+  the first day nobody had seen when it was locked. With 400 contracts on every order it made $342 with the models under test and $1,455 with the live one. A day swings by about $2,000
+  either way, so that says nothing yet. One to three months tell skill from luck, depending on how much of the edge is left.
+  `lab/quant/fair.sh` adds every new day from the public files, so this test needs no computer that is always on.
 - **Speed matters.** With 400 contracts on every order the days since November 3 make $1,522 a day when orders are live half a second after a look, $1,226 after one second, $1,065
   after two and $864 after five. The desk needs half a second when Kalshi answers at once, 0.3 s of it assumed for the way there, and one to two when Kalshi refuses.
 - **Fills are strict.** Orders wait behind the usual queue. A shallow dip through our price only brings what was really sold there. A
@@ -172,6 +174,9 @@ Bitcoin, buying at the offer, Kalshi's Coin Race (which of five coins rises most
 `data/desk.json`. Leave the computer on day and night and keep it from going to sleep; a wrong clock is put right by itself. Kalshi answers an
 internet address about 4 times a second and the desk needs one of those. On a shared address (a cloud server, a school, a VPN) others use them
 up. Without a complete list of trades the desk is blind and does not bet; the page says how often that happened. `NODE_USE_ENV_PROXY=1 node lab/replay.mjs` checks its trades against the simulator. Retrain every two weeks.
+
+Does the live desk trade like the simulation? On December 23 version 7 was awake for 19 windows and made 17 trades. The replay from Kalshi's public files has 13 of them too, all on the same
+side, and 11 more that the desk missed.
 
 ## $250 TO $10,000
 
@@ -261,6 +266,7 @@ Live: `race.mjs`, state in `data/race.json`. A new one-week shot starts every da
       python3 live.py                            # trains the live model on everything; writes public/desk-model.json
       python3 careful.py                         # after every live.py: sizes the race's bets for the new model and plays a start with it; then now.py score and race.py score again
       python3 taught.py                          # the rules people teach, with Kalshi's fee
+      ./fair.sh                                  # the fair test: every new day since December 23, about 15 minutes
 
 How each rule was picked is written at the top of `lab/quant/exam.py`, `now.py` and `race.py`. The git history holds every frozen version.
 

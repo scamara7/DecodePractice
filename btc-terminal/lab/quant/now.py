@@ -128,7 +128,7 @@ def settings(r):
 def save(r, true, rebuilt):
     """Trades every setting on the days with true tapes and on the rebuilt ones, and the rebuilt ones once more with the next day's opinions: those must lose,
     or the rebuilt tape hands out money. Opinions: {day: desk.predict(...)}. Writes {(setting, size): table} to now.pkl."""
-    t = time.time(); g = settings(r); B.back(); a = K.run(true, list(g.values())); B.use(); b = K.run(rebuilt, list(g.values())); T = {k: np.concatenate(x) for k, x in zip(g, zip(a, b))}; days = sorted(rebuilt); i = F.NAMES.index('lm'); own = {}
+    t = time.time(); g = settings(r); B.back(); a = K.run(true, list(g.values())); B.use(); b = K.run(rebuilt, list(g.values())); T = {k: np.concatenate(x) for k, x in zip(g, zip(a, b))}; days = [d for d in sorted(rebuilt) if d <= r.get('last', d)]; i = F.NAMES.index('lm'); own = {}
     for d in days: x = np.load(f'{F.OUT}{d}.npz')['X'][..., i]; own[d] = np.stack([x, -x], -1)[..., None]
     T.update({('shuffled', w): x for w, x in zip(SOME, K.run({d: (own[d] + np.nan_to_num(rebuilt[o] - own[o])).astype(np.float32) for d, o in zip(days, days[1:] + days[:1])}, [E.setting(r, w) for w in SOME]))}); B.back(); pickle.dump(T, open(E.OUT + 'now.pkl', 'wb')); print(len(true), '+', len(rebuilt), 'days,', len(T), f'tables, {time.time() - t:.0f} s')
 

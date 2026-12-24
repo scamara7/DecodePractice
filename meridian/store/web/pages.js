@@ -32,7 +32,7 @@ export function home(x) {
   const marks = day.map((d, i) => `<g transform="rotate(${i * 30})"><path class="lancet" d="M0-500l5.5 17v21h-11v-21z"/><text y="-438">${i + 1}</text></g>`).join('')
   return { title: 'Meridian', desc: `${LINE} 52 pieces drawn for dawn, noon, dusk and midnight.`, page: 'home', html: `<main id="main" class="front" data-page="home">
 <section class="day" id="day" aria-label="The first twelve pieces">
-<svg class="word" id="word" viewBox="0 -2 492 104" role="img" aria-label="Meridian"><path d="${x.word}"/></svg><i class="brass"></i><img class="sun" src="${x.img('window.webp')}" alt="" width="456" height="624">
+<h1 class="name"><svg class="word" id="word" viewBox="0 -2 492 104" role="img" aria-label="Meridian"><path d="${x.word}"/></svg></h1><i class="brass"></i><img class="sun" src="${x.img('window.webp')}" alt="" width="456" height="624">
 <div class="wheel" id="wheel" aria-hidden="true"><svg class="rim" viewBox="-500 -500 1000 1000"><circle r="498"/>${ticks}${marks}</svg>
 ${day.map((d, i) => `<span class="hang" data-i="${i}"><img ${i < 2 || i > 10 ? 'src' : 'data-src'}="${x.pic(d.code, d.color, d.side)}" alt="" width="1200" height="1500"></span>`).join('')}</div>
 <ol class="track" id="track">${day.map((d, i) => `<li><a href="${x.href('piece', d.p.slug, d.color)}" data-i="${i}" draggable="false">${esc(d.p.name)}, ${low(shirt(cat, d.p).name)}</a></li>`).join('')}</ol>

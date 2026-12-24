@@ -69,7 +69,7 @@ const shopCss = $('#shopcss'), deskCss = $('#deskcss'), seen = {}, still = match
 let last = null, clicked = false, unmount = null
 function draw() {
   const r = read(), room = r.page === 'desk'
-  shopCss.disabled = room; deskCss.disabled = !room; $('#swap').textContent = room ? 'Back to the shop' : 'Back office'; $('#swap').href = room ? '#home' : '#desk'; $('#again').hidden = !room; app.className = room ? 'desk' : ''
+  shopCss.disabled = room; deskCss.disabled = !room; $('#swap').textContent = room ? 'To the shop' : 'Back office'; $('#swap').href = room ? '#home' : '#desk'; $('#again').hidden = !room; app.className = room ? 'desk' : ''
   app.innerHTML = ''
   if (room) { document.title = 'Meridian desk'; app.textContent = 'Opening…'; (jar ? Promise.resolve() : call('desk/in', { password: env.DESK_PASSWORD })).then(() => { if (read().page !== 'desk') return; app.textContent = ''; unmount = mount(app, { catalog: cat, api: Object.assign((p, b) => call('desk/' + p, b), { preview: true }), picture: paths.small, onSettings: refresh }) }, e => { app.textContent = e.message }); return }
   const hit = all.find(([p, a]) => p === r.page && (p !== 'piece' || a === r.arg)), page = r.page === 'pay' ? { title: 'Payment', page: 'pay', html: '<main id="main" class="page" data-page="pay"><div class="till" id="till"></div></main>' } : hit ? hit[2](x) : lost(x)

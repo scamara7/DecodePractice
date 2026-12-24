@@ -71,14 +71,15 @@ export async function home(c) {
   const today = wall(day(c.now, c.tz), 0, c.tz), week = wall(day(c.now, c.tz, 6), 0, c.tz);
   const sum = from => c.sql(`SELECT COUNT(*) AS orders, COALESCE(SUM(total - refunded), 0) AS total FROM orders WHERE paid >= ? AND ${SOLD}`, from);
   const count = (table, where = '1') => c.sql(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`);
-  const [a, b, ship, holds, messages, list, flags, low] = await c.db.batch([
+  const [a, b, ship, holds, messages, list, flags, low, counted] = await c.db.batch([
     sum(today), sum(week), count('orders', `state = 'paid'`), count('orders', `state = 'hold'`), count('messages', 'done = 0'), c.sql('SELECT COUNT(DISTINCT email) AS n FROM list'), count('orders', `flag <> ''`),
     // Running out comes before already gone.
     c.sql(`SELECT s.sku, s.left FROM stock s JOIN pieces p ON p.code = lower(substr(s.sku, 1, 4)) WHERE s.left <= 3 AND p.state = 'on' ORDER BY s.left = 0, s.left, s.sku LIMIT 12`),
+    c.sql('SELECT EXISTS (SELECT 1 FROM stock WHERE left IS NULL OR left > 0) AS n'),
   ]);
   const s = await settings(c), n = r => r.results[0].n, key = c.env.STRIPE_KEY || '';
   return {
-    today: { ...a.results[0] }, week: { ...b.results[0] }, to_ship: n(ship), holds: n(holds), messages: n(messages), list: n(list), flags: n(flags), low: low.results,
+    today: { ...a.results[0] }, week: { ...b.results[0] }, to_ship: n(ship), holds: n(holds), messages: n(messages), list: n(list), flags: n(flags), low: low.results, counted: !!n(counted),
     mode: s.mode, drop_date: s.drop_date, currency: s.currency, pay: !key ? 'off' : /^[sr]k_live_/.test(key) ? 'live' : 'test', hook: !!c.env.STRIPE_HOOK, mail: mailOn(c.env),
   };
 }

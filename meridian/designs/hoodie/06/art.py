@@ -7,7 +7,7 @@ from rw_cloth import colour, drop, spline
 from shapely.geometry import Point
 from shapely.ops import unary_union
 G='hoodie'
-META=dict(id='hoodie-06', garment=G, hour='06', name='Ring Walk',
+META=dict(id='hoodie-06', garment=G, hour='06', name='Ring Walk', hood='lining',
   line='A champion\'s robe with a hood. Twelve rounds, before breakfast.',
   story='The walk to the ring, worn to the gym at six. Quilted satin lapels cross over the chest and a satin belt ties at the waist; on the back, twelve letters stand for twelve rounds, and the O is the bell. The rope is real enough that somebody will try to pull it. The hood is lined in the lapel satin with one card stitched inside: round 12. The punchline is below the belt.',
   technique='Cut and sew: diamond-quilted satin lapels, hood edge and cuffs with corded piping; pleated satin belt; chenille on tackle twill with satin-stitched edge; bell in metallic thread. Also prints as one all-over panel.',

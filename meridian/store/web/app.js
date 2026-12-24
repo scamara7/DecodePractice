@@ -171,7 +171,7 @@ const pages = {
     pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
     $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: 'smooth' }); note.textContent = 'Pick a size first.' }
     // turning: the photo gives way to the real 3D garment under your finger
-    const ready = () => loading ||= import('./turn.js').then(m => m.turn($('#turn'), { mesh: X.mesh(g.code), light: X.light(g.code), cloth: i => X.cloth(p.code, i), colors: X.trim(p.code), lined: X.lined?.(p.code), hex: p.colors.map(c => c.hex) })).then(s => { spin = s; leave.push(() => s.end()); return s }).catch(e => { console.warn('turn', e); $('#hint').classList.add('gone'); loading = Promise.reject(e); loading.catch(() => {}); throw e })
+    const ready = () => loading ||= import('./turn.js').then(m => m.turn($('#turn'), { mesh: X.mesh(g.code), light: X.light(g.code), cloth: i => X.cloth(p.code, i), label: X.img('neck.webp'), colors: X.trim(p.code), lined: X.lined?.(p.code), hex: p.colors.map(c => c.hex) })).then(s => { spin = s; leave.push(() => s.end()); return s }).catch(e => { console.warn('turn', e); $('#hint').classList.add('gone'); loading = Promise.reject(e); loading.catch(() => {}); throw e })
     const box = $('#view'); let from = null
     box.addEventListener('pointerdown', e => { if (e.button || view === 'z') return; from = { x: e.clientX, y: e.clientY, a: spin?.on ? spin.angle : view === 'b' ? 180 : 0, go: false, id: e.pointerId } })
     box.addEventListener('pointermove', e => {

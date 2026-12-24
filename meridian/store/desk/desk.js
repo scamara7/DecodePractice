@@ -193,6 +193,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       <section class="first">
         ${d.to_ship ? h`<p class="huge">${d.to_ship}</p><div><h2>${d.to_ship === 1 ? 'order to ship' : 'orders to ship'}</h2>
           <p class="soft">Oldest first, one at a time.</p></div>${btn(S.pack && !S.pack.over ? 'Carry on packing' : 'Start packing', 'pack', { cls: 'main', wait: 'Getting the orders' })}${told('pack')}`
+        : d.counted === false ? h`<div><h2>Count your stock first</h2><p class="soft">Every size starts at zero, so the shop calls it sold out. Type in what you have, or mark a piece made to order.</p></div>${btn('Go to stock', 'tab', { cls: 'main', data: { to: 'stock' } })}`
         : h`<div><h2>Nothing to ship</h2><p class="soft">New orders show up here as soon as they are paid.</p></div>`}
       </section>
       <section>
@@ -201,10 +202,10 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
         ${d.flags > 0 && h`<button type="button" class="row" data-key="flags" data-do="filter" data-to=""><span><b>${many(d.flags, 'order needs', 'orders need')} a look</b></span><span class="soft">See them</span></button>`}
         <button type="button" class="row" data-do="tab" data-to="drop"><span><b>${modeLine(d)}</b></span><span class="soft">Change</span></button>
       </section>
-      <section><h2>${d.low.some((x) => x.left) || !d.low.length ? 'Selling out' : 'Sold out'}</h2>
+      ${d.counted !== false && h`<section><h2>${d.low.some((x) => x.left) || !d.low.length ? 'Selling out' : 'Sold out'}</h2>
         ${d.low.length ? h`<ul class="rows">${d.low.map(({ sku: s, left }) => { const r = read(s); return r && h`<li data-key="${s}"><button type="button" class="row" data-do="low" data-sku="${s}">${img(r.p.code, r.i, r.p.side, 'small')}<span class="grow"><b>${r.p.name}, ${r.size}</b><span class="soft">${r.color}</span></span><span class="num ${left ? '' : 'none'}">${left ? `${left} left` : 'Sold out'}</span></button></li>`; })}</ul>`
         : h`<p class="soft">No size is down to ${LOW} or fewer.</p>`}
-      </section>
+      </section>`}
       <section><h2>Sales</h2>
         <table class="sales"><thead><tr><td></td><th scope="col">Orders</th><th scope="col">Total</th></tr></thead><tbody>
         <tr><th scope="row">Today</th><td>${d.today.orders}</td><td>${cash(d.today.total)}</td></tr>

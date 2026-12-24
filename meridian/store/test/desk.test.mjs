@@ -149,11 +149,16 @@ test('home: sums in the owner’s own day, what is low, what needs doing', async
   assert.equal(h.low.length, 12);
   assert.deepEqual(h.low[0], { sku: 'BU00-0-S', left: 2 });
   assert.ok(h.low.slice(1).every(x => x.left === 3 || x.left === 0));
+  assert.equal(h.counted, true);
   t.ms = Date.parse('2027-03-21T03:59:00Z'); // still the 20th in New York, already the 21st in Paris
   assert.equal((await t.desk('home', null, { tz: 'America/New_York' })).today.orders, 1);
   assert.equal((await t.desk('home', null, { tz: 'Europe/Paris' })).today.orders, 0);
   for (const code of ['', 'ot12', 'hd12']) await t.post('/api/list', { email: 'ada@example.com', code });
   assert.equal((await t.desk('home')).list, 1); // one person, three pieces
+  await t.db.exec('UPDATE stock SET left = 0');
+  assert.equal((await t.desk('home')).counted, false); // a new store: nothing typed in yet
+  await t.db.exec(`UPDATE stock SET left = NULL WHERE sku = 'BU00-0-S'`);
+  assert.equal((await t.desk('home')).counted, true); // made to order counts
   t.env.STRIPE_KEY = 'rk_live_x';
   assert.equal((await t.desk('home')).pay, 'live');
 });

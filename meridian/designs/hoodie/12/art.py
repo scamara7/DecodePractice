@@ -35,5 +35,5 @@ def lit(n,c,pp,w,h):
     sh=np.clip(blur(a,.28*pp)*1.25,0,1)*(1-a)*.45; A=a+sh; D=hex2rgb(c['stone'][0]); return np.dstack([(rgb*a[...,None]+D*sh[...,None])/np.maximum(A,1e-4)[...,None],np.clip(A,0,1)]).astype(np.float32)
 def art(panel,c,pp):
     cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]
-    if WIN[panel] is None: return lit(panel,c,pp,W,H)
+    if WIN[panel] is None: q=lit(panel,c,pp,W,H); return q[:,::-1].copy() if panel=='hoodL' else q      # the left half is the right half mirrored: its face edge is on the canvas right
     x,y,w,h=WIN[panel]; im=lit(panel,c,pp,int(round(w*pp)),int(round(h*pp))); return over(cv,im,int(round(x*pp)),int(round(y*pp)))

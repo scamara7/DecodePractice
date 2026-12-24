@@ -4,7 +4,7 @@ One small program (a Cloudflare Worker, plain JavaScript modules, **no runtime d
 
 ```
 data/catalog.json   the pieces: names, colors, sizes, copy, default prices (made by tools/catalog.py, never edited by hand)
-server/             index.js (fetch + scheduled), schema.sql, small modules
+server/             index.js (fetch + scheduled), schema.js, small modules
 desk/               back office page: index.html, desk.js, desk.css
 web/                storefront: templates that run both in Node (build) and in the browser
 tools/              build.mjs → dist/, preview.mjs → the private preview, seed.mjs, pictures.py, garments3d.py
@@ -39,7 +39,7 @@ Every 5 minutes a cron sweep looks at holds past their time, asks Stripe, then s
 
 ## Desk API (`/api/desk/*`, cookie session, JSON only, same-origin only)
 - `POST in {password}` / `POST out`. Password is the secret `DESK_PASSWORD`. Session: random token, only its hash stored, `HttpOnly; Secure; SameSite=Strict`, 14 days. Ten wrong tries in 15 minutes from one address locks that address out for 15 minutes.
-- `GET home` → `{today:{orders,total}, week:{orders,total}, to_ship, holds, messages, list, low:[{sku,left}] /*max 12*/, mode, drop_date, pay:'live'|'test'|'off', mail:true|false}`
+- `GET home` → `{today:{orders,total}, week:{orders,total}, to_ship, holds, messages, list, low:[{sku,left}] /*max 12*/, counted /*false while every size is still at zero*/, mode, drop_date, pay:'live'|'test'|'off', mail:true|false}`
 - `GET orders?state=&q=&before=` → `{orders:[{id,created,state,name,total,refunded,count,city,country}], next}` (50 a page, newest first; `lapsed` and `hold` only when asked for). `GET order?id=` → everything, with lines and address.
 - `POST order {id, do:'ship', carrier, tracking}` | `{do:'deliver'}` | `{do:'unship'}` | `{do:'note', note}` | `{do:'refund', amount /*cents*/, restock:bool}` (refund goes through Stripe with an idempotency key).
 - `GET stock` → `{pieces:[{code,price,state,left:{SKU:number|null}}]}`; `POST stock {set:[{sku,left}]}` (`null` = made to order); `POST piece {code, price?, state?}`

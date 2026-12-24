@@ -26,13 +26,16 @@ def cloth(sh, nm, c, A, w, h):
     for bit, x in z: t = cv2.resize(((T >> bit) & 1).astype(np.float32), (w, h), interpolation=cv2.INTER_AREA if T.shape[1] > w else cv2.INTER_LINEAR)[..., None]; o = o*(1-t)+lin(hex2rgb(x))*t
     if A is not None: q = np.dstack([lin(A[..., :3])*A[..., 3:4], A[..., 3]]).astype(np.float32); q = cv2.resize(q, (w, h), interpolation=cv2.INTER_AREA if A.shape[1] > w else cv2.INTER_CUBIC); q = np.clip(q, 0, 1); o = o*(1-q[..., 3:4])+q[..., :3]
     return o
+@functools.lru_cache(None)
+def label(): return cv2.resize(lin(cv2.imread(f'{S}/brand/label.png')[..., ::-1].astype(np.float32)/255).astype(np.float32), (324, 150), interpolation=cv2.INTER_AREA)
 def photo(sh, P, c):
     """mock.Shot.compose at twice its size: the artwork is looked up at full resolution, only the soft shading is enlarged"""
     H_, W_ = sh.c.shape; k = sh.c.astype(int); base = lin(hex2rgb(c['garment'])); alb = np.empty((H_, W_, 3), np.float32); alb[:] = base; ins = lin(hex2rgb(c['inside'])) if c.get('inside') else base*.9
     for i, nm in enumerate(sh.names):
         alb[k == 2*(i+1)+1] = ins; yy, xx = np.where(k == 2*(i+1))
         if len(yy): alb[yy, xx] = mock.samp(P[nm], sh.u[yy, xx], sh.v[yy, xx])
-    for code, v in ((20, c.get('cord') or c['garment']), (22, c.get('button') or c['garment']), (24, '#c9ccd0'), (28, c['garment']), (26, '#141414')): alb[k == code] = lin(hex2rgb(v))
+    for code, v in ((20, c.get('cord') or c['garment']), (22, c.get('button') or c['garment']), (24, '#c9ccd0'), (28, c['garment'])): alb[k == code] = lin(hex2rgb(v))
+    m = k == 26; alb[m] = mock.samp(label(), sh.u[m], sh.v[m]) if m.any() else 0          # the woven label in the neck, with the name on it
     alb[k == 23] = .01; up = lambda q: np.maximum(cv2.resize(q.astype(np.float32), (W_, H_), interpolation=cv2.INTER_CUBIC), 0); a = np.clip(up(sh.a), 0, 1); bad = k == 0
     _, ix = cv2.distanceTransformWithLabels(bad.astype(np.uint8), cv2.DIST_L2, 3, labelType=cv2.DIST_LABEL_PIXEL); ys, xs = np.where(~bad); o = np.zeros((ix.max()+1, 3), np.float32); o[ix[ys, xs]] = alb[ys, xs]; e = bad & (a > 0); alb[e] = o[ix[e]]
     # light is stored multiplied by coverage: enlarge both, then divide, so edge pixels keep the cloth's own light

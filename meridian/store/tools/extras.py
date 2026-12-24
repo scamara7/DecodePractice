@@ -30,6 +30,7 @@ if only: print('thumbs and cards for', len(some), 'pieces'); sys.exit()
 card('meridian', '12', f'{shop}/i/ot12-2-b.webp', 'Meridian', '52 pieces for four hours of the day', 150)
 for p in cat['pieces']: shutil.copy(f"{page}/z/{p['code']}.webp", f"{shop}/z/{p['code']}.webp")
 for n in ('tag', 'label', 'box', 'nave', 'window'): shutil.copy(f'{brand}/{n}.webp', f'{shop}/b/{n}.webp')
+Image.open(HERE+'/../brand/label.png').convert('RGB').resize((324, 150), Image.LANCZOS).save(f'{shop}/b/neck.webp', quality=88)          # the woven neck label for the 3D view
 t = open(page+'/index.html').read(); i = t.index('window.MERIDIAN=')+16; marks = json.JSONDecoder().raw_decode(t[i:])[0]['marks']; hours = json.load(open(page+'/wordmark-hours.json'))
 short = lambda d: re.sub(r'-?\d+\.\d+', lambda m: f'{float(m[0]):.1f}'.rstrip('0').rstrip('.') or '0', d)
 json.dump(dict(symbol=short(marks['symbol']), hours=[[short(d), g] for d, g in hours[::2]]), open(HERE+'/data/marks.json', 'w'), separators=(',', ':'))

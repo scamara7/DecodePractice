@@ -37,7 +37,7 @@ export const HELP = [
 export const PRIVACY = [
   ['What we keep when you order', 'Your name, email, shipping address, phone number if you give one, and what you bought. We need these to send the parcel and to answer you later. Tax rules make us keep order records for several years.'],
   ['What we never see', 'Your card. Stripe takes the payment on its own page and tells us only that it went through.'],
-  ['The list', 'If you ask to be told about a drop we keep your email address and your time zone, so the message arrives before your noon. Ask to be taken off and we delete both.'],
+  ['The list', 'If you ask to be told about a drop or a piece, we keep your email address and which piece it was, and use them for nothing else. Ask to be taken off and we delete both.'],
   ['Your visit', 'There are no ad trackers and no analytics cookies here. Your bag is remembered in your own browser. To stop robots from emptying the shelves we keep a scrambled form of your network address for up to a day.'],
   ['Who else handles your data', 'Stripe for payments, Cloudflare for running this site, the delivery company for the parcel, and our email provider for order messages. We do not sell or rent anything about you.'],
   ['Your rights', 'Ask us what we hold about you, ask us to correct it, or ask us to delete what the law does not make us keep. Write from the address you ordered with and we answer within 30 days.'],

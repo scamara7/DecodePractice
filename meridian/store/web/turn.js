@@ -8,11 +8,11 @@ void main(){ vec3 q=(p-.5)*2.*size; q=vec3(q.x*turn.x-q.y*turn.y, q.x*turn.y+q.y
  float d=far+q.y; vec2 s=vec2(q.x*1.25,q.z)*5.5556/d; s=(s-fit.xy)*fit.z; E=vec3(-q.x,-far-q.y,-q.z); uv=t; lit=x.yz; kind=int(x.x*255.+.5);
  gl_Position=vec4(s,clamp((d-far)/size*.4,-.99,.99),1.); }`
 const FRAG = `#version 300 es
-precision highp float; in vec3 N, E; in vec2 uv; in vec2 lit; flat in int kind; uniform sampler2D cloth, light; uniform vec3 inside, cord, button, plain; uniform vec4 lined; uniform float back, sheen; out vec4 o;
+precision highp float; in vec3 N, E; in vec2 uv; in vec2 lit; flat in int kind; uniform sampler2D cloth, light, name; uniform vec3 inside, cord, button, plain; uniform vec4 lined; uniform float back, sheen; out vec4 o;
 float L(float v){ return pow(v,2.2)*2.2; }
 void main(){ vec3 n=normalize(N), e=normalize(E); bool face=gl_FrontFacing, satin=kind==0&&uv.x>lined.x&&uv.x<lined.z&&uv.y>lined.y&&uv.y<lined.w; if(!face) n=-n; float c=max(dot(n,e),0.), D; vec3 a; vec2 u=vec2(clamp(uv.x,.002,.998)/3.,uv.y);
  if(kind==0){ a=satin?plain:texture(cloth,uv).rgb; D=mix(L(texture(light,u).r),L(texture(light,u+vec2(1./3.,0)).r),back); if(!face){ float I=L(texture(light,u+vec2(2./3.,0)).r), g=max(smoothstep(.12,.42,c),smoothstep(.06,.14,I)); a=mix(a,satin?texture(cloth,uv).rgb:inside,g); D=mix(D,I,g); } }
- else { D=mix(L(lit.x),L(lit.y),back); a=kind==1?(face?texture(cloth,uv).rgb:inside):kind==2?cord:kind==3?button:kind==4?vec3(.58,.60,.63):vec3(.012); }
+ else { D=mix(L(lit.x),L(lit.y),back); a=kind==1?(face?texture(cloth,uv).rgb:inside):kind==2?cord:kind==3?button:kind==4?vec3(.58,.60,.63):texture(name,uv).rgb; }
  float rim=pow(1.-c,3.); vec3 q=a*D+vec3(D*(.012+.10*rim)*sheen);
  if(kind==4){ float s=n.z*.5+.5; q=mix(vec3(.05),vec3(1.),smoothstep(.35,.75,s))*D*.8; } if(kind==3) q+=pow(max(dot(reflect(-e,n),normalize(vec3(-.6,-.7,.5))),0.),30.)*.5*D;
  float k=max(q.r,max(q.g,q.b)); if(k>.72) q*=(.72+.28*(1.-exp(-(k-.72)/.28)))/k;
@@ -22,9 +22,9 @@ const lin = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) 
 const picture = async from => { const src = await from; return new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = () => no(new Error('picture ' + src)); i.src = src }) }
 const rad = a => a * Math.PI / 180
 
-export async function turn(canvas, { mesh, light, cloth, colors = [], hex, lined = [0, 0, 0, 0] }) {
+export async function turn(canvas, { mesh, light, cloth, label, colors = [], hex, lined = [0, 0, 0, 0] }) {
   const g = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' }); if (!g) throw new Error('no webgl2')
-  const [m, lamp] = await Promise.all([fetch(mesh).then(r => { if (!r.ok) throw new Error('mesh ' + r.status); return r.json() }), picture(light)])
+  const [m, lamp, name] = await Promise.all([fetch(mesh).then(r => { if (!r.ok) throw new Error('mesh ' + r.status); return r.json() }), picture(light), label ? picture(label).catch(() => null) : null])
   const pos = bytes(m.pos, Uint16Array), tri = bytes(m.tri, Uint16Array), extra = new Uint8Array(m.points * 4), lit = m.lit ? bytes(m.lit, Uint8Array) : [], kind = m.kind ? bytes(m.kind, Uint8Array) : []
   for (let i = 0; i < kind.length; i++) { const o = (m.cloth + i) * 4; extra[o] = kind[i]; extra[o + 1] = lit[i * 2]; extra[o + 2] = lit[i * 2 + 1] }
   const sh = (t, s) => { const q = g.createShader(t); g.shaderSource(q, s); g.compileShader(q); return q }, pr = g.createProgram()
@@ -35,7 +35,7 @@ export async function turn(canvas, { mesh, light, cloth, colors = [], hex, lined
   at('n', n4, 4, g.BYTE, true); at('t', bytes(m.tex, Uint16Array), 2, g.UNSIGNED_SHORT, true); at('x', extra, 4, g.UNSIGNED_BYTE, true)
   g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, tri, g.STATIC_DRAW)
   const aniso = g.getExtension('EXT_texture_filter_anisotropic'), tex = (unit, im, srgb) => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, srgb ? g.SRGB8_ALPHA8 : g.RGBA8, g.RGBA, g.UNSIGNED_BYTE, im); g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE); if (aniso) g.texParameterf(g.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t }
-  tex(1, lamp, false); g.uniform1i(U('cloth'), 0); g.uniform1i(U('light'), 1); const far = m.span * 100 / 36; g.uniform1f(U('size'), m.r); g.uniform1f(U('far'), far); g.uniform4f(U('lined'), ...lined)
+  tex(1, lamp, false); g.uniform1i(U('cloth'), 0); g.uniform1i(U('light'), 1); g.uniform1i(U('name'), 2); if (name) tex(2, name, true); const far = m.span * 100 / 36; g.uniform1f(U('size'), m.r); g.uniform1f(U('far'), far); g.uniform4f(U('lined'), ...lined)
   // the photos are trimmed to the garment and centred on the card: do the same at the front and at the back, and glide between the two
   const box = a => { const c = Math.cos(rad(a - m.az)), s = Math.sin(rad(a - m.az)); let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (let i = 0; i < pos.length; i += 3) { const x = (pos[i] / 65535 - .5) * 2 * m.r, y = (pos[i + 1] / 65535 - .5) * 2 * m.r, z = (pos[i + 2] / 65535 - .5) * 2 * m.r, d = far + x * s + y * c, u = (x * c - y * s) * 1.25 * 5.5556 / d, v = z * 5.5556 / d; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v } return [(x0 + x1) / 2, (y0 + y1) / 2, Math.min(1.8 / (x1 - x0), 1.76 / (y1 - y0))] }
   const A = box(0), B = box(180)

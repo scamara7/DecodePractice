@@ -16,7 +16,7 @@ The exam (exam.py) was passed by version 2, but its 5 cent orders became rare as
 Version 6 had shown $933 a day for these weeks. Two files had been cut off while loading, which spoiled November 23, 25 and 26 (+$125 to $190 a day), all trades before December 7
 had counted as made at the start of their second (+$200), orders that would cross when they arrive are refused now (+$105), and the model is another (+$50 to $220).
 Only the first is clearly more than luck: where the true times are known, guessing them is worth 4%, not the 20 to 40% it brought here.
-Since November the only test a rule here met unseen was version 2 on November 3 to December 21. Its first reading was +1.7 cents, z 1.6, below the mark of 1.96 set before. On the
+Since November the only test a rule here met unseen was version 2 on November 3 to December 21. Its first reading was +1.74 cents, z 1.59, below the mark of 1.96 set before. On the
 repaired tapes it is +2.0 to 2.4 cents, z 1.9 to 2.2, depending on whose opinions it trades.
 The first days nobody has looked at start on December 23, 2026.
 The tapes after November 1 are rebuilt from Kalshi's public files (pub.py).

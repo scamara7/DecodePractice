@@ -210,10 +210,10 @@ export class Desk {
   // What time it is, by Binance's clock: the quickest of five answers tells it to a few hundredths of a second. With a time that runs ahead the desk would take an unfinished second for a finished
   // one; with one far behind, its paper orders would meet a book from after they arrived and be spared the bad fills. An answer during which the computer slept says nothing.
   // The server read its clock at some moment between question and answer, most likely in the middle. An answer more than twice as slow as usual says little: it only moves the time as far as it proves it wrong.
-  // What is usual may grow by a quarter in every window, so a line that stays slow is believed after an hour or two.
+  // What is usual may grow by a quarter in every window, so a line that stays slow is believed after an hour or two. After a sleep it starts anew.
   async clock() {
     const ran = () => Date.now() - performance.now(), all = []; for (let i = 0; i < 5; i++) { const r = ran(), a = performance.now(), d = await get(TIME, 0).catch(() => null), b = performance.now(); if (d?.serverTime && Math.abs(ran() - r) < 1000) all.push([b - a, d.serverTime - (a + b) / 2, r]); }
-    if (all.length) { const [took, mid, r] = all.sort((x, y) => x[0] - y[0])[0]; this.quick = Math.min(this.quick * 1.25 || took, took); base = this.jumped || took <= 2 * this.quick ? mid : clip(base, mid - took / 2, mid + took / 2); this.ran = r; }
+    if (all.length) { const [took, mid, r] = all.sort((x, y) => x[0] - y[0])[0]; this.quick = this.jumped ? took : Math.min(this.quick * 1.25, took); base = this.jumped || took <= 2 * this.quick ? mid : clip(base, mid - took / 2, mid + took / 2); this.ran = r; }
   }
   // The computer's clock and its stopwatch no longer run together: it slept, and the stopwatch may have stood still, or the clock was set. Until the time is measured again it is not known.
   get jumped() { return !(Math.abs(Date.now() - performance.now() - this.ran) <= 1000); }

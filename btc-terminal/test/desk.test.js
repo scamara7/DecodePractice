@@ -190,6 +190,7 @@ test('a stopwatch that runs fast is put right by every ordinary answer, and a sl
     await d.clock(); for (let i = 0; i < 40; i++) { pass(900000, i % 2 ? 50 : -20); await d.clock(); assert.ok(Math.abs(D.now() - T) <= 1, `${D.now() - T} ms after ${i + 1} windows`); }
     net = [1000, .9]; await d.clock(); assert.ok(Math.abs(D.now() - T) <= 1, 'answers that were slow on one way only'); P -= 700; await d.clock(); assert.ok(Math.abs(D.now() - T) <= 101, 'but they do put right a time that is far off');
     net = [200, .5]; for (let i = 0; i < 8; i++) { pass(900000, 50); await d.clock(); } assert.ok(Math.abs(D.now() - T) <= 1, 'a line that stays slow becomes the usual one');
+    T += 28800000; net = [2000, .9]; await d.clock(); net = [900, .5]; await d.clock(); assert.ok(Math.abs(D.now() - T) <= 1, 'after a sleep the old line says nothing about the new one');
   } finally { Date.now = clock; delete performance.now; globalThis.fetch = async () => ({ ok: true, json: async () => ({ serverTime: clock() }) }); await d.clock(); globalThis.fetch = real; assert.ok(Math.abs(D.now() - clock()) <= 8); }
 });
 test('the time is measured at the start and again in every new window', async () => {

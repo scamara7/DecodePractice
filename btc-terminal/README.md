@@ -119,7 +119,7 @@ A year made of days like the 50 since November 3:
 - **Reading the tables.** Every month starts at $25,000: profit is taken out, a loss is topped up. Left alone, the account stops
   doubling, because orders stop at 800 contracts. The live paper account is never topped up. "9 or more" is the chance that at least
   9 of the 12 months double. It allows for 50 days being too few to know the true edge; if every day were just like one of
-  them it would be 92%. The middle month makes 3.5x and a losing month loses $3,684 on average. In a typical
+  them it would be 92%. The middle month makes 3.5x and a losing month loses $3,700 on average. In a typical
   year the account is 33% under its best level at some point.
 - **Others in front is the big unknown.** Other bots see a resting order and may step in front of it. Paper trading cannot show how
   often they do. Only small real orders can, and there is no code for those here.
@@ -158,7 +158,7 @@ What each version changed:
 
 | | |
 | --- | --- |
-| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. Since then, November 3 to December 21 are the only days a rule here met unseen. First reading: +1.7¢, z 1.6, below the mark of 1.96 set before. With the trade files repaired: +2.0 to 2.4¢, z 1.9 to 2.2, depending on the model |
+| 2 | Asks for 5¢. Locked before 138 days nobody had looked at: +4.1¢ a contract, z 11. Since then, November 3 to December 21 are the only days a rule here met unseen. First reading: +1.74¢, z 1.59, below the mark of 1.96 set before. With the trade files repaired: +2.0 to 2.4¢, z 1.9 to 2.2, depending on the model |
 | 3 | Asks for 3¢, because Kalshi's prices got faster and 5¢ became rare |
 | 4 | Bets follow their risk |
 | 5 | The same model on gold, silver, oil, gas, copper, platinum and palladium. Great in September and October, then one locked test: +0.15¢, z 0.4. Not traded |
@@ -175,39 +175,43 @@ up. Without a complete list of trades the desk is blind and does not bet; the pa
 
 ## $250 TO $10,000
 
-40 times the money. **Started now: about 1 in 15 in a week, 1 in 4 in four weeks.** These come from all days since November 3. The newest days say less: since November 28 alone it is
-1 in 18 in a week and 1 in 6 in four weeks, since December 8 alone 1 in 60 and 1 in 10. The same bets without any edge: 1 in 40 and 1 in 19.
+40 times the money. **On paper, started now: 1 in 15 to 60 in a week, 1 in 4 to 10 in four weeks.** All days since November 3 say 1 in 15 and 1 in 4, those since December 8 alone 1 in 60 and 1 in 10.
+On those newest days the same bets without any edge get there 1 in 65 and 1 in 14: so few days cannot tell an edge from luck.
 
-With the models that were tested it was 21% in a week and 68% in four weeks, but the edge is shrinking and the live model trusts itself less. If other bots always got filled first it
-would be 1 in 90 in a week and 1 in 14 in four weeks.
+On the days since November 3 the models that were tested had 21% in a week and 68% in four weeks. The live model trusts itself less, and the shrinking edge comes on top. If other bots always got filled first
+it would be 1 in 90 in a week and 1 in 14 in four weeks.
 
 | A start now | Shot, 1 week | Plan, 4 weeks | Fast, 8 weeks | Safe, 13 weeks |
 | --- | --- | --- | --- | --- |
 | Days since November 3 | 7% | 26% | 18% | 1% |
+| the same bets without an edge | 3% | 5% | 2% | <1% |
 | Only since November 28 | 6% | 17% | 12% | 1% |
+| the same bets without an edge | 4% | 9% | 4% | <1% |
 | Only since December 8 | 2% | 10% | 6% | <1% |
-| No edge at all, counted the same way | 3% | 5% | 2% | <1% |
-| 8 of 10 cases lie here | 2% to 12% | 3% to 55% | <1% to 47% | 0% to 2% |
+| the same bets without an edge | 2% | 7% | 3% | <1% |
+| Likely range | 2% to 12% | 3% to 55% | <1% to 47% | 0% to 2% |
 | Only real trades | 3% | 18% | 13% | 1% |
 | ½¢ worse | 5% | 17% | 9% | <1% |
 | Others in front | 1% | 7% | 4% | <1% |
 | The models that were tested | 21% | 68% | 82% | 74% |
 
 - **All or nothing.** Of the shots started now 87% end under $25, and so do 67% of the four-week plans. The averages, $940 and $2,896, come from the few that get there.
-- **The numbers are rough.** They come from 50 days. Of 10 worlds these days could have come from, 8 lie in the range in the table. In 13% of them the shot is worse
-  than a fair bet, with the days since November 28 alone in 36%.
-- **Without an edge** a fair bet gets there 1 time in 40. The table says 3% and 5%, because nobody knows the edge exactly: every try first draws a world from these few days, and some of those
-  worlds have an edge. Only what lies above this row comes from the edge that was measured. With the days since November 28 alone the row would say 4% and 9%.
+- **The numbers are rough.** They come from 50 days. If orders fill as simulated, the true chance is in the likely range 8 times in 10. That and the rows below it count all days since
+  November 3. The chance that the shot is worse than a fair bet is 13%, with the days since November 28 alone 36%.
+- **Without an edge** a fair bet gets there 1 time in 40. The table says more in some places, because nobody knows the edge exactly: every try first draws a world from these few days, and some of those
+  worlds have an edge. Only what lies above these rows comes from the edge that was measured. Since December 8 that is 1.6% against 1.6% for the shot
+  and 10% against 7% for the four-week plan.
 - **On the real days** a model as careful as the live one got there in none of the 44 weeks since November 3 and in 3 of the 23 stretches of four weeks. The tested models got there in 10 and in all 23. These
   stretches overlap, so they are fewer than they look.
 - **How the live model is copied.** A chance is a coin that offers a bet worth 4¢ or more in a 15-minute window, less near 0 and 100¢. On the days since November 3 the live model finds 99 a day, the tested
   ones found 250. `careful.py` shrinks their opinions until they find as many and plays the same days again.
-- **The bets fit the model.** The formula for a goal with a deadline has to know how much the account moves in a typical window. The live model bets 64 times a day, the
+- **The bets fit the model.** The formula for a goal with a deadline has to know how much the account moves in a typical window. In this race the live model bets 64 times a day, the
   tested ones did 199 times. With the old size it would run out of time, 1 in 60 in a week and 1 in 11 in four. So `careful.py` measures it for every new model, and the shot and the plan now bet 2.0 times as much
   each time. If that is 15% to 20% off, the chances change by 1.5 points at most. The price: 87% of the shots end broke instead of 71%, and the average shot ends with $940 instead of $964.
 - **The caution is no mistake.** Every two weeks since February a new model was trained. From April to December their opinions shrank to a third, and what they claimed came true at about the same
   rate whether they were bold or careful, 98% on average. For the models since November 3 it was 80%, give or take 12, and for the newest, with only 8 days so far, 21%, give or take 35.
-- **More time** helps as long as the edge does not shrink further: started now, the formula gets there in 13% of the tries with two weeks, 45% with eight, 60% with thirteen.
+- **More time** helps only if the edge stops shrinking: started now, the formula gets there in 9% to 13% of the tries with two weeks, 29% to 45% with eight, 39% to 60% with thirteen. The lower
+  numbers count only the days since November 28.
 
 **The edge is shrinking.** Shots with the models of the time, one started on every real day, and how many got there:
 

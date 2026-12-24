@@ -92,7 +92,7 @@ def chances(P, C, bets, tries=20000, days=182):
 
 
 def edge(T, days):
-    """What a contract of each size made on average on the last `days` days, in dollars. Taken off every contract it leaves the same bets without an edge."""
+    """What a contract of each size made on average on the last `days` days, in dollars. Taken off every contract it leaves the same bets without an edge, or nearly so: an account that changes its size keeps a little of it, or loses a little."""
     last = max(T['usual', w][:, 1].max() for w in SIZES) // 96; return np.array([(t[:, 2] * t[:, 4] - t[:, 3]).sum() / t[:, 4].sum() for w in SIZES for t in [T['usual', w][T['usual', w][:, 1] // 96 > last - days]]])
 
 
@@ -118,14 +118,14 @@ def worlds(P, C, b, days, many=200):
 
 def today(T, n):
     """What a start is worth with a model that trusts itself as little as the live one does now, with bets sized for it (careful.py). Every pair: all days since November 3, and the newer half of them alone.
-    `none`: the same bets with the edge taken away. It is more than 1 in 40, because each try first draws its world from these few days, and some of those worlds have an edge. `newest`: the last days alone."""
+    `newest`: the last 15 days alone. `none`: the same bets with the edge taken away, on all days, the newer half and the last 15. It is more than 1 in 40 there, because each try first draws its world from these few days, and some of those worlds have an edge."""
     f = E.OUT + 'careful.pkl'
     if not os.path.exists(f): return None
-    c = pickle.load(open(f, 'rb')); new = (np.datetime64(c['last']) - np.datetime64(c['first'])).astype(int) + 1; own = next(x for x in c['levels'] if x['k'] == c['k']); size = [x['size'] for x in c['honest']['blocks']]; plan = lambda s: {g: dict(b, swing=s) if isinstance(b, dict) else b for g, b in RULE['bets'].items()}; late = lambda g: tuple(x[:, n // 2:] for x in g)
+    c = pickle.load(open(f, 'rb')); new = (np.datetime64(c['last']) - np.datetime64(c['first'])).astype(int) + 1; own = next(x for x in c['levels'] if x['k'] == c['k']); size = [x['size'] for x in c['honest']['blocks']]; plan = lambda s: {g: dict(b, swing=s) if isinstance(b, dict) else b for g, b in RULE['bets'].items()}; late, newest = (lambda g, a=a: tuple(x[:, a:] for x in g) for a in (n // 2, -new))
     ways = {q: grids(own['trades'], *a) for q, a in WAYS.items()}; assert ways['usual'][0].shape[1] == n; pair = lambda g, f: [f(*g), f(*late(g))]; out = {}
     for g, b in plan(own['swing']).items():
-        h = HORIZON[g]; L = h if isinstance(b, dict) else 7; tries = 200000 if isinstance(b, dict) else 40000; w = pair(ways['usual'], lambda P, C: worlds(P, C, b, h)); full = pair(ways['usual'], lambda P, C: chances(P, C, b, tries, h)); none = [chances(*f(grids(own['trades'], 'usual', edge(own['trades'], m))), b, tries, h)['by'][h] for m, f in ((n, tuple), (n - n // 2, late))]; real = play(*ways['usual'], np.arange(n - L + 1)[:, None] + np.arange(L), b)[0]; was = pair(ways['usual'], lambda P, C: chances(P, C, RULE['bets'][g], 40000, h))
-        out[g] = dict(chance=[x['by'][h] for x in full], end=[x['end'] for x in full], sure=[[float(np.quantile(x, .1)), float(np.quantile(x, .9))] for x in w], poor=[float((x < RULE['start'] / RULE['goal']).mean()) for x in w], tries=dict(of=len(real), hit=int((real >= 0).sum())), none=none, newest=chances(*(x[:, -new:] for x in ways['usual']), b, tries, h)['by'][h], **{q: pair(ways[q], lambda P, C: chances(P, C, b, 40000, h)['by'][h]) for q in ('real', 'worse', 'behind')},
+        h = HORIZON[g]; L = h if isinstance(b, dict) else 7; tries = 200000 if isinstance(b, dict) else 40000; w = pair(ways['usual'], lambda P, C: worlds(P, C, b, h)); full = pair(ways['usual'], lambda P, C: chances(P, C, b, tries, h)); none = [chances(*f(grids(own['trades'], 'usual', edge(own['trades'], m))), b, tries, h)['by'][h] for m, f in ((n, tuple), (n - n // 2, late), (new, newest))]; real = play(*ways['usual'], np.arange(n - L + 1)[:, None] + np.arange(L), b)[0]; was = pair(ways['usual'], lambda P, C: chances(P, C, RULE['bets'][g], 40000, h))
+        out[g] = dict(chance=[x['by'][h] for x in full], end=[x['end'] for x in full], sure=[[float(np.quantile(x, .1)), float(np.quantile(x, .9))] for x in w], poor=[float((x < RULE['start'] / RULE['goal']).mean()) for x in w], tries=dict(of=len(real), hit=int((real >= 0).sum())), none=none, newest=chances(*newest(ways['usual']), b, tries, h)['by'][h], **{q: pair(ways[q], lambda P, C: chances(P, C, b, 40000, h)['by'][h]) for q in ('real', 'worse', 'behind')},
                       old=[x['by'][h] for x in was], old_end=[x['end'] for x in was])      # old: the same with bets sized for the models that were tested
         if isinstance(b, dict): out[g].update(first=first(b), around=[chances(*ways['usual'], dict(b, swing=q * b['swing']), 40000)['by'][h] for q in (.7, .85, 1.2, 1.4)])      # around: the swing guessed wrong
     month = plan(own['swing'])['month']; return dict({k: c[k] for k in ('first', 'last', 'live', 'tested', 'k')}, trained=c['model']['last'], swing=own['swing'], chances=own['chances'], bets=[len(x['usual', 20.]) / n for x in (own['trades'], T)], plans=out, longer={d: pair(ways['usual'], lambda P, C: float((play(P, C, draw(P.shape[1], d, 20000), month)[0] >= 0).mean())) for d in (14, 56, 91)},

@@ -72,6 +72,7 @@ test('ten wrong passwords lock that address out for fifteen minutes, and only th
 test('an order from paid to delivered, with letters', async () => {
   const t = await sold();
   let o = await t.desk('order?id=' + t.id);
+  assert.deepEqual(o.lines.map(l => l.took), [2, 0]); // the desk only offers to put back what came off the shelf
   assert.deepEqual([o.state, o.lines.length, o.lines[1].made, o.address.city, o.key, o.who], ['paid', 2, true, 'Sampleton', undefined, undefined]);
   assert.equal((await t.do({ do: 'deliver' })).error, 'state');
   o = await t.do({ do: 'ship', carrier: 'usps', tracking: '9400 1000 0000' });
@@ -151,6 +152,8 @@ test('home: sums in the owner’s own day, what is low, what needs doing', async
   t.ms = Date.parse('2027-03-21T03:59:00Z'); // still the 20th in New York, already the 21st in Paris
   assert.equal((await t.desk('home', null, { tz: 'America/New_York' })).today.orders, 1);
   assert.equal((await t.desk('home', null, { tz: 'Europe/Paris' })).today.orders, 0);
+  for (const code of ['', 'ot12', 'hd12']) await t.post('/api/list', { email: 'ada@example.com', code });
+  assert.equal((await t.desk('home')).list, 1); // one person, three pieces
   t.env.STRIPE_KEY = 'rk_live_x';
   assert.equal((await t.desk('home')).pay, 'live');
 });
@@ -194,6 +197,23 @@ test('stock, pieces and settings are checked before they are stored, and logged'
   assert.equal((await t.desk('settings', { drop_date: null })).status, 400);
   assert.deepEqual((await t.desk('settings')).ship, { flat: 500, free_over: null, min_days: 2, max_days: 4 });
   assert.equal((await t.db.prepare(`SELECT COUNT(DISTINCT what) AS n FROM log WHERE what IN ('stock', 'piece', 'settings')`).first('n')), 3);
+});
+
+test('a stock number saved over a sale that came in between is refused, whole', async () => {
+  const t = await open({ stock: { [A]: 5, [B]: null } });
+  await t.signIn();
+  const save = async (...set) => { const r = await t.desk('stock', { set }); return [r.status, r.error, r.lines]; }, logged = () => t.db.prepare(`SELECT COUNT(*) AS n FROM log WHERE what = 'stock'`).first('n');
+  await t.buy({ [A]: 2 }, from(2));
+  assert.deepEqual(await save({ sku: B, left: 4, was: null }, { sku: A, left: 9, was: 5 }), [409, 'moved', [{ sku: A, left: 3 }]]);
+  assert.deepEqual([await t.left(A), await t.left(B), await logged()], [3, null, 0]);
+  assert.deepEqual(await save({ sku: B, left: 4, was: null }, { sku: A, left: 9, was: 3 }), [200, undefined, undefined]);
+  assert.deepEqual([await t.left(A), await t.left(B), await logged()], [9, 4, 1]);
+  assert.deepEqual(await save({ sku: B, left: 1, was: null }), [409, 'moved', [{ sku: B, left: 4 }]]); // no longer made to order
+  assert.deepEqual((await save({ sku: A, left: null, was: 9 }, { sku: B, left: 0 }))[0], 200); // without `was`: just set it
+  assert.deepEqual([await t.left(A), await t.left(B)], [null, 0]);
+  await t.db.exec(`DELETE FROM stock WHERE sku = '${A}'`); // a row that is not there yet reads as 0
+  assert.equal((await save({ sku: A, left: 2, was: 0 }))[0], 200);
+  for (const was of [-1, 1.5, '3', {}]) assert.equal((await save({ sku: A, left: 1, was }))[0], 400);
 });
 
 test('spreadsheets cannot be tricked into running anything', async () => {

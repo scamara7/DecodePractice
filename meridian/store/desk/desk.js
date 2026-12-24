@@ -1,5 +1,5 @@
 // The desk: the back office of the store.
-// mount(root, {api, picture, catalog, onSettings}) draws it into root and returns {go}.
+// mount(root, {api, picture, catalog, onSettings}) draws it into root. Returns close(), which also carries go(tab).
 // Nothing here is global, and it never opens windows, prints or uses browser dialogs.
 
 const TABS = [['today', 'Today'], ['orders', 'Orders'], ['stock', 'Stock'], ['pieces', 'Pieces'], ['drop', 'Drop'], ['more', 'More']];
@@ -282,26 +282,31 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     if (o.state === 'paid') return h`<section class="next"><h2>To ship</h2>${told('undone')}${shipForm(o)}</section>`;
     if (o.state === 'shipped') return h`<section class="next"><h2>Shipped ${when(o.shipped)}</h2>${track}<div class="acts">${btn('Mark as delivered', 'deliver', { cls: 'main', data: { id: o.id }, wait: 'Saving' })}${btn('Undo shipped', 'unship', { data: { id: o.id }, wait: 'Undoing' })}</div>${told('deliver')}${told('unship')}${told('ship')}</section>`;
     if (o.state === 'delivered') return h`<section class="next"><h2>Delivered ${when(o.delivered)}</h2>${track}${told('deliver')}<div class="acts">${btn('Back to “To ship”', 'unship', { data: { id: o.id }, wait: 'Undoing' })}</div>${told('unship')}</section>`;
-    if (o.state === 'refunded') return h`<section class="next"><h2>Refunded in full</h2>${told('refund')}</section>`;
+    if (o.state === 'refunded') return h`<section class="next"><h2>${o.total ? 'Refunded in full' : 'Called off'}</h2>${told('refund')}</section>`;
     if (o.state === 'hold') return h`<section class="next"><h2>Paying now</h2><p class="soft">The customer is on the payment page. The pieces are held for them until they pay or run out of time.</p>${btn('Ask Stripe now', 'check', { data: { id: o.id }, wait: 'Asking' })}${told('check')}</section>`;
     return h`<section class="next"><h2>Not paid</h2><p class="soft">The customer did not finish paying. The pieces went back on the shelf by themselves.</p></section>`;
   }
+  // Pieces that came off a counted shelf and are not back on it yet.
+  const counted = (o) => o.lines.some((l) => l.took > 0);
+  // Back on the shelf by default only when the whole order is called off before it was sent.
+  const toShelf = (o) => counted(o) && !!val(`refund-${o.id}-shelf`, o.state === 'paid' && val(`refund-${o.id}-kind`, 'all') === 'all');
   function refund(o) {
-    const left = o.total - (o.refunded || 0);
-    if (!['paid', 'shipped', 'delivered'].includes(o.state) || left <= 0) return '';
+    const left = o.total - (o.refunded || 0), free = !o.total, cur = o.currency; // free: paid with a 100% code, so it can only be called off
+    if (!['paid', 'shipped', 'delivered'].includes(o.state) || (left <= 0 && !free)) return '';
     const k = 'refund-' + o.id, kind = val(k + '-kind', 'all'), amount = kind === 'all' ? left : cents(val(k + '-amount'));
-    if (!S.form[k]) return h`<section><h2>Refund</h2>${told('refund')}${btn('Refund this order', 'refund-open', { data: { id: o.id } })}</section>`;
+    const shelf = toShelf(o);
+    if (!S.form[k]) return h`<section><h2>Refund</h2>${told('refund')}${btn(free ? 'Call off this order' : 'Refund this order', 'refund-open', { data: { id: o.id } })}</section>`;
     if (S.form[k] === 'sure') {
-      return h`<section class="ask" role="group" aria-labelledby="ask"><h2 id="ask" tabindex="-1">Refund ${cash(amount)} to ${first(o.name) || 'the customer'}?</h2>
-        <p>The money goes back to the card they paid with. This cannot be undone. ${val(k + '-shelf', o.state === 'paid') ? 'The pieces go back on the shelf.' : 'The stock numbers stay as they are.'}</p>
-        <div class="acts">${btn(`Refund ${cash(amount)} to ${first(o.name) || 'the customer'}`, 'refund-do', { key: 'refund', cls: 'main', data: { id: o.id, amount }, wait: 'Sending the money back' })}${btn('Go back', 'refund-open', { data: { id: o.id } })}</div>${told('refund')}</section>`;
+      return h`<section class="ask" role="group" aria-labelledby="ask"><h2 id="ask" tabindex="-1">${free ? 'Call off this order' : `Refund ${cash(amount, cur)} to ${first(o.name) || 'the customer'}`}?</h2>
+        <p>${free ? 'Nothing was paid, so no money moves and no email goes out.' : 'The money goes back to the card they paid with.'} This cannot be undone. ${shelf ? 'The pieces go back on the shelf.' : 'The stock numbers stay as they are.'}</p>
+        <div class="acts">${btn(free ? 'Call it off' : `Refund ${cash(amount, cur)} to ${first(o.name) || 'the customer'}`, 'refund-do', { key: 'refund', cls: 'main', data: { id: o.id, amount }, wait: free ? 'Calling it off' : 'Sending the money back' })}${btn('Go back', 'refund-open', { data: { id: o.id } })}</div>${told('refund')}</section>`;
     }
-    return h`<section><form data-submit="refund" data-id="${o.id}" data-left="${left}"><fieldset><legend>Refund</legend>
-      <label class="tick"><input type="radio" name="${k}-kind" value="all" ${kind === 'all' && 'checked'}><span>${o.refunded ? 'All that is left' : 'All of it'}, ${cash(left, o.currency)}</span></label>
+    return h`<section><form data-submit="refund" data-id="${o.id}" data-left="${left}"><fieldset><legend>${free ? 'Call off this order' : 'Refund'}</legend>
+      ${!free && h`<label class="tick"><input type="radio" name="${k}-kind" value="all" ${kind === 'all' && 'checked'}><span>${o.refunded ? 'All that is left' : 'All of it'}, ${cash(left, o.currency)}</span></label>
       <label class="tick"><input type="radio" name="${k}-kind" value="part" ${kind === 'part' && 'checked'}><span>Part of it</span></label>
-      ${kind === 'part' && field(k + '-amount', 'How much', { mode: 'decimal', cls: 'short', hint: `Up to ${cash(left)}` })}
-      ${tick(k + '-shelf', 'Put the pieces back on the shelf', o.state === 'paid')}</fieldset>
-      <div class="acts">${btn('Continue', 'x', { type: 'submit' })}${btn('Keep the money', 'refund-close', { data: { id: o.id } })}</div></form></section>`;
+      ${kind === 'part' && field(k + '-amount', 'How much', { mode: 'decimal', cls: 'short', hint: `Up to ${cash(left, cur)}` })}`}
+      ${counted(o) ? tick(k + '-shelf', 'Put the pieces back on the shelf', shelf) : h`<p class="soft">No stock to put back: these pieces are made to order, or are back already.</p>`}</fieldset>
+      <div class="acts">${btn('Continue', 'x', { type: 'submit' })}${btn(free ? 'Keep the order' : 'Keep the money', 'refund-close', { data: { id: o.id } })}</div></form></section>`;
   }
 
   /* ---------- packing: one order at a time ---------- */
@@ -435,7 +440,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
   function more() {
     const d = S.data.home, item = (k, t, side) => h`<button type="button" class="row" data-key="m${k}" data-do="more" data-to="${k}" ${S.more === k && h`aria-current="true"`}><span class="grow"><b>${t}</b></span><span class="soft">${side}</span></button>`;
     const left = h`${title('More')}${item('messages', 'Messages', d && (d.messages ? `${d.messages} to answer` : 'All answered'))}${item('list', 'The list', d && many(d.list, 'person', 'people'))}${item('settings', 'Settings', '')}
-      ${S.sure === 'out' ? h`<div class="acts end-acts">${btn('Yes, sign out', 'out', { wait: 'Signing out' })}${btn('Stay', 'unsure')}</div>${anyUnsaved() && h`<p class="told bad">You have changes that are not saved. Signing out throws them away.</p>`}` : h`<div class="acts end-acts">${btn('Sign out', anyUnsaved() ? 'sure' : 'out', { data: { key: 'out' }, wait: 'Signing out' })}</div>`}${told('out')}`;
+      ${api.preview ? '' : S.sure === 'out' ? h`<div class="acts end-acts">${btn('Yes, sign out', 'out', { wait: 'Signing out' })}${btn('Stay', 'unsure')}</div>${anyUnsaved() && h`<p class="told bad">You have changes that are not saved. Signing out throws them away.</p>`}` : h`<div class="acts end-acts">${btn('Sign out', anyUnsaved() ? 'sure' : 'out', { data: { key: 'out' }, wait: 'Signing out' })}</div>`}${told('out')}`;
     return two(S.more && 'm-' + S.more, left, S.more && h`${backTo('more')}${{ list: people, messages, settings }[S.more]()}`, 'Messages, the list and settings open here.');
   }
   const unsavedCount = () => Object.keys(S.stock).length + Object.keys(S.pieces).length;
@@ -445,7 +450,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     if (!api.preview) return h`<p><a class="btn" href="/api/desk/${name}.csv" download="${name}.csv">${text}</a></p>`;
     return h`<section class="csv">${S.form['csv-' + name] == null ? btn(text, 'csv', { key: 'csv-' + name, data: { name }, wait: 'Loading' }) : h`<div class="field"><label for="csv-${name}">${text}</label><textarea id="csv-${name}" name="csv-${name}" rows="6" readonly>${S.form['csv-' + name]}</textarea></div>${btn('Copy it', 'copy', { key: 'copy-csv', data: { what: 'csv', text: S.form['csv-' + name] } })}${told('copy-csv')}`}${told('csv-' + name)}</section>`;
   }
-  const people = () => h`${title('The list')}${need('list', 'list', 'the list', (d) => d.list.length ? h`<p class="lead">${many(d.total ?? d.list.length, 'person asked', 'people asked')} to hear when the store opens. The store does not write to them by itself: put the addresses in your mail program before a drop.</p>${csv('list', 'The list as a spreadsheet file')}
+  const people = () => h`${title('The list')}${need('list', 'list', 'the list', (d) => d.list.length ? h`<p class="lead">${many(d.people, 'person asked', 'people asked')} to hear when the store opens. The store does not write to them by itself: put the addresses in your mail program before a drop.</p>${csv('list', 'The list as a spreadsheet file')}
       <ul class="rows">${d.list.map((x) => { const p = P[x.code?.toLowerCase?.()]; return h`<li class="flat"><span class="grow"><b>${x.email}</b>${p && h`<span class="soft">Looking at ${p.name}</span>`}</span><span class="soft">${since(x.at)}</span></li>`; })}</ul>${d.total > d.list.length && h`<p class="wait">The newest ${d.list.length} are shown. The file has all of them.</p>`}` : h`<p class="wait">Nobody is on the list yet. People can join it from the store while it is closed.</p>`)}`;
   const messages = () => h`${title('Messages')}${need('messages', 'messages', 'the messages', (d) => {
     const one = (m) => h`<li data-key="g${m.id}" class="msg"><p class="who"><b>${m.email}</b> <span class="soft">${when(m.at)}</span></p><p class="text">${m.text}</p>
@@ -508,7 +513,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
   function refresh() {
     load('home');
     if (S.tab === 'orders') { S.filter ??= S.data.home?.to_ship === 0 ? '' : 'paid'; getOrders(); if (S.order) load('order-' + S.order, 'order?id=' + S.order); }
-    if ((S.tab === 'stock' || S.tab === 'pieces') && !unsavedCount()) load('stock');
+    if ((S.tab === 'stock' || S.tab === 'pieces') && (!unsavedCount() || !S.data.stock)) load('stock');
     if (S.tab === 'drop' || (S.tab === 'more' && S.more === 'settings')) load('settings');
     if (S.tab === 'more' && (S.more === 'list' || S.more === 'messages')) load(S.more);
   }
@@ -553,14 +558,14 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     check: ({ id }) => run('check', async () => { await act(id, { do: 'check' }); return S.data['order-' + id].state === 'hold' ? 'Not paid yet.' : ''; }),
     note: ({ id }) => run('note', async () => { await act(id, { do: 'note', note: val('note-' + id) }); clear('note-' + id); return 'Note saved.'; }),
     deliver: ({ id }) => run('deliver', async () => { await act(id, { do: 'deliver' }); return 'Marked as delivered.'; }),
-    async unship({ id }) { await run('unship', async () => { const o = S.data['order-' + id]; await act(id, { do: 'unship' }); S.form['tracking-' + id] = o.tracking || ''; if (o.carrier) S.form['carrier-' + id] = o.carrier; }); if (!S.said.unship) { say('undone', 'Undone. The order is back in “To ship”.'); draw(); } },
+    async unship({ id }) { await run('unship', async () => { const o = S.data['order-' + id]; await act(id, { do: 'unship' }); S.form['tracking-' + id] = o.tracking || ''; S.form['carrier-' + id] = o.carrier || 'Other'; }); if (!S.said.unship) { say('undone', 'Undone. The order is back in “To ship”.'); draw(); } },
     'refund-open': ({ id }) => { S.form['refund-' + id] = 'open'; S.said = {}; draw(); view.querySelector(`[name="refund-${id}-kind"]:checked`)?.focus(); },
     'refund-close': ({ id }) => { const k = 'refund-' + id; clear(k, k + '-kind', k + '-amount', k + '-shelf'); draw(); view.querySelector('[data-do="refund-open"]')?.focus(); },
     'refund-do': ({ id, amount }) => run('refund', async () => {
-      const k = 'refund-' + id, o = S.data['order-' + id], restock = !!val(k + '-shelf', o.state === 'paid');
+      const k = 'refund-' + id, o = S.data['order-' + id], restock = toShelf(o), free = !o.total;
       await act(id, { do: 'refund', amount: +amount, restock });
       clear(k, k + '-kind', k + '-amount', k + '-shelf');
-      return `${cash(+amount)} is on its way back to ${first(o.name)}.${restock ? ' The pieces are back on the shelf.' : ''}`;
+      return `${free ? 'The order is called off.' : `${cash(+amount, o.currency)} is on its way back to ${first(o.name)}.`}${restock ? ' The pieces are back on the shelf.' : ''}`;
     }),
     pack: async () => {
       if (S.pack && !S.pack.over) return go('orders');
@@ -590,7 +595,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     sure: ({ key }) => { S.sure = key; S.said = {}; draw(); },
     unsure: () => { S.sure = ''; draw(); },
     'drop-changes': ({ kind }) => { S[kind] = {}; S.sure = ''; clear('left'); say('save-' + kind, 'Back to how it was.'); draw(); load('stock'); },
-    save: ({ kind }) => run('save-' + kind, kind === 'stock' ? saveStock : savePieces),
+    save: ({ kind }) => run('save-' + kind, kind === 'stock' ? () => saveStock() : savePieces),
     mode: () => run('mode', async () => {
       const d = S.data.settings, mode = val('mode', d.mode), date = val('drop_date', d.drop_date || '');
       if (mode === 'drop' && !/^\d{4}-\d\d-\d\d$/.test(date)) throw new Stop('Pick a date first.');
@@ -619,7 +624,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
   }
   const setLands = (f) => { const d = S.data.settings, a = String(val('set-countries', setValue(d, 'countries'))).split(' ').filter(Boolean); S.form['set-countries'] = f(a).join(' '); S.said = {}; draw(); };
 
-  async function saveStock() {
+  async function saveStock(again) {
     const fresh = await call('stock'), base = Object.assign({}, ...fresh.pieces.map((p) => p.left));
     S.data.stock = fresh;
     const moved = Object.entries(S.stock).filter(([s, d]) => base[s] !== d.from);
@@ -627,10 +632,11 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       for (const [s, d] of moved) if (base[s] === d.to) delete S.stock[s]; else d.from = base[s];
       if (moved.some(([s]) => S.stock[s])) throw new Stop(`Not saved yet: stock moved while you were here. ${moved.slice(0, 3).map(([s]) => { const r = read(s); return `${r.p.name}, ${r.color}, ${r.size} now has ${words(base[s])}`; }).join('. ')}. Check your numbers, then save again.`);
     }
-    const set = Object.entries(S.stock).map(([s, d]) => ({ sku: s, left: d.to })), n = set.length;
-    for (let i = 0; i < set.length; i += 100) {
-      const part = set.slice(i, i + 100);
-      await call('stock', { set: part });
+    const set = Object.entries(S.stock).map(([s, d]) => ({ sku: s, left: d.to, was: d.from })), n = set.length;
+    for (let i = 0; i < n; i += 600) { // as many as the server takes at once: each part is saved whole or not at all
+      const part = set.slice(i, i + 600);
+      // Sold in the moment between looking and saving: look again, which says what changed.
+      try { await call('stock', { set: part }); } catch (e) { if (e.error === 'moved' && !again) return saveStock(true); throw e; }
       for (const x of part) { row(read(x.sku).p.code).left[x.sku] = x.left; delete S.stock[x.sku]; }
     }
     load('home'); changed();
@@ -658,7 +664,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     find: () => { doc.activeElement?.blur(); getOrders(); },
     ship: ({ id }) => run('ship', async () => {
       const carrier = val('carrier-' + id, S.carrier), tracking = val('tracking-' + id).trim();
-      await act(id, { do: 'ship', carrier, tracking });
+      await act(id, { do: 'ship', carrier: carrier === 'Other' ? '' : carrier, tracking }); // the customer reads this name
       S.carrier = carrier; clear('tracking-' + id, 'carrier-' + id);
       const who = first(S.data['order-' + id].name);
       if (S.pack) { S.pack.shipped++; S.pack.at++; const over = S.pack.at >= S.pack.ids.length; setTimeout(() => { packGo(); if (!over) { say('packed', `${who}’s order is shipped.`); draw(); } }, 0); return ''; }
@@ -666,7 +672,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     }),
     refund({ id, left }) {
       const k = 'refund-' + id, n = cents(val(k + '-amount'));
-      if (val(k + '-kind', 'all') === 'part' && (!n || n > +left)) { say(k + '-amount', `Type an amount from $0.01 to ${cash(+left)}.`, true); draw(); view.querySelector(`#${k}-amount`).focus(); return; }
+      if (val(k + '-kind', 'all') === 'part' && (!n || n > +left)) { say(k + '-amount', `Type an amount from ${cash(1)} to ${cash(+left)}.`, true); draw(); view.querySelector(`#${k}-amount`).focus(); return; }
       S.form[k] = 'sure'; S.said = {}; draw(); view.querySelector('#ask').focus({ preventScroll: true }); toEdge('.ask');
     },
     'set-all': ({ code }) => { const n = whole(val('all-' + code)); if (n === null) { say('all-' + code, 'Type a number from 0 to 9999.', true); return draw(); } setAll(code, n); clear('all-' + code); draw(); },
@@ -725,8 +731,9 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
     if (e.target.name === 'left' && e.key === 'Enter') view.querySelector(`[data-key="c${S.cell}"]`)?.focus();
   });
   on('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('gone'); }, true);
-  win.addEventListener('beforeunload', (e) => { if (anyUnsaved()) e.preventDefault(); });
-  doc.addEventListener('visibilitychange', () => { if (!doc.hidden && S.ready && !S.out && !S.busy) refresh(); });
+  const leaving = (e) => { if (anyUnsaved()) e.preventDefault(); }, looking = () => { if (!doc.hidden && S.ready && !S.out && !S.busy) refresh(); };
+  win.addEventListener('beforeunload', leaving);
+  doc.addEventListener('visibilitychange', looking);
 
   function speak(text) { live.textContent = live.textContent === text ? text + ' ' : text; }
   draw();
@@ -739,7 +746,9 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
       load('settings'); draw();
     } catch { root.querySelector('.wait').textContent = 'The desk could not load. Check your signal and open it again.'; }
   })();
-  return { go };
+  // Call what mount() returned to let go of the page again, as the preview does when it goes back to the shop.
+  const close = () => { win.removeEventListener('beforeunload', leaving); doc.removeEventListener('visibilitychange', looking); clearTimeout(typing); };
+  return Object.assign(close, { go });
 }
 
 // Where Stripe can collect a shipping address.

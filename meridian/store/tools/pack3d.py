@@ -12,7 +12,13 @@ def simplify(v, n, uv, f, target):
     subprocess.run(['node', 'simplify.mjs', 'q.json'], cwd=d, check=True); r = json.load(open(d+'/q.json')); shutil.rmtree(d); return np.frombuffer(base64.b64decode(r['keep']), np.uint32), np.frombuffer(base64.b64decode(r['f']), np.uint32).reshape(-1, 3), r['err']
 cv = sp['canvas']; at = lambda nm, uv: np.stack([(A['panels'][nm][0]+uv[..., 0]*A['panels'][nm][2])/A['w'], (A['panels'][nm][1]+uv[..., 1]*A['panels'][nm][3])/A['h']], -1)
 # one vertex per panel and position, so the pattern can break at the seams
-N = normals(V, F); key = (M[:, None]*len(V)+F).ravel(); u, first, inv = np.unique(key, return_index=True, return_inverse=True); f = inv.reshape(-1, 3); vid = u % len(V); part = u//len(V); puv = UV.reshape(-1, 2)[first]; v, n = V[vid], N[vid]; auv = np.empty_like(puv)
+N = normals(V, F)
+def calm(l, rounds=3):                                                          # evens out the grain of a short bake, but not across folds
+    e = np.vstack([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]); e = np.vstack([e, e[:, ::-1]]); w = np.clip((N[e[:, 0]]*N[e[:, 1]]).sum(1), 0, 1)**12; s = 1+np.bincount(e[:, 0], w, len(V)); l = l.astype(np.float64)
+    for _ in range(rounds): l = (l+np.bincount(e[:, 0], w*l[e[:, 1]], len(V)))/s
+    return l
+Z = {k: calm(Z[k]) if k in ('L0_front', 'L0_back', 'L0_in_front', 'L0_in_back') else Z[k] for k in Z.files}
+key = (M[:, None]*len(V)+F).ravel(); u, first, inv = np.unique(key, return_index=True, return_inverse=True); f = inv.reshape(-1, 3); vid = u % len(V); part = u//len(V); puv = UV.reshape(-1, 2)[first]; v, n = V[vid], N[vid]; auv = np.empty_like(puv)
 for i, nm in enumerate(names): m = part == i; auv[m] = at(nm, puv[m])
 keep, nf, err = simplify(v, n, auv, f, TRI); print(GID, 'cloth', len(f), '->', len(nf), 'triangles', len(keep), 'points, error', round(err, 4), flush=True)
 # light on the flat cloth, with ribs and stitches from the relief map

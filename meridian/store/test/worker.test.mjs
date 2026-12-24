@@ -86,6 +86,8 @@ test('a customer and the desk on the real runtime', { skip: !wrangler && 'wrangl
   const desk = { cookie, origin: base };
   assert.equal((await get('/api/desk/home', desk)).to_ship, 1);
   assert.equal((await post('/api/desk/stock', { set: [{ sku: A, left: 9 }, { sku: B, left: null }] }, desk)).status, 200);
+  assert.deepEqual((await post('/api/desk/stock', { set: [{ sku: A, left: 1, was: 8 }] }, desk)).lines, [{ sku: A, left: 9 }]);
+  assert.equal((await post('/api/desk/stock', { set: [{ sku: A, left: 9, was: 9 }] }, desk)).status, 200);
   const o = await post('/api/desk/order', { id: got[0].id, do: 'refund', amount: 15900, restock: true }, desk);
   assert.deepEqual([o.state, o.refunded], ['refunded', 15900], JSON.stringify(o));
   s = await get('/api/desk/stock', desk);

@@ -54,7 +54,7 @@ export const LETTERS = {
     return letter(s, `Order ${o.id} is on its way`, [
       `Your order ${o.id} has left us.`,
       { rows: lines.map(l => [l.name, `× ${l.qty}`]) },
-      ...(o.tracking ? [`${o.carrier ? o.carrier + ' ' : ''}tracking number: ${o.tracking}`] : []),
+      ...(o.tracking ? [`${o.carrier ? o.carrier + ' tracking' : 'Tracking'} number: ${o.tracking}`] : []),
       ...(link ? [{ label: 'Follow the parcel', link }] : []), page(o),
     ]);
   },

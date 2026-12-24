@@ -103,7 +103,7 @@ test('the list and the message box: checked, limited, and no addresses kept', as
   assert.equal((await t.post('/api/list', { email: 'a@example.com', code: 'zz' })).status, 400);
   await t.signIn();
   const l = await t.desk('list');
-  assert.deepEqual([l.total, l.list.map(x => x.email + x.code).sort()], [2, ['ada@example.com', 'ada@example.comot12']]);
+  assert.deepEqual([l.total, l.people, l.list.map(x => x.email + x.code).sort()], [2, 1, ['ada@example.com', 'ada@example.comot12']]);
 
   assert.equal((await t.post('/api/message', { email: 'ada@example.com', order: 'M2222222', text: 'Hello\nthere\u0000' })).status, 200);
   assert.equal((await t.post('/api/message', { email: 'ada@example.com', text: ' ' })).status, 400);
@@ -139,6 +139,7 @@ test('letters: everything escaped, links only where we know the carrier, failure
   assert.ok(paid.text.includes('<b>Ada</b>') && paid.text.includes('$12.34'));
   assert.ok(sent.text.includes('https://www.ups.com/track?tracknum=1Z%269'));
   assert.ok(!LETTERS.shipped({ ...o, carrier: 'A friend' }, lines, s).text.includes('Follow the parcel'));
+  assert.match(LETTERS.shipped({ ...o, carrier: '' }, lines, s).text, /\nTracking number: 1Z&9\n/);
   assert.deepEqual([trackLink('FedEx', '1').slice(0, 21), trackLink('constructor', '1'), trackLink('usps', '')], ['https://www.fedex.com', '', '']);
 
   const t = await open({ stock: { [A]: 3 }, env: { RESEND_KEY: 'x', MAIL_FROM: 'store@example.com' } });

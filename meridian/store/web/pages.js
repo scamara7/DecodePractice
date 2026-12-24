@@ -65,15 +65,15 @@ export function one(x, p) {
   const { cat } = x, g = shirt(cat, p), c = p.colors[p.lead], l = cat.lats[p.lead], kin = cat.pieces.filter(q => q.garment === p.garment && q !== p)
   const alt = `${p.name}, ${low(g.name)} in ${c.name}`
   return { title: `${p.name}, ${low(g.name)}`, desc: p.line, page: 'piece', hour: p.hour, image: x.pic(p.code, p.lead, p.side), html: `<main id="main" class="piece" data-page="piece" data-code="${p.code}" data-hour="${p.hour}">
-<section class="stage" id="stage" aria-label="Pictures"><i class="brass"></i>
-<div class="view" id="view"><img id="shot" src="${x.pic(p.code, p.lead, p.side)}" alt="${esc(alt)}, ${p.side === 'b' ? 'back' : 'front'}" width="1200" height="1500" fetchpriority="high" draggable="false"><canvas id="turn" hidden aria-hidden="true"></canvas></div>
+<div class="pair"><section class="stage" id="stage" aria-label="Pictures"><i class="brass"></i>
+<div class="view" id="view"><img id="shot" src="${x.pic(p.code, p.lead, p.side)}" alt="${esc(alt)}, ${p.side === 'b' ? 'back' : 'front'}" width="1200" height="1500" fetchpriority="high" draggable="false">${x.early || ''}<canvas id="turn" hidden aria-hidden="true"></canvas></div>
 <div class="views" role="group" aria-label="View"><button type="button" data-v="f" aria-pressed="${p.side === 'f'}">Front</button><button type="button" data-v="b" aria-pressed="${p.side === 'b'}">Back</button><button type="button" data-v="z" aria-pressed="false">Close</button></div>
 <p class="hint" id="hint">Drag to turn it around</p></section>
 <section class="buy" aria-label="Choose and buy"><p class="when"><a href="${x.href('shop', p.hour)}">${when(cat, p.hour)}</a></p><h1>${esc(p.name)}</h1><p class="what">${esc(g.name)}<b data-price="${p.code}">${money(g.price)}</b></p>
 <form id="pick"><fieldset class="lats"><legend>Color: <b id="colorname">${esc(c.name)}</b></legend>${p.colors.map((q, i) => `<label title="${esc(q.name)}"><input type="radio" name="color" value="${i}"${i === p.lead ? ' checked' : ''}>${swatch(q)}<span>${lat(cat.lats[i])}</span><em>${esc(q.name)}</em></label>`).join('')}</fieldset>
 <fieldset class="sizes"><legend>Size <a href="${x.href('sizes', g.code)}">Size chart</a></legend>${g.sizes.map(s => `<label><input type="radio" name="size" value="${s}"><span>${s}</span></label>`).join('')}</fieldset>
 <p class="note" id="note" role="status"></p><button class="btn main" id="add" type="submit">Add to bag</button></form>
-<div class="wait" id="wait" hidden></div><p class="terms" id="shipnote">30 days to send it back.</p></section>
+<div class="wait" id="wait" hidden></div><p class="terms" id="shipnote">30 days to send it back.</p></section></div>
 <section class="says"><p class="line">${esc(p.line)}</p><p>${esc(p.story)}</p></section>
 <section class="facts"><dl><div><dt>How it’s made</dt><dd>${esc(p.technique)}</dd></div><div><dt>Where it sits</dt><dd>${esc(p.print)}</dd></div><div><dt>Cloth</dt><dd>${esc(g.fabric)}</dd></div><div><dt>Fit</dt><dd>${esc(g.fit)}</dd></div><div><dt>Washing</dt><dd>Inside out, cold, hang to dry. Never iron the print.</dd></div></dl>
 <div class="card" aria-label="The tag on this piece"><i class="eye"></i><svg viewBox="0 -2 492 104" aria-hidden="true"><path d="${x.word}"/></svg><h2>${esc(p.name)}</h2><dl><div><dt>Garment</dt><dd>${esc(g.name)}</dd></div><div><dt>Hour</dt><dd>${hourOf(cat, p.hour).name}, ${p.hour}:00</dd></div><div><dt>Latitude</dt><dd id="taglat">${lat(l)}</dd></div><div><dt>Color</dt><dd id="tagcolor">${esc(c.name)}</dd></div><div><dt>Number</dt><dd id="tagno">${tagNo(p, l)}</dd></div></dl></div></section>

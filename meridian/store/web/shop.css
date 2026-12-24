@@ -35,7 +35,11 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 :root[data-page=home] .top,:root[data-page=piece] .top{background:var(--sky)}
 .top nav{display:flex;gap:clamp(14px,3vw,30px)}.top nav a,.bagbtn{text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center;gap:7px}
 .top nav a[aria-current],.top nav a:hover,.bagbtn:hover{text-decoration:underline}
-.top .home{display:block;padding:4px 10px}@view-transition{navigation:auto}.mark{height:44px;width:auto;fill:currentColor}
+.top .home{display:block;padding:4px 10px}
+/* the garment you tap travels to its own page */
+@view-transition{navigation:auto}
+.top{view-transition-name:top}.view{view-transition-name:shot}::view-transition-group(shot){animation-duration:.5s;animation-timing-function:cubic-bezier(.3,.8,.2,1);z-index:2}::view-transition-old(shot),::view-transition-new(shot){height:100%;width:100%;object-fit:contain}::view-transition-old(root),::view-transition-new(root){animation-duration:.3s}
+.mark{height:44px;width:auto;fill:currentColor}
 .bagbtn{justify-self:end}.bagbtn b{font-family:var(--head);font-size:24px;line-height:1;min-width:.6em;text-align:right}
 .bagbtn.tick b{animation:tick .5s}@keyframes tick{40%{transform:translateY(-9px)}}
 
@@ -98,7 +102,7 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .hourbar{position:sticky;top:var(--bar);z-index:9;display:grid;grid-template-columns:repeat(4,1fr)}
 .hourbar button{background:var(--sky);color:var(--ink);min-height:54px;padding:6px 2px;line-height:1.1;font-size:14px;transition:opacity .3s;white-space:nowrap}.hourbar b{display:block;font:600 22px/1 var(--head)}
 .hourbar button[aria-pressed=true]{box-shadow:inset 0 -4px var(--ink)}
-.row{scroll-margin-top:calc(var(--bar) + 54px)}.row h2{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:30px var(--pad) 0;font-size:clamp(30px,7.4vw,46px)}.row h2 span{font-size:.72em}.row>p{padding:4px var(--pad) 14px;color:var(--soft)}
+.row{scroll-margin-top:0}.row h2{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:30px var(--pad) 0;font-size:clamp(30px,7.4vw,46px)}.row h2 span{font-size:.72em}.row>p{padding:4px var(--pad) 14px;color:var(--soft)}
 .cells{display:grid;grid-template-columns:repeat(2,1fr)}
 .cell{position:relative;display:block;aspect-ratio:4/5.35;background:var(--sky);color:var(--ink);text-decoration:none;overflow:hidden}
 .pic{position:absolute;inset:0 0 auto;aspect-ratio:4/5;overflow:hidden}
@@ -154,7 +158,7 @@ dialog.bag::backdrop{background:#0b0c0e99}dialog.bag[open]{animation:in .38s cub
 /* words and tables */
 .page .head h1{max-width:14ch}
 .qa{display:grid;gap:12px;padding:26px var(--pad);border-top:1px solid var(--rule)}.qa h2{font-size:32px}.qa>div{display:grid;gap:12px;max-width:62ch}.qa form{display:grid;gap:16px;max-width:560px}.qa .btn{justify-self:start}
-.sizesp section{padding:26px var(--pad) 10px;scroll-margin-top:calc(var(--bar) + 10px)}.sizesp h2{font-size:36px}.sizesp section>p{color:var(--soft);margin:4px 0 10px}
+.sizesp section{padding:26px var(--pad) 10px;scroll-margin-top:0}.sizesp h2{font-size:36px}.sizesp section>p{color:var(--soft);margin:4px 0 10px}
 table{border-collapse:collapse;width:100%;font-size:17px}th,td{padding:11px 6px 11px 0;text-align:left;border-top:1px solid var(--rule);font-weight:400;vertical-align:bottom;white-space:nowrap}thead th{border:0;color:var(--soft);line-height:1.15;font-size:15px;white-space:normal}tbody th{font:600 22px/1 var(--head);padding-right:18px}td{font-variant-numeric:tabular-nums lining-nums}
 .units{display:flex;gap:0}.units span{display:grid;place-items:center;min-height:46px;padding:0 18px;border:1px solid var(--ink);margin-right:-1px;cursor:pointer;font-weight:600}.units input:checked+span{background:var(--ink);color:var(--paper)}.units input:focus-visible+span{outline:2px solid;outline-offset:3px}
 .nave{position:relative;background:#0c0b0a;color:#f1ece4}.nave img{width:100%;height:min(74svh,900px);object-fit:cover;object-position:52% 60%}.nave h1{position:absolute;inset:auto var(--pad) clamp(18px,4vw,50px);max-width:11ch;text-shadow:0 0 40px #000}
@@ -176,12 +180,12 @@ table{border-collapse:collapse;width:100%;font-size:17px}th,td{padding:11px 6px 
  .cap{padding:0 18px 16px}.cap b{font-size:27px}
  .chart[data-only] .rows{grid-template-columns:repeat(4,1fr);margin-left:0}.chart[data-only] .row{display:block}.chart[data-only] .cells{grid-template-columns:1fr}
  .latbar{grid-template-columns:auto repeat(6,minmax(110px,1fr));padding-inline:34px}.latbar legend{position:static;width:auto;height:auto;clip-path:none;float:left;align-self:center;font-weight:600;padding-right:20px}
- .piece{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(400px,1fr)}.stage{position:sticky;top:var(--bar);height:calc(100svh - var(--bar));max-height:none}.piece>:not(.stage,.buy){grid-column:1/-1}
+ .pair{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(400px,1fr)}.stage{position:sticky;top:var(--bar);height:calc(100svh - var(--bar));max-height:none}
  .buy{padding:clamp(24px,5vh,70px) 44px;align-content:center;gap:18px}.views{left:26px;bottom:18px}.views button{padding:0 12px;font-size:19px}.hint{right:34px;bottom:31px}
  .says{grid-template-columns:7fr 5fr;align-items:end}.facts{grid-template-columns:7fr 5fr;align-items:center}.facts>dl{gap:22px}.facts>dl>div{display:grid;grid-template-columns:170px 1fr}
  .kin .cap{padding:0 18px 16px}.stick{display:none}
  .qa{grid-template-columns:4fr 8fr;padding-block:36px}.tellit{grid-template-columns:4fr 8fr}.tellit h2{grid-row:span 3}.tellit p{grid-column:2}.tellit:has(h2) p{font-size:22px}
- .sizesp section{display:grid;grid-template-columns:300px 1fr;column-gap:30px}.sizesp .scroll{grid-area:1/2/3/3}
+ .sizesp section{display:grid;grid-template:auto 1fr/300px 1fr;column-gap:30px;align-items:start}.sizesp .scroll{grid-area:1/2/3/3}
  .lostp{grid-template-columns:1fr 1fr;justify-items:start;text-align:left;align-items:center}.lostp img{justify-self:end}.lostp div{justify-items:start}
  .trip{grid-auto-flow:column;grid-auto-columns:1fr;padding:36px 0 0}.trip::before{left:0;right:0;top:9px;bottom:auto;width:auto;height:2px}.trip li::before{left:0;top:-36px}
 }

@@ -72,7 +72,7 @@ export async function home(c) {
   const sum = from => c.sql(`SELECT COUNT(*) AS orders, COALESCE(SUM(total - refunded), 0) AS total FROM orders WHERE paid >= ? AND ${SOLD}`, from);
   const count = (table, where = '1') => c.sql(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`);
   const [a, b, ship, holds, messages, list, flags, low] = await c.db.batch([
-    sum(today), sum(week), count('orders', `state = 'paid'`), count('orders', `state = 'hold'`), count('messages', 'done = 0'), count('list'), count('orders', `flag <> ''`),
+    sum(today), sum(week), count('orders', `state = 'paid'`), count('orders', `state = 'hold'`), count('messages', 'done = 0'), c.sql('SELECT COUNT(DISTINCT email) AS n FROM list'), count('orders', `flag <> ''`),
     // Running out comes before already gone.
     c.sql(`SELECT s.sku, s.left FROM stock s JOIN pieces p ON p.code = lower(substr(s.sku, 1, 4)) WHERE s.left <= 3 AND p.state = 'on' ORDER BY s.left = 0, s.left, s.sku LIMIT 12`),
   ]);
@@ -108,7 +108,7 @@ export async function order(c, id = c.url.searchParams.get('id')) {
   const { results: log } = await c.sql('SELECT at, what, detail FROM log WHERE ref = ? ORDER BY id DESC LIMIT 100', o.id).all();
   return {
     ...o, address: address ? JSON.parse(address) : null, track: trackLink(o.carrier, o.tracking), link: `${site}/order?id=${o.id}&key=${key}`, log,
-    lines: lines.map(l => ({ ...lineView(l), made: !!l.made, short: !!l.short })),
+    lines: lines.map(l => ({ ...lineView(l), made: !!l.made, short: !!l.short, took: l.took })),
   };
 }
 
@@ -168,13 +168,18 @@ export async function setStock(c) {
   if (!Array.isArray(set) || !set.length || set.length > 600) refuse(400, 'stock', 'Send between 1 and 600 stock numbers.');
   for (const x of set) {
     if (!item(x?.sku)) refuse(400, 'stock', 'There is no such piece, color and size.', { sku: clean(x?.sku, 40) });
-    if (x.left !== null && !(Number.isInteger(x.left) && x.left >= 0 && x.left <= 100000)) refuse(400, 'stock', 'Stock is a whole number from 0 up, or made to order.', { sku: x.sku });
+    if (![x.left, x.was ?? null].every(n => n === null || (Number.isInteger(n) && n >= 0 && n <= 100000))) refuse(400, 'stock', 'Stock is a whole number from 0 up, or made to order.', { sku: x.sku });
   }
-  const rows = JSON.stringify(set.map(({ sku, left }) => ({ sku, left })));
-  await c.db.batch([
-    c.sql(`INSERT INTO stock (sku, left) SELECT value ->> 'sku', value ->> 'left' FROM json_each(?) WHERE true ON CONFLICT (sku) DO UPDATE SET left = excluded.left`, rows),
-    note(c, '', 'stock', set.map(x => `${x.sku}=${x.left ?? 'made to order'}`).join(' ').slice(0, 20000)),
+  const rows = JSON.stringify(set.map(({ sku, left, was }) => ({ sku, left, was })));
+  // `was` is the number the sender saw. If a sale has changed it since, nothing at all is saved.
+  const moved = `FROM json_each(?1) w LEFT JOIN stock s ON s.sku = w.value ->> 'sku'
+    WHERE json_type(w.value, '$.was') IS NOT NULL AND w.value ->> 'was' IS NOT CASE WHEN s.sku IS NULL THEN 0 ELSE s.left END`;
+  const [now, , done] = await c.db.batch([
+    c.sql(`SELECT w.value ->> 'sku' AS sku, CASE WHEN s.sku IS NULL THEN 0 ELSE s.left END AS left ${moved}`, rows),
+    c.sql(`INSERT INTO log (at, what, detail) SELECT ?2, 'stock', ?3 WHERE NOT EXISTS (SELECT 1 ${moved})`, rows, c.now, set.map(x => `${x.sku}=${x.left ?? 'made to order'}`).join(' ').slice(0, 20000)),
+    c.sql(`INSERT INTO stock (sku, left) SELECT value ->> 'sku', value ->> 'left' FROM json_each(?1) WHERE NOT EXISTS (SELECT 1 ${moved}) ON CONFLICT (sku) DO UPDATE SET left = excluded.left`, rows),
   ]);
+  if (!done.meta.changes) refuse(409, 'moved', 'Stock moved while you were editing. Nothing was saved.', { lines: now.results });
   return { ok: true };
 }
 
@@ -198,8 +203,9 @@ export const setSettings = async c => saveSettings(c, await body(c.request));
 // ---- People
 
 export async function list(c) {
-  const [n, rows] = await c.db.batch([c.sql('SELECT COUNT(*) AS n FROM list'), c.sql('SELECT email, code, at FROM list ORDER BY at DESC, email LIMIT 500')]);
-  return { total: n.results[0].n, list: rows.results };
+  // One person may wait for several pieces, so there can be more rows than people.
+  const [n, rows] = await c.db.batch([c.sql('SELECT COUNT(*) AS total, COUNT(DISTINCT email) AS people FROM list'), c.sql('SELECT email, code, at FROM list ORDER BY at DESC, email LIMIT 500')]);
+  return { ...n.results[0], list: rows.results };
 }
 export const messages = async c => ({ messages: (await c.sql('SELECT id, at, email, order_id AS "order", text, done FROM messages ORDER BY id DESC LIMIT 300').all()).results.map(m => ({ ...m, done: !!m.done })) });
 export async function setMessage(c) {

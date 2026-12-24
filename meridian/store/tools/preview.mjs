@@ -1,10 +1,10 @@
 // Writes the private preview: one page that runs the whole shop in the browser.   node tools/preview.mjs <pictures folder> <sql.js dist folder> [out]
-import { readFileSync as read, writeFileSync as write, mkdirSync as mk, rmSync, cpSync, readdirSync, linkSync, copyFileSync, existsSync } from 'node:fs'
+import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, readdirSync, linkSync, copyFileSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frame, home } from '../web/pages.js'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), [pics, sql, o] = process.argv.slice(2), out = resolve(o || join(root, 'preview')), json = f => JSON.parse(read(join(root, f), 'utf8'))
-rmSync(out, { recursive: true, force: true }); mk(join(out, 'data'), { recursive: true })
+mk(join(out, 'data'), { recursive: true })                                      // writes over an earlier preview and removes nothing
 for (const d of ['web', 'server', 'desk']) cpSync(join(root, d), join(out, d), { recursive: true, filter: f => !/fonts|touch\.png|live\.js|doc\.js|paths\.js|start\.js|index\.html/.test(f.slice(root.length)) })
 for (const f of ['catalog', 'marks', 'trims']) copyFileSync(join(root, `data/${f}.json`), join(out, `data/${f}.json`))
 for (const f of ['sql-wasm-inline.js', 'sql-asm.js']) copyFileSync(join(sql, f), join(out, 'web/preview', f))
@@ -26,5 +26,5 @@ write(join(out, 'index.html'), `<!DOCTYPE html>
 <script type="module" src="web/preview/main.js"></script>
 </body></html>
 `)
-let n = 0; for (const d of 'ikstzgb') { if (!existsSync(join(pics, d))) continue; mk(join(out, d)); for (const f of readdirSync(join(pics, d))) { n++; try { linkSync(join(pics, d, f), join(out, d, f)) } catch { copyFileSync(join(pics, d, f), join(out, d, f)) } } }
+let n = 0; for (const d of 'ikstzgb') { if (!existsSync(join(pics, d))) continue; mk(join(out, d), { recursive: true }); for (const f of readdirSync(join(pics, d))) { n++; try { linkSync(join(pics, d, f), join(out, d, f)) } catch { copyFileSync(join(pics, d, f), join(out, d, f)) } } }
 console.log('preview', out, n, 'pictures')

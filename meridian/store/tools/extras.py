@@ -1,11 +1,12 @@
 """The small pictures and marks made from the big ones.
-python3 extras.py <pictures folder> <brand page folder> <brand pictures folder> <Grenze.ttf> <Ysabeau.ttf>
+python3 extras.py <pictures folder> <brand page folder> <brand pictures folder> <Grenze.ttf> <Ysabeau.ttf> [codes, such as hd06 oh12]
+With codes it makes only the thumbs and link cards of those pieces.
   k/<code>-<n>.webp  320x400 for the bag, orders and the desk      z/<code>.webp  close-ups      b/<name>.webp  tag, label, box, nave, window
   o/<code>.jpg       1200x630 for links people send each other     data/marks.json  the symbol and the wordmark at 48 half hours"""
 import sys, os, json, re, shutil
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
-shop, page, brand, head, text = sys.argv[1:6]; HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); cat = json.load(open(HERE+'/data/catalog.json'))
+shop, page, brand, head, text = sys.argv[1:6]; only = sys.argv[6:]; HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); cat = json.load(open(HERE+'/data/catalog.json')); some = [p for p in cat['pieces'] if not only or p['code'] in only]
 SKY = {'06': '#9db4c4', '12': '#dfe0db', '18': '#d0913f', '00': '#121316'}; INK = {'06': '#0e1a22', '12': '#14161a', '18': '#221405', '00': '#e6e8e3'}; BRASS = {'06': '#7d5f1c', '12': '#a9832f', '18': '#6b460c', '00': '#b08d3e'}
 for d in 'kzbo': os.makedirs(f'{shop}/{d}', exist_ok=True)
 
@@ -22,9 +23,10 @@ def card(name, hour, shot, title, sub, size=104):
     for l in lines: d.text((60, y), l, font=f, fill=INK[hour]); y += size*.94
     d.text((62, y+22), sub, font=ImageFont.truetype(text, 36), fill=INK[hour]); im.save(f'{shop}/o/{name}.jpg', quality=86, optimize=True, progressive=True)
 with ThreadPoolExecutor(4) as ex:
-    list(ex.map(thumb, [(p, n) for p in cat['pieces'] for n in range(5)]))
+    list(ex.map(thumb, [(p, n) for p in some for n in range(5)]))
     G = {g['code']: g['name'] for g in cat['garments']}
-    list(ex.map(lambda p: card(p['code'], p['hour'], f"{shop}/i/{p['code']}-{p['lead']}-{p['side']}.webp", p['name'], G[p['garment']]), cat['pieces']))
+    list(ex.map(lambda p: card(p['code'], p['hour'], f"{shop}/i/{p['code']}-{p['lead']}-{p['side']}.webp", p['name'], G[p['garment']]), some))
+if only: print('thumbs and cards for', len(some), 'pieces'); sys.exit()
 card('meridian', '12', f'{shop}/i/ot12-2-b.webp', 'Meridian', '52 pieces for four hours of the day', 150)
 for p in cat['pieces']: shutil.copy(f"{page}/z/{p['code']}.webp", f"{shop}/z/{p['code']}.webp")
 for n in ('tag', 'label', 'box', 'nave', 'window'): shutil.copy(f'{brand}/{n}.webp', f'{shop}/b/{n}.webp')

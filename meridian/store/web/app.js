@@ -158,7 +158,7 @@ const pages = {
       if (shop) $('#shipnote').textContent = `${price(p.code) >= shop.ship.free_over ? 'Free shipping' : `Shipping ${cash(shop.ship.flat)}, free from ${cash(shop.ship.free_over)}`}. With you in ${shop.ship.min_days} to ${shop.ship.max_days} working days. 30 days to send it back.`
     }
     let seen = true; const stick = () => { $('#stick').hidden = seen || add.hidden }
-    const eye = new IntersectionObserver(([e]) => { seen = e.isIntersecting || e.boundingClientRect.top > 0; stick() }); eye.observe(add); leave.push(() => eye.disconnect())
+    const eye = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; stick() }, { rootMargin: '0px 0px 99999px 0px' }); eye.observe(add)   // seen: on the screen or still below it; leave.push(() => eye.disconnect())
     pick.addEventListener('change', e => { if (e.target.name === 'color') { color = +e.target.value; if (view === 'z') view = p.side; if (spin?.on) spin.wear(color); else show(view); X.mark?.(p.slug, color) } else size = e.target.value; dress() })
     pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
     $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: 'smooth' }); note.textContent = 'Pick a size first.' }
@@ -206,6 +206,12 @@ export function start(setup) {
   X = setup; const old = keep.get('bag'); lines = Array.isArray(old) ? old.filter(l => readSku(X.cat, l?.sku) && Number.isInteger(l.qty) && l.qty > 0).slice(0, 40) : []
   addEventListener('storage', e => { if (e.key === 'meridian.bag') { lines = keep.get('bag') || []; saveBag(); drawBag() } })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() }); addEventListener('pageshow', e => { if (e.persisted) { drawBag(); refresh() } })
+  // name the picture that was tapped, so the browser can carry it over to the next page
+  document.addEventListener('click', e => {
+    const a = e.target.closest?.('.cell,.track a'); if (!a || e.metaKey || e.ctrlKey) return
+    for (const el of $$('[data-fly]')) { el.style.viewTransitionName = ''; delete el.dataset.fly }
+    const im = a.matches('.cell') ? $('.pic', a) : $$('.hang')[+a.dataset.i]; if (im) { im.style.viewTransitionName = 'shot'; im.dataset.fly = 1 }
+  }, true)
   setInterval(beat, 1000); open(); refresh()
 }
 export function open() {

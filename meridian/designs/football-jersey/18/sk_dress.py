@@ -7,7 +7,11 @@ from sk_satin import *
 from sk_silk import stitches
 from shapely.geometry import Polygon, box as bxx
 CX=54.2
-def put(cv,im,box,pp): return over(cv,im,int(round(box[0]*pp)),int(round(box[1]*pp)))
+def put(cv,im,box,pp):
+    """over(), but only the touched window is copied: the print file is large"""
+    x,y=int(round(box[0]*pp)),int(round(box[1]*pp)); H,W=cv.shape[:2]; x0,y0,x1,y1=max(x,0),max(y,0),min(x+im.shape[1],W),min(y+im.shape[0],H)
+    if x1>x0 and y1>y0: cv[y0:y1,x0:x1]=over(cv[y0:y1,x0:x1],im[y0-y:y1-y,x0-x:x1-x],0,0)
+    return cv
 def lay(cv,z,m,box,pp,hexes,shade,extra=None,sh=.5,r=.3,gloss=.7,grain=.6):
     t,g=lit(z,m,pp,grain); im=colour(t,g,m,hexes,gloss)
     if extra is not None: k,hx=extra; im[...,:3]=im[...,:3]*(1-k[...,None])+np.clip(hex2rgb(hx)*(.45+.75*np.clip(t,0,1)[...,None]),0,1)*k[...,None]
@@ -53,17 +57,27 @@ def drill(m,hx,pp,X,Y):
     e=np.maximum(sdf(m),0)/pp; q=min(1,max(0,(pp-14)/22)); w=(X*.92+Y*1.1)/.115; a=np.sin(2*np.pi*w); b=n2(X*9,Y*9,4); tone=1+q*(.10*a+.05*b)-.05*(1-q)+.05*n2(X*.3,Y*.2,8)-.10*np.exp(-(e-.36)/.12)*(e>.3)
     c=np.clip(hex2rgb(hx)*tone[...,None]+q*.03*np.clip(a,0,1)[...,None],0,1); return np.dstack([c,m]).astype(np.float32)
 def saddlecloth(cv,c,pp):
-    g=clothshape(); b=(CX-24,18,CX+24,70); W,H=int(round((b[2]-b[0])*pp)),int(round((b[3]-b[1])*pp)); R=lambda q:L.raster(L.shape(q),pp,box=b)[:H,:W]; M=R(g); fit=lambda m:m if m.shape==(H,W) else cv2.resize(m,(W,H)); M=fit(M)
-    Y,X=(np.mgrid[0:H,0:W].astype(np.float32)+.5)/pp; X+=b[0]; Y+=b[1]; e=np.maximum(sdf(M),0)/pp; rim=1.05
+    """the cloth itself carries nothing finer than half a millimetre, so it is laid at 50 px/cm at most; the stitched number is always drawn at full size"""
+    q=min(pp,50.); b=(CX-24,18,CX+24,70); base=cloth(np.zeros((int(round((b[3]-b[1])*q)),int(round((b[2]-b[0])*q)),4),np.float32),c,q,b)
+    if q<pp: a=base[...,3:4]; base=cv2.resize(np.concatenate([base[...,:3]*a,a],-1),(int(round((b[2]-b[0])*pp)),int(round((b[3]-b[1])*pp))),interpolation=cv2.INTER_CUBIC); a=np.clip(base[...,3:4],0,1); base=np.concatenate([np.clip(base[...,:3]/np.maximum(a,1e-3),0,1),a],-1)
+    cv=put(cv,base,b,pp); del base; return digits(cv,c,pp)
+def falls(X,Y): return n1((X-CX)*.115*(1-.10*(Y-20)/45)+4.3,3)*smoothstep(18,58,Y)*1.7+.10*n2(X*.22,Y*.07,14)+.16*n2(X*.09+Y*.05,Y*.12,15)
+def cloth(cv,c,pp,b):
+    g=clothshape(); o0=(0,0,b[2]-b[0],b[3]-b[1]); W,H=int(round((b[2]-b[0])*pp)),int(round((b[3]-b[1])*pp)); R=lambda q:L.raster(L.shape(q),pp,box=b)[:H,:W]; M=R(g); fit=lambda m:m if m.shape==(H,W) else cv2.resize(m,(W,H)); M=fit(M)
+    Y,X=(np.mgrid[0:H,0:W].astype(np.float32)+.5)/pp; X+=b[0]; Y+=b[1]; e=cv2.GaussianBlur((np.maximum(sdf(M),0)/pp).astype(np.float32),(0,0),max(.6,.045*pp)); rim=1.05
     # the cloth hangs from the yoke: long soft falls, a lift at the lower corners
-    fall=n1((X-CX)*.115*(1-.10*(Y-20)/45)+4.3,3)*smoothstep(18,58,Y)*1.7+.10*n2(X*.22,Y*.07,14)+.16*n2(X*.09+Y*.05,Y*.12,15)
+    fall=falls(X,Y)
     z=.40*np.sqrt(np.clip(1-(1-np.clip(e/1.3,0,1))**2,0,1))+fall-.05*np.exp(-((e-rim-.30)/.05)**2)+.05*n2(e*.2+X*.9,Y*.9,16)*np.exp(-((e-rim-.3)/.45)**2)
     if pp>20: z+=.004*min(1,(pp-20)/20)*np.sin((X+Y)*2*np.pi/.16)
-    sh=ink(np.clip(drop(M,pp,r=.9,dx=.35,dy=.75,a=.62)*smoothstep(20.8,26,Y)+drop(M,pp,r=.2,dx=.06,dy=.12,a=.3),0,.8),c['shade']); cv=put(cv,sh,b,pp)
-    cv=lay(cv,z,M,b,pp,c['cloth'],c['shade'],None,0,gloss=.35)
+    sh=ink(np.clip(drop(M,pp,r=.9,dx=.35,dy=.75,a=.62)*smoothstep(20.8,26,Y)+drop(M,pp,r=.2,dx=.06,dy=.12,a=.3),0,.8),c['shade']); cv=put(cv,sh,o0,pp)
+    cv=lay(cv,z,M,o0,pp,c['cloth'],c['shade'],None,0,gloss=.35)
     # bound edge
-    B=M*np.clip((rim-e)*pp+.5,0,1); zb=.34*np.sqrt(np.clip(1-((e-rim/2)/(rim/2))**2,0,1))+fall+.02*n2(X*2.3,Y*2.3,18); cv=lay(cv,zb,B,b,pp,c['bind'],c['shade'],None,.25,.10,gloss=.8)
-    gs=[g]; s1=stitches(W,H,pp,gs,rim-.14,b[0],b[1],.26,.10,.05); cv=put(cv,ink(s1*.85,c['needle']),b,pp); s2=stitches(W,H,pp,gs,rim+1.0,b[0],b[1],.32,.12,.055); cv=put(cv,ink(s2*.9,c['bind'][1]),b,pp)
+    B=M*np.clip((rim-e)*pp+.5,0,1); zb=.34*np.sqrt(np.clip(1-((e-rim/2)/(rim/2))**2,0,1))+fall+.02*n2(X*2.3,Y*2.3,18); cv=lay(cv,zb,B,o0,pp,c['bind'],c['shade'],None,.25,.10,gloss=.8)
+    gs=[g]; s1=stitches(W,H,pp,gs,rim-.14,b[0],b[1],.26,.10,.05); cv=put(cv,ink(s1*.85,c['needle']),o0,pp); s2=stitches(W,H,pp,gs,rim+1.0,b[0],b[1],.32,.12,.055); cv=put(cv,ink(s2*.9,c['bind'][1]),o0,pp)
+    return cv
+def digits(cv,c,pp):
+    b=(CX-17,25,CX+17,58); W,H=int(round((b[2]-b[0])*pp)),int(round((b[3]-b[1])*pp)); R=lambda q:L.raster(L.shape(q),pp,box=b)[:H,:W]; fit=lambda m:m if m.shape==(H,W) else cv2.resize(m,(W,H))
+    Y,X=(np.mgrid[0:H,0:W].astype(np.float32)+.5)/np.float32(pp); X+=b[0]; Y+=b[1]; fall=falls(X,Y).astype(np.float32)
     # number: twill on twill, satin edge
     n=number().at(CX,41.6); lo=L.grow_shape(n,.72,corner='round')
     dn=ink(np.clip(drop(fit(R(lo.geom)),pp,r=.35,dx=.10,dy=.18,a=.42),0,.6),c['shade']); cv=put(cv,dn,b,pp)

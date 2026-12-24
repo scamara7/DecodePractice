@@ -72,8 +72,8 @@ def build(part,mode):
         for i in range(12): a=math.radians(30*i+15); parts.append(rivet(3.25*math.sin(a),3.25*math.cos(a),3.5,.3))
         # the winding ratchet, its click and spring, riding on the spokes
         rt=_shape([_tooth_ring(36,.52,'ratchet')]); parts.append(put(solid(rt.difference(disc(6.9)).union(so.unary_union([sa.rotate(sg.box(-.75,3,.75,7.6),60*i,origin=(0,0)) for i in range(6)])).union(disc(4.6)),1.0,.22,6,profile='chamfer',mat=MN),z=2.95))
-        ck=sym(np.array([(0,0),(1.05,.6),(1.0,2.4),(.62,4.2),(.30,5.7),(0,6.1)])).union(disc(1.25,0,1.0)); parts.append(put(solid(rnd(ck,.12),.8,.2,6,mat=H),14.2,3.6,2.95,rz=63)); parts.append(rivet(13.3,4.05,3.7,.75))
-        bs=smooth_path(np.array([(17.6,9.2,3.3),(14.6,8.9,3.4),(12.2,7.2,3.4),(11.3,5.6,3.4)]),60); parts.append(tube(bs,.26,mat=RV)); parts.append(rivet(17.4,9.2,3.6,.6))
+        ck=sym(np.array([(0,0),(1.05,.6),(1.0,2.4),(.62,4.2),(.30,5.7),(0,6.1)])).union(disc(1.25,0,1.0)); parts.append(put(solid(rnd(ck,.12),.8,.2,6,mat=H),14.66,.0,2.98,rz=49)); parts.append(rivet(13.9,.66,3.75,.80))
+        bs=smooth_path(np.array([(20.9,4.6,4.15),(17.6,5.3,4.1),(14.4,4.7,3.6),(11.9,3.3,3.5)]),60); parts.append(tube(bs,.26,mat=RV)); parts.append(rivet(20.9,4.6,4.0,.62))
         put(group(parts),0,0,2.5,rz=33.5,rx=-13,ry=17)
         # ---- somebody lives here: a sparrow's nest on the inside of the rim, four eggs
         if ID: SW,EGG=ST,EG

@@ -5,7 +5,7 @@ _s=importlib.util.spec_from_file_location('bando12_geo',HERE+'/geo.py'); g=impor
 G='walking-tee'; BOX=dict(front=(18.,-10.,98.,74.),back=(3.,-10.,83.,74.))
 # metal ramps, dark to light: every colorway is its own alloy and its own polish
 STER=[(0,'#040508'),(.2,'#181b21'),(.42,'#585e67'),(.64,'#b9bec5'),(.86,'#eef0f2'),(1,'#ffffff')]
-META=dict(id='walking-tee-12', garment=G, hour='12', name='Bandolier', hero='front', lead=4, crop=('front',33.,39.),
+META=dict(id='walking-tee-12', garment=G, hour='12', name='Bandolier', hero='front', lead=4, crop=('front',35.6,36.0),
   line='A thorned silver chain worn like a bandolier, twelve links round you, with a lock that opens at noon.',
   story='Twelve cast lancet links, one for each hour, joined by rope links and carried over the right shoulder, down to the left hip and all the way up the back. The links meet at the shoulder and side seams, so it really does go round. The padlock is a clock with no hands: the hours are the letters OPENS AT NOON, and twelve is the gold one.',
   technique='Full-colour water-based digital print on a discharge underbase with a soft contact shadow printed straight into the cloth; the twelve o\'clock lancet on the lock is hot-stamped foil.',

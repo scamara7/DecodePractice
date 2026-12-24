@@ -7,7 +7,7 @@ def pal(**k): return k
 META=dict(id='button-up-00', garment=G, hour='00', name='Nocturne', hero='back', lead=4, crop=('back',34,30),
   line='An aloha shirt for people who are never up at sunset. The flower on it only opens after midnight.',
   story='Every aloha shirt is set at sunset. This one is set at 3 a.m.: the taco stand is shut until noon, the pool light is still on, the moon has parked on the water tower, and a coyote has walked out in front of the only car on the road. The bloom is queen of the night, the flower that opens after dark and is finished by sunrise.',
-  technique='Eight-screen hand-cut print, crisp edges and no halftones, on washed rayon with a soft drape; coconut-shell buttons.',
+  technique='Flat-colour print from fourteen hand-cut separations, crisp edges and no halftones, on washed rayon with a soft drape; coconut-shell buttons.',
   print='All-over, 45 cm half-drop repeat, front and back; pattern runs unbroken across the placket. Sleeves cut from the same lay.',
   colors=[dict(lat='66N',name='White Night',garment='#dfe7e6',swatch=['#152a47','#5f93a6','#ee6a4c'],button='#f4efe2',
                ink=pal(K='#152a47',H='#c3d4d8',D='#2b4f6b',M='#5f93a6',L='#bcd9d3',W='#fffdf4',S='#a9c1cb',V='#ffffff',U='#b9d3dd',N='#ffd268',O='#f2a94a',B='#fff3b8',A='#f7b733',P='#49b6d1',C='#ee6a4c')),

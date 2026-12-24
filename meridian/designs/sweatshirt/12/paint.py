@@ -32,7 +32,7 @@ def paint(part,W,c):
     ru=smoothstep(.46,.66,q['st']*.6+q['n']*.4+.12*np.exp(-q['e']/.3)*0)[...,None]*c.get('rusty',.6); irc=ir*(I*(1-ru)+rs*ru)*c.get('irongain',1.6)
     tone=(smoothstep(.22,.72,q['st']*.6+q['n']*.4)*.8)[...,None]; gc=gi*(G*(1-tone)+G2*tone)*c.get('gain',1.25); x=gc*leaf[...,None]+irc*(1-leaf-size)[...,None]+ir*B*1.7*size[...,None]
     if q['s'] is not None and part=='back':
-        yx=np.mgrid[0:H,0:W]/W; dg=(yx[1]-.5)*.80+(yx[0]-.5)*.60; lit=(.10+.90*(1-smoothstep(-.015,.045,dg)))[...,None]; s=q['s'][...,:3]*lin(c['sun'])*c.get('sunk',1.)*lit; amb=c.get('amb',.45)*lin(c.get('cool','#ffffff')); base=(G*(1-tone)+G2*tone)*leaf[...,None]*c.get('gain',1.25)+(I*(1-ru)+rs*ru)*(1-leaf-size)[...,None]*.7+B*size[...,None]; x=x*amb+s*base
+        yx=np.mgrid[0:H,0:W]/W; dg=(yx[1]-.5)*.80+(yx[0]-.5)*.60; lit=(.10+.90*(1-smoothstep(-.015,.045,dg)))[...,None]; s=q['s'][...,:3]*lin(c['sun'])*c.get('sunk',1.)*lit; amb=c.get('amb',.45)*lin(c.get('cool','#ffffff')); base=(G*(1-tone)+G2*tone)*leaf[...,None]*c.get('gain',1.25)+(I*(1-ru)+rs*ru)*(1-leaf-size)[...,None]*.7+B*size[...,None]; mt=(G*(1-tone)+G2*tone)*leaf[...,None]*gi*c.get('gain',1.25); x=x*amb+s*(base-.72*(G*(1-tone)+G2*tone)*leaf[...,None]*c.get('gain',1.25))+mt*s*c.get('metal',2.2)
     if q['J'] is not None:
         J=np.clip(q['J'][...,:2]/np.maximum(O,.05)[...,None],0,1); org=ir*c.get('amb',.45)*1.1*lin(c.get('cool','#ffffff'))+(s if q['s'] is not None else 0); st_=J[...,:1]; eg=J[...,1:2]; x=x*(1-st_-eg).clip(0,1)+org*(st_*lin(c.get('straw','#d9b06a'))*2.2+eg*lin(c.get('egg','#e8efe6'))*1.7)
     A=np.clip(q['g'][...,3],0,1); sh=np.clip(A-O,0,1)*c.get('sha',.9); im=t3.grade(np.concatenate([x*1.0,o],-1),'studio',c.get('exp',.15)); 

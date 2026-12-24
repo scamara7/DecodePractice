@@ -1,7 +1,7 @@
 import sys, os; HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,(__import__('os').environ.get('MERIDIAN') or __import__('os').getcwd())); sys.path.insert(0,HERE)
 from atelier import *; import studio as st, functools, vv_video as V
 from PIL import Image, ImageDraw, ImageFont
-G='hoodie'; CX=80.0; SW,SH=26.0,56.33; X0,Y0=CX-SW/2,5.0            # the screen: 26 x 56.3 cm
+G='hoodie'; CX=80.0; SW,SH=26.0,56.33; K=.885          # the interface is laid out on a 26 x 56.3 cm screen, printed at K = 23 x 49.9 cm so the whole phone clears the rib
 BZ,FR=.55,.42; RS=3.3                                                # black bezel, metal frame, screen corner radius (cm)
 SRC='vv'
 def rrect(xx,yy,x0,y0,x1,y1,r): dx=np.abs(xx-(x0+x1)/2)-(x1-x0)/2+r; dy=np.abs(yy-(y0+y1)/2)-(y1-y0)/2+r; return np.hypot(np.maximum(dx,0),np.maximum(dy,0))+np.minimum(np.maximum(dx,dy),0)-r
@@ -68,11 +68,12 @@ def screen(c,pp):
     g=rng(8); m=np.zeros((h,w),np.uint8)                                                         # powdered glass where it landed
     for _ in range(150): r=abs(g.normal(0,.62)); t=g.uniform(0,6.3); q=C+r*np.array([np.cos(t),np.sin(t)]); u=np.sort(g.uniform(0,6.3,4)); z=g.uniform(.05,.20)*(1.1-min(r,1)*.5); cv2.fillPoly(m,[np.round((q+z*np.stack([np.cos(u),np.sin(u)],1))*pp*16).astype(np.int32)],int(g.uniform(110,255)),cv2.LINE_AA,4)
     full(cv,f(m),'#eef4fc',.9); return cv[...,:3]
+X0,Y0=(CX-SW*K/2)/K,5.0/K
 def halo(c,W,H,pp):
     """the screen lights the cloth it is printed on"""
     q=6.; w,h=int(W/pp*q),int(H/pp*q); v=cv2.resize(V.video(c['lat'],c['look'],SRC),(int(SW*q),int(SH*q)),interpolation=cv2.INTER_AREA)**2.2; E=np.zeros((h,w,3),np.float32); x,y=int(X0*q),int(Y0*q); E[y:y+v.shape[0],x:x+v.shape[1]]=v+.05; g=blur(E,2.2*q)*.6+blur(E,5*q)*.5; g=cv2.resize(g,(W,H),interpolation=cv2.INTER_CUBIC); m=g.max(-1,keepdims=True); a=np.clip(m*c['halo']*2.2-.012,0,.75); return np.concatenate([np.clip(g/np.maximum(m,1e-4),0,1)**(1/2.2),a],-1).astype(np.float32)
 def back(c,pp):
-    cv=st.canvas(G,'back',pp); H,W=cv.shape[:2]
+    cv=st.canvas(G,'back',pp); H,W=cv.shape[:2]; pp=pp*K; CX=80./K
     if c.get('halo'): cv=halo(c,W,H,pp)
     e=BZ+FR+.5; x0,y0=int((X0-e)*pp),int((Y0-e)*pp); w,h=int((SW+2*e)*pp),int((SH+2*e)*pp); L=np.zeros((h,w,4),np.float32); yy,xx=np.mgrid[0:h,0:w].astype(np.float32); X=(xx+.5+x0)/pp; Y=(yy+.5+y0)/pp; X1,Y1=X0+SW,Y0+SH
     for ya,yb,s in ((17,20.4,-1),(21.4,24.8,-1),(18.6,24.0,1)): xe=X0-BZ-FR if s<0 else X1+BZ+FR; full(L,aa(rrect(X,Y,xe-.20,ya,xe+.20,yb,.10),pp),c['metal'][1]); full(L,aa(rrect(X,Y,xe-.20+(.0 if s<0 else .28),ya+.08,xe-.20+(.12 if s<0 else .40),yb-.08,.05),pp),c['metal'][0])
@@ -81,7 +82,7 @@ def back(c,pp):
     r=np.hypot(X-CX,Y-Y0-1.55); full(L,aa(r-.62,pp),'#020203'); full(L,aa(np.abs(r-.36)-.05,pp),'#27324a'); full(L,aa(np.hypot(X-CX+.12,Y-Y0-1.43)-.09,pp),'#9fb6e8'); return over(cv,L,x0,y0)
 def front(c,pp):
     """STORAGE FULL, on the heart"""
-    cv=st.canvas(G,'front',pp); w,h=10.4,6.3; x0,y0=CX+4.2,22.0; k=c['card']; H,W=cv.shape[:2]; a,b=int((y0-1)*pp),int((x0-1)*pp); L=np.zeros((int((h+2)*pp),int((w+2)*pp),4),np.float32); yy,xx=np.mgrid[0:L.shape[0],0:L.shape[1]].astype(np.float32); X,Y=(xx+.5)/pp-1,(yy+.5)/pp-1; d=rrect(X,Y,0,0,w,h,1.25)
+    cv=st.canvas(G,'front',pp); w,h=10.4,6.3; x0,y0=CX+5.0,23.0; k=c['card']; H,W=cv.shape[:2]; a,b=int((y0-1)*pp),int((x0-1)*pp); L=np.zeros((int((h+2)*pp),int((w+2)*pp),4),np.float32); yy,xx=np.mgrid[0:L.shape[0],0:L.shape[1]].astype(np.float32); X,Y=(xx+.5)/pp-1,(yy+.5)/pp-1; d=rrect(X,Y,0,0,w,h,1.25)
     full(L,aa(d,pp),k['bg']); full(L,aa(np.abs(d+.05)-.05,pp),k['line']); cx=w/2+1
     stamp(L,text('STORAGE FULL',.86,pp,'SpaceGrotesk-700',.035),cx,3.02,k['ink'],pp,1,.5); stamp(L,text('You will have to remember it.',.42,pp,'SpaceGrotesk-500',.012),cx,3.98 if False else 3.95,k['ink'],pp,.86,.5,.78); full(L,aa(np.abs(Y-4.25)-.03,pp)*aa(d,pp),k['line']); stamp(L,text('OK',.62,pp,'SpaceGrotesk-700',.03),cx,1+5.30,k['ok'],pp,1,.5,.5); return over(cv,L,b,a)
 def art(panel,c,pp):
@@ -91,12 +92,12 @@ META=dict(id='hoodie-00', garment=G, hour='00', name='Vertical Video',
   line='You were there. You watched it on this. One percent battery, twelve seconds, storage full.',
   story='A phone the size of your back films the show from the crowd, and every phone in the crowd is filming the same picture. The headliner is so overexposed there is nobody there. Look at the last photo taken: it is a thumb.',
   technique='Full-colour digital print on a white base, high-gloss clear gel over the screen area so the cloth reads as glass; the light around the phone is printed without a base so it sinks into the fleece.',
-  print='Back: phone 28 x 58 cm, centred, 1 cm below the hood seam, running down to the rib. Front: alert 10.4 x 6.3 cm on the wearer\'s left chest, 12 cm below the neck.',
+  print='Back: phone 25 x 52 cm, centred, 1 cm below the hood seam, ending 10 cm above the rib. Front: alert 10.4 x 6.3 cm on the wearer\'s left chest, 12 cm below the neck.',
   hero='back', lead=4, crop=('back',78,42),
   colors=[
-  dict(lat='66N',name='White Out',garment='#d9e3ec',swatch=['#1d3a63','#8fb6d8','#ff2a1f'],metal=('#ffffff','#7d8c9c'),halo=0,card=dict(bg='#0d1626',line='#38506f',ink='#ffffff',ok='#8fc4ff'),look=dict(a='#5fb4ff',b='#9ad8ff',key='#e4f2ff',haze='#a9d2f2',ring='#ffffff',star='#ffffff',fog=.95,air=11.,wk=1.3,wa=.8,wb=.8,beam=.8,ev=.85)),
-  dict(lat='23N',name='Golden Slot',garment='#e0b79c',swatch=['#ff7a1c','#7a1f3c','#ffe3b0'],metal=('#fff0dc','#8a5f45'),halo=0,card=dict(bg='#2a1018',line='#7a4038',ink='#fff1de',ok='#ff9d4a'),look=dict(a='#ff6a10',b='#ff2f5a',key='#ffd9a0',haze='#ff7a2a',ring='#ffe0a8',star='#fff2d8',fog=.36,air=18.)),
-  dict(lat='0',name='Fluorescent',garment='#d3f01c',swatch=['#ff1fb0','#4a1fff','#0a0a0c'],metal=('#fdfdfd','#3a3a44'),halo=0,card=dict(bg='#0b0910',line='#0b0910',ink='#ffffff',ok='#d3f01c'),look=dict(a='#4a18ff',b='#ff128f',key='#ffd8f4',haze='#c01cff',ring='#ffc4f0',star='#ffffff',fog=.20)),
-  dict(lat='23S',name='Second Encore',garment='#1d393e',swatch=['#ffab2e','#19b8a6','#fff0d0'],metal=('#e8dcc4','#5d5644'),halo=.30,card=dict(bg='#f2e8d2',line='#f2e8d2',ink='#12262a',ok='#c2560c'),look=dict(a='#ff9a14',b='#10b8a0',key='#ffe2b0',haze='#d98a1c',ring='#fff0c8',star='#fff4dc',fog=.17)),
-  dict(lat='66S',name='House Lights Off',garment='#0c0c0e',swatch=['#ff1c14','#ffffff','#3a3d44'],metal=('#d8dde4','#3c4046'),halo=.42,card=dict(bg='#f4f5f7',line='#f4f5f7',ink='#0c0c0e',ok='#e0190f'),look=dict(a='#ff1408',b='#ff2a10',key='#fff0ea',haze='#e01408',ring='#ffffff',star='#ffffff',fog=.13)),
+  dict(lat='66N',name='White Out',garment='#d9e3ec',swatch=['#1d3a63','#8fb6d8','#ff2a1f'],metal=('#ffffff','#7d8c9c'),halo=0,card=dict(bg='#0d1626',line='#38506f',ink='#ffffff',ok='#8fc4ff'),look=dict(a='#5fb4ff',b='#9ad8ff',key='#e4f2ff',haze='#a9d2f2',ring='#ffffff',star='#ffffff',fog=.62,air=10.,wk=1.1,wa=.7,wb=.7,beam=.9,ev=.8,bloom=.8)),
+  dict(lat='23N',name='Golden Slot',garment='#e0b79c',swatch=['#ff7a1c','#7a1f3c','#ffe3b0'],metal=('#fff0dc','#8a5f45'),halo=0,card=dict(bg='#2a1018',line='#7a4038',ink='#fff1de',ok='#ff9d4a'),look=dict(a='#ff6a10',b='#ff2f5a',key='#ffd9a0',haze='#ff7a2a',ring='#ffe0a8',star='#fff2d8',fog=.15,air=22.)),
+  dict(lat='0',name='Fluorescent',garment='#d3f01c',swatch=['#ff1fb0','#4a1fff','#0a0a0c'],metal=('#fdfdfd','#3a3a44'),halo=0,card=dict(bg='#0b0910',line='#0b0910',ink='#ffffff',ok='#d3f01c'),look=dict(a='#4a18ff',b='#ff128f',key='#ffd8f4',haze='#c01cff',ring='#ffc4f0',star='#ffffff',fog=.085)),
+  dict(lat='23S',name='Second Encore',garment='#1d393e',swatch=['#ffab2e','#19b8a6','#fff0d0'],metal=('#e8dcc4','#5d5644'),halo=.42,card=dict(bg='#f2e8d2',line='#f2e8d2',ink='#12262a',ok='#c2560c'),look=dict(a='#ff9a14',b='#10b8a0',key='#ffe2b0',haze='#d98a1c',ring='#fff0c8',star='#fff4dc',fog=.07)),
+  dict(lat='66S',name='House Lights Off',garment='#0c0c0e',swatch=['#ff1c14','#ffffff','#3a3d44'],metal=('#d8dde4','#3c4046'),halo=.42,card=dict(bg='#f4f5f7',line='#f4f5f7',ink='#0c0c0e',ok='#e0190f'),look=dict(a='#ff1408',b='#ff2a10',key='#fff0ea',haze='#e01408',ring='#ffffff',star='#ffffff',fog=.05)),
   ])

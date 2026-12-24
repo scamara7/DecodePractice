@@ -18,13 +18,15 @@ META=dict(id='football-jersey-18', garment=G, hour='18', name='Silks',
     dict(lat='66S',name='Dark Horse',garment='#131318',swatch=['#131318','#d8a33c','#34353f'],sheen=1.25,trim='#f1ebdd',cols=dict(a='#121217',b='#2b2c35',c='#d8a33c',r='#d8a33c'),stock=('#8a8478','#f1ebdd','#ffffff'),spot='#131318',pin=GOLD,cloth=('#08080b','#1b1c22','#8a8c9c'),bind=('#7a4c0c','#d8a33c','#fff0b8'),needle='#fff0c4',num='#e0ac46',edge='#f0c56a',num2='#0d0d11',edge2='#8a6220',ribbon='r',card='#131318',shade='#000000')])
 def art(panel,c,pp):
     if panel not in ('front','back'): return None
-    cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]; P=SB.pieces(c['lat'],panel); P.append((SB.BODY.intersection(SB.hem(HEM)),c['ribbon'],0,None)); need=np.zeros((H,W),np.float32); h=int(14*pp); pad=int(1.8*pp)
+    cv=st.canvas(G,panel,pp); H,W=cv.shape[:2]; P=SB.pieces(c['lat'],panel); P.append((SB.BODY.intersection(SB.hem(HEM)),c['ribbon'],0,None)); h=int(14*pp); pad=int(1.8*pp)
     for y in range(0,H,h):                                          # sewn in strips so the print file fits in memory
         a,b=max(0,y-pad),min(H,y+h+pad); im=SK.sew(W,b-a,pp,P,c['cols'],0,a/pp); e=min(H,y+h); cv[y:e,:,:3]=im[y-a:e-a]
     cv[...,3]=1.
     vis=[]; from shapely.ops import unary_union; top=None
     for g,*_ in P[::-1]: q=g if top is None else g.difference(top); vis.append(q); top=g if top is None else top.union(g)
-    s=SK.stitches(W,H,pp,[q for q in vis if q.area>2],.30,L=.30,gap=.12,w=.05); lum=cv[...,:3].mean(-1,keepdims=True); cv[...,:3]=cv[...,:3]*(1-.42*s[...,None])+(.42*s[...,None])*np.where(lum>.32,cv[...,:3]*.45,cv[...,:3]*.5+.42)
+    vis=[q for q in vis if q.area>2]
+    for y in range(0,H,h):                                          # needle lines, same strips
+        v=cv[y:y+h,:,:3]; k=.42*SK.stitches(W,v.shape[0],pp,vis,.30,0,y/pp,L=.30,gap=.12,w=.05)[...,None]; lum=v.mean(-1,keepdims=True); v[:]=v*(1-k)+k*np.where(lum>.32,v*.45,v*.5+.42)
     if panel=='back': cv=DR.saddlecloth(cv,c,pp); cv=DR.racecard(cv,c,pp,39.,HEM+3.0,(CX_-27,HEM,CX_+27,HEM+6))
-    cv=DR.stock(cv,c,pp,panel=='back'); return np.clip(cv,0,1)
+    cv=DR.stock(cv,c,pp,panel=='back'); return np.clip(cv,0,1,out=cv)
 CX_=SB.CX

@@ -43,9 +43,11 @@ export async function stripe(c, method, path, params, idempotencyKey) {
   }
 }
 
-/** Everything the payment page needs. `lines` are {sku, qty, price, name, garment, tag, image}. */
-export function sessionParams({ id, key, site, now, lines, subtotal, settings: s }) {
-  const { flat, free_over, min_days, max_days } = s.ship;
+const PACK = 2; // working days until a piece from the shelf leaves; the shop says the same
+
+/** Everything the payment page needs. `lines` are {sku, qty, price, name, garment, tag, image}. `made`: something in the order still has to be made. */
+export function sessionParams({ id, key, site, now, lines, subtotal, made, settings: s }) {
+  const { flat, free_over, min_days, max_days } = s.ship, leaves = made ? s.made_days : PACK;
   const free = free_over !== null && subtotal >= free_over;
   const tax = s.tax ? { tax_behavior: 'exclusive' } : {};
   return {
@@ -66,7 +68,7 @@ export function sessionParams({ id, key, site, now, lines, subtotal, settings: s
         type: 'fixed_amount',
         display_name: free ? 'Free shipping' : 'Shipping',
         fixed_amount: { amount: free ? 0 : flat, currency: s.currency },
-        delivery_estimate: { minimum: { unit: 'business_day', value: min_days }, maximum: { unit: 'business_day', value: max_days } },
+        delivery_estimate: { minimum: { unit: 'business_day', value: min_days }, maximum: { unit: 'business_day', value: leaves + max_days } },
         ...tax,
       },
     }],

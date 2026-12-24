@@ -461,15 +461,15 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
   })}`;
 
   /* ---------- settings ---------- */
-  const NAMES = { company: 'Company name', address: 'Address', email: 'Support email', flat: 'Shipping price', free_over: 'Free shipping from', min_days: 'At least', max_days: 'At most', countries: 'Countries', per_sku: 'Of one size', per_order: 'In one order', tax: 'Tax', order_note: 'Note to customers' };
-  const setValue = (d, k) => ({ flat: plain(d.ship.flat), free_over: d.ship.free_over === null ? '' : plain(d.ship.free_over), min_days: String(d.ship.min_days), max_days: String(d.ship.max_days), per_sku: String(d.per_sku), per_order: String(d.per_order), countries: d.countries.join(' '), tax: !!d.tax })[k] ?? d[k] ?? '';
+  const NAMES = { company: 'Company name', address: 'Address', email: 'Support email', flat: 'Shipping price', free_over: 'Free shipping from', min_days: 'At least', max_days: 'At most', made_days: 'Made-to-order pieces leave within', countries: 'Countries', per_sku: 'Of one size', per_order: 'In one order', tax: 'Tax', order_note: 'Note to customers' };
+  const setValue = (d, k) => ({ flat: plain(d.ship.flat), free_over: d.ship.free_over === null ? '' : plain(d.ship.free_over), min_days: String(d.ship.min_days), max_days: String(d.ship.max_days), made_days: String(d.made_days), per_sku: String(d.per_sku), per_order: String(d.per_order), countries: d.countries.join(' '), tax: !!d.tax })[k] ?? d[k] ?? '';
   const setChanged = (d) => Object.keys(NAMES).filter((k) => 'set-' + k in S.form && S.form['set-' + k] !== setValue(d, k));
   function settings() {
     return h`${title('Settings')}${need('settings', 'settings', 'the settings', (d) => {
       const f = (k, o = {}) => field('set-' + k, NAMES[k], { start: setValue(d, k), ...o }), n = setChanged(d).length;
       const chosen = String(val('set-countries', setValue(d, 'countries'))).split(' ').filter(Boolean);
       return h`<form data-submit="settings"><section><h2>Who you are</h2>${f('company')}${f('address', { area: 3, hint: 'Shown on orders and in emails.' })}${f('email', { type: 'email', mode: 'email' })}</section>
-        <section><h2>Shipping</h2><div class="pair">${f('flat', { mode: 'decimal', hint: `In ${unit()}` })}${f('free_over', { mode: 'decimal', hint: `In ${unit()}. Leave it empty for never.` })}</div><p class="soft">Days until it arrives</p><div class="pair">${f('min_days', { mode: 'numeric' })}${f('max_days', { mode: 'numeric' })}</div></section>
+        <section><h2>Shipping</h2><div class="pair">${f('flat', { mode: 'decimal', hint: `In ${unit()}` })}${f('free_over', { mode: 'decimal', hint: `In ${unit()}. Leave it empty for never.` })}</div><p class="soft">Working days a parcel travels. The shop adds two for packing.</p><div class="pair">${f('min_days', { mode: 'numeric' })}${f('max_days', { mode: 'numeric' })}</div>${f('made_days', { mode: 'numeric', hint: 'In working days, from the day it was paid.' })}</section>
         <section><h2>Countries you ship to</h2><ul class="lands">${chosen.map((c) => h`<li data-key="l${c}"><span>${country(c)}</span>${btn('Remove', 'land-off', { cls: 'quiet', data: { c } })}</li>`)}</ul>
           <div class="field"><label for="add-land">Add a country</label><span class="sel"><select id="add-land" name="add-land"><option value="">Pick one</option>${LANDS.filter((c) => !chosen.includes(c)).map((c) => [c, country(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, t]) => h`<option value="${c}">${t}</option>`)}</select></span></div>${told('set-countries')}</section>
         <section><h2>Most one customer can buy</h2><div class="pair">${f('per_sku', { mode: 'numeric' })}${f('per_order', { mode: 'numeric' })}</div></section>
@@ -696,6 +696,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
         if (min_days === null || max_days === null || min_days > max_days) bad('min_days', 'the days have to be whole numbers, the smaller one first.');
         body.ship = { flat, free_over, min_days, max_days };
       }
+      if (ch.includes('made_days')) body.made_days = whole(v('made_days'), 60) || bad('made_days', 'type a whole number from 1 to 60.');
       for (const k of ['per_sku', 'per_order']) if (ch.includes(k)) body[k] = whole(v(k), k === 'per_sku' ? 20 : 100) || bad(k, `type a whole number from 1 to ${k === 'per_sku' ? 20 : 100}.`);
       if (ch.includes('countries')) { body.countries = v('countries').split(' ').filter(Boolean); if (!body.countries.length) bad('countries', 'keep at least one.'); }
       if (ch.includes('tax')) body.tax = !!v('tax');

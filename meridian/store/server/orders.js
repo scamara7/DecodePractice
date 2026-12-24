@@ -34,7 +34,7 @@ export async function reserve(c, { lines, settings, site, name, key }) {
     if (slot < 0) break;
     const id = orderId(), until = c.now + (HOLD_MINUTES + 1) * 60000; // a minute after Stripe's own expiry
     try {
-      await c.db.batch([
+      const done = await c.db.batch([
         c.sql(`INSERT INTO orders (id, key, state, created, until, site, who, slot, currency, count, subtotal, shipping, total)
           VALUES (?, ?, 'hold', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, key, c.now, until, site, name, slot, settings.currency,
           lines.reduce((n, l) => n + l.qty, 0), subtotal, shipping, subtotal + shipping),
@@ -45,8 +45,9 @@ export async function reserve(c, { lines, settings, site, name, key }) {
           FROM json_each(?2) w LEFT JOIN stock s ON s.sku = w.value ->> 'sku'`, id, wanted),
         c.sql(`UPDATE stock SET left = left - (SELECT took FROM lines WHERE order_id = ?1 AND sku = stock.sku)
           WHERE sku IN (SELECT sku FROM lines WHERE order_id = ?1)`, id),
+        c.sql('SELECT MAX(made) AS made FROM lines WHERE order_id = ?', id),
       ]);
-      return { id, key, site, until, subtotal };
+      return { id, key, site, until, subtotal, made: !!done.at(-1).results[0].made };
     } catch (e) {
       if (failed(e, 'CHECK') || failed(e, 'NOT NULL')) {
         const short = await shortages(c, lines);

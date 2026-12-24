@@ -4,7 +4,7 @@ import { realDate, noon } from './noon.js';
 export const DEFAULTS = {
   mode: 'soon', drop_date: null, currency: 'usd', countries: ['US'],
   ship: { flat: 900, free_over: 20000, min_days: 3, max_days: 7 },
-  per_sku: 3, per_order: 12, tax: false, company: 'Meridian', address: '', email: '', order_note: '',
+  made_days: 15, per_sku: 3, per_order: 12, tax: false, company: 'Meridian', address: '', email: '', order_note: '',
 };
 
 export const readSettings = c => c.sql('SELECT name, value FROM settings');
@@ -42,6 +42,7 @@ const CHECK = {
   countries: [v => Array.isArray(v) && v.length && v.every(x => SHIPS.includes(x)) ? [...new Set(v)] : undefined, 'Use at least one two-letter country code Stripe can ship to, like US.'],
   ship: [v => v && whole(v.flat, 0, 100000) && (v.free_over === null || whole(v.free_over, 0, 10000000)) && whole(v.min_days, 1, 60) && whole(v.max_days, v.min_days, 60)
     ? { flat: v.flat, free_over: v.free_over, min_days: v.min_days, max_days: v.max_days } : undefined, 'Check the shipping price, the free shipping amount and the days (1 to 60, shortest first).'],
+  made_days: [v => whole(v, 1, 60) ? v : undefined, 'Use a whole number of working days from 1 to 60.'],
   per_sku: [v => whole(v, 1, 20) ? v : undefined, 'Use a whole number from 1 to 20.'],
   per_order: [v => whole(v, 1, 100) ? v : undefined, 'Use a whole number from 1 to 100.'],
   tax: [v => typeof v === 'boolean' ? v : undefined, 'Use on or off.'],

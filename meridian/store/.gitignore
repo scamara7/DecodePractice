@@ -1,4 +1,5 @@
 /dist
+/pictures
 /preview
 node_modules
 .wrangler

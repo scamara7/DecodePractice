@@ -23,10 +23,10 @@ test/               node --test files, fake Stripe
 
 ## Settings (table `settings`, JSON values; defaults in code)
 `mode`: `soon` (nothing for sale, people can join the list) | `drop` (opens at 12:00 noon **in each visitor's own time zone** on `drop_date`, e.g. `2027-03-20`) | `open`. Default `soon`.
-`currency` `usd`, `countries` (ISO list Stripe may ship to), `ship` `{flat:900, free_over:20000, min_days:3, max_days:7}` (cents), `per_sku` 3, `per_order` 12, `tax` false (Stripe Tax on or off), `company`, `address`, `email`, `order_note`.
+`currency` `usd`, `countries` (ISO list Stripe may ship to), `ship` `{flat:900, free_over:20000, min_days:3, max_days:7}` (cents), `made_days` 15 (working days until a made-to-order piece leaves), `per_sku` 3, `per_order` 12, `tax` false (Stripe Tax on or off), `company`, `address`, `email`, `order_note`.
 
 ## Public API (JSON in, JSON out; errors are `{error:'code', message:'plain sentence a customer can read', …}`)
-- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, currency, countries, ship, per_sku, per_order, company, address, email, pieces:{ot12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out.
+- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, currency, countries, ship, made_days, per_sku, per_order, company, address, email, pieces:{ot12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out.
 - `POST /api/checkout` `{lines:[{sku,qty}]}` → `{url, id, key}`. Prices come from the database, never from the browser. Reserves stock and writes the order (state `hold`) in **one atomic batch**, then creates a Stripe Checkout Session that expires in 31 minutes. If Stripe fails, the stock goes back. Errors: `409 stock` with `lines:[{sku,left}]`, `409 closed` with `opens_at`, `400 bag`, `503 pay` when no Stripe key is set, `429 slow`.
 - `POST /api/checkout/cancel` `{id,key}`: the customer came back from the payment page. Expires the Stripe session, returns the stock. Must never undo an order that was paid in the meantime.
 - `POST /api/stripe`: Stripe's webhook. Verifies the signature over the raw body, handles each event once, tolerates any order of delivery.

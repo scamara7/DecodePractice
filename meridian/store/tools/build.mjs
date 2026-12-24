@@ -1,4 +1,5 @@
-// Writes the whole site to dist/.   node tools/build.mjs <pictures folder> [--url https://the-address] [--out dist]
+// Writes the whole site to dist/.   node tools/build.mjs [pictures folder, else ./pictures] [--url https://the-address] [--out dist] [--strict]
+// --strict stops when a picture is missing, so a half-finished shop never goes online.
 // The pictures folder holds i k s t z g b o (see tools/pictures.py, extras.py, pack3d.py). It is linked, not copied, when it can be.
 import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, existsSync, readdirSync, linkSync, copyFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -9,7 +10,7 @@ import { doc, LIGHT, EARLY, FONTS } from '../web/doc.js'
 import { paths } from '../web/paths.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? '' : args.splice(i, 2)[1] }
-const url = opt('url').replace(/\/$/, ''), out = resolve(opt('out') || join(root, 'dist')), pics = args[0] && resolve(args[0])
+const url = opt('url').replace(/\/$/, ''), out = resolve(opt('out') || join(root, 'dist')), strict = args.includes('--strict'), pics = resolve(args.find(a => !a.startsWith('--')) || join(root, 'pictures'))
 const json = f => JSON.parse(read(join(root, f), 'utf8')), cat = json('data/catalog.json'), marks = json('data/marks.json'), trims = json('data/trims.json')
 mk(out, { recursive: true })                                                     // writes over an earlier build and removes nothing
 
@@ -46,5 +47,7 @@ ${[...'ikstzgbo'].map(d => `/${d}/*\n  Cache-Control: public, max-age=604800, st
   X-Robots-Tag: noindex
 `)
 let n = 0
-if (pics) for (const d of 'ikstzgbo') { if (!existsSync(join(pics, d))) continue; mk(join(out, d), { recursive: true }); for (const f of readdirSync(join(pics, d))) { n++; try { linkSync(join(pics, d, f), join(out, d, f)) } catch { copyFileSync(join(pics, d, f), join(out, d, f)) } } }
+for (const d of 'ikstzgbo') { if (!existsSync(join(pics, d))) continue; mk(join(out, d), { recursive: true }); for (const f of readdirSync(join(pics, d))) { n++; try { linkSync(join(pics, d, f), join(out, d, f)) } catch { copyFileSync(join(pics, d, f), join(out, d, f)) } } }
+const five = [0, 1, 2, 3, 4], needed = [...cat.pieces.flatMap(({ code: c }) => [...five.flatMap(i => [`i/${c}-${i}-f.webp`, `i/${c}-${i}-b.webp`, `k/${c}-${i}.webp`, `t/${c}-${i}.webp`]), `s/${c}.webp`, `z/${c}.webp`, `o/${c}.jpg`]), ...cat.garments.flatMap(({ code: g }) => [`g/${g}.json`, `g/${g}.webp`]), ...['tag', 'label', 'box', 'nave', 'window', 'neck'].map(b => `b/${b}.webp`), 'o/meridian.jpg'], gone = needed.filter(f => !existsSync(join(out, f)))
+if (gone.length) { console.log(`${gone.length} of ${needed.length} pictures are missing, the first is ${gone[0]}`); if (strict) process.exit(1) }
 console.log(`${pages.length + 1} pages, ${n} pictures, version ${v}${url ? '' : ', no --url given: links people share will have no picture'}`)

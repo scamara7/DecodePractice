@@ -19,7 +19,7 @@ export const HELP = [
     'We pack within two working days. After that the parcel takes {min_days} to {max_days} working days, and you get the tracking number by email.',
     '{costs}.',
     'We ship to {countries}. If the parcel crosses a border, your country may charge import tax when it arrives. That part goes to your government, not to us.',
-    'A piece marked “made to order” is cut after you buy it. Its page says how long that takes.'] },
+    'A piece marked “made to order” is cut after you buy it and leaves within {made_days} working days. Everything you order together travels together.'] },
   { id: 'returns', title: 'Returns and exchanges', text: [
     'You have 30 days from the day it arrives. Send it back unworn and unwashed with the tag still on.',
     'Write to us below with your order number and we answer with the address. Once the piece is back we refund the card you paid with, within five working days.',

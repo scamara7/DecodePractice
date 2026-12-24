@@ -119,6 +119,16 @@ test('made to order never runs out and nothing is given back to it', async () =>
   assert.equal(await t.left(A), 2);
 });
 
+test('a piece that still has to be made says when it leaves, on the payment page and on the order', async () => {
+  const t = await open({ stock: { [A]: 5, [B]: null }, settings: { mode: 'open', made_days: 12 } }), asked = [];
+  t.stripe = (url, init) => { if (String(url).endsWith('/checkout/sessions')) asked.push(new URLSearchParams(init.body).get('shipping_options[0][shipping_rate_data][delivery_estimate][maximum][value]')); return t.pay.fetch(url, init); };
+  assert.equal((await t.get('/api/store')).made_days, 12);
+  const order = async r => { const o = await t.get(`/api/order?id=${r.id}&key=${r.key}`); return [o.made, o.made_days]; };
+  assert.deepEqual(await order(await t.buy({ [A]: 1 })), [false, 12]);
+  assert.deepEqual(await order(await t.buy({ [A]: 1, [B]: 1 })), [true, 12]);
+  assert.deepEqual(asked, ['9', '19']); // 2 days to pack or 12 to make it, then up to 7 on the way
+});
+
 test('when Stripe is down or unwilling, the stock goes back', async () => {
   const t = await open({ stock: { [A]: 2 } });
   for (const stripe of [() => { throw new TypeError('network'); }, () => new Response('oops', { status: 502 }), () => new Response('{"error":{"message":"secret detail"}}', { status: 400 })]) {

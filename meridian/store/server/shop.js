@@ -19,7 +19,7 @@ export async function store(c) {
   }
   return {
     now: c.now, mode: s.mode, ...opening(c, s), tz: c.tz, city: c.cf.city || (c.tz.includes('/') ? c.tz.split('/').at(-1).replace(/_/g, ' ') : null),
-    currency: s.currency, countries: s.countries, ship: s.ship, per_sku: s.per_sku, per_order: s.per_order,
+    currency: s.currency, countries: s.countries, ship: s.ship, made_days: s.made_days, per_sku: s.per_sku, per_order: s.per_order,
     company: s.company, address: s.address, email: s.email, pieces: shown,
   };
 }
@@ -87,7 +87,7 @@ export async function order(c) {
   const lines = await getLines(c, o.id), s = await settings(c);
   return {
     id: o.id, state: o.state, pending: !!o.pending, created: o.created, paid: o.paid, shipped: o.shipped, delivered: o.delivered,
-    items: lines.map(lineView), count: o.count, currency: o.currency,
+    items: lines.map(lineView), made: lines.some(l => l.made), made_days: s.made_days, count: o.count, currency: o.currency,
     subtotal: o.subtotal, shipping: o.shipping, tax: o.tax, discount: o.discount, total: o.total, refunded: o.refunded,
     city: o.city || '', country: o.country || '', email: o.email ? o.email[0] : '',
     carrier: o.carrier || '', tracking: o.tracking || '', track: trackLink(o.carrier, o.tracking), note: s.order_note,

@@ -194,11 +194,11 @@ test('stock, pieces and settings are checked before they are stored, and logged'
   for (const p of [{ code: 'xx' }, { code: 'ot12' }, { code: 'ot12', price: 0 }, { code: 'ot12', price: '5' }, { code: 'ot12', state: 'gone' }]) assert.equal((await t.desk('piece', p)).status, 400);
   assert.deepEqual((await t.get('/api/store')).pieces.ot12, { price: 12000, state: 'soon', stock: ['000000', '002000', '00m000', '000000', '000000'] });
 
-  const bad = { mode: 'x', drop_date: '2027-02-30', currency: 'jpy', countries: ['US', 'KP'], ship: { flat: -1 }, per_sku: 0, per_order: 1e6, tax: 1, company: 5, email: 'x', address: 'y'.repeat(301), nope: 1, __proto__x: 1 };
+  const bad = { mode: 'x', drop_date: '2027-02-30', currency: 'jpy', countries: ['US', 'KP'], ship: { flat: -1 }, made_days: 0, per_sku: 0, per_order: 1e6, tax: 1, company: 5, email: 'x', address: 'y'.repeat(301), nope: 1, __proto__x: 1 };
   for (const [k, v] of Object.entries(bad)) { const r = await t.desk('settings', { [k]: v }); assert.equal(r.status, 400, k); assert.ok(r.fields[k]); }
   assert.equal((await t.desk('settings', { mode: 'drop' })).status, 400); // no date yet
-  s = await t.desk('settings', { mode: 'drop', drop_date: '2027-03-21', countries: ['US', 'CA'], ship: { flat: 500, free_over: null, min_days: 2, max_days: 4 }, company: ' Meridian LLC ' });
-  assert.deepEqual([s.status, s.mode, s.company], [200, 'drop', 'Meridian LLC']);
+  s = await t.desk('settings', { mode: 'drop', drop_date: '2027-03-21', countries: ['US', 'CA'], ship: { flat: 500, free_over: null, min_days: 2, max_days: 4 }, made_days: 20, company: ' Meridian LLC ' });
+  assert.deepEqual([s.status, s.mode, s.company, s.made_days], [200, 'drop', 'Meridian LLC', 20]);
   assert.equal((await t.desk('settings', { drop_date: null })).status, 400);
   assert.deepEqual((await t.desk('settings')).ship, { flat: 500, free_over: null, min_days: 2, max_days: 4 });
   assert.equal((await t.db.prepare(`SELECT COUNT(DISTINCT what) AS n FROM log WHERE what IN ('stock', 'piece', 'settings')`).first('n')), 3);

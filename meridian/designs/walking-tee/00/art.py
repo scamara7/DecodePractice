@@ -159,7 +159,9 @@ def negative(E,cloth,k=(1.,1.,1.),deep='#0a0d16'):
     return np.dstack([np.clip((R-b*(1-a[...,None]))/np.maximum(a,1e-4)[...,None],0,1),a]).astype(np.float32)
 META=dict(id='walking-tee-00', garment=G, hour='00', name='3:41 AM',
   line='A long exposure of the highway home at 3:41 in the morning, wrapped once around you.',
-  story='x', technique='x', print='x',
+  story="The shutter stayed open and the cars are gone. What is left is their light: headlights coming up one side of you, taillights going down the other, every trail crossing the side seam without a break. On the back one car leaves the stream and climbs to an exit sign set with glass reflectors. The exit is noon.",
+  technique="Water-based digital print on the cut panels before sewing, so the trails meet at the seam. On dark cloth the light sits on a discharge base; on light cloth it is printed as a film negative, in ink. The letters on the sign carry a reflective glass-bead ink and light up in a car's headlights.",
+  print="Front and back: edge to edge across one side seam, shoulder to hem. Exit sign 16.6 x 9.9 cm on the upper back.",
   colors=[
     dict(lat='66N', name='Fog Line', garment='#dfe4e6', swatch=['#10131c','#1b8fa0'], neg=1, lamps=['#fff4e2','#ff3020','#ff9a1e','#ffffff'], halation='#ff4a1c', halo=.55, gain=(1.7,1.9,1.4,1.4), signk=2.6, sign=['#00a85c','#f4f4ea','#fffbe6']),
     dict(lat='23N', name='Film Base', garment='#dd8c45', swatch=['#1a1030','#7a0f2a'], neg=1, lamps=['#ffffff','#38ffff','#ff9a1e','#ffffff'], halation='#7ab0c0', halo=.4, gain=(1.9,2.,1.5,1.5), deep='#140f26', sign_pos=1, signglow=.6, sign=['#6a0d22','#ffe9c8','#fff6e0']),

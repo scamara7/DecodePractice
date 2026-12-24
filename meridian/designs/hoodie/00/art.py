@@ -82,7 +82,7 @@ def back(c,pp):
     r=np.hypot(X-CX,Y-Y0-1.55); full(L,aa(r-.62,pp),'#020203'); full(L,aa(np.abs(r-.36)-.05,pp),'#27324a'); full(L,aa(np.hypot(X-CX+.12,Y-Y0-1.43)-.09,pp),'#9fb6e8'); return over(cv,L,x0,y0)
 def front(c,pp):
     """STORAGE FULL, on the heart"""
-    cv=st.canvas(G,'front',pp); w,h=10.4,6.3; x0,y0=CX+5.0,23.0; k=c['card']; H,W=cv.shape[:2]; a,b=int((y0-1)*pp),int((x0-1)*pp); L=np.zeros((int((h+2)*pp),int((w+2)*pp),4),np.float32); yy,xx=np.mgrid[0:L.shape[0],0:L.shape[1]].astype(np.float32); X,Y=(xx+.5)/pp-1,(yy+.5)/pp-1; d=rrect(X,Y,0,0,w,h,1.25)
+    cv=st.canvas(G,'front',pp); w,h=10.4,6.3; x0,y0=CX+10.4,17.2; k=c['card']; H,W=cv.shape[:2]; a,b=int((y0-1)*pp),int((x0-1)*pp); L=np.zeros((int((h+2)*pp),int((w+2)*pp),4),np.float32); yy,xx=np.mgrid[0:L.shape[0],0:L.shape[1]].astype(np.float32); X,Y=(xx+.5)/pp-1,(yy+.5)/pp-1; d=rrect(X,Y,0,0,w,h,1.25)
     full(L,aa(d,pp),k['bg']); full(L,aa(np.abs(d+.05)-.05,pp),k['line']); cx=w/2+1
     stamp(L,text('STORAGE FULL',.86,pp,'SpaceGrotesk-700',.035),cx,3.02,k['ink'],pp,1,.5); stamp(L,text('You will have to remember it.',.42,pp,'SpaceGrotesk-500',.012),cx,3.98 if False else 3.95,k['ink'],pp,.86,.5,.78); full(L,aa(np.abs(Y-4.25)-.03,pp)*aa(d,pp),k['line']); stamp(L,text('OK',.62,pp,'SpaceGrotesk-700',.03),cx,1+5.30,k['ok'],pp,1,.5,.5); return over(cv,L,b,a)
 def art(panel,c,pp):
@@ -92,7 +92,7 @@ META=dict(id='hoodie-00', garment=G, hour='00', name='Vertical Video',
   line='You were there. You watched it on this. One percent battery, twelve seconds, storage full.',
   story='A phone the size of your back films the show from the crowd, and every phone in the crowd is filming the same picture. The headliner is so overexposed there is nobody there. Look at the last photo taken: it is a thumb.',
   technique='Full-colour digital print on a white base, high-gloss clear gel over the screen area so the cloth reads as glass; the light around the phone is printed without a base so it sinks into the fleece.',
-  print='Back: phone 25 x 52 cm, centred, 1 cm below the hood seam, ending 10 cm above the rib. Front: alert 10.4 x 6.3 cm on the wearer\'s left chest, 12 cm below the neck.',
+  print='Back: phone 25 x 52 cm, centred, 1 cm below the hood seam, ending 10 cm above the rib. Front: alert 10.4 x 6.3 cm on the wearer\'s left chest, 7 cm below the neck.',
   hero='back', lead=4, crop=('back',78,42),
   colors=[
   dict(lat='66N',name='White Out',garment='#d9e3ec',swatch=['#1d3a63','#8fb6d8','#ff2a1f'],metal=('#ffffff','#7d8c9c'),halo=0,card=dict(bg='#0d1626',line='#38506f',ink='#ffffff',ok='#8fc4ff'),look=dict(a='#5fb4ff',b='#9ad8ff',key='#e4f2ff',haze='#a9d2f2',ring='#ffffff',star='#ffffff',fog=.62,air=10.,wk=1.1,wa=.7,wb=.7,beam=.9,ev=.8,bloom=.8)),

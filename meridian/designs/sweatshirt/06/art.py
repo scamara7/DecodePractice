@@ -4,7 +4,10 @@ import studio as st, importlib.util, functools, math, cv2
 sp_=importlib.util.spec_from_file_location('clockface_06',f'{HERE}/clockface.py'); K=importlib.util.module_from_spec(sp_); sp_.loader.exec_module(K); lin,unlin=K.lin,K.unlin
 G='sweatshirt'; I=st.spec(G)['landmarks']['front']; CX,CY=I['centre_x']-1.35,32.; SIZE=dict(h=15.2,w=8.25,t=2.16,gap=.32,slant=8.,space=1.40,colon=2.1)
 from inks import COLORS
-META=dict(id='sweatshirt-06', garment=G, hour='06', name='5:59', line='l', story='s', technique='t', print='p', colors=COLORS)
+META=dict(id='sweatshirt-06', garment=G, hour='06', name='5:59', line='One minute to six on the front. On the back it goes off, and you are already up.',
+  story='A bedside clock, stopped at the only minute that matters. The digits are built like the real thing: molded bars lit from inside, the unlit ones still showing, the glow falling on the cloth around them. The back is one minute later with the alarm light on and two words under it. There is a snooze key on the left cuff. Nobody has ever pressed it.',
+  technique='Bars in three-pass high-density screen print under a clear gel, so each one stands off the cloth; the unlit bars are the gel alone over a dark base. The glow is soft-hand water-based print with no underbase. Snooze key: molded silicone, sewn to the cuff.',
+  print='Front: digits 15.2 cm tall, centered, top edge 13 cm below the collar rib. Back: the same size, top edge 19 cm below. Snooze key 6.4 x 2.2 cm, left cuff.', colors=COLORS)
 def straight(target,a): return np.dstack([unlin(target),np.clip(a,0,1)]).astype(np.float32)
 def light_on_cloth(E,cloth):
     """light added to cloth of one colour, as straight alpha that lands on exactly that sum"""

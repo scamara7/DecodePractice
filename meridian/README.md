@@ -4,6 +4,7 @@ Brand, artwork and catalog for the Meridian clothing line. Nothing in this folde
 
 | Folder or file | What it is |
 |---|---|
+| `line-sheet.jpg` | All 52 designs on one picture, with product numbers and colors |
 | `BRIEF.md` | The brand in one document: story, rules, palette, type, legal limits |
 | `brand/logo/` | Final logos as SVG: symbol, wordmarks, seals, lockups |
 | `designs/CONCEPTS.md` | The idea behind each of the 52 designs |
@@ -14,6 +15,8 @@ Brand, artwork and catalog for the Meridian clothing line. Nothing in this folde
 | `site/` | The catalog page and the scripts that build it |
 
 Hours are `06` First Light, `12` High Noon, `18` Golden Hour and `00` Dead of Night.
+
+![All 52 designs](line-sheet.jpg)
 
 ## Make a print-size file
 

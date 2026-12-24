@@ -4,7 +4,7 @@ Premium, premium, premium streetwear. The founder asked for "a modern combo of C
 
 ## The idea
 A.M. = *ante meridiem*. P.M. = *post meridiem*. The M is Meridian: noon. **Every clock on earth already says our name.**
-And a meridian is a real object. In 1655 an astronomer opened a small hole in the roof of a cathedral in Bologna and laid a brass line across the stone floor. When the spot of sun crossed the line, it was noon. One in Rome set the city's time into the 1800s. So: gothic cathedral + timekeeping + sunlight + one brass line. That is the whole brand: Chrome Hearts' church and Rolex's clock were the same building.
+And a meridian is a real object. In 1655 an astronomer opened a small hole in the roof of a basilica in Bologna and laid a brass line across the stone floor. When the spot of sun crossed the line, it was noon. One in Rome set the city's time into the 1800s. So: gothic cathedral + timekeeping + sunlight + one brass line. That is the whole brand: Chrome Hearts' church and Rolex's clock were the same building.
 
 ## The system (4 x 5)
 Four worlds, a quarter-turn of the planet apart. When it is noon at 0 degrees, it is:

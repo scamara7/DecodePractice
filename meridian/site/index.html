@@ -214,7 +214,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
   <div>
     <h2>Every clock already says our name</h2>
     <p>A.m. is <i>ante meridiem</i>. P.m. is <i>post meridiem</i>. The M in both is Meridian, and it means noon.</p>
-    <p>In 1655 an astronomer cut a small hole in the roof of a cathedral in Bologna and set a line of brass across the floor. When the spot of sun crossed the line, it was noon. A line like it in Rome gave the whole city its time into the 1800s.</p>
+    <p>In 1655 an astronomer cut a small hole in the roof of a basilica in Bologna and set a line of brass across the floor. When the spot of sun crossed the line, it was noon. A line like it in Rome gave the whole city its time into the 1800s.</p>
     <p>The church and the clock were the same building. That building is this brand: gothic silver, watchmaking, sunlight, and one line of brass.</p>
   </div>
 </div></section>
@@ -237,7 +237,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
     <h2>The M that tells time</h2>
     <dl>
       <div><dt>The hand</dt><dd>The middle stem is a watch hand. It always points straight up, at twelve.</dd></div>
-      <div><dt>The hole</dt><dd>It is the pin the hand turns on, the sun, and the hole in the cathedral roof. It stays open. Nothing goes in it.</dd></div>
+      <div><dt>The hole</dt><dd>It is the pin the hand turns on, the sun, and the hole in the basilica roof. It stays open. Nothing goes in it.</dd></div>
       <div><dt>The letter</dt><dd>A gothic m, cut from flat planes so it can be stamped in silver, stitched, or carved.</dd></div>
     </dl>
   </div>
@@ -286,7 +286,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
   <p style="margin-top:18px">Do not launch 260 products. Launch one for every hour on the dial, sell out, then open the next hour.</p>
   <div class="drop" id="drop"></div>
   <ol class="steps">
-    <li><b>Open at noon, everywhere.</b> The shop unlocks at 12:00 local time, so one drop travels round the planet with the sun and sells out city by city.</li>
+    <li><b>Open at noon, everywhere.</b> The shop unlocks at 12:00 local time, so one drop travels around the planet with the sun and sells out city by city.</li>
     <li><b>Clear the name first.</b> Other clothing filings use the word Meridian. Have a trademark lawyer search the name and the symbol before anything is printed.</li>
     <li><b>Sample before you sell.</b> Ask the factory for one real piece of each technique: embroidery, chenille, metallic ink, silver.</li>
   </ol>
@@ -294,7 +294,7 @@ footer{padding:40px 0 64px;border-top:1px solid var(--rule)}
 
 <section class="wrap" id="files" style="padding-bottom:var(--gap)">
   <h2>Files</h2>
-  <p style="margin-top:18px">Logos are vector files that scale to any size, and the profile pictures are ready to upload. Artwork for each garment is saved from its own page: open a design, then save the front or back as a transparent PNG.</p>
+  <p style="margin-top:18px">The line sheet is one picture with every design, its product number and its five colors, for a factory, a store or a partner. Logos are vector files that scale to any size, and the profile pictures are ready to upload. Artwork for each garment is saved from its own page: open a design, then save the front or back as a transparent PNG.</p>
   <div class="files" id="logos"></div>
   <p id="nosave" class="quiet" style="margin-top:14px" hidden>Saving files is not available in this view.</p>
 </section>
@@ -446,7 +446,9 @@ async function save(btn,msg,name,make){
 }
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){dl=null}
   const L=$('#logos');if(!dl){$('#nosave').hidden=false;return}
-  for(const[t,f,x]of D.logos)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>new Blob([x],{type:'image/svg+xml'}))}}}));for(const[t,f]of D.avatars)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>(await fetch('img/'+f)).blob())}}}));drawSave();
+  const pic=(t,f)=>L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>(await fetch('img/'+f)).blob())}}}));
+  if(D.sheet)pic(...D.sheet);
+  for(const[t,f,x]of D.logos)L.append(el('button',{type:'button',className:'btn',textContent:t,on:{click(e){save(e.target,$('#nosave'),'meridian-'+f,async()=>new Blob([x],{type:'image/svg+xml'}))}}}));for(const[t,f]of D.avatars)pic(t,f);drawSave();
 })();
 
 /* ---- pictures, seats, first drop ---- */

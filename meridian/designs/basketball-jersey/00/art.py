@@ -54,7 +54,10 @@ def solidify(img,cloth,k=3.):
 def film_negative(E,cloth,deep,k=1.):
     b=hex2rgb(cloth); d=hex2rgb(deep); T=np.exp(-E*k)**.85; Rr=d+(b-d)*T; a=np.clip(((b-Rr)/(b-d+1e-6)).max(-1),0,1); a[a<.004]=0; return np.dstack([np.clip((Rr-b*(1-a[...,None]))/np.maximum(a,1e-4)[...,None],0,1),a]).astype(np.float32)
 def finish(img,panel,pp): img[...,3]*=1-smoothstep(.34,.66,cv2.GaussianBlur(st.zone(G,panel,'trim',pp),(0,0),max(.6,.16*pp))); return np.clip(img,0,1)                 # ribs stay clean
-META=dict(id='basketball-jersey-00', garment=G, hour='00', name='Totality', line='x', story='x', technique='x', print='x', colors=[
+META=dict(id='basketball-jersey-00', garment=G, hour='00', name='Totality', line='A total eclipse of the sun, and the moon is a basketball.',
+  story='The one night that falls in the middle of the day. The ball covers the sun exactly, the last bead of daylight breaks over the top edge, and the corona streams away along field lines worked out for that shape. Turn around and the number does the same thing: the light has to bend around a 12. Two of the five are printed as negatives, the way observatories kept their eclipse plates.',
+  technique='Edge-to-edge sublimation on the cut panels of a polyester mesh, so nothing sits on top of the cloth and the light runs off every side. Neck and arm binding dyed to match, sewn on after.',
+  print='All over, front and back, edge to edge. Front: ball 32.4 cm across, centered, top edge 8 cm below the V. Back: number 31 cm tall, top edge 15.4 cm below the collar.', colors=[
     dict(lat='66N', name='Glass Plate', garment='#e6e8e5', trim='#15171d', swatch=['#0b0e18','#5a6a86'], neg='#07090f', color='#ffffff', tint='#ffd9a4', gain=13., ball=('ghost','#2a3140')),
     dict(lat='23N', name='Hardwood', garment='#d9a55c', trim='#1a0906', swatch=['#1a0906','#7a2a12'], neg='#1c0704', color='#ffffff', tint='#7fd0ff', gain=13., ball=('#0a0504','#c89a78'), rimc='#c8641e'),
     dict(lat='0', name='Red Shift', garment='#b30d1c', trim='#0c0909', swatch=['#ffffff','#0c0909'], color='#ffffff', tint='#ff9a86', ball=('#070505','#c8b4b0')),

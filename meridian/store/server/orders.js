@@ -5,7 +5,7 @@ import { stripe, StripeError, sessionParams, HOLD_MINUTES } from './stripe.js';
 import { refuse, note } from './web.js';
 import { mail } from './mail.js';
 
-const HOLDS = 3; // open holds per address
+export const HOLDS = 10; // open holds per address: an office or a phone network can put many customers behind one
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 export const isOrderId = s => typeof s === 'string' && s.length === 8 && s[0] === 'M' && [...s.slice(1)].every(x => LETTERS.includes(x));
 
@@ -63,12 +63,12 @@ export async function shortages(c, lines) {
   return lines.filter(l => !left.has(l.sku) || (left.get(l.sku) !== null && left.get(l.sku) < l.qty)).map(l => ({ sku: l.sku, left: left.get(l.sku) ?? 0 }));
 }
 
-/** A free place among this address's holds. When all are taken, the oldest are let go first. */
+/** A free place among this address's holds. When all are taken, the oldest are let go, but never one from the last ten minutes: somebody may be typing a card number. */
 async function freeSlot(c, name) {
   const read = async () => (await c.sql(`SELECT * FROM orders WHERE who = ? AND slot IS NOT NULL AND state = 'hold' ORDER BY created, id`, name).all()).results;
   let open = await read();
   if (open.length >= HOLDS) {
-    for (const o of open.slice(0, open.length - HOLDS + 1)) await reconcile(c, o, true).catch(e => { if (!(e instanceof StripeError)) throw e; });
+    for (const o of open.slice(0, open.length - HOLDS + 1).filter(o => c.now - o.created > 600000)) await reconcile(c, o, true).catch(e => { if (!(e instanceof StripeError)) throw e; });
     open = await read();
   }
   return Array.from({ length: HOLDS }, (_, i) => i).find(i => !open.some(o => o.slot === i)) ?? -1;

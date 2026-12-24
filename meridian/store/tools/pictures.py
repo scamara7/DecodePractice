@@ -62,7 +62,7 @@ def one(d):
     for n, c in enumerate(m.META['colors']):
         A = {p: st.render(m, p, c, pp) for p in ps}; A = {p: None if a is None else np.array(a, np.float32) for p, a in A.items()}; tex = np.empty((Q['h'], Q['w'], 3), np.float32); tex[:] = lin(hex2rgb(c['garment'])); P = {}
         for p in ps: w, h = st.size(gid, p, pp); P[p] = cloth(sh['front'], p, c, A[p], w, h); x, y, w, h = Q['panels'][p]; tex[y:y+h, x:x+w] = cv2.resize(P[p], (w, h), interpolation=cv2.INTER_AREA)[:Q['h']-y, :Q['w']-x]
-        cv2.imwrite(f'{OUT}/t/{code}-{n}.webp', (np.clip(srgb(tex), 0, 1)[..., ::-1]*255+.5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 84])
+        cv2.imwrite(f'{OUT}/t/{code}-{n}.webp', (np.clip(srgb(tex), 0, 1)[..., ::-1]*255+.5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 74])
         for r, v in enumerate(('front', 'back')): im = photo(sh[v], P, c); f = frame(im, W, H); put(f'{OUT}/i/{code}-{n}-{v[0]}', f, 82); sheet[r*CH:(r+1)*CH, n*CW:(n+1)*CW] = frame(im, CW, CH)
     put(f'{OUT}/s/{code}', sheet, 80); open(mk, 'w').write(''); print(code, round(time.time()-t, 1), 's', flush=True)
 if __name__ == '__main__':

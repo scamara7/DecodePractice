@@ -10,17 +10,20 @@ import { mount } from '../../desk/desk.js'
 import { openD1 } from './sqlite.js'
 import { fakeStripe } from './stripe.js'
 import { demo } from './demo.js'
+import { pictures } from './packs.js'
 
 const $ = s => document.querySelector(s), json = f => fetch(f).then(r => r.json()), SITE = 'https://preview.meridian.example', tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-const cat = catalog, [marks, trims] = await Promise.all([json('data/marks.json'), json('data/trims.json')]), app = $('#app'), keys = {}
-const paths = {
+const cat = catalog, [marks, trims] = await Promise.all([json('data/marks.json'), json('data/trims.json')]), app = $('#app')
+let keys = {}; try { keys = JSON.parse(localStorage.getItem('meridian.preview.orders')) || {} } catch { /* no storage: the orders last as long as the page */ }
+const know = (id, key) => { keys[id] = key; try { localStorage.setItem('meridian.preview.orders', JSON.stringify(keys)) } catch { /* same */ } }
+const pix = pictures(cat), paths = {
   href(page, arg, color) {
     if (page === 'home') return '#home'
     if (page === 'piece') return `#p-${arg}${Number.isInteger(color) && color !== cat.pieces.find(p => p.slug === arg).lead ? '-c' + color : ''}`
-    if (page === 'order' && arg) { keys[arg.id] = arg.key; return '#order-' + arg.id }
+    if (page === 'order' && arg) { know(arg.id, arg.key); return '#order-' + arg.id }
     return '#' + page + (arg ? '-' + arg : '')
   },
-  pic: (c, n, v) => `i/${c}-${n}-${v}.webp`, small: (c, n) => `k/${c}-${n}.webp`, sheet: c => `s/${c}.webp`, close: c => `z/${c}.webp`, img: n => `b/${n}`, mesh: g => `g/${g}.json`, light: g => `g/${g}.webp`, cloth: (c, n) => `t/${c}-${n}.webp`,
+  pic: (c, n, v) => pix.url(`i/${c}-${n}-${v}`), small: (c, n) => pix.url(`k/${c}-${n}`), sheet: c => `s/${c}.webp`, close: c => pix.url(`z/${c}`), img: n => `b/${n}`, mesh: g => `g/${g}.json`, light: g => `g/${g}.webp`, cloth: (c, n) => pix.later(`t/${c}-${n}`),
 }
 const x = { cat, ...paths, word: marks.hours[24][0], symbol: marks.symbol }, all = routes(cat)
 
@@ -68,8 +71,9 @@ function draw() {
   const r = read(), room = r.page === 'desk'
   shopCss.disabled = room; deskCss.disabled = !room; $('#swap').textContent = room ? 'Back to the shop' : 'Back office'; $('#swap').href = room ? '#home' : '#desk'; $('#again').hidden = !room; app.className = room ? 'desk' : ''
   app.innerHTML = ''
-  if (room) { document.title = 'Meridian desk'; app.textContent = 'Opening…'; (jar ? Promise.resolve() : call('desk/in', { password: env.DESK_PASSWORD })).then(() => { if (read().page !== 'desk') return; app.textContent = ''; unmount = mount(app, { catalog: cat, api: Object.assign((p, b) => call('desk/' + p, b), { preview: true }), picture: (c, n, v) => cat.pieces.find(p => p.code === c)?.side === v ? paths.small(c, n) : paths.pic(c, n, v), onSettings: refresh }) }, e => { app.textContent = e.message }); return }
+  if (room) { document.title = 'Meridian desk'; app.textContent = 'Opening…'; (jar ? Promise.resolve() : call('desk/in', { password: env.DESK_PASSWORD })).then(() => { if (read().page !== 'desk') return; app.textContent = ''; unmount = mount(app, { catalog: cat, api: Object.assign((p, b) => call('desk/' + p, b), { preview: true }), picture: paths.small, onSettings: refresh }) }, e => { app.textContent = e.message }); return }
   const hit = all.find(([p, a]) => p === r.page && (p !== 'piece' || a === r.arg)), page = r.page === 'pay' ? { title: 'Payment', page: 'pay', html: '<main id="main" class="page" data-page="pay"><div class="till" id="till"></div></main>' } : hit ? hit[2](x) : lost(x)
+  if (page.page === 'piece') pix.load(`p/${cat.pieces.find(p => p.slug === r.arg).code}.json`)
   app.innerHTML = frame(x, page.html, page.page); document.title = page.page === 'home' ? 'Meridian store' : `${page.title}, Meridian`; open()
   if (page.page === 'pay') drawTill()
 }
@@ -91,19 +95,19 @@ document.addEventListener('click', e => {
 function drawTill() {
   const box = $('#till'), s = till.sessions.find(q => q.id === session)
   if (!s || s.status !== 'open') { box.innerHTML = `<h1>Nothing to pay</h1><a class="btn main" href="#shop">See all 52</a>`; return }
-  const hold = away
+  const back = new URL(s.sent.success_url), quit = new URL(s.sent.cancel_url)               // the same two addresses the real page would send you to
   box.innerHTML = `<h1>Stripe’s page opens here</h1><p>On the live store you are now on Stripe’s own payment page: address, card, Apple Pay, Google Pay. This is a preview, so there is no card and nothing is charged.</p>
 <div class="stub">${s.sent.line_items.map(l => `<div><span>${esc(l.price_data.product_data.name)}${l.quantity > 1 ? ` × ${l.quantity}` : ''}</span><span>${money(l.price_data.unit_amount * l.quantity, s.currency)}</span></div>`).join('')}<div><span>Shipping</span><span>${s.total_details.amount_shipping ? money(s.total_details.amount_shipping, s.currency) : 'Free'}</span></div><div class="big"><span>Total</span><span>${money(s.amount_total, s.currency)}</span></div></div>
 <button class="btn main" type="button" id="testorder">Place a test order</button><button class="btn" type="button" id="nevermind">Change my mind</button><p class="said" role="status"></p>`
-  $('#testorder').onclick = async e => { e.target.disabled = true; try { await till.pay(s.id, { email: 'ada@example.com', name: 'Ada Sample', address: { line1: '12 Noon Street', city: 'Brooklyn', state: 'NY', postal_code: '11201', country: 'US' } }); keep(); clicked = true; location.hash = '#order' } catch (err) { $('#till .said').textContent = err.message; e.target.disabled = false } }
-  $('#nevermind').onclick = () => { away = hold; clicked = true; location.hash = '#bag' }
+  $('#testorder').onclick = async e => { e.target.disabled = true; try { await till.pay(s.id, { email: 'ada@example.com', name: 'Ada Sample', address: { line1: '12 Noon Street', city: 'Brooklyn', state: 'NY', postal_code: '11201', country: 'US' } }); keep(); clicked = true; location.hash = paths.href('order', { id: back.searchParams.get('id'), key: back.searchParams.get('key') }) } catch (err) { $('#till .said').textContent = err.message; e.target.disabled = false } }
+  $('#nevermind').onclick = () => { away = { id: quit.searchParams.get('back'), key: quit.searchParams.get('key') }; clicked = true; location.hash = '#bag' }
 }
 
 // ——— start
 start({
   cat, ...paths, api: call, words: async () => marks.hours, trim: c => trims[c], lined: c => trims.lined[c],
   here() { const r = read(); if (r.page === 'bag' && away) { const a = away; away = null; return { ...r, back: a.id, key: a.key } } return r },
-  go(url) { if (url.startsWith('https://checkout.stripe.com/')) { session = url.split('/').pop(); try { away = JSON.parse(localStorage.getItem('meridian.hold')) } catch { away = null } clicked = true; location.hash = '#pay' } else location.hash = url },
+  go(url) { if (url.startsWith('https://checkout.stripe.com/')) { session = url.split('/').pop(); clicked = true; location.hash = '#pay' } else location.hash = url },
   mark(slug, color) { last = paths.href('piece', slug, color); history.replaceState(null, '', last) },
 })
 $('#again').onclick = async e => { e.target.disabled = true; jar = ''; ready = setUp(true); await ready; e.target.disabled = false; await refresh(); show() }

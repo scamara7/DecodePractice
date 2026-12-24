@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER
 CREATE INDEX IF NOT EXISTS log_ref ON log (ref);
 `;
 // stock_there  lets the shop read only what is in stock, not all 1,500 rows on every visit
-// orders.slot  one of 3 places an address may hold at once; the unique index makes that limit race-proof
+// orders.slot  one of the ten places an address may hold at once; the unique index makes that limit race-proof
 // lines.took   how many were really taken from counted stock and not yet given back (0 for made to order)
 // lines.short  paid for, but the stock was gone
 

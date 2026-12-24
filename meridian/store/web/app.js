@@ -21,7 +21,7 @@ const nowMs = () => Date.now() + (shop?.skew || 0)
 const names = new Intl.DisplayNames(['en'], { type: 'region' })
 const listing = a => new Intl.ListFormat('en').format(a)
 function settingText(k) {
-  const s = shop.ship, m = { min_days: s.min_days, max_days: s.max_days, flat: cash(s.flat), free_over: cash(s.free_over), currency: { usd: 'US dollars', eur: 'euros', gbp: 'British pounds', cad: 'Canadian dollars', aud: 'Australian dollars' }[shop.currency] || shop.currency.toUpperCase(), company: shop.company || 'Meridian', address: shop.address || 'Write to us and we send you our postal address.', countries: listing(shop.countries.slice(0, 12).map(c => (c === 'US' || c === 'GB' || c === 'AE' || c === 'NL' ? 'the ' : '') + names.of(c))) + (shop.countries.length > 12 ? ` and ${shop.countries.length - 12} more countries` : '') }
+  const s = shop.ship, m = { min_days: s.min_days, max_days: s.max_days, costs: s.flat === 0 ? 'Shipping is free' : `Shipping is ${cash(s.flat)} an order${s.free_over === null ? '' : `, and free from ${cash(s.free_over)}`}`, currency: { usd: 'US dollars', eur: 'euros', gbp: 'British pounds', cad: 'Canadian dollars', aud: 'Australian dollars' }[shop.currency] || shop.currency.toUpperCase(), company: shop.company || 'Meridian', address: shop.address || 'Write to us and we send you our postal address.', countries: listing(shop.countries.slice(0, 12).map(c => (c === 'US' || c === 'GB' || c === 'AE' || c === 'NL' ? 'the ' : '') + names.of(c))) + (shop.countries.length > 12 ? ` and ${shop.countries.length - 12} more countries` : '') }
   return m[k] ?? ''
 }
 
@@ -62,11 +62,11 @@ const trouble = {}                                                              
 function bagHTML(tag) {
   const rows = lines.map(l => ({ l, i: readSku(X.cat, l.sku) })).filter(r => r.i)
   if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.pic('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi called Noon." width="1200" height="1500"><h2>Nothing in here yet</h2><p>Noon is guarding an empty bag.</p><a class="btn main" href="${X.href('shop')}">See all 52</a></div></div>`
-  const goods = rows.reduce((a, { l, i }) => a + price(i.p.code) * l.qty, 0), s = shop?.ship, free = s && goods >= s.free_over, post = s ? free ? 0 : s.flat : 0, bad = rows.some(({ l, i }) => l.sku in trouble || level(i.p.code, i.color, i.size) === '0')
+  const goods = rows.reduce((a, { l, i }) => a + price(i.p.code) * l.qty, 0), s = shop?.ship, free = s && (s.flat === 0 || (s.free_over !== null && goods >= s.free_over)), post = s ? free ? 0 : s.flat : 0, bad = rows.some(({ l, i }) => l.sku in trouble || level(i.p.code, i.color, i.size) === '0')
   return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div>${rows.map(({ l, i }) => {
     const out = shop && level(i.p.code, i.color, i.size) === '0', left = trouble[l.sku], msg = left === 0 || out ? 'Sold out. Take it out to go on.' : left ? `Only ${left} left.` : ''
     return `<div class="item" data-hour="${i.p.hour}" data-sku="${esc(l.sku)}"><img src="${X.small(i.p.code, i.color)}" alt="" width="1200" height="1500"><div><h3><a href="${X.href('piece', i.p.slug, i.color)}">${esc(i.p.name)}</a></h3><p>${esc(i.g.name)}, ${esc(i.name)}, ${esc(i.size)}</p>${msg ? `<p class="bad">${msg}</p>` : ''}<div class="end"><div class="qty"><button type="button" data-q="-1" aria-label="One less">−</button><b aria-label="Quantity">${l.qty}</b><button type="button" data-q="1" aria-label="One more"${l.qty >= (shop?.per_sku ?? 3) ? ' disabled' : ''}>+</button></div><b>${cash(price(i.p.code) * l.qty)}</b></div></div></div>` }).join('')}</div>
-<div class="sum"><div><span>Pieces</span><span>${cash(goods)}</span></div><div><span>Shipping</span><span>${free ? 'Free' : cash(post)}</span></div>${s && !free ? `<small>${cash(s.free_over - goods)} more and shipping is free.</small>` : ''}<div class="big"><span>Total</span><span>${cash(goods + post)}</span></div><p class="oops" role="alert" hidden></p><button class="btn main" type="button" data-pay${bad ? ' aria-disabled="true"' : ''}>${shop && !shop.open ? 'The shop is not open yet' : 'Go to payment'}</button><small>You pay on Stripe’s page. We hold your sizes for half an hour while you do.</small></div></div>`
+<div class="sum"><div><span>Pieces</span><span>${cash(goods)}</span></div><div><span>Shipping</span><span>${free ? 'Free' : cash(post)}</span></div>${s && !free && s.free_over !== null ? `<small>${cash(s.free_over - goods)} more and shipping is free.</small>` : ''}<div class="big"><span>Total</span><span>${cash(goods + post)}</span></div><p class="oops" role="alert" hidden></p><button class="btn main" type="button" data-pay${bad ? ' aria-disabled="true"' : ''}>${shop && !shop.open ? 'The shop is not open yet' : 'Go to payment'}</button><small>You pay on Stripe’s page. We hold your sizes for half an hour while you do.</small></div></div>`
 }
 function drawBag() { const p = $('#bagpage'), d = $('#bagbox'); if (p) p.innerHTML = bagHTML('h1'); if (d && $('#bag').open) d.innerHTML = bagHTML('h2') }
 function openBag() { if ($('#bagpage')) return scrollTo({ top: 0, behavior: 'smooth' }); const d = $('#bag'); $('#bagbox').innerHTML = bagHTML('h2'); if (!d.open) d.showModal() }
@@ -79,12 +79,19 @@ function bagClicks(box) {
     if ('pay' in b.dataset) pay(b, box)
   })
 }
+// Coming back from the payment page without paying leaves sizes on hold. Give them back before anything else. True: it was paid.
+async function letGo() {
+  const h = keep.get('hold'); if (!h?.id || !h.key) return false
+  try { const r = await X.api('checkout/cancel', h); if (['paid', 'shipped', 'delivered'].includes(r.state)) return true } catch { return false /* the hold ends by itself */ }
+  keep.set('hold', null); return false
+}
 async function pay(b, box) {
   const say = t => { const o = $('.oops', box); if (o) { o.textContent = t; o.hidden = !t } }
   if (b.getAttribute('aria-disabled')) return say('Something in your bag is sold out. Take it out to go on.')
   if (b.disabled) return
   b.disabled = true; const was = b.textContent; b.textContent = 'Holding your sizes…'; say('')
   try {
+    if (await letGo()) return X.go(X.href('order', keep.get('hold')))             // the last payment did go through after all
     const r = await X.api('checkout', { lines: lines.map(({ sku, qty }) => ({ sku, qty })) }); keep.set('hold', { id: r.id, key: r.key }); b.textContent = 'Opening the payment page…'; X.go(r.url)
     setTimeout(() => { b.disabled = false; b.textContent = was }, 8000)
   } catch (err) {
@@ -110,7 +117,7 @@ function gate() {
   if (shop.open) { el.hidden = true; return }
   const key = shop.mode + shop.opens_at; if (el.dataset.key === key) return
   el.dataset.key = key; el.hidden = false
-  el.innerHTML = shop.opens_at ? `<h2>Noon gets to ${esc(shop.city || 'you')} in <span class="clock" data-until="${shop.opens_at}">${count(shop.opens_at - nowMs())}</span></h2><p>The shop opens at 12:00 on ${day(shop.opens_at)}, wherever you are. It opens in Auckland first and Honolulu last. Leave your email and we write shortly before your noon.</p>${listForm('gate-email')}` : `<h2>The doors are still shut</h2><p>Look around. Everything here is real, nothing is for sale yet. Leave your email and you hear the date before anyone else.</p>${listForm('gate-email')}`
+  el.innerHTML = shop.opens_at ? `<h2>Noon gets to ${esc(shop.city || 'you')} in <span class="clock" data-until="${shop.opens_at}">${count(shop.opens_at - nowMs())}</span></h2><p>The shop opens at 12:00 on ${day(shop.opens_at)}, wherever you are. It opens in Auckland first and Honolulu last. Leave your email and we write shortly before your noon.</p>${listForm('gate-email')}` : `<h2>The doors are still shut</h2><p>Look around, nothing is for sale yet. Leave your email and you hear the date before anyone else.</p>${listForm('gate-email')}`
   form($('[data-list]', el), 'list', null, 'You are on the list.')
 }
 let pulse = 0
@@ -155,10 +162,11 @@ const pages = {
       add.hidden = !!why; wait.hidden = !why
       if (wait.dataset.why !== why + color) { wait.dataset.why = why + color; wait.innerHTML = why ? `<p>${why === 'back' ? 'Leave your email and we write if it comes back.' : why === 'soon' ? 'This one is not out yet. Leave your email and you hear first.' : shop.opens_at ? `Opens at noon on ${day(shop.opens_at)}, your time.` : 'Not for sale yet. Leave your email and you hear the date first.'}</p>${why === 'shut' && shop.opens_at ? `<p class="clock" data-until="${shop.opens_at}">${count(shop.opens_at - nowMs())}</p>` : ''}${listForm('wait-email')}` : ''; form($('[data-list]', wait), 'list', () => ({ code: p.code }), 'Done. We write when it happens.') }
       const what = `${c.name}${size ? ', ' + size : ''}`; $('#stickwhat').textContent = `${what}, ${cash(price(p.code))}`; $('#stickadd').textContent = size ? 'Add to bag' : 'Pick a size'; stick()
-      if (shop) $('#shipnote').textContent = `${price(p.code) >= shop.ship.free_over ? 'Free shipping' : `Shipping ${cash(shop.ship.flat)}, free from ${cash(shop.ship.free_over)}`}. With you in ${shop.ship.min_days} to ${shop.ship.max_days} working days. 30 days to send it back.`
+      if (shop) $('#shipnote').textContent = `${shop.ship.flat === 0 || (shop.ship.free_over !== null && price(p.code) >= shop.ship.free_over) ? 'Free shipping' : `Shipping ${cash(shop.ship.flat)}${shop.ship.free_over === null ? '' : `, free from ${cash(shop.ship.free_over)}`}`}. With you in ${shop.ship.min_days} to ${shop.ship.max_days} working days. 30 days to send it back.`
     }
     let seen = true; const stick = () => { $('#stick').hidden = seen || add.hidden }
-    const eye = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; stick() }, { rootMargin: '0px 0px 99999px 0px' }); eye.observe(add)   // seen: on the screen or still below it; leave.push(() => eye.disconnect())
+    // seen: the button is on the screen or still below it
+    const eye = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; stick() }, { rootMargin: '0px 0px 99999px 0px' }); eye.observe(add); leave.push(() => eye.disconnect())
     pick.addEventListener('change', e => { if (e.target.name === 'color') { color = +e.target.value; if (view === 'z') view = p.side; if (spin?.on) spin.wear(color); else show(view); X.mark?.(p.slug, color) } else size = e.target.value; dress() })
     pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
     $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: 'smooth' }); note.textContent = 'Pick a size first.' }
@@ -205,7 +213,7 @@ const pages = {
 export function start(setup) {
   X = setup; const old = keep.get('bag'); lines = Array.isArray(old) ? old.filter(l => readSku(X.cat, l?.sku) && Number.isInteger(l.qty) && l.qty > 0).slice(0, 40) : []
   addEventListener('storage', e => { if (e.key === 'meridian.bag') { lines = keep.get('bag') || []; saveBag(); drawBag() } })
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() }); addEventListener('pageshow', e => { if (e.persisted) { drawBag(); refresh() } })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() }); addEventListener('pageshow', async e => { if (e.persisted) { drawBag(); await letGo(); refresh() } })
   // name the picture that was tapped, so the browser can carry it over to the next page
   document.addEventListener('click', e => {
     const a = e.target.closest?.('.cell,.track a'); if (!a || e.metaKey || e.ctrlKey) return

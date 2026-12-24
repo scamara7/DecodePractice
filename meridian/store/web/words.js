@@ -17,7 +17,7 @@ export const ABOUT = [
 export const HELP = [
   { id: 'shipping', title: 'Shipping', text: [
     'We pack within two working days. After that the parcel takes {min_days} to {max_days} working days, and you get the tracking number by email.',
-    'Shipping is {flat} an order, and free from {free_over}.',
+    '{costs}.',
     'We ship to {countries}. If the parcel crosses a border, your country may charge import tax when it arrives. That part goes to your government, not to us.',
     'A piece marked “made to order” is cut after you buy it. Its page says how long that takes.'] },
   { id: 'returns', title: 'Returns and exchanges', text: [

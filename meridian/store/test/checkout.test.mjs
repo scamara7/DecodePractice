@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, from, SITE, MIN } from './shop.mjs';
 import { form, sessionParams } from '../server/stripe.js';
-import { orderId, isOrderId, reserve } from '../server/orders.js';
+import { orderId, isOrderId, reserve, HOLDS } from '../server/orders.js';
 import { context, Refusal } from '../server/web.js';
 import { DEFAULTS } from '../server/settings.js';
 
@@ -140,39 +140,42 @@ test('a lost answer from Stripe is asked for again with the same key, and makes 
   assert.deepEqual([n, t.pay.sessions.length], [2, 1]);
 });
 
-test('one address holds at most three; the oldest is let go when it starts over', async () => {
-  const t = await open({ stock: { [A]: 10 } });
-  const got = [];
-  for (let i = 0; i < 5; i++) { got.push(await t.buy({ [A]: 1 })); t.ms += 1000; }
-  assert.deepEqual(got.map(r => r.status), [200, 200, 200, 200, 200]);
-  assert.deepEqual(await Promise.all(got.map(async r => (await t.row(r.id)).state)), ['lapsed', 'lapsed', 'hold', 'hold', 'hold']);
+test('one address holds at most ten; only a hold older than ten minutes makes room for the next', async () => {
+  const t = await open({ stock: { [A]: 50 } }), got = [];
+  for (let i = 0; i < HOLDS; i++) { got.push(await t.buy({ [A]: 1 })); t.ms += MIN / 2; }
+  assert.ok(got.every(r => r.status === 200));
+  // Five minutes in: nobody loses the payment page while typing a card number.
+  assert.equal((await t.buy({ [A]: 1 })).status, 429);
+  assert.equal(await t.left(A), 50 - HOLDS);
+  t.ms += 6 * MIN;
+  assert.equal((await t.buy({ [A]: 1 })).status, 200);
+  assert.deepEqual(await Promise.all(got.slice(0, 2).map(async r => (await t.row(r.id)).state)), ['lapsed', 'hold']);
   assert.equal(t.pay.sessions[0].status, 'expired');
-  assert.equal(await t.left(A), 7);
   // The oldest was paid a moment ago and its webhook is lost: it must become an order, not vanish.
   t.drop = true;
-  await t.pay.pay(await t.session(got[2].id));
+  await t.pay.pay(await t.session(got[1].id));
   assert.equal((await t.buy({ [A]: 1 })).status, 200);
-  assert.equal((await t.row(got[2].id)).state, 'paid');
-  assert.equal(await t.left(A), 6);
+  assert.equal((await t.row(got[1].id)).state, 'paid');
+  assert.equal(await t.left(A), 50 - HOLDS - 1);
 });
 
-test('a flood from one address: never more than three holds, then "slow"', async () => {
+test('a flood from one address: never more than ten holds, then "slow"', async () => {
   const t = await open({ stock: { [A]: 100 } });
   const all = await Promise.all(Array.from({ length: 40 }, () => t.buy({ [A]: 1 })));
   assert.ok(all.filter(r => r.status === 429).length >= 10);
   const n = await t.db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE state = 'hold'`).first('n');
-  assert.ok(n <= 3, String(n));
+  assert.ok(n <= HOLDS, String(n));
   assert.equal(await t.left(A), 100 - n);
   t.ms += 11 * MIN;
   assert.equal((await t.buy({ [A]: 1 })).status, 200);
 });
 
-test('ten reservations from one address in the same instant share its three places', async () => {
+test('twenty-five reservations from one address in the same instant share its ten places', async () => {
   const t = await open({ stock: { [A]: 100 } }), c = context(t.env, {});
-  await Promise.all(Array.from({ length: 10 }, () => reserve(c, { lines: [{ sku: A, qty: 1, price: 1, name: 'x' }], settings: DEFAULTS, site: SITE, name: 'someone', key: 'k' })
+  await Promise.all(Array.from({ length: 25 }, () => reserve(c, { lines: [{ sku: A, qty: 1, price: 1, name: 'x' }], settings: DEFAULTS, site: SITE, name: 'someone', key: 'k' })
     .catch(e => assert.ok(e instanceof Refusal && e.status === 429, e))));
   const n = await t.db.prepare(`SELECT COUNT(*) AS n FROM orders WHERE state = 'hold'`).first('n');
-  assert.ok(n >= 1 && n <= 3, String(n));
+  assert.ok(n >= 1 && n <= HOLDS, String(n));
   assert.equal(await t.left(A), 100 - n);
 });
 

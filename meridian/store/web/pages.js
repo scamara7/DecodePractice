@@ -77,7 +77,7 @@ export function one(x, p) {
 <section class="says"><p class="line">${esc(p.line)}</p><p>${esc(p.story)}</p></section>
 <section class="facts"><dl><div><dt>How it’s made</dt><dd>${esc(p.technique)}</dd></div><div><dt>Where it sits</dt><dd>${esc(p.print)}</dd></div><div><dt>Cloth</dt><dd>${esc(g.fabric)}</dd></div><div><dt>Fit</dt><dd>${esc(g.fit)}</dd></div><div><dt>Washing</dt><dd>Inside out, cold, hang to dry. Never iron the print.</dd></div></dl>
 <div class="card" aria-label="The tag on this piece"><i class="eye"></i><svg viewBox="0 -2 492 104" aria-hidden="true"><path d="${x.word}"/></svg><h2>${esc(p.name)}</h2><dl><div><dt>Garment</dt><dd>${esc(g.name)}</dd></div><div><dt>Hour</dt><dd>${hourOf(cat, p.hour).name}, ${p.hour}:00</dd></div><div><dt>Latitude</dt><dd id="taglat">${lat(l)}</dd></div><div><dt>Color</dt><dd id="tagcolor">${esc(c.name)}</dd></div><div><dt>Number</dt><dd id="tagno">${tagNo(p, l)}</dd></div></dl></div></section>
-<section class="kin"><h2>The same ${low(g.name).replace(/ (\w+)$/, ' $1')} at other hours</h2><div class="cells">${kin.map(q => cell(x, q)).join('')}</div></section>
+<section class="kin"><h2>The same ${low(g.name)} at other hours</h2><div class="cells">${kin.map(q => cell(x, q)).join('')}</div></section>
 <div class="stick" id="stick" hidden><span><b>${esc(p.name)}</b><i id="stickwhat"></i></span><button class="btn main" id="stickadd" type="button">Add to bag</button></div></main>` }
 }
 

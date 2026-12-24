@@ -19,7 +19,7 @@ void main(){ vec3 n=normalize(N), e=normalize(E); bool face=gl_FrontFacing, sati
  o=vec4(mix(q*12.92,1.055*pow(max(q,1e-5),vec3(1./2.4))-.055,step(.0031308,q)),1.); }`
 const bytes = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer) }
 const lin = h => [1, 3, 5].map(i => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4 })
-const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = () => no(new Error('picture ' + src)); i.src = src })
+const picture = async from => { const src = await from; return new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().then(() => ok(i), () => ok(i)) : ok(i)); i.onerror = () => no(new Error('picture ' + src)); i.src = src }) }
 const rad = a => a * Math.PI / 180
 
 export async function turn(canvas, { mesh, light, cloth, colors = [], hex, lined = [0, 0, 0, 0] }) {

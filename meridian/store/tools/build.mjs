@@ -26,7 +26,7 @@ mk(join(out, 'p'), { recursive: true }); for (const { path, page } of pages) wri
 write(join(out, '404.html'), doc(x, lost(x), { path: '/404', v, url }))
 
 // The desk has its own page, script and style.
-if (existsSync(join(root, 'desk'))) cpSync(join(root, 'desk'), join(out, 'desk'), { recursive: true })
+if (existsSync(join(root, 'desk'))) { cpSync(join(root, 'desk'), join(out, 'desk'), { recursive: true }); cpSync(join(root, 'web/fonts'), join(out, 'desk/fonts'), { recursive: true }) }
 write(join(out, 'desk', 'catalog.json'), JSON.stringify(cat))
 write(join(out, 'icon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-474 -660 948 948"><style>path{fill:#4a0714}@media(prefers-color-scheme:dark){path{fill:#ece9e4}}</style><path fill-rule="evenodd" d="${marks.symbol}"/></svg>`)
 if (existsSync(join(root, 'web/touch.png'))) copyFileSync(join(root, 'web/touch.png'), join(out, 'touch.png'))

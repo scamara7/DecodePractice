@@ -5,16 +5,16 @@ def _mod(n):
     k='ot00_'+n
     if k in sys.modules: return sys.modules[k]
     sp=importlib.util.spec_from_file_location(k,f'{HERE}/{n}.py'); m=importlib.util.module_from_spec(sp); sys.modules[k]=m; sp.loader.exec_module(m); return m
-G='oversized-tee'; CX,TOP,SC=52.0,9.6,.955
+G='oversized-tee'; CX,TOP,SC=52.0,9.8,.905
 META=dict(id='oversized-tee-00', garment=G, hour='00', name='Must Be This Late to Ride',
   line='A roller coaster shaped like an M that opens at midnight. You must be this late to ride.',
   story='A wooden coaster in the desert, one car over the top, everybody screaming except the man in the hat and the dog. The queue is standing on the sign. On the front, a ride-height board measures you in hours.',
   technique='Three-colour water-based screen print with a coarse 9 line-per-inch halftone, trapped by eye and left a hair out of register so the inks overprint. On dark cloth the timber is bare fabric: no black ink is used.',
-  print='Back: 44 x 54 cm, centred, top edge 6 cm below the collar. Front: 9 x 18 cm at left chest.',
+  print='Back: 42 x 52 cm, centred, top edge 6 cm below the collar. Front: 9 x 18 cm at left chest.',
   hero='back', lead=4, crop=('back',34.0,13.0),
   colors=[dict(lat='66N',name='Cold Front',garment='#dbe6ee',dark=False,inks=('#161f4d','#ffe23d','#3d86ea'),swatch=['#161f4d','#ffe23d','#3d86ea']),
           dict(lat='23N',name='Heat Lightning',garment='#e8cc98',dark=False,inks=('#34101f','#ff7a2e','#cf2350'),swatch=['#34101f','#ff7a2e','#cf2350']),
-          dict(lat='0',name='Cotton Candy',garment='#5a22cf',dark=True,inks=('#ffe95a','#ff3f86','#19dcc6'),swatch=['#ffe95a','#ff3f86','#19dcc6']),
+          dict(lat='0',name='Cotton Candy',garment='#4413b4',dark=True,inks=('#ffe95a','#ff3f86','#19dcc6'),swatch=['#ffe95a','#ff3f86','#19dcc6']),
           dict(lat='23S',name='Clay Pit',garment='#6e2c1c',dark=True,inks=('#f7dfb4','#f09a2c','#3c8a86'),swatch=['#f7dfb4','#f09a2c','#3c8a86']),
           dict(lat='66S',name='One Minute Past',garment='#101116',dark=True,inks=('#f3e3bd','#f0502a','#1f9fa8'),swatch=['#f3e3bd','#f0502a','#1f9fa8'])])
 @functools.lru_cache(2)

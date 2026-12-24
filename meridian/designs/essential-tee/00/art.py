@@ -111,6 +111,6 @@ def art(panel,c,pp):
         for k,t in enumerate(o):
             b=t.bbox; parts.append(t.at(x+t.width/2,0)); x+=t.width
             if k<2: parts.append(L.shape(sbox(x+g_-.05,-b_h(t)/2,x+g_+.05,b_h(t)/2))); x+=2*g_
-        ty=L.join(*parts).fit(w=33.6).at(0,0); t=ink(L.raster(ty,q),c['type']); return place(cv,cut(t,q,pp,0,0,0,0),CX*pp,(CY+R*K+2.1+ty.height/2)*pp)
+        ty=L.join(*parts).fit(w=26.5).at(0,0); t=ink(L.raster(ty,q),c['type']); return place(cv,cut(t,q,pp,0,0,0,0),CX*pp,(CY+R*K+2.1+ty.height/2)*pp)
     if panel=='front':
         q=float(max(pp,60)); z=zeros().fit(w=8.6); e=ink(L.raster(L.grow_shape(z,.09,'mitre'),q),c['edge']); im=place(e,L.chisel(z,q,c['metal'],wear=.2),e.shape[1]/2,e.shape[0]/2); return place(cv,cut(im,q,pp,0,0,0,0),49.3*pp,25*pp)

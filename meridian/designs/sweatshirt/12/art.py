@@ -8,7 +8,7 @@ def _mod(n):
 paint=_mod('paint'); G='sweatshirt'
 META=dict(id='sweatshirt-12', garment=G, hour='12', name='The Works', hero='front', lead=2, crop=('front',69.7,34),
   line='The hands off a cathedral clock, life size, both stopped at noon. Sparrows have the great wheel.',
-  story='A tower clock taken down for repair and laid out on the cloth. Two forged hands lie one over the other at twelve, riveted, counterweighted, the gold leaf worn through to red clay and iron. On the back is the great wheel that drove them, half in shadow. It has not turned in a while: there is a sparrow's nest on the rim, four eggs.',
+  story='A tower clock taken down for repair and laid out on the cloth. Two forged hands lie one over the other at twelve, riveted, counterweighted, the gold leaf worn through to red clay and iron. On the back is the great wheel that drove them, half in shadow. It has not turned in a while: there is a sparrow\'s nest on the rim, four eggs.',
   technique='Photoreal 3D artwork, full-colour digital print on a white underbase; cast shadows are a single transparent black printed without underbase so they stay soft.',
   print='Front: 25 x 60 cm, centred, from 2 mm below the collar rib to the hem rib. Back: great wheel, 54 cm across, centred, 37 cm down.',
   colors=[

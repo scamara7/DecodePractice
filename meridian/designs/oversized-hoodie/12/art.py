@@ -11,7 +11,7 @@ META=dict(id='oversized-hoodie-12', garment=G, hour='12', name='Open Heart', her
   line='Unzip it and there is no chest. The ribs are watch bridges and the heart is a balance wheel.',
   story='A heavy silver zip runs open from neck to pocket and the cloth falls back on its own lining. Inside, a steel rib vault is screwed to a jewelled sternum over a running gear train, and the balance beats on the left, where a heart does. Turn around: the twelve-sided window in the back sits exactly behind it.',
   technique='Photoreal 3D artwork, full-colour digital print with a white underbase under metal and lining only; the outer folds are a transparent shadow printed straight on to the fleece.',
-  print='Front: 50 x 66 cm, from the neck seam to the top of the hem rib, centred. Back: 17 cm twelve-sided window, centred 6 cm left of the spine, 27 cm down, directly behind the balance on the front.',
+  print='Front: 45 x 75 cm, from the shoulder and neck seam to the hem rib, centred, printed across the pocket. Back: 17 cm twelve-sided window, centred 6 cm left of the spine, 27 cm down, directly behind the balance on the front.',
   colors=[
     dict(lat='66N',name='Cold Open',garment='#d5dce0',swatch=['#c3ccd4','#274a86','#8ea6b8'],ink=inks('#e9eef5','#cfd6de','#2a55b0','#c01c34','#4d5c70','#eef2f6','#6f8ba3','#33475c'),glow='#9fc6ff',glowk=.35,deep=.22,exp=.12,shadow='#1a2734',sha=1.1),
     dict(lat='23N',name='Tobacco and Gilt',garment='#c39a62',swatch=['#e0a94a','#5a2b16','#f0dcb4'],ink=inks('#f0c06a','#ffd592','#5a3ac0','#b3122a','#5a3a1e','#f3d9a0','#a04a2a','#2a140b'),glow='#ffb35a',glowk=.6,deep=.20,exp=.08,shadow='#2a1405'),

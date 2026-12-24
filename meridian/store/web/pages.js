@@ -1,0 +1,105 @@
+// Page templates. They run in Node when the site is built and in the browser in the preview, so they only make strings.
+// x = { cat, href(page, arg), pic(code, color, side), sheet(code), close(code), img(name), word /* wordmark path at noon */, symbol /* path */ }
+import { LINE, HOURS, ABOUT, HELP, PRIVACY, TERMS } from './words.js'
+import { esc, money, lat, tagNo, hourOf, when, shirt, piece } from './kit.js'
+
+const low = s => s[0].toLowerCase() + s.slice(1)
+
+const mark = (x, cls = 'mark') => `<svg class="${cls}" viewBox="-298 -610 596 864" aria-hidden="true"><path fill-rule="evenodd" d="${x.symbol}"/></svg>`
+export const swatch = c => `<i class="sw" style="--a:${esc(c.hex)};--b:${esc(c.swatch[0])};--c:${esc(c.swatch[1] ?? c.swatch[0])}"></i>`
+
+// ——— the frame around every page
+export function frame(x, body, current = '') {
+  const nav = (page, text) => `<a href="${x.href(page)}"${current === page ? ' aria-current="page"' : ''}>${text}</a>`
+  return `<a class="skip" href="#main">Skip to the page</a>
+<header class="top"><nav aria-label="Shop">${nav('shop', 'Shop')}${nav('about', 'Why noon')}</nav>
+<a class="home" href="${x.href('home')}" aria-label="Meridian, front page">${mark(x)}</a>
+<button class="bagbtn" id="bagbtn" type="button" aria-haspopup="dialog">Bag <b id="count">0</b></button></header>
+${body}
+<footer class="foot"><div class="noonline" id="noonline"></div>
+<form class="listform" data-list><h2>Hear it before noon</h2><p>One email before a drop opens where you are. Nothing else.</p>
+<div class="field"><label for="foot-email">Email</label><input id="foot-email" name="email" type="email" autocomplete="email" required maxlength="200"><button class="btn" type="submit">Put me on the list</button></div><p class="said" role="status"></p></form>
+<nav aria-label="More"><a href="${x.href('sizes')}">Sizes</a><a href="${x.href('help')}">Shipping and returns</a><a href="${x.href('help', 'contact')}">Write to us</a><a href="${x.href('privacy')}">Privacy</a><a href="${x.href('terms')}">Terms</a></nav>
+<fieldset class="light" id="light"><legend>Light in the shop</legend>${[['', 'Your time'], ['06', 'Dawn'], ['12', 'Noon'], ['18', 'Dusk'], ['00', 'Night']].map(([v, t]) => `<label><input type="radio" name="light" value="${v}"${v ? '' : ' checked'}><span>${t}</span></label>`).join('')}</fieldset>
+<p class="made" id="madeby">Meridian. ${LINE}</p></footer>
+<dialog class="bag" id="bag" aria-label="Your bag"><div id="bagbox"></div></dialog>`
+}
+
+// ——— front page: the hand stands still at noon and the day turns under it
+export function home(x) {
+  const { cat } = x, day = cat.dial.map(d => ({ ...d, p: piece(cat, d.code) }))
+  const ticks = Array.from({ length: 60 }, (_, i) => i % 5 ? `<path d="M0-497v13" transform="rotate(${i * 6})"/>` : '').join('')
+  const marks = day.map((d, i) => `<g transform="rotate(${i * 30})"><path class="lancet" d="M0-500l5.5 17v21h-11v-21z"/><text y="-438">${i + 1}</text></g>`).join('')
+  return { title: 'Meridian', desc: `${LINE} 52 pieces drawn for dawn, noon, dusk and midnight.`, page: 'home', html: `<main id="main" class="front" data-page="home">
+<section class="day" id="day" aria-label="The first twelve pieces">
+<svg class="word" id="word" viewBox="0 -2 492 104" role="img" aria-label="Meridian"><path d="${x.word}"/></svg><i class="brass"></i><img class="sun" src="${x.img('window.webp')}" alt="" width="456" height="624">
+<div class="wheel" id="wheel" aria-hidden="true"><svg class="rim" viewBox="-500 -500 1000 1000"><circle r="498"/>${ticks}${marks}</svg>
+${day.map((d, i) => `<span class="hang" data-i="${i}"><img ${i < 2 || i > 10 ? 'src' : 'data-src'}="${x.pic(d.code, d.color, d.side)}" alt="" width="1200" height="1500"></span>`).join('')}</div>
+<ol class="track" id="track">${day.map((d, i) => `<li><a href="${x.href('piece', d.p.slug, d.color)}" data-i="${i}" draggable="false">${esc(d.p.name)}, ${low(shirt(cat, d.p).name)}</a></li>`).join('')}</ol>
+<button class="step back" id="back" type="button" aria-label="Earlier piece"></button><button class="step on" id="next" type="button" aria-label="Later piece"></button>
+<div class="tell" id="tell">${day.map((d, i) => `<article data-i="${i}"${i ? ' hidden' : ''}><p class="when">${when(cat, d.p.hour)}</p><h2>${esc(d.p.name)}</h2><p class="line">${esc(d.p.line)}</p><a class="go" href="${x.href('piece', d.p.slug, d.color)}">${esc(shirt(cat, d.p).name)}, <span data-price="${d.code}">${money(shirt(cat, d.p).price)}</span></a></article>`).join('')}</div>
+</section>
+<section class="gate" id="gate" hidden></section>
+<section class="four" aria-label="Shop by hour">${[['06', 'ot06', 2, 'b'], ['12', 'hd12', 4, 'f'], ['18', 'sw18', 2, 'f'], ['00', 'bu00', 2, 'f']].map(([h, c, n, v]) => `<a href="${x.href('shop', h)}" data-hour="${h}"><img src="${x.pic(c, n, v)}" alt="" width="1200" height="1500" loading="lazy"><span><b>${hourOf(cat, h).time}</b>${HOURS[h]}</span></a>`).join('')}</section>
+<section class="hold"><h2>Before it leaves, it gets a tag, a label and one gold stitch</h2>
+<figure class="a"><img src="${x.img('tag.webp')}" alt="A cream hang tag on a waxed cord, half in shadow, printed with the name, hour, latitude and cloth of one tee." width="1040" height="1300" loading="lazy"><figcaption>The tag reads like a watch certificate: name, hour, latitude, cloth, number.</figcaption></figure>
+<figure class="b"><img src="${x.img('label.webp')}" alt="A dark red woven label inside the neck of a sweatshirt, with a size tab and one gold stitch above it." width="1380" height="920" loading="lazy"><figcaption>Woven neck label. The one gold stitch sits on the outside, at the back.</figcaption></figure>
+<figure class="c"><img src="${x.img('box.webp')}" alt="A dark red box with a sundial for a lid. A brass hand throws its shadow across the hour lines." width="1380" height="920" loading="lazy"><figcaption>The box is a sundial. Stand the hand up in the sun and it tells the time.</figcaption></figure></section>
+<a class="all" href="${x.href('shop')}"><b>52</b><span>See all of them</span></a></main>` }
+}
+
+// ——— the chart: thirteen garments down, four hours across
+const cell = (x, p) => { const g = shirt(x.cat, p); return `<a class="cell" href="${x.href('piece', p.slug)}" data-hour="${p.hour}" data-code="${p.code}" style="--lead:${p.lead};--side:${p.side === 'b' ? 1 : 0}"><span class="pic"><img src="${x.sheet(p.code)}" alt="${esc(p.name)}, ${low(g.name)}" width="2200" height="1100" loading="lazy"></span><span class="cap"><b>${esc(p.name)}</b><i data-state="${p.code}"></i></span></a>` }
+export function shop(x) {
+  const { cat } = x
+  return { title: 'All 52 pieces', desc: 'Thirteen garments, each drawn four times: at dawn, at noon, at dusk and at midnight.', page: 'shop', html: `<main id="main" class="chart" data-page="shop">
+<header class="head"><h1>Thirteen garments, four hours each</h1></header>
+<nav class="jump" aria-label="Garments">${cat.garments.map(g => `<a href="#g-${g.code}" data-jump="g-${g.code}">${esc(g.name)}</a>`).join('')}</nav>
+<div class="hourbar" role="group" aria-label="Hours">${cat.hours.map(h => `<button type="button" data-only="${h.id}" data-hour="${h.id}" aria-pressed="false"><b>${h.time}</b><span>${h.name}</span></button>`).join('')}</div>
+<div class="rows" id="rows">${cat.garments.map(g => `<section class="row" id="g-${g.code}"><h2>${esc(g.name)}<span data-from="${g.code}">${money(g.price)}</span></h2><p>${esc(g.fabric)}</p><div class="cells">${cat.hours.map(h => cell(x, cat.pieces.find(p => p.garment === g.code && p.hour === h.id))).join('')}</div></section>`).join('')}</div>
+<fieldset class="latbar" id="latbar"><legend>Turn all 52 to</legend><label class="best"><input type="radio" name="all" value="" checked><span>Mixed<small>our pick</small></span></label>${[['66N', 'cold'], ['23N', 'dry'], ['0', 'loud'], ['23S', 'earth'], ['66S', 'black']].map(([l, t], i) => `<label><input type="radio" name="all" value="${i}"><span>${lat(l)}<small>${t}</small></span></label>`).join('')}</fieldset></main>` }
+}
+
+// ——— one piece
+export function one(x, p) {
+  const { cat } = x, g = shirt(cat, p), c = p.colors[p.lead], l = cat.lats[p.lead], kin = cat.pieces.filter(q => q.garment === p.garment && q !== p)
+  const alt = `${p.name}, ${low(g.name)} in ${c.name}`
+  return { title: `${p.name}, ${low(g.name)}`, desc: p.line, page: 'piece', hour: p.hour, image: x.pic(p.code, p.lead, p.side), html: `<main id="main" class="piece" data-page="piece" data-code="${p.code}" data-hour="${p.hour}">
+<section class="stage" id="stage" aria-label="Pictures"><i class="brass"></i>
+<div class="view" id="view"><img id="shot" src="${x.pic(p.code, p.lead, p.side)}" alt="${esc(alt)}, ${p.side === 'b' ? 'back' : 'front'}" width="1200" height="1500" fetchpriority="high" draggable="false"><canvas id="turn" hidden aria-hidden="true"></canvas></div>
+<div class="views" role="group" aria-label="View"><button type="button" data-v="f" aria-pressed="${p.side === 'f'}">Front</button><button type="button" data-v="b" aria-pressed="${p.side === 'b'}">Back</button><button type="button" data-v="z" aria-pressed="false">Close</button></div>
+<p class="hint" id="hint">Drag to turn it around</p></section>
+<section class="buy" aria-label="Choose and buy"><p class="when"><a href="${x.href('shop', p.hour)}">${when(cat, p.hour)}</a></p><h1>${esc(p.name)}</h1><p class="what">${esc(g.name)}<b data-price="${p.code}">${money(g.price)}</b></p>
+<form id="pick"><fieldset class="lats"><legend>Color: <b id="colorname">${esc(c.name)}</b></legend>${p.colors.map((q, i) => `<label title="${esc(q.name)}"><input type="radio" name="color" value="${i}"${i === p.lead ? ' checked' : ''}>${swatch(q)}<span>${lat(cat.lats[i])}</span><em>${esc(q.name)}</em></label>`).join('')}</fieldset>
+<fieldset class="sizes"><legend>Size <a href="${x.href('sizes', g.code)}">Size chart</a></legend>${g.sizes.map(s => `<label><input type="radio" name="size" value="${s}"><span>${s}</span></label>`).join('')}</fieldset>
+<p class="note" id="note" role="status"></p><button class="btn main" id="add" type="submit">Add to bag</button></form>
+<div class="wait" id="wait" hidden></div><p class="terms" id="shipnote">30 days to send it back.</p></section>
+<section class="says"><p class="line">${esc(p.line)}</p><p>${esc(p.story)}</p></section>
+<section class="facts"><dl><div><dt>How it’s made</dt><dd>${esc(p.technique)}</dd></div><div><dt>Where it sits</dt><dd>${esc(p.print)}</dd></div><div><dt>Cloth</dt><dd>${esc(g.fabric)}</dd></div><div><dt>Fit</dt><dd>${esc(g.fit)}</dd></div><div><dt>Washing</dt><dd>Inside out, cold, hang to dry. Never iron the print.</dd></div></dl>
+<div class="card" aria-label="The tag on this piece"><i class="eye"></i><svg viewBox="0 -2 492 104" aria-hidden="true"><path d="${x.word}"/></svg><h2>${esc(p.name)}</h2><dl><div><dt>Garment</dt><dd>${esc(g.name)}</dd></div><div><dt>Hour</dt><dd>${hourOf(cat, p.hour).name}, ${p.hour}:00</dd></div><div><dt>Latitude</dt><dd id="taglat">${lat(l)}</dd></div><div><dt>Color</dt><dd id="tagcolor">${esc(c.name)}</dd></div><div><dt>Number</dt><dd id="tagno">${tagNo(p, l)}</dd></div></dl></div></section>
+<section class="kin"><h2>The same ${low(g.name).replace(/ (\w+)$/, ' $1')} at other hours</h2><div class="cells">${kin.map(q => cell(x, q)).join('')}</div></section>
+<div class="stick" id="stick" hidden><span><b>${esc(p.name)}</b><i id="stickwhat"></i></span><button class="btn main" id="stickadd" type="button">Add to bag</button></div></main>` }
+}
+
+// ——— size charts
+export function sizes(x) {
+  const { cat } = x
+  return { title: 'Sizes', desc: 'Every garment measured flat, in inches and centimeters.', page: 'sizes', html: `<main id="main" class="page sizesp" data-page="sizes"><header class="head"><h1>Sizes</h1><p>Every number is the garment itself, laid flat. The quickest way to be sure: measure one you already like and compare.</p>
+<fieldset class="units" id="units"><legend class="sr">Units</legend><label><input type="radio" name="unit" value="in" checked><span>Inches</span></label><label><input type="radio" name="unit" value="cm"><span>Centimeters</span></label></fieldset></header>
+${cat.garments.map(g => `<section id="s-${g.code}"><h2>${esc(g.name)}</h2><p>${esc(g.fit)}</p><div class="scroll" tabindex="0" role="region" aria-label="${esc(g.name)} sizes"><table><thead><tr><th scope="col">Size</th>${g.chart.cols.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${Object.entries(g.chart.rows).map(([s, r]) => `<tr><th scope="row">${s}</th>${r.map(v => typeof v === 'number' ? `<td data-cm="${v}">${Math.round(v / 2.54 * 4) / 4}</td>` : `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')}</main>` }
+}
+
+// ——— words
+const fill = t => esc(t).replace(/\{(\w+)\}/g, '<span data-set="$1">…</span>')
+export const about = x => ({ title: 'Why noon', desc: ABOUT[0][1], page: 'about', html: `<main id="main" class="page aboutp" data-page="about"><section class="nave"><img src="${x.img('nave.webp')}" alt="A dark stone nave. One beam of sun falls from a hole in the roof onto a brass line in the floor." width="1280" height="960"><h1>${ABOUT[0][0]}</h1></section>${ABOUT.map(([t, ...ps], i) => `<section class="tellit">${i ? `<h2>${t}</h2>` : ''}${ps.map(p => `<p>${p}</p>`).join('')}</section>`).join('')}<a class="all" href="${x.href('shop')}"><b>52</b><span>See all of them</span></a></main>` })
+export const help = x => ({ title: 'Shipping, returns and care', desc: 'How we ship, how to send something back, how to wash it, and how to reach us.', page: 'help', html: `<main id="main" class="page" data-page="help"><header class="head"><h1>Shipping, returns and care</h1></header>${HELP.map(s => `<section class="qa" id="${s.id}"><h2>${s.title}</h2><div>${s.text.map(t => `<p>${fill(t)}</p>`).join('')}</div></section>`).join('')}
+<section class="qa" id="contact"><h2>Write to us</h2><form id="write"><p class="mailto" id="mailto" hidden></p><div class="field"><label for="w-email">Your email</label><input id="w-email" name="email" type="email" autocomplete="email" required maxlength="200"></div><div class="field"><label for="w-order">Order number, if you have one</label><input id="w-order" name="order" autocomplete="off" maxlength="20"></div><div class="field"><label for="w-text">Message</label><textarea id="w-text" name="text" rows="6" required maxlength="3000"></textarea></div><button class="btn main" type="submit">Send</button><p class="said" role="status"></p></form></section></main>` })
+const legal = (title, desc, page, list) => () => ({ title, desc, page, html: `<main id="main" class="page" data-page="${page}"><header class="head"><h1>${title}</h1></header>${list.map(([t, p]) => `<section class="qa"><h2>${t}</h2><div><p>${fill(p)}</p></div></section>`).join('')}</main>` })
+export const privacy = legal('Privacy', 'What we keep, why, and for how long.', 'privacy', PRIVACY)
+export const terms = legal('Terms', 'The rules for buying from us, in plain words.', 'terms', TERMS)
+export const bag = () => ({ title: 'Your bag', desc: 'What you picked.', page: 'bag', html: '<main id="main" class="page bagpage" data-page="bag"><div id="bagpage"></div></main>' })
+export const order = () => ({ title: 'Your order', desc: 'Your order and where it is.', page: 'order', html: '<main id="main" class="page orderp" data-page="order"><div id="orderbox"><p class="loading">Looking up your order…</p></div></main>' })
+export const lost = x => ({ title: 'Nothing here', desc: 'This page does not exist.', page: 'lost', html: `<main id="main" class="page lostp" data-page="lost"><img src="${x.pic('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi sitting on a pedestal that says Noon." width="1200" height="1500"><div><h1>Noon looked everywhere</h1><p>There is nothing at this address. The clothes are this way.</p><a class="btn main" href="${x.href('shop')}">See all 52</a></div></main>` })
+
+// every page of the site, for the builder and the preview
+export const routes = cat => [['home', '', home], ['shop', '', shop], ['sizes', '', sizes], ['about', '', about], ['help', '', help], ['privacy', '', privacy], ['terms', '', terms], ['bag', '', bag], ['order', '', order], ...cat.pieces.map(p => ['piece', p.slug, x => one(x, p)])]

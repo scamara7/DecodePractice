@@ -1,0 +1,17 @@
+# Copy to .dev.vars for "npm run dev". On the live store set each one with "npx wrangler secret put NAME".
+# Never commit the real values.
+
+# Stripe → Developers → API keys. Use the test key here.
+STRIPE_KEY=sk_test_replace_me
+
+# Stripe → Developers → Webhooks → the endpoint https://your-store/api/stripe → signing secret. Events to send:
+#   checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed,
+#   checkout.session.expired, charge.refunded, refund.failed, charge.dispute.created
+STRIPE_HOOK=whsec_replace_me
+
+# The desk's password, at least 10 characters. Longer is better: a few unrelated words.
+DESK_PASSWORD=
+
+# Optional: letters to customers through resend.com. Without both, no mail is sent.
+RESEND_KEY=
+MAIL_FROM=

@@ -1,0 +1,221 @@
+// What the pages do once they are open. The same file runs the live site and the private preview:
+// setup = { cat, api(path, body?), href(page, arg, color), pic, close, words(), mesh(garment), light(garment), cloth(code, color), go(url), here(), preview }
+import { esc, money, lat, tagNo, shirt, piece, skuOf, readSku } from './kit.js'
+import { CITIES } from './words.js'
+import { dial } from './dial.js'
+
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)]
+const keep = { get(k) { try { return JSON.parse(localStorage.getItem('meridian.' + k)) } catch { return null } }, set(k, v) { try { v == null ? localStorage.removeItem('meridian.' + k) : localStorage.setItem('meridian.' + k, JSON.stringify(v)) } catch { /* private window: the bag lives as long as the page */ } } }
+let X, shop = null, lines = [], leave = [], opened = null
+const low = s => s[0].toLowerCase() + s.slice(1)
+
+// ——— stock and settings
+const level = (code, color, size) => { const p = shop?.pieces[code]; return p ? p.stock[color]?.[shirt(X.cat, piece(X.cat, code)).sizes.indexOf(size)] ?? '0' : '0' }
+const price = code => shop?.pieces[code]?.price ?? shirt(X.cat, piece(X.cat, code)).price
+const cash = c => money(c, shop?.currency)
+async function refresh() {
+  try { shop = await X.api('store'); shop.skew = shop.now - Date.now() } catch (e) { shop = shop || null; if (!shop) console.warn('store', e?.error || e) }
+  paint()
+}
+const nowMs = () => Date.now() + (shop?.skew || 0)
+const names = new Intl.DisplayNames(['en'], { type: 'region' })
+const listing = a => new Intl.ListFormat('en').format(a)
+function settingText(k) {
+  const s = shop.ship, m = { min_days: s.min_days, max_days: s.max_days, flat: cash(s.flat), free_over: cash(s.free_over), currency: { usd: 'US dollars', eur: 'euros', gbp: 'British pounds', cad: 'Canadian dollars', aud: 'Australian dollars' }[shop.currency] || shop.currency.toUpperCase(), company: shop.company || 'Meridian', address: shop.address || 'Write to us and we send you our postal address.', countries: listing(shop.countries.slice(0, 12).map(c => (c === 'US' || c === 'GB' || c === 'AE' || c === 'NL' ? 'the ' : '') + names.of(c))) + (shop.countries.length > 12 ? ` and ${shop.countries.length - 12} more countries` : '') }
+  return m[k] ?? ''
+}
+
+// ——— the light: your own hour, unless a page or you say otherwise
+const hourNow = (h = new Date().getHours()) => h >= 5 && h < 10 ? '06' : h >= 10 && h < 16 ? '12' : h >= 16 && h < 20 ? '18' : '00'
+export const ambient = () => keep.get('light') || hourNow()
+const lightUp = h => { document.documentElement.dataset.hour = h; const m = $('meta[name=theme-color]'); if (m) m.content = { '06': '#9db4c4', 12: '#dfe0db', 18: '#d0913f', '00': '#121316' }[h] }
+
+// ——— times
+const zone = () => shop?.tz && shop.tz !== 'UTC' ? shop.tz : Intl.DateTimeFormat().resolvedOptions().timeZone
+const minutes = (tz, t) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(t); return +p.find(q => q.type === 'hour').value * 60 + +p.find(q => q.type === 'minute').value }
+const span = m => { const h = Math.floor(m / 60), r = m % 60; return [h && `${h} hour${h > 1 ? 's' : ''}`, r && `${r} minute${r > 1 ? 's' : ''}`].filter(Boolean).join(' and ') }
+function noonline() {
+  const el = $('#noonline'); if (!el) return
+  const t = nowMs(), all = CITIES.map(([n, z]) => { try { return { n, m: minutes(z, t) - 720 } } catch { return null } }).filter(Boolean), at = all.filter(c => c.m >= 0 && c.m < 60).sort((a, b) => a.m - b.m)[0], next = all.filter(c => c.m < 0).sort((a, b) => b.m - a.m)[0]
+  let here = 720 - minutes(zone(), t); if (here <= -60) here += 1440
+  const there = at ? `It is 12:${String(at.m).padStart(2, '0')} pm in ${at.n}.` : next ? `Noon reaches ${next.n} in ${span(-next.m)}.` : ''
+  el.textContent = here <= 0 ? 'It is noon where you are.' : `${there} Your noon is in ${span(here)}.`
+}
+const day = t => new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: zone() }).format(t)
+const short = t => new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(t)
+const count = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(s / 86400), q = n => String(n).padStart(2, '0'); return (d ? `${d} day${d > 1 ? 's' : ''} ` : '') + `${q(Math.floor(s / 3600) % 24)}:${q(Math.floor(s / 60) % 60)}:${q(s % 60)}` }
+
+// ——— forms that go to the server
+function form(el, path, extra, done) {
+  el?.addEventListener('submit', async e => {
+    e.preventDefault(); const say = $('.said', el), b = $('button[type=submit]', el); if (b.disabled) return
+    b.disabled = true; say.textContent = 'Sending…'
+    try { await X.api(path, { ...Object.fromEntries(new FormData(el)), ...extra?.() }); el.reset(); say.textContent = done } catch (err) { say.textContent = err.message || 'That did not go through. Please try again.' } finally { b.disabled = false }
+  })
+}
+const listForm = (id, button = 'Tell me') => `<form class="field" data-list><label class="sr" for="${id}">Email</label><input id="${id}" name="email" type="email" autocomplete="email" placeholder="Your email" required maxlength="200"><button class="btn" type="submit">${button}</button><p class="said" role="status"></p></form>`
+
+// ——— the bag
+const saveBag = () => { keep.set('bag', lines); const n = lines.reduce((a, l) => a + l.qty, 0), c = $('#count'); if (c && c.textContent !== String(n)) { c.textContent = n; const b = $('#bagbtn'); b.setAttribute('aria-label', `Bag, ${n} ${n === 1 ? 'piece' : 'pieces'}`); b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick') } }
+function put(sku, qty = 1) { const l = lines.find(l => l.sku === sku), max = shop?.per_sku ?? 3; if (l) l.qty = Math.min(max, l.qty + qty); else lines.push({ sku, qty }); saveBag() }
+const trouble = {}                                                               // sku → what the server said is left
+function bagHTML(tag) {
+  const rows = lines.map(l => ({ l, i: readSku(X.cat, l.sku) })).filter(r => r.i)
+  if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.pic('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi called Noon." width="1200" height="1500"><h2>Nothing in here yet</h2><p>Noon is guarding an empty bag.</p><a class="btn main" href="${X.href('shop')}">See all 52</a></div></div>`
+  const goods = rows.reduce((a, { l, i }) => a + price(i.p.code) * l.qty, 0), s = shop?.ship, free = s && goods >= s.free_over, post = s ? free ? 0 : s.flat : 0, bad = rows.some(({ l, i }) => l.sku in trouble || level(i.p.code, i.color, i.size) === '0')
+  return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div>${rows.map(({ l, i }) => {
+    const out = shop && level(i.p.code, i.color, i.size) === '0', left = trouble[l.sku], msg = left === 0 || out ? 'Sold out. Take it out to go on.' : left ? `Only ${left} left.` : ''
+    return `<div class="item" data-hour="${i.p.hour}" data-sku="${esc(l.sku)}"><img src="${X.small(i.p.code, i.color)}" alt="" width="1200" height="1500"><div><h3><a href="${X.href('piece', i.p.slug, i.color)}">${esc(i.p.name)}</a></h3><p>${esc(i.g.name)}, ${esc(i.name)}, ${esc(i.size)}</p>${msg ? `<p class="bad">${msg}</p>` : ''}<div class="end"><div class="qty"><button type="button" data-q="-1" aria-label="One less">−</button><b aria-label="Quantity">${l.qty}</b><button type="button" data-q="1" aria-label="One more"${l.qty >= (shop?.per_sku ?? 3) ? ' disabled' : ''}>+</button></div><b>${cash(price(i.p.code) * l.qty)}</b></div></div></div>` }).join('')}</div>
+<div class="sum"><div><span>Pieces</span><span>${cash(goods)}</span></div><div><span>Shipping</span><span>${free ? 'Free' : cash(post)}</span></div>${s && !free ? `<small>${cash(s.free_over - goods)} more and shipping is free.</small>` : ''}<div class="big"><span>Total</span><span>${cash(goods + post)}</span></div><p class="oops" role="alert" hidden></p><button class="btn main" type="button" data-pay${bad ? ' aria-disabled="true"' : ''}>${shop && !shop.open ? 'The shop is not open yet' : 'Go to payment'}</button><small>You pay on Stripe’s page. We hold your sizes for half an hour while you do.</small></div></div>`
+}
+function drawBag() { const p = $('#bagpage'), d = $('#bagbox'); if (p) p.innerHTML = bagHTML('h1'); if (d && $('#bag').open) d.innerHTML = bagHTML('h2') }
+function openBag() { if ($('#bagpage')) return scrollTo({ top: 0, behavior: 'smooth' }); const d = $('#bag'); $('#bagbox').innerHTML = bagHTML('h2'); if (!d.open) d.showModal() }
+function bagClicks(box) {
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button,a'); if (!b) return
+    if (b.matches('[data-close]')) return $('#bag').close()
+    if (b.matches('a')) return $('#bag').open && $('#bag').close()
+    if (b.dataset.q) { const sku = b.closest('.item').dataset.sku, l = lines.find(l => l.sku === sku), sel = `[data-sku="${CSS.escape(sku)}"] [data-q="${b.dataset.q}"]`; l.qty += +b.dataset.q; delete trouble[sku]; if (l.qty < 1) lines = lines.filter(q => q !== l); saveBag(); drawBag(); ($(sel, box) || $('[data-close],[data-pay],a', box))?.focus(); return }
+    if ('pay' in b.dataset) pay(b, box)
+  })
+}
+async function pay(b, box) {
+  const say = t => { const o = $('.oops', box); if (o) { o.textContent = t; o.hidden = !t } }
+  if (b.getAttribute('aria-disabled')) return say('Something in your bag is sold out. Take it out to go on.')
+  if (b.disabled) return
+  b.disabled = true; const was = b.textContent; b.textContent = 'Holding your sizes…'; say('')
+  try {
+    const r = await X.api('checkout', { lines: lines.map(({ sku, qty }) => ({ sku, qty })) }); keep.set('hold', { id: r.id, key: r.key }); b.textContent = 'Opening the payment page…'; X.go(r.url)
+    setTimeout(() => { b.disabled = false; b.textContent = was }, 8000)
+  } catch (err) {
+    if (err.error === 'stock') for (const l of err.lines || []) trouble[l.sku] = l.left
+    await refresh(); drawBag(); const o = $('.oops', box); if (o) { o.textContent = err.message || 'We could not reach the till. Please try again.'; o.hidden = false }
+  }
+}
+
+// ——— everything that depends on the answer from the server
+function paint() {
+  noonline()
+  if (!shop) return drawBag()
+  for (const el of $$('[data-price]')) el.textContent = cash(price(el.dataset.price))
+  for (const el of $$('[data-from]')) { const ps = X.cat.pieces.filter(p => p.garment === el.dataset.from).map(p => price(p.code)), min = Math.min(...ps); el.textContent = (Math.max(...ps) > min ? 'from ' : '') + cash(min) }
+  for (const el of $$('[data-set]')) el.textContent = settingText(el.dataset.set)
+  for (const el of $$('[data-state]')) { const p = shop.pieces[el.dataset.state]; el.textContent = !p ? '' : p.state === 'soon' ? 'Coming soon' : !shop.open ? '' : /[12m]/.test(p.stock.join('')) ? '' : 'Sold out' }
+  for (const el of $$('.cell[data-code]')) el.hidden = !shop.pieces[el.dataset.code]
+  const m = $('#mailto'); if (m && shop.email) { m.hidden = false; m.innerHTML = `Or email <a href="mailto:${esc(shop.email)}">${esc(shop.email)}</a>.` }
+  gate(); drawBag(); opened?.paint?.()
+}
+function gate() {
+  const el = $('#gate'); if (!el) return
+  if (shop.open) { el.hidden = true; return }
+  const key = shop.mode + shop.opens_at; if (el.dataset.key === key) return
+  el.dataset.key = key; el.hidden = false
+  el.innerHTML = shop.opens_at ? `<h2>Noon gets to ${esc(shop.city || 'you')} in <span class="clock" data-until="${shop.opens_at}">${count(shop.opens_at - nowMs())}</span></h2><p>The shop opens at 12:00 on ${day(shop.opens_at)}, wherever you are. It opens in Auckland first and Honolulu last. Leave your email and we write shortly before your noon.</p>${listForm('gate-email')}` : `<h2>The doors are still shut</h2><p>Look around. Everything here is real, nothing is for sale yet. Leave your email and you hear the date before anyone else.</p>${listForm('gate-email')}`
+  form($('[data-list]', el), 'list', null, 'You are on the list.')
+}
+let pulse = 0
+function beat() {
+  for (const el of $$('[data-until]')) { const left = +el.dataset.until - nowMs(); el.textContent = count(left); if (left <= 0 && shop && !shop.open) { el.removeAttribute('data-until'); refresh() } }
+  if (++pulse % 20 === 0) noonline()
+}
+
+// ——— pages
+const pages = {
+  home() {
+    const day = X.cat.dial.map(d => piece(X.cat, d.code)), h = ambient(), start = Math.max(0, day.findIndex(p => p.hour === h)), tell = $$('#tell article')
+    leave.push(dial($('#day'), { start, words: X.words, onPiece(i) { tell.forEach((a, j) => { a.hidden = j !== i }); lightUp(day[i].hour) } }))
+  },
+  shop() {
+    const main = $('.chart'), rows = $('#rows')
+    const only = h => { h ? main.dataset.only = h : delete main.dataset.only; lightUp(h || ambient()); $$('[data-only]', $('.hourbar')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.only === h))) }
+    $('.hourbar').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const on = b.getAttribute('aria-pressed') === 'true'; only(on ? '' : b.dataset.only); const y = rows.getBoundingClientRect().top + scrollY - 112; if (scrollY > y) scrollTo({ top: y }) })
+    $('#latbar').addEventListener('change', e => { const v = e.target.value; v === '' ? rows.style.removeProperty('--n') : rows.style.setProperty('--n', v); $$('.cell', rows).forEach(a => { const p = piece(X.cat, a.dataset.code); a.href = X.href('piece', p.slug, v === '' ? undefined : +v) }) })
+    $('.jump').addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); $('#' + a.dataset.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) })
+    if (matchMedia('(hover: hover)').matches) rows.addEventListener('pointerover', e => { const a = e.target.closest('.cell'); if (!a || a.dataset.on) return; a.dataset.on = 1; const im = $('img', a), s = getComputedStyle(a).getPropertyValue('--side').trim(); im.style.setProperty('--side', s === '1' ? 0 : 1); a.addEventListener('pointerleave', () => { im.style.removeProperty('--side'); delete a.dataset.on }, { once: true }) })
+    const h = X.here().arg; if (/^(06|12|18|00)$/.test(h || '')) only(h)
+  },
+  piece() {
+    const main = $('.piece'), p = piece(X.cat, main.dataset.code), g = shirt(X.cat, p), pick = $('#pick'), shot = $('#shot'), stage = $('#stage'), add = $('#add'), note = $('#note'), first = X.here().color
+    let color = p.lead, size = null, view = p.side, spin = null, loading = null
+    lightUp(p.hour)
+    const label = v => `${p.name}, ${low(g.name)} in ${p.colors[color].name}, ${{ f: 'front', b: 'back', z: 'close up' }[v]}`
+    function show(v = view) {
+      view = v; const src = v === 'z' ? X.close(p.code) : X.pic(p.code, color, v); if (shot.getAttribute('src') !== src) shot.src = src
+      shot.alt = v === 'z' ? `${p.name}, close up in ${p.colors[p.lead].name}` : label(v); shot.classList.toggle('near', v === 'z'); stage.classList.toggle('close', v === 'z')
+      $$('[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); $('#hint').textContent = v === 'z' ? (color === p.lead ? '' : `Shown in ${p.colors[p.lead].name}`) : 'Drag to turn it around'
+      if (spin?.on) { shot.classList.remove('away'); $('#turn').hidden = true; spin.on = false }
+    }
+    function dress() {                                                           // color or size changed, or stock arrived
+      const c = p.colors[color]; $('#colorname').textContent = c.name; $('#tagcolor').textContent = c.name; $('#taglat').textContent = lat(X.cat.lats[color]); $('#tagno').textContent = tagNo(p, X.cat.lats[color])
+      const s = shop?.pieces[p.code], sale = shop?.open && s?.state === 'on'
+      $$('[name=size]', pick).forEach(i => { const l = level(p.code, color, i.value); i.disabled = !!sale && l === '0'; if (i.disabled && i.checked) { i.checked = false; size = null } })
+      const l = size && level(p.code, color, size), gone = sale && !/[12m]/.test(s.stock[color])
+      note.textContent = !shop ? '' : gone ? `${c.name} is sold out in every size.` : l === '1' ? `Nearly gone in ${size}.` : l === 'm' ? 'Made to order: cut after you buy it.' : ''
+      const wait = $('#wait'), why = !shop || (sale && !gone) ? '' : gone ? 'back' : s?.state !== 'on' ? 'soon' : 'shut'
+      add.hidden = !!why; wait.hidden = !why
+      if (wait.dataset.why !== why + color) { wait.dataset.why = why + color; wait.innerHTML = why ? `<p>${why === 'back' ? 'Leave your email and we write if it comes back.' : why === 'soon' ? 'This one is not out yet. Leave your email and you hear first.' : shop.opens_at ? `Opens at noon on ${day(shop.opens_at)}, your time.` : 'Not for sale yet. Leave your email and you hear the date first.'}</p>${why === 'shut' && shop.opens_at ? `<p class="clock" data-until="${shop.opens_at}">${count(shop.opens_at - nowMs())}</p>` : ''}${listForm('wait-email')}` : ''; form($('[data-list]', wait), 'list', () => ({ code: p.code }), 'Done. We write when it happens.') }
+      const what = `${c.name}${size ? ', ' + size : ''}`; $('#stickwhat').textContent = `${what}, ${cash(price(p.code))}`; $('#stickadd').textContent = size ? 'Add to bag' : 'Pick a size'; stick()
+      if (shop) $('#shipnote').textContent = `${price(p.code) >= shop.ship.free_over ? 'Free shipping' : `Shipping ${cash(shop.ship.flat)}, free from ${cash(shop.ship.free_over)}`}. With you in ${shop.ship.min_days} to ${shop.ship.max_days} working days. 30 days to send it back.`
+    }
+    let seen = true; const stick = () => { $('#stick').hidden = seen || add.hidden }
+    const eye = new IntersectionObserver(([e]) => { seen = e.isIntersecting || e.boundingClientRect.top > 0; stick() }); eye.observe(add); leave.push(() => eye.disconnect())
+    pick.addEventListener('change', e => { if (e.target.name === 'color') { color = +e.target.value; if (view === 'z') view = p.side; if (spin?.on) spin.wear(color); else show(view); X.mark?.(p.slug, color) } else size = e.target.value; dress() })
+    pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
+    $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: 'smooth' }); note.textContent = 'Pick a size first.' }
+    // turning: the photo gives way to the real 3D garment under your finger
+    const ready = () => loading ||= import('./turn.js').then(m => m.turn($('#turn'), { mesh: X.mesh(g.code), light: X.light(g.code), cloth: i => X.cloth(p.code, i), colors: X.trim(p.code), lined: X.lined?.(p.code), hex: p.colors.map(c => c.hex) })).then(s => { spin = s; leave.push(() => s.end()); return s }).catch(e => { console.warn('turn', e); $('#hint').classList.add('gone'); loading = Promise.reject(e); loading.catch(() => {}); throw e })
+    const box = $('#view'); let from = null
+    box.addEventListener('pointerdown', e => { if (e.button || view === 'z') return; from = { x: e.clientX, y: e.clientY, a: spin?.on ? spin.angle : view === 'b' ? 180 : 0, go: false, id: e.pointerId } })
+    box.addEventListener('pointermove', e => {
+      if (!from || e.pointerId !== from.id) return; const dx = e.clientX - from.x
+      if (!from.go) { if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - from.y)) return; from.go = true; try { box.setPointerCapture(e.pointerId) } catch { /* the finger is already gone */ } const f = from; $('#hint').textContent = spin ? '' : 'Turning…'; ready().then(s => s.wear(color)).then(s => { if (!s) return; s.angle = f.a; s.draw(); $('#turn').hidden = false; shot.classList.add('away'); s.on = true; $('#hint').textContent = ''; $$('[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', 'false')) }).catch(() => {}) }
+      if (spin?.on) spin.drag(from.a + dx * 180 / Math.min(420, box.clientWidth * .8))
+    })
+    const up = e => { if (from && spin?.on && from.go) spin.fling(); from = null }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up)
+    stage.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; if (spin?.on && v !== 'z') { $$('[data-v]', stage).forEach(q => q.setAttribute('aria-pressed', String(q === b))); spin.to(v === 'b' ? 180 : 0).then(done => { if (done) show(v) }) } else show(v) })
+    if (!navigator.connection?.saveData) setTimeout(() => { if (document.contains(box)) ready().then(s => s.wear(color)).catch(() => {}) }, 1800)
+    for (let i = 0; i < 5; i++) if (i !== color) setTimeout(() => { if (document.contains(box)) new Image().src = X.pic(p.code, i, p.side) }, 2600 + i * 400)
+    opened = { paint: dress }
+    if (Number.isInteger(first) && first >= 0 && first < 5) { $(`[name=color][value="${first}"]`, pick).checked = true; color = first; show(view) }
+    dress()
+  },
+  sizes() { $('#units').addEventListener('change', e => { const cm = e.target.value === 'cm'; $$('td[data-cm]').forEach(td => { const v = +td.dataset.cm; td.textContent = cm ? v : Math.round(v / 2.54 * 4) / 4 }) }); const a = X.here().arg; if (a) $('#s-' + a)?.scrollIntoView() },
+  help() { form($('#write'), 'message', null, 'Sent. We answer by email.'); const a = X.here().arg; if (a) document.getElementById(a)?.scrollIntoView() },
+  async bag() {
+    bagClicks($('#bagpage')); drawBag()
+    const b = X.here(), hold = b.back && b.key ? { id: b.back, key: b.key } : null
+    if (hold) { try { const r = await X.api('checkout/cancel', hold); if (r.state === 'paid' || r.state === 'shipped') return X.go(X.href('order', hold)) } catch { /* the hold ends by itself */ } keep.set('hold', null); refresh() }
+  },
+  async order(tries = 0) {
+    const box = $('#orderbox'), q = X.here(), id = q.id || keep.get('hold')?.id, key = q.key || keep.get('hold')?.key
+    if (!id || !key) { box.innerHTML = '<h1>Which order?</h1><p>Open the link in your confirmation, or write to us with your order number.</p>'; return }
+    let o; try { o = await X.api(`order?id=${encodeURIComponent(id)}&key=${encodeURIComponent(key)}`) } catch (e) { box.innerHTML = `<h1>We cannot find it</h1><p>${esc(e.message || 'Please try the link again in a minute.')}</p>`; return }
+    if (!document.contains(box)) return
+    if (o.state !== 'hold' && o.state !== 'lapsed' && keep.get('hold')?.id === id) { lines = []; saveBag(); keep.set('hold', null) }
+    const head = { hold: o.pending ? 'Payment on its way' : 'Not paid yet', lapsed: 'Not paid', paid: 'Paid in full', shipped: 'On its way', delivered: 'It is yours', refunded: 'Refunded' }[o.state] || 'Your order', m = c => money(c, o.currency)
+    const text = { hold: o.pending ? 'Your bank is still working on it. This page updates by itself.' : 'We have not heard from the payment page yet. This page updates by itself.', lapsed: 'The payment did not go through and nothing was charged. Your sizes are back on the shelf.', paid: 'Thank you. We pack within two working days and write when it leaves.', shipped: 'It left us and it is moving.', delivered: 'Wear it at any hour.', refunded: `${m(o.refunded)} went back to the card you paid with. Banks can take a few days to show it.` }[o.state]
+    const steps = [['Paid', o.paid], ['Shipped', o.shipped, o.tracking && (o.track ? `<a href="${esc(o.track)}" target="_blank" rel="noopener">${esc(o.carrier)} ${esc(o.tracking)}</a>` : esc(`${o.carrier} ${o.tracking}`))], ['Delivered', o.delivered]]
+    box.innerHTML = `<h1>${head}</h1><p>${text}</p>${o.paid ? `<ol class="trip">${steps.map(([t, at, more]) => `<li${at ? ' class="done"' : ''}><b>${t}</b>${at ? short(at) : 'Not yet'}${more ? '<br>' + more : ''}</li>`).join('')}</ol>` : ''}${o.note && o.paid ? `<p>${esc(o.note)}</p>` : ''}<div class="bought">${o.items.map(i => { const r = readSku(X.cat, i.sku); return `<div class="item" data-hour="${r?.p.hour || '12'}"><img src="${r ? X.small(r.p.code, r.color) : ''}" alt="" width="1200" height="1500"><div><h3>${esc(r?.p.name || i.name)}</h3><p>${esc(i.garment)}, ${esc(i.color)}, ${esc(i.size)}</p><div class="end"><span>${i.qty} × ${m(i.price)}</span><b>${m(i.qty * i.price)}</b></div></div></div>` }).join('')}</div>
+<div class="sum"><div><span>Order</span><span>${esc(o.id)}</span></div>${o.city ? `<div><span>Going to</span><span>${esc(o.city)}, ${esc(o.country)}</span></div>` : ''}<div><span>Shipping</span><span>${o.shipping ? m(o.shipping) : 'Free'}</span></div>${o.discount ? `<div><span>Discount</span><span>−${m(o.discount)}</span></div>` : ''}${o.tax ? `<div><span>Tax</span><span>${m(o.tax)}</span></div>` : ''}${o.refunded && o.state !== 'refunded' ? `<div><span>Refunded</span><span>${m(o.refunded)}</span></div>` : ''}<div class="big"><span>Total</span><span>${m(o.total)}</span></div></div>`
+    if (o.state === 'hold' && tries < 20) { const t = setTimeout(() => pages.order(tries + 1), tries < 5 ? 2500 : 8000); leave.push(() => clearTimeout(t)) }
+  },
+}
+
+// ——— start: once per page load; open() again whenever the preview changes page
+export function start(setup) {
+  X = setup; const old = keep.get('bag'); lines = Array.isArray(old) ? old.filter(l => readSku(X.cat, l?.sku) && Number.isInteger(l.qty) && l.qty > 0).slice(0, 40) : []
+  addEventListener('storage', e => { if (e.key === 'meridian.bag') { lines = keep.get('bag') || []; saveBag(); drawBag() } })
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh() }); addEventListener('pageshow', e => { if (e.persisted) { drawBag(); refresh() } })
+  setInterval(beat, 1000); open(); refresh()
+}
+export function open() {
+  leave.forEach(f => f?.()); leave = []; opened = null
+  const page = $('main')?.dataset.page || 'lost'; document.documentElement.dataset.page = page; lightUp(ambient())
+  $('#count').textContent = lines.reduce((a, l) => a + l.qty, 0)
+  $('#bagbtn').onclick = openBag; bagClicks($('#bagbox')); $('#bag').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close() })
+  const f = $('.foot [data-list]'); if (f) form(f, 'list', null, 'You are on the list.')
+  const l = $('#light'), v = keep.get('light') || ''; $(`[value="${v}"]`, l).checked = true
+  l.addEventListener('change', e => { keep.set('light', e.target.value || null); if (page !== 'piece' && page !== 'home') lightUp(ambient()) })
+  pages[page]?.(); paint()
+}
+export { refresh }

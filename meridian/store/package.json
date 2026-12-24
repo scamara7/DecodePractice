@@ -1,0 +1,19 @@
+{
+  "name": "meridian-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "preview": "node tools/preview.mjs",
+    "seed": "mkdir -p .wrangler && node tools/seed.mjs > .wrangler/seed.sql && wrangler d1 execute DB --file .wrangler/seed.sql",
+    "dev": "npm run build && npm run seed -- --local && wrangler dev",
+    "deploy": "npm run build && wrangler deploy"
+  },
+  "devDependencies": {
+    "sql.js": "^1.17.0",
+    "wrangler": "^4.177.0"
+  }
+}

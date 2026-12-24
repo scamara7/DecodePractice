@@ -1,0 +1,7 @@
+/* only in the preview: the strip that says so, and the page that stands in for Stripe */
+body{margin:0}
+#strip{display:flex;justify-content:space-between;align-items:center;gap:0 18px;min-height:40px;padding:0 clamp(18px,4.4vw,64px);background:#4a0714;color:#f3ede6;font:400 16px/1.3 "Ysabeau Office","Gill Sans","Segoe UI",sans-serif}
+#strip a,#strip button{color:inherit;font:inherit;font-weight:650;background:none;border:0;padding:0;min-height:40px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}#strip [hidden]{display:none}#strip span:last-child{display:flex;gap:18px}
+#strip :focus-visible{outline:2px solid #f3ede6;outline-offset:-2px}
+.day{height:calc(100svh - var(--bar) - 40px)}
+.till{display:grid;gap:16px;max-width:620px;padding:34px var(--pad) 80px}.till h1{font-size:clamp(42px,9vw,76px)}.till .btn{width:100%}.stub{display:grid;gap:8px;margin:12px 0}.stub div{display:flex;justify-content:space-between;gap:18px}.stub .big{font:600 44px/1 var(--head);margin-top:8px}

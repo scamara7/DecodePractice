@@ -1,0 +1,50 @@
+// Writes the whole site to dist/.   node tools/build.mjs <pictures folder> [--url https://the-address] [--out dist]
+// The pictures folder holds i k s t z g b o (see tools/pictures.py, extras.py, pack3d.py). It is linked, not copied, when it can be.
+import { readFileSync as read, writeFileSync as write, mkdirSync as mk, rmSync, cpSync, existsSync, readdirSync, linkSync, copyFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { routes, lost } from '../web/pages.js'
+import { doc, LIGHT, FONTS } from '../web/doc.js'
+import { paths } from '../web/paths.js'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? '' : args.splice(i, 2)[1] }
+const url = opt('url').replace(/\/$/, ''), out = resolve(opt('out') || join(root, 'dist')), pics = args[0] && resolve(args[0])
+const json = f => JSON.parse(read(join(root, f), 'utf8')), cat = json('data/catalog.json'), marks = json('data/marks.json'), trims = json('data/trims.json')
+rmSync(out, { recursive: true, force: true }); mk(out, { recursive: true })
+
+// What the browser needs of the catalog. The words are already in the pages.
+const slim = { hours: cat.hours, lats: cat.lats, dial: cat.dial, garments: cat.garments.map(({ code, name, sizes, price }) => ({ code, name, sizes, price })), pieces: cat.pieces.map(({ code, garment, hour, slug, name, lead, side, colors }) => ({ code, garment, hour, slug, name, lead, side, colors: colors.map(({ name, hex }) => ({ name, hex })) })), trims }
+const files = { 'cat.js': `export default ${JSON.stringify(slim)}\n`, 'word.json': JSON.stringify(marks.hours), 'shop.css': FONTS() + '\n' + read(join(root, 'web/shop.css'), 'utf8') }
+for (const f of ['app.js', 'dial.js', 'turn.js', 'kit.js', 'words.js', 'paths.js', 'live.js']) files[f] = read(join(root, 'web', f), 'utf8')
+const v = createHash('sha256').update(Object.entries(files).join('\0')).digest('hex').slice(0, 10), dir = join(out, '_', v)
+mk(dir, { recursive: true }); for (const [f, t] of Object.entries(files)) write(join(dir, f), t)
+cpSync(join(root, 'web/fonts'), join(dir, 'fonts'), { recursive: true })
+
+const x = { cat, ...paths(cat), word: marks.hours[24][0], symbol: marks.symbol }, pages = routes(cat).map(([name, arg, make]) => ({ path: name === 'home' ? '/' : name === 'piece' ? `/p/${arg}` : `/${name}`, page: { ...make(x), piece: name === 'piece' && cat.pieces.find(p => p.slug === arg) } }))
+mk(join(out, 'p')); for (const { path, page } of pages) write(join(out, path === '/' ? 'index.html' : path.slice(1) + '.html'), doc(x, page, { path, v, url }))
+write(join(out, '404.html'), doc(x, lost(x), { path: '/404', v, url }))
+
+// The desk has its own page, script and style.
+if (existsSync(join(root, 'desk'))) cpSync(join(root, 'desk'), join(out, 'desk'), { recursive: true })
+write(join(out, 'desk', 'catalog.json'), JSON.stringify(cat))
+write(join(out, 'icon.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-474 -660 948 948"><style>path{fill:#4a0714}@media(prefers-color-scheme:dark){path{fill:#ece9e4}}</style><path fill-rule="evenodd" d="${marks.symbol}"/></svg>`)
+if (existsSync(join(root, 'web/touch.png'))) copyFileSync(join(root, 'web/touch.png'), join(out, 'touch.png'))
+write(join(out, 'robots.txt'), `User-agent: *\nDisallow: /desk\nDisallow: /api/\n${url ? `Sitemap: ${url}/sitemap.xml\n` : ''}`)
+if (url) write(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pages.filter(p => !['/bag', '/order'].includes(p.path)).map(p => `<url><loc>${url}${p.path}</loc></url>`).join('')}</urlset>\n`)
+const sha = `'sha256-${createHash('sha256').update(LIGHT).digest('base64')}'`, csp = script => `default-src 'none'; script-src 'self'${script}; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; base-uri 'none'`
+write(join(out, '_headers'), `/*
+  Content-Security-Policy: ${csp(' ' + sha)}
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+/_/*
+  Cache-Control: public, max-age=31536000, immutable
+${[...'ikstzgbo'].map(d => `/${d}/*\n  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000`).join('\n')}
+/desk/*
+  X-Robots-Tag: noindex
+`)
+let n = 0
+if (pics) for (const d of 'ikstzgbo') { if (!existsSync(join(pics, d))) continue; mk(join(out, d)); for (const f of readdirSync(join(pics, d))) { n++; try { linkSync(join(pics, d, f), join(out, d, f)) } catch { copyFileSync(join(pics, d, f), join(out, d, f)) } } }
+console.log(`${pages.length + 1} pages, ${n} pictures, version ${v}${url ? '' : ', no --url given: links people share will have no picture'}`)

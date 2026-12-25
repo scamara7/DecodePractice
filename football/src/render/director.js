@@ -186,6 +186,7 @@ export class Director {
     let W; if (this.free) { const q = this.free; W = out(q.p.x, q.p.y, q.p.z, q.t.x, q.t.y, q.t.z, q.fov, q.tau ? 1 / q.tau : 60); } else W = SHOTS[this.shot](ctx, s);
     keepIn(W.p); W.sx += s.slideX; W.sy += s.slideY;
     const dx = W.t.x - W.p.x, dy = W.t.y - W.p.y, dz = W.t.z - W.p.z, flat = Math.hypot(dx, dz), dist = Math.hypot(flat, dy), yaw = Math.atan2(dx, dz), pitch = Math.atan2(dy, flat);
+    if (s.fresh) this.dof = W.dof || 0; // a new picture is sharp at once
     if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(W.sx); f.sy.set(W.sy); s.fresh = false; } else if (dt > 0) {
       // a new shot takes hold gently: the crane has to get moving first
       const w = W.w * lerp(0.6, 1, clamp01(s.t / 0.7)), now = f.yaw.x; f.x.to(W.t.x, w, dt, W.vx); f.y.to(W.t.y, w * 0.8, dt); f.z.to(W.t.z, w, dt, W.vz);

@@ -8,7 +8,7 @@ export function coverFamily(call) {
   return Object.values(call.assign).some((a) => a && a.zone === 'deepThird') ? 'three' : 'two';
 }
 /** Which family an offensive call belongs to. */
-export const playFamily = (play) => (play.kind === 'run' ? 'run' : play.group === 'Quick' ? 'quick' : play.group === 'Shots' ? 'deep' : 'cross');
+export const playFamily = (play) => (play.kind === 'run' ? 'run' : play.group === 'Quick' || play.group === 'Screens' ? 'quick' : play.group === 'Shots' ? 'deep' : 'cross');
 
 export const PRACTICE = {
   off: [

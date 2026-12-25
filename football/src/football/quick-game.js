@@ -10,7 +10,7 @@ import { Rng } from '../core/rng.js';
 import { clamp, sigmoid } from '../core/math.js';
 import { OFFENSE, DEFENSE } from './playbook/index.js';
 import { lineup } from './roster.js';
-import { tendencyOf } from './tendencies.js';
+import { tendencyOf, BASE_DEF } from './tendencies.js';
 import { coverFamily, playFamily, prepPoints } from './gameplan.js';
 
 // Air yards of a throw: [from, to, share, completed, intercepted, yards after the catch]
@@ -128,7 +128,7 @@ export function quickGame(o) {
     X.plays++; drive.plays++; if (g.down === 3) X.third++; if (g.down === 4) X.fourth++; if (g.ytg <= 20 && !drive.red) { drive.red = true; X.red++; }
 
     if (isRun) {
-      const H = pool[t].hb, u = rng.next(), c = u < 0.05 ? pool[t].qb : u < 0.66 || H.length < 2 ? H[0] || pool[t].qb : u < 0.94 || H.length < 3 ? H[1] : H[2], C = R(t, c), z = D(A.rb, N.rb) * 0.6 + D(running(c), N.back) * (c.pos === 'QB' ? 0 : 0.45) - D(B.runD, N.runD) * 0.85 + RUN_EDGE[fam] + ready * 0.35 + edge * 4;
+      const H = pool[t].hb, u = rng.next(), c = u < 0.05 ? pool[t].qb : u < 0.77 || H.length < 2 ? H[0] || pool[t].qb : u < 0.96 || H.length < 3 ? H[1] : H[2], C = R(t, c), z = D(A.rb, N.rb) * 0.6 + D(running(c), N.back) * (c.pos === 'QB' ? 0 : 0.45) - D(B.runD, N.runD) * 0.85 + RUN_EDGE[fam] + ready * 0.35 + edge * 4;
       y = quantile(RUN, clamp(rng.next() + 0, 0, 1)); y += (g.down >= 3 && lng <= 2 ? 0.7 : 0) + z * 0.8 + (y > 4 ? z * y * 0.10 : 0); if (g.ytg <= 6 && y > 1) y *= 0.86; y = Math.round(Math.max(y, -(100 - g.ytg) - 1)); if (y >= g.ytg) { y = g.ytg; td = t; }
       X.rushes++; X.rushYds += y; C.car++; C.rushYds += y; C.rushLong = Math.max(C.rushLong, y); if (td !== null) { X.rushTD++; C.rushTD++; note = { how: 'run', by: c, yards: y }; }
       if (td === null) { const m = tackler(d, y < 1 ? [6, 3, 0.4, 1] : y < 8 ? [3.4, 4.6, 1.2, 2.2] : [0.3, 1.8, 3, 4]), M = R(d, m); stop = rng.chance(y > 6 ? 0.2 : 0.09); if (!stop || rng.chance(0.6)) { M.tkl++; if (y < 0) M.tfl++; } if (rng.chance((0.015 + wet * 0.003) * (1.6 - c.rt.carrying / 140))) { X.fumbles++; M.ff++; if (rng.chance(0.5)) turn = { why: 'FUMBLE', by: m, at: g.ytg - y }; } }
@@ -136,7 +136,7 @@ export function quickGame(o) {
       const hot = fam === 'pressure', slowPlay = kind === 'deep' ? 1.45 : kind === 'quick' ? 0.6 : 1.05, pass = D(B.rush, N.rush) - D(A.pb, N.pb), pSack = 0.0575 * slowPlay * Math.exp(0.55 * pass - 0.18 * D(A.aware, N.aware) - 0.25 * ready + (hot ? 0.4 : 0)) * (lng > 8 && g.down === 3 ? 1.35 : 1) * (g.ytg < 6 ? 0.6 : 1), qb = pool[t].qb;
       if (rng.chance(pSack)) {
         y = -Math.min(100 - g.ytg, clamp(Math.round(rng.normal(6.6, 2.7)), 1, 16)); X.sacks++; X.sackYds -= y; Q.sacked++;
-        const m = hot && rng.chance(0.35) ? rng.pick([B.d[8], B.d[4], B.d[5]]) : rng.weighted(pool[d].dl, pool[d].dl.map((q, i) => Math.exp((rushing(q) - 84) / 7) * (q.pos === 'DE' ? 1.35 : 0.8) * ((i % 4) < 2 ? 1 : 0.45))), M = R(d, m); M.sack++; M.tkl++; M.tfl++;
+        const m = hot && rng.chance(0.35) ? rng.pick([B.d[8], B.d[4], B.d[5]]) : rng.weighted(pool[d].dl, pool[d].dl.map((q, i) => Math.exp((Math.min(96, rushing(q)) - 84) / 11) * (q.pos === 'DE' ? 1.35 : 0.8) * ((i % 4) < 2 ? 1 : 0.45))), M = R(d, m); M.sack++; M.tkl++; M.tfl++;
         if (rng.chance(0.13)) { X.fumbles++; M.ff++; if (rng.chance(0.5)) turn = { why: 'FUMBLE', by: rng.pick(pool[d].dl), at: g.ytg - y }; }
       } else if (rng.chance(clamp(0.036 * Math.exp(D(A.legs, N.legs) * 0.55) * (fam === 'man' ? 1.5 : 1) * (slowPlay + 0.2) * (lng > 6 ? 1.1 : 0.9), 0, 0.3))) {
         y = Math.round(clamp(-1 + 8.4 * Math.pow(-Math.log(1 - rng.next()), 0.9) * (0.85 + D(A.legs, N.legs) * 0.12), -3, 70)); if (y >= g.ytg) { y = g.ytg; td = t; }
@@ -182,6 +182,4 @@ export function quickGame(o) {
 
 const PASSES = OFFENSE.filter((p) => p.kind === 'pass'), RUNS = OFFENSE.filter((p) => p.kind === 'run'), IDX = AIR.map((_, i) => i);
 const FAMILY = Object.fromEntries(DEFENSE.map((d) => [d.id, coverFamily(d)]));
-/** How often a defense nobody has scouted calls each coverage: the same weights as Game.autoCall. */
-export const BASE_DEF = { c1: 1.1, c3sky: 1.5, c3buzz: 1, c2: 0.9, c4: 1.2, c2man: 0.5, blitz1: 0.8 };
 function quantile(tab, u) { for (let i = 1; i < tab.length; i++) if (u <= tab[i][0]) { const [a, x] = tab[i - 1], [b, y] = tab[i]; return x + (y - x) * (u - a) / (b - a); } return tab[tab.length - 1][1]; }

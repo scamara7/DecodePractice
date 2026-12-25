@@ -19,14 +19,15 @@ export class Sim {
    *   animate: optional { makeAnim, stepAnim } from src/anim/motion.js. Without it the game still runs; bodies
    *   that need a starting pose fall back to the rest pose.
    */
-  constructor({ seed = 1, home = DEFAULT_HOME, away = DEFAULT_AWAY, settings = {}, animate = null } = {}) {
+  constructor({ seed = 1, home = DEFAULT_HOME, away = DEFAULT_AWAY, settings = {}, animate = null, rosters = null, prep = null } = {}) {
     this.seed = seed;
     const root = new Rng(seed);
     // separate streams: a new random call in one system must not reshuffle the others
     this.rng = { ai: root.fork('ai'), phys: root.fork('phys'), game: root.fork('game'), roster: root.fork('roster') };
     this.settings = Object.assign({ quarterLen: 300, difficulty: 'pro', user: null, auto: true, fast: false }, settings);
     this.teams = [TEAM[home], TEAM[away]];
-    this.rosters = [buildRoster(this.teams[0]), buildRoster(this.teams[1])];
+    this.rosters = rosters || [buildRoster(this.teams[0]), buildRoster(this.teams[1])]; // a season brings its own men
+    this.prep = prep; // what the two teams practised this week (gameplan.js)
     this.players = [];
     for (let t = 0; t < 2; t++) {
       const eleven = starters(this.rosters[t], 'O');

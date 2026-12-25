@@ -4,6 +4,7 @@ import { clamp, hypot2 } from '../core/math.js';
 import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, routePoints, ROUTES } from './playbook/index.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup } from './roster.js';
+import { tendencyOf, pickCall, BASE_DEF } from './tendencies.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
 import { settle, lateGame, twoMinuteMark, overtimeDecided, isFree } from './rules.js';
 import { setKick, startKick, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
@@ -94,9 +95,9 @@ export class Game {
     const r = this.sim.rng.game, long = this.toGoYards();
     if (side === 'O') {
       const run = this.down === 1 ? 0.48 : this.down === 2 ? (long > 7 ? 0.32 : 0.5) : long <= 2 ? 0.55 : long < 5 ? 0.18 : 0.07;
-      const kind = r.chance(run) ? 'run' : 'pass', list = OFFENSE.filter((p) => p.kind === kind);
-      this.call.off = r.pick(list); this.call.flip = r.chance(0.5);
-    } else this.call.def = r.weighted(DEFENSE, DEFENSE.map((d) => ({ c1: 1.1, c3sky: 1.5, c3buzz: 1, c2: 0.9, c4: 1.2, c2man: 0.5, blitz1: 0.8 })[d.id] ?? 1));
+      const T = tendencyOf(this.sim.teams[this.possession].id), kind = r.chance(clamp(run + T.run, 0.03, 0.9)) ? 'run' : 'pass', list = OFFENSE.filter((p) => p.kind === kind);
+      this.call.off = pickCall(r, list, T.off); this.call.flip = r.chance(0.5);
+    } else this.call.def = pickCall(r, DEFENSE, tendencyOf(this.sim.teams[1 - this.possession].id).def, BASE_DEF);
   }
   /** The kicks on offer on fourth down, best first, and what ends a half on any down. */
   kicks() {
@@ -197,7 +198,7 @@ export class Game {
     for (const slot in off.routes) if (by[slot]) this.giveRoute(by[slot], off.routes[slot]);
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
-    this.protection(off, by);
+    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def);
   }
   giveRoute(e, name) {
     const sim = this.sim, a = this.align[e.slot], side = Math.sign(a.u || (this.call.flip ? -1 : 1)), R = ROUTES[name];

@@ -77,8 +77,8 @@ vec3 dressed(vec4 t, vec3 shirt, vec3 trim, vec3 skin, float extra, vec4 r, vec2
   else if (!jersey) trim = mix(trim, shirt, low);
   else if ((view == 0 || view == 4) && t.r > .3) { float size = view == 0 ? .080 : .115; shirt = mix(shirt, trim, .85 * jerseyNumber((q - vec2(0., mix(.80, 1.225, stand))) / size, fract(r.x * 13.7))); }
   // far away the eye sees a crowd, not confetti: single people melt into the colour of their side
-  vec3 mean = uMean[extra > 127.5 ? 1 : 0]; float far = smoothstep(.045, .22, metresPerPixel);
-  return t.r * mix(shirt, mean, .62 * far) + t.g * mix(skin, vec3(.20, .11, .075), .5 * far) + t.b * mix(trim, mean, .70 * far);
+  vec3 mean = uMean[extra > 127.5 ? 1 : 0]; float far = smoothstep(.030, .17, metresPerPixel);
+  return t.r * mix(shirt, mean, .62 * far) + t.g * mix(skin * mix(1., .62, far), vec3(.17, .10, .070), .6 * far) + t.b * mix(trim, mean, .70 * far);
 }
 `;
 
@@ -107,13 +107,14 @@ const hex = (h) => new THREE.Color(h);
 function wardrobe(team, rng) {
   const c = team.colors, away = team.uniforms.away.jersey, home = team.uniforms.home.jersey;
   const pairs = [ // shirt, trim, weight, 1 = a jersey, which may carry a number
-    [home.base, home.number, 21, 1], [home.base, c.dark, 19], [c.primary, c.secondary, 13], [c.dark, c.primary, 11], ['#17191d', c.primary, 9], ['#262b33', c.secondary, 7], [away.base, away.number, 3.5, 1], [c.secondary, c.primary, 4], [c.accent, c.dark, 2.2],
+    [home.base, home.number, 21, 1], [home.base, c.dark, 19], [c.primary, c.secondary, 13], [c.dark, c.primary, 11], ['#17191d', c.primary, 9], ['#262b33', c.secondary, 7], [away.base, away.number, 3.5, 1], [c.secondary, c.primary, 4], [c.accent, c.dark, 3.2],
     ['#b9b8b2', c.primary, 2.6], ['#7c8087', c.primary, 4], ['#4a4e55', c.secondary, 5], ['#22304a', '#9aa2ad', 4], ['#54483a', c.dark, 2], ['#5c2526', '#a8a196', 0.6], ['#54708c', '#b9bcc0', 1.4],
   ].map(([a, b, w, jersey = 0]) => ({ shirt: hex(a), trim: hex(b), w, jersey }));
   const weights = pairs.map((p) => p.w);
   return () => rng.weighted(pairs, weights);
 }
 
+const _mix = new THREE.Color();
 /** Lays out every seat, block by block, and decides who sits there. extras = staff placed by the sideline. */
 function seatTable({ home, away, extras }) {
   const rng = new Rng(`crowd ${home.id} ${away.id}`), wearHome = wardrobe(home, rng), wearAway = wardrobe(away, rng);
@@ -129,8 +130,9 @@ function seatTable({ home, away, extras }) {
   };
   const dress = (s, visitor, passion) => {
     const w = visitor ? wearAway() : wearHome(), fade = rng.range(0, 0.22), gain = rng.range(0.55, 0.92);
-    tmp.copy(w.shirt); const g = (tmp.r + tmp.g + tmp.b) / 3; s.shirt = [lerp(tmp.r, g, fade) * gain, lerp(tmp.g, g, fade) * gain, lerp(tmp.b, g, fade) * gain];
-    s.shirt = s.shirt.map((v) => v / (1 + 0.85 * v));       // worn cotton, never paper white: keeps the stands from sparkling
+    tmp.copy(w.shirt); if (!w.team && rng.chance(0.35)) tmp.lerp(_mix.set(visitor ? away.colors.primary : home.colors.primary), 0.5); const g = (tmp.r + tmp.g + tmp.b) / 3; s.shirt = [lerp(tmp.r, g, fade) * gain, lerp(tmp.g, g, fade) * gain, lerp(tmp.b, g, fade) * gain];
+    const lum = (s.shirt[0] + s.shirt[1] + s.shirt[2]) / 3, lift = 1 + 1.5 * Math.max(0, 0.16 - lum) / 0.16;      // worn cotton in stadium light: no black holes and no paper white,
+    s.shirt = s.shirt.map((v) => { const x = v * lift + 0.030; return x / (1 + 1.5 * x); });                             // or the stands turn into salt and pepper
     s.trim = [w.trim.r, w.trim.g, w.trim.b].map((v) => v / (1 + 0.8 * v)); s.jersey = w.jersey; s.visitor = visitor; s.passion = passion;
     const u = rng.next(); s.skin = u < 0.56 ? rng.range(0, 0.34) : u < 0.76 ? rng.range(0.34, 0.62) : rng.range(0.62, 1);
   };

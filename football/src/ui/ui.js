@@ -187,7 +187,7 @@ export function createUI(rootElement, bus) {
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
       env.learned.did(name);
-      if (name === 'look' && model?.mode === 'offPre') panels.openHot(id);
+      if (name === 'look' && model?.mode === 'offPre' && !model.school) panels.openHot(id);
     }),
     bus.on('nav', ({ dir }) => {
       if (dir === 'ok') focus.press();

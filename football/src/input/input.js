@@ -200,6 +200,14 @@ export function createInput(canvas, uiRoot, bus) {
     }
   });
 
+  // A thumb that rests on the stick is the first finger, and browsers send no click for the second one. A button pressed
+  // that way has to work all the same: a card that comes up while the left thumb is down would be dead otherwise.
+  const seconds = new Map(); let clicked = 0;
+  listen(document, 'pointerdown', (e) => { if (e.pointerType !== 'touch') return; const b = e.target.closest?.('button'); if (b && (!e.isPrimary || pointers.size > 0) && !b.dataset.act && !b.dataset.hold && b.dataset.look === undefined) seconds.set(e.pointerId, { b, x: e.clientX, y: e.clientY }); }, true);
+  listen(document, 'pointerup', (e) => { const s = seconds.get(e.pointerId); if (!s) return; seconds.delete(e.pointerId); if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < 1.2 * remPx() && s.b.isConnected) { clicked = now(); s.b.click(); } }, true);
+  listen(document, 'pointercancel', (e) => seconds.delete(e.pointerId), true);
+  listen(document, 'click', (e) => { if (e.isTrusted && now() - clicked < 400) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+
   function lift(e, cancelled) {
     if (e.pointerType === 'mouse') { if (charging === 'mouse' && (cancelled || e.button === 0)) { if (cancelled) uncharge(); else charge(false, 'mouse'); } return; }
     const p = pointers.get(e.pointerId);

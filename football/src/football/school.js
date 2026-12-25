@@ -35,6 +35,8 @@ const men = (sim, f) => sim.defense().filter((e) => e.onField && f(e));
 export const JOB = { FS: 'free safety', SS: 'strong safety', CB: 'corner', MLB: 'middle linebacker', OLB: 'outside linebacker', DE: 'end', DT: 'tackle' };
 export const jobOf = (e) => (e.slot === 'NB' && e.pos === 'CB' ? 'slot corner' : JOB[e.pos] || 'defender');
 const back7 = (sim) => men(sim, (e) => e.pos !== 'DE' && e.pos !== 'DT').map((e) => e.id);
+/** The same, on the side of the first read. */
+const half = (sim) => { const s = sideOf(sim); return back7(sim).filter((id) => uOf(sim, sim.players[id]) * s > 0.5); };
 /** Safeties who stand deep in the middle of the field. */
 export const highs = (sim) => men(sim, (e) => (e.pos === 'FS' || e.pos === 'SS') && dOf(sim, e) > 9.5 && Math.abs(uOf(sim, e)) < 15).map((e) => e.id);
 export const box = (sim) => men(sim, (e) => dOf(sim, e) < 7 && Math.abs(uOf(sim, e)) < 7.6).map((e) => e.id);
@@ -52,13 +54,15 @@ const WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eigh
 /** Three lanes for a runner: back against the flow, the hole that was called, outside it. open = yards of daylight. */
 export function lanes(sim) {
   const c = sim.carrier() || sim.slot('RB'), h = sim.play.holeU || 1, s = Math.sign(h) || 1, me = c ? uOf(sim, c) : 0;
-  const D = men(sim, (e) => e.state === 'up' || e.state === 'contact').map((e) => ({ u: uOf(sim, e), d: dOf(sim, e), held: !!e.engaged })), O = sim.offense().filter((e) => e !== c && e.onField).map((e) => ({ u: uOf(sim, e), d: dOf(sim, e) }));
-  const room = (u) => { let r = 9; for (const m of D) for (const d of [0.3, 2.2, 4.2]) { const q = Math.hypot(m.u - u, (m.d - d) * 0.8) - (m.held ? 0.5 : 0) + (d > 2.3 ? 0.9 : 0); if (q < r) r = q; } for (const m of O) { const q = Math.hypot(m.u - u, (m.d - 0.3) * 1.2) + 0.45; if (q < r) r = q; } return r - Math.max(0, Math.abs(u - me) - 1.5) * 0.24; };
-  const best = (a, b) => { let u = a, r = -9; for (let x = a; x <= b + 1e-6; x += 0.25) { const q = room(x); if (q > r) { r = q; u = x; } } return { u, open: Math.max(0, r) * 1.6 }; };
+  const D = men(sim, (e) => e.state === 'up' || e.state === 'contact').map((e) => ({ u: uOf(sim, e), d: dOf(sim, e), late: e.engaged ? 1.15 : 0.3 })), O = sim.offense().filter((e) => e !== c && e.onField).map((e) => ({ u: uOf(sim, e), d: dOf(sim, e) })), y0 = c ? dOf(sim, c) : -4;
+  // how far he gets before the first defender meets him, if everybody runs at seven yards a second and a blocked man comes late
+  const room = (u) => { const t0 = Math.hypot(u - me, 0.3 - y0) / 6.2; let far = 14; for (let d = 0; d < far; d += 0.5) { const t = t0 + d / 7; for (const m of D) if (m.late + Math.max(0, Math.hypot(m.u - u, m.d - d) - 1.1) / 6.8 < t) { far = d; break; } } let tight = 0; for (const m of O.concat(D)) tight = Math.max(tight, 1.5 - Math.hypot(m.u - u, (m.d - 0.4) * 0.8)); return far + 1 - tight * 1.6; };
+  const best = (a, b) => { let u = a, r = -9; for (let x = a; x <= b + 1e-6; x += 0.25) { const q = room(x); if (q > r) { r = q; u = x; } } return { u, open: Math.max(0, r) }; };
   const w = Math.abs(h) > 4 ? 2.2 : 1.6, mid = [h - w, h + w], span = (a, b) => (s > 0 ? best(a, b) : best(-b, -a)), H = Math.abs(h);
-  return [{ id: 'back', label: 'Cutback', ...span(H - w - 5, H - w - 0.6) }, { id: 'hole', label: 'Called hole', ...best(mid[0], mid[1]) }, { id: 'edge', label: 'Outside', ...span(H + w + 0.6, H + w + 4.5) }];
+  return [{ id: 'back', label: 'Cutback', ...span(H - w - 5, H - w - 0.6) }, { id: 'hole', label: 'Hole', ...best(mid[0], mid[1]) }, { id: 'edge', label: 'Edge', ...span(H + w + 0.6, H + w + 4.5) }];
 }
-const bestLane = (L) => L.reduce((a, b) => (b.open > a.open ? b : a));
+/** What each lane was worth, once somebody has run all of them (whatif.js): the best one is the answer, and so is one as good. */
+export function settleLanes(q, gains) { q.lanes.forEach((l, i) => { l.gain = gains[i]; }); const b = q.lanes.reduce((a, l) => (l.gain > a.gain ? l : a)); q.best = b.id; q.right = q.lanes.filter((l) => l.gain > b.gain - 0.8).map((l) => l.id); return q; }
 
 // ---- lessons ------------------------------------------------------------------------------------------------------
 const VERTS = (p) => withRoutes('seam', 'go')(p) && Object.values(p.routes).filter((r) => base(r) === 'seam').length === 2, SMASH = withRoutes('hitch', 'corner'), FLOOD = withRoutes('sail', 'arrow'), MESH = withRoutes('mesh', 'drag'), SLANT = (p) => withRoutes('slant', 'arrow')(p) && p.formation === 'gunDoubles';
@@ -70,45 +74,45 @@ const MAN = { text: 'Look at the corner. Man or zone?', kind: 'pick', at: 1.05, 
 const crossers = (S) => ({ key: -1, men: ids(running(S.sim, 'mesh', 'drag', 'dig', 'corner')) });
 
 const smashLook = (S) => { const s = sideOf(S.sim); return { key: cornerOn(S.sim, s).id, men: ids(onSide(S.sim, s, 'corner', 'hitch')) }; };
-const SMASH_ASK = { text: 'One route goes over the corner, one stays under him. Tap the man who decides.', kind: 'man', right: (S) => ids([cornerOn(S.sim, sideOf(S.sim))]), tell: () => 'The corner. He can take the deep one or the short one, not both.' };
+const SMASH_ASK = { half: true, text: 'One route goes over the corner, one stays under him. Tap the man who decides.', kind: 'man', right: (S) => ids([cornerOn(S.sim, sideOf(S.sim))]), tell: () => 'The corner. He can take the deep one or the short one, not both.' };
 const floodLook = (S) => { const s = sideOf(S.sim); return { key: flatOn(S.sim, s).id, men: ids(onSide(S.sim, s, 'sail', 'arrow')) }; };
-const FLOOD_ASK = { text: 'The outside man clears the deep corner. Who has to choose between the other two?', kind: 'man', right: (S) => ids([flatOn(S.sim, sideOf(S.sim))]), tell: (S) => `The ${jobOf(flatOn(S.sim, sideOf(S.sim)))}. The flat is his, and the sail lands behind him.` };
+const FLOOD_ASK = { half: true, text: 'The outside man clears the deep corner. Who has to choose between the other two?', kind: 'man', right: (S) => ids([flatOn(S.sim, sideOf(S.sim))]), tell: (S) => `The ${jobOf(flatOn(S.sim, sideOf(S.sim)))}. The flat is his, and the sail lands behind him.` };
 const BLITZ_ASK = { text: 'Somebody extra is coming. Tap him.', kind: 'man', at: 0.5, right: (S) => ids(blitzers(S.sim)), tell: (S) => { const b = blitzers(S.sim)[0]; return b ? `The ${jobOf(b)}. Nobody stands where he came from.` : 'Only four came.'; } };
 const blitzLook = (S) => { const b = blitzers(S.sim)[0]; return { key: b ? b.id : -1, men: S.sim.play.reads.slice(0, 4) }; };
-const LANE_ASK = { text: 'He has the ball. Where is the daylight?', kind: 'lane', at: 'hand', tell: (S, r) => ({ back: 'Back against the flow. They all ran past it.', hole: 'Right where it was drawn. Go now.', edge: 'Outside. Nobody has the edge.' })[r] };
+const LANE_ASK = { text: 'He has the ball. Where is the daylight?', kind: 'lane', at: 'hand', tell: (S, r, q) => { const g = q.lanes.find((l) => l.id === r).gain; return `${{ back: 'Back against the flow, behind their backs', hole: 'Straight into the hole that was drawn', edge: 'Outside, round the end' }[r]}. ${g < 1.5 ? 'It is not much, but it is the best there is.' : `Worth about ${Math.round(g)} yards.`}`; } };
 const BOX_ASK = { text: 'How many men are in the box, close enough to stop a run?', kind: 'pick', options: ['Six or fewer', 'Seven or more'], right: (S) => (box(S.sim).length <= 6 ? 0 : 1), mark: (S) => box(S.sim), tell: (S) => { const n = box(S.sim).length; return n <= 6 ? `${WORD[n] || n} men. You can block that many.` : `${WORD[n] || n} men. One of them has nobody to block him.`; } };
 
 export const CHAPTERS = ['Before the snap', 'One defender, two throws', 'Handle pressure', 'Run the ball', 'Move the defense', 'Play defense'];
 
 export const LESSONS = [
-  { id: 'safeties', chapter: 0, name: 'Count the safeties', idea: 'The deepest men tell you where the space is.', intro: 'Find the deepest defenders before every snap. How many there are tells you where the space is.',
+  { id: 'safeties', chapter: 0, name: 'Count the safeties', idea: 'The deepest men show you the space.', intro: 'Find the deepest defenders before every snap. How many there are tells you where the space is.',
     reps: [
       { off: VERTS, def: zoneCall(1), judge: 'read', ask: { text: 'Tap the deepest man in the middle.', kind: 'man', right: (S) => highs(S.sim), tell: () => 'One safety, all alone back there. The space is on both sides of him.' }, cue: 'One high. Throw a seam, to 1 or 2.', look: seams },
       { off: scheme('insideZone'), def: zoneCall(2, 'flat'), judge: 'run', ask: COUNT, cue: 'Two high. Run at it: steer with your left thumb.', look: count2 },
       { off: VERTS, def: zoneCall(1), flip: true, spot: 45, judge: 'read', ask: COUNT, cue: 'One high. He cannot cover both seams.', look: seams },
       { off: scheme('insideZone'), def: matchCall('quarterOut'), flip: true, judge: 'run', ask: COUNT, cue: 'Two high. Run at the light box.', look: count2 },
     ] },
-  { id: 'manzone', chapter: 0, name: 'Man or zone', idea: 'The first second after the snap gives it away.', intro: 'In man coverage every defender follows somebody. In zone he guards a place and watches you.',
+  { id: 'manzone', chapter: 0, name: 'Man or zone', idea: 'One second after the snap you know.', intro: 'In man coverage every defender follows somebody. In zone he guards a place and watches you.',
     reps: [
       { off: MESH, def: manCall(1), cov: 'press', judge: 'read', ask: MAN, cue: 'They chase. Throw to a crosser running away from his man.', look: crossers },
       { off: MESH, def: zoneCall(1), judge: 'read', ask: MAN, cue: 'They wait. Throw into the gap between two of them.', look: crossers },
       { off: MESH, def: zoneCall(2, 'flat'), flip: true, judge: 'read', ask: MAN, cue: (S, r) => (r === 0 ? 'Man again. Find the crosser.' : 'Zone. Find the gap.'), look: crossers },
       { off: MESH, def: manCall(2), flip: true, judge: 'read', ask: MAN, cue: (S, r) => (r === 0 ? 'Man, and two safeties on top. Stay short.' : 'Zone. Find the gap.'), look: crossers },
     ] },
-  { id: 'highlow', chapter: 1, name: 'High and low', idea: 'Two receivers, one corner. Throw the one he leaves.', intro: 'Smash puts two receivers on one corner: one over him, one under him. Watch him, then throw the other one.',
+  { id: 'highlow', chapter: 1, name: 'High and low', idea: 'Two receivers, one corner to read.', intro: 'Smash puts two receivers on one corner: one over him, one under him. Watch him, then throw the other one.',
     reps: [
       { off: SMASH, def: zoneCall(2, 'flat'), judge: 'read', ask: SMASH_ASK, cue: 'He stays low: throw 1 over him. He drops: throw 2.', look: smashLook },
       { off: SMASH, def: zoneCall(1), judge: 'read', ask: { ...SMASH_ASK, text: 'Same play, new coverage. Tap the man you read.' }, cue: 'He stays low: throw 1. He drops: throw 2.', look: smashLook },
       { off: SMASH, def: zoneCall(2, 'flat'), flip: true, spot: 50, judge: 'read', ask: { text: 'The corner stands five yards off with a safety behind him. What will he do?', kind: 'pick', options: ['Stay low', 'Drop deep'], right: (S) => (S.sim.players[smashLook(S).key].assign.zone === 'flat' ? 0 : 1), mark: (S) => [smashLook(S).key], tell: (S, r) => (r === 0 ? 'He has the flat, so he stays low. Look over him.' : 'He has the deep third. Look under him.') }, cue: 'Trust your eyes. Throw the man he leaves.', look: smashLook },
       { off: SMASH, def: zoneCall(1), flip: true, spot: 50, judge: 'read', ask: { text: 'One safety deep, the corner seven yards off. What will he do?', kind: 'pick', options: ['Stay low', 'Drop deep'], right: (S) => (S.sim.players[smashLook(S).key].assign.zone === 'flat' ? 0 : 1), mark: (S) => [smashLook(S).key], tell: (S, r) => (r === 0 ? 'He has the flat, so he stays low. Look over him.' : 'He has the deep third alone. Look under him.') }, cue: 'Throw the man he leaves.', look: smashLook },
     ] },
-  { id: 'flood', chapter: 1, name: 'Flood a zone', idea: 'Three receivers in an area with two defenders.', intro: 'A zone has only so many men on each side. Send three receivers there and one is free.',
+  { id: 'flood', chapter: 1, name: 'Flood a zone', idea: 'Three receivers, two defenders.', intro: 'A zone has only so many men on each side. Send three receivers there and one is free.',
     reps: [
       { off: FLOOD, def: zoneCall(1), judge: 'read', ask: FLOOD_ASK, cue: 'He goes out: throw 1 behind him. He stays back: throw 2.', look: floodLook },
       { off: FLOOD, def: zoneCall(1), flip: true, judge: 'read', ask: { ...FLOOD_ASK, text: 'Other side now. Tap the man who has to choose.' }, cue: 'Watch him, not the receivers.', look: floodLook },
       { off: FLOOD, def: zoneCall(2), spot: 55, judge: 'read', ask: { ...FLOOD_ASK, text: 'A different zone. Who has the flat this time?', tell: (S) => `The ${jobOf(flatOn(S.sim, sideOf(S.sim)))} has it. Same read: make him choose.` }, cue: 'Same read. Throw the one he leaves.', look: floodLook },
     ] },
-  { id: 'blitz', chapter: 2, name: 'Beat the blitz', idea: 'He came from somewhere. Throw it there.', intro: 'When an extra man rushes, he leaves a place empty. Get the ball out before he arrives.',
+  { id: 'blitz', chapter: 2, name: 'Beat the blitz', idea: 'Throw it where he came from.', intro: 'When an extra man rushes, he leaves a place empty. Get the ball out before he arrives.',
     reps: [
       { off: SLANT, def: comes('NB'), judge: 'quick', ask: BLITZ_ASK, cue: 'Throw it now, to the open slant.', look: blitzLook },
       { off: SLANT, def: comes('MLB', 5), judge: 'quick', ask: BLITZ_ASK, cue: 'The middle is empty. Quick.', look: blitzLook },
@@ -117,9 +121,9 @@ export const LESSONS = [
   { id: 'cutback', chapter: 3, name: 'Hole and cutback', idea: 'The hole moves. Press it, then cut.', intro: 'Every run has a hole on paper. The defense moves, so you find the real one with your eyes.',
     reps: [
       { off: scheme('insideZone'), def: zoneCall(2, 'flat'), judge: 'run', ask: BOX_ASK, cue: 'Walk at the hole, then hit it.', look: count2 },
-      { off: scheme('insideZone'), def: zoneCall(1), judge: 'run', ask: LANE_ASK, cue: 'Steer into the daylight.', look: null },
-      { off: scheme('outsideZone'), def: zoneCall(2, 'flat'), judge: 'run', ask: LANE_ASK, cue: 'One cut, then straight up the field.', look: null },
-      { off: scheme('split'), def: manCall(1), judge: 'run', ask: LANE_ASK, cue: 'Trust it and go.', look: null },
+      { off: scheme('split'), def: matchCall('quarterOut'), judge: 'run', ask: LANE_ASK, cue: 'Steer into the daylight.', look: null },
+      { off: scheme('outsideZone'), def: matchCall('quarterOut'), flip: true, judge: 'run', ask: LANE_ASK, cue: 'One cut, then straight up the field.', look: null },
+      { off: scheme('insideZone'), def: manCall(2), judge: 'run', ask: LANE_ASK, cue: 'Trust it and go.', look: null },
     ] },
 ];
 export const LESSON = Object.fromEntries(LESSONS.map((l) => [l.id, l]));
@@ -132,11 +136,11 @@ export function situation(rep) {
 /** What a repetition asks, with everything worked out for this snap. */
 export function question(rep, sim) {
   const A = rep.ask, S = { sim };
-  if (A.kind === 'lane') { const L = lanes(sim), b = bestLane(L); return { kind: 'lane', text: A.text, lanes: L, right: L.filter((l) => l.open > b.open - 0.45).map((l) => l.id), best: b.id }; }
-  if (A.kind === 'man') return { kind: 'man', text: A.text, among: A.among ? A.among(S) : back7(sim), right: A.right(S) };
+  if (A.kind === 'lane') return { kind: 'lane', text: A.text, lanes: lanes(sim), right: [], best: '' };
+  if (A.kind === 'man') return { kind: 'man', text: A.text, among: A.among ? A.among(S) : A.half ? half(sim) : back7(sim), right: A.right(S) };
   return { kind: 'pick', text: A.text, options: A.options, right: [Math.max(0, Math.min(A.options.length - 1, A.right(S)))], mark: A.mark ? A.mark(S) : [] };
 }
-export const tell = (rep, sim, q) => rep.ask.tell({ sim }, q.kind === 'lane' ? q.best : q.right[0]);
+export const tell = (rep, sim, q) => rep.ask.tell({ sim }, q.kind === 'lane' ? q.best : q.right[0], q);
 export const cueOf = (rep, sim, q) => (typeof rep.cue === 'function' ? rep.cue({ sim }, q?.right?.[0]) : rep.cue);
 export const lookOf = (rep, sim) => (rep.look ? rep.look({ sim }) : { key: -1, men: [] });
 
@@ -150,7 +154,7 @@ const yd = (v) => `${v.toFixed(1)} yards`;
  * place in the field at t seconds after the snap.
  * @returns {{ t, read: [got, of], play: [got, of], result, lines: [string, string], tags: [{ id, text, tone }], key, men, hero }}
  */
-export function review(rep, sim, { facts, track, snapAt, where, look, lane = null }) {
+export function review(rep, sim, { facts, track, snapAt, where, look, lane = null, other = null }) {
   const g = sim.game, r = g.result || {}, th = r.thrown, out = { t: 0, read: [0, 0], play: [0, 1], result: '', lines: [], tags: [], key: look.key, men: look.men.slice(), hero: -1 };
   if (rep.judge === 'run') return reviewRun(rep, sim, r, track, snapAt, where, look, lane, out);
   const live = track.filter((m) => m.open && m.at >= snapAt), at = (t) => live.reduce((a, b) => (Math.abs(b.at - snapAt - t) < Math.abs(a.at - snapAt - t) ? b : a), live[0]);
@@ -163,6 +167,8 @@ export function review(rep, sim, { facts, track, snapAt, where, look, lane = nul
   for (const id of reads) if (open(id).sep !== undefined) out.tags.push({ id, text: `${Math.max(0, open(id).sep).toFixed(1)} yd`, tone: open(id).open > 0.5 ? 'open' : open(id).open > 0.28 ? 'tight' : 'shut' });
   if (to >= 0 && !reads.includes(to)) { out.tags.push({ id: to, text: `${Math.max(0, mine.sep).toFixed(1)} yd`, tone: mine.open > 0.5 ? 'open' : mine.open > 0.28 ? 'tight' : 'shut' }); out.men.push(to); }
   const K = look.key >= 0 ? sim.players[look.key] : null; if (K) out.tags.push({ id: K.id, text: jobOf(K).replace(/^./, (c) => c.toUpperCase()), tone: 'key' });
+  // the same throw to the others, played out for real from the same instant (whatif.js)
+  const alt = other && other.length ? other.filter((o) => o.id !== to).reduce((a, o) => (!a || o.yards > a.yards ? o : a), null) : null;
   const right = thrown && (mine.open >= bo.open - 0.2 || mine.open > 0.55); out.read = [right ? 1 : 0, 1]; out.hero = to >= 0 ? to : best;
   const good = r.why === 'touchdown' || (thrown && r.why !== 'incomplete' && !r.turnover && r.yards > 0); out.play = [good ? 1 : 0, 1];
   out.result = r.why === 'touchdown' ? 'Touchdown' : r.turnover ? 'Intercepted' : th?.away ? 'Thrown away' : thrown ? (r.why === 'incomplete' ? (facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete') : `Complete for ${Math.round(r.yards)}`) : facts.sack ? 'Sack' : `Run for ${Math.round(r.yards || 0)}`;
@@ -172,6 +178,7 @@ export function review(rep, sim, { facts, track, snapAt, where, look, lane = nul
   else if (rep.judge === 'quick') out.lines.push(K ? `The ${jobOf(K)} came, and you had ${thrown ? `the ball out in ${t.toFixed(1)} seconds` : 'no time to wait'}.` : `The ball left after ${t.toFixed(1)} seconds.`);
   if (!thrown) out.lines.push(`${B.last} on the ${routeOf(B)} had ${yd(Math.max(0, bo.sep))} of space here. This is when to throw.`);
   else if (right) out.lines.push(good ? `You threw it to the open man: ${yd(Math.max(0, mine.sep))} of space.` : `Right man, ${yd(Math.max(0, mine.sep))} of space. ${facts.throwT > 3 ? 'Throw it a little earlier.' : 'Next time it falls in.'}`);
+  else if (alt && alt.yards > Math.max(3, r.yards || 0)) out.lines.push(`The same throw to ${sim.players[alt.id].last} on the ${routeOf(sim.players[alt.id])} goes for ${Math.round(alt.yards)} yards.`);
   else out.lines.push(`${B.last} on the ${routeOf(B)} had ${yd(Math.max(0, bo.sep))}. Your man had ${Math.max(0, mine.sep).toFixed(1)}.`);
   return out;
 }
@@ -190,7 +197,7 @@ function reviewRun(rep, sim, r, track, snapAt, where, look, lane, out) {
   if (lane) { // he was asked where the daylight is: did he go there?
     const L = lane.lanes, near = L.reduce((a, b) => (Math.abs(b.u - at.u) < Math.abs(a.u - at.u) ? b : a)), best = L.find((l) => l.id === lane.best), ok = Math.abs(best.u - at.u) < 1.9 || lane.right.includes(near.id);
     out.read = [ok ? 1 : 0, 1]; out.lane = best; out.lines.push(ok ? `You took ${near.id === 'back' ? 'the cutback' : near.id === 'hole' ? 'the called hole' : 'the edge'}, where the space was.` : `You ran ${near.id === 'back' ? 'back inside' : near.id === 'hole' ? 'at the called hole' : 'outside'}. The space was ${best.id === 'back' ? 'on the cutback' : best.id === 'hole' ? 'in the called hole' : 'on the edge'}.`);
-    out.lines.push(y >= 3.5 ? 'One cut and straight up the field.' : y < 1 ? 'A hole closes in half a second. Hit it at full speed.' : 'Good start. Hold the edge of the stick to sprint through it.');
+    out.lines.push(y >= 3.5 ? 'One cut and straight up the field.' : y < 1 ? 'A hole closes in half a second. Hit it at full speed.' : 'Push the stick to its edge and sprint through it.');
     return out;
   }
   const h = look.men.length; for (const id of look.men) out.tags.push({ id, text: `${Math.round(Math.hypot(where(out.t, id).d - at.d, where(out.t, id).u - at.u))} yards away`, tone: 'key' });

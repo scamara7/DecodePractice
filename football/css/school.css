@@ -73,3 +73,8 @@
 .les.next .les-m { background: #cfd0d2; } .les.next .les-m u { background: var(--ink); }
 [data-layout=short] .les-list, [data-layout=wide] .les-list { display: grid; grid-template-columns: 1fr 1fr; align-content: start; } [data-layout=short] .les-ch, [data-layout=wide] .les-ch { grid-column: 1 / -1; }
 [data-layout=short] .page-h { padding: .5rem 1rem; }
+.tg[data-tone=key] button { transform: translate(-50%, .35rem); }
+.schooling .cluster[data-mode=offPre] .rb:not(.main), .schooling .cluster[data-mode=defPre] .rb:not(.s1) { display: none; }
+[data-layout=short] .les { min-height: 4.6rem; }
+[data-layout=short] .sc-cue { max-width: calc(var(--w) - 25rem - var(--sl) - var(--sr)); }
+.tg[data-tone=pick] button { min-width: 84px; }

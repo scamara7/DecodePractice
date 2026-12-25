@@ -30,7 +30,7 @@ export class App {
   /** parts: every module the app needs, already loaded (see main.js), so tests can hand in stand-ins. */
   constructor(canvas, uiRoot, parts) {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
-    this.settings = loadSettings(); this.time = 0; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
+    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
     this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this); this.school = new School(this); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
@@ -233,7 +233,7 @@ export class App {
     if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {
       this.ground.group.visible = true;
-      const L = film?.layers, pre = s && s.phase === 'presnap', art = mine && this.settings.art !== false && s.phase !== 'dead' ? Math.max(0, Math.min(1, 1.6 - (s.phase === 'live' ? s.t : 0))) : 0;
+      const L = film?.layers, pre = s && s.phase === 'presnap', art = mine && !(this.school.on && this.school.holdsCamera()) && this.settings.art !== false && s.phase !== 'dead' ? Math.max(0, Math.min(1, 1.6 - (s.phase === 'live' ? s.t : 0))) : 0;
       this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null });
     }
     this.fx.update(film ? 0 : dt); athletes.update(this.camera);

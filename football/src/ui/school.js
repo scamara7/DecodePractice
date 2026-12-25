@@ -34,7 +34,7 @@ export function createSchool(env, bus) {
     name(s.name); reps(s.score.map((x, i) => `<i class="${i === s.i && s.state !== 'end' ? 'now' : x.done ? 'done' : ''}"></i>`).join(''));
     cue(s.cue || ''); cueOn(!!s.cue); cardOn(s.card); if (s.card) card(html(s)); tapOn(s.state === 'ask' && s.kind === 'man');
     const { w, h } = env.layout;
-    for (let i = 0; i < POOL; i++) { const t = tags[i], x = s.tags[i]; if (!x || !x.on) { t.show(''); continue; } t.show(null); t.text(x.text); t.tone(x.tone); t.pick(x.pick || null); t.move(Math.max(44, Math.min(w - 44, x.x)), Math.max(70, Math.min(h - 20, x.y))); }
+    for (let i = 0; i < POOL; i++) { const t = tags[i], x = s.tags[i]; if (!x || !x.on) { t.show(''); continue; } t.show(null); t.text(x.text); t.tone(x.tone); t.pick(x.pick || null); t.move(Math.max(58, Math.min(w - 58, x.x)), Math.max(70, Math.min(h - 20, x.y))); }
   }
   return { el, update, get open() { return open; } };
 }

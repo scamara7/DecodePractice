@@ -71,7 +71,7 @@ export class Show {
   /** Show the play again. asked: the player wants it, so any play will do. */
   replay(asked) {
     const { app } = this, s = app.session, g = s.sim.game; if (g.phase !== 'dead' || app.replay || app.film || this.wiping) return; this.shown = g.playNo;
-    const plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
+    const plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
     this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } });
   }
   /** The graphic that is on the air now, or null. */

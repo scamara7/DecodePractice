@@ -16,8 +16,8 @@ export function worth(sim, facts) {
 }
 
 /** kind: 'td' 'turnover' 'sack' 'big' 'hit' 'play'. Returns { clips, title, detail } or null. */
-export function planReplay(tape, sim, facts, aspect) {
-  const r = sim.game.result; if (!r || r.kick || tape.n < 60) return null;
+export function planReplay(tape, sim, facts, aspect, asked = false) {
+  const r = sim.game.result; if (!r || (r.kick && !asked) || tape.n < 60) return null;
   const ev = tape.events, last = (type, ok = () => true) => { for (let i = ev.length - 1; i >= 0; i--) if (ev[i].type === type && ok(ev[i])) return ev[i]; return null; };
   const snap = tape.snapAt, end = tape.length - 0.05, H = sim.play.honour, thrown = last('throw'), got = last('intercept') || last('catch'), down = last('tackle'), score = last('touchdown'), stop = last('whistle')?.at ?? end;
   const by = r.by >= 0 ? r.by : sim.play.qb, kind = r.why === 'touchdown' ? 'td' : r.turnover ? 'turnover' : H?.kind === 'sack' ? 'sack' : r.why === 'down' && facts.hit > 480 && r.yards < 20 ? 'hit' : r.yards >= 15 ? 'big' : 'play';
@@ -26,7 +26,7 @@ export function planReplay(tape, sim, facts, aspect) {
   const add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, tall)) clips.push(c); };
   const other = kind === 'sack' || kind === 'hit' ? (down?.by ?? hardest?.a ?? -1) : -1, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
 
-  if (kind === 'sack') {
+  if (r.kick) { /* from high up, below */ } else if (kind === 'sack') {
     const K = down?.at ?? first;
     add({ hero: by, mate: other, from: K - 1.7, to: K + 0.5, speed: 0.85, at: K, wide: 1, show: ['trail'], who: other });
     add({ hero: by, mate: other, from: K - 0.45, to: K + 0.75, speed: 0.5, slow: { at: K, v: 0.17, w: 0.35 }, at: K, avoid: last2(), show: ['hit'] });
@@ -46,6 +46,8 @@ export function planReplay(tape, sim, facts, aspect) {
     add({ hero: by, mate: kind === 'hit' ? other : broke ? broke.from ?? -1 : -1, from: K - 0.5, to: K + 0.75, speed: 0.55, slow: { at: K, v: 0.18, w: 0.4 }, at: K, avoid: last2(), show: kind === 'hit' ? ['hit'] : ['trail'] });
     if (score && score.at - K > 1.2) add({ hero: by, from: score.at - 1.1, to: score.at + 0.35, speed: 0.6, at: score.at, avoid: last2(), show: ['trail', 'yac'] });
   }
+  // Nothing clear from down on the field, but he asked for it: the whole end of the play from the top of the stands.
+  if (!clips.length && asked) add({ hero: by, from: Math.max(snap, stop - 3.4), to: stop + 0.2, speed: 0.75, at: Math.max(snap, stop - 1), wide: 1, high: 1, show: r.kick ? [] : ['trail'] });
   if (!clips.length) return null;
   const strongest = hardest && (hardest.at > (down?.at ?? 1e9) - 0.8 || kind === 'hit') ? hardest : null;
   return { kind, clips, facts: { throwAt: thrown?.at ?? null, from: thrown ? where(tape, thrown.at, thrown.by) : null, got: got ? { at: got.at, by: got.by } : null, hit: strongest ? { at: strongest.at, x: strongest.x, z: strongest.z, y: strongest.y, lb: Math.round(strongest.force || strongest.impulse / 0.12 / 4.448) } : null, contact: firstContact(tape, hits, by), stopAt: stop, by, dir: sim.play.dir, sep: null } };
@@ -63,7 +65,7 @@ function aim(tape, c, tall) {
     let yaw = null; if (h.y > 0.62) { tape.pose(t, c.hero, W); yaw = facing(W); } moments.push({ h, yaw, men, w: 0.12 + near * 0.3 });
   }
   const skip = c.mate >= 0 ? [c.hero, c.mate] : c.hero, wide = !!c.wide;
-  const L = findAngle(moments, { skip, avoid: c.avoid ?? null, radii: wide ? [10.5, 13.5] : [6, 7.6], heights: wide ? [3.4, 5.2, 7.5] : [1.3, 1.9, 2.9], prefer: wide ? 1.35 : 0.7, fan: wide ? 0.35 : 0.6, limit: wide ? 4.5 : 3 }); if (!L) return false;
+  const L = findAngle(moments, { skip, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : wide ? [10.5, 13.5] : [6, 7.6], heights: c.high ? [8, 11, 14] : wide ? [3.4, 5.2, 7.5] : [1.3, 1.9, 2.9], prefer: wide ? 1.35 : 0.7, fan: wide ? 0.35 : 0.6, limit: c.high ? 1e3 : wide ? 4.5 : 3 }); if (!L) return false;
   L.fov = lensFor(wide ? (tall ? 0.26 : 0.36) : tall ? 0.44 : 0.72, L.r); L.sx = tall ? 0 : 0.14; L.sy = tall ? 0.04 : -0.04; c.look = L; return true;
 }
 

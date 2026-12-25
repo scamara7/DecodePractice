@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { scenario, runPlay } from '../src/football/scenario.js';
 import { YD, FIELD } from '../src/core/units.js';
 
+import { takeSlot } from './slots.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
 export function record({ max = 12, ...o }) {
@@ -34,7 +35,7 @@ export function svg({ frames, events, result, los }, times) {
 }
 if (import.meta.url === 'file://' + process.argv[1]) {
   const rec = record({ off: arg('off', 'stick'), def: arg('def', 'c3sky'), seed: Number(arg('seed', 1)), flip: process.argv.includes('--flip'), spot: Number(arg('spot', 35)), hash: Number(arg('hash', 0)) });
-  const v = svg(rec, arg('times', '0,0.8,1.6,2.4,3.2').split(',').map(Number)), b = await chromium.launch(), p = await b.newPage({ viewport: { width: Math.round(v.w), height: v.h } });
+  const v = svg(rec, arg('times', '0,0.8,1.6,2.4,3.2').split(',').map(Number)), free = await takeSlot('browser', 3), b = await chromium.launch(), p = await b.newPage({ viewport: { width: Math.round(v.w), height: v.h } });
   await p.setContent(`<body style="margin:0">${v.s}</body>`); await p.screenshot({ path: arg('out', '/tmp/film.png') }); await b.close();
   console.log(rec.events.map((e) => `${e.at.toFixed(2)} ${e.type}`).join(' | '), '=>', JSON.stringify(rec.result));
 }

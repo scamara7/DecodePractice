@@ -55,14 +55,31 @@ int fanFrame(Fan f, vec4 r, out int win) {
   if (f.stand > .5) {
     if (f.towel > .5) { win = 2; return 23 + int(fract(f.beat * 1.19366) * 2.999); }
     if (f.sad > .5) { win = r.z < .5 ? 2 : 1; return r.z < .5 ? 22 : r.z < .72 ? 14 : 13; }
-    win = 1; if (f.clap > .5) return open ? 11 : 12; return f.idle < .3 ? 9 : f.idle > .75 ? 10 : 8;
+    win = 1; if (f.clap > .5) return open ? 11 : 12; return f.idle < .25 ? 9 : f.idle > .86 ? 10 : 8;
   }
   win = 0; if (f.sad > .5) return r.z < .5 ? 7 : 6; if (f.clap > .5) return open ? 4 : 5;
-  return f.idle < .3 ? 1 : f.idle > .75 ? 2 : f.idle > .56 && f.idle < .69 ? 3 : 0;
+  return f.idle < .25 ? 1 : f.idle > .86 ? 2 : f.idle > .56 && f.idle < .69 ? 3 : 0;
 }
 const vec2 WIN[3] = vec2[3](${WINDOWS.map((w) => `vec2(${w[0].toFixed(3)}, ${w[1].toFixed(3)})`).join(', ')});
 uniform vec4 uAtlasGrid;     // columns, rows, variants, 1 / texture height
 vec2 cellOf(int variant, int view, int frame) { int i = (variant * ${VIEWS} + view) * ${FRAMES.length} + frame, c = int(uAtlasGrid.x); return vec2(i % c, i / c); }
+`;
+
+const DRESS_GLSL = /* glsl */`
+uniform vec3 uMean[2], uAir;            // average clothing of the two sides; rain 0..1, cold 0..1
+vec3 ponchoOf(vec3 shirt, float k) { return k < .45 ? vec3(.30, .32, .34) : k < .70 ? mix(shirt, vec3(.25), .3) : k < .88 ? vec3(.05, .09, .19) : vec3(.42, .33, .06); }
+`;
+const FLAT_GLSL = /* glsl */`
+/** A cut-out's clothes. t: weights from the atlas. q: metres across from his middle and up from the floor, as seen by the reader. */
+vec3 dressed(vec4 t, vec3 shirt, vec3 trim, vec3 skin, float extra, vec4 r, vec2 q, float stand, int view, float metresPerPixel) {
+  float neck = mix(1.03, 1.45, stand), low = step(q.y, neck); bool jersey = mod(extra, 128.) > 63.5;
+  if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { shirt = ponchoOf(shirt, r.y); trim = mix(trim, shirt, low); skin = mix(skin, shirt, low * .85); }
+  else if (!jersey) trim = mix(trim, shirt, low);
+  else if ((view == 0 || view == 4) && t.r > .3) { float size = view == 0 ? .080 : .115; shirt = mix(shirt, trim, .85 * jerseyNumber((q - vec2(0., mix(.80, 1.225, stand))) / size, fract(r.x * 13.7))); }
+  // far away the eye sees a crowd, not confetti: single people melt into the colour of their side
+  vec3 mean = uMean[extra > 127.5 ? 1 : 0]; float far = smoothstep(.045, .22, metresPerPixel);
+  return t.r * mix(shirt, mean, .62 * far) + t.g * mix(skin, vec3(.20, .11, .075), .5 * far) + t.b * mix(trim, mean, .70 * far);
+}
 `;
 
 const SEAT_GLSL = /* glsl */`
@@ -89,10 +106,10 @@ vec3 fanLight(vec4 k, vec3 n, vec3 facing, float sun) {
 const hex = (h) => new THREE.Color(h);
 function wardrobe(team, rng) {
   const c = team.colors, away = team.uniforms.away.jersey, home = team.uniforms.home.jersey;
-  const pairs = [ // shirt, trim, weight
-    [home.base, home.number, 50], [away.base, away.number, 6], [c.secondary, c.primary, 8], [c.accent, c.secondary, 6], [c.dark, c.secondary, 9],
-    ['#dcdcda', c.primary, 3.5], ['#9a9ea4', c.primary, 4], ['#4a4e55', c.secondary, 4], ['#1b1d21', c.accent, 5], ['#27344f', '#c9ced6', 3.5], ['#6b5a45', c.dark, 1.5], ['#7d2a2a', '#ddd6c8', 1], ['#5f7f9e', '#e5e7ea', 1.5],
-  ].map(([a, b, w]) => ({ shirt: hex(a), trim: hex(b), w }));
+  const pairs = [ // shirt, trim, weight, 1 = a jersey, which may carry a number
+    [home.base, home.number, 21, 1], [home.base, c.dark, 19], [c.primary, c.secondary, 13], [c.dark, c.primary, 11], ['#17191d', c.primary, 9], ['#262b33', c.secondary, 7], [away.base, away.number, 3.5, 1], [c.secondary, c.primary, 4], [c.accent, c.dark, 2.2],
+    ['#b9b8b2', c.primary, 2.6], ['#7c8087', c.primary, 4], ['#4a4e55', c.secondary, 5], ['#22304a', '#9aa2ad', 4], ['#54483a', c.dark, 2], ['#5c2526', '#a8a196', 0.6], ['#54708c', '#b9bcc0', 1.4],
+  ].map(([a, b, w, jersey = 0]) => ({ shirt: hex(a), trim: hex(b), w, jersey }));
   const weights = pairs.map((p) => p.w);
   return () => rng.weighted(pairs, weights);
 }
@@ -111,10 +128,10 @@ function seatTable({ home, away, extras }) {
     block.r += 1.6; block.to = seats.length; blocks.push(block);
   };
   const dress = (s, visitor, passion) => {
-    const w = visitor ? wearAway() : wearHome(), fade = rng.range(0, 0.18), gain = rng.range(0.66, 1.0);
+    const w = visitor ? wearAway() : wearHome(), fade = rng.range(0, 0.22), gain = rng.range(0.55, 0.92);
     tmp.copy(w.shirt); const g = (tmp.r + tmp.g + tmp.b) / 3; s.shirt = [lerp(tmp.r, g, fade) * gain, lerp(tmp.g, g, fade) * gain, lerp(tmp.b, g, fade) * gain];
-    s.shirt = s.shirt.map((v) => v / (1 + 0.55 * v));       // worn cotton, never paper white: keeps the stands from sparkling
-    s.trim = [w.trim.r, w.trim.g, w.trim.b]; s.visitor = visitor; s.passion = passion;
+    s.shirt = s.shirt.map((v) => v / (1 + 0.85 * v));       // worn cotton, never paper white: keeps the stands from sparkling
+    s.trim = [w.trim.r, w.trim.g, w.trim.b].map((v) => v / (1 + 0.8 * v)); s.jersey = w.jersey; s.visitor = visitor; s.passion = passion;
     const u = rng.next(); s.skin = u < 0.56 ? rng.range(0, 0.34) : u < 0.76 ? rng.range(0.34, 0.62) : rng.range(0.62, 1);
   };
   for (const t of TIERS) {
@@ -179,7 +196,7 @@ function pack({ seats, blocks }) {
     for (let c = 0; c < 4; c++) light[k + c] = Math.round(clamp01(s.light[c]) * 255);
     for (let c = 0; c < 3; c++) { shirt[k + c] = enc(s.shirt[c]); extra[k + c] = enc(s.trim[c]); }
     shirt[k + 3] = s.passion ? s.code || (s.passion >= 1 ? STANDING : 1 + Math.round(s.passion * 249)) : 0;
-    extra[k + 3] = (s.visitor ? 128 : 0) + Math.round(s.skin * 127);
+    extra[k + 3] = (s.visitor ? 128 : 0) + (s.jersey ? 64 : 0) + Math.round(s.skin * 63);
   });
   const tex = (data, type) => { const t = new THREE.DataTexture(data, TABLE, h, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
   const singles = [], fours = [];
@@ -187,7 +204,8 @@ function pack({ seats, blocks }) {
     b.s0 = singles.length; for (let i = b.from; i < b.to; i++) if (seats[i].passion) singles.push(i); b.s1 = singles.length;
     b.g0 = fours.length; for (const g of b.groups) fours.push(g.seat * 8 + g.n); b.g1 = fours.length; delete b.groups;
   }
-  return { blocks, singles: new Float32Array(singles), fours: new Float32Array(fours), count: singles.length,
+  const mean = [0, 1].map((v) => { const m = [0, 0, 0]; let n = 0; for (const s of seats) if (s.passion && !s.code && !!s.visitor === !!v) { n++; for (let c = 0; c < 3; c++) m[c] += s.shirt[c]; } return m.map((x) => x / Math.max(1, n)); });
+  return { blocks, mean, singles: new Float32Array(singles), fours: new Float32Array(fours), count: singles.length,
     uniforms: { uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
 }
 
@@ -212,13 +230,12 @@ vec4 maskWeights(int part, int mask, Traits a, vec3 q, float number) {
   if (mask == ${MASK.sleeve}) return a.sleeves ? vec4(.94, 0, 0, 0) : vec4(0, 1, 0, 0);
   return vec4(0, 0, 0, 1);
 }
-/** Blocky jersey number on chest and back, seven-segment style. q is in torso space. */
-float jerseyNumber(vec3 q, float seed) {
-  float size = q.z > 0. ? .096 : .135; vec2 p = vec2(q.x * sign(q.z), q.y - (q.z > 0. ? .285 : .27)) / size;
+/** Blocky jersey number, seven-segment style. p: right and up from its middle, as seen by the one who reads it, 1 = half its height. */
+float jerseyNumber(vec2 p, float seed) {
   if (abs(p.y) > 1. || abs(p.x) > 1.25) return 0.;
-  float d = p.x < 0. ? floor(seed * 9.99) : floor(fract(seed * 37.7) * 9.99); p.x = abs(p.x) - .64; if (abs(p.x) > .52) return 0.;
-  int bits = int[10](119, 36, 93, 109, 46, 107, 123, 37, 127, 111)[int(d)]; float w = .32;
-  bool left = q.x * sign(q.z) < 0. ? p.x > 0. : p.x < 0.;
+  float d = p.x < 0. ? floor(seed * 9.99) : floor(fract(seed * 37.7) * 9.99); p.x += p.x < 0. ? .64 : -.64; if (abs(p.x) > .52) return 0.;
+  int bits = int[10](119, 36, 93, 109, 46, 107, 123, 37, 127, 111)[int(d)]; float w = .40;
+  bool left = p.x < 0.;
   bool on = (p.y > 1. - w && (bits & 1) != 0) || (p.y < -1. + w && (bits & 64) != 0) || (abs(p.y) < w * .5 && (bits & 8) != 0);
   if (abs(p.x) > .52 - w * .85) on = on || (p.y > 0. ? (bits & (left ? 2 : 4)) != 0 : (bits & (left ? 16 : 32)) != 0);
   return on ? 1. : 0.;
@@ -256,9 +273,10 @@ function photographAtlas(renderer, level, geometry) {
       varying vec2 vIn; varying vec3 vQ, vN; varying float vAo; flat varying int vMask, vPart, vVariant;
       void main() {
         if (vIn.x < .01 || vIn.x > .99 || vIn.y < .004 || vIn.y > .99) discard;
-        Traits a = traitsOf(vVariant, vec4(.5)); float number = a.number && vPart == ${PART.torso} ? jerseyNumber(vQ, .27 + .4 * float(vVariant)) : 0.;
-        vec4 w = maskWeights(vPart, vMask, a, vQ, number); vec3 m = w.rgb + w.a * (vPart == ${PART.head} || vPart == ${PART.hair} ? vec3(0, .10, .015) : vec3(.02, .07, .055));
-        vec3 n = normalize(vN); float s = vAo * (.60 + .28 * n.y + .22 * n.z) * mix(.55, 1., smoothstep(-.02, .42, vIn.y));
+        Traits a = traitsOf(vVariant, vec4(.5));
+        vec4 w = maskWeights(vPart, vMask, a, vQ, 0.); vec3 m = w.rgb + w.a * (vPart == ${PART.head} || vPart == ${PART.hair} ? vec3(0, .10, .015) : vec3(.02, .07, .055));
+        vec3 n = normalize(vN); float s = vAo * (.52 + .40 * n.y + .24 * n.z) * mix(.42, 1., smoothstep(-.02, .46, vIn.y));      // lit from above, dark between the knees and the row in front
+        if (vPart == ${PART.head} && vQ.z > .03) { float x = abs(vQ.x); s *= 1. - .50 * smoothstep(.030, .012, length(vec2(x - .031, (vQ.y - .012) * 1.3))) * w.g - .34 * smoothstep(.010, .003, abs(vQ.y + .068)) * smoothstep(.032, .020, x) * w.g; }
         gl_FragColor = vec4(m * clamp(s, .06, 1.), 1.);
       }`,
   });
@@ -282,7 +300,7 @@ function figureMaterial(shared, u) {
   return stadiumMaterial(shared, {
     uniforms: u, side: THREE.DoubleSide,
     vertex: /* glsl */`${COMMON_VERTEX}${BODY_GLSL}
-      varying vec3 vN, vQ, vShirt, vTrim, vSkin, vFacing; varying vec4 vL; varying float vAo, vSun; flat varying int vMask, vPart, vVariant; flat varying vec4 vR;
+      varying vec3 vN, vQ, vShirt, vTrim, vSkin, vFacing; varying vec4 vL; varying float vAo, vSun; flat varying float vJersey; flat varying int vMask, vPart, vVariant; flat varying vec4 vR;
       uniform float uVariants;
       void main() {
         ivec2 k = texelOf(aSeat); vec4 at = texelFetch(uSeats, k, 0), A = texelFetch(uShirt, k, 0), B = texelFetch(uExtra, k, 0); vL = texelFetch(uSeatLight, k, 0);
@@ -294,27 +312,28 @@ function figureMaterial(shared, u) {
         vec3 P, N; fanVertex(f, r, uTime, g, a.longHair, a.cap, a.girth, a.female, P, N);
         P.y += hop(r, uTime) * f.up * uWave.w * .24; P *= a.tall;
         float c = cos(yaw), s = sin(yaw); vec3 W = p + vec3(P.x * c + P.z * s, P.y, -P.x * s + P.z * c); vN = vec3(N.x * c + N.z * s, N.y, -N.x * s + N.z * c);
-        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vSkin = skinTone(mod(extra, 128.) / 127.); vFacing = vec3(sin(at.w), 0., cos(at.w));
-        vSun = uSun.x > 0. ? sunReach(p + vec3(0., 1., 0.), uSunDir) : 0.;
+        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vSkin = skinTone(mod(extra, 64.) / 63.); vFacing = vec3(sin(at.w), 0., cos(at.w));
+        vSun = uSun.x > 0. ? sunReach(p + vec3(0., 1., 0.), uSunDir) : 0.; vJersey = step(63.5, mod(extra, 128.));
         vQ = position; vAo = aInfo.z / 255.; vMask = int(aInfo.y + .5); vPart = int(aInfo.x + .5); vVariant = v; vR = r;
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`${LIGHT_GLSL}
-      uniform vec4 uCrew;
-      ${TRAITS}${MASK_GLSL}
+      ${TRAITS}${MASK_GLSL}${DRESS_GLSL}
       vec3 fanLight(vec4 k, vec3 n, vec3 facing, float sun) {
         float front = .5 + .5 * dot(n, facing);
         return uSky * k.x * (.62 + .42 * n.y) + uBounce * k.y * (.75 - .35 * n.y + .4 * front) + uSpill * k.z * (.30 + .85 * front) + uHouse * k.w * (.55 + .55 * n.y) + uSun * sun * (max(0., dot(n, uSunDir)) * .92 + .08);
       }
-      varying vec3 vN, vQ, vShirt, vTrim, vSkin, vFacing; varying vec4 vL; varying float vAo, vSun; flat varying int vMask, vPart, vVariant; flat varying vec4 vR;
+      varying vec3 vN, vQ, vShirt, vTrim, vSkin, vFacing; varying vec4 vL; varying float vAo, vSun; flat varying float vJersey; flat varying int vMask, vPart, vVariant; flat varying vec4 vR;
       void main() {
         Traits a = traitsOf(vVariant, vR); vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.);
-        vec4 m = maskWeights(vPart, vMask, a, vQ, a.number && vPart == ${PART.torso} ? jerseyNumber(vQ, fract(vR.x * 13.7)) : 0.);
+        vec4 m = maskWeights(vPart, vMask, a, vQ, vJersey > .5 && vPart == ${PART.torso} ? jerseyNumber(vec2(vQ.x * sign(vQ.z), vQ.y - (vQ.z > 0. ? .285 : .27)) / (vQ.z > 0. ? .096 : .135), fract(vR.x * 13.7)) : 0.);
         float k = fract(vR.x * 5.3 + vR.y); bool head = vPart == ${PART.head} || vPart == ${PART.hair};
         vec3 own = head ? (k < .45 ? vec3(.018, .013, .010) : k < .75 ? vec3(.060, .034, .020) : k < .87 ? vec3(.22, .13, .055) : k < .95 ? vec3(.20, .19, .18) : vec3(.16, .050, .020))
           : vMask == ${MASK.shoe} ? vec3(.10) + .4 * step(.6, k) : k < .5 ? vec3(.035, .060, .115) : k < .74 ? vec3(.016, .017, .020) : k < .9 ? vec3(.17, .13, .085) : vec3(.09, .095, .10);
+        if (vJersey < .5 && vPart != ${PART.head} && vPart != ${PART.brim} && vPart != ${PART.towel}) { m.r += m.b; m.b = 0.; }
         vec3 col = m.r * vShirt + m.g * vSkin + m.b * vTrim + m.a * own; float ao = vAo;
+        if (uAir.x > fract(vR.z * 9.1) * 1.8 + .02 && !head) col = mix(ponchoOf(vShirt, vR.y), col, m.a + m.b);
         if (vPart == ${PART.head} && vQ.z > .04) {   // eyes, brows and mouth: a few soft marks are enough at this size
           float x = abs(vQ.x), eye = smoothstep(.013, .006, length(vec2(x - .031, (vQ.y - .010) * 1.7))), brow = smoothstep(.007, .002, abs(vQ.y - .031 + .12 * abs(x - .030))) * smoothstep(.020, .012, abs(x - .031));
           float lips = smoothstep(.006, .001, abs(vQ.y + .070)) * smoothstep(.026, .018, x), socket = smoothstep(.030, .010, length(vec2(x - .030, vQ.y - .012)));
@@ -330,7 +349,7 @@ function cutoutMaterial(shared, u) {
   return stadiumMaterial(shared, {
     uniforms: u, side: THREE.DoubleSide,
     vertex: /* glsl */`${COMMON_VERTEX}${PICK_GLSL}
-      varying vec2 vUv; varying vec3 vLit; flat varying vec3 vShirt, vTrim, vSkin;
+      varying vec2 vUv, vAt; varying vec3 vLit; flat varying vec3 vShirt, vTrim, vSkin; flat varying vec4 vR; flat varying vec3 vWho;
       void main() {
         ivec2 k = texelOf(aSeat); vec4 at = texelFetch(uSeats, k, 0), A = texelFetch(uShirt, k, 0), B = texelFetch(uExtra, k, 0), L = texelFetch(uSeatLight, k, 0);
         vec4 r = seatRandom(aSeat); float code = floor(A.a * 255. + .5), passion = clamp(code / 250., 0., 1.), extra = floor(B.a * 255. + .5), away = step(127.5, extra);
@@ -341,24 +360,25 @@ function cutoutMaterial(shared, u) {
         int view = int(clamp(abs(rel) * 1.27324 + .5 + (r.y - .5) * .4, 0., 4.));
         float high = clamp(eye.y / length(eye), -1., 1.), lie = high > 0. ? high * high * .8 : 0.;            // lean the card back for cameras overhead
         vec3 up = normalize(vec3(0., 1., 0.) - to * lie);
-        vec2 q = position.xy, size = vec2(WIN[win].y * ${(2 / 3).toFixed(5)}, WIN[win].y) * a.tall;
+        vec2 q = position.xy, size = vec2(WIN[win].y * ${(2 / 3).toFixed(5)} * (.94 + .20 * r.x), WIN[win].y) * a.tall;
         float lift = f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45;
         lift += hop(r, uTime) * f.up * uWave.w * .24;
         vec3 W = p + right * ((q.x - .5) * size.x + f.sway * .035 * q.y) + up * (WIN[win].x * a.tall + q.y * size.y + lift) + to * .06;
+        vAt = vec2((q.x - .5) * size.x, WIN[win].x * a.tall + q.y * size.y + lift) / a.tall; vR = r; vWho = vec3(extra, f.stand, float(view));
         vec2 cell = cellOf(v, view, frame); vUv = (cell + vec2(rel < 0. ? 1. - q.x : q.x, q.y)) / uAtlasGrid.xy;
-        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vSkin = skinTone(mod(extra, 128.) / 127.);
+        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vSkin = skinTone(mod(extra, 64.) / 63.);
         // a rounded body: normals fan out from the middle of the card
         vec3 n = normalize(to * .62 + right * (q.x - .5) * 1.7 + vec3(0., .15 + q.y * .55, 0.));
         vLit = fanLight(L, n, vec3(sin(at.w), 0., cos(at.w)), uSun.x > 0. ? sunReach(p + vec3(0., 1., 0.), uSunDir) : 0.);
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragment: /* glsl */`
-      uniform sampler2D uAtlas; varying vec2 vUv; varying vec3 vLit; flat varying vec3 vShirt, vTrim, vSkin;
+    fragment: /* glsl */`${TRAITS}${MASK_GLSL}${DRESS_GLSL}${FLAT_GLSL}
+      uniform sampler2D uAtlas; varying vec2 vUv, vAt; varying vec3 vLit; flat varying vec3 vShirt, vTrim, vSkin; flat varying vec4 vR; flat varying vec3 vWho;
       void main() {
         vec4 t = texture(uAtlas, vUv); if (t.a < .42) discard;
         t.rgb /= t.a;
-        gl_FragColor = vec4((t.r * vShirt + t.g * vSkin + t.b * vTrim) * vLit * 1.35 * RECIPROCAL_PI, 1.);
+        gl_FragColor = vec4(dressed(t, vShirt, vTrim, vSkin, vWho.x, vR, vAt, vWho.y, int(vWho.z + .5), fwidth(vAt.y)) * vLit * 1.55 * RECIPROCAL_PI, 1.);
         ${FRAGMENT_END}
       }`,
   });
@@ -389,7 +409,7 @@ function fourMaterial(shared, u) {
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragment: /* glsl */`${LIGHT_GLSL}${FAN_GLSL}${SEAT_GLSL}${TRAITS}${PICK_GLSL}
+    fragment: /* glsl */`${LIGHT_GLSL}${FAN_GLSL}${SEAT_GLSL}${TRAITS}${PICK_GLSL}${MASK_GLSL}${DRESS_GLSL}${FLAT_GLSL}
       uniform sampler2D uAtlas;
       varying vec2 vQ; varying vec3 vLit; flat varying vec4 vMood, vMood2; flat varying vec4 vCard; flat varying float vWave;
       void main() {
@@ -403,10 +423,10 @@ function fourMaterial(shared, u) {
         float lift = f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45; lift += hop(r, uTime) * f.up * uWave.w * .24;
         vec2 q = vec2((vQ.x - c - .5) * vCard.z * scale.x + .5, (vQ.y - lift - WIN[win].x * a.tall) * scale.y);
         if (q.x < .02 || q.x > .98 || q.y < .01 || q.y > .98) discard;
-        vec2 g = vec2(vCard.z * scale.x, scale.y) / uAtlasGrid.xy; if (vCard.w < 0.) q.x = 1. - q.x;
+        vec2 g = vec2(vCard.z * scale.x, scale.y) / uAtlasGrid.xy, at = vec2((vQ.x - c - .5) * vCard.z, vQ.y - lift) / a.tall; if (vCard.w < 0.) q.x = 1. - q.x;
         vec4 t = textureGrad(uAtlas, (cellOf(v, view, frame) + q) / uAtlasGrid.xy, dx * g, dy * g); if (t.a < .36) discard;
         t.rgb /= t.a;
-        gl_FragColor = vec4((t.r * A.rgb * A.rgb + t.g * skinTone(mod(extra, 128.) / 127.) + t.b * B.rgb * B.rgb) * vLit * 1.35 * RECIPROCAL_PI, 1.);
+        gl_FragColor = vec4(dressed(t, A.rgb * A.rgb, B.rgb * B.rgb, skinTone(mod(extra, 64.) / 63.), extra, r, at, f.stand, view, length(vec2(dx.y, dy.y))) * vLit * 1.55 * RECIPROCAL_PI, 1.);
         ${FRAGMENT_END}
       }`,
   });
@@ -419,7 +439,7 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
   const atlas = photographAtlas(renderer, level, figure);
   const mood = new Float32Array(256), U = {
     ...table.uniforms, uAtlas: { value: atlas.target.texture }, uAtlasGrid: { value: atlas.grid }, uVariants: { value: level.variants },
-    uMood: { value: mood }, uFocus: { value: new THREE.Vector3(0, 0, 130) }, uWave: { value: new THREE.Vector4(0, 0, 0.05, 1) }, uHabit: { value: new THREE.Vector4(0, 2.1, 0, 0) }, uCrew: { value: new THREE.Vector4(0, 0, 1, 0) },
+    uMood: { value: mood }, uFocus: { value: new THREE.Vector3(0, 0, 130) }, uWave: { value: new THREE.Vector4(0, 0, 0.05, 1) }, uHabit: { value: new THREE.Vector4(0, 2.1, 0, 0) }, uCrew: { value: new THREE.Vector4(0, 0, 1, 0) }, uMean: { value: table.mean.map((c) => new THREE.Vector3(...c)) }, uAir: { value: new THREE.Vector3() },
   };
   const card = new THREE.BufferGeometry(); card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); card.setIndex([0, 1, 2, 0, 2, 3]);
   const layer = (base, material, max) => {
@@ -509,6 +529,8 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
       const h = U.uHabit.value; h.x = now.towel; if (focus) { h.z = damp(h.z, focus.x, 1.4, dt); h.w = damp(h.w, focus.z, 1.4, dt); }
       if (camera) choose(camera, force);
     },
+    /** Rain brings out the ponchos, 0..1; cold is kept for later use by the wardrobe. */
+    setAir(rain) { U.uAir.value.x = rain; },
     /** Walk the chain gang, metres up the field from where they were placed: the man with the box, the two with the chain. */
     setCrew(box, chain) { U.uCrew.value.x = box; U.uCrew.value.y = chain; },
     atlas: atlas.target, seats: table, uniforms: U,

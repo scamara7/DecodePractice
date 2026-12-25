@@ -81,7 +81,7 @@ export function createScorebug() {
     if (k === kits) return;
     kits = k;
     for (const [s, t] of [['home', home], ['away', away]]) {
-      r[`${s}Logo`].innerHTML = logoSVG(t.id, { size: 40 });
+      r[`${s}Logo`].innerHTML = logoSVG(t.id, { size: 40, detail: 'small' });
       sides[s].abbr(t.abbr);
     }
   }

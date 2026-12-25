@@ -1,7 +1,8 @@
 // Blocking brains: pass protection, run blocks, and anyone who becomes a blocker for a man with the ball.
 import { clamp, hypot2 } from '../../core/math.js';
 import { YD } from '../../core/units.js';
-import { seek, hold, yawTo, eyes, intercept } from './common.js';
+import { seek, hold, yawTo, eyes, intercept, skirt } from './common.js';
+import { handOver } from '../../sim/blocks.js';
 
 const _o = {}, _q = {};
 export const LINEMEN = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
@@ -46,10 +47,11 @@ export function runBlock(sim, e) {
   let d = job.man !== undefined ? sim.players[job.man] : null; if (d && (d.state !== 'up' || run && behind(sim, e, d, c))) { d = null; job.man = undefined; }
   // the double team first, as long as the linebacker is not on him
   if (job.help !== undefined) {
-    const h = sim.players[job.help], close = d && hypot2(d.p.x - e.p.x, d.p.z - e.p.z) < 2.1;
+    const h = sim.players[job.help], close = d && hypot2(d.p.x + d.v.x * 0.35 - e.p.x, d.p.z + d.v.z * 0.35 - e.p.z) < 2.6;
     if (h.state === 'up' && t < job.until && !close) d = h; else job.help = undefined;
   }
-  const g = e.engaged; if (g && !g.lead) d = g.d;                       // hands on a man: finish him
+  let g = e.engaged; if (g && !g.lead && g.help && job.man !== undefined && job.man !== g.d.id && t >= (job.until || 0.55) && handOver(g)) g = null; // the partner has him now
+  if (g && !g.lead) d = g.d;                       // hands on a man: finish him
   if (!d) d = g ? g.d : nextMan(sim, e, c);
   if (!d) return seek(e, e.p.x, e.p.z + play.dir * 3, 4);
   const p = sim.toPlay(d.p.x, d.p.z, _q), man = d.id === job.man || d.id === job.help;
@@ -58,7 +60,7 @@ export function runBlock(sim, e) {
   const w = -play.dir * pu, z = play.dir * pd; e.block = { on: d.id, kind: 'drive', x: w, z };
   if (e.engaged) return;
   // get between him and the hole: aim at the shoulder on the side the ball is going
-  const i = intercept(e, d, _o), far = hypot2(d.p.x - e.p.x, d.p.z - e.p.z); seek(e, i.x - w * Math.min(0.5, far * 0.3), i.z - z * 0.2, 99, { yaw: yawTo(e, d.p.x, d.p.z) }); e.cmd.low = 0.6;
+  const i = intercept(e, d, _o), far = hypot2(d.p.x - e.p.x, d.p.z - e.p.z); i.x -= w * Math.min(0.5, far * 0.3); i.z -= z * 0.2; if (far > 1.6) skirt(sim, e, i, d.id, 0.7); seek(e, i.x, i.z, 99, { yaw: yawTo(e, d.p.x, d.p.z) }); e.cmd.low = 0.6;
   eyes(e, d.p.x, 1.3, d.p.z);
 }
 const behind = (sim, e, d, c) => (d.p.z - c.p.z) * sim.play.dir < -1.5;

@@ -1,0 +1,57 @@
+// How a front plays a run before the back has shown where he goes: every gap between the blockers belongs to one man.
+//
+// Linemen hold their gap and squeeze it toward the ball. Linebackers read for a moment, then fill their own gap downhill.
+// Whoever is outside keeps the play inside him. Deep men stay over the top. Only when the back is in a hole do they all go
+// for the ball, and by then the man whose hole it is stands in it. A run gains when one of them is blocked, late, or wrong.
+import { clamp, clamp01, hypot2, lerp } from '../../core/math.js';
+import { YD } from '../../core/units.js';
+import { ZONES } from '../playbook/index.js';
+import { pairUp } from '../playbook/blocking.js';
+import { seek, eyes, seen, cutOff, skirt, hold, yawTo } from './common.js';
+
+const _q = {}, _m = {}, _o = {}, _w = {}, _i = {};
+const LINE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
+
+/** Worked out once, from where everybody stood at the snap. id -> { u, role: 'line' | 'fill' | 'edge' | 'deep' } */
+export function runFits(sim) {
+  const play = sim.play; if (play.fits) return play.fits;
+  const fits = play.fits = new Map(), at = new Map(); for (const e of sim.players) { const p = sim.toPlay(e.p.x, e.p.z, _q); at.set(e.id, { u: p.u / YD, d: p.d / YD }); }
+  const u = (e) => at.get(e.id).u, d = (e) => at.get(e.id).d, L2R = (a, b) => u(a) - u(b), D = sim.defense(), box = (e) => LINE.has(e.slot) || (e.slot === 'Y' && Math.abs(u(e)) < 6.4 && d(e) > -2);
+  const men = sim.offense().filter(box).sort(L2R), gaps = []; if (!men.length) return fits;
+  gaps.push(u(men[0]) - 1.35); for (let i = 1; i < men.length; i++) gaps.push((u(men[i - 1]) + u(men[i])) / 2); gaps.push(u(men[men.length - 1]) + 1.35);
+  const front = D.filter((e) => d(e) < 1.8 && Math.abs(u(e)) < 8.5).sort(L2R), rest = gaps.map((g) => ({ g })), take = (a, b) => Math.abs(u(a) - b.g);
+  for (const [e, g] of pairUp(front, rest, take)) { fits.set(e.id, { u: g.g, role: 'line' }); g.used = true; }
+  const open = rest.filter((g) => !g.used), backers = D.filter((e) => !fits.has(e.id) && Math.abs(u(e)) < 10.5 && d(e) < 14 && !(e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && e.assign.zone !== 'quarterIn')).sort(L2R);
+  for (const [e, g] of pairUp(backers, open, (a, b) => Math.abs(u(a) - b.g) + 0.25 * d(a))) fits.set(e.id, { u: g.g, role: 'fill' });
+  for (const e of D) if (!fits.has(e.id)) { const deep = d(e) > 9.5 || e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && Math.abs(u(e)) < 10; fits.set(e.id, { u: u(e), role: deep ? 'deep' : 'edge' }); }
+  return fits;
+}
+
+/** The first step of a linebacker: square, feet alive, a yard with the back, until he has read run or pass. */
+export function readStep(sim, e) {
+  const play = sim.play, rb = sim.slot('RB'), p = rb ? sim.toPlay(rb.v.x, 0, _q) : null, F = runFits(sim).get(e.id); void F;
+  const flow = rb ? clamp(-rb.v.x * play.dir, -2.4, 2.4) * 0.55 : 0; void p;
+  e.cmd.x = -play.dir * flow; e.cmd.z = -play.dir * 0.5; e.cmd.sprint = 0; e.cmd.low = 0.5; e.cmd.yaw = play.dir > 0 ? Math.PI : 0;
+  const qb = sim.players[play.qb]; eyes(e, qb.p.x, 1.2, qb.p.z);
+}
+
+/** Playing the run while the ball is still behind the line. */
+export function fitBrain(sim, e, c) {
+  if (!c) return hold(e);
+  const play = sim.play, dir = play.dir, F = runFits(sim).get(e.id) || { u: 0, role: 'edge' }, b = sim.toPlay(c.p.x, c.p.z, _q), bu = b.u / YD, bd = b.d / YD, me = sim.toPlay(e.p.x, e.p.z, _m), mu = me.u / YD, md = me.d / YD;
+  const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), i = cutOff(e, seen(sim, c, lag), dir, _i), iu = sim.toPlay(i.x, i.z, _o).u / YD, sure = clamp01((bd + 3.4) / 3.0), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
+  let u, d, v = 99;
+  if (F.role === 'line') {
+    // his gap first: he presses up the field in it and squeezes toward the ball, and lets go of everything once it is beside him
+    if (gap < 1.7 || Math.abs(bu - mu) < 1.5 && bd > -2.2) { seek(e, i.x, i.z); eyes(e, c.p.x, 1.1, c.p.z); if (gap < 1.6) e.tackle = { on: c.id, style: 'wrap' }; return; }
+    u = F.u + clamp((bu - F.u) * (0.12 + 0.34 * sure), -1.7, 1.7); d = Math.min(md - 0.6, -0.2);
+  } else if (F.role === 'fill') {
+    // downhill, inside out, there when the back is
+    u = lerp(F.u + clamp((bu - F.u) * 0.30, -1.5, 1.5), iu, sure * sure); d = lerp(Math.min(md, 3.6), 0.9, sure); v = lerp(4.6, 99, clamp01((sure - 0.25) * 1.6));
+    if (md > 7) { d = lerp(6.5, 1.6, sure); v = lerp(5.2, 99, sure); }
+  } else if (F.role === 'edge') { const out = Math.sign(mu - bu) || 1; u = lerp(mu, bu + out * 4.5, 0.35 + 0.4 * sure); d = lerp(Math.min(md, 5), 1.8, sure); v = lerp(3.8, 6.8, sure); }
+  else { u = lerp(mu, bu, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(11.5, 8.5, sure)); v = lerp(2.2, 5.2, sure); }
+  const w = sim.toWorld(u * YD, d * YD, _w); _o.x = w.x; _o.z = w.z; if (F.role !== 'line') skirt(sim, e, _o, c.id);
+  seek(e, _o.x, _o.z, v, { stop: v < 99, yaw: F.role === 'line' ? null : yawTo(e, c.p.x, c.p.z) }); eyes(e, c.p.x, 1.1, c.p.z);
+  if (gap < 1.6) e.tackle = { on: c.id, style: 'wrap' };
+}

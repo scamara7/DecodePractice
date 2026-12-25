@@ -27,7 +27,7 @@ export class Show {
     const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
     if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
-    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || this.shown === g.playNo) return;
+    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || g.choice || !g.result || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
     if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
   }

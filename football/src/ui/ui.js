@@ -203,6 +203,7 @@ export function createUI(rootElement, bus) {
   function toast(text, seconds = 2.6) {
     const t = node('<div class="toast"></div>');
     t.textContent = text;
+    r.toasts.classList.toggle('mid', screens.name === 'game' || !screens.open); // not under the thumbs, not over the cards
     r.toasts.append(t);
     while (r.toasts.children.length > 2) r.toasts.firstElementChild.remove();
     setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 220); }, seconds * 1000);

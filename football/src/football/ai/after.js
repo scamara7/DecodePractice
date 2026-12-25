@@ -13,7 +13,7 @@ const CELEBRATE = [1.6, 1.5, 2.2]; // the three clips, in the order findClip pic
 /** What there is to celebrate: { by, kind } or null. kind: 'td' 'turnover' 'sack' 'stop' 'first' 'big'. */
 export function honour(sim) {
   const p = sim.play, r = sim.game.result; if (!r) return null; if (p.honourOf === r) return p.honour; p.honourOf = r; const by = r.by >= 0 ? r.by : -1, T = p.tackler ?? -1; let h = null;
-  if (r.kick) h = null;
+  if (r.kick && r.why !== 'touchdown') h = p.special?.good && p.special.kind === 'fieldgoal' ? { by, kind: 'big' } : null;
   else if (r.why === 'touchdown') h = { by, kind: 'td' };
   else if (r.turnover) h = { by, kind: 'turnover' };
   else if (T >= 0 && r.why === 'down' && !p.thrown && by === p.qb && r.yards < 0 && p.off?.kind !== 'run') h = { by: T, kind: 'sack' };
@@ -60,7 +60,7 @@ export function afterBrain(sim, e) {
   if (e.state === 'down' && !e.body && e.stateT > 0.45) { setState(e, 'getup'); return; }     // the man with the ball gets up as well
   if (e.state !== 'up' || e.body) return;
   if (e.act) { hold(e, e.act.name === 'celebrate' ? e.yaw : null); return; }
-  if (!r || r.kick) return hold(e);
+  if (!r || r.kick && !H) return hold(e);
 
   if (hero && e === hero && !e.ai.cheered) {
     const speed = hypot2(e.v.x, e.v.z), big = H.kind === 'td' || H.kind === 'turnover';

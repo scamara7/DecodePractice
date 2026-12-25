@@ -58,10 +58,10 @@ export class Hud {
   /** Measurements pinned to the action: how hard the hit was, how fast the ball went. */
   callouts(session, m) {
     const out = this.pins || (this.pins = []), app = this.app, now = session.sim.t; if (app.screen !== 'game' || app.film) return NONE;
-    for (let i = out.length - 1; i >= 0; i--) { const c = out[i]; if (now - c.at > c.life || now < c.at) { out.splice(i, 1); continue; } const p = this.project(c.w.x, c.w.y, c.w.z, _q); c.x = p.x; c.y = p.y; if (!p.front) out.splice(i, 1); }
+    for (let i = out.length - 1; i >= 0; i--) { const c = out[i]; if (now - c.at > c.life || now < c.at) { out.splice(i, 1); continue; } if (!c.w) continue; const p = this.project(c.w.x, c.w.y, c.w.z, _q); c.x = p.x; c.y = p.y; if (!p.front) out.splice(i, 1); }
     return out;
   }
-  pin(id, label, value, unit, max, w, life, t) { const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: 0, y: 0 }); if (list.length > 3) list.shift(); }
+  pin(id, label, value, unit, max, w, life, t) { const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: w ? 0 : undefined, y: w ? 0 : undefined }); if (list.length > 3) list.shift(); }
 
   mode(sim, user) {
     const g = sim.game, play = sim.play, c = sim.carrier();

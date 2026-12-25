@@ -48,13 +48,13 @@ export class Hud {
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
     if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
-    this.passing(session, m); this.runner(sim, m, e);
+    this.passing(session, m); app.school.quiet(m); this.runner(sim, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    const calm = app.screen === 'game' && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > 0.55 ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
+    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > 0.55 ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
-    m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m); m.air = app.show.air();
+    m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;
     m.settings.draw = app.quality.draw || m.settings.draw;

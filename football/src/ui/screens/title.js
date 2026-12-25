@@ -16,7 +16,7 @@ export function createTitle(env, bus, nav) {
       ${row('teams', 'Kick off', 'A full game, your team', 'flag', 'game')}
       ${row('season', 'Season', 'Fourteen weeks and the years after', 'full', 'season')}
       ${row('practice', 'Practice', 'Any play, any coverage', 'part')}
-      ${row('howto', 'Read a defense', 'Four short drills', 'part')}
+      ${row('school', 'Football school', 'Learn to read a defense', 'part')}
       ${row('films', 'Film room', 'Your last game', 'part')}
       ${row('settings', 'Settings', 'Picture, sound, controls', 'part')}
     </nav></section>`);

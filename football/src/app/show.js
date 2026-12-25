@@ -25,10 +25,10 @@ export class Show {
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
     // while the result card is up the lens slides, so that the pile lies above it or beside it
-    const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
+    const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
     if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
-    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || g.choice || !g.result || this.shown === g.playNo) return;
+    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
     if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
   }
@@ -131,8 +131,9 @@ export class Show {
   shot() {
     const { app } = this, sim = app.session.sim, g = sim.game, play = sim.play, d = app.director, c = sim.carrier(), b = sim.ball, st = app.settings, user = sim.settings.user, mine = user !== null && play.offTeam === user;
     const film = app.film || app.replay;
-    if (film) { const cut = film.cut; film.cut = false; return d.go(film.cam, { cut: true, force: cut, side: film.side ?? 1, look: film.look }); }
+    if (film && !app.school.on) { const cut = film.cut; film.cut = false; return d.go(film.cam, { cut: true, force: cut, side: film.side ?? 1, look: film.look }); }
     if (app.screen === 'title') return d.go(...this.titleShot(g, c));
+    if (app.school.holdsCamera()) return undefined;
     if (this.scene) { d.s.slideX = d.s.slideY = 0; return undefined; }
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'coin') { if (d.shot !== 'scene') this.captains(); return undefined; }

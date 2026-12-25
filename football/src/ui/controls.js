@@ -62,7 +62,7 @@ export function createControls(env) {
   /** Text of the hint for this moment, or ''. */
   function hint(m) {
     const how = m.settings?.hints || 'auto';
-    if (how === 'off' || m.film || m.playSheet || m.result) return '';
+    if (how === 'off' || m.school || m.film || m.playSheet || m.result) return '';
     const key = modeKey(m);
     const h = how === 'on' ? HINTS.find((x) => x.mode === m.mode && (!x.side || x.side === key.slice(3))) : pickHint(m.mode, key === 'airD' ? 'D' : 'O', env.learned);
     if (!h) return '';

@@ -41,7 +41,7 @@ export class FieldPaint {
   constructor(ground) { this.g = ground; this.eye = 0; }
 
   /** where(id) gives the position used for rendering, so rings never trail their man. */
-  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null }) {
+  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null }) {
     const g = this.g; g.begin(time);
     if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
@@ -52,6 +52,7 @@ export class FieldPaint {
     if (zones) this.coverage(s, where);
     if (routes > 0) this.routes(s, where, routes);
     if (openness) for (const o of openness) { const p = where(o.id); g.ring(p.x, p.z, 0.95, o.open > 0.62 ? '#46e08a' : o.open > 0.32 ? INK.gain : INK.man, 0.95, { width: 0.1, part: Math.max(0.06, o.open) }); }
+    if (extra) extra(g, where, time);
     this.eye = lerp(this.eye, eyes && s.eyes && (live || s.phase === 'presnap') ? 1 : 0, 1 - Math.exp(-dt * 12));
     if (this.eye > 0.02 && s.focus >= 0) {
       const f = where(s.focus), q = where(s.qb);

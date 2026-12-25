@@ -1,0 +1,7 @@
+.env
+secrets/
+data/cache/
+data/*.db*
+__pycache__/
+.venv/
+snapshot/

@@ -58,6 +58,11 @@ const SHOTS = {
     const tall = c.aspect < 0.85, z = lerp(c.ball.z, (c.carrier || c.ball).z, 0.5) + c.dir * 3;
     return { p: v3(-46 * s.side, 17, clamp(z, -40, 40)), t: v3(tall ? c.ball.x * 0.8 : 0, 0.5, z), fov: tall ? 34 : 24, tau: 0.5 };
   },
+  // the cable camera: above and behind, swings with the ball
+  cable(c, s) {
+    const tall = c.aspect < 0.85, r = c.carrier || c.ball, d = c.runDir || c.dir, back = (tall ? 19 : 17) * s.zoom, x = lerp(c.ballX, r.x, 0.8), z = c.carrier ? r.z : c.losZ - c.dir * 3;
+    return { p: v3(x * 0.92, (tall ? 14 : 11.5) * s.zoom, z - d * back), t: v3(x, 0.4, z + d * (tall ? 8 : 9)), fov: tall ? 58 : 44, tau: 0.35 };
+  },
   // the title screen and the play call: slow, high, beautiful
   aerial(c, s) {
     const a = s.t * 0.045 + (s.seed || 0), r = 46;

@@ -5,6 +5,7 @@ import { makeWorldPose, B, TIP, tipWorld } from '../anim/skeleton.js';
 import { Recorder, blendWorld } from '../render/replay.js';
 import { describe } from './paint.js';
 import { separation } from './hud.js';
+import { Facts, resultCard, filmNotes } from './coach.js';
 
 const MEN = 22;
 export const makeBallView = () => ({ p: { x: 0, y: 0, z: 0 }, axis: { x: 0, y: 0, z: 1 }, roll: 0, focus: -1 });
@@ -16,7 +17,7 @@ export class Session {
     this.sim = new Sim({ ...options, animate: motion });
     this.prev = Array.from({ length: MEN }, makeWorldPose); this.cur = Array.from({ length: MEN }, makeWorldPose); this.out = Array.from({ length: MEN }, makeWorldPose);
     this.ballPrev = makeBallView(); this.ballCur = makeBallView(); this.ballOut = makeBallView(); this.slip = { x: 0, y: 0, z: 0 };
-    this.rec = new Recorder(26); this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0;
+    this.rec = new Recorder(26); this.facts = new Facts(); this.card = null; this.films = []; this.keep = 10; this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0;
     this.pose(); this.settle();
   }
   /** One 60th of a second. Returns the events it produced. */
@@ -28,10 +29,14 @@ export class Session {
     const ev = s.takeEvents();
     this.pose(wasHeld && s.ball.state !== 'held');
     if (g.phase !== this.lastPhase) {
-      if (g.phase === 'presnap') { this.rec.clear(); this.cut = !g.walkedUp; this.dressed++; if (this.cut) this.settle(); }
+      if (this.lastPhase === 'dead') this.file();
+      if (g.phase === 'presnap') { this.rec.clear(); this.facts.reset(); this.card = null; this.cut = !g.walkedUp; this.dressed++; if (this.cut) this.settle(); }
       if (g.phase === 'live') { this.rec.snapAt = this.rec.n / 60; this.rec.meta = { off: s.play.off, def: s.play.def, losZ: s.play.losZ, dir: s.play.dir, ballX: s.play.ballX, offTeam: s.play.offTeam, qb: s.play.qb, first: g.first }; }
       this.lastPhase = g.phase;
     }
+    this.facts.tick(s);
+    for (const e of ev) this.facts.event(e, s, separation);
+    if (g.phase === 'dead' && !this.card && g.result) this.card = resultCard(s, this.facts);
     for (const e of ev) if (e.type !== 'footstep') this.rec.events.push({ ...e, at: this.rec.n / 60 });
     if (g.phase === 'presnap' || g.phase === 'live' || (g.phase === 'dead' && g.phaseT < 3)) {
       if (g.phase === 'presnap' && this.rec.n >= 150) this.rec.keepLast(75);
@@ -43,6 +48,14 @@ export class Session {
     }
     return ev;
   }
+  /** Put the play that just ended on the shelf for the film room. Only the best few stay. */
+  file() {
+    const g = this.sim.game, c = this.card, r = g.box.plays[g.box.plays.length - 1]; if (!c || this.rec.n < 90 || !r || !this.rec.meta || this.rec.meta.off?.id !== r.off) return;
+    const film = { id: 'p' + g.playNo, title: `${this.rec.meta.off.name} against ${this.rec.meta.def.name}`, detail: `${c.title}. ${c.detail}`, yards: c.yards === undefined ? '' : Math.round(c.yards), tone: c.tone, when: `Q${r.q}, ${r.down}${['', 'st', 'nd', 'rd', 'th'][r.down]} and ${Math.max(1, Math.round(r.toGo))}`, worth: (c.tone === 'big' ? 40 : 0) + Math.abs(c.yards ?? 6) + (r.down >= 3 ? 6 : 0), at: g.playNo, tape: this.rec.copy(), notes: this.notes() };
+    this.films.push(film);
+    if (this.films.length > this.keep) { const last = this.films[this.films.length - 1]; let worst = this.films[0]; for (const f of this.films) if (f !== last && f.worth < worst.worth) worst = f; this.films.splice(this.films.indexOf(worst), 1); }
+  }
+  notes() { return filmNotes(this.sim, this.facts); }
   pose(released = false) {
     const s = this.sim, b = s.ball, v = this.ballCur;
     for (let i = 0; i < MEN; i++) this.motion.poseWorld(s.players[i], this.cur[i]);

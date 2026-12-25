@@ -4,11 +4,16 @@ import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
+import { playSheet, offenseGroups, defenseGroups } from './coach.js';
+import { boxScore } from '../football/stats.js';
+import { playCard } from './cards.js';
+import { overall } from '../football/roster.js';
 
 const _v = new THREE.Vector3(), _q = {};
 const TITLE = { go: 'Go', fade: 'Fade', post: 'Post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', dig: 'Dig', curl: 'Curl', drag: 'Drag', out: 'Out', flat: 'Flat', wheel: 'Wheel', seam: 'Seam' };
 export const routeTitle = (n) => (n ? TITLE[n] || n.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) : '');
 
+const NONE = [];
 export function spotText(g, teams) {
   const own = g.yardsToGoal() > 50, y = Math.round(own ? 100 - g.yardsToGoal() : g.yardsToGoal());
   if (y === 50) return { yard: 50, half: 0, text: '50' };
@@ -37,8 +42,26 @@ export class Hud {
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
     m.play.off = play.off ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def ? app.card(play.def) : null; m.play.flip = play.flip;
     this.passing(session, m); this.runner(sim, m, e);
+    // the call sheet is built once per huddle: the interface compares by identity
+    const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
+    if (g.phase !== 'playcall' || app.film || app.replay) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
+    m.result = g.phase === 'dead' && g.phaseT > 0.55 && app.screen === 'game' && !app.film ? session.card : null;
+    const canAudible = m.mode === 'offPre'; if (canAudible && this.audKey !== play.off) { this.audKey = play.off; m.audibles = g.audibles().map(playCard); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
+    m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m);
+    if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
+    m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;
+    m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
+  filmList(session) { if (this.filmsN !== session.films || this.filmsAt !== session.films.length + ':' + (session.films.at(-1)?.id ?? '')) { this.filmsN = session.films; this.filmsAt = session.films.length + ':' + (session.films.at(-1)?.id ?? ''); this.filmsOut = session.films.slice().sort((a, b) => b.at - a.at); } return this.filmsOut; }
+
+  /** Measurements pinned to the action: how hard the hit was, how fast the ball went. */
+  callouts(session, m) {
+    const out = this.pins || (this.pins = []), app = this.app, now = session.sim.t; if (app.screen !== 'game' || app.film) return NONE;
+    for (let i = out.length - 1; i >= 0; i--) { const c = out[i]; if (now - c.at > c.life || now < c.at) { out.splice(i, 1); continue; } const p = this.project(c.w.x, c.w.y, c.w.z, _q); c.x = p.x; c.y = p.y; if (!p.front) out.splice(i, 1); }
+    return out;
+  }
+  pin(id, label, value, unit, max, w, life, t) { const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: 0, y: 0 }); if (list.length > 3) list.shift(); }
 
   mode(sim, user) {
     const g = sim.game, play = sim.play, c = sim.carrier();
@@ -72,6 +95,13 @@ export class Hud {
     const mph = toMph(speedOf(c)); this.top = Math.max(this.top, mph);
     m.runner = { mph, stamina: c.stamina, gained: (c.p.z - sim.play.losZ) * sim.play.dir / YD, top: this.top };
   }
+}
+
+/** Team ratings by area for the team screen. rosters: [{ id, roster }] */
+export function teamRatings(roster) {
+  const o = (pos, n) => { const L = (roster.by[pos] || []).slice(0, n); return L.length ? L.reduce((s, m) => s + overall(m), 0) / L.length : 70; }, r = Math.round, mean = (...a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const t = { pass: r(mean(o('QB', 1), o('QB', 1), o('WR', 3), o('TE', 1))), run: r(mean(o('HB', 1), o('T', 2), o('G', 2), o('C', 1))), coverage: r(mean(o('CB', 3), o('FS', 1), o('SS', 1))), front: r(mean(o('DE', 2), o('DT', 2), o('OLB', 1), o('MLB', 1))), special: r(mean(o('K', 1), o('P', 1))) };
+  t.overall = r(mean(t.pass, t.pass, t.run, t.coverage, t.front)); return t;
 }
 
 /** Yards to the nearest defender, and a 0..1 openness that also counts the time he needs to close. */

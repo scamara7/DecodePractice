@@ -5,7 +5,7 @@ import { makeBallView } from './session.js';
 const CAMS = [{ id: 'all22', label: 'All 22' }, { id: 'pass', label: 'Quarterback' }, { id: 'sideline', label: 'Sideline' }, { id: 'low', label: 'Field level' }, { id: 'endzone', label: 'End zone' }];
 
 export class Film {
-  /** tape = a Recorder that has a play on it. */
+  /** tape = a Tape (or the Recorder) with a play on it. */
   constructor(tape, { title = '', notes = [], cam = 'all22', layers = {} } = {}) {
     this.tape = tape; this.t = Math.max(0, tape.snapAt - 0.4); this.speed = 0.5; this.playing = true; this.cam = cam; this.focusId = -1; this.title = title;
     this.layers = { zones: true, eyes: true, routes: false, force: false, ...layers };
@@ -24,6 +24,21 @@ export class Film {
   play(on, speed) { if (on && this.t >= this.dur - 0.02) this.t = Math.max(0, this.tape.snapAt - 0.4); this.playing = on; if (speed) this.speed = speed; }
   seek(t) { this.t = Math.max(0, Math.min(this.dur, t)); }
   /** What was going on at this moment, from the ten-a-second track the session keeps. */
-  moment() { const T = this.tape.track; if (!T.length) return null; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m].at <= this.t + 0.02) lo = m; else hi = m - 1; } return T[lo]; }
+  moment() { return this.tape.moment(this.t); }
+  /** What the camera operator needs, taken from the tape instead of the running game. */
+  context(aspect) {
+    const m = this.moment() || {}, W = this.W, at = (i) => (i >= 0 ? { x: W[i].p[0], y: W[i].p[1], z: W[i].p[2] } : null), b = this.ball.p, meta = this.tape.meta || {};
+    const dir = m.dir ?? meta.dir ?? 1, carrier = m.holder >= 0 && m.running ? at(m.holder) : null; let v = null;
+    if (carrier) { const q = this.tape.where(Math.max(0, this.t - 0.15), m.holder, {}); v = { x: (carrier.x - q.x) / 0.15, y: 0, z: (carrier.z - q.z) / 0.15 }; }
+    const hero = this.focusId >= 0 ? at(this.focusId) : carrier || (m.holder >= 0 ? at(m.holder) : { x: b.x, y: b.y, z: b.z });
+    return { dir, losZ: m.losZ ?? 0, ballX: meta.ballX ?? 0, aspect, t: Math.max(0, this.t - this.tape.snapAt), ball: b, qb: at(m.qb ?? -1), focus: at(this.focusId >= 0 ? this.focusId : m.focus ?? -1), carrier, carrierV: v, runDir: m.runDir ?? dir, receivers: (m.R || []).map((r) => at(r.id)), landing: null, user: null, heroes: [hero] };
+  }
   get model() { return this._m = Object.assign(this._m || {}, { t: this.t, dur: this.dur, speed: this.speed, playing: this.playing, cam: this.cam, notes: this.notes, cams: CAMS, title: this.title, snapAt: this.tape.snapAt, throwAt: this.throwAt, layers: this.layers }); }
+}
+
+/** A replay: a few planned pieces of film, one after the other, then it is over. clips from planReplay(). */
+export class Replay extends Film {
+  constructor(tape, clips, hero = -1) { super(tape, { cam: clips[0].shot, layers: { zones: false, eyes: false } }); this.clips = clips; this.i = -1; this.done = false; this.focusId = hero; this.next(); }
+  next() { this.i++; const c = this.clips[this.i]; if (!c) { this.done = true; this.playing = false; return; } this.t = c.from; this.speed = c.speed; this.cam = c.shot; this.side = c.side; this.playing = true; this.cut = true; }
+  update(dt) { const W = super.update(dt), c = this.clips[this.i]; if (!this.done && (this.t >= c.to || !this.playing)) this.next(); return W; }
 }

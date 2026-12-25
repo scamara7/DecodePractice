@@ -2,6 +2,7 @@
 // The prediction is honest: a shadow of the receiver runs the same code with the same legs.
 import { clamp, hypot2, wrap, headingOf } from '../../core/math.js';
 import { stepMove } from '../../sim/move.js';
+import { FIELD } from '../../core/units.js';
 
 /** Speed a man can carry through a cut of angle a (radians): gentle bends cost nothing, a dig costs a lot. */
 export function cutSpeed(e, a) {
@@ -20,6 +21,8 @@ export function runRoute(e, legs, st, faceX, faceZ) {
     const n = legs.length, a = legs[Math.max(0, n - 2)], b = legs[n - 1];
     const dx = b.x - (n > 1 ? a.x : e.p.x), dz = b.z - (n > 1 ? a.z : e.p.z), m = hypot2(dx, dz) || 1;
     e.cmd.x = dx / m * e.ph.vmax * 0.9; e.cmd.z = dz / m * e.ph.vmax * 0.9; e.cmd.yaw = null; e.cmd.sprint = 1;
+    const room = FIELD.HALF_W - 1.2 - Math.abs(e.p.x + e.v.x * 0.5); // out of field: throttle down along the sideline and look for the ball
+    if (room < 0 && e.cmd.x * e.p.x > 0) { e.cmd.x = 0; e.cmd.z = Math.sign(e.cmd.z || 1) * 1.5; e.cmd.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); }
     return 'done';
   }
   const L = legs[i], dx = L.x - e.p.x, dz = L.z - e.p.z, d = hypot2(dx, dz), v = hypot2(e.v.x, e.v.z);

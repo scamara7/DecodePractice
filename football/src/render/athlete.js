@@ -15,6 +15,8 @@ import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
 import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
 import { tierOf } from './quality.js';
+import { foldTexture } from './athlete-folds.js';
+import { B } from '../anim/skeleton.js';
 import { fetchBytes } from '../core/bytes.js';
 
 const PEOPLE = 64;          // rows in the textures; more than any scene needs, small enough not to matter
@@ -38,27 +40,31 @@ export async function loadAthletes(renderer, baseURL) {
     new Atlas(PEOPLE).load(base),
   ]);
   const { header, models } = readAthleteFile(file);
-  return { renderer, header, atlas, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+  return { renderer, header, atlas, folds: foldTexture(), rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
 }
+
+/** Which way a bone faces, seen from above. */
+const turn = (q, o) => Math.atan2(2 * (q[o] * q[o + 2] + q[o + 3] * q[o + 1]), 1 - 2 * (q[o] * q[o] + q[o + 1] * q[o + 1]));
 
 export class AthleteRenderer {
   constructor(assets, { max = 48, quality = 'high' } = {}) {
     if (max > PEOPLE) throw new Error(`at most ${PEOPLE} people`);
     this.assets = assets; this.max = max; this.quality = quality; this.renderer = assets.renderer;
+    this.stains = new Map(); this.who = new Array(PEOPLE).fill(''); this.wet = 0; this.live = true; this.down = new Uint8Array(max);   // live = false while a film runs: stains only come from the game itself
     this.group = new THREE.Group(); this.group.name = 'athletes';
     this.looks = new LookTable(PEOPLE, assets.atlas);
     this.bones = new Float32Array(PEOPLE * TEXELS * 4);
     this.boneTexture = new THREE.DataTexture(this.bones, TEXELS, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, uLogos: { value: assets.atlas.logos }, uFace: { value: assets.atlas.face },
-      uPeople: { value: PEOPLE }, uDetail: { value: 1 },
+      uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 },
     };
     this.material = athleteMaterial(assets.header, this.uniforms);
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
     this.centre = new Float32Array(max * 4);                  // pelvis and size
-    this.order = []; this.distance = new Float32Array(max);
+    this.twist = new Float32Array(max); this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
     for (const [kind, levels] of Object.entries(assets.levels)) {
       this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
@@ -86,14 +92,28 @@ export class AthleteRenderer {
   /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet }. */
   setLook(i, look) {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
-    this.looks.set(i, look);
+    const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
+    if (!s) this.stains.set(who, s = [0, 0, 0.6 + ((i * 37) % 10) * 0.08]);
+    this.looks.set(i, look); this.looks.soil(i, s[0], s[1]);
+  }
+
+  /** The day the game is played on: wet 0..1. fresh = a new game, clean uniforms. */
+  setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? 0.35 : 0; if (fresh) this.stains.clear(); }
+
+  /** Man i has been on the ground for dt seconds, or hit it (amount). Stains stay with the man, not with the row. */
+  soil(i, amount) {
+    const s = this.stains.get(this.who[i]); if (!s || this.kind[i] !== 'player') return;
+    s[0] += (1 - s[0]) * amount * 0.10 * s[2]; s[1] += (1 - s[1]) * amount * (this.wet > 0.5 ? 0.16 : 0.045) * s[2]; this.looks.soil(i, s[0], s[1]);
   }
 
   setPose(i, W) {
-    const s = W.scale ?? 1, o = i * 4;
+    const s = W.scale ?? 1, o = i * 4, was0 = this.centre[o], was2 = this.centre[o + 2];
     this.assets.rig.write(W, this.bones, i * TEXELS * 4);
     this.centre[o] = W.p[0]; this.centre[o + 1] = W.p[1]; this.centre[o + 2] = W.p[2]; this.centre[o + 3] = s;
-    this.posed[i] = 1;
+    if (this.live && this.visible[i]) {           // on the ground: a stain for the fall, more for every metre he slides
+      const low = W.p[1] < 0.46 * s; if (low) this.soil(i, this.down[i] ? Math.min(0.4, Math.hypot(W.p[0] - was0, W.p[2] - was2) * 0.5) : 0.8); this.down[i] = low ? 1 : 0;
+    }
+    this.posed[i] = 1; this.twist[i] = turn(W.q, B.hips * 4) - turn(W.q, B.chest * 4); if (this.twist[i] > 3.2) this.twist[i] -= 6.2832; else if (this.twist[i] < -3.2) this.twist[i] += 6.2832;
   }
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
@@ -104,7 +124,7 @@ export class AthleteRenderer {
     camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix, camera.coordinateSystem);
     this.renderer.getDrawingBufferSize(this.size);
-    this.uniforms.uDetail.value = b.detail;
+    this.uniforms.uDetail.value = b.detail; this.uniforms.uWet.value = this.wet;
     const lens = camera.projectionMatrix.elements[5] * this.size.y * 0.5 * 1.9;     // pixels per man at one metre
     order.length = 0;
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.userData.count = 0;
@@ -133,7 +153,7 @@ export class AthleteRenderer {
     this.boneTexture.needsUpdate = true;
   }
 
-  put(mesh, i) { mesh.geometry.attributes.aWho.array[mesh.userData.count++] = i; }
+  put(mesh, i) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = this.twist[i]; }
   send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }
 
   dispose() {

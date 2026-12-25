@@ -34,7 +34,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
   let version = 0, now = { time, weather };
 
   const api = {
-    group, stadium, field, lights, sideline, conditions,
+    group, stadium, field, lights, sideline, conditions, get weather() { return now.weather; },
     async setConditions(next = {}) {
       now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear;
       Object.assign(conditions, { traction: c.traction, ballGrip: c.ballGrip }); Object.assign(conditions.wind, c.wind);     // same objects: the simulation may hold them

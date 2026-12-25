@@ -1,7 +1,7 @@
 // The route tree. A route is a list of legs in YARDS measured from where the receiver lines up:
 //   [inside, depth, how]   inside + = toward the ball, - = toward his sideline; depth is from his alignment
 //   how: 'run'  pass through at speed        'cut' plant and break here
-//        'sit'  stop here and show the quarterback his numbers
+//        'sit'  stop here and show the quarterback his numbers     'ease'  drift there, in no hurry
 // `open` is the leg that ends the stem: the ball should arrive soon after it. `wait` = seconds he blocks before he goes.
 // `option` = he decides at the break, by where the nearest man plays him (see ai/receivers.js).
 export const ROUTES = {
@@ -35,9 +35,9 @@ export const ROUTES = {
   sail:     { legs: [[0, 11, 'cut'], [-16, 15, 'run']], open: 0, kind: 'mid' },
   leak:     { wait: 1.2, legs: [[-3, 2.5, 'run'], [-7, 11, 'run'], [-8, 46, 'run']], open: 0, kind: 'deep' },
   // behind the line, with blockers in front
-  bubble:   { legs: [[-2, -1.6, 'run'], [-7, -0.4, 'run'], [-10, 12, 'run']], open: 0, kind: 'screen' },
+  bubble:   { legs: [[-3, -1.3, 'run'], [-8, -0.2, 'run'], [-10.5, 12, 'run']], open: 0, kind: 'screen' },
   tunnel:   { legs: [[-0.4, 1.3, 'cut'], [5.5, -0.9, 'run'], [10.5, 0.2, 'run'], [13, 14, 'run']], open: 0, kind: 'screen' },
-  slip:     { wait: 0.75, legs: [[-4.2, 0.4, 'run'], [-6.4, 1.2, 'sit']], open: 0, kind: 'screen' },
+  slip:     { wait: 0.8, legs: [[-2.6, 2.2, 'run'], [-9.5, 1.6, 'ease'], [-11.5, 5, 'ease']], open: 0, kind: 'screen' },
   // out of the backfield: depths are from his spot behind the line
   flat:     { legs: [[-4, 3.6, 'run'], [-13, 8.4, 'run']], open: 0, kind: 'quick' },
   swing:    { legs: [[-5, 0.6, 'run'], [-10, 3.5, 'run'], [-12, 30, 'run']], open: 0, kind: 'quick' },

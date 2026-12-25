@@ -36,7 +36,7 @@ export function createPostplay(env) {
         c.tone(res.tone || 'info');
         const t = m.teams[res.team ?? m.game.possession ?? 0];
         r.result.style.setProperty('--team', t.colors.primary); r.result.style.setProperty('--on-team', t.colors.onPrimary);
-        const y = res.yards;
+        const y = typeof res.yards === 'number' ? Math.round(res.yards) + 0 : res.yards; // rounded first: there is no minus nothing
         const fig = typeof y === 'number' ? `<b class="res-fig n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(Math.round(y))}</b>` : res.tone === 'flag' ? '<i class="stripes"></i>' : '';
         c.head(`${fig}<div><h2>${esc(res.title)}</h2>${res.detail ? `<p>${esc(res.detail)}</p>` : ''}</div>`);
         const g = (res.gauges || []).slice(0, 3);

@@ -31,13 +31,13 @@ export function lensCost(cx, cy, cz, h, men, skip, tanHalf = 0.35) {
  * prefer: the side to stand on relative to the way he faces (0 in front, PI behind); fan: how much that counts.
  * Returns { az, r, h, fov, cost }: a place on a circle around him, or null when every angle is bad.
  */
-export function findAngle(moments, { skip = null, radii = [5.2, 6.6], heights = [1.15, 1.7, 2.7], prefer = 0.5, fan = 0.5, fov = 34, avoid = null, limit = 2.2, tanHalf = 0.3 } = {}) {
+export function findAngle(moments, { skip = null, radii = [5.2, 6.6], heights = [1.15, 1.7, 2.7], prefer = 0.5, fan = 0.5, fov = 34, avoid = null, limit = 2.2, tanHalf = 0.3, stand = null } = {}) { // stand: the lens stays round this point while the man moves
   let best = null, bc = 1e9;
   for (let i = 0; i < 20; i++) for (let a = 0; a < radii.length; a++) for (let b = 0; b < heights.length; b++) {
     const az = i / 20 * Math.PI * 2, r = radii[a], y = heights[b]; let cost = b * 0.10 + a * 0.05;
     if (avoid !== null) cost += 0.9 * Math.max(0, Math.cos(az - avoid)) ** 4;
     for (let k = 0; k < moments.length && cost < bc; k++) {
-      const m = moments[k], x = m.h.x + Math.sin(az) * r, z = m.h.z + Math.cos(az) * r, w = m.w ?? 1 / moments.length;
+      const m = moments[k], x = (stand || m.h).x + Math.sin(az) * r, z = (stand || m.h).z + Math.cos(az) * r, w = m.w ?? 1 / moments.length;
       if (Math.abs(x) > SAFE_X) cost += (Math.abs(x) - SAFE_X) * 1.5 * w + 0.6 * w; if (Math.abs(z) > SAFE_Z) cost += (Math.abs(z) - SAFE_Z) * w + 0.6 * w;
       cost += lensCost(x, y, z, m.h, m.men, skip, tanHalf) * w; if (m.yaw !== null && m.yaw !== undefined) cost += fan * w * (1 - Math.cos(Math.abs(wrapPi(az - m.yaw)) - prefer));
     }

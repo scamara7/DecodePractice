@@ -19,6 +19,8 @@ import { loadSettings } from '../config.js';
 const DEAD = 0.16;               // of a stick's travel, both devices
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
 const TAP_MS = 280, HOLD_MS = 170;
+const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
+const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
 const STICKY = new Set(['pass', 'run', 'air', 'def', 'defPre']);
 const SCROLLS = '.grid, .tabs, .fields, .film-list, .box-b, .how-text, .panel, .slide-r';
 const BLOCKS = 'button, .result, .sheet, .panel, .screen, .film-desk, .film-h';
@@ -49,7 +51,7 @@ export function shape(x, y, out, dead = DEAD) {
 
 export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
-  let keys = loadKeys(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
+  let modeAt = 0, keys = loadKeys(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
   let aim = 0, charging = null;                       // who is holding the throw: 'key' 'mouse' 'pad' or a pointer id
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, camYaw: 0, actions: [] };
@@ -142,8 +144,14 @@ export function createInput(canvas, uiRoot, bus) {
   const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const stickEl = () => uiRoot.querySelector('.stick');
 
+  /** The button says what letting go would do now: another action, or its own again. */
+  function offer(p, name) {
+    if (p.offer === name) return; p.offer = name; const b = p.el?.firstElementChild; if (!b) return;
+    if (name) { p.label ??= b.textContent; b.textContent = OFFER[name] || name; } else if (p.label) b.textContent = p.label;
+  }
   function drop(p) {
     pointers.delete(p.id);
+    if (p.offer) offer(p, null);
     p.el?.classList.remove('down');
     if (p.kind === 'stick') { const s = stickEl(); if (s) { s.classList.remove('held', 'full'); s.style.transform = ''; s.firstElementChild.style.transform = ''; } }
   }
@@ -170,7 +178,8 @@ export function createInput(canvas, uiRoot, bus) {
       p.kind = 'button'; p.el = b; b.classList.add('down');
       const d = b.dataset;
       p.map = { up: d.up, down: d.down, left: d.left, right: d.right };
-      if (d.hold === 'charge') { p.hold = true; charge(true, p.id); } else if (!(d.up || d.down || d.left || d.right)) { act(d.act); p.done = true; } else p.act = d.act;
+      if (now() - modeAt < (SETTLE[mode] || 0)) p.done = true;
+      else if (d.hold === 'charge') { p.hold = true; p.early = now() - modeAt < 450; charge(true, p.id); } else if (!(d.up || d.down || d.left || d.right)) { act(d.act); p.done = true; } else p.act = d.act;
     } else {
       const left = (e.clientX < innerWidth / 2) !== set.leftHanded, free = ![...pointers.values()].some((q) => q.kind === 'stick');
       if (left && free && STICKY.has(mode)) { p.kind = 'stick'; drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else p.map = FLICKS[moment()] || {};
@@ -191,11 +200,13 @@ export function createInput(canvas, uiRoot, bus) {
       drawStick(p);
     } else if (mode === 'kick' && p.kind === 'swipe') {
       aim = clamp(aim + (e.clientX - (p.px ?? p.x0)) / (innerWidth * 0.3), -1, 1); p.px = e.clientX; p.done = true; push({ kickAim: aim });
+    } else if (p.hold) { // up fakes at once; down and to the side are only offered, and count when the thumb lets go there
+      const dir = m > p.flick * 1.5 ? flickDir(dx, dy) : '', name = dir ? p.map[dir] : null;
+      if (name === 'pumpfake') { if (!p.done) { p.done = true; uncharge(); act(name); } } else if (name) { if (p.offer !== name) { uncharge(); offer(p, name); } } else if (p.offer && m < p.flick * 1.2) { offer(p, null); charge(true, p.id); }
     } else if (!p.done && m > p.flick) {
       const name = p.map[flickDir(dx, dy)];
       if (!name) return;
       p.done = true;
-      if (p.hold) uncharge();
       act(name);
     }
   });
@@ -212,10 +223,11 @@ export function createInput(canvas, uiRoot, bus) {
     if (e.pointerType === 'mouse') { if (charging === 'mouse' && (cancelled || e.button === 0)) { if (cancelled) uncharge(); else charge(false, 'mouse'); } return; }
     const p = pointers.get(e.pointerId);
     if (!p) return;
-    const quick = now() - p.at < TAP_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < 0.75 * remPx();
+    const offered = p.offer, quick = now() - p.at < TAP_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < 0.75 * remPx();
     drop(p);
     if (cancelled) { if (p.hold) uncharge(); return; }
-    if (p.hold) charge(false, p.id);
+    if (offered) act(offered);
+    else if (p.hold) { if (p.early && now() - p.at < 110) uncharge(); else charge(false, p.id); } // the second half of a double tap on Snap is not a throw
     else if (p.act && !p.done) act(p.act);
     else if (!p.done && quick && p.kind !== 'button' && !lookAt(p.x, p.y) && mode === 'run' && p.kind === 'swipe') act('skill');
   }
@@ -310,7 +322,7 @@ export function createInput(canvas, uiRoot, bus) {
     const t = now(), dt = last ? Math.min(0.1, (t - last) / 1000) : 1 / 60;
     last = t;
     if (m !== mode && m !== 'menu') {
-      mode = m;
+      mode = m; modeAt = t;
       if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass') side = 'O';
       if (m !== 'pass') uncharge();
       if (m === 'kick') aim = 0;

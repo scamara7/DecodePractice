@@ -33,7 +33,7 @@ export function createMarkers(env) {
     <div class="charge-p" data-ref="ptr"><b class="n" data-ref="mph"></b></div></div></div>`);
   el.append(charge);
   const cr = refs(charge);
-  const cc = { show: attrCell(charge, 'hidden'), move: moveCell(charge), fill: scaleCell(cr.fill, 'Y'), ptr: slideCell(cr.ptr, 'Y', 1), mph: textCell(cr.mph) };
+  const cc = { show: attrCell(charge, 'hidden'), dock: classCell(charge, 'dock'), move: moveCell(charge), fill: scaleCell(cr.fill, 'Y'), ptr: slideCell(cr.ptr, 'Y', 1), mph: textCell(cr.mph) };
 
   const slots = [];
   function update(m, dt) {
@@ -90,8 +90,9 @@ export function createMarkers(env) {
     const show = active && p.charging;
     cc.show(show ? null : '');
     if (show) {
-      const qb = p.qb || { x: w * 0.5, y: h * 0.62 };
-      cc.move(clamp(qb.x + 1.6 * rem, 0, w - 7 * rem), clamp(qb.y - 6 * rem, env.bugBottom + rem, h - 13 * rem));
+      // Under a thumb it stands above the button that is held, where the buttons for the next read were: nobody can reach them now.
+      const qb = p.qb || { x: w * 0.5, y: h * 0.62 }; cc.dock(thumbs);
+      if (thumbs) cc.move(0, 0); else cc.move(clamp(qb.x + 1.6 * rem, 0, w - 7 * rem), clamp(qb.y - 6 * rem, env.bugBottom + rem, h - 13 * rem));
       cc.fill(p.charge); cc.ptr(-p.charge);
       cc.mph(p.mph ? `${Math.round(p.mph)} mph` : p.charge < 0.33 ? 'Touch' : p.charge < 0.72 ? 'Drive' : 'Bullet');
     }

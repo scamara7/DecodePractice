@@ -12,7 +12,7 @@ export function createTitle(env, bus) {
     <div class="title-top">${wordmark()}</div>
     <nav class="items">
       ${row('teams', 'Kick off', 'A full game, your team', 'flag')}
-      <button class="item" data-go="season" data-focus><b>Season</b><span data-ref="season">Fourteen weeks, playoffs, and the years after</span>${icon('next')}</button>
+      <button class="item" data-go="season" data-focus><b>Season</b><span data-ref="season">Fourteen weeks and the years after</span>${icon('next')}</button>
       ${row('practice', 'Practice', 'Any play, any coverage')}
       ${row('howto', 'Read a defense', 'Four drills, three minutes')}
       ${row('films', 'Film room', 'Every play from your last game')}
@@ -22,7 +22,7 @@ export function createTitle(env, bus) {
   return {
     el, covers: false,
     /** One tap goes on where the last season stands. */
-    update(m) { const s = m.career?.latest; season(!s ? 'Fourteen weeks, playoffs, and the years after' : `${TEAM[s.user].city} ${s.rec}. ${s.live ? 'Your game is waiting' : s.vs ? `${weekName(s.week)} ${s.home ? 'against' : 'at'} ${TEAM[s.vs].city}` : s.phase === 'regular' || s.phase === 'playoffs' ? weekName(s.week) : 'Off-season'}`); },
+    update(m) { const s = m.career?.latest; season(!s ? 'Fourteen weeks and the years after' : `${TEAM[s.user].city} ${s.rec}. ${s.live ? 'Your game is waiting' : s.vs ? `${weekName(s.week)} ${s.home ? 'against' : 'at'} ${TEAM[s.vs].city}` : s.phase === 'regular' || s.phase === 'playoffs' ? weekName(s.week) : 'Off-season'}`); },
   };
 }
 

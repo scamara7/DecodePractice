@@ -41,7 +41,7 @@ export class Career {
   async play(again = false) {
     const L = this.L, g = L && S.gameOf(L, L.user); if (!g || g.r) return; const s = S.gameSetup(L, g), app = this.app, live = again ? this.live : null; if (!live) this.keepLive(null);
     this.on = true; this.game = g; this.phase = ''; this.sc = live?.sc || []; this.done = false; this.rosters = s.rosters;
-    await app.startGame({ home: s.home, away: s.away, userTeam: s.userTeam, minutes: s.minutes, difficulty: s.difficulty, time: s.time, weather: s.weather, keep: true, sim: { rosters: s.rosters, prep: makePrep(s.plans), seed: live ? (s.seed + live.snap.playNo * 131) >>> 0 : s.seed } });
+    await app.startGame({ home: s.home, away: s.away, userTeam: s.userTeam, minutes: s.minutes, difficulty: s.difficulty, time: s.time, weather: s.weather, keep: true, again: !!live, sim: { rosters: s.rosters, prep: makePrep(s.plans), seed: live ? (s.seed + live.snap.playNo * 131) >>> 0 : s.seed } });
     if (live) { restore(app.session.sim, live.snap); app.session.lastPhase = ''; } this.score = [...app.session.sim.game.score];
   }
   /** Called once a tick while a season game is on. */

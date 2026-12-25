@@ -56,8 +56,8 @@ export class Show {
     const tall = this.app.width < this.app.height;
     this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const a = 0.35 + t * 0.045, r = tall ? 9.4 : 8.2; return out(Math.sin(a) * r, 2.5, Math.cos(a) * r, 0, 1.05, 0, tall ? 54 : 38, 3, 0, 0, 0.12, tall ? 0 : -0.3, tall ? 0.22 : 0.04); } });
   }
-  opening() {
-    const { app } = this, s = app.session.sim, st = app.settings, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
+  opening(st = this.app.settings) {
+    const { app } = this, s = app.session.sim, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
     const star = (t) => ({ dur: 2.5, start: () => { const id = this.bestFace(t); if (id < 0) return; this.scene.air = { ...lower(s, id), skip: true }; this.close(id); } });
     this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => this.sweep(0.6) }, star(1), star(0)].filter(Boolean));
   }

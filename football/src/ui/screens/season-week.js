@@ -12,7 +12,7 @@ import { playCard, callCard } from '../../app/cards.js';
 const label = (list, id) => list.find((x) => x.id === id)?.label || '';
 /** Both teams on their own colour, visitors left. */
 export function duel(L, g, T) {
-  const half = (id, cls) => { const r = T.find((x) => x.id === id); return `<button class="duel-t ${cls}" style="${colors(id)}" data-a="team" data-x="${id}" data-focus>${logoSVG(id, { size: 76 })}<b>${team(id).city}</b><span>${S.recordText(r)}, ${nth(r.seed)}</span>${g.r ? `<strong class="n">${g.r.s[id === g.h ? 0 : 1]}</strong>` : ''}</button>`; };
+  const half = (id, cls) => { const r = T.find((x) => x.id === id); return `<button class="duel-t ${cls}" style="${colors(id)}" data-a="team" data-x="${id}" data-focus>${logoSVG(id, { size: 76 })}<b>${team(id).city}</b><span>${S.recordText(r)}${T[0].w + T[0].l + T[0].t ? `, ${nth(r.seed)}` : ''}</span>${g.r ? `<strong class="n">${g.r.s[id === g.h ? 0 : 1]}</strong>` : ''}</button>`; };
   return `<div class="duel ${g.r ? 'over' : ''}">${half(g.a, 'away')}${half(g.h, 'home')}</div>`;
 }
 const place = (g) => `${team(g.h).stadium}, ${TIME_WORD[g.time]}. ${WEATHER_WORD[g.weather]}, ${g.temp}\u00b0`;
@@ -25,7 +25,7 @@ export function week(X) {
     const vs = S.otherTeam(g, L.user), h = habits(vs), f = S.forecast(L, g), m = Math.round(Math.abs(f.margin)), fav = f.margin >= 0 ? g.h : g.a, c = C.live;
     const need = L.phase === 'playoffs' ? (g.w === S.WEEKS ? 'The winner plays for the championship.' : 'The last game of the year.') : `Playoffs: ${share(O[L.user].in)} in 100. ${stakes(L, T, O)}`;
     top = duel(L, g, T) + `<p class="when">${g.w >= S.WEEKS ? S.weekName(g.w) + ', ' : ''}${dateOf(g.w).text}. ${place(g)}</p>`;
-    if (c) top += `<div class="halfway"><b>${c.half ? 'Halftime' : `${quarterText(c.quarter)} quarter, ${clockText(c.clock)} left`}</b><span>${TEAM[g.a].abbr} ${c.score[1]}, ${TEAM[g.h].abbr} ${c.score[0]}. You left this game.</span><div>${btn('do', 'rest', 'Let the computer finish it')}${btn('sure', 'concede', X.v.sure === 'concede' ? 'Tap again to concede' : 'Concede')}</div></div>`;
+    if (c) top += `<div class="halfway"><b>${c.half ? 'Halftime' : `${quarterText(c.quarter)} quarter, ${clockText(c.clock)} left`}</b><span>${TEAM[g.a].abbr} ${c.score[1]}, ${TEAM[g.h].abbr} ${c.score[0]}. You left this game.</span><div>${btn('do', 'rest', 'Simulate the rest')}${btn('sure', 'concede', X.v.sure === 'concede' ? 'Tap again to concede' : 'Concede')}</div></div>`;
     else top += split(g.a, g.h, 1 - f.home, m < 1 ? 'chance to win, even game' : `chance to win. ${team(fav).city} by ${m}`);
     top += `<p class="stake">${need}</p>`;
     top += `<div class="slines">${link('go', 'plan', 'Game plan', `${label(PRACTICE.off, plan.off)} and ${label(PRACTICE.def, plan.def).toLowerCase()}, ${['a light', 'a normal', 'a hard'][plan.work]} week`)}${link('go', 'scout', 'Scouting report', `${team(vs).city} plays ${h.def[0].label.toLowerCase()} on ${share(h.def[0].share)} of 100 snaps`)}${link('tab', 'team', 'Your men', `${hurt.length ? `${hurt.length} hurt` : 'Nobody hurt'}, legs ${legs >= 0.88 ? 'fresh' : legs >= 0.78 ? 'a little tired' : 'tired'}`)}${link('go', 'board', 'Draft board', L.visits ? `${L.visits} workout${L.visits === 1 ? '' : 's'} to give` : 'Next workout after this week')}</div>`;
@@ -39,7 +39,7 @@ export function week(X) {
 }
 /** What this game means, when it means something. */
 function stakes(L, T, O) {
-  const me = T.find((r) => r.id === L.user), left = S.WEEKS - L.week; if (O[L.user].in > 0.995) return O[L.user].top > 0.05 && O[L.user].top < 0.95 ? 'First place is still open.' : 'You are in.'; if (O[L.user].in < 0.005) return left > 1 ? 'You are out of it. Play the young men.' : 'You are out of it.';
+  const me = T.find((r) => r.id === L.user), left = S.WEEKS - L.week; if (!L.week) return 'The first four go through.'; if (O[L.user].in > 0.995) return O[L.user].top > 0.05 && O[L.user].top < 0.95 ? 'First place is still open.' : 'You are in.'; if (O[L.user].in < 0.005) return left > 1 ? 'You are out of it. Play the young men.' : 'You are out of it.';
   const gap = me.seed > 4 ? T[3].w - me.w : me.w - T[4].w; if (left <= 4) return me.seed > 4 ? `${gap > 0 ? `${gap} behind fourth place` : 'Level with fourth place'} with ${left} to play.` : `${gap > 0 ? `${gap} clear of fifth` : 'Level with fifth'} with ${left} to play.`; return `You are ${nth(me.seed)} of eight.`;
 }
 
@@ -67,8 +67,8 @@ export function result(X) {
   const lines = g ? g.r.m.map(([pid, l]) => ({ f: S.findMan(L, pid), r: unpackLine(l) })).filter((x) => x.f?.team === L.user).sort((a, b) => worth(b.r) - worth(a.r)).slice(0, 3) : [], hurt = g ? (g.hurt || []).map(([pid]) => S.findMan(L, pid)).filter((x) => x?.team === L.user && x.m.hurt) : [], me = T.find((r) => r.id === L.user);
   const won = g && S.winner(g) === L.user, tie = g && !S.winner(g), say = !g ? S.weekName(w) : tie ? 'A tie' : won ? `${team(L.user).city} wins` : `${team(L.user).city} loses`;
   const sub = L.phase === 'review' ? '' : `${S.recordText(me)}, ${nth(me.seed)} in the table`;
-  return { title: say, sub: sub || S.weekName(w), body: (g ? duel(L, g, T) + `<div class="slines">${link('box', L.games.indexOf(g), 'Box score', g.r.ot ? 'Decided in overtime' : scoringNote(g))}</div>${head('Your best')}${lines.map((x) => row(x.f.m, esc(sayLine(x.r)), { num: '' })).join('')}` : '') + (hurt.length ? head('Hurt') + hurt.map((x) => row(x.m, `${P.POS_NAME[x.m.pos]}. ${hurtWord(x.m)}`)).join('') : '') +
-    (rest.length ? head(g ? 'Around the league' : 'Results') + rest.map((x) => gameLine(L, x)).join('') : '') + head('News') + news.map(story).join(''), foot: foot(['seen', '', L.phase === 'review' ? 'The end of the season' : `On to ${S.weekName(L.week).toLowerCase()}`, 'flag']) };
+  return { title: say, sub: sub || `Season ${L.year}`, body: (g ? duel(L, g, T) + `<div class="slines">${link('box', L.games.indexOf(g), 'Box score', g.r.ot ? 'Decided in overtime' : scoringNote(g))}</div>${head('Your best')}${lines.map((x) => row(x.f.m, esc(sayLine(x.r)), { num: '' })).join('')}` : '') + (hurt.length ? head('Hurt') + hurt.map((x) => row(x.m, `${P.POS_NAME[x.m.pos]}. ${hurtWord(x.m)}`)).join('') : '') +
+    (rest.length ? head(g ? 'Around the league' : 'Results') + rest.map((x) => gameLine(L, x)).join('') : '') + head('News') + news.map(story).join(''), foot: foot(['seen', '', L.phase === 'review' ? 'To the cup' : `On to ${S.weekName(L.week).toLowerCase()}`, 'flag']) };
 }
 const scoringNote = (g) => { const a = unpackTeam(g.r.t[1]), h = unpackTeam(g.r.t[0]), y = (t) => t.passYds + t.rushYds - t.sackYds; return `${TEAM[g.a].abbr} ${y(a)} yards, ${TEAM[g.h].abbr} ${y(h)}`; };
 void trophy; void bar; void icon;

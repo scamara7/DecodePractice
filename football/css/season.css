@@ -183,3 +183,4 @@
 .season .men th, .season .men td.n { padding-left: .5rem; }
 .season .men td.n { font-size: 1.2rem; }
 .season .men.rec td.n, .season .men.sc td.n { font-size: 1.45rem; }
+[data-layout=short] .tpick-i { left: 17.5rem; bottom: 1rem; width: 9.6rem; } [data-layout=short] .tpick-b { bottom: 1rem; } [data-layout=short] .tpick-k { height: 78%; }

@@ -36,9 +36,13 @@ export class Film {
   get model() { return this._m = Object.assign(this._m || {}, { t: this.t, dur: this.dur, speed: this.speed, playing: this.playing, cam: this.cam, notes: this.notes, cams: CAMS, title: this.title, snapAt: this.tape.snapAt, throwAt: this.throwAt, layers: this.layers }); }
 }
 
-/** A replay: a few planned pieces of film, one after the other, then it is over. clips from planReplay(). */
+/** A replay: a few planned pieces of film, one after the other, then it is over. plan from planReplay() in highlights.js. */
 export class Replay extends Film {
-  constructor(tape, clips, hero = -1) { super(tape, { cam: clips[0].shot, layers: { zones: false, eyes: false } }); this.clips = clips; this.i = -1; this.done = false; this.focusId = hero; this.next(); }
-  next() { this.i++; const c = this.clips[this.i]; if (!c) { this.done = true; this.playing = false; return; } this.t = c.from; this.speed = c.speed; this.cam = c.shot; this.side = c.side; this.playing = true; this.cut = true; }
-  update(dt) { const W = super.update(dt), c = this.clips[this.i]; if (!this.done && (this.t >= c.to || !this.playing)) this.next(); return W; }
+  constructor(tape, plan) { super(tape, { cam: 'replay', layers: { zones: false, eyes: false } }); this.clips = plan.clips; this.facts = plan.facts; this.kind = plan.kind; this.i = -1; this.done = false; this.next(); }
+  next() { const c = this.clips[this.i + 1]; if (!c) { this.done = true; this.playing = false; return; } this.i++; this.t = c.from; this.speed = c.speed; this.cam = c.shot; this.side = c.side; this.look = c.look; this.focusId = c.hero; this.playing = true; this.cut = true; this.mph = undefined; }
+  update(dt) {
+    const c = this.clips[this.i]; if (c.slow) { const u = Math.min(1, Math.abs(this.t - c.slow.at) / c.slow.w); this.speed = c.slow.v + (c.speed - c.slow.v) * u * u * (3 - 2 * u); }
+    if (!this.done && (this.t >= c.to || !this.playing)) this.next(); return super.update(dt);
+  }
+  context(aspect) { const x = super.context(aspect), c = this.clips[this.i], m = c.mate, u = Math.max(0, this.t - 0.1), a = this.tape.where(u, c.hero, {}), h = x.heroes[0], k = this.playing && this.t > u ? this.speed / (this.t - u) : 0; x.heroV = { x: (h.x - a.x) * k, y: 0, z: (h.z - a.z) * k }; if (m >= 0) { const p = this.W[m].p; x.heroes.push({ x: p[0], y: p[1], z: p[2] }); } return x; }
 }

@@ -34,6 +34,10 @@
 //             gauges [+] [{ label, value, unit, min, max }]   at most three measurements
 //             coach [+] one sentence: why it worked or not } | null
 //
+//             who [+] { num, name, line } the man of the play and his game so far
+//
+//   air [+]: broadcast graphic, see src/ui/broadcast.js: { type, team, num, name, sub, title, line, skip } | null
+//
 //   callouts [+]: [{ id, label, value, unit, x, y, min, max }]   live measurements pinned to a point on
 //             screen ("Hit force 1,240 lb"). Same id = same callout. Leave x, y out to dock it at the side.
 //
@@ -107,7 +111,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, callouts: [], playSheet: null, adjust: null, audibles: [],
+    passing: null, runner: null, kick: null, result: null, callouts: [], air: null, playSheet: null, adjust: null, audibles: [],
     choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

@@ -7,7 +7,7 @@ const MB = (b) => (b / 1048576).toFixed(1);
 /** Progress in real bytes: the browser reports every file it has finished, we know how big each one is. */
 function watchDownloads() {
   const base = new URL('.', document.baseURI).href, seen = new Set(); let got = 0, step = '';
-  const show = () => { $('bar').style.transform = `scaleX(${Math.max(0.02, Math.min(1, got / TOTAL)).toFixed(3)})`; $('status').textContent = step || `${MB(got)} of ${MB(TOTAL)} MB`; };
+  const show = () => { $('boot').style.setProperty('--p', Math.max(0.02, Math.min(1, got / TOTAL)).toFixed(3)); $('status').textContent = step || `${MB(got)} of ${MB(TOTAL)} MB`; };
   const take = (list) => { for (const e of list) { const f = e.name.startsWith(base) ? decodeURI(e.name.slice(base.length)).split('?')[0] : ''; if (FILES[f] && !seen.has(f)) { seen.add(f); got += FILES[f]; } } show(); };
   let po = null;
   try { po = new PerformanceObserver((l) => take(l.getEntries())); po.observe({ type: 'resource', buffered: true }); } catch { /* no progress on very old browsers, loading still works */ }
@@ -18,11 +18,10 @@ const STEPS = { athletes: 'Taping ankles', stadium: 'Turning on the lights', kic
 
 async function boot() {
   const progress = watchDownloads();
-  const [{ App }, motion, athlete, world, post, quality, stadium, ui, input, audio, bus, art] = await Promise.all([
+  const [{ App }, motion, athlete, world, post, quality, stadium, ui, input, audio, bus] = await Promise.all([
     import('./app/app.js'), import('./anim/motion.js'), import('./render/athlete.js'), import('./render/world.js'), import('./render/post.js'), import('./render/quality.js'),
-    import('./render/sideline.js'), import('./ui/ui.js'), import('./input/input.js'), import('./audio/audio.js'), import('./ui/bus.js'), import('./football/logos.js'),
+    import('./render/sideline.js'), import('./ui/ui.js'), import('./input/input.js'), import('./audio/audio.js'), import('./ui/bus.js'),
   ]);
-  if (art.gameLogoSVG) $('brand').innerHTML = art.gameLogoSVG({ layout: 'stacked' });
   await motion.loadMotion(new URL('../assets/anim/motion.json', import.meta.url));
   const app = new App($('field'), $('ui'), {
     motion, createQuality: quality.createQuality, renderStill: quality.renderStill, createWorld: world.createWorld, createPost: post.createPost, SIDELINE_SPOTS: stadium.SIDELINE_SPOTS,

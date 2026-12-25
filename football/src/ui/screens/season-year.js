@@ -1,6 +1,5 @@
 // Between two seasons: the cup, the awards, contracts, free agency, the draft and the summer. And how a season begins.
 import { S, P, TEAM, team, colors, btn, head, seg, foot, logoSVG, row, esc, trophy, share, nth, link, story } from './season-parts.js';
-import { kitSVG } from '../kit.js';
 import { awardsOf } from './season-league.js';
 import { capLine, prospect, bestAt, range } from './season-team.js';
 import { sayLine, unpackLine } from '../../football/ledger.js';
@@ -54,6 +53,6 @@ let RANK = null;
 export function pickteam(X) {
   const { v } = X, i = v.ti ?? 0, id = S.IDS[i], t = TEAM[id]; if (!RANK) { const St = Object.fromEntries(S.IDS.map((k) => [k, strength(rosterOf(TEAM[k]))])); void leagueNorm; RANK = report(St); }
   const R = RANK[id], mean = (k) => RANK[k].slice(0, 7).reduce((s, x) => s + x.rank, 0), order = [...S.IDS].sort((a, b) => mean(a) - mean(b)).indexOf(id), say = order < 2 ? 'Built to win now' : order < 5 ? 'In the middle of the league' : 'A rebuild';
-  return { title: 'Pick your team', sub: '', bare: true, body: `<div class="tpick" style="${colors(id)}"><div class="tpick-n"><p>${t.city}, ${t.stadium}</p><h2 style="--n:${Math.max(7, t.nick.length)}">${t.nick}</h2></div><div class="tpick-k">${kitSVG(t, 'home', { num: 21, face: -1 })}</div><div class="tpick-i"><b>${say}</b>${R.slice(0, 7).map((x) => `<div><span>${x.label}</span><i class="n">${nth(x.rank)}</i></div>`).join('')}</div><div class="tpick-b">${btn('ti', (i + 7) % 8, '\u2039')}<span>${i + 1} of 8</span>${btn('ti', (i + 1) % 8, '\u203a')}</div></div><div class="pad set">${head('Minutes a quarter', 'the whole league plays the same')}${seg('minutes', [3, 4, 5, 6, 8, 10, 15].map((n) => [n, n]), v.minutes ?? 5)}${head('Difficulty', 'when you play')}${seg('difficulty', [['rookie', 'Rookie'], ['pro', 'Pro'], ['allpro', 'All-Pro'], ['real', 'Real']], v.difficulty ?? 'pro')}</div>`, foot: foot(['back', '', 'Back'], ['create', id, 'Start the season', 'flag']) };
+  return { title: 'Pick your team', sub: '', bare: true, body: `<div class="tpick" style="${colors(id)}"><div class="tpick-n"><p>${t.city}, ${t.stadium}</p><h2 style="--n:${Math.max(7, t.nick.length)}">${t.nick}</h2></div><div class="tpick-k"></div><div class="tpick-i"><b>${say}</b>${R.slice(0, 7).map((x) => `<div><span>${x.label}</span><i class="n">${nth(x.rank)}</i></div>`).join('')}</div><div class="tpick-b">${btn('ti', (i + 7) % 8, '\u2039')}<span>${i + 1} of 8</span>${btn('ti', (i + 1) % 8, '\u203a')}</div></div><div class="pad set">${head('Minutes a quarter', 'every game')}${seg('minutes', [3, 4, 5, 6, 8, 10, 15].map((n) => [n, n]), v.minutes ?? 5)}${head('Difficulty', 'your games')}${seg('difficulty', [['rookie', 'Rookie'], ['pro', 'Pro'], ['allpro', 'All-Pro'], ['real', 'Real']], v.difficulty ?? 'pro')}</div>`, foot: foot(['back', '', 'Back'], ['create', id, 'Start the season', 'flag']) };
 }
 void share; void seg;

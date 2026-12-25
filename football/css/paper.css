@@ -53,11 +53,17 @@
 
 /* ---- the films from the last game ---- */
 .film-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
-.film-list button:not(.empty) { display: grid; grid-template-columns: 3.4rem 1fr auto 1.5rem; gap: .7rem; align-items: center; width: 100%; min-height: 4.4rem; padding: .6rem .9rem; border-bottom: 1px solid #c9c9c6; }
+.film-list button:not(.btn) { display: grid; grid-template-columns: 3.4rem 1fr auto 1.5rem; gap: .7rem; align-items: center; width: 100%; min-height: 4.4rem; padding: .6rem .9rem; border-bottom: 1px solid #c9c9c6; }
 .film-list i { font-size: 2.2rem; line-height: 1; }
 .film-list b { display: block; font-size: 1.1rem; font-weight: 750; line-height: 1.15; }
 .film-list span, .film-list em { font-size: .95rem; color: #3b3d41; }
-.film-list .empty { margin: 1.25rem; min-height: 3.4rem; padding: 0 1.5rem; background: var(--flag); font-weight: 800; font-size: 1.125rem; }
+/* Before the first game: a strip of film with nothing on it. */
+.film-no { height: 100%; min-height: 12rem; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: 1fr auto auto 1fr; gap: 1rem .35rem; align-content: center; justify-items: center; position: relative; overflow: hidden; }
+.film-list .film-no i { grid-row: 1; align-self: end; width: 100%; aspect-ratio: 1.35; background: #e4e4e1; border: solid var(--ink); border-width: .9rem 0; outline: .35rem solid var(--ink); position: relative; }
+.film-list .film-no i::before, .film-list .film-no i::after { content: ''; position: absolute; left: 8%; right: 8%; height: .4rem; background: repeating-linear-gradient(90deg, #fff 0 .5rem, transparent .5rem 1rem); }
+.film-list .film-no i::before { top: -.65rem; } .film-list .film-no i::after { bottom: -.65rem; }
+.film-list .film-no b { grid-column: 1 / -1; grid-row: 2; font-size: 1.5rem; font-weight: 850; font-stretch: 110%; padding-top: .6rem; }
+.film-list .film-no .btn { grid-column: 1 / -1; grid-row: 3; display: inline-flex; width: auto; min-height: 3.4rem; border: 0; padding: 0 1.8rem; }
 
 /* ======== landscape phone ======== */
 [data-layout=short] .sheet { left: auto; width: calc(100% - var(--sl) - var(--sr) - 21.5rem); min-width: 27rem; top: 0; max-height: none; }

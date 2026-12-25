@@ -21,10 +21,16 @@ export function createSeason(env, bus, nav) {
     const L = C?.L, at = top(), X = { L, C, v: { ...v, ...(at?.id !== undefined ? { id: at.id } : {}) }, env }; let key, p;
     if (at) { p = PAGE[at.page](X); key = `${at.page}:${at.id ?? ''}`; } else if (!L) { p = slots(X); key = 'slots'; } else { const root = tab === 'week' ? (C.was ? result : S.playing(L) ? week : year) : ROOT[tab]; p = root(X); if (tab === 'week' && !C.was) p.body += `<div class="slines last">${link('go', 'slots', 'Seasons', `${C.index.slots.filter(Boolean).length} of 3 places used`)}</div>`; key = `${tab}:${tab === 'week' ? `${L.year}${L.phase}${L.week}${L.day ?? ''}${L.pick ?? ''}${!!C.was}` : v[{ league: 'league', team: 'squad' }[tab]] || ''}`; }
     const id = p.band || L?.user, S1 = L && !at && S.playing(L) ? S.records(L)[L.user] : null, sub = p.sub ?? (S1 ? `${S.recordText(S1)}, season ${L.year}` : L ? `Season ${L.year}` : '');
-    el.classList.toggle('bare', !!p.bare); r.band.style.cssText = id ? colors(id) : '--bg:#0c0c0d;--fg:#fff'; el.style.setProperty('--team', id ? TEAM[id].colors.primary : '#0c0c0d');
+    el.classList.toggle('bare', !!p.bare); el.classList.toggle('see', at?.page === 'pickteam'); if (at?.page === 'pickteam') requestAnimationFrame(show); r.band.style.cssText = id ? colors(id) : '--bg:#0c0c0d;--fg:#fff'; el.style.setProperty('--team', id ? TEAM[id].colors.primary : '#0c0c0d');
     band(p.bare ? '' : `${id && !(at?.page === 'slots') ? logoSVG(id, { size: 48 }) : ''}<div><h2>${p.title}</h2>${sub ? `<p>${sub}</p>` : ''}</div>${p.rating ? `<strong class="n">${p.rating}</strong>` : ''}`);
     body(p.body); footer(p.foot); const showTabs = !!L && !at; r.tabs.hidden = !showTabs; if (showTabs) tabs(TABS.map(([i, name]) => `<button data-a="tab" data-x="${i}" data-focus class="${i === tab ? 'on' : ''}">${i === 'week' && !S.playing(L) ? 'Off-season' : name}</button>`).join(''));
     if (key !== shown) { r.body.scrollTop = at ? 0 : tops.get(key) || 0; shown = key; r.body.classList.remove('in'); void r.body.offsetWidth; r.body.classList.add('in'); }
+  }
+  const none = () => !C.L && !C.latest && !C.index?.slots?.some(Boolean); // no season yet: straight to the teams
+  /** The team you look at stands on the field in the hole of the page. */
+  function show() {
+    const b = r.body.querySelector('.tpick-k')?.getBoundingClientRect(), o = el.getBoundingClientRect(), t = TEAM[S.IDS[v.ti ?? 0]]; if (!b?.height || !o.width) return;
+    bus.emit('stage', { home: t, away: TEAM[S.IDS.find((i) => i !== t.id)], kits: ['home', 'away'], user: 0, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] });
   }
   const sound = (name) => bus.emit('sound', { name });
   const DO = {
@@ -38,12 +44,12 @@ export function createSeason(env, bus, nav) {
     cut(x) { if (v.sure !== 'cut') { v.sure = 'cut'; return draw(); } v.sure = null; stack.pop(); ask({ do: 'cut', pid: +x }); }, sure(x) { if (v.sure !== x) { v.sure = x; return draw(); } v.sure = null; ask({ do: x }); },
     open(x) { stack = []; tab = 'week'; ask({ do: 'open', slot: +x }); }, erase(x) { if (v.sure !== `erase${x}`) { v.sure = `erase${x}`; return draw(); } v.sure = null; ask({ do: 'erase', slot: +x }); },
     new(x) { v.slot = +x; open('pickteam'); }, create(x) { stack = []; tab = 'week'; tops.clear(); ask({ do: 'create', slot: v.slot ?? 0, user: x, minutes: v.minutes ?? 5, difficulty: v.difficulty ?? 'pro', seed: (Date.now() % 4e9) | 0 }); },
-    simto(x) { v.wk = null; tab = 'week'; ask({ do: 'simTo', week: +x }); }, seen() { C.was = null; tab = 'week'; v.wk = null; draw(); r.body.scrollTop = 0; }, back() { stack.pop(); v.sure = null; draw(); if (tops.has(shown)) r.body.scrollTop = tops.get(shown); }, title() { stack = []; nav.show('title'); }, none() {},
+    simto(x) { v.wk = null; tab = 'week'; ask({ do: 'simTo', week: +x }); }, seen() { C.was = null; tab = 'week'; v.wk = null; draw(); r.body.scrollTop = 0; }, back() { if (stack.length === 1 && none()) { nav.show('title'); return; } stack.pop(); v.sure = null; draw(); if (tops.has(shown)) r.body.scrollTop = tops.get(shown); }, title() { stack = []; nav.show('title'); }, none() {},
   };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || !C) return; const a = b.dataset.a; if (a !== 'none') sound(a === 'back' || a === 'title' ? 'back' : ['set', 'tab', 'wk', 'ti'].includes(a) ? 'move' : 'select'); DO[a]?.(b.dataset.x); });
   return {
-    el, covers: true,
-    enter(params, model) { C = model?.career || null; if (!C) return; if (params.slots) { stack = [{ page: 'slots' }]; } else { stack = []; if (!C.L && C.latest) C.open(C.latest.slot); if (C.was || !C.L) tab = 'week'; } seen = C.version; draw(); },
+    el, covers: true, relayout() { if (top()?.page === 'pickteam') requestAnimationFrame(show); },
+    enter(params, model) { C = model?.career || null; if (!C) return; if (params.slots) { stack = [{ page: 'slots' }]; } else { stack = []; if (!C.L && C.latest) C.open(C.latest.slot); if (none()) { v.slot = 0; stack = [{ page: 'pickteam' }]; } if (C.was || !C.L) tab = 'week'; } seen = C.version; draw(); },
     update(model) { C = model.career || C; if (C && C.version !== seen) { seen = C.version; const y = r.body.scrollTop, k = shown; draw(); if (shown === k) r.body.scrollTop = y; } },
     back() { if (stack.length) { DO.back(); return true; } nav.show('title'); return true; },
     step(d) { if (stack.length || !C?.L) return; const i = TABS.findIndex(([x]) => x === tab); DO.tab(TABS[(i + d + TABS.length) % TABS.length][0]); },

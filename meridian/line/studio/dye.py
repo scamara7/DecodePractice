@@ -13,12 +13,12 @@ def clean(a,lo=26,hi=236):
     f=np.clip((al.astype(np.float32)-lo)/(hi-lo),0,1); f[~m]=0; o=a.copy(); o[...,3]=(f*255+.5).astype(np.uint8); o[o[...,3]==0]=0; return o
 def base_of(a):
     m=a[...,3]>250; return float(np.percentile((lin(a[...,:3][m]/255.)*W).sum(-1),55))
-def dye(a,hx,base=None,lift=.8,tint=.42,knee=2.6,keep=None,cool=0.):
+def dye(a,hx,base=None,lift=.8,tint=.42,knee=2.6,keep=None,cool=0.,metal=(1.,1.,1.)):
     """the cloth's own light (up to `knee` times its even brightness) is multiplied by the dye, everything above is sheen: mostly white light, a little of the dye"""
     f=a[...,:3].astype(np.float32)/255.; L=lin(f); Y=(L*W).sum(-1); b=base or base_of(a); d=hexlin(hx)*lift
     c=b*knee; q=Y/c; body=c*(q/(1+q**3)**(1/3.)); sheen=Y-body                               # smooth split
     hue=d/max((d*W).sum(),1e-6); hue=hue/(1+.0*hue); s=(1-tint)+tint*np.minimum(hue,3.2)
     s=s/((s*W).sum()); out=body[...,None]*(d/b)+sheen[...,None]*s*.92
-    if keep is not None: out=out*(1-keep[...,None])+L*keep[...,None]
+    if keep is not None: out=out*(1-keep[...,None])+L*np.float32(metal)*keep[...,None]
     n=np.random.default_rng(1).normal(0,.4/255,f.shape[:2])[...,None]; o=a.copy()
     o[...,:3]=np.clip((enc(out)+n)*255+.5,0,255).astype(np.uint8); return o

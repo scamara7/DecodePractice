@@ -34,6 +34,7 @@ def recipes(m):
 if __name__=='__main__':
     gid='button-up'; m=st.load_design(gid+'/'+HR); K=recipes(m)
     for n,c in enumerate(K): c.setdefault('lat',f'dark{n}')
+    import atelier.brand as brand; brand.noonstitch=lambda *a,**k:np.zeros((4,4,4),np.float32)      # the first line was signed with a gold stitch at the neck, this one with the silver eyelet
     if WHAT=='print':
         os.makedirs(OUT+'/print',exist_ok=True)
         for n,c in enumerate(K):

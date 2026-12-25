@@ -1,11 +1,6 @@
 """Lost Cord on the plain hoodie: two laid ropes, whipped ends, pouch, ribbed bands"""
 import sys
 from goldin import *
-def seam(a,c,w=1.5,dark=.62,lit=1.1,stitch=False):
-    """a sewn line: a groove with a lit lip on its lower right side"""
-    off,al=band(c,14); g=np.exp(-(off/w)**2)*dark; o=shade(a,np.clip(g,0,1)); l=np.exp(-((off+w*2.0)/(w*1.1))**2); L=light(a,5); b=base_of(a.astype(np.uint8)); f=lin(o[...,:3]/255.); o[...,:3]=enc(f*(1+l*lit*.6)[...,None])*255
-    if stitch: q=(np.abs((al/11.)%1-.5)<.33)*np.exp(-((off-6.5)/1.5)**2); f=lin(o[...,:3]/255.); o[...,:3]=enc(f*(1+q*.75)[...,None])*255
-    return o
 def rope(a,c,half,end_gold=2.0,pitch=3.6,strands=3,tone=1.,shadow=.62):
     """c runs from the top to the loose end; half = half its width in pixels"""
     c=np.asarray(c,np.float32); off,al=band(c,half+26); T=float(np.linalg.norm(np.diff(c,axis=0),axis=1).sum()); u=off/half; s=al

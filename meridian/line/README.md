@@ -31,7 +31,7 @@ To make them again, from inside `photos/`:
 python3 ../studio/make.py ../../store/pictures            i, m, k, s from the finished black photos
 python3 ../studio/crops.py ../../store/pictures z         close-ups          (w, b, o work the same way)
 python3 ../studio/shirts.py <first studio> shirts 06 photo     one camp shirt, front and back    (12, 18, 00; `close` for the close-ups)
-python3 ../studio/shirts.py <first studio> shirts 06 print 118    its artwork for the factory, only the ink, 300 dpi (60 is 150 dpi)
+python3 ../studio/shirts.py <first studio> shirts 06 print 60     its artwork for the factory, only the ink, 150 dpi (118 is 300 dpi and needs about 32 GB of memory)
 ```
 
 `studio/` holds the whole route. Eleven black garments were made with an image model. Everything else is worked out of those eleven: plain bodies (`blank`, `blank2`), then one script per idea (`sleeves`, `knits`, `hood`, `goldin`, `rope`, `polo`, `backs`, `serpent`), then the dyes (`dye`), which change the cloth and leave metal, gold and light alone. `show`, `sheet5`, `zoom`, `peek`, `grid` and `measure` are for looking.

@@ -17,9 +17,9 @@ def tex(dx=0,dy=0):
     global TEX
     if TEX is None: a=rd('blank/tf.png'); g=grey(a); lo=cv2.GaussianBlur(g,(0,0),4); r=np.clip(g/np.maximum(lo,2),.4,1.8); p=r[int(Y(250)):int(Y(385)),int(X(300)):int(X(520))]; k=np.vstack([np.hstack([p,p[:,::-1]]),np.hstack([p[::-1],p[::-1,::-1]])]); TEX=np.tile(k,(H//k.shape[0]+2,W//k.shape[1]+2))
     return TEX[dy:dy+H,dx:dx+W]
-def cloth(o,m,y,tint=(1.,1.,1.)):
+def cloth(o,m,y,tint=(1.,1.,1.),grain=.0009):
     """paints cloth of linear brightness y under mask m; the garment grows where it has to"""
-    n=np.random.default_rng(9).normal(0,.0009,(H,W)).astype(np.float32); c=np.clip(y+n,0,1)[...,None]*np.float32(tint); al=o[...,3]/255.; f=lin(o[...,:3]/255.); q=al+(1-al)*m; f=(f*(al*(1-m))[...,None]+c*m[...,None])/np.maximum(q,1e-4)[...,None]; r=o.copy(); r[...,:3]=enc(f)*255; r[...,3]=q*255; return r
+    n=np.random.default_rng(9).normal(0,grain,(H,W)).astype(np.float32); c=np.clip(y+n,0,1)[...,None]*np.float32(tint); al=o[...,3]/255.; f=lin(o[...,:3]/255.); q=al+(1-al)*m; f=(f*(al*(1-m))[...,None]+c*m[...,None])/np.maximum(q,1e-4)[...,None]; r=o.copy(); r[...,:3]=enc(f)*255; r[...,3]=q*255; return r
 def drop(o,m,dx,dy,s,k):
     q=cv2.GaussianBlur(np.roll(np.roll(m,dy,0),dx,1),(0,0),s)*k*(1-m); return shade(o,np.clip(q,0,1))
 mx=lambda q:[(800-x,y) for x,y in q]
@@ -62,8 +62,10 @@ def tipcap(o,s,mir,length):
     cut=lambda c:c[np.argmin(np.abs(np.linalg.norm(c-tip,axis=1)-L))]; A,B=cut(fr),cut(lo); m0=(A+B)/2; ax=(tip-m0)/np.linalg.norm(tip-m0); n=np.float32([-ax[1],ax[0]]); out=1.6
     q=[A+(A-m0)/np.linalg.norm(A-m0)*out,tip+ax*out*2,B+(B-m0)/np.linalg.norm(B-m0)*out,m0-ax*3.]; m=fill([tuple(v) for v in q],.6); o=drop(o,m,3,7,6,.8); xx,yy,_,_=gridc(); du=(xx-m0[0])*n[0]+(yy-m0[1])*n[1]; dv=(xx-m0[0])*ax[0]+(yy-m0[1])*ax[1]; w=np.linalg.norm(A-B)/2
     left=du>0 if (n[0]<0) else du<0; t=np.clip(dv/L,0,1); y=np.where(left,.60-.34*t+.22*G(t,.22,.10),.055+.20*t+.30*G(t,.72,.09)); y=y+.75*G(du,0,1.3)+.35*G(dv,1.5,1.4); brush=np.random.default_rng(3).normal(0,.02,(H,W)); return cloth(o,m,np.clip(y*(1+brush),0,.97).astype(np.float32),(1.03,1.,.975)),m
+def line(*q): return np.concatenate([np.float32([a+(np.float32(b)-a)*t for t in np.linspace(0,1,200,endpoint=False)]) for a,b in zip(P(q)[:-1],P(q)[1:])])
 def two_hands():
-    o,b,m0,m1=collar(plain(),CLOSED); o=seam(o,curve([(400,196),(400,230),(400,300),(400,372)],s=0),1.5,.62,1.) ; o=seam(o,curve([(386,226),(386,300),(386,360),(400,372)],s=0),1.0,.35,.5); o=seam(o,curve([(414,226),(414,300),(414,360),(400,372)],s=0),1.0,.35,.5); o,_=leaf(o,b,CLOSED,1); o,_=leaf(o,b,CLOSED,0); o,_=tipcap(o,CLOSED,0,44); o,_=tipcap(o,CLOSED,1,27); return o
+    """the collar is a clock at twenty past eight: the short point (28 mm) shows the hour, the long one (42 mm) the minutes. Below it a hidden placket"""
+    o,b,m0,m1=collar(plain(),CLOSED); o=seam(o,line((400,196),(400,372)),1.5,.62,1.,taper=30); o=seam(o,line((424,226),(424,371),(400.5,371)),1.0,.34,.45,taper=30); o,_=leaf(o,b,CLOSED,1); o,_=leaf(o,b,CLOSED,0); o,_=tipcap(o,CLOSED,0,28); o,_=tipcap(o,CLOSED,1,42); return o
 def satin(a,s,lamp=None,A=4.6,wd=.25,C=3.,E=2.):
     """turns the cloth under mask s into satin: bright bands on the flanks of the folds"""
     f=lin(a[...,:3]/255.); b=base_of(a.astype(np.uint8)); L=light(a,7); w=light(a,34); far=light(a,90); U=np.clip(L/np.maximum(w,.15)-1,-1,1.6); V=np.clip(w/np.maximum(far,.15)-1,-1,1.5); lobe=A*np.exp(-((U-.34)/wd)**2)+C*np.exp(-((V-.30)/.24)**2); y=np.clip(w,.12,3)**.7*(.26+.42*lobe+(0 if lamp is None else lamp*E*(1+.9*np.clip(U,-.6,1)))); y=y*np.clip(light(a,1.6)/np.maximum(L,.05),.25,1.25)**1.6*b*1.35; mat=(f*LW).sum(-1); Y0=mat*(1-s)+y*s; o=a.copy(); o[...,:3]=enc(np.clip(Y0,0,1))[...,None]*255; return o

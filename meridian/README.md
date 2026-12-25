@@ -48,7 +48,7 @@ The four camp shirts are drawn in code, so their artwork comes out at any size a
 
 ```
 mkdir -p line/photos && cd line/photos
-python3 ../studio/shirts.py ../.. shirts 06 print 118      Pit Crew at 300 dpi (12 Gates, 18 A Dozen, 00 Nocturne)
+python3 ../studio/shirts.py ../.. shirts 06 print 60       Pit Crew at 150 dpi (12 Gates, 18 A Dozen, 00 Nocturne)
 ```
 
-60 instead of 118 is 150 dpi. 300 dpi needs about 16 GB of memory. Before the first export, run `pip install -r requirements.txt` and put the fonts listed in `fonts.txt` in a folder called `fonts/`. They are all open source and free to use.
+That is 6240 x 5028 pixels a side, ten files in about five minutes, with 7 GB of memory. 118 instead of 60 is 300 dpi: four times the pixels, so plan for a machine with 32 GB. The 300 dpi size has not been tried yet. Before the first export, run `pip install -r requirements.txt` and put the fonts listed in `fonts.txt` in a folder called `fonts/`. They are all open source and free to use.

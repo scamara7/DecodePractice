@@ -4,7 +4,7 @@ crops.py <out> x   light copies of the finished black photos, for the preview to
 import sys,os,json,shutil
 import cv2,numpy as np; cv2.setNumThreads(1)
 from concurrent.futures import ProcessPoolExecutor
-import make as M; from make import D,X,Y,src,keep,dye,LIFT,CAT,save
+import make as M; from make import D,X,Y,src,keep,dyed,CAT,save
 # where to look: middle x, middle y and width in card units (800 wide), and the side
 AT=dict(pl06=(404,322,330,'f'),pl12=(396,262,250,'f'),pl18=(452,330,330,'f'),pl00=(400,318,330,'f'),kn06=(640,420,270,'f'),kn12=(400,322,330,'f'),kn18=(400,208,290,'f'),kn00=(486,336,300,'f'),ho06=(486,360,330,'f'),ho12=(400,262,300,'f'),ho18=(388,372,340,'f'),ho00=(446,250,320,'f'),ls06=(610,268,320,'f'),ls12=(400,360,300,'b'),ls18=(560,352,330,'f'),ls00=(566,268,330,'f'))
 def cut(a,c):
@@ -13,7 +13,7 @@ def cut(a,c):
 def one(j):
     c,p,out=j; s=AT[c][3]
     if c=='ls18': I=[src(f'ls18-{n}-{s}') for n in range(5)]
-    else: a=src(f'{c}-{s}'); k=keep(c,s,a); I=[a if n==4 else dye(a,p['colors'][n]['hex'],lift=LIFT[p['colors'][n]['hex']],keep=k) for n in range(5)]
+    else: a=src(f'{c}-{s}'); k=keep(c,s,a); I=[a if n==4 else dyed(a,c,p['colors'][n]['hex'],k) for n in range(5)]
     for n,a in enumerate(I): save(f'{out}/z/{c}-{n}.webp',cut(a,c),80)
     return c
 LIGHT={'06':('#1b2229','#5b6d7c'),'12':('#232425','#6b6e70'),'18':('#241811','#84583a'),'00':('#0f1014','#43464f')}; INK={'06':'#e9eef1','12':'#efede8','18':'#f4e9db','00':'#e6e8e3'}

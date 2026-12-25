@@ -50,7 +50,7 @@ def twelve():
     w=patch(rd('done/ho12-f.png'),222,220,352,330); o,_,_=hoodback(a,join=186,low=[(216,214),(232,262),(268,308),(322,342),(364,356),(400,360)],seams=[[(0,52),(0,120),(0,200),(0,300),(0,357)]],weave=w,arch=-.22); o=chain(o,400,404,836); return eyelet(o,400,398)
 def upneck(a,q,y0,y1,s0,s1,edge):
     """the front of a collar becomes its back: the cloth below the opening is drawn up to the rim"""
-    xx,yy,cx,cy=gridc(); src=np.interp(cy,[y0,y1],[s0,s1]); col=cv2.remap(a,xx,(src/.452+28).astype(np.float32),cv2.INTER_LINEAR); m=fill([(X(x),Y(y)) for x,y in q],2.5); L=np.interp(cy,[y0,y0+6,y0+14,y0+34,y1],edge); c=col.copy(); c[...,:3]=enc(np.clip(lin(col[...,:3]/255.)*L[...,None],0,1))*255; c[...,3]=a[...,3]; o=mix(a,c,m); o[...,3]=a[...,3]; return o
+    xx,yy,cx,cy=gridc(); src=np.interp(cy,[y0,y1],[s0,s1]); col=cv2.remap(a,xx,(src/.452+28).astype(np.float32),cv2.INTER_LINEAR); m=fill([(X(x),Y(y)) for x,y in q],2.5); L=np.interp(cy,[y0,y0+6,y0+14,y0+34,y1],edge); yarn=patch(a,330,168,470,205,4); col[...,:3]=cv2.GaussianBlur(col[...,:3],(0,0),5)*yarn[...,None]; c=col.copy(); c[...,:3]=enc(np.clip(lin(col[...,:3]/255.)*L[...,None],0,1))*255; c[...,3]=a[...,3]; o=mix(a,c,m); o[...,3]=a[...,3]; return o
 def goldback():
     a=funnel(); a=upneck(a,[(312,100),(488,100),(489,122),(491,150),(492,176),(308,176),(309,150),(311,122)],103,176,156,176,[2.1,1.6,1.15,1.,1.]); k=turned(a); o=ribs(k,closed=True); e=eyelet(o,400,262); y,x=int(Y(262)),int(X(400)); q=np.s_[y-26:y+27,x-26:x+27]; e[q][...,:3]=np.where((grey(e[q])>60)[...,None],gold(e[q][...,:3],1.15),e[q][...,:3]); return e
 def vault():
@@ -59,13 +59,14 @@ def vault():
     top=np.interp(cx,[312,330,360,400,440,470,488],[114,117,120.5,122,120.5,117,114]); src=np.interp(cy,[112,150,199],[160,176,199]); col=cv2.remap(a,xx,(src/.452+28).astype(np.float32),cv2.INTER_LINEAR); m=fill([(X(x),Y(y)) for x,y in [(311,112),(330,112),(400,118),(470,112),(489,112),(489,150),(487,170),(480,199),(320,199),(313,170),(311,150)]],3); L=np.interp(cy,[112,118,126,150,199],[1.9,1.5,1.12,1.,1.]); q=col.copy(); q[...,:3]=enc(np.clip(lin(col[...,:3]/255.)*L[...,None],0,1))*255; q[...,3]=a[...,3]; o=mix(a,q,m); o[...,3]=a[...,3]
     # the ring closes to an eyelet: everything around it is drawn in
     px,py=X(400.5),Y(305); r=np.hypot(xx-px,yy-py)+1e-3; k=np.interp(r,[0,14,95],[0,27,95])/r; k=np.where(r<95,k,1); s=cv2.remap(o,(px+(xx-px)*k).astype(np.float32),(py+(yy-py)*k).astype(np.float32),cv2.INTER_CUBIC); hole=np.clip((17-r)/3,0,1); s=np.where((r<95)[...,None],s,o); s=np.clip(s,0,255).astype(np.float32); return eyelet(s,400.5,305)
+YARN=1.3
 def tie():
-    a=turned(load('ph/seq-6.1.png')); xx,yy,cx,cy=gridc(); m=poly([(250,110),(250,262),(284,352),(352,436),(358,572),(446,572),(450,436),(516,352),(554,262),(554,110),(480,60),(320,60)],8); w=patch(a,300,570,500,690); g=heal(a,m*(a[...,3]>0),0,-1600,60); f=lin(g[...,:3]/255.); g[...,:3]=enc(np.clip(f*(1+(w**1.7-1)*m)[...,None],0,1))*255
+    a=turned(load('ph/seq-6.1.png')); xx,yy,cx,cy=gridc(); m=poly([(268,110),(268,183),(250,192.5),(250,262),(284,352),(352,436),(358,572),(446,572),(450,436),(516,352),(554,262),(550,192.5),(532,183),(532,110),(480,60),(320,60)],5); w=patch(a,300,570,500,690); g=heal(a,m*(a[...,3]>0),0,-1600,60); f=lin(g[...,:3]/255.); g[...,:3]=enc(np.clip(f*(1+(w**YARN-1)*m)[...,None],0,1))*255
     g[...,3]=np.where((cy<172)&(np.abs(cx-400)<131),0,g[...,3])
-    T=[(271,166),(284,149),(303,130),(318,114.5),(338,108.5),(400,110)]; LO=[(271,166),(267,178),(265,190),(266,202)]; B=[(266,202),(300,212),(350,218),(400,220)]; M=shape([T,mx(T)[::-1],mx(LO),mx(B),B[::-1],LO[::-1]]); b=base_of(g.astype(np.uint8)); o=drop(g,M,3,10,9,.75)
-    tp=np.interp(cx,*zip(*[(x,y) for x,y in T+mx(T)[::-1][1:]])); lw=np.interp(cx,*zip(*[(x,y) for x,y in B+mx(B)[::-1][1:]])); t=np.clip((cy-tp)/np.maximum(lw-tp,6),0,1); u=(cx-400)/134.; wave=.045*np.sin(u*4.4+.6)+.022*np.sin(u*9.5+2)
+    T=[(271,165.5),(282.5,155.5),(300.6,137),(318,118.4),(328,111.2),(338,107.8),(352,107),(368,107.7),(384,108.4),(400,108.6)]; TT=smooth(T+mx(T)[::-1][1:],700); LO=[(271,166),(267,178),(265,190),(266,202)]; B=[(266,202),(300,212),(350,218),(400,220)]; M=fill(TT+smooth(mx(LO))+smooth(mx(B))+smooth(B[::-1])+smooth(LO[::-1]),.8); b=base_of(g.astype(np.uint8)); o=drop(g,M,3,10,9,.75)
+    tp=(np.interp(xx,*zip(*TT))-28)*.452; lw=np.interp(cx,*zip(*[(x,y) for x,y in B+mx(B)[::-1][1:]])); t=np.clip((cy-tp)/np.maximum(lw-tp,6),0,1); u=(cx-400)/134.; wave=.045*np.sin(u*4.4+.6)+.022*np.sin(u*9.5+2)
     y=.55+5.4*np.exp(-((t-.33-wave)/.155)**2)*(.45+.55*np.exp(-((u+.28)/.42)**2)+.30*np.exp(-((u-.62)/.16)**2))+1.5*np.exp(-((t-.74-wave*.6)/.07)**2)*np.exp(-((u-.15)/.6)**2)+2.2*np.exp(-(t/.035)**2)+3.0*G(dist(LO),1,6)+2.6*G(dist(mx(LO)),1,6); dl=dist(B+mx(B)[::-1][1:]); y=y+.8*G(dl,3,2.)-.5*G(dl,0,1.5); y*=1-.38*np.clip((t-.55)/.45,0,1)
-    o=cloth(o,M,(np.clip(y,.08,None)*b*(1+.22*(tex(90,30)-1))).astype(np.float32),(1.02,1.,.985)); return eyelet(o,400,238)
+    o=cloth(o,M,(np.clip(y,.08,None)*b*(1+.16*(tex(90,30)-1))).astype(np.float32),(1.02,1.,.985),.0003); return eyelet(o,400,238)
 import serpent
 def snake():
     a=rd('blank/tb.png'); p=load('ph/seq-9.1.png'); xx,yy,cx,cy=gridc(); mk=serpent.mask(serpent.FRONT[1:]+[serpent.FRONT[0]],grow=-1,soft=1.)*(cx>590)*(cy<866)

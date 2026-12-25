@@ -32,8 +32,9 @@ def keep(c,s,a):
     if s=='b': k=add(metal(a,reg((402.5 if c in('kn06','kn00') else 400.5 if c=='kn12' else 400,EYE[c],12.2)),52,3,3) if c!='kn18' else 0*k)
     t=c+s
     if t=='pl06f': k=add(metal(a,reg((388,186,420,372),(400,388,8)),58,9))
-    if t=='pl12f': k=add(metal(a,reg([(316,238),(386,238),(364,294),(346,294)],[(426,254),(472,254),(456,294),(438,294)]),30,25,1))
-    if c in('pl18','ho18','kn18'): k=add(golden(a))
+    if t=='pl12f': k=add(metal(a,reg([(330.5,262.5),(370.5,256.5),(357,291),(352.5,291)],[(423.5,243.5),(479,251.5),(447.5,291),(443,291)]),30,25,1))
+    if c in('ho18','kn18'): k=add(golden(a))
+    if c=='pl18': f=a[...,:3].astype(np.float32); k=add(np.clip((f[...,2]-f[...,0]-10)/18,0,1))      # only the thread: the groove beside it takes the dye
     if t=='kn12f': k=add(metal(a,reg((400.5,305,16)),70,5))
     if t=='kn00f':
         yy,xx=np.mgrid[0:H,0:W]; r=np.hypot(xx-X(399),yy-Y(379))*.452; k=add(np.clip(2.6-np.abs(r-111.5),0,1).astype(np.float32))
@@ -48,6 +49,8 @@ def keep(c,s,a):
     if t=='ls00b': k=add(cv2.imread(D+'done/ls00-b-keep.png',0).astype(np.float32)/255)
     return np.clip(k,0,1)
 LIFT={'#141c2e':.60,'#2f3236':.56,'#33241b':.54,'#3d1117':.60,'#1f2a20':.58}
+THREAD={'pl18#3d1117':(.80,1.02,1.45)}                                   # blue, green, red: a thin gold thread on dark red looks green unless it is a little redder
+def dyed(a,c,h,k): return dye(a,h,lift=LIFT[h],keep=k,metal=THREAD.get(c+h,(1.,1.,1.)))
 def colors(c,s,p):
     if c[:2]=='bu':
         out=[]
@@ -59,7 +62,7 @@ def colors(c,s,p):
         return out
     if c=='ls18': return [card(src(f'ls18-{n}-{s}')) for n in range(5)]
     a=src(f'{c}-{s}'); k=keep(c,s,a); out=[]
-    for n in range(5): h=p['colors'][n]['hex']; out.append(card(a if n==4 else dye(a,h,lift=LIFT[h],keep=k)))
+    for n in range(5): h=p['colors'][n]['hex']; out.append(card(a if n==4 else dyed(a,c,h,k)))
     return out
 def save(f,a,q): cv2.imwrite(f,a,[cv2.IMWRITE_WEBP_QUALITY,q])
 def small(a,w,h):

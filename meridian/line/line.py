@@ -51,7 +51,7 @@ P = [
  ('kn06', 'knurl', 'Knurl', 320, 0, 'f',
   'Knitted like the grip on a barbell: rough where you hold it, smooth where you don’t.',
   'Every bar in every gym wears the same pattern: small steel diamonds, cut so your hands cannot slip, with a smooth ring to show you where to hold. The sleeves of this sweater are knurled from the shoulder down and stop for two smooth rings. The body is plain. That part is up to you.',
-  'Sleeves in a raised diamond stitch, steel-gray and black yarn twisted together, with two satin rings each. Body in compact merino. Crew neck, ribbed hem.',
+  'Sleeves in a raised diamond stitch, a light and a dark yarn twisted together, with two satin rings each. Body in compact merino. Crew neck, ribbed hem.',
   'Sleeves: diamonds a quarter inch wide, with rings above the elbow and near the wrist. Back: one smooth line from the silver eyelet to the hem.',
   ['Twenty Kilos', 'Leather Belt', 'Twenty-Five Kilos', 'Ten Kilos', 'Empty Bar'], STEEL, SILVER),
  ('kn12', 'vault', 'Vault', 340, 2, 'f',
@@ -94,7 +94,7 @@ P = [
  ('ho00', 'exit-12', 'Exit 12', 460, 4, 'f',
   'The zip goes up the middle, then takes the exit.',
   'Nobody wants cold metal under the chin at midnight. So the zip runs up the center like a road with no one on it, and at the chest it takes the exit: one long curve to the side and up past your throat. From behind you can see the rest of the road. Five silver dashes, running home.',
-  'Matte double knit, no ribs and no visible stitching. One continuous curved zip in polished metal, a three-panel hood, pockets hidden in the side seams, a card pocket on the left forearm.',
+  'Matte double knit, no ribs and no visible stitching. One continuous curved zip in polished metal, a three-panel hood, pockets hidden in the side seams.',
   'Front: the zip leaves the center at the chest and ends to the left of your throat. Back: five foil dashes down the center line, under the silver eyelet.',
   ['Cold Asphalt', 'Dirt Road', 'Brake Lights', 'Exit Sign', 'No Streetlights'], SILVER, SILVER),
 

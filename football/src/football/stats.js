@@ -37,6 +37,8 @@ export function creditPlay(g, r, ev) {
   if (g.down === 3) { t.third++; if (made) t.thirdConv++; }
   if (g.down === 4) { t.fourth++; if (made) t.fourthConv++; }
   if (made) t.first++;
+  const near = g.drive; if (near && !near.red && g.yardsToGoal() <= 20) { near.red = true; t.red++; }
+  if (near?.red && r.why === 'touchdown' && !r.turnover) t.redTD++; if (r.fumble) t.fumblesLost++;
   const qb = ps[play.qb], by = r.by >= 0 ? ps[r.by] : null, td = r.why === 'touchdown' && !r.turnover;
   if (play.thrown) {
     const Q = rowOf(box, qb), to = play.thrown.to >= 0 ? ps[play.thrown.to] : null;
@@ -49,7 +51,8 @@ export function creditPlay(g, r, ev) {
       if (by) { const R = rowOf(box, by); R.rec++; R.recYds += r.yards; R.recLong = Math.max(R.recLong, r.yards); if (td) R.recTD++; }
       if (td) { t.passTD++; Q.passTD++; }
       if (!box.best.air || row.air > box.best.air.v) box.best.air = { v: row.air, who: qb.last, team: qb.team };
-    } else if (r.turnover) { t.ints++; Q.int++; row.res = 'int'; if (by) { rowOf(box, by).pick++; rowOf(box, by).pd++; } } else row.res = 'inc';
+    } else if (r.fumble) { t.comp++; Q.cmp++; row.res = 'comp'; if (to) rowOf(box, to).rec++; } // caught, then lost
+    else if (r.turnover) { t.ints++; Q.int++; row.res = 'int'; if (by) { rowOf(box, by).pick++; rowOf(box, by).pd++; } } else row.res = 'inc';
   } else if (pass && by === qb && r.yards <= 0 && !qb.ai.scrambled) {
     t.sacks++; t.sackYds -= r.yards; row.res = 'sack'; rowOf(box, qb).sacked++; if (ev && ev.by >= 0) rowOf(box, ps[ev.by]).sack++;
   } else {

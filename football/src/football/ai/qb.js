@@ -30,7 +30,7 @@ export function qbBrain(sim, e, dt) {
 
   const press = pressure(sim, e);
   play.pressure = press.p;
-  const d = seek(e, a.set.x, a.set.z, 4.6, { stop: true, yaw: face });
+  const roll = off.boot && hypot2(a.set.x - e.p.x, a.set.z - e.p.z) > 2.2, d = seek(e, a.set.x, a.set.z, roll ? 6.6 : 4.6, { stop: !roll, yaw: roll ? null : face }); // on a boot he runs to his spot and only then squares up
   if (press.p > 0.35 && press.from) { // slide away from the nearest free rusher, inside the pocket
     const dx = e.p.x - press.from.p.x, dz = e.p.z - press.from.p.z, m = hypot2(dx, dz) || 1;
     const side = Math.abs(dx) / m; // a man coming round the edge: climb and let him run past; one straight up the middle: get off his line
@@ -108,7 +108,7 @@ function lane(sim, e) {
 }
 
 /** What a completion there is worth to him, before he thinks about whether it can be completed. */
-const QT = globalThis.QT = { hope: 0.5, far: 1.3, deep: 0.26, early: 2.1 };
+const QT = globalThis.QT = { hope: 0.5, far: 1.3, deep: 0.26, early: 1.7 };
 const worth = (air) => 3.2 + 1.05 * clamp(air, -3, 11) + QT.deep * Math.max(0, air - 11);
 
 /** When every route is meant to come open, in the order he will want to see them: short ones first, late ones when they break. */
@@ -125,7 +125,8 @@ export function pressure(sim, e) {
   for (const d of sim.defense()) {
     if (d.state !== 'up') continue;
     const dist = hypot2(d.p.x - e.p.x, d.p.z - e.p.z);
-    if (dist > 7) continue;
+    if (dist > 7 || (d.p.z - sim.play.losZ) * sim.play.dir > -0.4) continue; // not through the line yet
+    if (d.assign && d.assign.do !== 'rush' && (d.v.x * (e.p.x - d.p.x) + d.v.z * (e.p.z - d.p.z)) / (dist || 1) < 3) continue; // he only stepped up for the run
     const t = dist / Math.max(2.5, d.ph.vmax * 0.75) * (d.engaged ? 2.4 : 1);
     const q = clamp01(1.15 - t / 0.9);
     if (q > p) { p = q; from = d; }

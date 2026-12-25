@@ -12,9 +12,25 @@ export function lineBrain(sim, e, dt) { return sim.play.off.kind === 'run' ? run
 
 export function passBlock(sim, e) {
   if (e.ai.convoy && convoyBrain(sim, e)) return;
-  const qb = sim.players[sim.play.qb], r = e.ai.manId !== undefined ? sim.players[e.ai.manId] : nearestRusher(sim, e);
-  if (!r || r.state !== 'up') { e.ai.manId = undefined; const h = nearestRusher(sim, e); if (!h) { hold(e, sim.play.dir > 0 ? 0 : Math.PI); return; } return protect(sim, e, h, qb); }
+  const qb = sim.players[sim.play.qb], g = e.engaged; let r = e.ai.manId !== undefined ? sim.players[e.ai.manId] : null; if (r && r.state !== 'up') r = e.ai.manId = null;
+  // half a man, or nobody: look for work. Whoever has come free and has not got past him yet is his
+  if (!g || g.lead) { const mine = r && !g && !(r.engaged && r.engaged.o !== e); if (!mine || past(e, r, qb)) { const x = spare(sim, e, qb); if (x) return protect(sim, e, x, qb); } }
+  if (!r && !g && e.slot === 'RB') { // a back who protects waits in front of the passer and takes whoever comes through
+    const S = qb.ai.set || qb.p, t = nearestRusher(sim, e, qb), side = t ? Math.sign(t.p.x - S.x) || 1 : 1; seek(e, S.x + side * 1.1, Math.min(0, (qb.p.z - sim.play.losZ) * sim.play.dir + 2.6) * sim.play.dir + sim.play.losZ, 5, { stop: true, yaw: t ? yawTo(e, t.p.x, t.p.z) : null }); if (t) eyes(e, t.p.x, 1.4, t.p.z); return;
+  }
+  if (!r) r = g ? g.d : nearestRusher(sim, e, qb);
+  if (!r) { hold(e, sim.play.dir > 0 ? 0 : Math.PI); return; }
   protect(sim, e, r, qb);
+}
+const past = (e, r, qb) => hypot2(e.p.x - qb.p.x, e.p.z - qb.p.z) > hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z) + 0.8;
+/** A rusher nobody has a hand on, whose way to the passer leads past this man. */
+function spare(sim, e, qb) {
+  let best = null, bd = 5;
+  for (const d of sim.defense()) {
+    if (d.state !== 'up' || d.engaged || !d.assign || d.assign.do !== 'rush' || d.ai.left || past(e, d, qb)) continue;
+    const s = hypot2(d.p.x - e.p.x, d.p.z - e.p.z) + (claimed(sim, e, d) ? 2.2 : 0); if (s < bd) { bd = s; best = d; }
+  }
+  return best;
 }
 function protect(sim, e, r, qb) {
   e.block = { on: r.id, kind: 'pass', x: 0, z: 0 };
@@ -22,15 +38,15 @@ function protect(sim, e, r, qb) {
   // meet a wide man on his arc, guards and centre stay firmer. Once he is past, turn and run him by the pocket
   const play = sim.play, dir = play.dir, S = qb.ai.set || qb.p, sx = (S.x + qb.p.x) / 2, sz = (S.z + qb.p.z) / 2, late = hypot2(r.p.x - sx, r.p.z - sz) < hypot2(e.p.x - sx, e.p.z - sz) - 0.2;
   const ahead = late ? 0.42 : 0.26, rx = r.p.x + r.v.x * ahead, rz = r.p.z + r.v.z * ahead, dx = sx - rx, dz = sz - rz, d = hypot2(dx, dz) || 1, gap = Math.min(0.85, d * 0.4), x = rx + dx / d * gap, z = rz + dz / d * gap;
-  const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, fire = play.off.pa && play.t < 0.8 && !late, depth = fire ? -0.35 * YD : clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first); if (fire) e.cmd.low = 0.6; // a run fake: he comes off the ball first
+  const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, fire = play.off.pa && play.t < 0.8 - 0.55 * out && !late, depth = fire ? -0.35 * YD : clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first); if (fire) e.cmd.low = 0.6; // a run fake: he comes off the ball first
   seek(e, x, play.losZ + dir * depth, late ? 99 : 4.9, { stop: !late, yaw: late ? null : yawTo(e, r.p.x, r.p.z) });
   eyes(e, r.p.x, 1.4, r.p.z);
 }
-function nearestRusher(sim, e) {
-  let best = null, bd = 6;
+function nearestRusher(sim, e, qb) {
+  let best = null, bd = 6.5;
   for (const d of sim.defense()) {
     if (d.state !== 'up' || !d.assign || d.assign.do !== 'rush') continue;
-    const q = hypot2(d.p.x - e.p.x, d.p.z - e.p.z) + (d.engaged ? 1.2 : 0);
+    const q = hypot2(d.p.x - e.p.x, d.p.z - e.p.z) + (d.engaged ? 1.8 : 0) + (past(e, d, qb) ? 2 : 0);
     if (q < bd) { bd = q; best = d; }
   }
   return best;
@@ -88,7 +104,7 @@ export function blockFor(sim, e, c) {
   let best = e.engaged ? e.engaged.d : null, bd = 12;
   if (!best) for (const q of sim.defense()) {
     if (q.state !== 'up' || q.engaged) continue;
-    const a = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), b = hypot2(q.p.x - c.p.x, q.p.z - c.p.z), s = a + 0.35 * b + (claimed(sim, e, q) ? 4 : 0);
+    const a = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), b = hypot2(q.p.x - c.p.x, q.p.z - c.p.z), s = a + 0.35 * b + (claimed(sim, e, q) ? 4 : 0) + ((q.p.z - c.p.z) * sim.play.dir < -1.5 ? 6 : 0); // a man the ball has passed is not worth a block
     if (s < bd) { bd = s; best = q; }
   }
   if (!best) return seek(e, c.p.x, c.p.z + sim.play.dir * 6, 6);

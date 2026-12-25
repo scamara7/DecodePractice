@@ -3,6 +3,8 @@ import { node, refs, textCell, scaleCell, slideCell, clamp } from '../dom.js';
 import { wordmark } from '../wordmark.js';
 import { rulerSVG, rulerLabels } from '../ruler.js';
 import { icon } from '../icons.js';
+import { TEAM } from '../../football/teams.js';
+import { weekName } from '../../football/season.js';
 
 export function createTitle(env, bus) {
   const row = (go, name, note, cls = '') => `<button class="item ${cls}" data-go="${go}" data-focus ${cls ? 'data-default' : ''}><b>${name}</b><span>${note}</span>${icon('next')}</button>`;
@@ -10,12 +12,18 @@ export function createTitle(env, bus) {
     <div class="title-top">${wordmark()}</div>
     <nav class="items">
       ${row('teams', 'Kick off', 'A full game, your team', 'flag')}
+      <button class="item" data-go="season" data-focus><b>Season</b><span data-ref="season">Fourteen weeks and the years after</span>${icon('next')}</button>
       ${row('practice', 'Practice', 'Any play, any coverage')}
       ${row('howto', 'Read a defense', 'Four drills, three minutes')}
       ${row('films', 'Film room', 'Every play from your last game')}
       ${row('settings', 'Settings', 'Picture, sound, controls')}
     </nav></section>`);
-  return { el, covers: false };
+  const season = textCell(refs(el).season);
+  return {
+    el, covers: false,
+    /** One tap goes on where the last season stands. */
+    update(m) { const s = m.career?.latest; season(!s ? 'Fourteen weeks and the years after' : `${TEAM[s.user].city} ${s.rec}. ${s.live ? 'Your game is waiting' : s.vs ? `${weekName(s.week)} ${s.home ? 'against' : 'at'} ${TEAM[s.vs].city}` : s.phase === 'regular' || s.phase === 'playoffs' ? weekName(s.week) : 'Off-season'}`); },
+  };
 }
 
 /** Loading is a drive: a hundred yards, and the ball is on the yard you have reached. */

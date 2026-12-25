@@ -23,7 +23,7 @@ export function stepTackles(sim, dt) {
     for (const d of sim.players) {
       if (d.team === c.team || !d.onField || d.state !== 'up' || d.body || d.lunge || d.hold || (d.ai.missUntil ?? 0) > sim.t) continue;
       const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz); if (dist > 3) continue;
-      if (d.engaged) { if (dist < 0.86 && c.p.y < 0.4 && !d.ai.reached) { d.ai.reached = true; take(sim, d, c, 0.24 * (0.5 + 0.6 * R(d, 'blockShed')), 0); } continue; } // an arm out of a block
+      if (d.engaged) { if (dist < 0.86 && c.p.y < 0.4 && !d.ai.reached) { d.ai.reached = true; take(sim, d, c, 0.24 * (0.5 + 0.6 * R(d, 'blockShed')), 0); if (d.hold) d.hold.arm = true; } continue; } // an arm out of a block
       const closing = -((c.v.x - d.v.x) * dx + (c.v.z - d.v.z) * dz) / (dist || 1);
       if (d.tackle || dist < 0.95) if (dist < (d.tackle && d.tackle.style === 'dive' ? 1.5 : d.tackle && d.tackle.now ? 1.3 : 0.85) + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
     }
@@ -42,6 +42,8 @@ function commit(sim, d, c, style, dist, closing) {
   const T = clamp((dist - CHEST) / Math.max(3, closing), 0.02, 0.45), read = 0.55 + 0.4 * R(d, 'tackle'), x = c.p.x + c.v.x * T * read, z = c.p.z + c.v.z * T * read;
   let nx = x - d.p.x, nz = z - d.p.z; const l = hypot2(nx, nz) || 1; nx /= l; nz /= l;
   const hard = style === 'hit', low = style === 'dive' || style === 'ankle', s = Math.max(hypot2(d.v.x, d.v.z), 2.2) + (hard ? 1.1 : low ? 0.9 : 0.4);
+  // a trained man does not leave his feet for somebody he cannot get to: he keeps running. The user may try it anyway
+  if (!d.tackle || !d.tackle.asked) { const rx = c.p.x - d.p.x, rz = c.p.z - d.p.z, vx = c.v.x - nx * s, vz = c.v.z - nz * s, vv = vx * vx + vz * vz || 1, tm = clamp(-(rx * vx + rz * vz) / vv, 0, low ? 0.5 : 0.42); if (hypot2(rx + vx * tm, rz + vz * tm) > ARM * 0.93) return; }
   d.lunge = { t: 0, on: c.id, x: nx, z: nz, s: Math.min(s, d.ph.vmax + 0.6), style, best: dist, dur: low ? 0.5 : 0.42 };
   d.tackle = null; d.padLevel = Math.max(d.padLevel ?? 0.3, 0.6);
   startAct(d, low ? 'tackleDive' : hard ? 'hitstick' : 'tackle', low ? 0.85 : 0.6);
@@ -128,7 +130,7 @@ function held(sim, c, dt) {
     // a man who is being carried along backwards loses his own feet, and from then on all of him hangs on the runner
     const tow = hypot2(d.v.x, d.v.z); H.tow = Math.max(0, (H.tow || 0) + dt * (tow > 2 ? Math.min(2.2, tow / 3.6) * (0.4 + 0.6 * H.q) : -0.4)); if (H.tow > 0.34) { weight += H.q * settle; legs *= 1 - 0.5 * H.q; }
     hands(d, c, H);
-    if (dist > ARM + 0.14 || H.slip > 0.26 + 0.40 * R(d, 'tackle')) letGo(sim, H, true);
+    if (dist > ARM + 0.14 || H.slip > (0.26 + 0.40 * R(d, 'tackle')) * (0.7 + 0.65 * H.q)) letGo(sim, H, !H.arm); // an arm out of a block that comes off is not a broken tackle
   }
   c.free = Math.max(0.12, legs); c.gripped = grip;
   if (!c.holds.length) { c.free = 1; c.gripped = 0; c.stuck = 0; c.towing = 0; return; }

@@ -25,7 +25,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'say'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -97,7 +97,7 @@ export function createUI(rootElement, bus) {
     const k = m.teams[0].id + m.teams[1].id;
     if (k !== kits) { kits = k; applyColors(m); }
     if (m.screen !== lastScreen) {
-      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') screens.show('title'); } else screens.show('game');
+      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') screens.show(m.home || 'title'); } else screens.show('game');
       lastScreen = m.screen;
     }
     if (m.screen === 'game' && !!m.paused !== lastPaused) {

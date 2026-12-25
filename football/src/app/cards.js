@@ -1,58 +1,100 @@
-// Turns the simulation's plays and calls into the cards the interface draws (shapes in src/ui/sample-plays.js).
-import { FORMATIONS, alignOffense } from '../football/playbook/index.js';
-import * as Book from '../football/playbook/index.js';
+// Turns the simulation's plays and calls into the cards the interface draws (shapes in src/ui/sample-plays.js). The
+// blocking on a card is not drawn by hand: it is worked out by the same code that tells the linemen whom to block.
+import { FORMATIONS, OFFENSE, DEF, ZONES, alignOffense, alignDefense, routePoints, routeSpec, personnelOf, PEOPLE_NAME, ROUTES } from '../football/playbook/index.js';
+import { blockRun } from '../football/playbook/blocking.js';
+import { convoy } from '../football/ai/screens.js';
 
-const TYPE = { pass: 'pass', run: 'run', playaction: 'pa', rpo: 'run', screen: 'screen', qbrun: 'run' };
-const cache = new Map();
+/** What each call is for, in a few words. */
+const FOR = {
+  izr: 'Good on any down', ozr: 'Stretch them, one cut', split: 'Cutback behind the end', duo: 'Short yardage, straight ahead', powero: 'Short yardage, strong side', counter: 'Fools fast linebackers', iso: 'Straight at the linebacker', stretch: 'Against a light box', toss: 'Outside in a hurry', draw: 'Punishes a hard rush',
+  stick: 'Short and safe', slantflat: 'Beats Cover 3', dslant: 'Beats man and Cover 4', spacing: 'Three depths, one side', hitches: 'Against soft corners', outs: 'Open grass outside', choice: 'He reads his own man',
+  rbscreen: 'Punishes the blitz', bubble: 'When the slot is alone', tunnel: 'Punishes the blitz', paboot: 'Three depths on the move', padig: 'Behind the linebackers', pacross: 'Behind the middle linebacker', papost: 'One big shot', leak: 'Once or twice a game',
+  mesh: 'Beats man', drive: 'High and low inside', texas: 'Back against a linebacker', whip: 'Beats tight man', smash: 'Beats Cover 2', flood: 'Beats Cover 3', curlflat: 'Beats Cover 3', levels: 'Two men, one linebacker', ycross: 'Beats soft zones', deepouts: 'On time, to the sideline', scissors: 'Beats Cover 4',
+  dagger: 'Beats two deep safeties', mills: 'Beats Cover 4', verts: 'Beats one deep safety', tverts: 'Overloads one side', sluggo: 'After they jump the slant', postwheel: 'Wheel up the sideline', sneak: 'One yard', dive: 'One or two yards', glpower: 'Goal line', glflat: 'Looks like the run',
+  c1: 'Man, one safety deep', c2man: 'Man, two safeties deep', c3sky: 'Extra man against the run', c3buzz: 'Shows two deep, plays one', c2: 'Takes the flats away', tampa2: 'Closes the deep middle', c4: 'Nothing over the top', c6: 'Two coverages in one', palms: 'Traps the quick out', blitz1: 'Five rush, man behind', mike: 'Through the middle',
+  fire3: 'Five rush, zone behind', creep: 'Four rush, but which four?', zero: 'Six rush, nobody deep', drop8: 'Three rush, eight cover', prevent: 'Protects a late lead', goal: 'Everyone up front',
+};
+const typeOf = (p) => (p.kind === 'run' ? 'run' : p.screen ? 'screen' : p.pa ? 'pa' : 'pass');
+const cache = new Map(), r1 = (v) => Math.round(v * 10) / 10;
 
 export function playCard(p) {
   if (cache.has(p)) return cache.get(p);
-  const f = FORMATIONS[p.formation] || {}, art = Book.playArt ? Book.playArt(p, { flip: false }) : simpleArt(p), players = {};
-  for (const m of art.men) players[m.slot] = { u: m.u, d: m.d, job: m.slot === 'QB' ? 'qb' : 'block' };
-  for (const q of art.paths) {
-    const m = players[q.slot]; if (!m) continue;
-    const pts = same(q.pts[0], m) ? q.pts.slice(1) : q.pts;
-    if (q.kind === 'motion') { m.motion = q.pts; continue; }
-    m.job = q.kind === 'run' ? 'run' : q.kind === 'fake' ? 'fake' : q.kind === 'lead' ? 'lead' : q.kind === 'block' ? 'block' : 'route';
-    m.path = pts; m.end = q.end || (q.kind === 'block' ? 'block' : q.sit ? 'sit' : 'arrow'); if (q.read) m.read = q.read; if (q.bend) m.bend = true; if (q.option) m.option = q.option;
-  }
-  const card = { id: p.id, name: p.name, formation: f.name || p.formation, personnel: p.personnel || f.personnel || '11', group: p.group, type: TYPE[p.kind] || 'pass', note: p.note || '', why: p.tip || '', players };
+  const f = FORMATIONS[p.formation] || {}, card = { id: p.id, name: p.name, formation: f.name || p.formation, personnel: p.personnel || f.personnel || '11', group: p.group, type: typeOf(p), note: p.note || FOR[p.id] || '', why: p.tip || '', players: offenseArt(p) };
   cache.set(p, card);
   return card;
 }
 
-const same = (a, m) => a && Math.abs(a[0] - m.u) < 0.6 && Math.abs(a[1] - m.d) < 0.6;
-
-/** Fallback diagram straight from the route table. */
-function simpleArt(p) {
-  const A = alignOffense(p, {}), men = Object.entries(A).map(([slot, a]) => ({ slot, u: a.u, d: a.d })), paths = [];
-  for (const slot in p.routes || {}) {
-    const name = typeof p.routes[slot] === 'string' ? p.routes[slot] : p.routes[slot].route, a = A[slot]; if (!a || !Book.ROUTES[name]) continue;
-    const pts = Book.routePoints(name, a.u, a.d, Math.sign(a.u || 1)), read = (p.reads || []).indexOf(slot) + 1;
-    paths.push({ slot, kind: 'route', pts: pts.map((q) => [q.u, Math.min(q.d, 24)]), read: read || undefined, sit: pts[pts.length - 1].how === 'sit' });
+const TOP = 21.5, WIDE = 20.5, ROUND = new Set(['swing', 'wheel', 'slotWheel', 'arrow', 'mesh', 'drag', 'over', 'deepOver', 'bubble', 'slip', 'leak', 'spot']);
+/** Cuts a path where it leaves the picture instead of bending it along the edge. */
+function clip(from, pts) {
+  const out = []; let a = from;
+  for (const b of pts) {
+    let t = 1; if (b[1] > TOP) t = Math.min(t, (TOP - a[1]) / (b[1] - a[1])); if (Math.abs(b[0]) > WIDE && Math.abs(a[0]) < WIDE) t = Math.min(t, (Math.sign(b[0]) * WIDE - a[0]) / (b[0] - a[0]));
+    if (t <= 0.02) break; out.push([r1(a[0] + (b[0] - a[0]) * t), r1(a[1] + (b[1] - a[1]) * t)]); if (t < 1) break; a = b;
   }
-  if (p.kind === 'run') paths.push({ slot: 'RB', kind: 'run', pts: [[p.hole * 0.6, -2], [p.hole, 1], [p.hole * 1.15, 7]] });
-  return { men, paths };
+  return out;
+}
+
+/** Every man of a play: where he stands and what he does. */
+function offenseArt(p) {
+  const A = alignOffense(p, {}), out = {}, run = p.kind === 'run', look = run ? p : p.pa, side = Math.sign(look?.hole || 1), jobs = look ? blocks(look, A) : {};
+  for (const s in A) out[s] = { u: r1(A[s].u), d: r1(A[s].d), job: s === 'QB' ? 'qb' : 'block' };
+  for (const s of ['LT', 'LG', 'C', 'RG', 'RT']) { const m = out[s]; m.end = 'block'; m.path = run ? jobs[s] : p.pa ? [[r1(m.u + side * 1.1), r1(m.d + 0.9)]] : [[r1(m.u * 1.14), r1(m.d - 1.1)]]; }
+  if (p.screen) { const by = {}; for (const s in A) by[s] = { slot: s, ai: {} }; convoy(p, by, null, false); for (const s in by) { const C = by[s].ai.convoy; if (C) Object.assign(out[s], { job: 'lead', path: [[r1(out[s].u + (C.u - out[s].u) * 0.35), -2.2], [C.u, r1(C.d + 1.2)]], end: 'block', bend: true }); } }
+  for (const s of ['X', 'Y', 'Z', 'H', 'RB']) {
+    const m = out[s], spec = p.routes?.[s], read = (p.reads || []).indexOf(s) + 1; if (!m) continue;
+    if (run) { if (s === 'RB') continue; m.end = 'block'; m.path = jobs[s] || [[r1(m.u * 0.97), 3.2]]; if (m.path.length > 1) { m.job = 'lead'; m.bend = true; } continue; }
+    if (!spec || spec === 'block') { if (s === 'RB' && p.pa) Object.assign(m, { job: 'fake', path: [[side * 0.5, r1(m.d * 0.45)], [r1(p.pa.hole), -0.6]], bend: true }); else { m.end = 'block'; m.path = s === 'RB' ? [[r1(m.u * 0.6 + 0.9 * Math.sign(m.u || 1)), -3.4]] : p.pa && jobs[s] ? jobs[s] : [[m.u, r1(m.d + 1)]]; } continue; }
+    if (spec === 'stalk') { m.end = 'block'; m.job = 'lead'; m.path = [[r1(m.u * 0.98), 4]]; continue; }
+    const R = routeSpec(spec, A[s].u), pts = clip([m.u, m.d], routePoints(R.name, A[s].u, A[s].d, R.side).map((q) => [q.u, q.d])), last = ROUTES[R.name].legs[ROUTES[R.name].legs.length - 1];
+    Object.assign(m, { job: 'route', path: pts, end: last[2] === 'sit' ? 'sit' : 'arrow' }); if (read) m.read = read; if (ROUND.has(R.name)) m.bend = true;
+    if (ROUTES[R.name].option) { const o = R.side; m.option = clip([m.u, m.d], [[m.u, r1(m.d + 5.6)], [r1(m.u + o * 5.5), r1(m.d + 6.4)]]); }
+  }
+  if (p.boot) Object.assign(out.QB, { path: [[side * 0.9, -4.6], [r1(p.boot[0] * 0.5), r1(p.boot[1])], [p.boot[0], r1(p.boot[1] + 1.2)]], bend: true });
+  if (run) runner(p, out, side);
+  return out;
+}
+/** The way of the man with the ball: his path to the hole and a few yards of daylight. */
+function runner(p, out, s) {
+  const b = out.RB, h = p.hole, up = [r1(h * 1.08), 7.5];
+  if (p.scheme === 'sneak') { Object.assign(out.QB, { job: 'run', path: [[h, 3]] }); Object.assign(b, { path: [[0, -2.6]], end: 'block' }); return; }
+  b.job = 'run'; b.bend = true; b.end = 'arrow';
+  b.path = p.scheme === 'counter' ? [[b.u - s * 1.7, b.d + 0.5], [s * 0.6, -4], [h, -0.4], up] : p.scheme === 'toss' ? [[s * 4.5, b.d + 0.4], [s * 8.2, -3.6], [r1(h * 1.06), 1], [r1(h * 1.12), 7.5]] : p.scheme === 'draw' ? [[b.u + 0.7, b.d + 0.4], [h, -1], up] : p.scheme === 'outsideZone' ? [[r1(h * 0.55), -3.4], [r1(h * 0.95), 0.2], up] : [[r1(h * 0.45), -3.6], [h, 0], up];
+}
+
+/** Whom the line blocks on a run, against an ordinary front: the path each man takes to his man. */
+function blocks(look, A) {
+  const D = alignDefense(DEF.c3sky, A, {}), by = {}, out = {}; let id = 0;
+  for (const s in A) by[s] = { id: id++, slot: s, side: 'O', pos: A[s].pos, ai: {}, u: A[s].u, d: A[s].d };
+  for (const s in D) by[s] = { id: id++, slot: s, side: 'D', pos: D[s].pos, ai: {}, assign: D[s].assign, u: D[s].u, d: D[s].d };
+  const all = Object.values(by); blockRun(look, by, (e) => e, 1);
+  for (const s in A) {
+    const J = by[s].ai.job, me = by[s]; if (!J) continue; const path = (J.pull || []).map((q) => [r1(q.u), r1(q.d)]), help = J.help !== undefined && all[J.help], man = J.man !== undefined && all[J.man];
+    if (help && help !== man) path.push([r1((me.u + help.u) / 2), r1(Math.min(help.d, 0.5))]);
+    if (man) { const from = path.length ? path[path.length - 1] : [me.u, me.d], l = Math.hypot(man.u - from[0], man.d - from[1]) || 1, k = Math.max(0.3, l - 0.9) / l; path.push([r1(from[0] + (man.u - from[0]) * k), r1(from[1] + (man.d - from[1]) * k)]); }
+    else if (!path.length || J.lead) path.push([r1(J.pull ? path[path.length - 1][0] : me.u + J.push.u * 0.8), r1(J.pull ? path[path.length - 1][1] + 2 : me.d + 2)]);
+    out[s] = path;
+  }
+  return out;
 }
 
 const callCache = new Map();
 /** Calls are drawn against a plain doubles look, or against the offense that is really lined up. */
 export function callCard(c, align = null) {
   const key = align ? null : c.id; if (key && callCache.has(key)) return callCache.get(key);
-  const A = align || alignOffense(Book.OFFENSE.find((p) => p.formation === 'gunDoubles') || Book.OFFENSE[0], {}), players = {};
-  const art = Book.callArt ? Book.callArt(c, A) : simpleCall(c, A);
+  const A = align || alignOffense(OFFENSE.find((p) => p.formation === 'gunDoubles') || OFFENSE[0], {}), players = {}, art = callArt(c, A);
   for (const m of art.men) players[m.slot] = { u: m.u, d: m.d, job: 'zone' };
   for (const z of art.zones) { const m = players[z.slot]; if (m) { m.zone = { u0: z.u - z.w, u1: z.u + z.w, d0: Math.max(0.5, z.d - (z.h || 3.5)), d1: z.d + (z.h || 3.5), kind: z.kind === 'deep' ? 'deep' : Math.abs(z.u) > 13 && z.d < 9 ? 'flat' : 'under', label: z.label }; m.path = [[z.u, z.d]]; } }
   for (const l of art.lines) { const m = players[l.slot]; if (!m) continue; if (l.kind === 'rush') { m.job = 'rush'; m.path = [l.to]; } else { m.job = 'man'; m.man = l.on; m.path = m.path || [l.to]; } }
-  const card = { id: c.id, name: c.name, front: c.front || '', shell: c.shell === 2 ? 'Two high' : c.shell === 0 ? 'No safety' : 'One high', group: c.group, note: c.note || '', why: c.tip || '', players };
+  const card = { id: c.id, name: c.name, front: PEOPLE_NAME[personnelOf(c, A)] || '', shell: c.shell === 2 ? 'Two high' : c.shell === 0 ? 'No safety' : 'One high', group: c.group, note: c.note || FOR[c.id] || '', why: c.tip || '', players };
   if (key) callCache.set(key, card);
   return card;
 }
-function simpleCall(c, A) {
-  const D = Book.alignDefense(c, A, {}), men = [], zones = [], lines = [];
+function callArt(c, A) {
+  const D = alignDefense(c, A, {}), men = [], zones = [], lines = [];
   for (const slot in D) {
     const m = D[slot], a = m.assign; men.push({ slot, u: m.u, d: m.d });
-    if (a.do === 'zone') { const z = Book.ZONES[a.zone]; zones.push({ slot, u: z.u * (a.side || 1), d: z.d, w: z.w, h: z.deep ? 5 : 3.2, kind: z.deep ? 'deep' : 'zone' }); }
+    if (a.do === 'zone') { const z = ZONES[a.zone]; zones.push({ slot, u: z.u * (a.side || 1), d: z.d, w: z.w, h: z.deep ? 5 : 3.2, kind: z.deep ? 'deep' : 'zone' }); }
     else if (a.do === 'rush') lines.push({ slot, to: [a.gap ?? 0, -2.5], kind: 'rush' }); else if (A[a.on]) lines.push({ slot, to: [A[a.on].u, A[a.on].d], kind: 'man', on: a.on });
   }
   return { men, zones, lines };

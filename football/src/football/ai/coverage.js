@@ -10,7 +10,7 @@ import { playBall } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -120,7 +120,9 @@ function zone(sim, e, as) {
     if (best) {
       const go = best.vd > 5 && best.d < 17, tight = go ? 0.75 : lerp(0.36, 0.62, iq); const far = u0 >= 0 ? 1 : -1; u = u0 + clamp((best.u - u0) * tight, far > 0 ? -2.6 : -4.4, far > 0 ? 4.4 : 2.6); fu = Math.abs((best.u - u0) * tight) < 2.6 ? best.vu * tight * 0.6 : 0;
       // carry an inside man who runs straight through his zone, let an outside one go to the corner, otherwise sit on top of the shortest throw
-      if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d - 0.3, 0.42), 2.5, Z.d + 2.5);
+      if (!go && Math.abs(best.vu) > 3.5 && best.d < Z.d + 2.5 && TU.wall) { // a crosser: run with him through the zone, a step ahead of him and on top, and hand him on at the far edge
+        const c = Math.sign(best.vu), k = lerp(0.55, 0.95, iq) * TU.wall, at = clamp(best.u + c * 1.4, u0 - Z.w - 1.5, u0 + Z.w + 1.5), inside = Math.abs(best.u + c * 1.4 - u0) < Z.w + 1.5; u = lerp(u, at, k); fu = inside ? best.vu * 0.9 * k : 0; d = clamp(best.d + 1.4, 2.5, Z.d + 1.5);
+      } else if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d - 0.3, 0.42), 2.5, Z.d + 2.5);
     }
     if (play.t < 0.9 && md < Z.d - 1) fd = Math.max(fd, 2.4);
   }
@@ -149,7 +151,7 @@ export function ballInAirDefense(sim, e) {
   if (rd < TU.near) { match(e, r.p.x + r.v.x * 0.06, r.p.z + r.v.z * 0.06 + dir * 0.42, r.v.x, r.v.z, 4.2, 99, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
   // too far for that too: be where the man will be once he has it and turns up the field, under control if he stops there
   const run = clamp01((hypot2(r.v.x, r.v.z) - 2.5) / 3.5), above = (e.p.z - r.p.z) * dir > 0.8; _c.p.x = b.target.x; _c.p.z = b.target.z; _c.v.x = r.v.x; _c.v.z = r.v.z;
-  const still = 1 - clamp01((r.v.z * dir - 1.5) / 3.5), i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left, 0.45 * still, (e.p.x - b.target.x) * r.v.x > 0 ? TU.bend : TU.away), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
+  const still = 1 - run, i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left, 0.45 * still, (e.p.x - b.target.x) * r.v.x > 0 ? TU.bend : TU.away), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
   // be there when he is, not before: a man who runs through the right place is out of the play
   seek(e, i.x, z, Math.min(99, 0.6 + 1.25 * d / Math.max(0.12, i.t + left))); eyes(e, b.p.x, b.p.y, b.p.z);
 }

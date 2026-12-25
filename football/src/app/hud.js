@@ -12,7 +12,10 @@ import { overall } from '../football/roster.js';
 import { meterModel } from '../football/special.js';
 
 const _v = new THREE.Vector3(), _q = {};
-const TITLE = { go: 'Go', fade: 'Fade', post: 'Post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', dig: 'Dig', curl: 'Curl', drag: 'Drag', out: 'Out', flat: 'Flat', wheel: 'Wheel', seam: 'Seam' };
+const TITLE = {
+  go: 'Go', fade: 'Fade', post: 'Post', skinny: 'Skinny post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', choice: 'Choice', spot: 'Spot', dig: 'Dig', deepDig: 'Dig', basic: 'Dig', in5: 'Quick in', curl: 'Curl', comeback: 'Comeback', drag: 'Drag', mesh: 'Crosser', over: 'Over', deepOver: 'Deep over',
+  out: 'Out', speedOut: 'Quick out', sail: 'Sail', flat: 'Flat', arrow: 'Arrow', swing: 'Swing', wheel: 'Wheel', slotWheel: 'Wheel', seam: 'Seam', bender: 'Bender', sluggo: 'Slant and go', whip: 'Whip', check: 'Check down', angle: 'Angle', leak: 'Leak', slip: 'Screen', bubble: 'Bubble', tunnel: 'Tunnel', block: 'Block', stalk: 'Block',
+};
 export const routeTitle = (n) => (n ? TITLE[n] || n.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) : '');
 
 const NONE = [];

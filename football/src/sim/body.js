@@ -86,7 +86,12 @@ export class Body {
     this.keep = new Float32Array(N * 4);           // hands, fingers, toes and collarbones keep the pose they had
     this.W = makeWorldPose(); this.reset();
   }
-  reset() { this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; }
+  reset() { this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; this.off = null; }
+  /** Where he is on the field: his centre of mass, reached without a jump from the point under his feet where he stood. */
+  where(p) {
+    if (!this.off) this.off = { x: p.x + this.vel.x / 60 - this.com.x, z: p.z + this.vel.z / 60 - this.com.z };
+    const k = Math.max(0, 1 - this.t / 0.3); p.x = this.com.x + this.off.x * k * k; p.z = this.com.z + this.off.z * k * k; p.y = 0;
+  }
 
   /** Take over from animation. W = the pose now, before = the pose one tick ago or null, dt between them, v = how fast he moves. */
   start(e, W, before, dt, v) {

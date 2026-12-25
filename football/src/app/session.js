@@ -27,7 +27,7 @@ export class Session {
     const wasHeld = s.ball.state === 'held';
     s.step();
     const ev = s.takeEvents();
-    this.pose(wasHeld && s.ball.state !== 'held');
+    this.pose(wasHeld && s.ball.state !== 'held', !wasHeld && s.ball.state === 'held');
     if (g.phase === 'final' && s.play.finalOf === g.box && !this.over) { this.over = true; this.dressed++; } // the man of the match may have come on
     if (g.phase !== this.lastPhase) {
       if (this.lastPhase === 'dead') this.file();
@@ -57,11 +57,14 @@ export class Session {
     if (this.films.length > this.keep) { const last = this.films[this.films.length - 1]; let worst = this.films[0]; for (const f of this.films) if (f !== last && f.worth < worst.worth) worst = f; this.films.splice(this.films.indexOf(worst), 1); }
   }
   notes() { return filmNotes(this.sim, this.facts); }
-  pose(released = false) {
+  pose(released = false, caught = false) {
     const s = this.sim, b = s.ball, v = this.ballCur;
     for (let i = 0; i < MEN; i++) this.motion.poseWorld(s.players[i], this.cur[i]);
     if (b.state === 'held') {
-      this.inHands(s.players[b.holder], v);
+      const x = this.ballPrev.p.x, y = this.ballPrev.p.y, z = this.ballPrev.p.z, S = this.slip; this.inHands(s.players[b.holder], v);
+      // a caught ball flies the last bit into the hands instead of being there at once
+      if (caught) { S.x = x - v.p.x; S.y = y - v.p.y; S.z = z - v.p.z; if (Math.hypot(S.x, S.y, S.z) > 1.6) S.x = S.y = S.z = 0; }
+      S.x *= 0.62; S.y *= 0.62; S.z *= 0.62; v.p.x += S.x; v.p.y += S.y; v.p.z += S.z;
     } else {
       if (released) { this.slip.x = v.p.x - b.p.x; this.slip.y = v.p.y - b.p.y; this.slip.z = v.p.z - b.p.z; }
       // the drawn ball leaves the drawn hand, then joins the simulated flight within a few frames
@@ -70,8 +73,14 @@ export class Session {
       v.axis.x = b.axis.x; v.axis.y = b.axis.y; v.axis.z = b.axis.z; v.roll = (v.roll + (b.spin || 0) / 60) % (Math.PI * 2);
     }
   }
-  /** Ball held: in the crook of the carrying arm, or between the passer's hands. */
+  /** Ball held: in the crook of the carrying arm, or between the passer's hands. Just caught: in the hands that caught it. */
   inHands(e, v) {
+    this.tucked(e, v); const c = e.act; if (!c || c.got === undefined) return;
+    const u = (c.t - c.got) / 0.26; if (u >= 1) return; const W = this.cur[e.id], one = c.clip === 'catchOne', a = _a, h = _h, k = u <= 0.25 ? 1 : 1 - ((u - 0.25) / 0.75) ** 2 * (3 - 2 * (u - 0.25) / 0.75);
+    tipWorld(W, c.side === 'R' && one ? TIP.palmR : TIP.palmL, a); if (one) h.set(a); else tipWorld(W, TIP.palmR, h);
+    v.p.x += ((a[0] + h[0]) / 2 - v.p.x) * k; v.p.y += ((a[1] + h[1]) / 2 - v.p.y) * k; v.p.z += ((a[2] + h[2]) / 2 - v.p.z) * k;
+  }
+  tucked(e, v) {
     const W = this.cur[e.id], a = _a, h = _h, two = e.slot === 'QB' && !e.ai.runner && !(e.act && e.act.name === 'throw' && e.act.t > 0.12);
     const left = e.ai.ballArm === 'L' && !(e.slot === 'QB' && !e.ai.runner);
     tipWorld(W, left ? TIP.palmL : TIP.palmR, h);

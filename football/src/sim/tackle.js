@@ -180,8 +180,8 @@ function plainPose(e, W) {
 const _w0 = makeWorldPose(), _w1 = makeWorldPose();
 export function makeBody(sim, e) {
   if (e.body) return e.body; const b = e.bodyStore || (e.bodyStore = new Body()), pose = sim.animate && e.anim ? sim.animate.poseWorld : null; if (pose) pose(e, _w1); else plainPose(e, _w1);
-  // the tilt he had on his feet: turn the picture about the ground under him
-  balanceOf(e); lean(_w1, e);
+  // the tilt he had on his feet: the animator already shows it, the plain pose is turned about the ground under him
+  balanceOf(e); if (!pose) lean(_w1, e);
   b.start(e, _w1, null, 1 / 60, { x: e.v.x, y: e.v.y, z: e.v.z });
   const h = 0.56 * e.height; for (let i = 0; i < 13; i++) { const y = b.X[i * 3 + 1] / h; b.V[i * 3] += e.tipV.x * y; b.V[i * 3 + 2] += e.tipV.z * y; b.O[i * 3] += e.tipV.z / h; b.O[i * 3 + 2] -= e.tipV.x / h; }
   e.body = b; e.hands.L.w = e.hands.R.w = 0; e.lunge = null; e.mv = null; e.guard = null; if (e.engaged) release(e); return b;
@@ -235,7 +235,7 @@ function bodies(sim, dt) {
   if (!active.length) return;
   stepBodies(active, dt, sim.env, (a, b, J) => { if (J > 150 && !sim.play.dead && a.e.team !== b.e.team && !(a.said > sim.t)) { a.said = b.said = sim.t + 0.5; } });
   for (const b of active) {
-    const e = b.e; e.p.x = b.com.x; e.p.z = b.com.z; e.p.y = 0; e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
+    const e = b.e; b.where(e.p); e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
     if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); }                         // the ground took over
     if (e.hasBall && b.down && !sim.play.dead) { groundedCarrier(sim, e, b); }
     if (b.t > 0.5 && b.tone > 0.35) b.tone = Math.max(0.35, b.tone - dt * 0.8);

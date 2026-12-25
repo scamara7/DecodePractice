@@ -22,6 +22,8 @@ export class Booth {
     this.mem = { pair: new Map(), pd: new Map(), drops: new Map(), streak: [0, 0], cold: [0, 0], calls: [new Map(), new Map()] };
   }
 
+  clock(dt) { this.t += dt; }
+
   // ---- speaking --------------------------------------------------------------------------------------------------------
   /** pri 3 = now, it interrupts; 2 = the call; 1 = everything that can wait or be left out. */
   say(who, text, pri, delay = 0, life = 4) { if (!text || BROKEN.test(text)) return false; this.queue.push({ who, text, pri, at: this.t + delay, die: this.t + delay + life }); return true; }
@@ -51,8 +53,8 @@ export class Booth {
 
   // ---- watching --------------------------------------------------------------------------------------------------------
   /** Once per tick of the simulation, with the events of that tick. */
-  tick(sim, events, dt) {
-    const g = sim.game; this.t += dt; if (sim.settings.practice) return; if (g.box !== this.game) this.reset(g.box); this.sim = sim; const w = this.watch;
+  tick(sim, events) {
+    const g = sim.game; if (sim.settings.practice) return; if (g.box !== this.game) this.reset(g.box); this.sim = sim; const w = this.watch;
     for (const e of events) { w.event(e, sim); if (g.phase === 'live' || e.type === 'snap') this.onLive(e, sim); this.onGame(e, sim); }
     if (g.phase === 'live') { w.tick(sim); this.running(sim); }
     if (g.phase !== this.phase) { this.phase = g.phase; this.onPhase(sim); }

@@ -1,5 +1,6 @@
 // The application: boots everything, runs the loop, and connects the game, the picture, the sound and the interface.
 // Each of those only knows its own contract (docs/ARCHITECTURE.md); this file is where they meet.
+import { createTalk } from '../audio/voice.js';
 import * as THREE from 'three';
 import { Session } from './session.js';
 import { Hud, separation, teamRatings } from './hud.js';
@@ -44,7 +45,7 @@ export class App {
     this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground); this.words = new TurfWords(this.ground.group);
     this.fx = new Effects({ max: this.quality.tier === 'low' ? 300 : 900, amount: this.quality.config?.particles ?? 1 }); this.scene.add(this.fx.group);
     this.post = parts.createPost(this.renderer, this.scene, this.camera, this.quality);
-    this.bus = parts.bus; this.audio = parts.createAudio ? parts.createAudio() : null; this.volume();
+    this.bus = parts.bus; this.audio = parts.createAudio ? parts.createAudio() : null; this.talk = createTalk({ audio: this.audio, parent: this.uiRoot, seed: Date.now() % 1e9 }); this.volume();
     this.ui = parts.createUI ? parts.createUI(this.uiRoot, this.bus) : null;
     this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null;
     this.wire();
@@ -118,8 +119,8 @@ export class App {
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
     on('screen', ({ name }) => { this.menu = name; }); on('sound', ({ name }) => this.audio?.ui?.(name));
-    const wake = () => { this.audio?.unlock(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); b.emit('next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
-    addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
+    const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); b.emit('next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
   setSetting(key, value) {
     const s = this.settings; s[key] = value; saveSettings(s);
@@ -127,7 +128,7 @@ export class App {
     if (key === 'shake') this.director.shakeScale = value;
     this.volume(); this.resize();
   }
-  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices }); }
+  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices }); this.talk?.set(s.commentary, s.booth * s.master); }
   card(x) { return x.assign ? callCard(x) : playCard(x); }
 
   /** Pre-snap menus: the coverage or the protection, one tap to change. */
@@ -186,6 +187,7 @@ export class App {
     this.extras.step(TICK, sim);
     if (s.cut) { s.cut = false; this.extras.place(sim.play); this.world.setChains?.({ los: sim.play.losZ, first: sim.game.first, dir: sim.play.dir }); }
     for (const e of ev) this.onEvent(e, sim);
+    if (this.screen === 'game' && !this.practice) this.talk.tick(sim, ev);
   }
   dress() {
     const sim = this.session.sim; this.dressed = this.session.dressed; this.adj = null; if (this.hud) this.hud.m.adjust = null;
@@ -228,6 +230,7 @@ export class App {
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
     this.audio?.update(dt, { sim, excitement: ex, homeBias: home, phase: sim.game.phase, down: sim.game.down, screen: this.screen, quiet: !!this.film || this.paused, paused: this.paused, replay: !!this.replay, camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: director.yaw } });
+    this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice });
     const model = this.hud.update(session); model.screen = this.screen; model.scene = !!this.show.scene; if (model.scene) model.choice = null; this.ui?.update(model, dt);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }

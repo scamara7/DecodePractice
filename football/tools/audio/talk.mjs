@@ -5,7 +5,7 @@ const seed = +(process.argv[2] || 1), len = +(process.argv[3] || 300), show = !p
 const sim = new Sim({ seed, settings: { fast: true, quarterLen: len, auto: true } }), b = new Booth(seed + 7); b.log = {}; let free = 0, words = 0, plays = 0, t = 0, gone = 0, goneTd = 0, isGone = false; const seen = new Map();
 const NTH = ['', '1st', '2nd', '3rd', '4th'];
 while (sim.game.phase !== 'final' || b.queue.length) {
-  const ph = sim.game.phase; sim.step(); const ev = sim.takeEvents(); b.tick(sim, ev, 1 / 60); t += 1 / 60; if (t > 2e4) break; const g = sim.game;
+  const ph = sim.game.phase; sim.step(); const ev = sim.takeEvents(); b.tick(sim, ev); b.clock(1 / 60); t += 1 / 60; if (t > 2e4) break; const g = sim.game;
   if (ph !== 'live' && g.phase === 'live') { plays++; isGone = false; if (show) console.log(`\n${plays}. Q${g.quarter} ${Math.floor(g.clock / 60)}:${String(Math.floor(g.clock % 60)).padStart(2, '0')} ${sim.teams[sim.play.offTeam].abbr} ${sim.play.special ? sim.play.special.kind : `${NTH[g.down]} & ${g.toGoYards().toFixed(1)}`} ${sim.play.off?.name || ''} vs ${sim.play.def?.name || ''}`); }
   if (ph === 'live' && g.phase !== 'live' && show && g.result) console.log(`     [${g.result.why} ${g.result.yards?.toFixed(1)}${g.result.turnover ? ' TURNOVER' : ''}]`);
   // the fast clock has no pause between plays: everything the booth queued is printed when it is due

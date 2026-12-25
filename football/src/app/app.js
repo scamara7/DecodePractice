@@ -4,10 +4,11 @@ import * as THREE from 'three';
 import { Session } from './session.js';
 import { Hud, separation, teamRatings } from './hud.js';
 import { Extras } from './extras.js';
+import { Show } from './show.js';
 import { FieldPaint, describe } from './paint.js';
 import { Film, Replay } from './film.js';
 import { GroundGraphics } from '../render/ground.js';
-import { Director, planReplay } from '../render/director.js';
+import { Director } from '../render/director.js';
 import { Effects } from '../render/fx.js';
 import { createBall } from '../render/ball.js';
 import { makeWorldPose } from '../anim/skeleton.js';
@@ -28,7 +29,7 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
     this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i];
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this);
   }
 
   async init(report = () => {}) {
@@ -67,7 +68,7 @@ export class App {
     this.session = new Session({ motion: this.parts.motion, home: this.teams[0].id, away: this.teams[1].id, ...options });
     Object.assign(this.session.sim.env, this.world.conditions || {}); this.fx.weather = s.weather;
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
-    this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false;
+    this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open();
     this.hud = this.hud || new Hud(this); this.hud.m.teams = this.teams;
     this.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))]));
   }
@@ -151,17 +152,6 @@ export class App {
     if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
     else { this.dressed = -1; this.director.s.fresh = true; }
   }
-  /** Big moments run back on their own. The game waits, a tap moves on. */
-  maybeReplay() {
-    const s = this.session, g = s.sim.game, c = s.card, F = s.facts, rec = s.rec; if (this.screen !== 'game' || !c || this.replayedAt === g.playNo || g.phase !== 'dead' || g.phaseT < 1.7 || !rec.meta) return;
-    this.replayedAt = g.playNo; if (this.practice) return;
-    const at = (type) => { const e = rec.events.filter((x) => x.type === type).pop(); return e ? e : null; }, hit = rec.events.filter((x) => x.type === 'hit').sort((a, b) => b.impulse - a.impulse)[0];
-    const td = at('touchdown'), pick = at('intercept'), sack = at('sack'), got = at('catch'), y = Math.abs(c.yards ?? 0);
-    const pickOne = td ? ['touchdown', td, td.by] : pick ? ['intercept', pick, pick.by] : sack ? ['sack', hit || sack, sack.on] : hit && hit.impulse > 330 ? ['hit', hit, hit.b] : y >= 18 && got ? ['catch', got, got.by] : y >= 14 && hit ? ['hit', hit, hit.b] : null;
-    if (!pickOne) return;
-    let k = g.playNo * 0.618; this.replay = new Replay(rec, planReplay(pickOne[0], pickOne[1].at, rec.length - 0.05, () => { k = (k * 7.31 + 0.137) % 1; return k; }), pickOne[2] ?? -1);
-  }
-
   resize() {
     this.width = this.canvas.clientWidth || innerWidth; this.height = this.canvas.clientHeight || innerHeight;
     this.post.setSize(this.width, this.height);
@@ -178,7 +168,7 @@ export class App {
     this.time += dt; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
     const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.mode) : null;
     if (cmd && !busy && !this.paused) { cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
-    this.maybeReplay();
+    this.show.update(dt);
     if (!this.paused && !this.film && !this.replay) {
       this.acc += dt * this.speed; let n = 0;
       while (this.acc >= TICK && n++ < 6) { this.acc -= TICK; this.tick(); }
@@ -218,49 +208,13 @@ export class App {
   }
 
   // ---------------------------------------------------------------- the picture
-  context() {
-    const { session } = this, sim = session.sim, play = sim.play, c = sim.carrier(), b = sim.ball, W = session.out, at = (i) => (i >= 0 ? { x: W[i].p[0], y: W[i].p[1], z: W[i].p[2] } : null);
-    return {
-      dir: play.dir, losZ: play.losZ, ballX: play.ballX, aspect: this.width / this.height, t: play.t, ball: session.ballOut.p, qb: at(play.qb), focus: at(play.focus), carrier: c ? at(c.id) : null, carrierV: c ? c.v : null, runDir: c ? (c.team === play.offTeam ? play.dir : -play.dir) : play.dir,
-      receivers: play.reads ? play.reads.map(at) : [], landing: b.state === 'air' && b.target ? { x: b.target.x, z: b.target.z, left: Math.max(0, b.flight - b.t), flight: b.flight } : null, user: at(this.userId), heroes: [at(c ? c.id : this.hero ?? play.qb)],
-    };
-  }
-  chooseShot() {
-    const sim = this.session.sim, g = sim.game, play = sim.play, d = this.director, c = sim.carrier(), b = sim.ball, st = this.settings, mine = sim.settings.user !== null && play.offTeam === sim.settings.user;
-    const film = this.film || this.replay;
-    if (film) { const cut = film.cut; film.cut = false; return d.go(film.cam, { cut: true, force: cut, side: film.side ?? 1 }); }
-    if (this.screen === 'title') return d.go(...this.titleShot(g, c));
-    d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
-    if (g.phase === 'final') return d.go('aerial', { cut: d.shot !== 'aerial' });
-    if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
-    if (play.special) return d.go(b.state === 'air' ? 'kickAir' : c && c.ai.runner ? 'run' : 'kick');
-    const base = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : mine || sim.settings.user === null ? 'pass' : 'defense', fixed = base === 'sideline' || base === 'all22' || base === 'cable';
-    if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base });
-    if (g.phase === 'live') {
-      if (fixed) return d.go(base);
-      if (c && c.ai.runner && c.team === sim.settings.user) return d.go('run');
-      if (base === 'defense') return d.go('defense');
-      if (b.state === 'air' && b.kind === 'pass') return d.go('air');
-      if (c && c.ai.runner) return d.go('run');
-      return d.go('pass');
-    }
-    if (g.phase === 'dead' && g.phaseT > 1.0) { if (d.shot !== 'hero') { this.hero = g.result?.by >= 0 ? g.result.by : play.qb; d.go('hero', { cut: true, seed: play.dir > 0 ? 0.6 : 3.6 }); } }
-  }
-  /** Behind the menus the computer plays on, and the cameras go looking for good pictures. */
-  titleShot(g, c) {
-    const n = g.playNo % 4;
-    if (g.phase === 'live') return [n === 0 ? 'sideline' : n === 1 ? 'pass' : n === 2 ? 'aerial' : c && c.ai.runner ? 'run' : 'pass', { cut: true }];
-    if (g.phase === 'presnap') return [n === 2 ? 'aerial' : 'huddle', { cut: true }];
-    return ['aerial', { cut: true }];
-  }
-
   render(dt) {
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
     for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, true); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall'; this.ball.set(b.p, b.axis, b.roll);
-    this.chooseShot(); const ctx = film ? film.context(this.width / this.height) : this.context(); director.update(dt, ctx);
+    this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx);
 
     const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
     if (this.replay || (!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;

@@ -8,6 +8,7 @@ import { carrierBrain } from './carrier.js';
 import { pursueBrain } from './pursuit.js';
 import { timeToReach } from '../../sim/move.js';
 import { startAct, speedOf } from '../../sim/player.js';
+import { part } from '../../sim/blocks.js';
 import { isFreeKick, isPlace } from '../special.js';
 
 const _o = { x: 0, z: 0 }, _i = {};
@@ -49,11 +50,18 @@ function place(sim, sp, e) {
   const h = e.ai.post || (e.ai.post = { x: e.p.x, z: e.p.z }); seek(e, h.x, h.z - sim.play.dir * 0.25, 1.4, { stop: true, yaw: facing(sim, e) }); e.cmd.low = 0.9;
 }
 /** Up the middle: get under him, get a yard, and get the hands up when the foot swings. */
+/** Once in a long while a blocker steps the wrong way or misses with his hands, and one man comes clean. */
+function seam(sim, sp) {
+  if (sp.seam !== undefined || sim.play.t < 0.22) return; const r = sim.rng.phys, men = sim.players.filter((e) => e.side === 'D' && (e.assign.role === 'push' || e.assign.role === 'edge')); sp.seam = -1;
+  if (!men.length || !r.chance(sp.kind === 'punt' ? 0.02 : 0.06)) return; const d = men[Math.floor(r.range(0, men.length - 0.001))]; sp.seam = d.id; d.ai.freeUntil = sim.t + 3; if (d.engaged) part(d.engaged);
+}
 function push(sim, sp, e) {
+  seam(sim, sp);
   if (sp.good !== null || sp.away && !sp.blocked && sim.ball.t > 0.35) { hold(e, null); return watch(sim, e); }
   seek(e, sp.spot.x + (e.p.x - sp.spot.x) * 0.5, sp.spot.z + sim.play.dir * 1.6); e.cmd.low = 0.9; handsUp(sim, sp, e);
 }
 function edge(sim, sp, e) {
+  seam(sim, sp);
   if (sp.good !== null || sp.away && !sp.blocked && sim.ball.t > 0.35) { hold(e, null); return watch(sim, e); }
   const dir = sim.play.dir, s = Math.sign(e.p.x - sp.spot.x) || 1, past = (sim.play.losZ - e.p.z) * dir > 1.1; e.ai.why = 'block';
   if (!past) seek(e, sp.spot.x + s * 4.4, sim.play.losZ - dir * 2.2); else seek(e, sp.spot.x + s * 0.2, sp.spot.z + dir * 1.1); handsUp(sim, sp, e);
@@ -105,7 +113,7 @@ function lane(sim, sp, e, gun) {
   if (near > 3) skirt(sim, e, _o, -1, 0.8, 3); seek(e, _o.x, _o.z, near < 6 && left > 0.3 ? Math.max(2.5, near / Math.max(0.3, left)) : 99, { stop: near < 5 });
 }
 function jam(sim, sp, e) {
-  if (e.ai.until === undefined) e.ai.until = clamp(sim.rng.ai.normal(e.slot === 'J2' ? 1.5 : 2.5, 0.7), 0.7, 4.5);
+  if (e.ai.until === undefined) e.ai.until = clamp(sim.rng.ai.normal((e.slot === 'J2' || e.slot === 'R6' ? 2.3 : 4.2) + 0.4, 0.9), 0.9, 6.5);
   const g = sim.players[e.ai.manId]; if (!g || g.state !== 'up' || sp.fair || sim.play.t > e.ai.until) { if (!sp.fair && sp.ret >= 0 && sp.away) return wallFor(sim, e, sim.players[sp.ret]); hold(e, null); return watch(sim, e); }
   const d = sim.play.dir, D = hypot2(g.p.x - e.p.x, g.p.z - e.p.z), T = sp.away ? sim.ball.target : { x: sim.play.ballX, z: sim.play.losZ + d * 40 }, dx = T.x - g.p.x, dz = T.z - g.p.z, l = hypot2(dx, dz) || 1;
   e.block = { on: g.id, kind: 'drive', x: -dx / l + Math.sign(g.p.x) * 0.5, z: -dz / l }; const i = intercept(e, g, _i), a = Math.min(1.2, D * 0.45); seek(e, i.x + dx / l * a, i.z + dz / l * a, 99, { yaw: D < 3 ? yawTo(e, g.p.x, g.p.z) : null }); eyes(e, g.p.x, 1.3, g.p.z);
@@ -160,7 +168,7 @@ function returner(sim, sp, e) {
   // decide once, a second before it comes down: catch it, wave them off, or get out of the way
   if (sp.kind === 'punt' && !e.ai.called && b.state === 'air' && left < 1.15 && b.bounces === 0) {
     e.ai.called = true; let first = 9; for (const q of sim.players) if (q.side === 'O' && q.state === 'up') first = Math.min(first, timeToReach(q, T.x, T.z, 1.2) + (q.engaged ? 1.4 : 0));
-    e.ai.room = first - left; const brave = sim.rng.ai.range(0.15, 0.7);
+    e.ai.room = first - left; const brave = sim.rng.ai.range(0, 0.5);
     if (a > 92 && !(sp.user)) e.ai.leaveIt = true; else if (!e.ai.steered && e.ai.room < brave && timeToReach(e, T.x, T.z, 0.5) < left + 0.1) fairCatch(sim, sp, e);
     else if (timeToReach(e, T.x, T.z, 0.6) > left + 0.35) e.ai.leaveIt = true;
   }
@@ -172,6 +180,6 @@ function returner(sim, sp, e) {
   // a step behind the spot, so that he comes through the catch moving forward
   const early = sp.kind === 'punt' && !sp.fair ? clamp(left - 0.45, 0, 1) * 1.1 : isFreeKick(sp.kind) ? clamp(left - 0.4, 0, 1.2) * 2.6 : 0; seek(e, T.x, T.z + d * early, 99, { stop: left > 0.35, yaw: hypot2(T.x - e.p.x, T.z - e.p.z) < 5 ? facing(sim, e) : null });
 }
-export function fairCatch(sim, sp, e) { if (sp.fair || sp.kind !== 'punt' || sim.ball.bounces > 0 || !sp.away) return false; sp.fair = true; startAct(e, 'fairCatch', 1.25); sim.emit('fairCatch', { by: e.id }); return true; }
+export function fairCatch(sim, sp, e) { if (sp.fair || sim.ball.bounces > 0 || !sp.away) return false; sp.fair = true; startAct(e, 'fairCatch', 1.25); sim.emit('fairCatch', { by: e.id }); return true; }
 function nearestTo(sim, q, e) { let m = 99; for (const o of sim.players) if (o.team !== e.team && o.state === 'up') m = Math.min(m, hypot2(o.p.x - q.x, o.p.z - q.z)); return m; }
 function nearestCover(sim, e) { let best = null, m = 9; for (const o of sim.players) if (o.team !== e.team && o.state === 'up' && !o.engaged) { const D = hypot2(o.p.x - e.p.x, o.p.z - e.p.z); if (D < m) { m = D; best = o; } } return best; }

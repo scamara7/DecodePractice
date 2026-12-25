@@ -58,10 +58,10 @@ function plan(g, sp, k) {
   const sim = g.sim, r = sim.rng.game, acc = (k.rt.kickAcc ?? 80) / 100, toGoal = g.yardsToGoal(), P = sp.plan = { power: 0.8, aim: 0, strike: r.normal(0, lerp(0.19, 0.12, clamp01((acc - 0.6) / 0.35))), at: 1.3 };
   if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045); P.flat = clamp01((sp.need - 0.7) / 0.3); }
   else if (sp.kind === 'punt') {
-    const room = toGoal + 14, want = Math.min(sp.reach * 0.90, Math.max(30, room - 9)); P.power = clamp(powerFor('punt', want + r.normal(0, 2.5), sp.leg), 0.12, 1); P.at = r.normal(2.02, 0.06);
-    const side = Math.sign(-sim.ball.p.x * sim.play.dir || r.sign()); P.aim = -Math.sign(side) * r.range(-0.1, 0.45);
+    const room = toGoal + 14, want = Math.min(sp.reach * 0.945, Math.max(30, room - 10.5)); P.power = clamp(powerFor('punt', want + r.normal(0, 3), sp.leg), 0.12, 1); P.at = r.normal(2.02, 0.06);
+    const side = Math.sign(-sim.ball.p.x * sim.play.dir || r.sign()); P.aim = -Math.sign(side) * (r.chance(0.55) ? r.range(0.55, 1.05) : r.range(-0.1, 0.5));
   } else if (sp.kind === 'onside') { P.power = r.range(0.42, 0.66); P.aim = r.sign() * r.range(0.45, 0.9); P.at = 1.7; }
-  else { const long = sp.kind === 'safetykick' ? 0.9 : powerFor('kickoff', r.chance(0.10) ? 68 : r.normal(60.5, 3.2), sp.leg); P.power = clamp(long, 0.2, 1); P.aim = r.normal(0, 0.45); P.at = 1.9; P.flat = r.range(0, 1.6); }
+  else { const long = sp.kind === 'safetykick' ? 0.9 : powerFor('kickoff', r.chance(0.18) ? 74 : r.normal(60.5, 3.2), sp.leg); P.power = clamp(long, 0.2, 1); P.aim = r.normal(0, 0.45); P.at = 1.9; P.flat = r.range(0, 1.6); }
 }
 
 /** The snap, or the first step of the run-up. */

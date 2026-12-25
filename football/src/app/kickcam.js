@@ -9,7 +9,7 @@ export function kickShot(sim, d) {
   const g = sim.game, sp = sim.play.special, c = sim.carrier(), user = sim.settings.user, place = sp.kind === 'fieldgoal' || sp.kind === 'pat', recv = user !== null && user !== sim.play.offTeam;
   if (g.phase === 'presnap') { const want = recv && !place ? 'field' : 'kick'; d.go(want, { cut: d.shot !== want }); return true; }
   if (g.phase !== 'live') return !(g.phaseT > 1 && g.result?.by >= 0 && !place);
-  if (c && sp.away && user === sim.play.offTeam && c.team !== user) d.go('cover');
+  if (sp.away && !place && user === sim.play.offTeam && (c ? c.team !== user : sp.kind === 'punt')) d.go('cover');
   else if (c && c.ai.runner && sp.away) d.go('run', { cut: d.shot === 'kickAir' && c.team !== sim.play.offTeam });
   else if (place && !sp.blocked) d.go('kick'); else if (recv) d.go('field'); else if (sp.away) d.go('kickAir');
   return true;

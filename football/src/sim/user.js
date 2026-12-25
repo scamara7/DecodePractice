@@ -5,7 +5,7 @@ import { clamp, headingOf, hypot2, lerp } from '../core/math.js';
 import { toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
-import { kickInput } from '../football/special.js';
+import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
 export const CHARGE = 0.55;       // seconds of holding from the softest throw to the hardest
@@ -15,7 +15,7 @@ export function userPlayer(sim) {
   const team = sim.settings.user; if (team === null || team === undefined) return null;
   const c = sim.carrier(), play = sim.play;
   if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
-  if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away ? play.userCover : play.qb] || null;
+  if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away && (play.special.blocked || !isPlace(play.special.kind)) ? play.userCover : play.qb] || null;
   if (play.offTeam === team) {
     if (sim.ball.state === 'air' && sim.ball.to >= 0) return sim.players[sim.ball.to];
     return sim.players[play.qb] || null;

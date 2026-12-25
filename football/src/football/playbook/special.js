@@ -30,7 +30,7 @@ function placeKick() {
     LE: S(-2.58, -0.85, 'T', 'three', 'wall'), RE: S(2.58, -0.85, 'TE', 'three', 'wall'), LW: S(-3.4, -1.5, 'TE', 'two', 'wall'), RW: S(3.4, -1.5, 'TE', 'two', 'wall'),
     H: S(0.5, -HOLD, 'P', 'holder', 'hold'), K: S(-2.2, -HOLD - 2.7, 'K', 'kicker', 'kick'),
   };
-  const D = { E1: S(-4.7, 0.9, 'CB', 'two', 'edge', { side: -1 }), E2: S(5.4, 0.9, 'CB', 'two', 'edge', { side: 1 }), B: S(0.5, 26, 'FS', 'safety', 'deep') };
+  const D = { E1: S(-4.7, 0.9, 'CB', 'two', 'edge', { side: -1 }), E2: S(5.05, 0.9, 'CB', 'two', 'edge', { side: 1 }), B: S(0.5, 26, 'FS', 'safety', 'deep') };
   ['DE', 'DT', 'DT', 'DT', 'DT', 'DE', 'OLB'].forEach((p, i) => { D['R' + (i + 1)] = S([-3.1, -2.1, -1.2, -0.3, 0.6, 1.5, 2.4][i], 0.85, p, 'three', 'push'); }); D.L = S(3.3, 1.3, 'OLB', 'two', 'push');
   // everybody has the man on his outside shoulder; the edge on the kicker's far side is left to run the long way round
   for (const [o, d] of [['LW', 'E1'], ['LE', 'R1'], ['LT', 'R2'], ['LG', 'R3'], ['C', 'R4'], ['RG', 'R5'], ['RT', 'R6'], ['RE', 'R7'], ['RW', 'L']]) A[o].on = d;
@@ -45,8 +45,8 @@ function punt({ roomL, roomR, deep }) {
   };
   const D = {
     J1: S(-g(roomL) - 0.7, 1.4, 'CB', 'db', 'jam', { on: 'GL' }), J2: S(-g(roomL) + 0.9, 1.4, 'WR', 'db', 'jam', { on: 'GL' }), J3: S(g(roomR) + 0.7, 1.4, 'CB', 'db', 'jam', { on: 'GR' }),
-    R1: S(-4.6, 1, 'OLB', 'two', 'rush', { on: 'LW' }), R2: S(-2.3, 1, 'DE', 'three', 'rush', { on: 'LT' }), R3: S(-0.8, 1, 'MLB', 'three', 'rush', { on: 'LG' }), R4: S(0.8, 1, 'DE', 'three', 'rush', { on: 'RG' }), R5: S(2.3, 1, 'OLB', 'three', 'rush', { on: 'RT' }), R6: S(4.6, 1, 'SS', 'two', 'rush', { on: 'RW' }),
-    U: S(0.6, 7, 'FS', 'two', 'up', { on: 'PP' }), RET: S(0, deep, 'HB', 'safety', 'return'),
+    R1: S(-4.6, 1, 'OLB', 'two', 'rush', { on: 'LW' }), R2: S(-2.3, 1, 'DE', 'three', 'rush', { on: 'LT' }), R3: S(-0.8, 1, 'MLB', 'three', 'rush', { on: 'LG' }), R4: S(0.8, 1, 'DE', 'three', 'rush', { on: 'RG' }), R5: S(2.3, 1, 'OLB', 'three', 'rush', { on: 'RT' }), R6: S(g(roomR) - 0.9, 1.4, 'SS', 'db', 'jam', { on: 'GR' }),
+    U: S(3.2, 6, 'FS', 'two', 'up', { on: 'PP' }), RET: S(0, deep, 'HB', 'safety', 'return'),
   };
   return { A, D, ball: [0, 0], spot: [0, -PUNT] };
 }

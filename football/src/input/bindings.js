@@ -13,7 +13,7 @@ export const GROUPS = [
   { id: 'catch', label: 'Ball in the air' },
   { id: 'def', label: 'Defense' },
   { id: 'kick', label: 'Kicking' },
-  { id: 'field', label: 'Fielding a punt' },
+  { id: 'field', label: 'Fielding a kick' },
   { id: 'any', label: 'Any time' },
 ];
 

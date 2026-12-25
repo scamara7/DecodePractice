@@ -80,7 +80,7 @@ export class Game {
     this.playCall();
   }
   setSticks() { this.first = this.los + this.dir * 10 * YD; if ((this.goalZ - this.first) * this.dir <= 0) this.first = this.goalZ; }
-  playCall() { this.sim.play.special = null; this.call.off = this.call.def = null; this.call.flip = false; this.setPhase('playcall'); }
+  playCall() { const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = false; this.setPhase('playcall'); }
 
   callPlay(side, id, flip) {
     if (side === 'O' && (id === 'punt' || id === 'fg')) { if (this.phase === 'playcall') this.kickCalled = id; return; }

@@ -175,8 +175,8 @@ void main() {
         }
       }
       // midfield mark
-      vec2 m = vec2(p.y, -p.x) / 14.5;
-      if (max(abs(m.x), abs(m.y)) < .5) { color = texture(uLogo, vec2(m.x + .5, .5 - m.y)); white *= 1. - color.a; }
+      vec2 m = vec2(p.y, -p.x) / 11.6;
+      if (max(abs(m.x), abs(m.y)) < .5) { color = texture(uLogo, vec2(m.x + .5, .5 - m.y)); white *= 1. - color.a; color.a *= .93; }
     }
     if (a.y > ${f(FIELD.GOAL_Z + FIELD.GOAL_LINE_W)}) {
       // end zone: team colour, the city at one end and the nickname at the other

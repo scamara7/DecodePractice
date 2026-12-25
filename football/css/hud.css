@@ -84,8 +84,16 @@
 .mk.on .mk-n { background: var(--flag); color: var(--ink); }
 .mk.on .jaw { border-color: var(--flag); }
 .mk.on .mk-sub { background: var(--flag); color: var(--ink); }
-.mk.on { z-index: 2; }
+.mk.on { z-index: 9 !important; }
 .mk.pre .jaw { display: none; }
+.mk.pre .mk-in { display: flex; transform: translate(-50%, -1.75rem); background: var(--ink); box-shadow: 0 0 0 1px rgba(255,255,255,.28); }
+.mk.pre .mk-n { position: static; width: 1.4rem; background: var(--paper); color: var(--ink); font-size: 1.2rem; }
+.mk.pre .mk-sub { position: static; transform: none; padding: 0 .45rem 0 .4rem; line-height: 1.6rem; }
+.mk.pre .mk-hit { left: -.3rem; right: -.3rem; width: auto; top: -.58rem; height: 2.75rem; }
+.mk.pre[data-off] .mk-ar { top: .35rem; left: auto; right: auto; }
+.mk.pre[data-off=l] .mk-ar { left: -.75rem; }
+.mk.pre[data-off=r] .mk-ar { right: -.75rem; }
+.mk-ln { position: absolute; left: -1px; top: -.15rem; width: 2px; height: 1px; background: var(--paper); transform-origin: 0 0; transform: scaleY(0); }
 .mk.gone { opacity: .35; }
 .mk-ch { display: none; position: absolute; left: -.72rem; top: -2.3rem; width: 1.44rem; height: .4rem; background: var(--ink); }
 .mk.charging .mk-ch { display: block; }

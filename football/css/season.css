@@ -180,7 +180,14 @@
 [data-layout=wide] .sbody > * { max-width: 62rem; margin-left: auto; margin-right: auto; } [data-layout=wide] .stabs { padding: 0 4rem; } [data-layout=wide] .snav { max-width: none; }
 [data-layout=wide] .cupday h2 { font-size: 8rem; } [data-layout=wide] .tpick-n h2 { font-size: 9rem; }
 @media (hover: hover) { .ui:not([data-device=touch]) .srow:hover, .ui:not([data-device=touch]) .sline:hover, .ui:not([data-device=touch]) .gline:hover { background: #f4f4f2; } }
-.season .men th, .season .men td.n { padding-left: .5rem; }
+.season .men th, .season .men td.n { padding-left: .45rem; white-space: nowrap; }
 .season .men td.n { font-size: 1.2rem; }
 .season .men.rec td.n, .season .men.sc td.n { font-size: 1.45rem; }
 [data-layout=short] .tpick-i { left: 17.5rem; bottom: 1rem; width: 9.6rem; } [data-layout=short] .tpick-b { bottom: 1rem; } [data-layout=short] .tpick-k { height: 78%; }
+.pad.one { padding-top: .9rem !important; } .pad.one .btn { width: 100%; }
+.cupday { position: relative; } .cupday > :not(.rain) { position: relative; z-index: 1; }
+.rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .rain i { position: absolute; top: -1rem; width: .5rem; height: .95rem; opacity: 0; animation: fall 4s linear 5; will-change: transform; }
+@keyframes fall { 0% { opacity: 1; transform: none; } 95% { opacity: 1; } 100% { opacity: 0; transform: translateY(38rem) rotate(var(--r)) rotateX(var(--r)); } }
+@media (prefers-reduced-motion: reduce) { .rain { display: none; } .sbody.in, .cupday .cup { animation: none; } }
+.ui:has(.season.on) .toasts { bottom: calc(var(--sb) + 8.2rem); } .ui:has(.season.on) .toast { background: var(--ink); color: #fff; }
+[data-layout=short]:has(.season.on) .toasts { bottom: 1rem; left: calc(50% + 6.75rem); }

@@ -38,7 +38,7 @@ export function createSeason(env, bus, nav) {
     cut(x) { if (v.sure !== 'cut') { v.sure = 'cut'; return draw(); } v.sure = null; stack.pop(); ask({ do: 'cut', pid: +x }); }, sure(x) { if (v.sure !== x) { v.sure = x; return draw(); } v.sure = null; ask({ do: x }); },
     open(x) { stack = []; tab = 'week'; ask({ do: 'open', slot: +x }); }, erase(x) { if (v.sure !== `erase${x}`) { v.sure = `erase${x}`; return draw(); } v.sure = null; ask({ do: 'erase', slot: +x }); },
     new(x) { v.slot = +x; open('pickteam'); }, create(x) { stack = []; tab = 'week'; tops.clear(); ask({ do: 'create', slot: v.slot ?? 0, user: x, minutes: v.minutes ?? 5, difficulty: v.difficulty ?? 'pro', seed: (Date.now() % 4e9) | 0 }); },
-    seen() { C.was = null; tab = 'week'; v.wk = null; draw(); r.body.scrollTop = 0; }, back() { stack.pop(); v.sure = null; draw(); if (tops.has(shown)) r.body.scrollTop = tops.get(shown); }, title() { stack = []; nav.show('title'); }, none() {},
+    simto(x) { v.wk = null; tab = 'week'; ask({ do: 'simTo', week: +x }); }, seen() { C.was = null; tab = 'week'; v.wk = null; draw(); r.body.scrollTop = 0; }, back() { stack.pop(); v.sure = null; draw(); if (tops.has(shown)) r.body.scrollTop = tops.get(shown); }, title() { stack = []; nav.show('title'); }, none() {},
   };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || !C) return; const a = b.dataset.a; if (a !== 'none') sound(a === 'back' || a === 'title' ? 'back' : ['set', 'tab', 'wk', 'ti'].includes(a) ? 'move' : 'select'); DO[a]?.(b.dataset.x); });
   return {

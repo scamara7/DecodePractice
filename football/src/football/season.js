@@ -94,10 +94,12 @@ let powers = { key: '', S: null, N: null };
 /** Strength of every team this week, and the average team. */
 export function powerTable(L) { const key = `${L.seed}:${L.year}:${L.week}:${L.phase}:${IDS.map((i) => L.teams[i].men.reduce((s, m) => s + (m.out ? 1 : 0) + m.legs + overall(m), 0).toFixed(3) + Object.values(L.teams[i].depth).map((d) => d[0]).join('')).join()}`; if (powers.key !== key) { const S = {}; for (const id of IDS) S[id] = strength(gameRoster(L, id)); powers = { key, S, N: leagueNorm(IDS.map((i) => S[i])) }; } return powers; }
 // what ten points of each part of a team are worth on the scoreboard in fifteen-minute quarters (fitted to the quick simulator)
-const WORTH = { short: 1.9, mid: 1.6, deep: 0.8, aware: 1.4, legs: 0.6, rec: 3.6, back: 1.6, pb: 3.2, rb: 2.3, rush: 2.9, runD: 3.2, man: 2.4, zone: 3.6, kick: 0.8, leg: 0.1, punt: 0.4 };
-export const edgeOf = (L, id) => { const { S, N } = powerTable(L); let e = 0; for (const k in WORTH) e += (S[id][k] - N[k]) / 10 * WORTH[k]; return e; };
+const WORTH = { short: 3.8, mid: 2.3, deep: 1.3, aware: 1.5, rec: 4.0, back: 1.4, pb: 4.7, rb: 1.5, rush: 4.4, runD: 2.2, man: 2.8, zone: 4.4, kick: 0.5, leg: 0.4, punt: 0.7 };
+export const edgeOf = (L, id) => { const { S, N } = powerTable(L); let e = 0; for (const k in WORTH) e += (S[id][k] - N[k]) / 10 * WORTH[k]; return e * Math.pow(L.minutes / 15, 0.3); }
+/** How far a result strays from the forecast, in points: a short game has fewer of them. */
+const spread = (L) => 12.8 * Math.pow(L.minutes / 15, 0.15);
 /** Points the home side is better by, and the chance that it wins. */
-export function forecast(L, g) { const m = edgeOf(L, g.h) - edgeOf(L, g.a) + 1.4, sd = 13.4; return { margin: m, home: phi(m / sd) }; }
+export function forecast(L, g) { const m = edgeOf(L, g.h) - edgeOf(L, g.a) + 1.3, sd = spread(L); return { margin: m, home: phi(m / sd) }; }
 const phi = (z) => 1 / (1 + Math.exp(-1.66 * z));
 
 // ---------------------------------------------------------------- the table
@@ -136,11 +138,11 @@ export function standings(L, R = records(L)) {
 /** The chance of each team to finish in the first four, first, and to win it all, from playing the rest of the season many times. */
 export function odds(L, n = 500) {
   const key = `${L.seed}:${L.year}:${L.week}:${L.phase}`; if (odds.key === key) return odds.out;
-  const rng = dice(L, 'odds'), R = records(L), E = Object.fromEntries(IDS.map((id) => [id, edgeOf(L, id)])), out = Object.fromEntries(IDS.map((id) => [id, { in: 0, top: 0, champ: 0 }])), left = L.games.filter((g) => !g.r && g.w < WEEKS);
-  const duel = (a, b) => (E[a] - E[b] + 1.4 + rng.normal(0, 13.4) > 0 ? a : b), cup = L.games.filter((g) => g.w >= WEEKS);
+  const sd = spread(L), rng = dice(L, 'odds'), R = records(L), E = Object.fromEntries(IDS.map((id) => [id, edgeOf(L, id)])), out = Object.fromEntries(IDS.map((id) => [id, { in: 0, top: 0, champ: 0 }])), left = L.games.filter((g) => !g.r && g.w < WEEKS);
+  const duel = (a, b) => (E[a] - E[b] + 1.3 + rng.normal(0, sd) > 0 ? a : b), cup = L.games.filter((g) => g.w >= WEEKS);
   for (let i = 0; i < n; i++) {
     const W = {}, N = {}; for (const id of IDS) { W[id] = R[id].w + R[id].t / 2; N[id] = R[id].pf - R[id].pa; }
-    for (const g of left) { const m = E[g.h] - E[g.a] + 1.4 + rng.normal(0, 13.4); W[m > 0 ? g.h : g.a]++; N[g.h] += m; N[g.a] -= m; }
+    for (const g of left) { const m = E[g.h] - E[g.a] + 1.3 + rng.normal(0, sd); W[m > 0 ? g.h : g.a]++; N[g.h] += m; N[g.a] -= m; }
     let four = cup.length ? null : [...IDS].sort((a, b) => W[b] - W[a] || N[b] - N[a]).slice(0, 4), two;
     if (cup.length) { const semi = cup.filter((g) => g.w === WEEKS); four = [semi[0].h, semi[1].h, semi[1].a, semi[0].a]; two = semi.map((g) => (g.r ? winner(g) : duel(g.h, g.a))); } else two = [duel(four[0], four[3]), duel(four[1], four[2])];
     const last = cup.find((g) => g.w > WEEKS); for (const id of four) out[id].in++; out[four[0]].top++; out[last?.r ? winner(last) : duel(two[0], two[1])].champ++;
@@ -163,9 +165,11 @@ const seedFor = (L, g) => (g.seed + L.week * 7) >>> 0;
 /** Everything the quick simulator, or the played game, has to know about this game. */
 export function gameSetup(L, g) { return { rosters: [gameRoster(L, g.h), gameRoster(L, g.a)], plans: [L.teams[g.h].plan, L.teams[g.a].plan], home: g.h, away: g.a, time: g.time, weather: g.weather, minutes: L.minutes, difficulty: L.difficulty, seed: seedFor(L, g), userTeam: g.h === L.user ? 0 : 1 }; }
 /** A game nobody plays. from: the situation it is taken over in (career.js, when he leaves early). */
+/** How far the games on paper lean from the real league towards what the played game gives: tools/season-played.mjs shows both. */
+export const liftOf = (minutes) => clamp((15 - minutes) / 10, 0, 1); // short games are drawn together, a full hour stays the real league
 export function simulate(L, g, from = null) {
   const s = gameSetup(L, g), { N } = powerTable(L), side = (i) => ({ id: i ? g.a : g.h, roster: s.rosters[i], plan: s.plans[i], power: strength(s.rosters[i]) });
-  const q = quickGame({ home: side(0), away: side(1), seed: s.seed, minutes: L.minutes, weather: g.weather, must: g.w >= WEEKS, norm: N, from: from || undefined });
+  const q = quickGame({ home: side(0), away: side(1), seed: s.seed, minutes: L.minutes, lift: liftOf(L.minutes), weather: g.weather, must: g.w >= WEEKS, norm: N, from: from || undefined });
   return { s: q.score, line: q.line, ot: q.overtime, team: q.team, rows: [...q.players.values()].map((r) => ({ ...r, pid: r.man.pid })), sc: q.scoring.map((x) => [x.team, x.q, x.clock, x.score[0], x.score[1], News.scoreText(x)]) };
 }
 /** Write a result into the book: the box score, every man's season, tired legs and injuries. */

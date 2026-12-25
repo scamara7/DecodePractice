@@ -55,13 +55,14 @@ const LIVE = 5.6;
 
 export function quickGame(o) {
   const rng = new Rng(o.seed), sides = [o.home, o.away], S = sides.map((s) => s.power || strength(s.roster)), N = o.norm || leagueNorm(S), T = sides.map((s) => tendencyOf(s.id)), F = o.from || {};
-  const ql = (o.minutes || 15) * 60, slow = runoff(o.minutes || 15), wet = o.weather === 'rain' ? 1 : o.weather === 'snow' ? 1.4 : 0;
+  const ql = (o.minutes || 15) * 60, slow = runoff(o.minutes || 15) * (1 - 0.2 * (o.lift ?? 0)), wet = o.weather === 'rain' ? 1 : o.weather === 'snow' ? 1.4 : 0;
   const g = { score: F.score ? [...F.score] : [0, 0], line: F.line ? F.line.map((l) => [...l]) : [[0, 0, 0, 0], [0, 0, 0, 0]], q: F.quarter || 1, clock: F.clock ?? ql, poss: F.possession ?? rng.int(0, 1), ytg: 70, down: 1, togo: 10, to: F.timeouts ? [...F.timeouts] : [3, 3], ot: false, done: false };
   const second = F.second ?? 1 - g.poss, team = [box(), box()], rows = new Map(), drives = [], scoring = [], calls = [{}, {}]; let drive = null, otHad = [0, 0];
   const R = (t, m) => { const k = t + ':' + m.num; let r = rows.get(k); if (!r) rows.set(k, (r = { team: t, num: m.num, man: m, pos: m.pos, ...row() })); return r; };
   // men who come off the bench for some of the snaps
   const pool = sides.map((s, t) => { const by = (p, n) => (s.roster.by[p] || []).filter((m) => !m.out).slice(0, n), st = S[t]; return { hb: by('HB', 3), wr: by('WR', 5), te: by('TE', 2), dl: [...by('DE', 4), ...by('DT', 4)], qb: st.o[0] }; });
   const G = { sim: { settings: { quarterLen: ql }, teams: sides }, togo: 10, ytg: 70, toGoYards() { return this.togo; }, yardsToGoal() { return this.ytg; } };
+  const K = o.lift ?? 0; // 0: the real league. 1: the game as it comes out on the field here, where throws and runs gain a little more
   const D = (a, b) => (a - b) / 10, home = o.neutral ? 0 : 0.011;
 
   const addPoints = (t, n, note) => { g.score[t] += n; const q = g.q - 1; while (g.line[0].length <= q) { g.line[0].push(0); g.line[1].push(0); } g.line[t][q] += n; if (note) scoring.push({ team: t, q: g.q, clock: Math.max(0, Math.round(g.clock)), points: n, score: [...g.score], ...note }); };
@@ -131,11 +132,11 @@ export function quickGame(o) {
 
     if (isRun) {
       const H = pool[t].hb, u = rng.next(), c = u < 0.05 ? pool[t].qb : u < 0.77 || H.length < 2 ? H[0] || pool[t].qb : u < 0.96 || H.length < 3 ? H[1] : H[2], C = R(t, c), z = D(A.rb, N.rb) * 0.6 + D(running(c), N.back) * (c.pos === 'QB' ? 0 : 0.45) - D(B.runD, N.runD) * 0.85 + RUN_EDGE[fam] + ready * 0.35 + edge * 4;
-      y = quantile(RUN, clamp(rng.next() + 0, 0, 1)); y += (g.down >= 3 && lng <= 2 ? 0.7 : 0) + z * 0.8 + (y > 4 ? z * y * 0.10 : 0); if (g.ytg <= 6 && y > 1) y *= 0.86; y = Math.round(Math.max(y, -(100 - g.ytg) - 1)); if (y >= g.ytg) { y = g.ytg; td = t; }
+      y = quantile(RUN, clamp(rng.next() + 0, 0, 1)); y += (g.down >= 3 && lng <= 2 ? 0.7 : 0) + z * 0.8 + (y > 4 ? z * y * 0.10 : 0) + (y > 1 ? K * (0.35 + y * 0.12) : 0); if (g.ytg <= 6 && y > 1) y *= 0.86; y = Math.round(Math.max(y, -(100 - g.ytg) - 1)); if (y >= g.ytg) { y = g.ytg; td = t; }
       X.rushes++; X.rushYds += y; C.car++; C.rushYds += y; C.rushLong = Math.max(C.rushLong, y); if (td !== null) { X.rushTD++; C.rushTD++; note = { how: 'run', by: c, yards: y }; }
       if (td === null) { const m = tackler(d, y < 1 ? [6, 3, 0.4, 1] : y < 8 ? [3.4, 4.6, 1.2, 2.2] : [0.3, 1.8, 3, 4]), M = R(d, m); stop = rng.chance(y > 6 ? 0.2 : 0.09); if (!stop || rng.chance(0.6)) { M.tkl++; if (y < 0) M.tfl++; } if (rng.chance((0.015 + wet * 0.003) * (1.6 - c.rt.carrying / 140))) { X.fumbles++; M.ff++; if (rng.chance(0.5)) turn = { why: 'FUMBLE', by: m, at: g.ytg - y }; } }
     } else {
-      const hot = fam === 'pressure', slowPlay = kind === 'deep' ? 1.45 : kind === 'quick' ? 0.6 : 1.05, pass = D(B.rush, N.rush) - D(A.pb, N.pb), pSack = 0.0575 * slowPlay * Math.exp(0.55 * pass - 0.18 * D(A.aware, N.aware) - 0.25 * ready + (hot ? 0.4 : 0)) * (lng > 8 && g.down === 3 ? 1.35 : 1) * (g.ytg < 6 ? 0.6 : 1), qb = pool[t].qb;
+      const hot = fam === 'pressure', slowPlay = kind === 'deep' ? 1.45 : kind === 'quick' ? 0.6 : 1.05, pass = D(B.rush, N.rush) - D(A.pb, N.pb), pSack = 0.0575 * (1 - 0.36 * K) * slowPlay * Math.exp(0.55 * pass - 0.18 * D(A.aware, N.aware) - 0.25 * ready + (hot ? 0.4 : 0)) * (lng > 8 && g.down === 3 ? 1.35 : 1) * (g.ytg < 6 ? 0.6 : 1), qb = pool[t].qb;
       if (rng.chance(pSack)) {
         y = -Math.min(100 - g.ytg, clamp(Math.round(rng.normal(6.6, 2.7)), 1, 16)); X.sacks++; X.sackYds -= y; Q.sacked++;
         const m = hot && rng.chance(0.35) ? rng.pick([B.d[8], B.d[4], B.d[5]]) : rng.weighted(pool[d].dl, pool[d].dl.map((q, i) => Math.exp((Math.min(96, rushing(q)) - 84) / 11) * (q.pos === 'DE' ? 1.35 : 0.8) * ((i % 4) < 2 ? 1 : 0.45))), M = R(d, m); M.sack++; M.tkl++; M.tfl++;
@@ -149,11 +150,11 @@ export function quickGame(o) {
         const men = pool[t], pickFrom = [], w = []; const add = (m, v) => { if (m) { pickFrom.push(m); w.push(v * Math.exp((catching(m) - (m.pos === 'HB' ? 68 : m.pos === 'TE' ? 78 : 84)) / 16)); } };
         men.wr.forEach((m, i) => add(m, [0.26, 0.21, 0.155, 0.035, 0.015][i] * (k > 3 ? 1.35 : k === 0 ? 0.7 : 1))); men.te.forEach((m, i) => add(m, [0.19, 0.05][i] * (k > 4 ? 0.55 : k === 0 ? 0.8 : 1.05))); men.hb.forEach((m, i) => add(m, [0.12, 0.05, 0.01][i] * (k === 0 ? 2.6 : k === 1 ? 0.9 : 0.08)));
         const m = rng.weighted(pickFrom, w), M = R(t, m), acc = k < 3 ? D(A.short, N.short) : k < 5 ? D(A.mid, N.mid) : D(A.deep, N.deep), z = acc * 0.62 + D(catching(m), m.pos === 'HB' ? N.rec - 14 : N.rec) * 0.34 - cover * 0.62 + (EDGE[off.group]?.[fam] ?? 0) - pass * 0.22 + ready * 0.28 + edge * 5 - wet * 0.12;
-        const pc = sigmoid(Math.log(a[3] / (1 - a[3])) + z - (g.ytg < 12 ? 0.42 : g.ytg < 20 ? 0.15 : 0) + 0.06), pi = clamp(a[4] * Math.exp(-0.75 * z - 0.3 * D(A.aware, N.aware)) * (late && lead < 0 ? 1.35 : 0.96), 0.001, 0.25), u = rng.next();
+        const pc = sigmoid(Math.log(a[3] / (1 - a[3])) + z - (g.ytg < 12 ? 0.42 : g.ytg < 20 ? 0.15 : 0) + 0.06 + 0.2 * K), pi = clamp(a[4] * Math.exp(-0.75 * z - 0.3 * D(A.aware, N.aware)) * (late && lead < 0 ? 1.35 : 0.96), 0.001, 0.25), u = rng.next();
         X.passAtt++; Q.att++; M.tgt++;
         if (u < pi) { const by = k < 2 ? rng.pick([B.d[4], B.d[5], B.d[7], B.d[8], B.d[10]]) : rng.weighted(B.d.slice(5), [0.9, 1.5, 1.4, 1, 1.5, 1.1]), at = clamp(g.ytg - rng.range(a[0], a[1]), -6, 97); X.ints++; Q.int++; R(d, by).pick++; R(d, by).pd++; turn = { why: 'INT', by, at }; y = 0; }
         else if (u < pi + pc * (1 - a[4])) {
-          const air = Math.min(rng.int(a[0], Math.min(a[1], Math.max(a[0], g.ytg + 6))), g.ytg), yac = a[5] * (1 + z * 0.12 + (fam === 'man' ? 0.06 : 0)) * Math.pow(-Math.log(1 - rng.next()), 1.3) / 1.166; y = Math.round(air + (air >= g.ytg ? 0 : Math.max(0, yac))); if (y >= g.ytg) { y = g.ytg; td = t; } y = Math.max(y, -(100 - g.ytg));
+          const air = Math.min(rng.int(a[0], Math.min(a[1], Math.max(a[0], g.ytg + 6))), g.ytg), yac = a[5] * (1 + 0.32 * K + z * 0.12 + (fam === 'man' ? 0.06 : 0)) * Math.pow(-Math.log(1 - rng.next()), 1.3) / 1.166; y = Math.round(air + (air >= g.ytg ? 0 : Math.max(0, yac))); if (y >= g.ytg) { y = g.ytg; td = t; } y = Math.max(y, -(100 - g.ytg));
           X.comp++; X.passYds += y; Q.cmp++; Q.passYds += y; M.rec++; M.recYds += y; M.recLong = Math.max(M.recLong, y);
           if (td !== null) { X.passTD++; Q.passTD++; M.recTD++; note = { how: 'pass', by: m, from: qb, yards: y }; }
           else { stop = rng.chance(y < 4 ? 0.1 : 0.24); const h = tackler(d, k < 2 ? [0.4, 3.4, 3.4, 2] : [0.1, 1.4, 4.4, 3.2]), E = R(d, h); if (!stop || rng.chance(0.6)) { E.tkl++; if (y < 0) E.tfl++; } if (rng.chance(0.0105 + wet * 0.002)) { X.fumbles++; E.ff++; if (rng.chance(0.5)) turn = { why: 'FUMBLE', by: h, at: g.ytg - y }; } }

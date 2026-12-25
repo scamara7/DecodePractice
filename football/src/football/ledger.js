@@ -33,7 +33,7 @@ export function sayLine(r, short = false) {
   if (n('att') > 4) out.push(`${n('cmp')} of ${n('att')}, ${n('passYds')} ${y}${td('passTD')}${n('int') ? `, ${short ? `${n('int')} int` : s(n('int'), 'interception')}` : ''}`);
   if (n('car') > 3 || n('rushYds') > 25 || (n('car') && !out.length && !n('rec'))) out.push(`${n('car')} for ${n('rushYds')} ${short ? 'rushing' : 'on the ground'}${td('rushTD')}`);
   if (n('rec')) out.push(`${n('rec')} for ${n('recYds')} ${short ? 'receiving' : 'through the air'}${td('recTD')}`);
-  if (!out.length && (n('tkl') || n('sack') || n('pick') || n('pd'))) out.push([n('sack') && s(n('sack'), 'sack'), n('pick') && s(n('pick'), 'interception'), n('ff') && s(n('ff'), 'forced fumble'), n('tkl') && s(n('tkl'), 'tackle'), !n('pick') && !n('sack') && n('pd') && `${n('pd')} broken up`].filter(Boolean).slice(0, 3).join(', '));
+  if (!out.length && (n('tkl') || n('sack') || n('pick') || n('pd'))) out.push([n('sack') && s(n('sack'), 'sack'), n('pick') && s(n('pick'), 'interception'), n('tkl') && s(n('tkl'), 'tackle'), n('ff') && s(n('ff'), 'forced fumble'), !n('pick') && !n('sack') && n('pd') && `${n('pd')} broken up`].filter(Boolean).slice(0, 3).join(', '));
   if (!out.length && n('fga')) out.push(`${n('fgm')} of ${n('fga')} field goals, long ${n('fgLong')}`);
   if (!out.length && n('punts')) out.push(`${s(n('punts'), 'punt')}, ${(n('puntYds') / n('punts')).toFixed(1)} net`);
   return out.slice(0, 2).join('; ');

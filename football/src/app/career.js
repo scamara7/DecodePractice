@@ -41,7 +41,7 @@ export class Career {
   async play(again = false) {
     const L = this.L, g = L && S.gameOf(L, L.user); if (!g || g.r) return; const s = S.gameSetup(L, g), app = this.app, live = again ? this.live : null; if (!live) this.keepLive(null);
     this.on = true; this.game = g; this.phase = ''; this.sc = live?.sc || []; this.done = false; this.rosters = s.rosters;
-    await app.startGame({ home: s.home, away: s.away, userTeam: s.userTeam, minutes: s.minutes, difficulty: s.difficulty, time: s.time, weather: s.weather, keep: true, again: !!live, sim: { rosters: s.rosters, prep: makePrep(s.plans), seed: live ? (s.seed + live.snap.playNo * 131) >>> 0 : s.seed } });
+    await app.startGame({ home: s.home, away: s.away, userTeam: s.userTeam, minutes: s.minutes, difficulty: s.difficulty, time: s.time, weather: s.weather, keep: true, again: !!live, note: S.weekName(g.w), sim: { rosters: s.rosters, prep: makePrep(s.plans), seed: live ? (s.seed + live.snap.playNo * 131) >>> 0 : s.seed } });
     if (live) { restore(app.session.sim, live.snap); app.session.lastPhase = ''; } this.score = [...app.session.sim.game.score];
   }
   /** Called once a tick while a season game is on. */
@@ -76,6 +76,8 @@ const ACTIONS = {
   erase(C, o) { store.del(KEY + o.slot); store.del(LIVE + o.slot); C.index.slots[o.slot] = null; if (C.index.last === o.slot) C.index.last = C.index.slots.findIndex(Boolean); if (C.slot === o.slot) { C.L = null; C.slot = -1; C.live = null; } store.set(INDEX, JSON.stringify(C.index)); C.version++; },
   play(C) { C.play(false); }, resume(C) { C.play(true); },
   sim(C) { if (C.live) return ACTIONS.rest(C); C.finish(null); },
+  /** Several weeks at once, up to the one that is asked for. */
+  simTo(C, o) { const L = C.L; if (C.live) ACTIONS.rest(C); while (S.playing(L) && L.week < o.week) { const w = S.finishWeek(L, null); C.was = { w, y: L.year }; } if (L.phase !== 'review') C.was = null; C.save(); },
   /** Let the computer finish a game that was left. */
   rest(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = S.simulate(L, g, toPaper(l.snap)), box = new Map(r.rows.map((x) => [x.pid, x])); mergeLive(C, g, l, r, box); C.finish(r); },
   concede(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = l ? partOf(C, g, l) : S.simulate(L, g), i = g.h === L.user ? 0 : 1; if (r.s[i] >= r.s[1 - i]) { r.s = i ? [r.s[1] > 0 ? 7 : 2, 0] : [0, 2]; r.s[i] = 0; r.s[1 - i] = 2; r.line = [[0, 0, 0, r.s[0]], [0, 0, 0, r.s[1]]]; r.sc = [[1 - i, 4, 0, r.s[0], r.s[1], 'Forfeit']]; } C.finish(r); },

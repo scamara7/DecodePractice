@@ -88,7 +88,7 @@ export class App {
   async startGame(o = {}) {
     const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty }, ...o.sim });
-    this.enter('huddle'); if (!o.again) this.show.opening(s);
+    this.enter('huddle'); if (!o.again) this.show.opening(s, o.note);
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {

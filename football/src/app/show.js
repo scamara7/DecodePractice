@@ -1,6 +1,7 @@
 // The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
 // television does when it is not. It reads the game and never changes it.
 import { YD } from '../core/units.js';
+import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
 import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
@@ -84,7 +85,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD;
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD;
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
@@ -114,7 +115,8 @@ export class Show {
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'final' || g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
     if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
-    if (play.special) return d.go(b.state === 'air' ? 'kickAir' : c && c.ai.runner ? 'run' : 'kick');
+    if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
+    if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
     if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base });
     if (g.phase === 'live') {
@@ -128,8 +130,8 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    if (g.phase === 'dead' && !fixed && !play.special && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
-    if (g.phase === 'dead' && g.phaseT > 1.1 && !this.wiping) return this.reaction(g, play);
+    if (g.phase === 'dead' && !fixed && !play.special && !play.quick && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+    if (g.phase === 'dead' && g.phaseT > 1.1 && !this.wiping && !play.quick) return this.reaction(g, play);
     return undefined;
   }
 

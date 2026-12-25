@@ -58,6 +58,16 @@ export function remember(sim) {
   if (m.id !== c.id) { m.id = c.id; m.n = 0; }
   m.i = (m.i + 1) % KEEP; m.n = Math.min(KEEP, m.n + 1); const o = m.i * 4; m.a[o] = c.p.x; m.a[o + 1] = c.p.z; m.a[o + 2] = c.v.x; m.a[o + 3] = c.v.z;
 }
+/** The same for all eleven on offense, for defenders who have more than one man to look after. */
+export function rememberRoutes(sim) {
+  const T = sim.routes || (sim.routes = { a: new Float64Array(KEEP * 4 * 22), i: 0, n: 0, t: -1 }); if (sim.play.t < T.t) T.n = 0; T.t = sim.play.t;
+  T.i = (T.i + 1) % KEEP; T.n = Math.min(KEEP, T.n + 1); const o = T.i * 88; for (const e of sim.players) { const k = o + e.id * 4; T.a[k] = e.p.x; T.a[k + 1] = e.p.z; T.a[k + 2] = e.v.x; T.a[k + 3] = e.v.z; }
+}
+/** Where r was `lag` seconds ago and where that would have taken him by now. */
+export function glimpse(sim, r, lag, out) {
+  const T = sim.routes; if (!T || T.n < 2) { out.x = r.p.x; out.z = r.p.z; out.vx = r.v.x; out.vz = r.v.z; return out; } const k = Math.min(T.n - 1, KEEP - 1, Math.round(lag * 60)), o = ((T.i - k + KEEP) % KEEP) * 88 + r.id * 4, t = k / 60;
+  out.vx = T.a[o + 2]; out.vz = T.a[o + 3]; out.x = T.a[o] + out.vx * t; out.z = T.a[o + 1] + out.vz * t; return out;
+}
 const _seen = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 /** The ball carrier as e believes him to be: position now, as far as he can tell from `lag` seconds ago. */
 export function seen(sim, c, lag) {
@@ -69,12 +79,13 @@ export function seen(sim, c, lag) {
  * The angle: the first place on the runner's way where e can be as early as he is. The runner is expected to bend toward
  * the goal line he is after (up = +1 or -1 along z) and cannot leave the field.
  */
-export function cutOff(e, c, up, out = {}) {
-  const s = Math.max(3.5, hypot2(c.v.x, c.v.z)); let dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = 0; const h = 0.12;
+export function cutOff(e, c, up, out = {}, top = 0, early = 0) {
+  let s = Math.max(3.5, hypot2(c.v.x, c.v.z)), dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = 0; const h = 0.12;
   for (let i = 0; i < 40; i++) {
+    if (top > s) s += (top - s) * 0.10; // a man in the open will not stay as slow as he is now
     const k = i * h < 1.2 ? 0.09 : 0.03; dx *= 1 - k; dz = dz * (1 - k) + up * k; const l = hypot2(dx, dz) || 1; x += dx / l * s * h; z += dz / l * s * h; t += h;
     if (Math.abs(x) > FIELD.HALF_W - 0.6) { x = Math.sign(x) * (FIELD.HALF_W - 0.6); dx = 0; }
-    if (timeToReach(e, x, z, 0.5) <= t) break;
+    if (timeToReach(e, x, z, 0.5) <= t - early) break;
   }
   out.x = x; out.z = z; out.t = t; return out;
 }

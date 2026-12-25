@@ -1,6 +1,6 @@
 // The box score, the numbers the realism checks read, and the measurements only a physics game can give.
-const teamBox = () => ({ plays: 0, passAtt: 0, comp: 0, passYds: 0, passTD: 0, ints: 0, sacks: 0, sackYds: 0, rushes: 0, rushYds: 0, rushTD: 0, scrambles: 0, first: 0, third: 0, thirdConv: 0, fourth: 0, fourthConv: 0, red: 0, redTD: 0, fumbles: 0, fumblesLost: 0, fga: 0, fgm: 0, punts: 0, airYds: 0, compAir: 0, yac: 0, throwaways: 0, ttt: 0, throws: 0, drops: 0, penalties: 0, penYds: 0, poss: 0 });
-export const newBox = () => ({ team: [teamBox(), teamBox()], line: [[0, 0, 0, 0], [0, 0, 0, 0]], players: new Map(), drives: [], plays: [], best: { hit: null, speed: null, throwMph: null, air: null } });
+const teamBox = () => ({ plays: 0, passAtt: 0, comp: 0, passYds: 0, passTD: 0, ints: 0, sacks: 0, sackYds: 0, rushes: 0, rushYds: 0, rushTD: 0, scrambles: 0, first: 0, third: 0, thirdConv: 0, fourth: 0, fourthConv: 0, red: 0, redTD: 0, fumbles: 0, fumblesLost: 0, fga: 0, fgm: 0, punts: 0, airYds: 0, compAir: 0, yac: 0, throwaways: 0, ttt: 0, throws: 0, drops: 0, penalties: 0, penYds: 0, poss: 0, xpa: 0, xpm: 0, twoAtt: 0, twoMade: 0, puntYds: 0, puntNet: 0, puntRet: 0, puntRetYds: 0, fairCatches: 0, kickoffs: 0, kickTB: 0, kickRet: 0, kickRetYds: 0, retTD: 0, blocks: 0, onside: 0, onsideWon: 0, safeties: 0 });
+export const newBox = () => ({ team: [teamBox(), teamBox()], line: [[0, 0, 0, 0], [0, 0, 0, 0]], players: new Map(), drives: [], plays: [], kicks: [], best: { hit: null, speed: null, throwMph: null, air: null } });
 
 const man = () => ({ cmp: 0, att: 0, passYds: 0, passTD: 0, int: 0, sacked: 0, ttt: 0, car: 0, rushYds: 0, rushLong: 0, rushTD: 0, broken: 0, tgt: 0, rec: 0, recYds: 0, recLong: 0, recTD: 0, sep: 0, sepN: 0, tkl: 0, tfl: 0, sack: 0, pick: 0, pd: 0, ff: 0 });
 /** The line of numbers belonging to the man who wore this shirt, whoever stands in his place later. */
@@ -60,6 +60,20 @@ export function creditPlay(g, r, ev) {
   if (ev && ev.by >= 0 && ps[ev.by].team !== (by ? by.team : -1)) { const T = rowOf(box, ps[ev.by]); T.tkl++; if (r.yards < 0) T.tfl++; }
   box.plays.push(row);
 }
+
+/** Kicks and returns. n = the ruling, r = the result record. */
+export function creditKick(g, sp, n, r, ev) {
+  const sim = g.sim, o = sim.play.offTeam, box = g.box, t = box.team[o], q = box.team[1 - o], ps = sim.players, returned = sp.changed && sp.retBy !== undefined && !sp.fair, back = returned ? Math.round(Math.max(-20, sp.retFrom - Math.max(0, sp.endA))) : 0, row = { team: o, q: g.quarter, down: g.down, toGo: g.toGoYards(), off: sim.play.off.id, def: sim.play.def.id, kind: 'special', why: r.why, yards: 0, t: r.t, back };
+  if (ev && ev.by >= 0) rowOf(box, ps[ev.by]).tkl++;
+  if (sp.blocked) q.blocks++; if (r.why === 'touchdown') q.retTD += r.turnover ? 1 : 0; if (n.score === 'SAFETY') q.safeties++;
+  const los = 50 + sim.play.losZ * sim.play.dir / YDS;
+  if (sp.kind === 'fieldgoal') { t.fga++; if (n.score === 'FG') t.fgm++; row.dist = sp.dist; row.good = n.score === 'FG'; t.poss += 5; }
+  else if (sp.kind === 'pat') { t.xpa++; if (n.score === 'PAT') t.xpm++; row.dist = sp.dist; row.good = n.score === 'PAT'; }
+  else if (sp.kind === 'punt') { t.poss += 8; if (sp.away && !sp.blocked) { const dead = Math.min(100, n.touchback ? 100 : sp.changed ? sp.retFrom : sp.first ?? sp.endA); t.punts++; row.gross = dead - los; row.net = n.next === 'scrimmage' ? (n.team === 'B' ? 100 - n.spot : n.spot) - los : row.gross; t.puntYds += row.gross; t.puntNet += row.net; if (sp.fair) t.fairCatches++; if (returned) { q.puntRet++; q.puntRetYds += back; } row.hang = sp.hang; row.tb = !!n.touchback; } else t.punts++; }
+  else { t.kickoffs++; if (n.touchback) t.kickTB++; if (sp.kind === 'onside') { t.onside++; if (n.team === 'A') t.onsideWon++; } else if (returned) { q.kickRet++; q.kickRetYds += back; } row.start = n.next === 'scrimmage' && n.team === 'B' ? n.spot : null; row.tb = !!n.touchback; row.foul = n.foul; }
+  row.fair = sp.fair; row.muff = sp.muff; row.blocked = sp.blocked; row.score = n.score; box.kicks.push(row); box.plays.push(row);
+}
+const YDS = 0.9144;
 
 /** The shape the interface asks for (BOX SCORE in src/ui/model.js). */
 export function boxScore(g) {

@@ -65,7 +65,7 @@ export class Sim {
     }
     runBrains(this, dt);
     if (this.userCmd) { applyUser(this, this.userCmd, dt); this.userCmd.actions = []; }
-    for (const e of this.players) if (e.onField && !e.body && !e.engaged) stepMove(e, dt, this.env);
+    for (const e of this.players) if (e.onField && !e.body && !e.engaged && !e.hold) stepMove(e, dt, this.env);
     stepContact(this, dt);
     stepBall(this, dt);
     if (this.animate) for (const e of this.players) if (e.onField) this.animate.stepAnim(e, dt);

@@ -5,15 +5,15 @@ import { stepTackles } from './tackle.js';
 export function stepContact(sim, dt) {
   if (sim.play.snapped) stepBlocks(sim, dt);
   separate(sim, dt);
-  if (sim.play.snapped && !sim.play.dead) stepTackles(sim, dt);
+  stepTackles(sim, dt);
 }
 
 function separate(sim) {
   const ps = sim.players;
   for (let i = 0; i < ps.length; i++) {
-    const a = ps[i]; if (!a.onField || a.state === 'down' || a.p.y > 0.6) continue;
+    const a = ps[i]; if (!a.onField || a.body || a.state === 'down' || a.p.y > 0.6) continue;
     for (let j = i + 1; j < ps.length; j++) {
-      const b = ps[j]; if (!b.onField || b.state === 'down' || b.p.y > 0.6) continue;
+      const b = ps[j]; if (!b.onField || b.body || b.state === 'down' || b.p.y > 0.6 || (a.hold && a.hold.c === b) || (b.hold && b.hold.c === a)) continue;
       let dx = b.p.x - a.p.x, dz = b.p.z - a.p.z;
       const min = a.ph.radius + b.ph.radius, d2 = dx * dx + dz * dz;
       if (d2 >= min * min || d2 < 1e-9) continue;

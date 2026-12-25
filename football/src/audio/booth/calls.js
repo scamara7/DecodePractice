@@ -267,7 +267,7 @@ export const CALLS = [
     `${c.R} shakes off ${c.broke.length > 1 ? `${num(c.broke.length)} tackles` : c.brokeFrom} and gets ${num(c.y)}.`,
   ]],
   ['run.move', 65, (c) => c.run && c.move && c.y >= 5 && !c.turn, (c) => [
-    `${{ juke: 'One cut', spin: 'He spins out of it', hurdle: 'Over the top' }[c.move]}, and ${c.R} has ${num(c.y)}.`,
+    `${{ juke: 'One cut', spin: 'He spins out of it', hurdle: 'Over the top' }[c.move]}, and ${c.R} picks up ${num(c.y)}.`,
     `${c.R} makes a man miss. ${cap(c.Y)}.`.replace('makes a man miss', { juke: 'makes a man miss', spin: 'spins away', hurdle: 'leaves his feet and keeps going' }[c.move]),
   ]],
   ['run.first', 59, (c) => c.run && c.first, (c) => [
@@ -389,7 +389,7 @@ export const LIVE = {
   loose: (x) => [`Ball's out!`, `It's loose!`, `Fumble!`],
   int: (x) => [`Picked off!`, `Intercepted!`, `${x.R} has it!`],
   open: (x) => [`${x.R} has room.`, `${x.R}, into the open.`, `Look out, ${x.R}.`, `${x.R} is loose.`, `He's through.`, `There's the corner.`.replace("There's the corner", x.wide ? "There's the corner" : 'He finds a crease')],
-  gone: (x) => [`Nobody's going to get him.`, `He's gone.`, `One man to beat.`.replace('One man to beat', x.left ? 'One man to beat' : "Nothing but grass"), `${x.R}, all alone.`],
+gone: (x) => (x.sure ? [`Nobody's going to get him.`, `He's gone.`, `${x.R}, all alone.`, `Goodbye.`] : [`Nothing but grass ahead.`, `Nobody in front of ${x.R}.`, `He has them all behind him.`]),
   block: (x) => [`Blocked!`],
   ret: (x) => [`${x.R} has a lane.`, `${x.R}, still going.`],
   fgUp: (x) => [`${x.dist} yards. The kick is up.`, `${x.K} from ${x.dist}.`],

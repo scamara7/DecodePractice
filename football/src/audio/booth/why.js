@@ -98,7 +98,7 @@ export const WHY = [
   ]],
   ['quick', 48, (c) => c.comp && c.ttt < 2 && c.y >= 5 && !c.screen, (c) => [
     `${sec(c.ttt)} seconds and it is gone. No rush in the world gets there.`,
-    `He knew before the snap. Catch, throw, done.`,
+    `${c.Q} knew before the snap. Catch, throw, done.`, `That ball was out before the rush had taken two steps.`,
   ]],
   ['long.pocket', 64, (c) => c.comp && c.ttt > 3.4 && !c.moving && c.y >= 8, (c) => [
     `${sec(c.ttt)} seconds to throw. Nobody can cover that long.`,
@@ -124,7 +124,7 @@ export const WHY = [
   ]],
   ['pd.tight', 52, (c) => c.B && c.sep < 1.4, (c) => [
     `Tight all the way. That is how you play a ${c.route}.`,
-    `He was under a yard away when it came out. You need a perfect ball there.`.replace('under a yard away', c.sep < 0.9 ? 'under a yard away' : 'a step away'),
+    `${c.B} was ${c.sep < 0.9 ? 'under a yard' : 'a step'} away when it came out. You need a perfect ball there.`,
   ]],
   ['cov.all', 54, (c) => c.away && c.ttt > 2.6, (c) => [
     `Smart. Nobody was open, and ${c.toGo > 0 ? 'an incompletion' : 'that'} costs you nothing but the down.`,
@@ -152,6 +152,7 @@ export const WHY = [
   // ---- runs -----------------------------------------------------------------------------------------------------------
   ['run.pull', 66, (c) => c.run && c.y >= 7 && PULL.has(c.off.scheme), (c) => [
     `Watch the guard. He pulls, he hits somebody, and ${c.R} runs right behind him.`,
+    `Two men pulled across the formation there, and ${c.R} let them go first.`.replace('Two men pulled across the formation there', c.off.scheme === 'counter' ? 'Two men came across the formation there' : 'The guard came around the corner there').replace('let them', c.off.scheme === 'counter' ? 'let them' : 'let him'),
     `${cap(SCHEME[c.off.scheme])} football. Bodies at the point of attack, and they had one more than ${c.D}.`,
   ]],
   ['run.zone', 60, (c) => c.run && c.y >= 7 && /zone/i.test(SCHEME[c.off.scheme] || ''), (c) => [

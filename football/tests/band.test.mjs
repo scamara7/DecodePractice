@@ -18,3 +18,7 @@ test('no music while the ball is live, a hush for the home offense, a roar for t
   assert.equal(bad, 0); assert.ok(played.length > 4, played.join()); assert.ok(new Set(played).size > 3, played.join());
   assert.ok(home[1] && away[1] && away[0] / away[1] > 1.6 * home[0] / home[1], `third down: home ball ${(home[0] / home[1]).toFixed(2)}, visitors ${(away[0] / away[1]).toFixed(2)}`);
 });
+test('a crowd that has lost the game goes quiet, a close one does not', () => {
+  const loud = (score) => { const sim = new Sim({ seed: 3, settings: { fast: false, quarterLen: 300, auto: true, user: null } }), st = new Stands(); while (!(sim.game.phase === 'presnap' && sim.play.offTeam === 1 && !sim.play.special)) { sim.step(); sim.takeEvents(); } const g = sim.game; g.quarter = 4; g.clock = 70; g.score[0] = score[0]; g.score[1] = score[1]; g.down = 3; let L = 0; for (let i = 0; i < 400; i++) L = st.update(1 / 60, sim, 0.3).L; return L; };
+  const close = loud([17, 20]), lost = loud([3, 31]); assert.ok(lost < close * 0.55, `close ${close.toFixed(2)}, lost ${lost.toFixed(2)}`);
+});

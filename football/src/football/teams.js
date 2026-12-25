@@ -1,168 +1,126 @@
 // The league's identity table: original franchises, no NFL marks, names or likenesses.
-// Colours are chosen so any home kit reads clearly against any away kit on green under lights.
+//
+// Every team has a stripe system of its own (how wide, how many, where they sit) that runs through helmet, sleeves, pants and
+// socks, and three uniforms: a dark one for home, a light one for the road and an alternate with a name.
+// uniforms.js picks the pair for a game so that the two teams can always be told apart.
 //
 // uniform = {
-//   helmet: { shell, finish: 'gloss'|'satin'|'matte'|'metallic', stripes: [[color, width 0..1], ...] centre outward, mask },
+//   name:   what the team calls it
+//   helmet: { shell, finish: 'gloss'|'satin'|'matte'|'metallic', stripes: [[color, width], ...] centre outward, mask },
+//           width 1 = 6 cm for the centre stripe, 3 cm for each of the outer pair; a wide pair makes a two-tone helmet
 //   jersey: { base, yoke (shoulder colour or null), number, outline, sleeve: [stripe colours top to bottom], collar },
 //   pants:  { base, stripe: [colours, outer to inner] },
 //   socks:  { base, bands: [colours] }, shoes, gloves, under (undershirt / arm sleeves)
 // }
+const kit = (name, [shell, finish, mask, ...stripes], [base, yoke, number, outline, collar, ...sleeve], [pants, ...stripe], [sock, ...bands], [shoes, gloves, under]) => ({
+  name, helmet: { shell, finish, stripes, mask }, jersey: { base, yoke, number, outline, sleeve, collar }, pants: { base: pants, stripe }, socks: { base: sock, bands }, shoes, gloves, under,
+});
 
-export const TEAMS = [
-  {
-    id: 'POR', city: 'Portland', nick: 'Sawyers', abbr: 'POR', stadium: 'Sawmill Field',
-    colors: { primary: '#0E4A3B', secondary: '#F2E8D0', accent: '#E4502E', dark: '#07261F', onPrimary: '#F2E8D0' },
-    style: 'West Coast timing game, wide zone runs, quarters defense',
-    uniforms: {
-      home: {
-        helmet: { shell: '#0E4A3B', finish: 'gloss', stripes: [['#F2E8D0', 0.5], ['#E4502E', 0.22]], mask: '#F2E8D0' },
-        jersey: { base: '#0E4A3B', yoke: null, number: '#F2E8D0', outline: '#E4502E', sleeve: ['#F2E8D0', '#E4502E', '#F2E8D0'], collar: '#F2E8D0' },
-        pants: { base: '#F2E8D0', stripe: ['#0E4A3B', '#E4502E', '#0E4A3B'] },
-        socks: { base: '#0E4A3B', bands: ['#F2E8D0'] }, shoes: '#F4F1E8', gloves: '#F2E8D0', under: '#07261F',
-      },
-      away: {
-        helmet: { shell: '#0E4A3B', finish: 'gloss', stripes: [['#F2E8D0', 0.5], ['#E4502E', 0.22]], mask: '#F2E8D0' },
-        jersey: { base: '#F7F2E4', yoke: null, number: '#0E4A3B', outline: '#E4502E', sleeve: ['#0E4A3B', '#E4502E', '#0E4A3B'], collar: '#0E4A3B' },
-        pants: { base: '#0E4A3B', stripe: ['#F2E8D0', '#E4502E', '#F2E8D0'] },
-        socks: { base: '#F2E8D0', bands: ['#0E4A3B'] }, shoes: '#F4F1E8', gloves: '#0E4A3B', under: '#F7F2E4',
-      },
-    },
+// ---- Portland: the classic of the league. Three even stripes, cream, red, cream, on everything.
+const FIR = '#0E4A3B', CREAM = '#F2E8D0', DAWN = '#E4502E', NIGHT_FIR = '#07261F', MILK = '#F7F2E4';
+const POR = {
+  id: 'POR', city: 'Portland', nick: 'Sawyers', abbr: 'POR', stadium: 'Sawmill Field',
+  colors: { primary: FIR, secondary: CREAM, accent: DAWN, dark: NIGHT_FIR, onPrimary: CREAM },
+  style: 'West Coast timing game, wide zone runs, quarters defense',
+  uniforms: {
+    home: kit('Fir green', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [FIR, null, CREAM, DAWN, CREAM, CREAM, DAWN, CREAM], [CREAM, FIR, DAWN, FIR], [FIR, CREAM, DAWN], [MILK, CREAM, NIGHT_FIR]),
+    away: kit('Sawdust', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [MILK, null, FIR, DAWN, FIR, FIR, DAWN, FIR], [FIR, CREAM, DAWN, CREAM], [MILK, FIR, DAWN], [MILK, FIR, MILK]),
+    alt: kit('Red sun', [CREAM, 'satin', FIR, [DAWN, 0.42], [FIR, 0.62]], [DAWN, null, CREAM, NIGHT_FIR, CREAM, CREAM, NIGHT_FIR, CREAM], [CREAM, DAWN, NIGHT_FIR, DAWN], [NIGHT_FIR, CREAM, DAWN], [NIGHT_FIR, NIGHT_FIR, NIGHT_FIR]),
   },
-  {
-    id: 'ORL', city: 'Orlando', nick: 'Thunderheads', abbr: 'ORL', stadium: 'Stormfront Stadium',
-    colors: { primary: '#4A2A8C', secondary: '#D6F24A', accent: '#A9B4C6', dark: '#1D1038', onPrimary: '#D6F24A' },
-    style: 'Vertical passing, speed everywhere, man coverage and pressure',
-    uniforms: {
-      home: {
-        helmet: { shell: '#2A1656', finish: 'metallic', stripes: [['#D6F24A', 0.3]], mask: '#D6F24A' },
-        jersey: { base: '#4A2A8C', yoke: '#2A1656', number: '#D6F24A', outline: '#1D1038', sleeve: ['#D6F24A'], collar: '#D6F24A' },
-        pants: { base: '#2A1656', stripe: ['#D6F24A'] },
-        socks: { base: '#4A2A8C', bands: ['#D6F24A'] }, shoes: '#D6F24A', gloves: '#D6F24A', under: '#1D1038',
-      },
-      away: {
-        helmet: { shell: '#2A1656', finish: 'metallic', stripes: [['#D6F24A', 0.3]], mask: '#D6F24A' },
-        jersey: { base: '#F5F6FA', yoke: null, number: '#4A2A8C', outline: '#D6F24A', sleeve: ['#4A2A8C', '#D6F24A'], collar: '#4A2A8C' },
-        pants: { base: '#F5F6FA', stripe: ['#4A2A8C', '#D6F24A'] },
-        socks: { base: '#4A2A8C', bands: ['#F5F6FA'] }, shoes: '#F5F6FA', gloves: '#4A2A8C', under: '#F5F6FA',
-      },
-    },
-  },
-  {
-    id: 'SAT', city: 'San Antonio', nick: 'Drovers', abbr: 'SAT', stadium: 'The Stockyard',
-    colors: { primary: '#8C2F1B', secondary: '#E8CFA6', accent: '#1C9E97', dark: '#3A120A', onPrimary: '#E8CFA6' },
-    style: 'Downhill power running, play action, a front that eats blocks',
-    uniforms: {
-      home: {
-        helmet: { shell: '#E8CFA6', finish: 'satin', stripes: [['#8C2F1B', 0.5], ['#1C9E97', 0.2]], mask: '#8C2F1B' },
-        jersey: { base: '#8C2F1B', yoke: null, number: '#F6E9CF', outline: '#1C9E97', sleeve: ['#E8CFA6', '#1C9E97', '#E8CFA6'], collar: '#E8CFA6' },
-        pants: { base: '#E8CFA6', stripe: ['#8C2F1B', '#1C9E97', '#8C2F1B'] },
-        socks: { base: '#8C2F1B', bands: ['#E8CFA6', '#1C9E97'] }, shoes: '#2A1A14', gloves: '#1C9E97', under: '#3A120A',
-      },
-      away: {
-        helmet: { shell: '#E8CFA6', finish: 'satin', stripes: [['#8C2F1B', 0.5], ['#1C9E97', 0.2]], mask: '#8C2F1B' },
-        jersey: { base: '#FBF5E9', yoke: null, number: '#8C2F1B', outline: '#1C9E97', sleeve: ['#8C2F1B', '#1C9E97', '#8C2F1B'], collar: '#8C2F1B' },
-        pants: { base: '#8C2F1B', stripe: ['#E8CFA6', '#1C9E97', '#E8CFA6'] },
-        socks: { base: '#FBF5E9', bands: ['#8C2F1B'] }, shoes: '#2A1A14', gloves: '#8C2F1B', under: '#FBF5E9',
-      },
-    },
-  },
-  {
-    id: 'SLC', city: 'Salt Lake', nick: 'Ridgebacks', abbr: 'SLC', stadium: 'Granite Bowl',
-    colors: { primary: '#2B3038', secondary: '#8FCBEA', accent: '#FFFFFF', dark: '#14171B', onPrimary: '#8FCBEA' },
-    style: 'Spread, tempo and RPO, two-high shells that rotate late',
-    uniforms: {
-      home: {
-        helmet: { shell: '#2B3038', finish: 'matte', stripes: [['#8FCBEA', 0.35]], mask: '#14171B' },
-        jersey: { base: '#2B3038', yoke: null, number: '#8FCBEA', outline: '#FFFFFF', sleeve: ['#8FCBEA', '#FFFFFF'], collar: '#8FCBEA' },
-        pants: { base: '#8FCBEA', stripe: ['#2B3038', '#FFFFFF'] },
-        socks: { base: '#2B3038', bands: ['#8FCBEA'] }, shoes: '#FFFFFF', gloves: '#8FCBEA', under: '#14171B',
-      },
-      away: {
-        helmet: { shell: '#2B3038', finish: 'matte', stripes: [['#8FCBEA', 0.35]], mask: '#14171B' },
-        jersey: { base: '#FFFFFF', yoke: '#8FCBEA', number: '#2B3038', outline: '#8FCBEA', sleeve: ['#2B3038'], collar: '#2B3038' },
-        pants: { base: '#2B3038', stripe: ['#8FCBEA'] },
-        socks: { base: '#8FCBEA', bands: ['#2B3038'] }, shoes: '#FFFFFF', gloves: '#2B3038', under: '#FFFFFF',
-      },
-    },
-  },
-  {
-    id: 'STL', city: 'St. Louis', nick: 'Rivermen', abbr: 'STL', stadium: 'Confluence Park',
-    colors: { primary: '#0C3B57', secondary: '#C9963C', accent: '#DCE6EA', dark: '#061E2D', onPrimary: '#F0E2C4' },
-    style: 'Balanced and patient, option routes, Cover 3 with a heavy box',
-    uniforms: {
-      home: {
-        helmet: { shell: '#C9963C', finish: 'metallic', stripes: [['#0C3B57', 0.55], ['#DCE6EA', 0.2]], mask: '#0C3B57' },
-        jersey: { base: '#0C3B57', yoke: null, number: '#F0E2C4', outline: '#C9963C', sleeve: ['#C9963C', '#DCE6EA', '#C9963C'], collar: '#C9963C' },
-        pants: { base: '#C9963C', stripe: ['#0C3B57', '#DCE6EA', '#0C3B57'] },
-        socks: { base: '#0C3B57', bands: ['#C9963C'] }, shoes: '#10161A', gloves: '#C9963C', under: '#061E2D',
-      },
-      away: {
-        helmet: { shell: '#C9963C', finish: 'metallic', stripes: [['#0C3B57', 0.55], ['#DCE6EA', 0.2]], mask: '#0C3B57' },
-        jersey: { base: '#F4F7F8', yoke: null, number: '#0C3B57', outline: '#C9963C', sleeve: ['#0C3B57', '#C9963C', '#0C3B57'], collar: '#0C3B57' },
-        pants: { base: '#0C3B57', stripe: ['#C9963C'] },
-        socks: { base: '#F4F7F8', bands: ['#0C3B57', '#C9963C'] }, shoes: '#10161A', gloves: '#0C3B57', under: '#F4F7F8',
-      },
-    },
-  },
-  {
-    id: 'COL', city: 'Columbus', nick: 'Ironclads', abbr: 'COL', stadium: 'Foundry Stadium',
-    colors: { primary: '#D8381C', secondary: '#9BA5AD', accent: '#1E2124', dark: '#1E2124', onPrimary: '#FFFFFF' },
-    style: 'Heavy personnel, duo and counter, simulated pressures',
-    uniforms: {
-      home: {
-        helmet: { shell: '#9BA5AD', finish: 'metallic', stripes: [['#D8381C', 0.45], ['#1E2124', 0.3]], mask: '#1E2124' },
-        jersey: { base: '#D8381C', yoke: null, number: '#FFFFFF', outline: '#1E2124', sleeve: ['#1E2124', '#9BA5AD', '#1E2124'], collar: '#1E2124' },
-        pants: { base: '#9BA5AD', stripe: ['#1E2124', '#D8381C', '#1E2124'] },
-        socks: { base: '#1E2124', bands: ['#D8381C'] }, shoes: '#1E2124', gloves: '#1E2124', under: '#1E2124',
-      },
-      away: {
-        helmet: { shell: '#9BA5AD', finish: 'metallic', stripes: [['#D8381C', 0.45], ['#1E2124', 0.3]], mask: '#1E2124' },
-        jersey: { base: '#F6F7F8', yoke: null, number: '#D8381C', outline: '#1E2124', sleeve: ['#D8381C', '#1E2124', '#D8381C'], collar: '#D8381C' },
-        pants: { base: '#9BA5AD', stripe: ['#D8381C', '#1E2124', '#D8381C'] },
-        socks: { base: '#D8381C', bands: ['#1E2124'] }, shoes: '#1E2124', gloves: '#D8381C', under: '#F6F7F8',
-      },
-    },
-  },
-  {
-    id: 'MEM', city: 'Memphis', nick: 'Monarchs', abbr: 'MEM', stadium: 'Beale Coliseum',
-    colors: { primary: '#6A1036', secondary: '#E9BBA6', accent: '#F7EDE8', dark: '#2C0616', onPrimary: '#F2CDBB' },
-    style: 'Movement passing, screens and motion, disguised zone',
-    uniforms: {
-      home: {
-        helmet: { shell: '#6A1036', finish: 'metallic', stripes: [['#E9BBA6', 0.4]], mask: '#E9BBA6' },
-        jersey: { base: '#6A1036', yoke: null, number: '#F2CDBB', outline: '#2C0616', sleeve: ['#E9BBA6', '#2C0616', '#E9BBA6'], collar: '#E9BBA6' },
-        pants: { base: '#F7EDE8', stripe: ['#6A1036', '#E9BBA6', '#6A1036'] },
-        socks: { base: '#6A1036', bands: ['#E9BBA6'] }, shoes: '#F7EDE8', gloves: '#E9BBA6', under: '#2C0616',
-      },
-      away: {
-        helmet: { shell: '#6A1036', finish: 'metallic', stripes: [['#E9BBA6', 0.4]], mask: '#E9BBA6' },
-        jersey: { base: '#FBF4F0', yoke: null, number: '#6A1036', outline: '#E9BBA6', sleeve: ['#6A1036', '#E9BBA6', '#6A1036'], collar: '#6A1036' },
-        pants: { base: '#6A1036', stripe: ['#E9BBA6'] },
-        socks: { base: '#E9BBA6', bands: ['#6A1036'] }, shoes: '#F7EDE8', gloves: '#6A1036', under: '#FBF4F0',
-      },
-    },
-  },
-  {
-    id: 'SAC', city: 'Sacramento', nick: 'Prospectors', abbr: 'SAC', stadium: 'Goldfield Park',
-    colors: { primary: '#EE8A00', secondary: '#24436B', accent: '#FFF4DF', dark: '#13253D', onPrimary: '#13253D' },
-    style: 'Air raid spacing, hurry-up, bend-but-do-not-break Tampa 2',
-    uniforms: {
-      home: {
-        helmet: { shell: '#24436B', finish: 'gloss', stripes: [['#EE8A00', 0.45], ['#FFF4DF', 0.2]], mask: '#EE8A00' },
-        jersey: { base: '#EE8A00', yoke: null, number: '#13253D', outline: '#FFF4DF', sleeve: ['#24436B', '#FFF4DF', '#24436B'], collar: '#24436B' },
-        pants: { base: '#24436B', stripe: ['#EE8A00', '#FFF4DF', '#EE8A00'] },
-        socks: { base: '#EE8A00', bands: ['#24436B'] }, shoes: '#FFF4DF', gloves: '#24436B', under: '#13253D',
-      },
-      away: {
-        helmet: { shell: '#24436B', finish: 'gloss', stripes: [['#EE8A00', 0.45], ['#FFF4DF', 0.2]], mask: '#EE8A00' },
-        jersey: { base: '#FFFBF2', yoke: null, number: '#24436B', outline: '#EE8A00', sleeve: ['#EE8A00', '#24436B', '#EE8A00'], collar: '#24436B' },
-        pants: { base: '#24436B', stripe: ['#EE8A00'] },
-        socks: { base: '#24436B', bands: ['#EE8A00'] }, shoes: '#FFF4DF', gloves: '#EE8A00', under: '#FFFBF2',
-      },
-    },
-  },
-];
+};
 
+// ---- Orlando: one thin bolt on a two-tone shell. Nothing else, so that it looks fast.
+const STORM = '#4A2A8C', BOLT = '#D6F24A', DEEP = '#2A1656', INK = '#1D1038', CLOUD = '#F5F6FA', MIST = '#A9B4C6';
+const ORL = {
+  id: 'ORL', city: 'Orlando', nick: 'Thunderheads', abbr: 'ORL', stadium: 'Stormfront Stadium', numerals: 'plain',
+  colors: { primary: STORM, secondary: BOLT, accent: MIST, dark: INK, onPrimary: BOLT },
+  style: 'Vertical passing, speed everywhere, man coverage and pressure',
+  uniforms: {
+    home: kit('Storm front', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [STORM, DEEP, BOLT, INK, BOLT, BOLT], [DEEP, BOLT], [DEEP, BOLT], [BOLT, BOLT, INK]),
+    away: kit('Cloud', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [CLOUD, null, STORM, BOLT, STORM, STORM, BOLT], [CLOUD, STORM, BOLT], [STORM, CLOUD], [CLOUD, STORM, CLOUD]),
+    alt: kit('Lightning', [DEEP, 'metallic', INK, [BOLT, 0.7], [INK, 0.3]], [BOLT, null, DEEP, CLOUD, DEEP, DEEP], [DEEP, BOLT], [BOLT, DEEP], [INK, DEEP, INK]),
+  },
+};
+
+// ---- San Antonio: a wide blanket stripe, teal inside sand, like the edge of a saddle blanket.
+const HIDE = '#8C2F1B', SAND = '#E8CFA6', TEAL = '#1C9E97', SADDLE = '#3A120A', LINEN = '#FBF5E9';
+const SAT = {
+  id: 'SAT', city: 'San Antonio', nick: 'Drovers', abbr: 'SAT', stadium: 'The Stockyard',
+  colors: { primary: HIDE, secondary: SAND, accent: TEAL, dark: SADDLE, onPrimary: SAND },
+  style: 'Downhill power running, play action, a front that eats blocks',
+  uniforms: {
+    home: kit('Red dirt', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [HIDE, null, LINEN, SADDLE, SAND, SAND, TEAL, SAND], [SAND, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL], [SADDLE, SADDLE, SADDLE]),
+    away: kit('Linen', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [LINEN, null, HIDE, SAND, HIDE, HIDE, TEAL, HIDE], [SAND, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL], [SADDLE, HIDE, LINEN]),
+    alt: kit('Turquoise', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [TEAL, null, LINEN, SADDLE, SADDLE, SADDLE, SAND, SADDLE], [LINEN, SADDLE, TEAL, SADDLE], [SADDLE, TEAL, SAND], [SADDLE, SADDLE, SADDLE]),
+  },
+};
+
+// ---- Salt Lake: the shoulders are a second colour, like the snow line on a range. One narrow stripe under it.
+const SLATE = '#2C3336', AURORA = '#7FE0BD', SALT = '#FFFFFF', PITCH = '#14181A';
+const SLC = {
+  id: 'SLC', city: 'Salt Lake', nick: 'Ridgebacks', abbr: 'SLC', stadium: 'Granite Bowl', numerals: 'plain',
+  colors: { primary: SLATE, secondary: AURORA, accent: SALT, dark: PITCH, onPrimary: AURORA },
+  style: 'Spread, tempo and RPO, two-high shells that rotate late',
+  uniforms: {
+    home: kit('Granite', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SLATE, PITCH, AURORA, PITCH, AURORA, AURORA], [SLATE, AURORA, PITCH], [PITCH, AURORA], [SALT, AURORA, PITCH]),
+    away: kit('Snow line', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SALT, AURORA, SLATE, SALT, SLATE, SLATE], [SALT, SLATE, AURORA], [AURORA, SLATE], [SALT, SLATE, SALT]),
+    alt: kit('Glacier', [SALT, 'gloss', SLATE, [AURORA, 0.9], [SLATE, 0.35]], [AURORA, null, SLATE, SALT, SLATE, SLATE], [SLATE, AURORA], [SLATE, AURORA], [SALT, SLATE, SLATE]),
+  },
+};
+
+// ---- St. Louis: a white shell with a broad river down the middle and one amber line on each bank.
+const RIVER = '#155A7A', FOAM = '#DFE9ED', AMBER = '#DFA23C', DELTA = '#061E2D', SAIL = '#F6FAFB';
+const STL = {
+  id: 'STL', city: 'St. Louis', nick: 'Rivermen', abbr: 'STL', stadium: 'Confluence Park',
+  colors: { primary: RIVER, secondary: FOAM, accent: AMBER, dark: DELTA, onPrimary: SAIL },
+  style: 'Balanced and patient, option routes, Cover 3 with a heavy box',
+  uniforms: {
+    home: kit('River blue', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [RIVER, null, SAIL, DELTA, FOAM, FOAM, AMBER], [FOAM, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, FOAM, DELTA]),
+    away: kit('Sail', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [SAIL, null, RIVER, AMBER, RIVER, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, RIVER, AMBER], [SAIL, RIVER, SAIL]),
+    alt: kit('Delta', [DELTA, 'metallic', FOAM, [RIVER, 1.1], [AMBER, 0.24]], [DELTA, RIVER, FOAM, RIVER, AMBER, AMBER, RIVER], [DELTA, AMBER, RIVER], [RIVER, AMBER], [DELTA, RIVER, DELTA]),
+  },
+};
+
+// ---- Columbus: black iron, with the glow showing through one seam.
+const MOLTEN = '#E0421C', IRON = '#1E2124', STEEL = '#9BA5AD', ASH = '#F3F4F5';
+const COL = {
+  id: 'COL', city: 'Columbus', nick: 'Ironclads', abbr: 'COL', stadium: 'Foundry Stadium', numerals: 'plain',
+  colors: { primary: MOLTEN, secondary: IRON, accent: STEEL, dark: IRON, onPrimary: '#FFFFFF' },
+  style: 'Heavy personnel, duo and counter, simulated pressures',
+  uniforms: {
+    home: kit('Molten', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [MOLTEN, IRON, '#FFFFFF', IRON, IRON, IRON, STEEL], [IRON, MOLTEN], [IRON, MOLTEN], [IRON, IRON, IRON]),
+    away: kit('Ash', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [ASH, null, IRON, MOLTEN, IRON, IRON, MOLTEN], [IRON, ASH, MOLTEN], [ASH, IRON, MOLTEN], [IRON, IRON, ASH]),
+    alt: kit('Night shift', [IRON, 'matte', MOLTEN, [MOLTEN, 0.34], [STEEL, 0.34]], [IRON, null, MOLTEN, ASH, MOLTEN, MOLTEN], [IRON, MOLTEN], [MOLTEN, IRON], [IRON, MOLTEN, IRON]),
+  },
+};
+
+// ---- Memphis: rose piping on burgundy, always in pairs, like a tailored jacket.
+const VELVET = '#6A1036', ROSE = '#E9BBA6', PEARL = '#F7EDE8', WINE = '#2C0616', IVORY = '#FBF4F0';
+const MEM = {
+  id: 'MEM', city: 'Memphis', nick: 'Monarchs', abbr: 'MEM', stadium: 'Beale Coliseum',
+  colors: { primary: VELVET, secondary: ROSE, accent: PEARL, dark: WINE, onPrimary: '#F2CDBB' },
+  style: 'Movement passing, screens and motion, disguised zone',
+  uniforms: {
+    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, null, PEARL, WINE, ROSE, ROSE, WINE, ROSE], [PEARL, ROSE, VELVET, ROSE], [VELVET, ROSE, PEARL], [PEARL, ROSE, WINE]),
+    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, null, VELVET, ROSE, VELVET, VELVET, ROSE, VELVET], [VELVET, ROSE, WINE, ROSE], [ROSE, VELVET], [PEARL, VELVET, IVORY]),
+    alt: kit('Rose', [PEARL, 'metallic', VELVET, [VELVET, 0.6], [ROSE, 0.3]], [ROSE, null, VELVET, PEARL, VELVET, VELVET, PEARL, VELVET], [VELVET, ROSE], [VELVET, ROSE], [WINE, VELVET, WINE]),
+  },
+};
+
+// ---- Sacramento: denim and gold leaf. Hoops on the socks, a two-tone cap of gold over a denim shell.
+const GOLD = '#F2A01E', DENIM = '#24436B', COAL = '#13253D', PAPER = '#FFF4DF', COTTON = '#FFFBF2';
+const SAC = {
+  id: 'SAC', city: 'Sacramento', nick: 'Prospectors', abbr: 'SAC', stadium: 'Goldfield Park',
+  colors: { primary: GOLD, secondary: DENIM, accent: PAPER, dark: COAL, onPrimary: COAL },
+  style: 'Air raid spacing, hurry-up, bend-but-do-not-break Tampa 2',
+  uniforms: {
+    home: kit('Gold leaf', [DENIM, 'gloss', PAPER, [PAPER, 0.26], [GOLD, 1.3]], [GOLD, null, COAL, PAPER, DENIM, DENIM, PAPER, DENIM], [PAPER, DENIM, GOLD], [DENIM, GOLD, PAPER], [PAPER, DENIM, COAL]),
+    away: kit('Canvas', [DENIM, 'gloss', PAPER, [PAPER, 0.26], [GOLD, 1.3]], [COTTON, null, DENIM, GOLD, DENIM, GOLD, DENIM, GOLD], [DENIM, GOLD, PAPER], [DENIM, GOLD, PAPER], [PAPER, GOLD, COTTON]),
+    alt: kit('Denim', [PAPER, 'satin', DENIM, [DENIM, 0.26], [GOLD, 1.3]], [DENIM, null, GOLD, COAL, PAPER, PAPER, GOLD, PAPER], [PAPER, DENIM, GOLD], [GOLD, DENIM, PAPER], [PAPER, GOLD, COAL]),
+  },
+};
+
+export const TEAMS = [POR, ORL, SAT, SLC, STL, COL, MEM, SAC];
 export const TEAM = Object.fromEntries(TEAMS.map((t) => [t.id, t]));
 export const DEFAULT_HOME = 'POR';
 export const DEFAULT_AWAY = 'ORL';

@@ -14,7 +14,7 @@ export const CHARGE = 0.55;       // seconds of holding from the softest throw t
 export function userPlayer(sim) {
   const team = sim.settings.user; if (team === null || team === undefined) return null;
   const c = sim.carrier(), play = sim.play;
-  if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
+  if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && !play.quick && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
   if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away && (play.special.blocked || !isPlace(play.special.kind)) ? play.userCover : play.qb] || null;
   if (play.offTeam === team) {
     if (sim.ball.state === 'air' && sim.ball.to >= 0) return sim.players[sim.ball.to];
@@ -27,7 +27,7 @@ const PASSER = new Set(['nextRead', 'prevRead', 'look', 'chargeStart', 'chargeEn
 const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 
 export function applyUser(sim, cmd, dt) {
-  const e = userPlayer(sim); if (!e) return;
+  const e = userPlayer(sim); if (!e || sim.play.quick && sim.game.phase === 'live') return;
   const g = sim.game, play = sim.play, sp = play.special, off = play.offTeam === e.team && !(sp && sp.away);
   for (const a of cmd.actions || []) {
     const name = typeof a === 'string' ? a : Object.keys(a)[0];

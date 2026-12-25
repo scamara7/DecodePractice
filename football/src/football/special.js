@@ -56,7 +56,7 @@ export function setKick(g, kind) {
 /** What a kicker who is not on the user's thumb means to do, and how close he comes to it. */
 function plan(g, sp, k) {
   const sim = g.sim, r = sim.rng.game, acc = (k.rt.kickAcc ?? 80) / 100, toGoal = g.yardsToGoal(), P = sp.plan = { power: 0.8, aim: 0, strike: r.normal(0, lerp(0.19, 0.12, clamp01((acc - 0.6) / 0.35))), at: 1.3 };
-  if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045); P.flat = clamp01((sp.need - 0.7) / 0.3); }
+  if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045) + (r.chance(0.18) ? 0.17 : 0); P.flat = clamp01((sp.need - 0.7) / 0.3); }
   else if (sp.kind === 'punt') {
     const room = toGoal + 14, want = Math.min(sp.reach * 0.945, Math.max(30, room - 10.5)); P.power = clamp(powerFor('punt', want + r.normal(0, 3), sp.leg), 0.12, 1); P.at = r.normal(2.02, 0.06);
     const side = Math.sign(-sim.ball.p.x * sim.play.dir || r.sign()); P.aim = -Math.sign(side) * (r.chance(0.55) ? r.range(0.55, 1.05) : r.range(-0.1, 0.5));
@@ -169,9 +169,9 @@ const out = (sim, g, sp, a) => { sim.emit('outOfBounds', { by: -1 }); g.specialD
 /** Hands in the way of a ball that has only just left the foot. */
 function blocked(sim, sp, b) {
   for (const e of sim.players) {
-    if (e.side !== 'D' || e.state !== 'up' || e.body) continue; const d = hypot2(b.p.x - e.p.x, b.p.z - e.p.z); if (d > 0.62) continue;
+    if (e.side !== 'D' || e.state !== 'up' || e.body) continue; const d = hypot2(b.p.x - e.p.x, b.p.z - e.p.z); if (d > (e.engaged ? 0.62 : 1.1)) continue; // an arm at full stretch reaches farther out and less high
     if (e.ai.leap === undefined) e.ai.leap = e.engaged ? sim.rng.phys.range(-0.35, 0.25) : sim.rng.phys.range(-0.05, 0.6);
-    if (b.p.y > e.height * 1.28 + e.ai.leap || b.p.y < 0.3) continue;
+    if (b.p.y > e.height * 1.28 + e.ai.leap - Math.max(0, d - 0.5) * 0.8 || b.p.y < 0.3) continue;
     const r = sim.rng.phys, back = -sim.play.dir; sp.blocked = true; sp.free = true; sp.blockBy = e.id; startAct(e, 'swat', 0.55); b.kind = 'blocked'; b.v.z = back * r.range(-3, 7); b.v.x = r.normal(0, 3.5); b.v.y = r.range(1, 5); b.tumble = 16; b.curve = 0; b.cd = 0.45; b.t = 0; land(b, sim.env, _l); b.target.x = _l.x; b.target.z = _l.z; b.flight = _l.t; b.state = 'air';
     sim.emit('blocked', { by: e.id, on: sp.by, kick: sp.kind }); return true;
   }

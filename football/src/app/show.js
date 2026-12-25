@@ -65,7 +65,7 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    if (g.phase === 'dead' && g.phaseT > 1.0) return this.reaction(g, play);
+    if (g.phase === 'dead' && g.phaseT > 1.0 && !play.quick) return this.reaction(g, play);
     return undefined;
   }
 

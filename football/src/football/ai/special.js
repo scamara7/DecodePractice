@@ -49,12 +49,12 @@ function place(sim, sp, e) {
   if (best) { e.block = { on: best.id, kind: 'drive', x: 0, z: sim.play.dir }; eyes(e, best.p.x, 1.3, best.p.z); if (!e.engaged) { seek(e, best.p.x, best.p.z - sim.play.dir * 0.4, 2.2, { yaw: yawTo(e, best.p.x, best.p.z) }); return; } }
   const h = e.ai.post || (e.ai.post = { x: e.p.x, z: e.p.z }); seek(e, h.x, h.z - sim.play.dir * 0.25, 1.4, { stop: true, yaw: facing(sim, e) }); e.cmd.low = 0.9;
 }
-/** Up the middle: get under him, get a yard, and get the hands up when the foot swings. */
 /** Once in a long while a blocker steps the wrong way or misses with his hands, and one man comes clean. */
 function seam(sim, sp) {
-  if (sp.seam !== undefined || sim.play.t < 0.22) return; const r = sim.rng.phys, men = sim.players.filter((e) => e.side === 'D' && (e.assign.role === 'push' || e.assign.role === 'edge')); sp.seam = -1;
-  if (!men.length || !r.chance(sp.kind === 'punt' ? 0.02 : 0.06)) return; const d = men[Math.floor(r.range(0, men.length - 0.001))]; sp.seam = d.id; d.ai.freeUntil = sim.t + 3; if (d.engaged) part(d.engaged);
+  if (sp.seam !== undefined || !sp.center && sp.center !== 0) return; const r = sim.rng.phys, men = sim.players.filter((e) => e.side === 'D' && e.assign.role === 'edge'); sp.seam = -1;
+  if (!men.length || !r.chance(0.25)) return; const d = men[Math.floor(r.range(0, men.length - 0.001))]; sp.seam = d.id; d.ai.freeUntil = sim.t + 3; if (d.engaged) part(d.engaged); for (const o of sim.players) if (o.side === 'O' && o.ai.manId === d.id) o.ai.beatUntil = sim.t + 0.9;
 }
+/** Up the middle: get under him, get a yard, and get the hands up when the foot swings. */
 function push(sim, sp, e) {
   seam(sim, sp);
   if (sp.good !== null || sp.away && !sp.blocked && sim.ball.t > 0.35) { hold(e, null); return watch(sim, e); }
@@ -183,3 +183,6 @@ function returner(sim, sp, e) {
 export function fairCatch(sim, sp, e) { if (sp.fair || sim.ball.bounces > 0 || !sp.away) return false; sp.fair = true; startAct(e, 'fairCatch', 1.25); sim.emit('fairCatch', { by: e.id }); return true; }
 function nearestTo(sim, q, e) { let m = 99; for (const o of sim.players) if (o.team !== e.team && o.state === 'up') m = Math.min(m, hypot2(o.p.x - q.x, o.p.z - q.z)); return m; }
 function nearestCover(sim, e) { let best = null, m = 9; for (const o of sim.players) if (o.team !== e.team && o.state === 'up' && !o.engaged) { const D = hypot2(o.p.x - e.p.x, o.p.z - e.p.z); if (D < m) { m = D; best = o; } } return best; }
+
+/** A knee or a spike: everybody stands up out of his stance and watches. */
+export function runQuick(sim) { for (const e of sim.players) { e.block = e.rush = e.tackle = null; if (e.onField && e.state === 'up') { hold(e, facing(sim, e)); watch(sim, e); } } }

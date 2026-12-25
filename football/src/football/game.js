@@ -1,8 +1,8 @@
 // The game: downs, clock, score, and the flow from play call to whistle.
 import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
-import { OFFENSE, OFF, DEFENSE, DEF, alignOffense, alignDefense, routePoints, ROUTES } from './playbook/index.js';
-import { dressEntity, resetForPlay } from '../sim/player.js';
+import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, routePoints, ROUTES } from './playbook/index.js';
+import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup } from './roster.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
 import { settle, lateGame, twoMinuteMark, overtimeDecided, isFree } from './rules.js';
@@ -13,6 +13,8 @@ import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 
 const _q = {};
+/** The formation for a knee or a spike: under center, everybody tight. */
+const KNEE = { ...OFFENSE.find((p) => FORMATIONS[p.formation].spots.QB[1] > -3 && p.kind === 'run'), id: 'knee', name: 'Take a knee', routes: {}, reads: [], hole: 0 };
 /** What a man in the backfield runs when he is given a receiver's route. */
 const BACK_ROUTE = { go: 'wheel', post: 'wheel', corner: 'wheel', dig: 'angle', slant: 'angle', drag: 'angle', out: 'flat', flat: 'flat', curl: 'check' };
 
@@ -83,7 +85,7 @@ export class Game {
   playCall() { const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = false; this.setPhase('playcall'); }
 
   callPlay(side, id, flip) {
-    if (side === 'O' && (id === 'punt' || id === 'fg')) { if (this.phase === 'playcall') this.kickCalled = id; return; }
+    if (side === 'O' && (id === 'punt' || id === 'fg' || id === 'kneel' || id === 'spike')) { if (this.phase === 'playcall') this.kickCalled = id; return; }
     if (side === 'O') { this.call.off = OFF[id]; if (flip !== undefined) this.call.flip = flip; } else this.call.def = DEF[id];
   }
 
@@ -95,12 +97,20 @@ export class Game {
       this.call.off = r.pick(list); this.call.flip = r.chance(0.5);
     } else this.call.def = r.weighted(DEFENSE, DEFENSE.map((d) => ({ c1: 1.1, c3sky: 1.5, c3buzz: 1, c2: 0.9, c4: 1.2, c2man: 0.5, blitz1: 0.8 })[d.id] ?? 1));
   }
-  /** The kicks on offer on fourth down, best first. */
+  /** The kicks on offer on fourth down, best first, and what ends a half on any down. */
   kicks() {
+    if (this.trying !== null) return []; if (this.down < 4) return this.endings();
     const togoal = this.yardsToGoal(), dist = Math.round(togoal + 17.5), need = this.toGoYards(), out = [];
     const make = kickChance(dist);
     if (dist <= 63) out.push({ id: 'fg', name: 'Field goal', note: `${dist} yards`, best: dist <= 56 && need > 1.2, why: `${dist} yards. Good about ${Math.round(make * 100)} times in a hundred.` });
     if (togoal > 32) out.push({ id: 'punt', name: 'Punt', note: 'Change the field', best: dist > 56 && need > 1.2, why: 'Give up the ball and forty yards of grass with it.' });
+    return out;
+  }
+  endings() {
+    const o = this.possession, d = this.score[o] - this.score[1 - o], H = Coach.halfLeft(this), want = Coach.endgame(this), out = [], dist = Math.round(this.yardsToGoal() + 17.5); if (H > 125) return out;
+    if (this.quarter >= 4 && d > 0 || this.quarter === 2 && H < 60) out.push({ id: 'kneel', name: 'Take a knee', note: 'Run out the clock', best: want === 'kneel', why: 'The ball is safe and the clock keeps running.' });
+    if (this.clockRunning && (d <= 0 || this.quarter === 2)) out.push({ id: 'spike', name: 'Spike it', note: 'Stop the clock', best: want === 'spike', why: 'Costs a down, saves about twenty seconds.' });
+    if (dist <= 63 && H < 45 && (this.quarter === 2 || d <= 0)) out.push({ id: 'fg', name: 'Field goal', note: `${dist} yards`, best: want === 'fg', why: `${dist} yards. Good about ${Math.round(kickChance(dist) * 100)} times in a hundred.` });
     return out;
   }
   /** Same formation, new play: nobody has to move, everybody has a new job. */
@@ -109,7 +119,7 @@ export class Game {
     return f ? OFFENSE.filter((p) => p.formation === f && p !== this.call.off).slice(0, 4) : [];
   }
   audible(id) {
-    if (this.phase !== 'presnap') return false;
+    if (this.phase !== 'presnap' || this.sim.play.quick) return false;
     if (DEF[id]) { this.call.def = DEF[id]; this.sim.play.def = DEF[id]; this.shift(); this.sim.emit('audible', { def: id }); return true; }
     if (!this.audibles().some((p) => p.id === id)) return false;
     this.call.off = OFF[id]; this.assignOffense(); this.sim.emit('audible', { off: id }); return true;
@@ -164,7 +174,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base'; this.runoff();
-    Object.assign(sim.play, { special: null, caught: null, off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { special: null, quick: null, caught: null, off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -236,7 +246,7 @@ export class Game {
     if (this.phase === 'playcall' || this.phase === 'presnap') { if (!s.practice) this.playClock = Math.max(0, this.playClock - dt); }
     if (this.phase === 'playcall') {
       const wait = s.fast ? 0 : 0.4, late = this.playClock < 9;
-      if (this.kickCalled) { const k = this.kickCalled; this.kickCalled = null; this.runoff(); return setKick(this, k === 'fg' ? 'fieldgoal' : 'punt'); }
+      if (this.kickCalled) { const k = this.kickCalled; this.kickCalled = null; return this.unusual(k); }
       for (const [side, team] of [['O', this.possession], ['D', 1 - this.possession]]) {
         const key = side === 'O' ? 'off' : 'def';
         if (!this.call[key] && (user !== team || s.auto || late)) this.autoCall(side);
@@ -244,15 +254,15 @@ export class Game {
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
       const cpu = user !== this.possession || s.auto, sp = sim.play.special;
-      if (cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
+      if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
     } else if (this.phase === 'live') {
-      sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this);
+      sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this); else if (sim.play.quick) this.quick();
     } else if (this.phase === 'halftime') { if (this.phaseT > (s.fast ? 0 : 7)) this.secondHalf(); }
     else if (this.phase === 'dead' && this.phaseT > (s.fast ? 0 : s.practice ? 2.2 : user === null || s.auto ? 2.6 : 5)) this.next();
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
-  runoff() {
-    if (!this.clockRunning) return; const s = this.sim.settings, real = (this.hurry ? 12 : 27) * s.quarterLen / 900; if (this.sinceWhistle < real) { const c = this.clock, m = this.mark(); this.clock = Math.max(0, c - (real - this.sinceWhistle)); if (c > m && this.clock <= m) this.clock = m; }
+  runoff(how = Coach.pace(this)) {
+    if (!this.clockRunning) return; const s = this.sim.settings, real = Coach.PACE[how] * s.quarterLen / 900; if (this.sinceWhistle < real) { const c = this.clock, m = this.mark(); this.clock = Math.max(0, c - (real - this.sinceWhistle)); if (c > m && this.clock <= m) this.clock = m; }
   }
   mark() { return (this.quarter === 2 || this.quarter === 4) && !this.warned[this.quarter] ? twoMinuteMark(this.sim.settings.quarterLen) : -1; }
   runClock(dt) {
@@ -336,8 +346,9 @@ export class Game {
     if (this.trying === null && this.drive && n.fresh && !free) this.drive.result = n.score === 'TD' && n.points[1] ? 'DEF TD' : n.score || n.turnover || (this.sim.play.special?.kind === 'punt' ? 'PUNT' : 'END');
     if (n.fresh && this.trying === null) { if (!free) this.had[o] = true; else if (n.t === o || n.score) this.had[1 - o] = true; }
     this.up = n; const late = lateGame(this.quarter, this.clock, this.sim.settings.quarterLen); this.clockRunning = this.trying === null && (n.clock === 'run' || n.clock === 'ready' && !late);
-    this.playClock = n.fresh || !this.clockRunning ? 40 : 40; this.sinceWhistle = 0; this.setPhase('dead');
+    this.playClock = 40; this.sinceWhistle = 0; this.setPhase('dead');
     const m = this.mark(); if (m > 0 && this.clock <= m) this.warning();
+    if (this.clockRunning && n.next === 'scrimmage' && n.t === this.possession) { const d = this.down; this.down = n.down; const t = Coach.stops(this); this.down = d; if (t !== null) this.timeout(t); }
   }
   next() {
     if (this.sim.settings.practice) return this.drill();
@@ -353,8 +364,21 @@ export class Game {
     if (n.next === 'kickoff' || n.next === 'safetykick') return this.freeKick(n.t, n.next, n);
     const z = (own) => this.dir * (own - 50) * YD; this.los = z(n.spot); this.first = z(Math.min(100, n.line)); this.ballX = n.x; this.down = n.down;
     if (n.fresh) this.openDrive(n.spot);
-    if (this.down === 4 && !this.mine(this.possession)) { const k = Coach.fourth(this); if (k !== 'go') { this.runoff(); if (this.clock <= 0) return this.endQuarter(); return setKick(this, k === 'fg' ? 'fieldgoal' : 'punt'); } }
+    if (!this.mine(this.possession)) { const k = Coach.endgame(this) || (this.down === 4 ? Coach.fourth(this) : 'go'); if (k !== 'go') return this.unusual(k); }
     this.playCall();
+  }
+  /** A kick on fourth down, a knee, a spike. */
+  unusual(k) {
+    if (k === 'fg' || k === 'punt') { this.runoff(); return this.clock <= 0 && this.clockRunning ? this.endQuarter() : setKick(this, k === 'fg' ? 'fieldgoal' : 'punt'); }
+    this.setPhase('playcall'); const p = this.sim.play; if (p.special) p.special = null; this.call.off = KNEE; this.call.flip = false; this.autoCall('D'); this.runoff(k); if (this.clock <= 0 && this.clockRunning) return this.endQuarter(); this.setPlay(); p.quick = k;
+  }
+  /** Taking a knee and spiking the ball: the quarterback does it alone, nobody hits anybody. */
+  quick() {
+    const sim = this.sim, p = sim.play, qb = sim.players[p.qb], b = sim.ball;
+    if (p.quick === 'kneel') { if (!qb.ai.knee) { qb.ai.knee = true; startAct(qb, 'hold', 2); sim.emit('kneel', { by: qb.id }); } if (p.t > 0.9) this.whistle('down', p.losZ - p.dir * 0.9 * YD, qb); return; }
+    if (p.t > 0.25 && !qb.ai.spiked) { qb.ai.spiked = true; startAct(qb, 'swat', 0.6); sim.emit('spike', { by: qb.id }); }
+    if (p.t > 0.42 && b.state === 'held') { qb.hasBall = false; b.state = 'loose'; b.live = false; b.holder = -1; b.v.x = 0; b.v.y = -11; b.v.z = p.dir * 3; }
+    if (p.t > 0.62) { p.thrown = { t: p.t, air: 0, to: -1, away: true }; this.whistle('incomplete', p.losZ); }
   }
   openDrive(own) { this.drive = { team: this.possession, start: own, plays: 0, yards: 0, t: 0, q: this.quarter }; this.box.drives.push(this.drive); }
   tryPoint(n) {

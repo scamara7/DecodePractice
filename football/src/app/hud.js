@@ -75,7 +75,7 @@ export class Hud {
     if (g.choice || play.quick && !play.special) return 'watch';
     if (play.special && g.phase === 'live' && play.offTeam !== user && !play.special.away && (play.special.kind === 'fieldgoal' || play.special.kind === 'pat')) return 'def';
     if (play.special && (play.special.kind === 'fieldgoal' || play.special.kind === 'pat') && !play.special.blocked && !c) return 'watch';
-    if (play.special) { if (g.phase !== 'live' || !play.special.away) return 'watch'; if (c) return c.team === user ? 'run' : 'def'; return play.offTeam === user ? (play.special.kind === 'fieldgoal' || play.special.kind === 'pat' ? 'watch' : 'def') : sim.ball.state === 'air' && sim.ball.bounces === 0 ? 'field' : 'def'; }
+    if (play.special) { if (g.phase !== 'live' || !play.special.away) return 'watch'; if (c) return c.team === user ? 'run' : 'def'; return play.offTeam === user ? (play.special.kind === 'fieldgoal' || play.special.kind === 'pat' ? 'watch' : 'def') : sim.ball.state === 'air' && sim.ball.bounces === 0 && !play.special.blocked ? 'field' : 'def'; }
     if (g.phase === 'presnap') return play.offTeam === user ? 'offPre' : 'defPre';
     if (g.phase !== 'live') return 'watch';
     if (c && c.team === user) return play.offTeam === user && c.id === play.qb && !c.ai.runner && play.off.kind !== 'run' ? 'pass' : 'run';

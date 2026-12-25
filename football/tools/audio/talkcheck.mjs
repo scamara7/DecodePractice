@@ -9,8 +9,8 @@ for (let k = 0; k < games; k++) {
   while (sim.game.phase !== 'final') {
     ph = sim.game.phase; sim.step(); const ev = sim.takeEvents(); b.tick(sim, ev); b.clock(1 / 60); const g = sim.game, r = g.result;
     if (ph !== 'live' && g.phase === 'live') { plays++; sure = false; }
-    if (g.phase === 'live') { for (let q; (q = b.next(0)); ) { n++; if (/going to get him|He's gone|all alone|Goodbye/.test(q.text)) sure = true; } continue; }
-    if (ph === 'live' && sure) { gone++; if (r?.why === 'touchdown') scored++; else console.log(k + first, 'said he was gone, stopped after', r?.yards); }
+    if (g.phase === 'live') { for (let q; (q = b.next(0)); ) { n++; if (/all alone|grass ahead|in front of|behind him|is chasing/.test(q.text)) sure = true; } continue; }
+    if (ph === 'live' && sure) { gone++; if (r?.why === 'touchdown') scored++; else console.log(k + first, 'had nobody in front of him, stopped after', r?.yards, r?.why, sim.play.off?.name, r?.by >= 0 ? sim.players[r.by].pos + ' ' + sim.players[r.by].rt.speed : '', 'own', b.watch.snap?.own.toFixed(0)); }
     for (const q of b.queue.splice(0)) {
       n++; if (q.who !== 'A' || q.pri !== 2 || !r || !b.watch.snap) continue; const s = b.watch.snap, t = q.text, y = Math.round(r.yards), up = g.up, no = (m) => { bad++; console.log(`seed ${k + first}, ${s.down} & ${s.toGo}, ${r.why} ${r.yards.toFixed(1)}: "${t}" (${m})`); }, scr = !s.special && r.why !== 'penalty' && !(r.kick && r.kick.tone === 'flag');
       if (scr && !s.trying) {
@@ -22,4 +22,4 @@ for (let k = 0; k < games; k++) {
     }
   }
 }
-console.log(`${games} games, ${plays} plays, ${n} sentences, ${bad} that do not fit, ${b.said.size} patterns, said "he is gone" ${gone} times, right ${scored} times`);
+console.log(`${games} games, ${plays} plays, ${n} sentences, ${bad} that do not fit, ${b.said.size} patterns, ${gone} men with nobody in front of them, ${scored} scored`);

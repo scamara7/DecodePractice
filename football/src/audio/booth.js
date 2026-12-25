@@ -82,7 +82,7 @@ export class Booth {
     if (p.special) { if (!L.ret && c.team !== p.offTeam && p.special.retFrom === undefined && 50 + c.p.z * d / YD > 34) { L.ret = true; L.t = this.t; this.say('A', this.vary('live.ret', LIVE.ret({ R: man(sim, c) })), 3, 0, 0.5); } }
     if (gain < 12 && !(c.team !== p.offTeam) || left > 45) return; if (L.open && this.t - L.t < 1.1) return;
     let ahead = 0, close = 99; for (const q of sim.players) { if (q.team === c.team || q.state !== 'up') continue; const z = (q.p.z - c.p.z) * d; close = Math.min(close, Math.hypot(q.p.x - c.p.x, z)); if (z > -1.6) ahead++; }
-    if (!ahead && close > 3.4 && this.watch.top > 15 && left < close * (c.team === p.offTeam ? 9 : 6)) { L.gone = true; L.t = this.t; this.say('A', this.vary('live.gone', LIVE.gone({ R: man(sim, c), sure: left < close * 2 })), 3, 0, 0.5); }
+    if (!ahead && close > 3.4 && this.watch.top > 15 && left < close * (c.team === p.offTeam ? 9 : 6)) { L.gone = true; L.t = this.t; this.say('A', this.vary('live.gone', LIVE.gone({ R: man(sim, c) })), 3, 0, 0.5); }
     else if (!L.open && gain >= 12 && ahead <= 2 && close > 2.2) { L.open = true; L.t = this.t; this.say('A', this.vary('live.open', LIVE.open({ R: man(sim, c), wide: this.watch.wide > 14 })), 3, 0, 0.5); }
   }
   onGame(e, sim) {

@@ -1,0 +1,35 @@
+// Title and loading. The 3D scene plays behind both; the menu sits where a thumb is.
+import { node, refs, textCell, scaleCell, slideCell, clamp } from '../dom.js';
+import { wordmark } from '../wordmark.js';
+import { rulerSVG, rulerLabels } from '../ruler.js';
+import { icon } from '../icons.js';
+
+export function createTitle(env, bus) {
+  const row = (go, name, note, cls = '') => `<button class="item ${cls}" data-go="${go}" data-focus ${cls ? 'data-default' : ''}><b>${name}</b><span>${note}</span>${icon('next')}</button>`;
+  const el = node(`<section class="title">
+    <div class="title-top">${wordmark()}</div>
+    <nav class="items">
+      ${row('teams', 'Kick off', 'A full game, your team', 'flag')}
+      ${row('practice', 'Practice', 'Any play, any coverage')}
+      ${row('howto', 'Read a defense', 'Four drills, three minutes')}
+      ${row('films', 'Film room', 'Every play from your last game')}
+      ${row('settings', 'Settings', 'Picture, sound, controls')}
+    </nav></section>`);
+  return { el, covers: false };
+}
+
+/** Loading is a drive: a hundred yards, and the ball is on the yard you have reached. */
+export function createLoading() {
+  const el = node(`<section class="loading">${wordmark()}
+    <div class="load"><p><span data-ref="label">Getting the field ready</span><b class="n" data-ref="pct">0</b></p>
+    <div class="bug-ruler" ><div class="scale yards on"><div class="field"><div class="chain-t"><u data-ref="fill"></u></div>
+      ${rulerSVG({ from: 0, to: 100, minor: 1, mid: 5, major: 10, h: 24 })}
+      ${rulerLabels({ from: 0, to: 100, major: 10, label: (v) => (v === 0 || v === 100 ? '' : v <= 50 ? v : 100 - v) })}
+      <div class="ptr-t" data-ref="ptr"><s></s></div></div></div></div></div></section>`);
+  const r = refs(el), label = textCell(r.label), pct = textCell(r.pct), fill = scaleCell(r.fill), ptr = slideCell(r.ptr);
+  return {
+    el, covers: true,
+    enter(p) { this.progress(p.progress ?? 0, p.label); },
+    progress(f, text) { f = clamp(f, 0, 1); fill(f); ptr(f); pct(String(Math.round(f * 100))); if (text) label(text); },
+  };
+}

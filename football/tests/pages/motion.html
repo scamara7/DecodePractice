@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motion lab</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>
+  html, body { margin: 0; height: 100%; background: #20262b; overflow: hidden; font: 12px/1.3 system-ui, sans-serif; color: #fff }
+  canvas { display: block; width: 100vw; height: 100vh }
+  .tag { position: absolute; padding: 2px 5px; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tags"></div>
+<script type="module">
+import * as THREE from 'three';
+import { N, B, REST, fk, makePose, makeWorldPose } from '../../src/anim/skeleton.js';
+
+const canvas = document.getElementById('c'), tags = document.getElementById('tags');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setScissorTest(true);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#3b4a46');
+
+// ---- a mannequin with a football player's outline: helmet, pads, thick thighs; left side warm, right side cool ----
+const parts = [];
+const LEFT = '#f0a35a', RIGHT = '#5fa8e8', BODY = '#d8dde0', DARK = '#2a3138';
+function blob(bone, x, y, z, rx, ry, rz, color) {
+  const g = new THREE.SphereGeometry(1, 14, 10); g.scale(rx, ry, rz); g.translate(x, y, z); parts.push([bone, g, color]);
+}
+function limb(bone, a, b, ra, rb, color) {
+  const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), len = D.length();
+  const g = new THREE.CylinderGeometry(rb, ra, len, 12, 1); g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize())); g.translate(...a);
+  parts.push([bone, g, color]);
+  blob(bone, ...a, ra, ra, ra, color); blob(bone, ...b, rb, rb, rb, color);
+}
+function box(bone, x, y, z, w, h, d, color) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); parts.push([bone, g, color]); }
+const R = (name) => [REST[B[name] * 3], REST[B[name] * 3 + 1], REST[B[name] * 3 + 2]];
+{
+  const h = R('head');
+  blob('head', 0, h[1] + 0.105, h[2] + 0.02, 0.112, 0.132, 0.138, DARK);
+  box('head', 0, h[1] + 0.055, h[2] + 0.155, 0.13, 0.075, 0.03, '#ffd34d');
+  limb('neck', R('neck'), h, 0.062, 0.058, BODY);
+  blob('chest', 0, 1.475, -0.012, 0.215, 0.095, 0.145, BODY);
+  blob('chest', 0, 1.37, -0.005, 0.18, 0.15, 0.13, BODY);
+  blob('spine2', 0, 1.24, 0, 0.155, 0.11, 0.115, '#c3cacf');
+  blob('spine1', 0, 1.12, 0, 0.15, 0.1, 0.115, '#b4bcc2');
+  blob('hips', 0, 0.985, -0.01, 0.17, 0.12, 0.135, '#a4adb4');
+  for (const [s, k, c] of [['L', 1, LEFT], ['R', -1, RIGHT]]) {
+    const sh = R(`upperArm${s}`), el = R(`forearm${s}`), wr = R(`hand${s}`), f1 = R(`fingers${s}`), f2 = R(`fingers2${s}`), th = R(`thumb${s}`);
+    blob(`upperArm${s}`, sh[0] + 0.025 * k, sh[1] + 0.012, sh[2], 0.105, 0.085, 0.1, c);
+    limb(`upperArm${s}`, sh, el, 0.062, 0.05, c);
+    limb(`forearm${s}`, el, wr, 0.05, 0.034, c);
+    box(`hand${s}`, (wr[0] + f1[0]) / 2, wr[1] - 0.004, wr[2], 0.09, 0.034, 0.086, '#fff');
+    box(`fingers${s}`, (f1[0] + f2[0]) / 2, f1[1], f1[2], 0.045, 0.026, 0.08, '#fff');
+    box(`fingers2${s}`, f2[0] + 0.022 * k, f2[1], f2[2], 0.044, 0.022, 0.076, '#fff');
+    box(`thumb${s}`, th[0] + 0.022 * k, th[1], th[2] + 0.02, 0.05, 0.024, 0.026, '#ffe9c9');
+    const hi = R(`thigh${s}`), kn = R(`shin${s}`), an = R(`foot${s}`), to = R(`toe${s}`);
+    limb(`thigh${s}`, hi, kn, 0.092, 0.064, c);
+    limb(`shin${s}`, kn, an, 0.06, 0.042, c);
+    box(`foot${s}`, an[0], 0.042, (an[2] - 0.055 + to[2]) / 2, 0.088, 0.075, to[2] - an[2] + 0.055, '#f7f7f2');
+    box(`toe${s}`, to[0], 0.028, to[2] + 0.045, 0.092, 0.05, 0.09, '#cfcfc6');
+  }
+}
+const figureGeometry = (() => {
+  let count = 0, tri = 0;
+  for (const [, g] of parts) { count += g.attributes.position.count; tri += g.index.count; }
+  const P = new Float32Array(count * 3), Nn = new Float32Array(count * 3), C = new Float32Array(count * 3), J = new Float32Array(count), I = new Uint32Array(tri);
+  let v = 0, t = 0; const col = new THREE.Color();
+  for (const [bone, g, color] of parts) {
+    const n = g.attributes.position.count; P.set(g.attributes.position.array, v * 3); Nn.set(g.attributes.normal.array, v * 3);
+    col.set(color); for (let i = 0; i < n; i++) { C[(v + i) * 3] = col.r; C[(v + i) * 3 + 1] = col.g; C[(v + i) * 3 + 2] = col.b; J[v + i] = B[bone]; }
+    for (let i = 0; i < g.index.count; i++) I[t + i] = g.index.array[i] + v;
+    v += n; t += g.index.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('bone', new THREE.BufferAttribute(J, 1)); g.setIndex(new THREE.BufferAttribute(I, 1));
+  return g;
+})();
+const vert = `attribute float bone; attribute vec3 color; uniform mat4 bones[${N}]; varying vec3 vN, vC; varying float vY; uniform float squash;
+  void main(){ mat4 m = bones[int(bone + 0.5)]; vec4 p = m * vec4(position, 1.0); if (squash > 0.5) { p.x += p.y * 0.35; p.z -= p.y * 0.18; p.y = 0.004; }
+  vN = mat3(m) * normal; vC = color; vY = p.y; gl_Position = projectionMatrix * viewMatrix * p; }`;
+const frag = `varying vec3 vN, vC; varying float vY; uniform float squash; uniform vec3 tint;
+  void main(){ if (squash > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.38); return; }
+  vec3 n = normalize(vN); float d = max(dot(n, normalize(vec3(-0.35, 0.9, 0.18))), 0.0), h = 0.5 + 0.5 * n.y;
+  vec3 c = vC * tint * (0.28 + 0.34 * h + 0.62 * d); if (vY < -0.004) c = mix(c, vec3(1.0, 0.0, 0.2), 0.75); gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0); }`;
+class Figure {
+  constructor() {
+    this.bones = Array.from({ length: N }, () => new THREE.Matrix4());
+    const make = (squash) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, transparent: squash > 0, depthWrite: !squash, uniforms: { bones: { value: this.bones }, squash: { value: squash }, tint: { value: new THREE.Color(1, 1, 1) } } });
+    this.mesh = new THREE.Mesh(figureGeometry, make(0)); this.shadow = new THREE.Mesh(figureGeometry, make(1));
+    this.ball = new THREE.Mesh(ballGeometry, ballMaterial); this.ball.visible = false;
+    this.group = new THREE.Group(); this.group.add(this.mesh, this.shadow, this.ball);
+    for (const m of [this.mesh, this.shadow]) m.frustumCulled = false;
+  }
+  set(W, tint = '#ffffff') {
+    const s = W.scale, p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(s, s, s), off = new THREE.Matrix4();
+    for (let i = 0; i < N; i++) {
+      this.bones[i].compose(p.fromArray(W.p, i * 3), q.fromArray(W.q, i * 4), sc).multiply(off.makeTranslation(-REST[i * 3], -REST[i * 3 + 1], -REST[i * 3 + 2]));
+    }
+    this.mesh.material.uniforms.tint.value.set(tint);
+    this.head = [W.p[B.head * 3], W.p[B.head * 3 + 1], W.p[B.head * 3 + 2]]; this.root = [W.p[0], W.p[1], W.p[2]];
+  }
+  setBall(b) { this.ball.visible = !!b; if (b) { this.ball.position.fromArray(b.p); this.ball.quaternion.fromArray(b.q); } }
+}
+const ballGeometry = new THREE.SphereGeometry(1, 20, 14); ballGeometry.scale(0.0855, 0.0855, 0.1405);
+const ballMaterial = new THREE.MeshBasicMaterial({ color: '#8a4a22' });
+
+// ---- ground: a metre grid with a brighter line every 5 m ----
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  vertexShader: 'varying vec2 p; void main(){ p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `varying vec2 p; float line(vec2 q, float w){ vec2 f = fwidth(q), a = abs(fract(q - 0.5) - 0.5) / f; return 1.0 - min(min(a.x, a.y) / w, 1.0); }
+    void main(){ vec3 c = vec3(0.24, 0.36, 0.27); c = mix(c, vec3(0.36, 0.48, 0.38), line(p * 2.0, 1.0) * 0.5); c = mix(c, vec3(0.62, 0.72, 0.64), line(p, 1.2) * 0.8); c = mix(c, vec3(0.95), line(p / 5.0, 1.5)); gl_FragColor = vec4(c, 1.0); }`,
+}));
+scene.add(ground);
+
+const VIEWS = { side: [-1, 0.12, 0], left: [1, 0.12, 0], front: [0, 0.12, 1], back: [0, 0.12, -1], q: [-0.75, 0.3, 0.75], q2: [0.75, 0.3, 0.75], qb: [-0.6, 0.45, -0.85], top: [0.001, 1, 0], low: [-0.8, 0.02, 0.5] };
+const pool = [];
+const figure = (i) => { while (pool.length <= i) { const f = new Figure(); pool.push(f); scene.add(f.group); } return pool[i]; };
+const extras = new THREE.Group(); scene.add(extras);
+
+/**
+ * Draws one figure per cell. cells: [{ W, ball, label, view, at: [x,y,z] camera target, tint }]; opts: { cols, span: metres of height per cell }.
+ */
+function drawCells(cells, { cols = Math.min(cells.length, 10), span = 2.3, title = '' } = {}) {
+  const rows = Math.ceil(cells.length / cols), w = innerWidth / cols, h = innerHeight / rows;
+  tags.innerHTML = '';
+  for (const f of pool) f.group.visible = false;
+  extras.visible = false;
+  const cam = new THREE.PerspectiveCamera(14, w / h, 0.1, 400);
+  cells.forEach((c, i) => {
+    const f = figure(0); f.group.visible = true; f.set(c.W, c.tint); f.setBall(c.ball);
+    const x = (i % cols) * w, y = Math.floor(i / cols) * h, v = new THREE.Vector3(...(VIEWS[c.view || 'side'])).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw || 0);
+    const at = new THREE.Vector3(...(c.at || [c.W.p[0], span * 0.42, c.W.p[2]]));
+    const dist = span / 2 / Math.tan(THREE.MathUtils.degToRad(7));
+    cam.position.copy(at).addScaledVector(v, dist); cam.up.set(0, 1, 0); if (c.view === 'top') cam.up.set(0, 0, 1); cam.lookAt(at);
+    renderer.setViewport(x, innerHeight - y - h, w, h); renderer.setScissor(x, innerHeight - y - h, w - 1, h - 1);
+    renderer.render(scene, cam);
+    if (c.label) { const d = document.createElement('div'); d.className = 'tag'; d.style.left = `${x + 2}px`; d.style.top = `${y + 2}px`; d.textContent = c.label; tags.append(d); }
+  });
+  if (title) { const d = document.createElement('div'); d.className = 'tag'; d.style.right = '6px'; d.style.bottom = '4px'; d.style.fontSize = '14px'; d.textContent = title; tags.append(d); }
+  return cells.length;
+}
+
+/** All figures in one shot, seen by one camera. */
+function drawScene(items, { eye, target, fov = 30, title = '' }) {
+  tags.innerHTML = ''; extras.visible = true;
+  for (const f of pool) f.group.visible = false;
+  items.forEach((c, i) => { const f = figure(i); f.group.visible = true; f.set(c.W, c.tint); f.setBall(c.ball); });
+  const cam = new THREE.PerspectiveCamera(fov, innerWidth / innerHeight, 0.1, 400); cam.position.set(...eye); cam.lookAt(...target);
+  renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, cam);
+  if (title) { const d = document.createElement('div'); d.className = 'tag'; d.style.left = '8px'; d.style.top = '6px'; d.style.fontSize = '14px'; d.textContent = title; tags.append(d); }
+}
+
+/** A raw clip file (hips position and rotations per frame) for looking at source material. */
+async function loadRaw(url) {
+  const buf = await (await fetch(url)).arrayBuffer();
+  const head = new Uint32Array(buf, 0, 4); const frames = head[0], fps = head[1];
+  return { frames, fps, root: new Float32Array(buf, 16, frames * 3), q: new Float32Array(buf, 16 + frames * 12, frames * N * 4) };
+}
+function rawWorld(clip, f, scale = 1) {
+  f = Math.max(0, Math.min(clip.frames - 1, Math.round(f)));
+  return fk({ root: clip.root.subarray(f * 3, f * 3 + 3), q: clip.q.subarray(f * N * 4, (f + 1) * N * 4) }, scale, makeWorldPose());
+}
+/** Contact sheet of a raw clip: from, to in seconds. */
+async function rawSheet(url, { from = 0, to = null, n = 12, views = ['side'], span = 2.3, cols = n, turn = null } = {}) {
+  const c = await loadRaw(url); const end = to ?? (c.frames - 1) / c.fps; const cells = [];
+  // Look from the character's own side: undo his average heading over the range.
+  let sx = 0, sz = 0;
+  for (let f = Math.floor(from * c.fps); f < end * c.fps && f < c.frames; f += 4) { const o = f * N * 4, x = c.q[o], y = c.q[o + 1], z = c.q[o + 2], w = c.q[o + 3]; sx += 2 * (x * z + w * y); sz += 1 - 2 * (x * x + y * y); }
+  const yaw = turn ?? Math.atan2(sx, sz);
+  for (const view of views) for (let i = 0; i < n; i++) { const t = from + (end - from) * (n > 1 ? i / (n - 1) : 0); cells.push({ W: rawWorld(c, t * c.fps), view, yaw, label: t.toFixed(2) }); }
+  return drawCells(cells, { cols, span, title: url.split('/').pop() });
+}
+
+window.PL = { drawCells, drawScene, rawSheet, loadRaw, rawWorld, fk, makePose, makeWorldPose, THREE, scene, extras, renderer };
+window.READY = true;
+</script>
+</body>
+</html>

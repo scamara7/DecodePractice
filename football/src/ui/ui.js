@@ -1,0 +1,211 @@
+// createUI(root, bus) -> { update(model, dt), show(screen, params), toast(text), progress(0..1, label), dispose() }
+//
+// The interface is a sheet of DOM over the 3D canvas. It is told everything through update() and says
+// everything on the bus; the shapes of both are in src/ui/model.js. Styles load themselves (css/*.css).
+//
+//   getters: menuOpen  true while a menu, the call sheet, the film room or a question wants the pointer:
+//                      call input.poll('menu') then           screen  name of the open menu, or 'game'
+//            ready     promise: styles and typeface are in, the first frame can be shown
+
+import { node, refs, classCell, htmlCell, moveCell } from './dom.js';
+import { watchLayout } from './layout.js';
+import { createScorebug } from './scorebug.js';
+import { createMarkers } from './markers.js';
+import { createControls } from './controls.js';
+import { createPostplay, createCallouts } from './postplay.js';
+import { createPanels } from './panels.js';
+import { createCallSheet } from './callsheet.js';
+import { createFilm } from './film.js';
+import { createLearned } from './learned.js';
+import { createFocus } from './focus.js';
+import { createScreens } from './screens.js';
+import { icon } from './icons.js';
+import { inkOn } from './color.js';
+import { loadKeys } from '../input/bindings.js';
+
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art'];
+
+function loadStyles() {
+  return Promise.all(SHEETS.map((name) => {
+    const href = new URL(`../../css/${name}.css`, import.meta.url).href;
+    const have = [...document.styleSheets].some((s) => s.href === href);
+    if (have) return null;
+    const link = [...document.querySelectorAll('link[rel=stylesheet]')].find((l) => l.href === href) || Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+    if (!link.isConnected) document.head.append(link);
+    return new Promise((done) => { if (link.sheet) done(); link.addEventListener('load', done); link.addEventListener('error', done); });
+  }));
+}
+
+export function createUI(rootElement, bus) {
+  const root = node(`<div class="ui" data-device="touch" data-layout="tall">
+    <div class="hud" data-ref="hud">
+      <div class="under" data-ref="under"></div>
+      <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
+    </div>
+    <div class="screens" data-ref="screens"></div>
+    <div class="wipe" data-ref="wipe" aria-hidden="true">${'<i></i>'.repeat(10)}</div>
+    <div class="toasts" data-ref="toasts" role="status"></div></div>`);
+  rootElement.append(root);
+  root.style.visibility = 'hidden';
+  const r = refs(root);
+
+  const env = {
+    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
+    learned: createLearned(), bugBottom: 100, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
+    teamInk(el, team, other) {
+      el.style.setProperty('--team', inkOn('#ffffff', team.colors));
+      if (other) el.style.setProperty('--team-d', inkOn('#ffffff', other.colors, inkOn('#ffffff', team.colors)));
+    },
+  };
+
+  const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus);
+  const hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
+  r.under.append(panels.strip, hint);
+  r.hud.prepend(markers.el, callouts.el);
+  r.hud.append(bug.el, controls.el, post.el, panels.el, sheet.el, film.el);
+  const screens = createScreens(r.screens, env, bus, { wipe });
+
+  const hudOn = classCell(r.hud, 'show'), underMove = moveCell(r.under);
+  const pauseOn = classCell(r.pauseB, 'show');
+  let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
+
+  function applyColors(m) {
+    for (const [i, name] of [[0, 'home'], [1, 'away']]) {
+      const c = m.teams[i].colors;
+      root.style.setProperty(`--${name}`, c.primary); root.style.setProperty(`--on-${name}`, c.onPrimary); root.style.setProperty(`--${name}-2`, c.secondary);
+    }
+  }
+  let kits = '';
+
+  /** Everything per frame. Cheap by construction: each piece compares before it writes. */
+  function update(m, dt = 1 / 60) {
+    if (disposed) return;
+    model = m;
+    const k = m.teams[0].id + m.teams[1].id;
+    if (k !== kits) { kits = k; applyColors(m); }
+    if (m.screen !== lastScreen) {
+      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') screens.show('title'); } else screens.show('game');
+      lastScreen = m.screen;
+    }
+    if (m.screen === 'game' && !!m.paused !== lastPaused) {
+      lastPaused = !!m.paused;
+      if (lastPaused) { if (!screens.open) screens.show('pause'); } else if (screens.name === 'pause' || screens.name === 'settings' || screens.name === 'howto') screens.show('game');
+    }
+    // The box score follows the final whistle once the last banner has been read.
+    if (m.screen === 'game' && m.game.phase === 'final' && m.stats) { finalAt += dt; if (finalAt > 3.2 && finalAt - dt <= 3.2 && !screens.open) screens.show('post'); } else finalAt = 0;
+
+    const menu = screens.open, inGame = m.screen === 'game' && screens.name !== 'post';
+    hudOn(inGame && !(menu && screens.covers));
+    screens.update(m, dt);
+    if (!inGame) return;
+
+    const covered = menu || !!m.film;
+    env.sheetOpen = !!m.playSheet && !covered;
+    bug.update(m);
+    film.update(m, menu);
+    sheet.update(m, covered);
+    panels.update(m, covered || !!m.playSheet);
+    post.update(m, dt, covered || !!m.playSheet || panels.modal);
+    markers.update(m, dt);
+    callouts.update(m, covered || !!m.playSheet);
+    controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
+    const text = covered || panels.open ? '' : controls.hint(m);
+    if (text) hintIn(text);
+    hintOn(!!text);
+    pauseOn(!covered);
+  }
+
+  function setLayout(l) {
+    env.layout = l;
+    // Where the scorebug ends, in CSS pixels. Read once per resize, never per frame.
+    requestAnimationFrame(() => { env.bugBottom = bug.el.getBoundingClientRect().bottom - root.getBoundingClientRect().top || 100; underMove(0, env.bugBottom); });
+    sheet.relayout(); screens.relayout();
+  }
+
+  // ---- the full-width official's stripes that carry you from one place to another ----
+  let wiping = 0;
+  function wipe(change) {
+    if (env.still) { change(); return; }
+    clearTimeout(wiping);
+    r.wipe.className = 'wipe in';
+    wiping = setTimeout(() => { change(); r.wipe.className = 'wipe out'; wiping = setTimeout(() => { r.wipe.className = 'wipe'; }, 240); }, 200);
+    bus.emit('sound', { name: 'whoosh' });
+  }
+
+  // ---- buttons that belong to the interface itself ----
+  function command(name) {
+    if (name === 'pause') bus.emit('pause');
+    else if (name === 'audible') panels.openAudible();
+    else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
+    else if (name === 'adjust') bus.emit('adjust', { open: model?.mode === 'defPre' ? 'coverage' : 'protection' });
+    else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
+    else if (name === 'timeout') bus.emit('timeout');
+    else if (name === 'film') bus.emit('film', { on: true });
+    else if (name === 'next') bus.emit('next', {});
+  }
+  root.addEventListener('click', (e) => { const b = e.target.closest('[data-ui]'); if (b) command(b.dataset.ui); });
+
+  const scope = () => {
+    if (screens.open) return screens.el;
+    if (model?.choice) return panels.el;
+    if (film.open) return film.el;
+    if (sheet.open) return sheet.el;
+    if (panels.open) return panels.el;
+    return model?.result ? post.el : null;
+  };
+  const focus = createFocus(scope);
+
+  const offs = [
+    bus.on('device', ({ kind, brand }) => {
+      env.device = kind; if (brand) env.brand = brand;
+      if (root.dataset.device !== kind) root.dataset.device = kind;
+      env.keysVersion++; screens.relayout();
+    }),
+    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }),
+    bus.on('ui', ({ name }) => command(name)),
+    bus.on('act', ({ name, id }) => {
+      env.learned.did(name);
+      if (name === 'look' && model?.mode === 'offPre') panels.openHot(id);
+    }),
+    bus.on('nav', ({ dir }) => {
+      if (dir === 'ok') focus.press();
+      else if (dir === 'back') back();
+      else if (dir === 'tabL' || dir === 'tabR') { const d = dir === 'tabL' ? -1 : 1; if (screens.open) screens.step(d); else if (sheet.open) sheet.step(d); } else if (focus.move(dir)) bus.emit('sound', { name: 'move' });
+    }),
+  ];
+  function back() {
+    bus.emit('sound', { name: 'back' });
+    if (screens.open) screens.back();
+    else if (film.open) bus.emit('film', { on: false });
+    else if (panels.open && !panels.modal) panels.close();
+    else if (sheet.open) bus.emit('pause');
+  }
+
+  function toast(text, seconds = 2.6) {
+    const t = node('<div class="toast"></div>');
+    t.textContent = text;
+    r.toasts.append(t);
+    while (r.toasts.children.length > 2) r.toasts.firstElementChild.remove();
+    setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 220); }, seconds * 1000);
+  }
+
+  const stopLayout = watchLayout(root, setLayout);
+  const ready = loadStyles().then(() => document.fonts?.load?.('800 20px Archivo', 'PAD 0123')).catch(() => null).then(() => {
+    root.style.visibility = '';
+    setLayout(env.layout);
+  });
+
+  return {
+    update,
+    /** 'loading' 'title' 'teams' 'match' 'practice' 'films' 'howto' 'settings' 'pause' 'post' 'game' */
+    show: (screen, params) => screens.show(screen, params),
+    toast,
+    progress: (f, label) => screens.progress(f, label),
+    get menuOpen() { return screens.open || film.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
+    get screen() { return screens.name; },
+    ready, env, root,
+    dispose() { disposed = true; stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
+  };
+}

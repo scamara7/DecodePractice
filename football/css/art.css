@@ -1,0 +1,37 @@
+/* Ink for the play diagrams. Set --ink, --paper, --team (whoever has the ball) and --team-d (the defense)
+   on the card. --k is the drawing's own scale. */
+.art { display: block; width: 100%; height: auto; overflow: visible; }
+.art path { fill: none; stroke: var(--ink); stroke-linejoin: round; }
+.art .yl { stroke-width: 1; opacity: .16; }
+.art .los { stroke-width: calc(1.6px * var(--k)); opacity: .9; }
+.art .rt { stroke-width: calc(2.3px * var(--k)); }
+.art .rt.main { stroke: var(--team); stroke-width: calc(4.2px * var(--k)); }
+.art .rt.blk { stroke-width: calc(1.7px * var(--k)); }
+.art .rt.soft { stroke-width: calc(1.6px * var(--k)); opacity: .55; }
+.art .rt.alt { stroke: var(--team); stroke-width: calc(2px * var(--k)); opacity: .7; }
+.art .mot { stroke-width: calc(1.8px * var(--k)); stroke-dasharray: calc(4px * var(--k)) calc(3px * var(--k)); }
+.art .hd { fill: var(--ink); stroke: none; }
+.art .hd.main, .art .hd.alt { fill: var(--team); }
+.art .hd.soft { opacity: .55; }
+.art .o { fill: var(--paper); stroke: var(--ink); stroke-width: calc(1.7px * var(--k)); }
+.art .m { fill: var(--team); stroke: var(--team); stroke-width: calc(1.7px * var(--k)); }
+.art .g { fill: var(--paper); stroke: var(--ink); stroke-width: calc(1.3px * var(--k)); opacity: .38; }
+.art .z { fill: var(--ink); stroke: var(--ink); stroke-width: 1; stroke-opacity: .5; }
+.art .z-deep { fill-opacity: .1; }
+.art .z-under { fill-opacity: .2; }
+.art .z-flat { fill-opacity: .32; }
+.art .drop { stroke-width: calc(1.5px * var(--k)); }
+.art .mn { stroke-width: calc(1.6px * var(--k)); stroke-dasharray: calc(3px * var(--k)) calc(2.6px * var(--k)); }
+.art .rush { stroke: var(--team-d, var(--team)); stroke-width: calc(3px * var(--k)); }
+.art .rush-h { fill: var(--team-d, var(--team)); stroke: none; }
+.art .df { fill: var(--ink); stroke: var(--paper); stroke-width: 1; }
+.art .df.man { fill: var(--ink); }
+.art .df.rush { fill: var(--team-d, var(--team)); stroke: var(--paper); }
+.art text { font-family: inherit; text-anchor: middle; fill: var(--ink); font-weight: 700; font-stretch: 80%; stroke: none; }
+.art .yn { text-anchor: start; font-size: calc(13px * var(--k)); font-weight: 600; opacity: .55; }
+.art .sl.main, .art .dfn { fill: var(--paper); }
+.art .zn { text-anchor: start; font-size: calc(13px * var(--k)); font-weight: 650; paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.art .rd rect { fill: var(--ink); }
+.art .rd.main rect { fill: var(--team); }
+.art .rd text { fill: var(--paper); font-size: calc(15px * var(--k)); font-weight: 800; }
+.art.glyph { --k: 1.15; }

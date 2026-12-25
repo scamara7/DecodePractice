@@ -1,0 +1,90 @@
+// On-screen controls. On a phone: a floating stick for the left thumb, and one big yellow button for the
+// right thumb with its alternatives around it. The big button is always the main thing to do right now, and
+// can be flicked for the variations. With a pad or a keyboard the same table draws a list of prompts instead.
+//
+// The buttons only carry data attributes. src/input/touch.js listens for them:
+//   data-act="snap"        sends the action the moment it is touched
+//   data-hold="charge"     sends chargeStart on touch and chargeEnd on release ("sprint" sets sprint)
+//   data-up / -down / -left / -right="tuck"    the action a flick in that direction sends
+//   data-ui="audible"      handled by the interface itself
+
+import { node, refs, classCell, textCell, htmlCell, attrCell } from './dom.js';
+import { icon } from './icons.js';
+import { glyph } from './prompts.js';
+import { HINTS, pickHint } from './learned.js';
+
+const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
+const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
+const chev = (dirs) => dirs.map((d) => `<i class="cv ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}</i>`).join('');
+
+const CLUSTERS = {
+  offPre: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"'),
+  pass: main('Throw', 'data-hold="charge" data-up="pumpfake" data-left="tuck" data-down="throwAway"', chev(['u', 'l', 'd'])) + side(1, 'Next read', 'data-act="nextRead"'),
+  run: main('Sprint', 'data-hold="sprint"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Hurdle', 'data-act="hurdle"') + side(2, 'Dive', 'data-act="dive"'),
+  airO: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
+  airD: main('Play it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
+  defPre: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}${side(2, 'Coverage', 'data-ui="coverage"')}${side(3, 'Audible', 'data-ui="audible"')}`,
+  def: main('Wrap up', 'data-act="tackle" data-up="hitstick"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Dive', 'data-act="dive"'),
+  kick: main('Kick', 'data-act="kick"'),
+};
+const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre']);
+
+// What the prompt list shows, most useful first.
+const PROMPTS = {
+  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['adjust', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
+  pass: [['charge', 'Hold to throw'], ['nextRead', 'Next read'], ['pumpfake', 'Pump fake'], ['tuck', 'Tuck and run'], ['throwAway', 'Throw away']],
+  run: [['sprint', 'Sprint'], ['truck', 'Lower pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
+  airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']],
+  airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
+  defPre: [['preSwitch', 'Switch'], ['adjust', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout']],
+  def: [['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['switch', 'Switch'], ['swat', 'Swat'], ['pick', 'Play the ball'], ['defDive', 'Dive']],
+  kick: [['kick', 'Start, set, strike']],
+};
+
+export function createControls(env) {
+  const el = node(`<div class="controls">
+    <div class="touch" data-ref="touch"><div class="stick" data-ref="stick"><i class="knob"></i></div><div class="cluster" data-ref="cluster"></div></div>
+    <div class="legend" data-ref="legend"></div></div>`);
+  const r = refs(el);
+  const c = {
+    cluster: htmlCell(r.cluster), clusterMode: attrCell(r.cluster, 'data-mode'), legend: htmlCell(r.legend),
+    stick: classCell(r.stick, 'show'), touch: classCell(r.touch, 'show'), leg: classCell(r.legend, 'show'), kickLabel: null,
+  };
+  let legendKey = '';
+
+  function modeKey(m) {
+    if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
+    return m.mode;
+  }
+
+  /** Text of the hint for this moment, or ''. */
+  function hint(m) {
+    const how = m.settings?.hints || 'auto';
+    if (how === 'off' || m.film || m.playSheet || m.result) return '';
+    const key = modeKey(m);
+    const h = how === 'on' ? HINTS.find((x) => x.mode === m.mode && (!x.side || x.side === key.slice(3))) : pickHint(m.mode, key === 'airD' ? 'D' : 'O', env.learned);
+    if (!h) return '';
+    const text = h.text[env.device] || h.text.all || h.text.touch;
+    return text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
+  }
+
+  function update(m, blocked) {
+    const key = modeKey(m), has = CLUSTERS[key] && !blocked && m.userTeam !== null;
+    const touch = env.device === 'touch';
+    c.touch(has && touch); c.stick(has && touch && STICK.has(key));
+    if (has && touch) {
+      if (c.cluster(CLUSTERS[key])) { c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null; }
+      c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
+    }
+    const how = m.settings?.hints || 'auto';
+    c.leg(has && !touch && how !== 'off');
+    if (has && !touch) {
+      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}`;
+      if (k !== legendKey) {
+        legendKey = k;
+        c.legend((PROMPTS[key] || []).map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand)}${label}</span>`).join(''));
+      }
+    }
+  }
+  return { el, update, hint };
+}

@@ -1,0 +1,247 @@
+// Every way of getting across the field, as clean loops of K phases.
+// Forward gaits come from capture; the top-speed sprint is captured movement re-timed and re-shaped to published
+// sprint kinematics, because no capture room is long enough for it. The backpedal, the shuffle and the short
+// choppy steps of a blocker are written by hand from coaching technique on top of the authored stances.
+import { N, B, makePose, makeWorldPose, fk, OFFSET } from '../../src/anim/skeleton.js';
+import { LEG, solveLimb } from '../../src/anim/ik.js';
+import { qAxis, qMul, qConj, qNorm, qCopy, qRot, DEG } from '../../src/core/math.js';
+import { F, FRAME } from '../../src/anim/library.js';
+import { K, findCycles, averageCycles, symmetric, smoothCycle, mirrorOf } from './cycles.mjs';
+import { poseToFrame, alignSigns } from './frames.mjs';
+import { extend, keyed, solve, BALL_Y } from './rig.mjs';
+import { STANCES } from './author/stances.mjs';
+
+const mod = (x) => x - Math.floor(x);
+const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+
+function mirrorClip(c) {
+  const o = { frames: c.frames, fps: c.fps, root: new Float32Array(c.root.length), q: new Float32Array(c.q.length) };
+  for (let f = 0; f < c.frames; f++) {
+    const m = mirrorOf({ root: c.root.subarray(f * 3, f * 3 + 3), q: c.q.subarray(f * N * 4, (f + 1) * N * 4) });
+    o.root.set(m.root, f * 3); o.q.set(m.q, f * N * 4);
+  }
+  return o;
+}
+
+/** Average of every steady straight cycle between two speeds, mirrored copies included. */
+function capturedCycle(clips, names, lo, hi, harmonics = 7) {
+  const list = [];
+  for (const n of names) for (const c of [clips.get(n), mirrorClip(clips.get(n))]) for (const y of findCycles(c).cycles) if (y.speed > lo && y.speed < hi && Math.abs(y.rel) < 0.35) list.push(y);
+  if (!list.length) throw new Error(`no cycles in ${names}`);
+  const duty = list.flatMap((c) => c.duty).filter((d) => d < 0.9);
+  return { ...smoothCycle(symmetric(averageCycles(list)), harmonics), duty: duty.reduce((a, b) => a + b, 0) / duty.length, used: list.length };
+}
+
+/** Rotates pelvis and trunk so that their average forward bend is what we want; the limbs' own motion is untouched. */
+function setLean(c, pelvisDeg, chestDeg) {
+  const W = makeWorldPose(), v = [0, 0, 0]; let hp = 0, cp = 0;
+  for (const p of c.poses) { fk(p, 1, W); qRot(v, 0, W.q, 0, 0, 1, 0); hp += Math.atan2(v[2], v[1]); qRot(v, 0, W.q, B.chest * 4, 0, 1, 0); cp += Math.atan2(v[2], v[1]); }
+  const dp = pelvisDeg * DEG - hp / K, dc = chestDeg * DEG - cp / K, t = new Float64Array(8);
+  for (const p of c.poses) {
+    qAxis(t, 0, 1, 0, 0, dp); qMul(t, 4, t, 0, p.q, 0); qCopy(p.q, 0, t, 4);
+    // The spine takes the rest, a third in each joint; the head keeps looking ahead.
+    for (const [b, k] of [[B.spine1, 0.3], [B.spine2, 0.35], [B.chest, 0.35]]) { qAxis(t, 0, 1, 0, 0, (dc - dp) * k); qMul(t, 4, t, 0, p.q, b * 4); qCopy(p.q, b * 4, t, 4); }
+    for (const b of [B.neck, B.head]) { qAxis(t, 0, 1, 0, 0, -dc * 0.5); qMul(t, 4, t, 0, p.q, b * 4); qCopy(p.q, b * 4, t, 4); }
+  }
+  return c;
+}
+
+/** Exaggerates (k > 1) how far the arms and the trunk swing around their average over the cycle. */
+function amplify(c, bones, k) {
+  const t = new Float64Array(12);
+  for (const b of bones) {
+    const o = b * 4, m = new Float64Array(4);
+    for (const p of c.poses) { const d = p.q[o] * m[0] + p.q[o + 1] * m[1] + p.q[o + 2] * m[2] + p.q[o + 3] * m[3]; for (let j = 0; j < 4; j++) m[j] += d < 0 ? -p.q[o + j] : p.q[o + j]; }
+    qNorm(m, 0);
+    for (const p of c.poses) {
+      qConj(t, 0, m, 0); qMul(t, 4, t, 0, p.q, o); if (t[7] < 0) for (let j = 4; j < 8; j++) t[j] = -t[j];
+      const a = 2 * Math.acos(Math.min(1, t[7])), s = Math.sin(a / 2) || 1;
+      qAxis(t, 0, t[4] / s, t[5] / s, t[6] / s, a * k); qMul(t, 8, m, 0, t, 0); qNorm(t, 8); qCopy(p.q, o, t, 8);
+    }
+  }
+  return c;
+}
+
+/** Periodic monotone-free cubic (Catmull-Rom on uneven knots) through [phase, value] pairs. */
+function loopCurve(keys) {
+  const n = keys.length, P = (i) => [keys[(i % n + n) % n][0] + Math.floor(i / n), keys[(i % n + n) % n][1]];
+  return (x) => {
+    x = mod(x); if (x < keys[0][0]) x += 1;
+    let i = 0; while (i < n - 1 && x >= keys[i + 1][0]) i++;
+    const [a, b, c, d] = [P(i - 1), P(i), P(i + 1), P(i + 2)], h = c[0] - b[0], u = (x - b[0]) / h;
+    const m1 = (c[1] - a[1]) / (c[0] - a[0]) * h, m2 = (d[1] - b[1]) / (d[0] - b[0]) * h;
+    return (2 * u ** 3 - 3 * u * u + 1) * b[1] + (u ** 3 - 2 * u * u + u) * m1 + (3 * u * u - 2 * u ** 3) * c[1] + (u ** 3 - u * u) * m2;
+  };
+}
+
+/**
+ * Sprint legs from joint angles (degrees). Phase 0 is that foot's landing. Sources of the shape: published maximal
+ * velocity kinematics (contact about 0.10 s, thigh from +30 at landing to -25 after toe-off to nearly +70 at the
+ * top of the knee lift, heel tucked under the hip at 125 degrees of knee bend).
+ */
+const THIGH = loopCurve([[0, 31], [0.11, 6], [0.225, -21], [0.30, -26], [0.40, -9], [0.50, 17], [0.60, 44], [0.71, 68], [0.80, 66], [0.88, 53], [0.95, 39]]);
+const KNEE = loopCurve([[0, 22], [0.11, 36], [0.225, 24], [0.30, 44], [0.40, 95], [0.50, 124], [0.60, 121], [0.71, 92], [0.80, 62], [0.88, 34], [0.95, 20]]);
+const PITCH = loopCurve([[0, 3], [0.11, 8], [0.225, 58], [0.30, 84], [0.40, 104], [0.50, 96], [0.60, 66], [0.71, 26], [0.80, 2], [0.88, -8], [0.95, -4]]);
+function sprintCycle(base) {
+  const c = { poses: base.poses.map((p) => ({ root: Float32Array.from(p.root), q: Float32Array.from(p.q) })), speed: 9.4, stride: 4.15, time: 0.44, duty: 0.225 };
+  setLean(c, 9, 13);
+  amplify(c, [B.upperArmL, B.upperArmR], 1.22); amplify(c, [B.clavicleL, B.clavicleR], 1.3);
+  const W = makeWorldPose(), t = new Float64Array(8), v = [0, 0, 0];
+  for (let k = 0; k < K; k++) {
+    const p = c.poses[k], ph = k / K;
+    // Lowest in mid-stance, highest in flight, twice a cycle.
+    p.root[1] = 0.925 - 0.026 * Math.cos(4 * Math.PI * (ph - 0.11)); p.root[2] = 0;
+    fk(p, 1, W);
+    for (let s = 0; s < 2; s++) {
+      const q = mod(ph + s * 0.5), hip = LEG[s].upper, th = THIGH(q) * DEG, sh = th - KNEE(q) * DEG, L1 = LEG[s].l1, L2 = LEG[s].l2;
+      // Feet track almost in line under the body at speed.
+      const x = (s ? -1 : 1) * 0.062, y = W.p[hip * 3 + 1] - L1 * Math.cos(th) - L2 * Math.cos(sh), z = W.p[hip * 3 + 2] + L1 * Math.sin(th) + L2 * Math.sin(sh);
+      solveLimb(W, LEG[s], x, y, z, 0, 0.2, 1, 1);
+      qAxis(t, 0, 1, 0, 0, PITCH(q) * DEG); qAxis(t, 4, 0, 1, 0, (s ? -1 : 1) * 4 * DEG);
+      const foot = LEG[s].end; qMul(W.q, foot * 4, t, 4, t, 0);
+      for (const b of [LEG[s].upper, LEG[s].lower, foot]) { const par = b === LEG[s].upper ? 0 : b - 1; qConj(t, 0, W.q, par * 4); qMul(p.q, b * 4, t, 0, W.q, b * 4); qNorm(p.q, b * 4); }
+    }
+    // The body sways under the planted foot far less than at a jog.
+    p.root[0] *= 0.5;
+    void v;
+  }
+  return c;
+}
+
+/**
+ * Frames of a cycle. Feet become (across, height, along) relative to the line of travel around a neutral point,
+ * and while a foot is down it moves back at exactly the speed of the ground, flat on the turf.
+ * dir: 1 travels forward, -1 backward, 0 to his left.
+ */
+function cycleFrames(c, dir, curl = 0.45) {
+  const data = new Float32Array(K * FRAME), neutral = [[0, 0], [0, 0]], D = c.duty, S = c.stride;
+  for (let k = 0; k < K; k++) poseToFrame(c.poses[k], [+(k / K < D), +(mod(k / K + 0.5) < D)], [curl, curl], data, k * FRAME);
+  alignSigns(data, K);
+  for (let s = 0; s < 2; s++) {
+    const at = (k, j) => data[((k % K + K) % K) * FRAME + F.leg + s * F.legSize + j];
+    const off = s * K / 2, along = [], cross = [], high = [];
+    for (let k = 0; k < K; k++) {
+      const x = at(k + off, 0), z = at(k + off, 2);
+      along.push(dir === 0 ? x : z * dir); cross.push(dir === 0 ? -z : x * dir); high.push(at(k + off, 1));
+    }
+    // Mean of the planted path tells where the middle of the stance is; ignore the outer quarter of the contact.
+    let a = 0, x = 0, n = 0; const low = [];
+    for (let k = 0; k < K; k++) { const p = k / K; if (p > D * 0.15 && p < D * 0.85) { a += along[k] + S * (p - D / 2); x += cross[k]; low.push(high[k]); n++; } }
+    a /= n; x /= n; const floor = Math.min(...low);
+    const EDGE = 0.10;
+    for (let k = 0; k < K; k++) {
+      const p = k / K, d = p < D ? 0 : Math.min(p - D, 1 - p), w = 1 - smooth(d / EDGE);
+      const ideal = p < D ? a - S * (p - D / 2) : p - D < 1 - p ? a - S * (p - D / 2) : a - S * (p - 1 - D / 2);
+      along[k] += (ideal - along[k]) * w; cross[k] += (x - cross[k]) * w;
+      high[k] = p < D ? BALL_Y : Math.max(BALL_Y + 0.004, high[k] - (floor - BALL_Y) * w);
+      const o = ((k + off) % K) * FRAME + F.leg + s * F.legSize;
+      data[o] = cross[k] - x; data[o + 1] = high[k]; data[o + 2] = along[k] - a;
+    }
+    // Neutral point in his own frame.
+    neutral[s] = dir === 0 ? [a, -x] : [x * dir, a * dir];
+  }
+  return { data, neutral };
+}
+
+// ---- hand-written gaits ----
+
+/** Foot path for authored gaits: exact ground speed while down, a smooth quick recovery while up. */
+function stride(D, S, lift, { pull = 0.55, peak = 0.45 } = {}) {
+  const h = S * D / 2;
+  return (p) => {
+    p = mod(p);
+    if (p < D) return [h - S * p, BALL_Y];
+    const T = 1 - D, u = (p - D) / T, m0 = -S * T, m1 = -S * T * pull;
+    const z = (2 * u ** 3 - 3 * u * u + 1) * -h + (u ** 3 - 2 * u * u + u) * m0 + (3 * u * u - 2 * u ** 3) * h + (u ** 3 - u * u) * m1;
+    const w = u < peak ? u / peak : (1 - u) / (1 - peak);
+    return [z, BALL_Y + lift * smooth(w)];
+  };
+}
+
+function authoredCycle({ speed, cadence, duty, body, foot }) {
+  const poses = [], S = 2 * speed / cadence;
+  for (let k = 0; k < K; k++) { const spec = body(k / K); for (const [key, s] of [['FL', 0], ['FR', 1]]) Object.assign(spec[key], foot(mod(k / K + s * 0.5), s, S, duty)); poses.push(solve(spec, makePose())); }
+  return { poses, speed, stride: S, duty, time: 2 / cadence };
+}
+
+/** Backpedal: chest over the toes, hips low, short steps that reach back and push off the toes, arms driving. */
+function backpedal({ speed, cadence, duty, hips, pitch, spine, lift, swing, width }) {
+  const base = extend(STANCES.db, { hips: [0, hips, 0], turn: [pitch, 0, 0], spine: [spine, 0, 0] });
+  const arm = (side, fwd) => ({ hand: [side * (0.225 - 0.075 * Math.max(0, fwd)), 1.215 + 0.13 * fwd * swing, 0.215 + 0.17 * fwd * swing], elbow: [side * 0.55, -0.45, -1], fingers: [-side * 0.2, 0.25 + 0.35 * fwd, 1], palm: [-side, 0, 0.1] });
+  const upper = keyed([
+    [0, { L: arm(1, 0), R: arm(-1, 0), turn: [pitch, 5, 1.5], spine: [spine, -8, -1.5] }],
+    [0.25, { L: arm(1, -1), R: arm(-1, 1), turn: [pitch, 0, 0], spine: [spine, -13, 0] }],
+    [0.5, { L: arm(1, 0), R: arm(-1, 0), turn: [pitch, -5, -1.5], spine: [spine, 8, 1.5] }],
+    [0.75, { L: arm(1, 1), R: arm(-1, -1), turn: [pitch, 0, 0], spine: [spine, 13, 0] }],
+    [1, { L: arm(1, 0), R: arm(-1, 0), turn: [pitch, 5, 1.5], spine: [spine, -8, -1.5] }],
+  ], { base, loop: true });
+  const heel = loopCurve([[0, 26], [duty * 0.45, 12], [duty * 0.8, 6], [duty + 0.05, 3], [duty + 0.25, 24], [0.85, 42]]);
+  return authoredCycle({
+    speed, cadence, duty,
+    body: (p) => { const s = upper.at(p); s.hips = [0.018 * Math.cos(2 * Math.PI * (p - duty / 2)), hips - 0.012 * Math.cos(4 * Math.PI * (p - duty / 2)), 0]; s.look = [0, 1.35, 9]; return s; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.4 })(p); return { at: [(s ? -1 : 1) * width, y, 0.10 - a], heel: heel(p), yaw: (s ? -1 : 1) * 4, roll: 0, knee: [(s ? -1 : 1) * 0.12, 0, 1] }; },
+  });
+}
+
+/**
+ * Shuffle to his left: hips stay level, the left foot reaches, the right foot pushes and closes, never crossing.
+ * In phase terms the closing foot lands just after the reach is loaded.
+ */
+function shuffle({ speed, cadence, duty, hips, lift, width, pitch = 31, spine = 15 }) {
+  const base = extend(STANCES.lb, { hips: [0, hips, 0], turn: [pitch, 0, 0], spine: [spine, 0, 0] });
+  const hand = (side, out, up) => ({ hand: [side * (0.235 + out), 1.21 + up, 0.355], elbow: [side * 1, -0.6, -0.6], fingers: [-side * 0.1, 0.55, 1], palm: [-side * 0.8, -0.35, 0.5] });
+  const upper = keyed([
+    [0, { L: hand(1, 0.05, 0.02), R: hand(-1, 0.0, -0.01), turn: [pitch, 3, -3], spine: [spine, 0, 1] }],
+    [0.25, { L: hand(1, 0.02, -0.01), R: hand(-1, 0.03, 0.01), turn: [pitch, 0, 0], spine: [spine, 0, -1] }],
+    [0.5, { L: hand(1, 0, 0), R: hand(-1, 0.05, 0.03), turn: [pitch, -4, 2], spine: [spine, 3, -3] }],
+    [0.75, { L: hand(1, 0.05, 0.03), R: hand(-1, 0.02, 0), turn: [pitch, 0, 0], spine: [spine, 0, 0] }],
+    [1, { L: hand(1, 0.05, 0.02), R: hand(-1, 0.0, -0.01), turn: [pitch, 3, -3], spine: [spine, 0, 1] }],
+  ], { base, loop: true });
+  return authoredCycle({
+    speed, cadence, duty,
+    body: (p) => { const s = upper.at(p); s.hips = [0.02 * Math.sin(2 * Math.PI * (p - 0.05)), hips - 0.012 * Math.cos(4 * Math.PI * (p - duty / 2)), 0]; s.look = [0, 1.3, 9]; return s; },
+    foot: (p, s, S, D) => {
+      const [a, y] = stride(D, S, lift, { peak: 0.4, pull: 0.3 })(p), side = s ? -1 : 1;
+      // Travelling to +x: he lands on the inside edge of the pushing foot and rolls onto its toes as he leaves.
+      const heel = p < D ? 4 + 16 * smooth((p / D - 0.55) / 0.45) * (s ? 1 : 0.5) : 20 * (1 - (p - D) / (1 - D)) + 4;
+      return { at: [side * width + a, y, 0.13 + side * 0.03], heel, yaw: side * 9, roll: s ? -5 * smooth(1 - Math.abs(p / D - 0.7) / 0.5) : 4 * smooth(1 - Math.abs(p / D - 0.3) / 0.5), knee: [side * 0.24, 0, 1] };
+    },
+  });
+}
+
+/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. */
+function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
+  const hand = (side) => ({ hand: [side * 0.155, 1.235, 0.335], in: 'chest', elbow: [side * 0.8, -1, -0.5], fingers: [-side * 0.1, 0.9, 0.75], palm: [-side * 0.35, -0.6, 1] });
+  const base = extend(stance, { hips: [0, hips, 0], L: hand(1), R: hand(-1) }), turn = base.turn;
+  return authoredCycle({
+    speed, cadence, duty,
+    body: (p) => {
+      const s = extend(base, {}), c = Math.cos(2 * Math.PI * (p - duty / 2));
+      s.hips = [sway * c, hips - 0.008 * Math.cos(4 * Math.PI * (p - duty / 2)), 0];
+      s.turn = [turn[0], 2 * Math.sin(2 * Math.PI * p), -2.5 * c]; s.spine = [base.spine[0], -2 * Math.sin(2 * Math.PI * p), 2.5 * c];
+      return s;
+    },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift)(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+  });
+}
+
+/** Clips the gaits are cut from. */
+export const GAIT_CLIPS = ['style:Neutral_FW', 'cmu:16_35', 'cmu:16_36', 'cmu:02_03', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11', 'cmu:16_45', 'cmu:16_46', 'cmu:104_48', 'cmu:102_10', 'cmu:102_05', 'cmu:127_08', 'cmu:127_07'];
+
+/** All gaits: [{ name, family, speed, stride, duty, neutral, data }]. */
+export function buildGaits(clips) {
+  const out = [], add = (name, family, c, dir, curl) => { const { data, neutral } = cycleFrames(c, dir, curl); out.push({ name, family, speed: c.speed, stride: c.stride, duty: c.duty, neutral, data, poses: c.poses }); };
+  const walk = setLean(capturedCycle(clips, ['style:Neutral_FW'], 0.85, 1.1, 6), 3, 5);
+  const jog = setLean(capturedCycle(clips, ['cmu:16_35', 'cmu:16_36', 'cmu:02_03'], 2.5, 3.3), 6, 9);
+  const run = setLean(capturedCycle(clips, ['cmu:16_45', 'cmu:16_46', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11'], 3.4, 4.8), 7, 14);
+  const fast = setLean(capturedCycle(clips, ['cmu:104_48', 'cmu:102_10', 'cmu:102_05', 'cmu:127_08', 'cmu:127_07'], 4.3, 5.6), 10, 17);
+  const sprint = sprintCycle(fast);
+  add('walk', 'fwd', walk, 1, 0.35); add('jog', 'fwd', jog, 1); add('run', 'fwd', run, 1); add('fast', 'fwd', fast, 1); add('sprint', 'fwd', sprint, 1, 0.3);
+  add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.2, duty: 0.60, hips: 0.90, pitch: 17, spine: 13, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
+  add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.835, pitch: 29, spine: 19, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
+  add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
+  add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
+  add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.05, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
+  return out;
+}
+export { OFFSET };

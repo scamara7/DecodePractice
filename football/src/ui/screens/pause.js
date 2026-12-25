@@ -1,0 +1,33 @@
+// Pause: the score is still on screen above it, so this is only the list of what you can do now.
+import { node, refs, htmlCell, textCell, clockText, quarterText } from '../dom.js';
+import { icon } from '../icons.js';
+
+export function createPause(env, bus) {
+  const row = (attr, name, ref, note = '', cls = '') => `<button class="item ${cls}" ${attr} data-focus ${cls === 'flag' ? 'data-default' : ''}><b>${name}</b><span ${ref ? `data-ref="${ref}"` : ''}>${note}</span>${icon('next')}</button>`;
+  const el = node(`<section class="pause"><header><h2>Paused</h2><p data-ref="when"></p></header><nav class="items">
+    ${row('data-pause="resume"', 'Resume', '', 'Back to the huddle', 'flag')}
+    ${row('data-pause="timeout"', 'Timeout', 'left')}
+    ${row('data-pause="film"', 'Last play on film', '', 'Any angle, any speed')}
+    ${row('data-go="howto"', 'Read a defense', '', 'Four short drills')}
+    ${row('data-go="settings"', 'Settings', '', 'Picture, sound, controls')}
+    ${row('data-pause="quit"', 'Leave the game', 'quit', 'This game is not saved')}</nav></section>`);
+  const r = refs(el), when = textCell(r.when), left = htmlCell(r.left), quit = textCell(r.quit);
+  let sure = false;
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pause]');
+    if (!b) return;
+    const what = b.dataset.pause;
+    if (what === 'quit' && !sure) { sure = true; quit('Tap again to leave'); return; }
+    bus.emit('sound', { name: 'select' });
+    if (what === 'film') { bus.emit('resume'); bus.emit('film', { on: true }); } else if (what === 'timeout') { bus.emit('timeout'); bus.emit('resume'); } else bus.emit(what === 'quit' ? 'quit' : 'resume');
+  });
+  return {
+    el, covers: false,
+    enter() { sure = false; quit('This game is not saved'); },
+    update(m) {
+      const n = m.game.timeouts[m.userTeam ?? 0];
+      when(`${quarterText(m.game.quarter)} quarter, ${clockText(m.game.clock)} left`);
+      left(m.userTeam === null ? 'You are watching' : n ? `${n} left` : 'None left');
+    },
+  };
+}

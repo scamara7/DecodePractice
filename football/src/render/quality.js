@@ -1,0 +1,288 @@
+// How much picture a machine can afford: four tiers, an automatic first guess, a governor that trades resolution for
+// frame rate while the game runs, and a tiled renderer for stills far larger than any screen.
+//
+// Everything that costs GPU time in src/render reads its budget from here, so a tier can be judged in one place.
+
+export const TIER_NAMES = ['low', 'medium', 'high', 'ultra'];
+
+export const TIERS = {
+  low: {                      // phones from about 2018 on, and laptops without a real GPU
+    dpr: 1.5, pixels: 1.0e6,  // canvas limit: device pixel ratio and total pixels
+    msaa: 2, small: true,     // samples; small = 32-bit HDR colour (R11G11B10) instead of 64-bit
+    aniso: 2, turf: 512,      // anisotropy; size of the baked grass tile
+    shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
+    arms: 3, shade: 512,      // how many floodlight groups throw a shadow under each player; soft shadow map size
+    stamp: 512, words: 2048, logo: 512, sky: 2048, // wear map width, end zone lettering, midfield mark, sky picture
+    blades: 0, bladePx: 9,    // nodes of real grass; blades narrower than this many pixels are left to the texture
+    bloom: 4, ao: 0, dofTaps: 22, sharpen: 0.35, shafts: 0.6, particles: 0.35, env: 256,
+  },
+  medium: {                   // current iPhones: about 780 x 1690
+    dpr: 2, pixels: 1.45e6, msaa: 4, small: false, aniso: 4, turf: 1024,
+    shadow: 1536, shadowTaps: 6, arms: 4, shade: 768,
+    stamp: 1024, words: 2048, logo: 1024, sky: 2048,
+    blades: 28, bladePx: 2.4,
+    bloom: 5, ao: 0, dofTaps: 30, sharpen: 0.35, shafts: 1, particles: 0.6, env: 256,
+  },
+  high: {                     // laptops and desktops with a real GPU, iPad Pro
+    dpr: 2, pixels: 5.0e6, msaa: 4, small: false, aniso: 8, turf: 1024,
+    shadow: 2048, shadowTaps: 12, arms: 6, shade: 1024,
+    stamp: 1536, words: 4096, logo: 2048, sky: 4096,
+    blades: 110, bladePx: 1.5,
+    bloom: 6, ao: 6, dofTaps: 48, sharpen: 0.3, shafts: 1, particles: 1, env: 256,
+  },
+  ultra: {                    // desktop cards with power to spare; 4K and supersampling
+    dpr: 3, pixels: 8.9e6, msaa: 8, small: false, aniso: 16, turf: 2048,
+    shadow: 4096, shadowTaps: 16, arms: 6, shade: 1536,
+    stamp: 2048, words: 4096, logo: 2048, sky: 4096,
+    blades: 300, bladePx: 1.0,
+    bloom: 6, ao: 12, dofTaps: 72, sharpen: 0.25, shafts: 1, particles: 1.6, env: 512,
+  },
+};
+
+/** The settings behind whatever was passed as "quality": a tier name, the object from createQuality, or nothing. */
+export function tierOf(quality) {
+  const name = typeof quality === 'string' ? quality : quality?.tier;
+  return TIERS[name] ? name : 'high';
+}
+export const tierConfig = (quality) => TIERS[tierOf(quality)];
+
+/** What the browser is willing to say about the machine. */
+export function deviceHints(gl) {
+  const n = globalThis.navigator || {}, dbg = gl?.getExtension?.('WEBGL_debug_renderer_info');
+  const ua = n.userAgent || '', touch = (n.maxTouchPoints || 0) > 1;
+  return {
+    gpu: String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl?.getParameter?.(gl.RENDERER) || ''),
+    mobile: /iPhone|iPad|iPod|Android|Mobile/.test(ua) || (/Macintosh/.test(ua) && touch),   // iPads claim to be Macs
+    phone: /iPhone|iPod|Android.*Mobile/.test(ua),
+    cores: n.hardwareConcurrency || 4, memory: n.deviceMemory || 0,
+  };
+}
+
+/** First guess at a tier. The governor and suggestTier() correct it once real frames have been timed. */
+export function guessTier({ gpu = '', mobile = false, phone = mobile, cores = 4, memory = 0 } = {}) {
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)) return 'low';
+  if (mobile) {
+    if (/Adreno.*\b[3-5]\d\d\b|Mali-[TG][3-6]\d?\b|PowerVR/i.test(gpu) || (memory && memory <= 3)) return 'low';
+    return !phone && cores >= 8 ? 'high' : 'medium';          // eight cores in a tablet means an M-class chip
+  }
+  if (/RTX *(30[789]|40[789]|50[789])\d|RX *(6[89]|7[89]|90)\d\d|Apple M\d+ (Pro|Max|Ultra)|RTX *[A6]\d000/i.test(gpu)) return 'ultra';
+  if (/Intel(?!.*\bArc\b)|UHD|Iris|Radeon(\(TM\))? (Vega|Graphics)|\bHD Graphics/i.test(gpu)) return 'medium';
+  return 'high';
+}
+
+/**
+ * Keeps the game at its target frame rate by moving one number, the render scale.
+ *
+ * A browser only tells us when frames were shown, and those times snap to the display's refresh, so the signal is how
+ * many frames came late, not how long they took. Going down is quick; going up is slow, and a scale that has just
+ * failed is not tried again for a while (the wait doubles each time), so the picture never pumps. If lowering the
+ * scale does not make frames any faster, the display or a battery saver is the limit: the scale goes back up and the
+ * real refresh becomes the new target.
+ */
+export class Governor {
+  constructor({ targetFps = 60, min = 0.5, max = 1, start = max } = {}) {
+    this.target = 1000 / targetFps; this.budget = this.target;
+    this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start));
+    this.frames = []; this.skip = 8; this.good = 0; this.patience = 3000; this.sinceUp = Infinity;
+    this.trail = [];                                          // [median interval, scale] at each step down in a row
+    this.recheck = 0;
+  }
+
+  /** Feed the time between two shown frames, in ms. Returns true when the scale has changed. */
+  push(ms) {
+    if (!(ms > 0) || ms > 250) { this.frames.length = 0; return false; }    // a hidden tab or a loading pause
+    if (this.skip > 0) { this.skip--; return false; }
+    this.frames.push(ms); this.sinceUp += ms;
+    if (this.budget > this.target && (this.recheck += ms) > 30000) { this.budget = this.target; this.recheck = 0; this.trail.length = 0; }
+    if (this.frames.length < 30) return false;
+    const f = this.frames, span = f.reduce((a, b) => a + b, 0), late = f.reduce((n, t) => n + (t > this.budget * 1.3 ? 1 : 0), 0) / f.length;
+    const median = [...f].sort((a, b) => a - b)[f.length >> 1];
+    f.length = 0;
+    if (late > 0.14) {
+      this.good = 0;
+      if (this.sinceUp < 4000) this.patience = Math.min(60000, this.patience * 2);
+      const first = this.trail[0];
+      if (first && this.trail.length >= 2 && median > first[0] * 0.92) {     // two steps down bought nothing
+        this.budget = median; this.recheck = 0; this.trail.length = 0;
+        return this.set(first[1]);
+      }
+      this.trail.push([median, this.scale]);
+      return this.set(this.scale * (late > 0.5 ? 0.84 : 0.92));
+    }
+    this.trail.length = 0;
+    this.good = late < 0.04 ? this.good + span : 0;
+    if (this.good > this.patience && this.scale < this.max) { this.good = 0; this.sinceUp = 0; return this.set(this.scale * 1.07); }
+    return false;
+  }
+
+  set(scale) {
+    scale = Math.min(this.max, Math.max(this.min, scale));
+    if (Math.abs(scale - this.scale) < 0.012) return false;
+    this.scale = scale; this.skip = 6;                        // let the resize itself pass before judging again
+    return true;
+  }
+}
+
+/**
+ * The live quality object handed to createWorld and createPost.
+ *
+ *   const quality = createQuality({ renderer, tier: 'auto', renderScale: 1, targetFps: 60 });
+ *
+ * tier 'auto' guesses from the device. renderScale (0.5 to 2) is the ceiling, above 1 it supersamples; with dynamic
+ * on, the governor moves between 0.5 and that ceiling. post.render() feeds the clock, nobody else has to.
+ */
+export function createQuality({ renderer = null, tier = 'auto', renderScale = 1, targetFps = 60, dynamic = true, hints = null } = {}) {
+  const known = hints || deviceHints(renderer?.getContext?.()), listeners = new Set();
+  let governor, last = 0, slow = 0;
+  const q = {
+    hints: known, targetFps, dynamic, version: 0,
+    tier: TIERS[tier] ? tier : guessTier(known),
+    get config() { return TIERS[q.tier]; },
+    get scale() { return governor.scale; },
+    /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. */
+    sizeFor(width, height, ratio = globalThis.devicePixelRatio || 1) {
+      const c = q.config, dpr = Math.min(ratio, c.dpr), fit = Math.min(1, Math.sqrt(c.pixels / Math.max(1, width * height * dpr * dpr)));
+      const even = (v) => Math.max(2, Math.round(v / 2) * 2), w = even(width * dpr * fit), h = even(height * dpr * fit);
+      return { width: w, height: h, renderWidth: even(w * governor.scale), renderHeight: even(h * governor.scale) };
+    },
+    /** Called once per shown frame with performance.now(). Returns true when the render size changed. */
+    tick(now) {
+      const ms = now - last; last = now;
+      if (!q.dynamic || !(ms > 0)) return false;
+      slow = ms > 250 ? slow : slow * 0.995 + (ms > 1300 / q.targetFps && governor.scale <= 0.52 ? 0.005 : 0);
+      if (!governor.push(ms)) return false;
+      q.version++;
+      return true;
+    },
+    /** A lower tier when even the smallest picture stays too slow for a while, else null. Changing it is the caller's move. */
+    suggestTier() { const i = TIER_NAMES.indexOf(q.tier); return slow > 0.55 && i > 0 ? TIER_NAMES[i - 1] : null; },
+    setTier(name) {
+      const next = TIERS[name] ? name : guessTier(known);
+      if (next === q.tier) return;
+      q.tier = next; q.version++; slow = 0; restart();
+      for (const fn of listeners) fn(q);
+    },
+    /** Player settings: render scale ceiling 0.5..2, target frame rate, dynamic resolution on or off. */
+    set({ renderScale: s = renderScale, targetFps: fps = q.targetFps, dynamic: d = q.dynamic } = {}) {
+      renderScale = s; q.targetFps = fps; q.dynamic = d; q.version++; restart();
+    },
+    onTier(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  };
+  function restart() {
+    const max = Math.min(2, Math.max(0.5, renderScale));
+    governor = new Governor({ targetFps: q.targetFps, min: Math.min(0.5, max), max });
+  }
+  restart();
+  return q;
+}
+
+// ---- stills -------------------------------------------------------------------------------------------------
+
+/** Cut a picture into tiles of at most size pixels, in rows from the top. */
+export function tilePlan(width, height, size) {
+  const rows = [];
+  for (let y = 0; y < height; y += size) {
+    const row = [];
+    for (let x = 0; x < width; x += size) row.push({ x, y, w: Math.min(size, width - x), h: Math.min(size, height - y) });
+    rows.push(row);
+  }
+  return rows;
+}
+
+const CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+export function crc32(...parts) {
+  let c = 0xffffffff;
+  for (const p of parts) for (let i = 0; i < p.length; i++) c = CRC[(c ^ p[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * PNG written strip by strip through the browser's own deflate, so an 8K still never needs an 8K canvas (iPhones stop
+ * at 16.7 million pixels). push() takes whole rows of RGBA from the top; finish() returns the Blob.
+ */
+export class PngWriter {
+  constructor(width, height) {
+    this.width = width; this.previous = new Uint8Array(width * 3);
+    const deflate = new CompressionStream('deflate');
+    this.writer = deflate.writable.getWriter();
+    this.chunks = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk('IHDR', header(width, height)), chunk('sRGB', Uint8Array.of(0))];
+    this.done = (async () => {
+      const reader = deflate.readable.getReader();
+      for (;;) { const { value, done } = await reader.read(); if (done) break; this.chunks.push(chunk('IDAT', value)); }
+    })();
+  }
+  async push(rgba, rows) {
+    const w = this.width, line = w * 3 + 1, out = new Uint8Array(line * rows); let up = this.previous;
+    for (let y = 0; y < rows; y++) {
+      const o = y * line, cur = new Uint8Array(w * 3);
+      for (let x = 0, i = y * w * 4, k = 0; x < w; x++, i += 4, k += 3) { cur[k] = rgba[i]; cur[k + 1] = rgba[i + 1]; cur[k + 2] = rgba[i + 2]; }
+      out[o] = 2;                                             // filter "up": cheap, and good for photographs of grass
+      for (let k = 0; k < cur.length; k++) out[o + 1 + k] = cur[k] - up[k];
+      up = cur;
+    }
+    this.previous = up;
+    await this.writer.write(out);
+  }
+  async finish() {
+    await this.writer.close(); await this.done;
+    return new Blob([...this.chunks, chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
+  }
+}
+function header(w, h) { const b = new Uint8Array(13), v = new DataView(b.buffer); v.setUint32(0, w); v.setUint32(4, h); b[8] = 8; b[9] = 2; return b; }
+function chunk(name, data) {
+  const out = new Uint8Array(data.length + 12), v = new DataView(out.buffer);
+  v.setUint32(0, data.length);
+  for (let i = 0; i < 4; i++) out[4 + i] = name.charCodeAt(i);
+  out.set(data, 8); v.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length)));
+  return out;
+}
+
+/**
+ * Render one frame at any size up to 7680 x 4320 and return it as a Blob.
+ *
+ *   const blob = await renderStill({ post, camera, options: { dof: 0.6, focusDist: 9 }, samples: 8 }, 7680, 4320);
+ *
+ * view.post     the object from createPost (it knows the renderer, the scene and the grade)
+ * view.camera   camera to shoot with (default: the one post was made with); its aspect is handled here
+ * view.options  the same options post.render takes
+ * view.samples  sub-pixel positions averaged per tile on top of MSAA (default 4)
+ * view.type     'image/jpeg' (default) or 'image/png'; JPEG falls back to PNG where no canvas that large exists
+ * view.progress called with 0..1
+ */
+export async function renderStill(view, width, height) {
+  width = Math.round(Math.min(7680, Math.max(16, width))); height = Math.round(Math.min(4320, Math.max(16, height)));
+  const { post, options = {}, samples = 4, type = 'image/jpeg', quality = 0.95, progress = null } = view;
+  const shot = post.beginStill(width, height, { ...options, camera: view.camera });
+  const rows = tilePlan(width, height, shot.tile), total = rows.reduce((n, r) => n + r.length, 0);
+  let canvas = null, png = null, n = 0;
+  if (type !== 'image/png') canvas = bigCanvas(width, height);
+  if (!canvas) png = new PngWriter(width, height);
+  const g = canvas?.getContext('2d');
+  try {
+    for (const row of rows) {
+      const strip = png ? new Uint8Array(width * row[0].h * 4) : null;
+      for (const t of row) {
+        const pixels = shot.draw(t, samples);                 // RGBA rows, top row first
+        if (g) g.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer, 0, t.w * t.h * 4), t.w, t.h), t.x, t.y);
+        else for (let y = 0; y < t.h; y++) strip.set(pixels.subarray(y * t.w * 4, (y + 1) * t.w * 4), (y * width + t.x) * 4);
+        progress?.(++n / total);
+        await new Promise((r) => setTimeout(r, 0));           // keep the page alive between tiles
+      }
+      if (png) await png.push(strip, row[0].h);
+    }
+  } finally { shot.end(); }
+  if (png) return png.finish();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('the browser could not encode the still'))), type, quality));
+}
+
+/** A canvas of the wanted size, or null when this browser cannot really hold one (it would come out blank). */
+function bigCanvas(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); if (!g) return null;
+  g.fillStyle = '#f00'; g.fillRect(w - 1, h - 1, 1, 1);
+  try { return g.getImageData(w - 1, h - 1, 1, 1).data[0] === 255 ? c : null; } catch { return null; }
+}

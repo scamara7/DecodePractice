@@ -1,0 +1,85 @@
+{
+ "lowest": 6.0,
+ "skies": {
+  "day": {
+   "source": "kloofendal_48d_partly_cloudy_puresky",
+   "sunU": 0.5951,
+   "sunElevation": 47.9,
+   "card": [
+    0.858,
+    0.996,
+    1.456
+   ],
+   "horizon": [
+    0.757,
+    0.853,
+    1.07
+   ],
+   "zenith": [
+    0.861,
+    0.962,
+    1.279
+   ]
+  },
+  "dusk": {
+   "source": "kloppenheim_06_puresky",
+   "sunU": 0.6119,
+   "sunElevation": 4.6,
+   "card": [
+    0.811,
+    1.02,
+    1.363
+   ],
+   "horizon": [
+    1.026,
+    1.146,
+    1.204
+   ],
+   "zenith": [
+    0.26,
+    0.414,
+    0.718
+   ]
+  },
+  "night": {
+   "source": "kloppenheim_07_puresky",
+   "sunU": 0.2526,
+   "sunElevation": 18.4,
+   "card": [
+    0.901,
+    1.011,
+    1.18
+   ],
+   "horizon": [
+    0.811,
+    0.835,
+    0.894
+   ],
+   "zenith": [
+    0.811,
+    0.989,
+    1.216
+   ]
+  },
+  "overcast": {
+   "source": "overcast_soil_puresky",
+   "sunU": 0.4669,
+   "sunElevation": 34.7,
+   "card": [
+    1.007,
+    0.998,
+    1.002
+   ],
+   "horizon": [
+    0.486,
+    0.478,
+    0.47
+   ],
+   "zenith": [
+    1.188,
+    1.193,
+    1.214
+   ]
+  }
+ }
+}

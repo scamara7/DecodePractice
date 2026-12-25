@@ -10,6 +10,7 @@
 // ticks (PL.advance) rather than real time, and keep the size small unless you need detail.
 import { createRequire } from 'node:module';
 import { serve } from './serve.mjs';
+import { takeSlot } from './slots.mjs';
 
 const require = createRequire(import.meta.url);
 let chromium;
@@ -27,6 +28,7 @@ function args(argv) {
 }
 
 export async function open({ page = 'index.html', query = '', size = '1280x720', dpr = 1, touch = false, timeout = 60000 } = {}) {
+  const free = await takeSlot('browser', 3); // the machine is shared: three browsers at a time, the rest wait their turn
   const { server, port } = await serve(0);
   const [width, height] = size.split('x').map(Number);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
@@ -37,7 +39,7 @@ export async function open({ page = 'index.html', query = '', size = '1280x720',
   tab.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   tab.on('pageerror', (e) => errors.push(String(e.stack || e)));
   await tab.goto(`http://127.0.0.1:${port}/${page}${query ? '?' + query : ''}`);
-  return { tab, errors, close: async () => { await browser.close(); server.close(); } };
+  return { tab, errors, close: async () => { await browser.close(); server.close(); free(); } };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

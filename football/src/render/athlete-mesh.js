@@ -28,12 +28,12 @@ export function levelAttributes(level) {
   return out;
 }
 
-/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures. */
+/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and the turn of his chest. */
 export function crowdGeometry(shared, max) {
   const g = new THREE.InstancedBufferGeometry();
   g.setIndex(shared.index);
   for (const [k, a] of Object.entries(shared.attributes)) g.setAttribute(k, a);
-  const who = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); who.setUsage(THREE.DynamicDrawUsage);
+  const who = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); who.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aWho', who); g.instanceCount = 0;
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   return g;

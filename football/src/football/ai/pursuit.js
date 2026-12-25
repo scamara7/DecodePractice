@@ -38,7 +38,7 @@ export function pursueBrain(sim, e, c) {
       const nx = ex / l, nz = ez / l, vn = vx * nx + vz * nz, px = vx - vn * nx, pz = vz - vn * nz, en = e.v.x * nx + e.v.z * nz, off = hypot2(px - (e.v.x - en * nx), pz - (e.v.z - en * nz)), w = clamp(TU.a + TU.b * (l - 1.4), 2.2, TU.top) * (last ? TU.last : 1) * clamp(1.3 - off * TU.o, TU.lo, 1), k = clamp(TU.k - l * 0.09, 0.95, 1.4); let mx = px * k + nx * (w + TU.s * Math.max(0, 4 + Math.min(0, vn))), mz = pz * k + nz * (w + TU.s * Math.max(0, 4 + Math.min(0, vn))); // not on his line yet: get there first, then come forward
       const m = hypot2(mx, mz) || 1, top = e.ph.vmax; if (m > top) { mx *= top / m; mz *= top / m; }
       e.cmd.x = mx; e.cmd.z = mz; e.cmd.sprint = 1; e.cmd.yaw = m < 4.4 ? yawTo(e, c.p.x, c.p.z) : null;
-    } else seek(e, i.x, i.z, deep ? e.ph.vmax * 0.85 : 99);
+    } else seek(e, i.x, i.z, Math.min(deep ? e.ph.vmax * 0.85 : 99, 2 + 1.35 * hypot2(i.x - e.p.x, i.z - e.p.z) / Math.max(0.12, i.t)));
   }
   if (D > 1.9) { e.ai.trail = 0; return; }
   // running after him a step behind and not getting closer: before it is too late he throws himself at the legs

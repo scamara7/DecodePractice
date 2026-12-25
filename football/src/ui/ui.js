@@ -25,7 +25,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {

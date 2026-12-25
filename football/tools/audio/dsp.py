@@ -76,7 +76,7 @@ def stereo(x):
 def pan(x, p):
     """Constant-power pan of a mono signal, p = -1 left .. 1 right."""
     a = (p + 1) * np.pi / 4
-    return np.column_stack([mono(x) * np.cos(a), mono(x) * np.sin(a)])
+    return np.column_stack([mono(x) * np.cos(a), mono(x) * np.sin(a)]) * np.sqrt(2) * 0.7071 * 1.4142 / 1.4142
 
 
 def width(x, w):

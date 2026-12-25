@@ -1,0 +1,58 @@
+// Says the booth's sentences out loud and puts them on the screen. Three ways to speak, best first: the voices the host page
+// offers (claude.use('tts')), the voices of the device (speechSynthesis), and none, where the caption line does the work.
+// Nothing here can stop the game: every promise is caught, and a voice that does not answer is given up on.
+import { Booth, saying } from './booth.js';
+import { createCaption } from './caption.js';
+
+const HOST = { A: { voice: 'rounded', rate: 1.14 }, B: { voice: 'buttery', rate: 1.06 } }, LIVE_RATE = 1.28;
+const LIKE = { A: ['Daniel', 'Alex', 'Aaron', 'Google UK English Male', 'Microsoft Guy', 'Fred', 'Samantha'], B: ['Arthur', 'Tom', 'Rishi', 'Gordon', 'Google US English', 'Microsoft Davis', 'Karen'] };
+
+export function createTalk({ audio = null, parent = document.body, seed = 1 } = {}) {
+  const booth = new Booth(seed), caption = createCaption(parent), synth = typeof window !== 'undefined' ? window.speechSynthesis || null : null;
+  let mode = 'voice', host = null, asked = false, woken = false, busy = 0, now = null, until = 0, token = 0, t = 0, rest = 0, held = false, level = 0.8, voices = null, keep = null, misses = 0;
+
+  const ask = async () => { // may take a minute to answer; until then the device speaks
+    if (asked) return; asked = true;
+    try { const c = window.claude; if (c && typeof c.use === 'function') { const h = await c.use('tts'); if (h && typeof h.speak === 'function') host = h; } } catch { host = null; }
+  };
+  const pick = () => {
+    if (voices || !synth) return voices; let list = []; try { list = synth.getVoices().filter((v) => /^en[-_]/i.test(v.lang)); } catch { /* none */ } if (!list.length) return null;
+    const find = (names, not) => { for (const n of names) { const v = list.find((x) => x.name.includes(n) && x !== not); if (v) return v; } return list.find((x) => x !== not && /en[-_]US/i.test(x.lang)) || list.find((x) => x !== not) || list[0]; };
+    const A = find(LIKE.A, null); return (voices = { A, B: find(LIKE.B, A) });
+  };
+  const over = (id) => { if (id !== token) return; busy = 0; now = null; until = 0; audio?.speech?.(0); };
+  const shut = () => { token++; busy = 0; now = null; keep = null; try { host?.stop?.(); } catch { /* gone */ } try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch { /* gone */ } audio?.speech?.(0); };
+
+  function speak(it) {
+    const id = ++token, len = saying(it.text), fast = it.pri > 2; now = it; busy = it.pri; caption.show(it.text, it.who, len + 1.1); until = t + len; const loud = mode === 'voice' && level > 0.01 && woken && t >= rest;
+    if (loud && host) {
+      const v = HOST[it.who]; until = t + len * 2 + 4; audio?.speech?.(len);
+      try {
+        Promise.resolve(host.speak(it.text, { voice: v.voice, rate: fast ? LIVE_RATE : v.rate, language: 'en' })).then(() => { misses = 0; over(id); }, (e) => {
+          const code = e && e.code; if (code === 'not_granted') host = null; else rest = t + (code === 'busy' ? 6 : code === 'rate_limited' ? 20 : 4); if (++misses > 6) host = null; if (id === token) { until = Math.min(until, t + len * 0.6); audio?.speech?.(0); }
+        });
+      } catch { host = null; until = t + len; }
+    } else if (loud && synth) {
+      try {
+        if (synth.speaking || synth.pending) synth.cancel(); const u = new SpeechSynthesisUtterance(it.text), v = pick(); if (v) u.voice = v[it.who]; u.lang = 'en-US'; u.rate = fast ? 1.2 : it.who === 'A' ? 1.08 : 1; u.pitch = it.who === 'A' ? 1 : 0.86; u.volume = Math.min(1, level);
+        u.onend = u.onerror = () => over(id); keep = u; synth.speak(u); audio?.speech?.(len); until = t + len * 1.6 + 1.5;
+      } catch { until = t + len; }
+    }
+  }
+  return {
+    booth,
+    /** The first tap: browsers only let a page speak after one. */
+    wake() { if (woken) return; woken = true; ask(); try { if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch { /* captions then */ } },
+    /** 'voice' says it and writes it, 'captions' writes it, 'off' is silent. volume 0 to 1. */
+    set(m, volume) { if (volume !== undefined) level = volume; if (m === mode) return; mode = m; if (m !== 'voice') shut(); if (m === 'off') { caption.hide(); booth.queue.length = 0; } },
+    /** Once per tick of the simulation. */
+    tick(sim, events) { if (mode !== 'off') booth.tick(sim, events); },
+    /** Once per picture. still = paused, in the film room or in a menu. */
+    update(dt, { still = false } = {}) {
+      if (still) { if (!held) { held = true; shut(); caption.hide(); booth.drop(3); } return; } held = false; if (mode === 'off') return;
+      t += dt; booth.clock(dt); if (busy && t > until) over(token); const it = booth.next(busy); if (it) speak(it); caption.update(dt);
+    },
+    quiet() { held = true; shut(); caption.hide(); booth.drop(3); },
+    get state() { return { mode, voice: mode !== 'voice' ? 'none' : host ? 'host' : synth ? 'device' : 'none', busy, text: now ? now.text : '' }; },
+  };
+}

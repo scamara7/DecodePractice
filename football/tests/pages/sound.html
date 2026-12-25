@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Sound bench</title>
+<script type="importmap">{"imports":{"three":"../../vendor/three/three.module.min.js","three/addons/":"../../vendor/three/addons/"}}</script>
+<p id="say">Loading</p>
+<script type="module">
+// Plays real games into a file, faster than real time: the simulation is stepped inside an OfflineAudioContext, sixty times for
+// every second of sound, so what comes out is exactly what a player would have heard. Used by tools/audio/render.mjs.
+import { createAudio } from '../../src/audio/audio.js';
+import { Session } from '../../src/app/session.js';
+import * as motion from '../../src/anim/motion.js';
+await motion.loadMotion(new URL('../../assets/anim/motion.json', import.meta.url));
+const RATE = 44100;
+/** o: { seed, seconds, home, away, until: skip silently to the first moment this returns true, volumes, solo } */
+window.renderGame = async (o) => {
+  const S = new Session({ motion, seed: o.seed ?? 11, home: o.home || 'POR', away: o.away || 'ORL', settings: { user: null, auto: true, quarterLen: o.quarterLen || 300 } }), sim = S.sim, log = [];
+  const until = o.until ? (0, eval)(o.until) : null; let guard = 0; if (until) while (!until(sim) && guard++ < 60 * 3000) S.tick();
+  const ctx = new OfflineAudioContext(2, Math.round(RATE * o.seconds), RATE), audio = createAudio({ context: ctx, seed: o.seed }); audio.unlock(); await audio.loading; await audio.ready?.(); audio.setVolumes({ master: 1, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, ...(o.volumes || {}) });
+  const cam = { x: 0, y: 4.6, z: 0, yaw: 0 }, step = () => {
+    const t = ctx.currentTime, p = sim.play, c = sim.carrier(), f = c ? c.p : sim.ball.p, d = p.dir; cam.yaw = d > 0 ? 0 : Math.PI; const wide = o.camera === 'broadcast';
+    if (wide) { cam.x = -40; cam.y = 16; cam.z = f.z; cam.yaw = Math.PI / 2; } else { cam.x += (f.x * 0.7 - cam.x) * 0.1; const z = f.z - d * 9; cam.z = Math.abs(cam.z - z) > 30 ? z : cam.z + (z - cam.z) * 0.1; }
+    for (const e of S.tick()) { audio.event(e, { sim, camera: cam, homeBias: p.offTeam === 0 ? 1 : -1 }); if (!['footstep', 'pads', 'bounce'].includes(e.type)) log.push([+t.toFixed(3), e.type, Math.round(e.impulse || e.yards || 0), sim.game.phase, sim.game.down, p.offTeam]); }
+    if (o.script) (0, eval)(o.script)(audio, sim, t);
+    audio.update(1 / 60, { sim, excitement: 0.3, homeBias: p.offTeam === 0 ? 1 : -1, phase: sim.game.phase, down: sim.game.down, screen: 'game', quiet: false, camera: cam });
+  };
+  let n = 0, peak = 0; const curve = []; const arm = () => { const at = n / 60; if (at >= o.seconds - 0.02) return; ctx.suspend(at).then(() => { step(); peak = Math.max(peak, audio.voices); if (n % 15 === 0) curve.push([+at.toFixed(2), +(audio.stands.out.L || 0).toFixed(2), +(audio.stands.out.hush || 0).toFixed(2), +audio.stands.out.chant.toFixed(2)]); n++; arm(); ctx.resume(); }); };
+  arm(); const buf = await ctx.startRendering(), L = buf.getChannelData(0), R = buf.getChannelData(1), pcm = new Int16Array(L.length * 2); let clip = 0;
+  for (let i = 0; i < L.length; i++) { for (const [k, v] of [[0, L[i]], [1, R[i]]]) { if (Math.abs(v) > 1) clip++; pcm[i * 2 + k] = Math.max(-32768, Math.min(32767, Math.round(v * 32767))); } }
+  const u8 = new Uint8Array(pcm.buffer); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  return { pcm: btoa(s), log, clip, voices: peak, curve, score: sim.game.score };
+};
+document.getElementById('say').textContent = 'Ready'; window.READY = true;
+</script>

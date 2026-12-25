@@ -1,0 +1,92 @@
+// One game being played: the simulation, the body poses it implies, and the recording of the current play.
+// Poses are worked out once per tick, so the picture can run at any frame rate or in slow motion.
+import { Sim } from '../sim/sim.js';
+import { makeWorldPose, B, TIP, tipWorld } from '../anim/skeleton.js';
+import { Recorder, blendWorld } from '../render/replay.js';
+import { describe } from './paint.js';
+import { separation } from './hud.js';
+
+const MEN = 22;
+export const makeBallView = () => ({ p: { x: 0, y: 0, z: 0 }, axis: { x: 0, y: 0, z: 1 }, roll: 0, focus: -1 });
+const copyBall = (o, b) => { o.p.x = b.p.x; o.p.y = b.p.y; o.p.z = b.p.z; o.axis.x = b.axis.x; o.axis.y = b.axis.y; o.axis.z = b.axis.z; o.roll = b.roll; };
+
+export class Session {
+  constructor({ motion, ...options }) {
+    this.motion = motion;
+    this.sim = new Sim({ ...options, animate: motion });
+    this.prev = Array.from({ length: MEN }, makeWorldPose); this.cur = Array.from({ length: MEN }, makeWorldPose); this.out = Array.from({ length: MEN }, makeWorldPose);
+    this.ballPrev = makeBallView(); this.ballCur = makeBallView(); this.ballOut = makeBallView(); this.slip = { x: 0, y: 0, z: 0 };
+    this.rec = new Recorder(26); this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0;
+    this.pose(); this.settle();
+  }
+  /** One 60th of a second. Returns the events it produced. */
+  tick() {
+    const s = this.sim, g = s.game;
+    [this.prev, this.cur] = [this.cur, this.prev]; copyBall(this.ballPrev, this.ballCur);
+    const wasHeld = s.ball.state === 'held';
+    s.step();
+    const ev = s.takeEvents();
+    this.pose(wasHeld && s.ball.state !== 'held');
+    if (g.phase !== this.lastPhase) {
+      if (g.phase === 'presnap') { this.rec.clear(); this.cut = !g.walkedUp; this.dressed++; if (this.cut) this.settle(); }
+      if (g.phase === 'live') { this.rec.snapAt = this.rec.n / 60; this.rec.meta = { off: s.play.off, def: s.play.def, losZ: s.play.losZ, dir: s.play.dir, ballX: s.play.ballX, offTeam: s.play.offTeam, qb: s.play.qb, first: g.first }; }
+      this.lastPhase = g.phase;
+    }
+    for (const e of ev) if (e.type !== 'footstep') this.rec.events.push({ ...e, at: this.rec.n / 60 });
+    if (g.phase === 'presnap' || g.phase === 'live' || (g.phase === 'dead' && g.phaseT < 3)) {
+      if (g.phase === 'presnap' && this.rec.n >= 150) this.rec.keepLast(75);
+      for (let i = 0; i < MEN; i++) this.rec.scale[i] = s.players[i].ph.scale;
+      if (this.rec.push(this.cur, this.ballCur, s.play.focus) && this.rec.n % 6 === 1) { // ten times a second: who was where in his head
+        const d = describe(s); d.at = (this.rec.n - 1) / 60; d.open = g.phase === 'live' ? s.play.reads.map((id) => ({ id, ...separation(s, s.players[id]) })) : null;
+        d.R = d.R.map((r) => ({ ...r })); this.rec.track.push(d);
+      }
+    }
+    return ev;
+  }
+  pose(released = false) {
+    const s = this.sim, b = s.ball, v = this.ballCur;
+    for (let i = 0; i < MEN; i++) this.motion.poseWorld(s.players[i], this.cur[i]);
+    if (b.state === 'held') {
+      this.inHands(s.players[b.holder], v);
+    } else {
+      if (released) { this.slip.x = v.p.x - b.p.x; this.slip.y = v.p.y - b.p.y; this.slip.z = v.p.z - b.p.z; }
+      // the drawn ball leaves the drawn hand, then joins the simulated flight within a few frames
+      const k = 0.72; this.slip.x *= k; this.slip.y *= k; this.slip.z *= k;
+      v.p.x = b.p.x + this.slip.x; v.p.y = b.p.y + this.slip.y; v.p.z = b.p.z + this.slip.z;
+      v.axis.x = b.axis.x; v.axis.y = b.axis.y; v.axis.z = b.axis.z; v.roll = (v.roll + (b.spin || 0) / 60) % (Math.PI * 2);
+    }
+  }
+  /** Ball held: in the crook of the carrying arm, or between the passer's hands. */
+  inHands(e, v) {
+    const W = this.cur[e.id], a = _a, h = _h, two = e.slot === 'QB' && !e.ai.runner && !(e.act && e.act.name === 'throw' && e.act.t > 0.12);
+    const left = e.ai.ballArm === 'L' && !(e.slot === 'QB' && !e.ai.runner);
+    tipWorld(W, left ? TIP.palmL : TIP.palmR, h);
+    if (e.slot === 'QB' && !e.ai.runner) {
+      if (two) { tipWorld(W, TIP.palmL, a); v.p.x = (a[0] + h[0]) / 2; v.p.y = (a[1] + h[1]) / 2; v.p.z = (a[2] + h[2]) / 2; axis(v, h[0] - a[0], h[1] - a[1], h[2] - a[2], W, true); }
+      else { v.p.x = h[0]; v.p.y = h[1] + 0.02; v.p.z = h[2]; const f = B.forearmR * 3, q = B.handR * 3; axis(v, W.p[q] - W.p[f], W.p[q + 1] - W.p[f + 1], W.p[q + 2] - W.p[f + 2], W, false); }
+      return;
+    }
+    const f = (left ? B.forearmL : B.forearmR) * 3, fx = W.p[f], fy = W.p[f + 1], fz = W.p[f + 2], c = B.chest * 3;
+    // along the forearm, pressed toward the ribs, point of the ball in the hand
+    let x = h[0] * 0.62 + fx * 0.38, y = h[1] * 0.62 + fy * 0.38, z = h[2] * 0.62 + fz * 0.38, ix = W.p[c] - x, iz = W.p[c + 2] - z; const l = Math.hypot(ix, iz) || 1;
+    v.p.x = x + ix / l * 0.075; v.p.y = y + 0.015; v.p.z = z + iz / l * 0.075;
+    axis(v, h[0] - fx, h[1] - fy, h[2] - fz, W, false);
+  }
+  settle() { for (let i = 0; i < MEN; i++) { this.prev[i].p.set(this.cur[i].p); this.prev[i].q.set(this.cur[i].q); this.prev[i].scale = this.cur[i].scale; } copyBall(this.ballPrev, this.ballCur); this.slip.x = this.slip.y = this.slip.z = 0; }
+
+  /** Everybody between the last two ticks. */
+  view(alpha) {
+    for (let i = 0; i < MEN; i++) blendWorld(this.prev[i], this.cur[i], alpha, this.out[i], this.cur[i].scale);
+    const a = this.ballPrev, b = this.ballCur, o = this.ballOut;
+    for (const k of ['x', 'y', 'z']) { o.p[k] = a.p[k] + (b.p[k] - a.p[k]) * alpha; o.axis[k] = a.axis[k] + (b.axis[k] - a.axis[k]) * alpha; }
+    o.roll = b.roll;
+    return this.out;
+  }
+}
+const _a = new Float32Array(3), _h = new Float32Array(3);
+function axis(v, x, y, z, W, side) {
+  const l = Math.hypot(x, y, z); if (l < 1e-4) return;
+  if (side) { // held across the chest: the long axis lies near the line between the hands
+    v.axis.x = x / l; v.axis.y = y / l * 0.5 + 0.35; v.axis.z = z / l;
+  } else { v.axis.x = x / l; v.axis.y = y / l; v.axis.z = z / l; }
+}

@@ -1,0 +1,98 @@
+// What gets painted on the turf at each moment, and why: the line to gain, whose eyes are where, which area each
+// defender owns, who has whom. Colours follow the coaching convention: cyan zones, purple match zones, red man,
+// dashed purple for the man a defender is reading.
+//
+// Painting works from a description of the moment, not from the simulation, so the film room can paint any past
+// moment exactly as it was.
+import { YD, FIELD } from '../core/units.js';
+import { clamp01, lerp } from '../core/math.js';
+
+export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
+const _w = {};
+
+/** Everything the paint needs to know about this instant, as plain data that can be kept. */
+export function describe(sim) {
+  const play = sim.play, g = sim.game, b = sim.ball, D = [], R = [];
+  if (play.off && !play.special) for (const e of sim.players) {
+    if (!e.onField) continue;
+    if (e.side === 'D' && e.assign) {
+      const as = e.assign, z = e.ai.zone, key = e.ai.key ?? (as.do === 'man' ? sim.slot(as.on)?.id : undefined);
+      if (z) sim.toWorld(z.u * YD, z.d * YD, _w);
+      D.push({ id: e.id, do: as.do, key: key ?? -1, why: e.ai.why || '', zone: z ? { x: _w.x, z: _w.z, w: z.w * YD, h: (z.h || 3.4) * YD, kind: z.kind === 'match' || as.do === 'match' ? 'match' : z.kind === 'deep' ? 'deep' : 'zone' } : null });
+    } else if (e.side === 'O' && e.ai.legs) R.push({ id: e.id, legs: e.ai.legs, leg: e.ai.route ? e.ai.route.leg : 0, name: e.ai.routeName, why: e.ai.why || '' });
+  }
+  const qb = sim.players[play.qb];
+  return {
+    phase: g.phase, t: play.t, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
+    eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
+    ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R,
+  };
+}
+
+export class FieldPaint {
+  constructor(ground) { this.g = ground; this.eye = 0; }
+
+  /** where(id) gives the position used for rendering, so rings never trail their man. */
+  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null }) {
+    const g = this.g; g.begin(time);
+    if (!s || s.phase === 'playcall') return g.end();
+    const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
+    if (!s.special) {
+      g.line(-W, s.losZ, W, s.losZ, INK.los, 0.8, { width: 0.13 });
+      if (Math.abs(s.first) < FIELD.GOAL_Z - 0.05) g.line(-W, s.first, W, s.first, INK.gain, 0.95, { width: 0.16 });
+    }
+    if (zones) this.coverage(s, where);
+    if (routes > 0) this.routes(s, where, routes);
+    if (openness) for (const o of openness) { const p = where(o.id); g.ring(p.x, p.z, 0.95, o.open > 0.62 ? '#46e08a' : o.open > 0.32 ? INK.gain : INK.man, 0.95, { width: 0.1, part: Math.max(0.06, o.open) }); }
+    this.eye = lerp(this.eye, eyes && s.eyes && (live || s.phase === 'presnap') ? 1 : 0, 1 - Math.exp(-dt * 12));
+    if (this.eye > 0.02 && s.focus >= 0) {
+      const f = where(s.focus), q = where(s.qb);
+      g.disc(f.x, f.z, 0.82, INK.eyes, 0.8 * this.eye); g.ring(f.x, f.z, 1.02, INK.eyes, 0.9 * this.eye, { width: 0.06 });
+      if (live) g.line(q.x, q.z, f.x, f.z, INK.eyes, 0.16 * this.eye, { width: 0.07, dash: 0.8, phase: -time * 3 });
+    }
+    if (s.ball) {
+      g.ring(s.ball.x, s.ball.z, 0.55 + s.ball.left * 1.5, INK.ball, 0.9, { width: 0.07 }); g.disc(s.ball.x, s.ball.z, 0.3, INK.ball, 0.8);
+      if (ballAt) g.glow(ballAt.x, ballAt.z, 0.5 + ballAt.y * 0.05, '#000000', 0.45);
+    }
+    if (user) {
+      const u = where(user.id);
+      g.ring(u.x, u.z, 0.72, INK.user, 1, { width: 0.09, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 });
+      g.arrow(u.x + Math.sin(user.yaw) * 1.02, u.z + Math.cos(user.yaw) * 1.02, user.yaw, 0.17, INK.user, 0.95);
+    }
+    g.end();
+  }
+
+  coverage(s, where) {
+    const g = this.g;
+    for (const d of s.D) {
+      const p = where(d.id), z = d.zone;
+      if (z) { const ink = INK[z.kind]; g.zone(z.x, z.z, z.w, z.h, ink, 0.42); g.line(p.x, p.z, z.x, z.z, ink, 0.4, { width: 0.05 }); }
+      if (d.key >= 0) { const k = where(d.key); if (d.do === 'man' && !z) g.line(p.x, p.z, k.x, k.z, INK.man, 0.8, { width: 0.07 }); else g.line(p.x, p.z, k.x, k.z, INK.read, 0.85, { width: 0.06, dash: 0.75 }); }
+      if (d.do === 'rush' && s.phase === 'presnap') { const q = where(s.qb); g.line(p.x, p.z, lerp(p.x, q.x, 0.45), lerp(p.z, q.z, 0.45), INK.rush, 0.8, { width: 0.07 }); }
+    }
+  }
+  routes(s, where, fade) {
+    const g = this.g;
+    for (const r of s.R) {
+      const p = where(r.id), pts = [{ x: p.x, z: p.z }]; let len = 0;
+      for (let i = r.leg; i < r.legs.length; i++) {
+        const q = r.legs[i], a = pts[pts.length - 1], d = Math.hypot(q.x - a.x, q.z - a.z);
+        if (len + d > 22) { const k = (22 - len) / d; pts.push({ x: lerp(a.x, q.x, k), z: lerp(a.z, q.z, k) }); break; }
+        len += d; pts.push({ x: q.x, z: q.z });
+      }
+      if (pts.length > 1 && len > 0.8) g.path(soften(pts), r.id === s.focus ? INK.gain : INK.route, 0.85 * fade, { width: r.id === s.focus ? 0.2 : 0.14, head: 0.42 });
+    }
+  }
+}
+
+/** Soften the corners of a path so it reads as something a man can run. */
+function soften(pts) {
+  if (pts.length < 3) return pts;
+  const out = [pts[0]], cut = (p, q, r) => { const l = Math.hypot(q.x - p.x, q.z - p.z) || 1; return { x: p.x + (q.x - p.x) / l * r, z: p.z + (q.z - p.z) / l * r }; };
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1], r = Math.min(0.9, Math.hypot(b.x - a.x, b.z - a.z) * 0.4, Math.hypot(c.x - b.x, c.z - b.z) * 0.4), s = cut(b, a, r), e = cut(b, c, r);
+    for (let k = 0; k <= 4; k++) { const t = k / 4, u = 1 - t; out.push({ x: u * u * s.x + 2 * u * t * b.x + t * t * e.x, z: u * u * s.z + 2 * u * t * b.z + t * t * e.z }); }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}

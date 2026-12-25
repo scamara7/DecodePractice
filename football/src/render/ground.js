@@ -1,0 +1,130 @@
+// Graphics painted on the turf: rings, discs, zones, lines, arrows. Players stand on them, never under them.
+// Everything is one instanced quad drawn by distance functions, so it is sharp at any resolution, plus one
+// ribbon mesh for curved paths. Two draw calls however much is shown.
+import * as THREE from 'three';
+
+const KIND = { zone: 0, disc: 1, ring: 2, line: 3, arrow: 4, chevron: 5, glow: 6 };
+const MAX = 160;
+
+const VERT = /* glsl */`
+attribute vec4 iPos;    // x, z, half width, half length
+attribute vec4 iDir;    // cos, sin, kind, p
+attribute vec4 iCol;
+attribute vec4 iEx;     // line width, dash length, phase, corner radius
+uniform float uLift;
+varying vec2 vP; varying vec2 vH; varying vec4 vC; varying vec4 vE; varying float vK; varying float vPar;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main(){
+  vec2 h = iPos.zw + 0.25; vP = position.xy * h; vH = iPos.zw; vC = iCol; vE = iEx; vK = iDir.z; vPar = iDir.w;
+  vec2 w = vec2(vP.x * iDir.x + vP.y * iDir.y, -vP.x * iDir.y + vP.y * iDir.x) + iPos.xy;
+  vec4 mvPosition = viewMatrix * vec4(w.x, uLift, w.y, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  #include <logdepthbuf_vertex>
+}`;
+const FRAG = /* glsl */`
+precision highp float;
+varying vec2 vP; varying vec2 vH; varying vec4 vC; varying vec4 vE; varying float vK; varying float vPar;
+uniform float uTime; uniform float uGain;
+float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+void main(){
+  float px = length(fwidth(vP)) * 0.75; int k = int(vK + 0.5); float a = 0.0; float w = vE.x;
+  if (k == 0) {                                  // zone: tinted floor, bright border, faint diagonal weave
+    float d = box(vP, vH, vE.w); float body = smoothstep(px, -px, d);
+    float rim = smoothstep(px, -px, abs(d + w * 0.5) - w * 0.5);
+    float inner = exp(d * 1.1) * 0.55;
+    float weave = smoothstep(0.42, 0.5, abs(fract((vP.x + vP.y) * 0.45 + uTime * 0.06) - 0.5));
+    a = body * (0.34 + inner * 0.5 + weave * 0.16); a = max(a, rim * 0.95);
+  } else if (k == 1) { float d = length(vP) - vH.x; a = smoothstep(px, -px, d); a *= 0.55 + 0.45 * smoothstep(-vH.x, 0.0, d);
+  } else if (k == 2) { float d = length(vP) - vH.x + w * 0.5; a = smoothstep(px, -px, abs(d) - w * 0.5);
+    float t = atan(vP.x, vP.y) / 6.2831853 + 0.5; if (vPar < 0.999) a *= mix(0.22, 1.0, step(t, vPar));
+    if (vE.y > 0.0) a *= smoothstep(0.35, 0.65, abs(fract(t * vE.y + uTime * 0.25) - 0.5) * 2.0);
+  } else if (k == 3) { float d = box(vP, vec2(w * 0.5, vH.y), w * 0.5); a = smoothstep(px, -px, d);
+    if (vE.y > 0.0) { float s = abs(fract((vP.y + vE.z) / vE.y) - 0.5) * vE.y; a *= smoothstep(px, -px, s - vE.y * 0.29); }
+  } else if (k == 4) { // arrow head pointing along +y
+    vec2 p = vP; float d = max(abs(p.x) * 0.86 + p.y * 0.5 - vH.x * 0.5, -p.y - vH.x * 0.5); a = smoothstep(px, -px, d);
+  } else if (k == 5) { vec2 p = vP; p.y = mod(p.y - uTime * vE.z + vE.y * 40.0, vE.y) - vE.y * 0.5; float d = abs(p.y + abs(p.x) * 0.7) - w; a = smoothstep(px, -px, max(d, abs(p.x) - vH.x)); a *= smoothstep(-vH.y, -vH.y + 1.0, vP.y) * smoothstep(vH.y, vH.y - 1.0, vP.y);
+  } else { float d = length(vP / vH); a = pow(max(0.0, 1.0 - d), 1.6); }
+  a *= vC.a; if (a < 0.004) discard;
+  gl_FragColor = vec4(vC.rgb * uGain, a);
+  #include <colorspace_fragment>
+}`;
+
+const RVERT = /* glsl */`
+attribute vec2 aSide; attribute vec4 aCol; attribute vec4 aInfo; // side -1..1, distance; colour; width, dash, total, phase
+uniform float uLift; varying vec4 vC; varying vec4 vI; varying vec2 vS;
+void main(){ vC = aCol; vI = aInfo; vS = aSide; gl_Position = projectionMatrix * viewMatrix * vec4(position.x, position.y + uLift, position.z, 1.0); }`;
+const RFRAG = /* glsl */`
+precision highp float; varying vec4 vC; varying vec4 vI; varying vec2 vS; uniform float uGain;
+void main(){ float px = fwidth(vS.x) * 0.8; float a = smoothstep(1.0, 1.0 - px * 2.0, abs(vS.x));
+  if (vI.y > 0.0) { float s = abs(fract((vS.y - vI.w) / vI.y) - 0.5) * vI.y, p2 = fwidth(vS.y); a *= smoothstep(p2, -p2, s - vI.y * 0.29); }
+  a *= vC.a * smoothstep(0.0, 0.4, vS.y); if (a < 0.004) discard; gl_FragColor = vec4(vC.rgb * uGain, a);
+  #include <colorspace_fragment>
+}`;
+
+const _c = new THREE.Color();
+
+export class GroundGraphics {
+  constructor(lift = 0.025) {
+    this.group = new THREE.Group(); this.n = 0; this.v = 0;
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
+    for (const [k, name] of [['P', 'iPos'], ['D', 'iDir'], ['C', 'iCol'], ['E', 'iEx']]) { this[k] = new Float32Array(MAX * 4); g.setAttribute(name, new THREE.InstancedBufferAttribute(this[k], 4).setUsage(THREE.DynamicDrawUsage)); }
+    this.uniforms = { uTime: { value: 0 }, uGain: { value: 1 }, uLift: { value: lift } };
+    const base = { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false };
+    this.quads = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, vertexShader: VERT, fragmentShader: FRAG }));
+    this.quads.frustumCulled = false; this.quads.renderOrder = 5; this.group.add(this.quads);
+    // ribbons
+    const V = this.maxV = 6000, r = new THREE.BufferGeometry();
+    this.rp = new Float32Array(V * 3); this.rs = new Float32Array(V * 2); this.rc = new Float32Array(V * 4); this.ri = new Float32Array(V * 4);
+    r.setAttribute('position', new THREE.BufferAttribute(this.rp, 3).setUsage(THREE.DynamicDrawUsage)); r.setAttribute('aSide', new THREE.BufferAttribute(this.rs, 2).setUsage(THREE.DynamicDrawUsage));
+    r.setAttribute('aCol', new THREE.BufferAttribute(this.rc, 4).setUsage(THREE.DynamicDrawUsage)); r.setAttribute('aInfo', new THREE.BufferAttribute(this.ri, 4).setUsage(THREE.DynamicDrawUsage));
+    const idx = new Uint16Array(V * 3); this.idx = idx; r.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage)); this.ni = 0;
+    this.ribbons = new THREE.Mesh(r, new THREE.ShaderMaterial({ ...base, vertexShader: RVERT, fragmentShader: RFRAG }));
+    this.ribbons.frustumCulled = false; this.ribbons.renderOrder = 6; this.group.add(this.ribbons);
+  }
+  begin(time) { this.n = 0; this.v = 0; this.ni = 0; this.uniforms.uTime.value = time; }
+
+  add(kind, x, z, hw, hl, color, alpha, { yaw = 0, width = 0.12, dash = 0, phase = 0, radius = 0.6, part = 1 } = {}) {
+    if (this.n >= MAX) return; const i = this.n++ * 4; _c.set(color);
+    this.P[i] = x; this.P[i + 1] = z; this.P[i + 2] = hw; this.P[i + 3] = hl;
+    this.D[i] = Math.cos(yaw); this.D[i + 1] = Math.sin(yaw); this.D[i + 2] = KIND[kind]; this.D[i + 3] = part;
+    this.C[i] = _c.r; this.C[i + 1] = _c.g; this.C[i + 2] = _c.b; this.C[i + 3] = alpha;
+    this.E[i] = width; this.E[i + 1] = dash; this.E[i + 2] = phase; this.E[i + 3] = radius;
+  }
+  zone(x, z, w, h, color, alpha = 0.5) { this.add('zone', x, z, w, h, color, alpha, { width: 0.16, radius: Math.min(w, h) * 0.35 }); }
+  ring(x, z, r, color, alpha = 1, o) { this.add('ring', x, z, r, r, color, alpha, o); }
+  disc(x, z, r, color, alpha = 1) { this.add('disc', x, z, r, r, color, alpha); }
+  glow(x, z, r, color, alpha = 0.5) { this.add('glow', x, z, r, r, color, alpha); }
+  line(x0, z0, x1, z1, color, alpha = 1, o = {}) {
+    const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < 0.02) return;
+    this.add('line', (x0 + x1) / 2, (z0 + z1) / 2, (o.width || 0.12), l / 2, color, alpha, { ...o, yaw: Math.atan2(dx, dz) });
+  }
+  arrow(x, z, yaw, size, color, alpha = 1) { this.add('arrow', x, z, size, size, color, alpha, { yaw }); }
+
+  /** A path on the ground (or in the air when points have y). pts: [{x, z, y?}]. */
+  path(pts, color, alpha = 1, { width = 0.16, dash = 0, phase = 0, head = 0 } = {}) {
+    const n = pts.length; if (n < 2 || this.v + n * 2 > this.maxV) return; _c.set(color);
+    let len = 0; const v0 = this.v;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+      let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      if (i) len += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
+      for (let s = -1; s <= 1; s += 2) {
+        const k = this.v++, w = width * 0.5 * s;
+        this.rp[k * 3] = p.x - dz * w; this.rp[k * 3 + 1] = p.y || 0; this.rp[k * 3 + 2] = p.z + dx * w;
+        this.rs[k * 2] = s; this.rs[k * 2 + 1] = len;
+        this.rc[k * 4] = _c.r; this.rc[k * 4 + 1] = _c.g; this.rc[k * 4 + 2] = _c.b; this.rc[k * 4 + 3] = alpha;
+        this.ri[k * 4] = width; this.ri[k * 4 + 1] = dash; this.ri[k * 4 + 2] = 0; this.ri[k * 4 + 3] = phase;
+      }
+      if (i) { const q = v0 + i * 2; this.idx.set([q - 2, q - 1, q, q, q - 1, q + 1], this.ni); this.ni += 6; }
+    }
+    if (head) { const a = pts[n - 2], b = pts[n - 1]; this.arrow(b.x, b.z, Math.atan2(b.x - a.x, b.z - a.z), head, color, alpha); }
+  }
+  end() {
+    const g = this.quads.geometry; g.instanceCount = this.n; this.quads.visible = this.n > 0;
+    for (const k of ['iPos', 'iDir', 'iCol', 'iEx']) { const a = g.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; }
+    const r = this.ribbons.geometry; r.setDrawRange(0, this.ni); this.ribbons.visible = this.ni > 0;
+    if (this.ni) { for (const [k, w] of [['position', 3], ['aSide', 2], ['aCol', 4], ['aInfo', 4]]) { const a = r.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, this.v * w); a.needsUpdate = true; } r.index.clearUpdateRanges(); r.index.addUpdateRange(0, this.ni); r.index.needsUpdate = true; }
+  }
+}

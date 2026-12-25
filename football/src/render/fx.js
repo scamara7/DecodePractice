@@ -1,0 +1,81 @@
+// Small things that make contact with the ground and with men visible: turf pellets, grass, dust, spray, snow, sweat,
+// breath, and the streak behind a hard throw. One instanced draw call, simulated on the CPU in flat arrays.
+import * as THREE from 'three';
+
+const VERT = /* glsl */`
+attribute vec4 iA;  // world position, size
+attribute vec4 iB;  // rgb, alpha
+attribute vec4 iC;  // spin, stretch x, stretch y, shape (0 soft puff, 1 chip, 2 drop)
+varying vec2 vU; varying vec4 vB; varying float vS;
+void main(){ vU = position.xy; vB = iB; vS = iC.w;
+  float c = cos(iC.x), s = sin(iC.x); vec2 q = position.xy * vec2(iC.y, iC.z); q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+  vec4 mv = viewMatrix * vec4(iA.xyz, 1.0); mv.xy += q * iA.w; gl_Position = projectionMatrix * mv; }`;
+const FRAG = /* glsl */`
+precision highp float; varying vec2 vU; varying vec4 vB; varying float vS; uniform vec3 uLight;
+void main(){ float r = length(vU), a;
+  if (vS < 0.5) a = pow(max(0.0, 1.0 - r), 1.4) * 0.8; else if (vS < 1.5) a = smoothstep(1.0, 0.85, abs(vU.x) + abs(vU.y) * 0.8); else a = smoothstep(1.0, 0.5, r);
+  a *= vB.a; if (a < 0.01) discard; gl_FragColor = vec4(vB.rgb * uLight * (vS < 1.5 && vS > 0.5 ? 0.75 + 0.35 * vU.y : 1.0), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+export class Particles {
+  constructor(max = 900) {
+    this.max = max; this.head = 0; this.live = 0;
+    this.p = new Float32Array(max * 3); this.v = new Float32Array(max * 3); this.life = new Float32Array(max); this.age = new Float32Array(max);
+    this.size = new Float32Array(max); this.grow = new Float32Array(max); this.grav = new Float32Array(max); this.drag = new Float32Array(max); this.spin = new Float32Array(max); this.rot = new Float32Array(max);
+    this.rgb = new Float32Array(max * 4); this.shape = new Float32Array(max); this.st = new Float32Array(max);
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    for (const [k, n] of [['A', 'iA'], ['B', 'iB'], ['C', 'iC']]) { this[k] = new Float32Array(max * 4); g.setAttribute(n, new THREE.InstancedBufferAttribute(this[k], 4).setUsage(THREE.DynamicDrawUsage)); }
+    this.light = new THREE.Vector3(1, 1, 1);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, uniforms: { uLight: { value: this.light } } }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 20;
+  }
+  spawn(x, y, z, vx, vy, vz, { life = 0.6, size = 0.02, grow = 0, gravity = 9.8, drag = 0.6, color = [0.1, 0.1, 0.08], alpha = 1, shape = 1, spin = 0, stretch = 1 }) {
+    const i = this.head; this.head = (i + 1) % this.max; const a = i * 3;
+    this.p[a] = x; this.p[a + 1] = y; this.p[a + 2] = z; this.v[a] = vx; this.v[a + 1] = vy; this.v[a + 2] = vz;
+    this.life[i] = life; this.age[i] = 0; this.size[i] = size; this.grow[i] = grow; this.grav[i] = gravity; this.drag[i] = drag; this.spin[i] = spin; this.rot[i] = Math.random() * 6.28; this.shape[i] = shape; this.st[i] = stretch;
+    this.rgb.set([color[0], color[1], color[2], alpha], i * 4);
+  }
+  update(dt) {
+    let n = 0;
+    for (let i = 0; i < this.max; i++) {
+      if (this.life[i] <= 0) continue;
+      this.age[i] += dt; if (this.age[i] >= this.life[i]) { this.life[i] = 0; continue; }
+      const a = i * 3, k = Math.exp(-this.drag[i] * dt), v = this.v, p = this.p;
+      v[a] *= k; v[a + 1] = v[a + 1] * k - this.grav[i] * dt; v[a + 2] *= k; p[a] += v[a] * dt; p[a + 1] += v[a + 1] * dt; p[a + 2] += v[a + 2] * dt;
+      if (p[a + 1] < 0.008) { p[a + 1] = 0.008; v[a + 1] *= -0.25; v[a] *= 0.5; v[a + 2] *= 0.5; }
+      this.rot[i] += this.spin[i] * dt;
+      const u = this.age[i] / this.life[i], o = n++ * 4;
+      this.A[o] = p[a]; this.A[o + 1] = p[a + 1]; this.A[o + 2] = p[a + 2]; this.A[o + 3] = this.size[i] + this.grow[i] * this.age[i];
+      this.B[o] = this.rgb[i * 4]; this.B[o + 1] = this.rgb[i * 4 + 1]; this.B[o + 2] = this.rgb[i * 4 + 2]; this.B[o + 3] = this.rgb[i * 4 + 3] * (u < 0.7 ? 1 : (1 - u) / 0.3);
+      this.C[o] = this.rot[i]; this.C[o + 1] = 1; this.C[o + 2] = this.st[i]; this.C[o + 3] = this.shape[i];
+    }
+    const g = this.mesh.geometry; g.instanceCount = n; this.mesh.visible = n > 0; this.live = n;
+    if (n) for (const k of ['iA', 'iB', 'iC']) { const t = g.attributes[k]; t.clearUpdateRanges(); t.addUpdateRange(0, n * 4); t.needsUpdate = true; }
+  }
+}
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+/** Effects by event. weather: 'clear' | 'rain' | 'snow'. amount scales the count per quality tier. */
+export class Effects {
+  constructor({ max = 900, amount = 1 } = {}) { this.parts = new Particles(max); this.group = this.parts.mesh; this.amount = amount; this.weather = 'clear'; this.trail = []; }
+  /** A foot plants hard, or a body slides: strength 0..1. */
+  scuff(x, z, vx, vz, strength) {
+    const n = Math.round((3 + 14 * strength) * this.amount), wet = this.weather === 'rain', snow = this.weather === 'snow';
+    for (let i = 0; i < n; i++) {
+      const s = rnd(0.4, 1.6) * (0.6 + strength), a = rnd(0, 6.28);
+      if (snow) this.parts.spawn(x + rnd(-0.1, 0.1), 0.03, z + rnd(-0.1, 0.1), vx * 0.25 + Math.cos(a) * s * 0.7, rnd(0.5, 2) * (0.5 + strength), vz * 0.25 + Math.sin(a) * s * 0.7, { life: rnd(0.4, 0.9), size: rnd(0.015, 0.05), grow: 0.06, gravity: 5, drag: 1.6, color: [0.9, 0.94, 1], alpha: 0.85, shape: 0 });
+      else if (wet) this.parts.spawn(x + rnd(-0.1, 0.1), 0.02, z + rnd(-0.1, 0.1), vx * 0.3 + Math.cos(a) * s, rnd(0.8, 2.6) * (0.5 + strength), vz * 0.3 + Math.sin(a) * s, { life: rnd(0.25, 0.5), size: rnd(0.006, 0.016), color: [0.75, 0.82, 0.88], alpha: 0.6, shape: 2, stretch: 1.6 });
+      if (!snow && i % 2 === 0) { const g = Math.random() < 0.6; this.parts.spawn(x + rnd(-0.08, 0.08), 0.03, z + rnd(-0.08, 0.08), vx * 0.3 + Math.cos(a) * s * 0.8, rnd(0.8, 2.4) * (0.4 + strength), vz * 0.3 + Math.sin(a) * s * 0.8, { life: rnd(0.45, 0.9), size: rnd(0.008, 0.02), color: g ? [0.12, 0.22, 0.06] : [0.09, 0.07, 0.05], spin: rnd(-14, 14), stretch: g ? 1.9 : 1, drag: 1 }); }
+    }
+  }
+  /** Two men collide at a point. impulse in newton seconds. */
+  impact(x, y, z, impulse) {
+    const k = Math.min(1, impulse / 700); if (k < 0.2) return;
+    for (let i = 0; i < 16 * k * this.amount; i++) this.parts.spawn(x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.2), z + rnd(-0.15, 0.15), rnd(-2, 2) * k, rnd(0.2, 2.2) * k, rnd(-2, 2) * k, { life: rnd(0.25, 0.55), size: rnd(0.005, 0.012), color: [0.8, 0.85, 0.9], alpha: 0.5, shape: 2, drag: 2 });
+    if (k > 0.5) for (let i = 0; i < 5 * this.amount; i++) this.parts.spawn(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.5, 0.5), rnd(0, 0.4), rnd(-0.5, 0.5), { life: rnd(0.35, 0.7), size: 0.08, grow: 0.7, gravity: 0, drag: 2.5, color: [0.8, 0.82, 0.86], alpha: 0.10 * k, shape: 0 });
+  }
+  breath(x, y, z, fx, fz) { this.parts.spawn(x, y, z, fx * 0.7, 0.12, fz * 0.7, { life: 1.1, size: 0.05, grow: 0.28, gravity: -0.05, drag: 1.2, color: [0.85, 0.88, 0.95], alpha: 0.10, shape: 0 }); }
+  update(dt) { this.parts.update(dt); }
+}

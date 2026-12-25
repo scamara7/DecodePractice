@@ -13,7 +13,7 @@ export const FONTS = (dir = 'fonts') => [['Grenze', 600, 'Grenze-600'], ['Ysabea
 
 export function doc(x, page, { path, v, url = '', mail = '' }) {
   const { cat } = x, p = page.piece, title = page.page === 'home' ? `Meridian: ${cat.pieces.length} pieces for four hours of the day` : `${page.title}, Meridian`, hidden = ['bag', 'order', 'lost'].includes(page.page), card = `${url}/o/${p ? p.code : 'meridian'}.jpg`
-  const ld = p && { '@context': 'https://schema.org', '@type': 'Product', name: `${p.name}, ${shirt(cat, p).name}`, description: p.line, brand: { '@type': 'Brand', name: 'Meridian' }, material: shirt(cat, p).fabric, color: p.colors.map(c => c.name).join(', '), image: ['f', 'b'].map(s => url + x.pic(p.code, p.lead, s)), url: url + path }
+  const ld = p && { '@context': 'https://schema.org', '@type': 'Product', name: `${p.name}, ${shirt(cat, p).name}`, description: p.line, brand: { '@type': 'Brand', name: 'Meridian' }, material: p.cloth, color: p.colors.map(c => c.name).join(', '), image: ['f', 'b'].map(s => url + x.pic(p.code, p.lead, s)), url: url + path }
   return `<!doctype html>
 <html lang="en" data-page="${page.page}" data-hour="${p ? p.hour : '12'}"${p ? ' data-own="1"' : ''}>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

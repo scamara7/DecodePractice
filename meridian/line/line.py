@@ -9,13 +9,16 @@ HOURS = [('06', 'First Light', '6 AM'), ('12', 'High Noon', '12 PM'), ('18', 'Go
 INK, GRAPHITE, ESPRESSO, OXBLOOD, PINE, BLACK = '#141c2e', '#2f3236', '#33241b', '#3d1117', '#1f2a20', '#0f1012'
 SILVER, GOLD, STEEL = '#d5d8da', '#c39a4a', '#7d8287'
 
-# code: id, name, cloth, fit, size M (chest flat, length, shoulder, sleeve), the first dye, how to wash it
+# code: id, name, cloth (true for all four), fit, size M (chest flat, length, shoulder, sleeve), the first dye, how to wash it
 KINDS = dict(
   pl=('knit-polo', 'Knit polo', 'Fine merino with silk, tight 14-gauge knit', 'Fitted, long sleeve. Close at the waist, room at the shoulders.', (50, 68, 44, 65), INK, 'Inside out, cold, wool cycle. Dry it flat.'),
-  kn=('sweater', 'Sweater', 'Merino wool, mid-weight knit', 'Fitted. The hem sits at the belt and stays there.', (52, 67, 45, 66), INK, 'Inside out, cold, wool cycle. Dry it flat.'),
-  ho=('hoodie', 'Hoodie', 'Dense double knit, 13.6 oz', 'Fitted through the body, with room for a shirt under it.', (55, 69, 47, 66), GRAPHITE, 'Inside out, cold, wool cycle. Dry it flat.'),
+  kn=('sweater', 'Sweater', 'Merino or mohair, mid-weight knit', 'Fitted. The hem sits at the belt and stays there.', (52, 67, 45, 66), INK, 'Inside out, cold, wool cycle. Dry it flat.'),
+  ho=('hoodie', 'Hoodie', 'Dense double knit, 13.6 to 15 oz', 'Fitted through the body, with room for a shirt under it.', (55, 69, 47, 66), GRAPHITE, 'Inside out, cold, wool cycle. Dry it flat.'),
   ls=('long-sleeve', 'Long sleeve', 'Heavy cotton jersey, 8.3 oz', 'Fitted. Take one size up if you want it loose.', (50, 70, 44.5, 64.5), GRAPHITE, 'Inside out, cold, hang to dry. Never iron the silver.'),
   bu=('camp-shirt', 'Camp shirt', 'Heavy satin-back crepe, 6.5 oz', 'Open collar, short sleeve. Easy at the chest, straight to the hem.', (57, 72, 47, 23), INK, 'Inside out, cold, hang to dry. Iron low, from the inside.'))
+
+# the cloth of one piece, where the line above only gives the range: first by piece, then by kind
+CLOTH = dict(kn00='Brushed mohair and wool, mid-weight knit', kn='Merino wool, mid-weight knit', ho18='Merino and cotton double knit, 15 oz', ho='Dense double knit, 13.6 oz')
 
 # code, slug, name, price in dollars, first color to show, first side to show
 #   line, story, how it is made, where it sits, five color names from north to south, two accents for the swatch
@@ -66,7 +69,7 @@ P = [
  ('kn00', 'eclipse', 'Eclipse', 380, 4, 'f',
   'A black sun with a thin silver edge. You can look straight at this one.',
   'Every so often the sun goes out in the middle of the day and only its edge is left. Birds stop singing. Grown people cry in parking lots. We knitted that minute. The sweater is brushed mohair, soft and dull as a night sky. The disc is glossy silk, and one silver thread runs around it.',
-  'Brushed mohair and wool. The disc, 8 in across, is knitted in, smooth silk in a fuzzy ground, and the silver thread is laid around it by hand.',
+  'The disc, 8 in across, is knitted in, smooth silk in a fuzzy ground, and the silver thread is laid around it by hand.',
   'Front: the disc sits in the center of the chest. Back: plain, with the silver eyelet at the nape and one glossy line to the hem.',
   ['Polar Night', 'Sun Dog', 'Blood Moon', 'Green Flash', 'Totality'], SILVER, '#202226'),
 
@@ -85,7 +88,7 @@ P = [
  ('ho18', 'lost-cord', 'Lost Cord', 480, 0, 'f',
   'The drawcord is knitted in, so the wash can’t eat it.',
   'Every hoodie you ever loved lost its cord by spring. This one can’t. Two ropes as thick as your thumb come out of the hood, cross once at the throat and hang down the front, and all of it is part of the cloth. The ends are bound in gold thread, the way the ropes on a good boat are finished.',
-  'Merino and cotton, 15 oz. Rope cables 1 in wide, the ends whipped with gold thread. Knitted-in pouch pocket, wide ribbed cuffs and hem.',
+  'Rope cables 1 in wide, the ends whipped with gold thread. Knitted-in pouch pocket, wide ribbed cuffs and hem.',
   'Front: one rope ends a little higher than the other, like a real cord. Back: a thin rope runs down the spine from the eyelet to a gold binding above the hem.',
   ['Deep Harbor', 'Teak', 'Port', 'Starboard', 'Night Watch'], GOLD, GOLD),
  ('ho00', 'exit-12', 'Exit 12', 460, 4, 'f',
@@ -170,7 +173,7 @@ def catalog():
         dyes = [KINDS[code[:2]][5], ESPRESSO, OXBLOOD, PINE, BLACK]
         if code == 'ls18': sw = [[s, GOLD] for s in SKIES]; dyes = [BLACK]*5
         else: sw = [[a, b]]*5
-        Q.append(dict(code=code, garment=code[:2], hour=code[2:], slug=slug, name=name, price=price*100, line=line, story=story, technique=made, print=sits, lead=lead, side=side, shots='fbwz' if code in WORN else 'fbz', plan=PLAN.get(code, PLAN[code[:2]]), colors=[dict(name=n, hex=h, swatch=s) for n, h, s in zip(names, dyes, sw)]))
+        Q.append(dict(code=code, garment=code[:2], hour=code[2:], slug=slug, name=name, price=price*100, line=line, story=story, cloth=CLOTH.get(code) or CLOTH.get(code[:2]) or KINDS[code[:2]][2], technique=made, print=sits, lead=lead, side=side, shots='fbwz' if code in WORN else 'fbz', plan=PLAN.get(code, PLAN[code[:2]]), colors=[dict(name=n, hex=h, swatch=s) for n, h, s in zip(names, dyes, sw)]))
     side = {q['code']: q['side'] for q in Q}
     return dict(hours=[dict(id=i, name=n, time=t) for i, n, t in HOURS], lats=LATS, garments=G, pieces=Q, dial=[dict(code=c, color=n, side=side[c]) for c, n in DIAL], four=[dict(code=c, color=n, side=v) for c, n, v in FOUR])
 def check(c):

@@ -13,7 +13,7 @@
    1040,
    1300,
    "w3",
-   "A cream hang tag with a waxed cord, half in shadow, printed with the name, hour, latitude and cloth of one tee.",
+   "A cream hang tag on a waxed cord, half in shadow, printed with the name, hour, latitude, cloth and number of the sweater Eclipse.",
    "The hang tag reads like a watch certificate: name, hour, latitude, cloth, number."
   ],
   [
@@ -21,7 +21,7 @@
    1380,
    920,
    "w6",
-   "A dark red box with a sundial for a lid. A brass hand stands up and throws its shadow across the hour lines.",
+   "A dark red box with a sundial for a lid. A silver hand stands up and throws its shadow across the hour lines.",
    "The box is a sundial. Stand the silver hand up in the sun and it tells the time."
   ],
   [
@@ -37,14 +37,14 @@
    1380,
    920,
    "w3",
-   "A dark red woven label inside the neck of a sweatshirt, with a size tab and one gold stitch above it.",
-   "Woven neck label, a size tab marked in degrees, and the one gold stitch."
+   "A dark red woven label inside the neck of a black garment, with a size tab under it and a silver eyelet above it.",
+   "Woven neck label, a size tab marked in degrees, and the silver eyelet that marks noon on the back of every piece."
   ]
  ],
  "seats": [
   {
    "name": "The dial with no name on it",
-   "text": "Collectors call a dial with no brand on it sterile. Ours has a plain plate above six o’clock, and that is where the watchmaker’s name goes. The case has twelve sides and twelve small window notches, so it copies nobody’s bezel.",
+   "text": "Collectors call a dial with no brand on it sterile. Ours has a plain plate above six o’clock, and that is where the watchmaker’s name goes. The case has twelve sides and twelve small window notches, so it copies nobody’s bezel. The clothes are ready for it: Sunray is knitted like a brushed dial, and Gold Inside keeps its best part where a watch does.",
    "calls": [
     [
      "Audemars Piguet",
@@ -62,11 +62,11 @@
   },
   {
    "name": "Headliner: TBA",
-   "text": "The midnight pieces announce a show and leave out who is playing. The artist who says yes gets the top line, the first run and the stage light.",
+   "text": "The midnight pieces are made for a stage: a satin collar, a black sun, a silver snake, a zip that takes the exit. The artist who says yes gets the top line, the first run and the light.",
    "calls": [
     [
      "Travis Scott",
-     "The closest fit for the highway and stage pieces, with a watch collab already done."
+     "The closest fit for Exit 12 and the highway, with a watch collab already done."
     ],
     [
      "Drake",
@@ -84,7 +84,7 @@
   },
   {
    "name": "The Twelve",
-   "text": "Every jersey is number 12, where the hand points at noon. The name strip is left blank. An athlete’s own name goes there once they sign, and never before.",
+   "text": "Twelve athletes, one for each hour on the dial, and each of them wears Twelve Bar first. The strip under the number stays blank. An athlete’s own name goes there once they sign, and never before.",
    "calls": [
     [
      "Players who already wear 12",
@@ -104,68 +104,6 @@
    "h": 920,
    "alt": "A dark red felt banner with a big stitched 12 hanging in the rafters of a dark arena. The strip for a name is blank."
   }
- ],
- "drop": [
-  [
-   "essential-tee-06",
-   4,
-   "f"
-  ],
-  [
-   "oversized-tee-06",
-   2,
-   "b"
-  ],
-  [
-   "oversized-hoodie-06",
-   2,
-   "f"
-  ],
-  [
-   "oversized-tee-12",
-   2,
-   "b"
-  ],
-  [
-   "hoodie-12",
-   4,
-   "f"
-  ],
-  [
-   "wide-leg-pants-12",
-   2,
-   "f"
-  ],
-  [
-   "walking-tee-18",
-   3,
-   "f"
-  ],
-  [
-   "sweatshirt-18",
-   2,
-   "f"
-  ],
-  [
-   "button-up-06",
-   2,
-   "b"
-  ],
-  [
-   "walking-tee-00",
-   2,
-   "f"
-  ],
-  [
-   "basketball-jersey-00",
-   2,
-   "f"
-  ],
-  [
-   "button-up-00",
-   2,
-   "f"
-  ]
  ],
  "logos": [
   [
@@ -204,7 +142,29 @@
   ]
  ],
  "sheet": [
-  "Line sheet, all 52 designs",
+  "Line sheet, all 20 pieces",
   "line-sheet.jpg"
+ ],
+ "dyes": [
+  [
+   "Ink",
+   "66° N"
+  ],
+  [
+   "Espresso",
+   "23° N"
+  ],
+  [
+   "Oxblood",
+   "0°"
+  ],
+  [
+   "Pine",
+   "23° S"
+  ],
+  [
+   "Black",
+   "66° S"
+  ]
  ]
 }

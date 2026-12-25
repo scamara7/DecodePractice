@@ -1,33 +1,54 @@
 # Meridian
 
-Brand, artwork and catalog for the Meridian clothing line. Nothing in this folder is used by the robot code in the rest of this repository.
+Brand, clothing line and store for Meridian. Nothing in this folder is used by the robot code in the rest of this repository.
 
 | Folder or file | What it is |
 |---|---|
-| `line-sheet.jpg` | All 52 designs on one picture, with product numbers and colors |
-| `BRIEF.md` | The brand in one document: story, rules, palette, type, legal limits |
+| `line-sheet.jpg` | All 20 pieces on one picture, with numbers, prices and dyes |
+| `BRIEF.md` | The brand in one document: story, rules, palette, legal limits |
+| `line/` | The line: one file with every name, price, text, size and color, and the scripts that make the pictures |
+| `store/` | The store: shop, bag, checkout, stock and the back office. How to go live is in its README |
+| `site/` | The brand page and the scripts that build it |
 | `brand/logo/` | Final logos as SVG: symbol, wordmarks, seals, lockups |
-| `designs/CONCEPTS.md` | The idea behind each of the 52 designs |
-| `designs/<garment>/<hour>/art.py` | The artwork itself, drawn in code, in five colorways |
-| `atelier/` | The drawing tools the designs share: lettering, engraving, thread, metal, ink, light |
-| `garments/` | The 13 garments: patterns, cloth simulation, photo setup |
-| `world/` | The brand pictures: cathedral, watch, pendant, box, label, tag, hardware, stage, banner |
-| `site/` | The catalog page and the scripts that build it |
+| `world/` | The brand pictures: nave, watch, pendant, box, tag, hardware, stage, banner |
+| `atelier/` | Drawing tools: lettering, engraving, thread, metal, ink, light |
+| `garments/`, `designs/` | The first line, retired: 13 garments, 52 designs. The four camp shirts of today's line are drawn here |
 
 Hours are `06` First Light, `12` High Noon, `18` Golden Hour and `00` Dead of Night.
+Dyes are `66N` ink (graphite on hoodies and long sleeves), `23N` espresso, `0` oxblood, `23S` pine and `66S` black.
 
-![All 52 designs](line-sheet.jpg)
+![All 20 pieces](line-sheet.jpg)
 
-## Make a print-size file
+The pictures show designs, not sewn samples.
 
-Artwork is drawn in code, so it can be exported at any size as a transparent PNG. `--pp` is pixels per centimeter: 60 is about 150 dpi, 118 is 300 dpi (large files, needs 16 GB of memory).
+## Change a name, a price or a text
+
+Everything about the line lives in `line/line.py`. Change it there, then:
 
 ```
-python3 studio.py print oversized-tee/12 0 --pp 118
+python3 line/line.py                          checks it and writes store/data/catalog.json
+cd store && npm run build                     the store
 ```
 
-The last word is the colorway: `66N`, `23N`, `0`, `23S` or `66S`. Files land in the design's own `print/` folder.
+Once the store is live, prices and stock are changed in its back office.
 
-Before the first export, run `pip install -r requirements.txt`, put the fonts listed in `fonts.txt` in a folder called `fonts/`, and run the command from inside this folder. A few pieces have parts modeled in 3D (`football-jersey/12`, `sweatshirt/12`, `oversized-hoodie/12` and the other folders with a `scene.py` or `scene3d.py`). Those need their 3D passes rendered once with Blender's Python module, using the script in the same folder.
+## Build the brand page
 
-The garment meshes, fonts and finished pictures are too large to store here. The fonts are all open source and free to use.
+```
+python3 site/pack.py store/pictures <out>     pictures of the line
+python3 site/build.py <out>                   the page
+node site/sheet.js <out> <out>/img/line-sheet.jpg
+```
+
+The pictures are too large to store here. `line/README.md` says how to get them back or make them again.
+
+## Print files for the camp shirts
+
+The four camp shirts are drawn in code, so their artwork comes out at any size as see-through PNG files, in all five dyes:
+
+```
+mkdir -p line/photos && cd line/photos
+python3 ../studio/shirts.py ../.. shirts 06 print 118      Pit Crew at 300 dpi (12 Gates, 18 A Dozen, 00 Nocturne)
+```
+
+60 instead of 118 is 150 dpi. 300 dpi needs about 16 GB of memory. Before the first export, run `pip install -r requirements.txt` and put the fonts listed in `fonts.txt` in a folder called `fonts/`. They are all open source and free to use.

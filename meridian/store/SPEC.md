@@ -15,8 +15,8 @@ test/               node --test files, fake Stripe
 ```
 { hours:[{id:'06',name:'First Light',time:'6 AM'},{id:'12',name:'High Noon',time:'12 PM'},{id:'18',name:'Golden Hour',time:'6 PM'},{id:'00',name:'Dead of Night',time:'12 AM'}],
   lats:['66N','23N','0','23S','66S'],
-  garments:[{code:'kn',id:'sweater',name,fabric,fit,care,sizes:['XS',…],price /*cents: the lowest of its four*/, chart:{cols:[…],rows:{XS:[chest,length,shoulder,sleeve],…} /*cm*/}}],   // 5
-  pieces:[{code:'kn12',garment:'kn',hour:'12',slug:'vault',name,price /*cents, default*/,line,story,technique,print,lead /*0-4*/,side:'f'|'b' /*the better side*/,shots:'fbz' /*photos there are; w: on a man*/,plan:[…] /*measuring lines, see line.py*/,colors:[{name,hex,swatch:[…]}] /*5, in lats order*/}],   // 20
+  garments:[{code:'kn',id:'sweater',name,fabric /*true for all four*/,fit,care,sizes:['XS',…],price /*cents: the lowest of its four*/, chart:{cols:[…],rows:{XS:[chest,length,shoulder,sleeve],…} /*cm*/}}],   // 5
+  pieces:[{code:'kn12',garment:'kn',hour:'12',slug:'vault',name,price /*cents, default*/,line,story,cloth,technique,print,lead /*0-4*/,side:'f'|'b' /*the better side*/,shots:'fbz' /*photos there are; w: on a man*/,plan:[…] /*measuring lines, see line.py*/,colors:[{name,hex,swatch:[…]}] /*5, in lats order*/}],   // 20
   dial:[{code,color,side}],                      // the 12 on the front page
   four:[{code,color,side}] }                     // the four doors, one per hour; side 'w' is the photo on a man
 ```

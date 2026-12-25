@@ -1,6 +1,7 @@
 """The four camp shirts on the five dark dyes. The artwork is the first line's; only the inks and the cloth change.
-shirts.py <studio folder> <out folder> <06|12|18|00> photo|close   -> i/bu<hour>-<n>-<f|b>.webp and z/bu<hour>-<n>.webp"""
-import sys,os,time; ST,OUT,HR,WHAT=sys.argv[1:5]; ST,OUT=map(os.path.abspath,(ST,OUT)); sys.path[:0]=[ST,ST+'/site']; os.environ.setdefault('MERIDIAN',ST); os.chdir(ST)
+shirts.py <studio folder> <out folder> <06|12|18|00> photo|close   -> i/bu<hour>-<n>-<f|b>.webp and z/bu<hour>-<n>.webp
+shirts.py <studio folder> <out folder> <06|12|18|00> print [60]    -> print/bu<hour>-<n>-<front|back>.png for the factory: only the ink, no cloth. 60 pixels per centimeter is 150 dpi, 118 is 300 dpi"""
+import sys,os,time; ST,OUT,HR,WHAT=sys.argv[1:5]; PP=float((sys.argv[5:] or [60])[0]); ST,OUT=map(os.path.abspath,(ST,OUT)); sys.path[:0]=[ST,ST+'/site']; os.environ.setdefault('MERIDIAN',ST); os.chdir(ST)
 import numpy as np,cv2; cv2.setNumThreads(1)
 sys.argv=['pictures.py',ST,OUT]; import pictures as pic; st,mock,hex2rgb,lin,srgb=pic.st,pic.mock,pic.hex2rgb,pic.lin,pic.srgb
 INK,ESPRESSO,OXBLOOD,PINE,BLACK='#141c2e','#33241b','#3d1117','#1f2a20','#0f1012'
@@ -33,7 +34,13 @@ def recipes(m):
 if __name__=='__main__':
     gid='button-up'; m=st.load_design(gid+'/'+HR); K=recipes(m)
     for n,c in enumerate(K): c.setdefault('lat',f'dark{n}')
-    if WHAT=='photo':
+    if WHAT=='print':
+        os.makedirs(OUT+'/print',exist_ok=True)
+        for n,c in enumerate(K):
+            for p in st.panels(gid):
+                a=st.render(m,p,c,PP); w,h=st.size(gid,p,1)
+                if a is not None and a[...,3].max()>.02: st.save(f'{OUT}/print/bu{HR}-{n}-{p}.png',a); print(f'bu{HR}-{n}-{p}.png',a.shape[1],'x',a.shape[0],'px,',round(w,1),'x',round(h,1),'cm',flush=True)
+    elif WHAT=='photo':
         sh={v:mock.Shot(gid,v) for v in ('front','back')}; b=sh['back']; i=b.names.index('back')+1; b.c[b.c==2*i+1]=2*i; ps=st.panels(gid); pp=min(2400/max(max(st.size(gid,p,1)) for p in ps),30)
         for n,c in enumerate(K):
             t=time.time(); A={p:st.render(m,p,c,pp) for p in ps}; A={p:None if a is None else np.array(a,np.float32) for p,a in A.items()}; P_={p:pic.cloth(sh['front'],p,c,A[p],*st.size(gid,p,pp)) for p in ps}

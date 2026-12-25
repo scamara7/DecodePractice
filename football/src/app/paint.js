@@ -9,7 +9,7 @@ import { clamp01, lerp } from '../core/math.js';
 import { carry } from '../sim/kick.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
-const _w = {};
+const _w = {}, QUIET = new Set(['playcall', 'coin', 'halftime', 'try', 'final']);
 
 /** Everything the paint needs to know about this instant, as plain data that can be kept. */
 export function describe(sim) {
@@ -43,7 +43,7 @@ export class FieldPaint {
   /** where(id) gives the position used for rendering, so rings never trail their man. */
   draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null }) {
     const g = this.g; g.begin(time);
-    if (!s || s.phase === 'playcall') return g.end();
+    if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
     if (!s.special) {
       g.line(-W, s.losZ, W, s.losZ, INK.los, 0.8, { width: 0.13 });

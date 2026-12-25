@@ -10,20 +10,20 @@ import { pairUp } from '../playbook/blocking.js';
 import { seek, eyes, seen, cutOff, skirt, hold, yawTo } from './common.js';
 
 const _q = {}, _m = {}, _o = {}, _w = {}, _i = {};
-const LINE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
+const LINE = new Set(['LT', 'LG', 'C', 'RG', 'RT']), UPTOP = (e) => e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && e.assign.zone !== 'quarterIn' && e.assign.zone !== 'pole';
 
 /** Worked out once, from where everybody stood at the snap. id -> { u, role: 'line' | 'fill' | 'edge' | 'deep' } */
 export function runFits(sim) {
   const play = sim.play; if (play.fits) return play.fits;
   const fits = play.fits = new Map(), at = new Map(); for (const e of sim.players) { const p = sim.toPlay(e.p.x, e.p.z, _q); at.set(e.id, { u: p.u / YD, d: p.d / YD }); }
-  const u = (e) => at.get(e.id).u, d = (e) => at.get(e.id).d, L2R = (a, b) => u(a) - u(b), D = sim.defense(), box = (e) => LINE.has(e.slot) || (e.slot === 'Y' && Math.abs(u(e)) < 6.4 && d(e) > -2);
+  const u = (e) => at.get(e.id).u, d = (e) => at.get(e.id).d, L2R = (a, b) => u(a) - u(b), D = sim.defense(), box = (e) => LINE.has(e.slot) || e.pos !== 'WR' && e.slot !== 'QB' && Math.abs(u(e)) < 7.4 && d(e) > -2.2;
   const men = sim.offense().filter(box).sort(L2R), gaps = []; if (!men.length) return fits;
   gaps.push(u(men[0]) - 1.35); for (let i = 1; i < men.length; i++) gaps.push((u(men[i - 1]) + u(men[i])) / 2); gaps.push(u(men[men.length - 1]) + 1.35);
   const front = D.filter((e) => d(e) < 1.8 && Math.abs(u(e)) < 8.5).sort(L2R), rest = gaps.map((g) => ({ g })), take = (a, b) => Math.abs(u(a) - b.g);
   for (const [e, g] of pairUp(front, rest, take)) { fits.set(e.id, { u: g.g, role: 'line' }); g.used = true; }
-  const open = rest.filter((g) => !g.used), backers = D.filter((e) => !fits.has(e.id) && Math.abs(u(e)) < 10.5 && d(e) < 14 && !(e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && e.assign.zone !== 'quarterIn')).sort(L2R);
+  const open = rest.filter((g) => !g.used), backers = D.filter((e) => !fits.has(e.id) && Math.abs(u(e)) < 10.5 && d(e) < 14 && !UPTOP(e)).sort(L2R);
   for (const [e, g] of pairUp(backers, open, (a, b) => Math.abs(u(a) - b.g) + 0.25 * d(a))) fits.set(e.id, { u: g.g, role: 'fill' });
-  for (const e of D) if (!fits.has(e.id)) { const deep = d(e) > 9.5 || e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && Math.abs(u(e)) < 10; fits.set(e.id, { u: u(e), role: deep ? 'deep' : 'edge' }); }
+  for (const e of D) if (!fits.has(e.id)) { const deep = d(e) > 9.5 || UPTOP(e) && Math.abs(u(e)) < 10; fits.set(e.id, { u: u(e), role: deep ? 'deep' : 'edge' }); }
   return fits;
 }
 
@@ -33,6 +33,19 @@ export function readStep(sim, e) {
   const flow = rb ? clamp(-rb.v.x * play.dir, -2.4, 2.4) * 0.55 : 0; void p;
   e.cmd.x = -play.dir * flow; e.cmd.z = -play.dir * 0.5; e.cmd.sprint = 0; e.cmd.low = 0.5; e.cmd.yaw = play.dir > 0 ? Math.PI : 0;
   const qb = sim.players[play.qb]; eyes(e, qb.p.x, 1.2, qb.p.z);
+}
+
+/**
+ * Play action. Everybody who has a gap sees the same things he sees on a run: low helmets, the back coming, the quarterback's
+ * back. How long he believes it depends on how well he reads, and on whether a run makes any sense right now.
+ */
+export function bites(sim, e) {
+  const a = e.ai, play = sim.play; if (a.bite === undefined) {
+    const F = runFits(sim).get(e.id), role = F ? F.role : 'edge', man = e.assign && e.assign.do === 'man', pass = clamp01((play.toGo - 5) / 5) * (sim.game.down >= 3 ? 0.85 : sim.game.down === 2 ? 0.35 : 0), read = (e.rt.playRec ?? 70) / 100, r = sim.rng.ai;
+    const after = Math.max(0.05, lerp(0.95, 0.30, read) + r.normal(0, 0.14)) * (1 - pass) * (role === 'fill' ? 1 : role === 'line' ? (play.off.boot && Math.abs(F.u) > 3.5 ? 1.25 : 0.55) : role === 'edge' ? 0.55 : 0.25);
+    a.bite = man && sim.slot(e.assign.on)?.slot !== 'RB' ? 0 : r.chance(0.12 + 0.5 * pass) ? 0.35 : -after; // below zero: seconds after the fake
+  }
+  return a.bite >= 0 ? play.t < a.bite : play.t < (play.faked ?? play.t) - a.bite;
 }
 
 /** Decided at the snap, once per man and play: quick, clever linemen gamble more, and a pressure call sends more of them. */

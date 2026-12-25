@@ -177,7 +177,7 @@
 .res-coach { display: none; padding: .75rem .9rem; background: var(--paper); color: var(--ink); font-weight: 550; line-height: 1.32; }
 .res-coach.has { display: block; }
 .res-act { display: flex; }
-.res-act .btn { flex: 1; min-height: 3.4rem; padding: 0 .5rem; }
+.res-act .btn { flex: 1 1 auto; min-height: 3.4rem; padding: 0 .5rem; }
 .res-act .ink { background: #232427; }
 .moment { display: none; position: absolute; inset: 0; overflow: hidden; }
 .moment.go { display: block; animation: moment-off .01s 1.3s forwards; }

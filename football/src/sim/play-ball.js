@@ -4,6 +4,7 @@ import { TICK } from '../core/units.js';
 import { clamp, clamp01, hypot2 } from '../core/math.js';
 import { startAct } from './player.js';
 import { carryOf } from './moves.js';
+import { take } from '../football/ai/carrier.js';
 
 const _p = { x: 0, y: 0, z: 0 }, NOT_ELIGIBLE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 
@@ -43,7 +44,7 @@ export function stepBall(sim, dt) {
     if (hit === 'ground') {
       if (b.kind === 'pass') { sim.emit('incomplete', { x: b.p.x, z: b.p.z }); b.state = 'loose'; return; }
       sim.emit('bounce', { x: b.p.x, z: b.p.z, speed: hypot2(b.v.x, b.v.z) });
-      if (b.kind !== 'snap') b.state = 'loose';
+      if (b.kind !== 'snap') { b.state = 'loose'; if (b.kind === 'pitch') { b.kind = 'fumble'; b.live = true; sim.emit('fumble', { by: b.from, forced: -1 }); } }
     } else tryCatch(sim);
   } else if (b.state === 'loose') tryRecover(sim);
 }
@@ -51,6 +52,7 @@ export function stepBall(sim, dt) {
 /** Anyone whose hands can reach the ball gets one honest chance as it passes. */
 function tryCatch(sim) {
   const b = sim.ball, rng = sim.rng.phys;
+  if (b.kind === 'pitch') { const r = b.to >= 0 ? sim.players[b.to] : null; if (r && r.state === 'up' && b.t > 0.15 && hypot2(b.p.x - r.p.x, b.p.z - r.p.z) < 0.7 && b.p.y > 0.4 && b.p.y < 2.2) { sim.giveBall(r); take(r, sim.play.holeU); startAct(r, 'catch', 0.4); sim.emit('handoff', { by: b.from, to: r.id, pitch: true }); } return; }
   if (b.t < 0.12) return;
   const near = [];
   for (const e of sim.players) {

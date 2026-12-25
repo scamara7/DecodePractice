@@ -6,7 +6,7 @@ import * as O from '../football/offseason.js';
 import { pack, unpack } from '../football/save.js';
 import { takeSnapshot, restore, toPaper } from '../football/snapshot.js';
 import { makePrep } from '../football/gameplan.js';
-import { workout } from '../football/people.js';
+import { workout, ROSTER, spare, money } from '../football/people.js';
 
 export const SLOTS = 3;
 const KEY = 'padlevel.season.', LIVE = 'padlevel.live.', INDEX = 'padlevel.seasons';
@@ -83,7 +83,7 @@ const ACTIONS = {
   concede(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = l ? partOf(C, g, l) : S.simulate(L, g), i = g.h === L.user ? 0 : 1; if (r.s[i] >= r.s[1 - i]) { r.s = i ? [r.s[1] > 0 ? 7 : 2, 0] : [0, 2]; r.s[i] = 0; r.s[1 - i] = 2; r.line = [[0, 0, 0, r.s[0]], [0, 0, 0, r.s[1]]]; r.sc = [[1 - i, 4, 0, r.s[0], r.s[1], 'Forfeit']]; } C.finish(r); },
   swap(C, o) { if (S.swapDepth(C.L, C.L.user, o.a, o.b)) C.save(); },
   plan(C, o) { Object.assign(C.L.teams[C.L.user].plan, { [o.key]: o.val }); C.save(); },
-  sign(C, o) { const m = C.L.free.find((x) => x.pid === o.pid), no = S.sign(C.L, C.L.user, o.pid, m?.want || { pay: 0.9, years: 1 }); if (no) return no; C.save(); return `${m.last} signs`; },
+  sign(C, o) { const L = C.L, m = L.free.find((x) => x.pid === o.pid), out = S.playing(L) && L.teams[L.user].men.length >= ROSTER ? spare(L, m.pos) : null; if (out) { const left = S.room(L.teams[L.user]) + out.pay / 2, want = m.want?.pay || 0; if (want > 0.9 && left < want) return `He costs ${money(want)} and you have ${money(Math.max(0, left))}`; S.release(L, L.user, out.pid); } const no = S.sign(C.L, C.L.user, o.pid, m?.want || { pay: 0.9, years: 1 }); if (no) return no; C.save(); return out ? `${m.last} signs, ${out.last} goes` : `${m.last} signs`; },
   cut(C, o) { const m = S.release(C.L, C.L.user, o.pid); C.save(); return m ? `${m.last} is released` : ''; },
   visit(C, o) { const L = C.L, m = L.prospects.find((x) => x.pid === o.pid); if (!m || m.sure < 4) return; if (L.visits < 1) return 'No workouts left. You get one more each week.'; L.visits--; workout(m); C.save(); },
   keep(C, o) { const m = man(C, o.pid), no = O.keep(C.L, o.pid); if (no) return no; C.save(); return `${m.last} stays`; },

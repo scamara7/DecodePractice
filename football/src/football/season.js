@@ -217,7 +217,7 @@ export function sign(L, id, pid, deal) {
   L.free.splice(i, 1); m.pay = deal.pay; m.years = deal.years; m.want = null; t.men.push(m); giveNumber(t, m); keepDepth(t); return '';
 }
 /** Let a man go. Half of what is left of this year's pay stays on the books until the season is over. */
-export function release(L, id, pid) { const t = L.teams[id], i = t.men.findIndex((m) => m.pid === pid); if (i < 0) return; const [m] = t.men.splice(i, 1); if (playing(L) || L.phase === 'camp') t.dead = Math.round(((t.dead || 0) + m.pay / 2) * 10) / 10; m.years = 0; m.want = null; L.free.push(m); keepDepth(t); return m; }
+export function release(L, id, pid) { const t = L.teams[id], i = t.men.findIndex((m) => m.pid === pid); if (i < 0) return; const [m] = t.men.splice(i, 1); if (playing(L) || L.phase === 'camp') t.dead = Math.round(((t.dead || 0) + m.pay / 2) * 10) / 10; m.years = 0; m.want = { ...P.ask(m, 0.85), years: 1 }; L.free.push(m); keepDepth(t); return m; }
 
 export function giveMan(L, t, m) { t.men.push(m); giveNumber(t, m); keepDepth(t); }
 export const nextSeason = (L) => { for (const id of IDS) L.teams[id].dead = 0; openSeason(L); };

@@ -89,14 +89,14 @@ export function draftClass(rng, pid) {
   for (const pos in CLASS) for (let i = 0; i < CLASS[pos]; i++) {
     used.nums = new Set(); if (used.names.size > 150) used.names = new Set(); const good = rng.next(), level = clamp(70 - i * 0.4 + rng.normal(0, 4.6) + (good < 0.05 ? 8 : 0), 56, 86), m = makePlayer(pos, level, rng, used);
     m.pid = pid++; m.age = rng.weighted([21, 22, 23], [4, 5, 2]); m.exp = 0; m.pot = clamp(Math.round(overall(m) + 2 + Math.abs(rng.normal(0, 7.5)) + (23 - m.age)), 50, 98); m.school = rng.pick(SCHOOL);
-    m.sure = 6; m.guess = clamp(Math.round((overall(m) * 0.45 + m.pot * 0.55) + rng.normal(0, 4.2)), 45, 97); m.speed40 = +(5.9 - m.rt.speed * 0.0163 + rng.normal(0, 0.02)).toFixed(2); m.years = 4; m.pay = 0; fresh(m); out.push(m);
+    m.sure = 6; m.guess = clamp(Math.round((overall(m) * 0.54 + m.pot * 0.46) + rng.normal(0, 4.2)), 45, 97); m.speed40 = +(5.9 - m.rt.speed * 0.0163 + rng.normal(0, 0.02)).toFixed(2); m.years = 4; m.pay = 0; fresh(m); out.push(m);
   }
   return out.sort((a, b) => draftValue(b) - draftValue(a));
 }
 /** Where a prospect belongs on a board: what they think he becomes, and what his position is worth. */
 export const draftValue = (m) => m.guess + ({ QB: 4, DE: 2, T: 2, CB: 1.5, WR: 1.5, DT: 0.5, HB: -1.5, FB: -14, K: -16, P: -17, LS: -22, FS: -1, SS: -1, TE: -1, G: -1, C: -1 }[m.pos] || 0);
 /** Bring him in for a workout: the guess moves to the truth and the range closes. */
-export function workout(m) { const truth = overall(m) * 0.45 + m.pot * 0.55; m.guess = Math.round(m.guess * 0.25 + truth * 0.75); m.sure = 2; }
+export function workout(m) { const truth = overall(m) * 0.54 + m.pot * 0.46; m.guess = Math.round(m.guess * 0.25 + truth * 0.75); m.sure = 2; }
 
 /** Two sentences a scout would write, from the numbers he can see. */
 const NOTE = {
@@ -117,3 +117,6 @@ export const KEY_NAME = { speed: 'Speed', accel: 'Burst', agility: 'Agility', st
 
 /** Every shirt a man of this position may wear. */
 export { numbersFor } from './ratings.js';
+
+/** The man who makes room when the roster is full: the last one at the same place, or the lowest rated back-up of all. */
+export function spare(L, pos) { const men = L.teams[L.user].men, last = (list) => [...list].sort((a, b) => overall(a) - overall(b))[0], at = men.filter((m) => m.pos === pos); return at.length > STARTERS[pos] ? last(at) : last(men.filter((m) => men.filter((x) => x.pos === m.pos).length > STARTERS[m.pos])); }

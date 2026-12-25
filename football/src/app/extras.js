@@ -43,6 +43,7 @@ export class Extras {
       else if (side === 0 || name === 'R' || name === 'U') { // behind the play or in front of it, never in it
         const off = name === 'BJ' ? Math.max(d * YD, gone + 9) : Math.min(d * YD, gone - 8); z = play.losZ + play.dir * off; x = clamp(b.x * 0.7 + (name === 'BJ' ? 0 : -play.dir * side * 16), -20, 20);
       } else { x = -play.dir * side * (FIELD.HALF_W + 0.25); z = play.losZ + play.dir * Math.max(d * YD, gone + (d > 5 ? 5 : 0)); }
+      if (sim.game.phase === 'coin' && name === 'R') { x = 0; z = -2.4; }                       // between the captains
       z = clamp(z, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6);
       const dead = sim.game.phase === 'dead' && (name === 'DJ' || name === 'LJ') && play.dir * side * b.x < 2; // the near man runs in to mark the spot
       if (dead) { x = b.x - Math.sign(b.x - x) * 2.2; z = b.z; }

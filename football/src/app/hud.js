@@ -5,6 +5,7 @@ import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
 import { playSheet, offenseGroups, defenseGroups } from './coach.js';
+import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { overall } from '../football/roster.js';
@@ -56,7 +57,12 @@ export class Hud {
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
-  half(sim) { const s = sim.game.score, t = sim.teams, k = `${s}`; if (this.halfKey !== k) { this.halfKey = k; this.halfCard = { title: 'Halftime', detail: s[0] === s[1] ? `All square at ${s[0]}` : `${t[s[0] > s[1] ? 0 : 1].city} leads ${Math.max(...s)} to ${Math.min(...s)}`, next: 'Second half', tone: 'info', gauges: [], coach: '' }; } return this.halfCard; }
+  half(sim) {
+    const s = sim.game.score, t = sim.teams, k = `${s}`; if (this.halfKey === k && this.halfOf === sim) return this.halfCard; this.halfKey = k; this.halfOf = sim;
+    const [h, v] = boxScore(sim.game).team, row = (label, f) => [label, f(v), f(h)];
+    return this.halfCard = { title: 'Halftime', detail: s[0] === s[1] ? `All square at ${s[0]}` : `${t[s[0] > s[1] ? 0 : 1].city} leads ${Math.max(...s)} to ${Math.min(...s)}`, tone: 'info', gauges: [], coach: leaders(sim), next: 'Second half',
+      rows: [row('Total yards', (x) => x.yards), row('Passing', (x) => x.pass), row('Rushing', (x) => x.rush), row('First downs', (x) => x.first), row('Turnovers', (x) => x.turnovers)] };
+  }
   filmList(session) { if (this.filmsN !== session.films || this.filmsAt !== session.films.length + ':' + (session.films.at(-1)?.id ?? '')) { this.filmsN = session.films; this.filmsAt = session.films.length + ':' + (session.films.at(-1)?.id ?? ''); this.filmsOut = session.films.slice().sort((a, b) => b.at - a.at); } return this.filmsOut; }
 
   /** Measurements pinned to the action: how hard the hit was, how fast the ball went. */

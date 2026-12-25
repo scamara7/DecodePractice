@@ -11,9 +11,9 @@ import { clamp } from '../core/math.js';
 import { TEAMS, TEAM } from './teams.js';
 import { buildRoster, overall, NEED } from './roster.js';
 import { quickGame, strength, leagueNorm } from './quick-game.js';
-import { DEFAULT_PLAN, PRACTICE } from './gameplan.js';
+import { DEFAULT_PLAN } from './gameplan.js';
 import { habits } from './scout.js';
-import { addLine, packLine, unpackLine, packTeam } from './ledger.js';
+import { addLine, packLine, packTeam } from './ledger.js';
 import { weatherFor } from './climate.js';
 import * as P from './people.js';
 import * as News from './news.js';
@@ -217,3 +217,4 @@ export function release(L, id, pid) { const t = L.teams[id], i = t.men.findIndex
 
 export function giveMan(L, t, m) { t.men.push(m); giveNumber(t, m); keepDepth(t); }
 export const nextSeason = (L) => { for (const id of IDS) L.teams[id].dead = 0; openSeason(L); };
+export { overall };

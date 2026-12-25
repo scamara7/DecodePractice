@@ -22,13 +22,13 @@
 .sh { display: flex; align-items: baseline; justify-content: space-between; gap: .8rem; margin: 1.35rem 1rem 0; padding-bottom: .35rem; border-bottom: 2px solid var(--ink); font-size: 1.12rem; line-height: 1.1; font-weight: 850; font-stretch: 108%; letter-spacing: -.01em; }
 .sh span { font-size: .875rem; font-weight: 600; font-stretch: 90%; letter-spacing: 0; color: var(--soft); text-align: right; }
 .intro { margin: 1rem 1rem 0; line-height: 1.35; }
-.under { margin: .7rem 1rem 0; font-size: .95rem; line-height: 1.35; color: var(--soft); }
-.under.tip { margin-top: .8rem; }
-.under.warn { background: var(--flag); color: var(--ink); margin: .8rem 1rem 0; padding: .6rem .8rem; font-weight: 700; }
+.nb { margin: .7rem 1rem 0; font-size: .95rem; line-height: 1.35; color: var(--soft); }
+.nb.tip { margin-top: .8rem; }
+.nb.warn { background: var(--flag); color: var(--ink); margin: .8rem 1rem 0; padding: .6rem .8rem; font-weight: 700; }
 .sseg { margin: .8rem 1rem 0; }
-.stick { position: sticky; top: 0; z-index: 3; background: #fff; padding-bottom: .35rem; }
-.stick .sseg { margin: 0; }
-.stick .sseg button { min-height: 3rem; font-size: .95rem; }
+.snav { position: sticky; top: 0; z-index: 3; background: #fff; padding-bottom: .35rem; }
+.snav .sseg { margin: 0; }
+.snav .sseg button { min-height: 3rem; font-size: .95rem; }
 .season .pad { padding: 0 1rem; }
 .season .pad .sh { margin-left: 0; margin-right: 0; } .season .pad .sseg { margin-left: 0; margin-right: 0; }
 
@@ -47,13 +47,13 @@
 .ssplit-b i + i { border-left: 3px solid #fff; }
 .ssplit p { display: flex; align-items: baseline; justify-content: space-between; margin-top: .3rem; font-weight: 600; font-size: .95rem; }
 .ssplit p b { font-size: 1.7rem; line-height: 1; }
-.need { margin: .7rem 1rem 0; font-weight: 700; line-height: 1.3; }
-.need.big { font-size: 1.2rem; font-weight: 800; }
-.need:empty { display: none; }
-.left { margin: .9rem 1rem 0; padding: .8rem; border: 2px solid var(--ink); display: grid; gap: .15rem; }
-.left b { font-size: 1.3rem; font-weight: 850; line-height: 1.1; }
-.left div { display: grid; grid-template-columns: 1.35fr 1fr; gap: .5rem; margin-top: .5rem; }
-.left button { min-height: 2.9rem; padding: .3rem .6rem; background: #ececea; font-weight: 700; font-stretch: 88%; text-align: center; line-height: 1.1; }
+.stake { margin: .7rem 1rem 0; font-weight: 700; line-height: 1.3; }
+.stake.big { font-size: 1.2rem; font-weight: 800; }
+.stake:empty { display: none; }
+.halfway { margin: .9rem 1rem 0; padding: .8rem; border: 2px solid var(--ink); display: grid; gap: .15rem; }
+.halfway b { font-size: 1.3rem; font-weight: 850; line-height: 1.1; }
+.halfway div { display: grid; grid-template-columns: 1.35fr 1fr; gap: .5rem; margin-top: .5rem; }
+.halfway button { min-height: 2.9rem; padding: .3rem .6rem; background: #ececea; font-weight: 700; font-stretch: 88%; text-align: center; line-height: 1.1; }
 .slines { margin-top: .9rem; border-top: 2px solid var(--ink); }
 .slines.last { margin-top: 1.6rem; border-bottom: 1px solid var(--rule); }
 .sline { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; min-height: 3.6rem; padding: .45rem .8rem .45rem 1rem; border-bottom: 1px solid var(--rule); }
@@ -177,6 +177,9 @@
 [data-layout=short] .cupday .cup { height: 11rem; } [data-layout=short] .cupday h2 { font-size: 4.2rem; } [data-layout=short] .tpick { height: 22rem; } [data-layout=short] .tpick-n h2 { font-size: 4.6rem; }
 /* ======== desktop ======== */
 [data-layout=wide] .sband { padding: 1.3rem 4rem; } [data-layout=wide] .sband h2 { font-size: 2.4rem; }
-[data-layout=wide] .sbody > * { max-width: 62rem; margin-left: auto; margin-right: auto; } [data-layout=wide] .stabs { padding: 0 4rem; } [data-layout=wide] .stick { max-width: none; }
+[data-layout=wide] .sbody > * { max-width: 62rem; margin-left: auto; margin-right: auto; } [data-layout=wide] .stabs { padding: 0 4rem; } [data-layout=wide] .snav { max-width: none; }
 [data-layout=wide] .cupday h2 { font-size: 8rem; } [data-layout=wide] .tpick-n h2 { font-size: 9rem; }
 @media (hover: hover) { .ui:not([data-device=touch]) .srow:hover, .ui:not([data-device=touch]) .sline:hover, .ui:not([data-device=touch]) .gline:hover { background: #f4f4f2; } }
+.season .men th, .season .men td.n { padding-left: .5rem; }
+.season .men td.n { font-size: 1.2rem; }
+.season .men.rec td.n, .season .men.sc td.n { font-size: 1.45rem; }

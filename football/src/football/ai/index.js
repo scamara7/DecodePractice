@@ -7,6 +7,7 @@ import { lineBrain, passBlock, runBlock, blockFor, stalk, LINEMEN } from './line
 import { routeBrain, ballInAirOffense } from './receivers.js';
 import { carrierBrain, handoffBrain, fakeBrain } from './carrier.js';
 import { rushBrain } from './rush.js';
+import { convoyBrain } from './screens.js';
 import { coverBrain, ballInAirDefense } from './coverage.js';
 import { pursueBrain, runRecognised, escort } from './pursuit.js';
 import { fitBrain, readStep, runFits, bites } from './fit.js';
@@ -39,7 +40,7 @@ function offense(sim, e, dt) {
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
   // on a run everybody keeps the man he was given until the back is well past the line: that is what holds the lanes open
   const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' || (c.p.z - play.losZ) * play.dir > 5.5);
-  if (through) return blockFor(sim, e, c, dt);
+  if (through) return e.ai.convoy && (c.p.z - play.losZ) * play.dir < 5 && convoyBrain(sim, e) ? undefined : blockFor(sim, e, c, dt);
   if (LINEMEN.has(e.slot)) return lineBrain(sim, e, dt);
   if (play.off.kind === 'run') return e.slot === 'RB' ? handoffBrain(sim, e, dt) : runBlock(sim, e, dt);
   if (play.off.pa && e.slot === 'RB' && fakeBrain(sim, e)) return;

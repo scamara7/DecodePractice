@@ -57,7 +57,7 @@ function tryCatch(sim) {
   const near = [];
   for (const e of sim.players) {
     if (!e.onField || e.state === 'down' || e.id === b.from || (e.ai.triedAt !== undefined && sim.t - e.ai.triedAt < 0.5)) continue;
-    if (b.t < 0.45 && e.team !== sim.play.offTeam && e.assign && e.assign.do === 'rush') { if (e.ai.batted) continue; e.ai.batted = !rng.chance(0.045); if (e.ai.batted) continue; } // hands up in the lane: rare
+    if ((b.t < 0.45 || (b.p.z - sim.play.losZ) * sim.play.dir < 0) && e.team !== sim.play.offTeam && e.assign && e.assign.do === 'rush') { if (e.ai.batted) continue; e.ai.batted = !rng.chance(0.045); if (e.ai.batted) continue; } // hands up in the lane: rare
     if (e.team === sim.play.offTeam && NOT_ELIGIBLE.has(e.slot) && (b.p.y > e.p.y + e.height - 0.05 || hypot2(b.p.x - e.p.x, b.p.z - e.p.z) > 0.3)) continue; // his own linemen have their hands full and the ball goes over them
     const chest = e.p.y + e.height * 0.75;
     const dx = b.p.x - e.p.x, dz = b.p.z - e.p.z, dy = b.p.y - chest;

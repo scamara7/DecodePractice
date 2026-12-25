@@ -87,7 +87,8 @@ function fight(sim, g, dt) {
     const wall = 0.55 * g.grip + 0.15, fd = Fd * (0.55 + 0.4 * Math.max(0, front)); fx = (bx * 0.85 - ux * wall) * Fo + ux * fd; fz = (bz * 0.85 - uz * wall) * Fo + uz * fd; if (help) { const F = legs(help) * 0.8; fx += bx * F; fz += bz * F; } }
   const drag = Math.exp(-2.5 * dt); vx = (vx + fx / M * dt) * drag; vz = (vz + fz / M * dt) * drag; const s = hypot2(vx, vz), cap = g.pass ? 2.6 : 2.2; if (s > cap) { const k = 1 - Math.min(1, dt * 9) * (1 - cap / s); vx *= k; vz *= k; } g.vx = vx; g.vz = vz;
   // feet: he works round, the blocker mirrors him
-  const round = (g.pass ? 1 : 0.62) * g.side * (g.burst > 0 && g.won ? 1.35 : 1) * (0.45 + 1.55 * sd) * (1.05 - 0.9 * g.grip) + (g.burst > 0 ? g.side * 0.9 : 0), quick = (0.35 + 1.45 * so) * (0.55 + 0.45 * g.grip) * (g.burst > 0 && g.won ? 0.45 : 1), mirror = clamp(round, -quick, quick) * (front > 0.97 ? 0.8 : 1);
+  // a second man on that side of him shuts the way round there
+  const shut = help && ((help.p.x - o.p.x) * tx + (help.p.z - o.p.z) * tz) * g.side > 0 ? 0.35 : 1, round = shut * (g.pass ? 1 : 0.62) * g.side * (g.burst > 0 && g.won ? 1.35 : 1) * (0.45 + 1.55 * sd) * (1.05 - 0.9 * g.grip) + (g.burst > 0 ? g.side * 0.9 : 0), quick = (0.35 + 1.45 * so) * (0.55 + 0.45 * g.grip) * (g.burst > 0 && g.won ? 0.45 : 1), mirror = clamp(round, -quick, quick) * (front > 0.97 ? 0.8 : 1);
   d.p.x += tx * round * dt; d.p.z += tz * round * dt; o.p.x += tx * mirror * dt; o.p.z += tz * mirror * dt;
   o.p.x += vx * dt; o.p.z += vz * dt; d.p.x += vx * dt; d.p.z += vz * dt;
   o.v.x = vx + tx * mirror; o.v.z = vz + tz * mirror; d.v.x = vx + tx * round; d.v.z = vz + tz * round;

@@ -1,6 +1,6 @@
 // The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
 // television does when it is not. It reads the game and never changes it.
-import { YD } from '../core/units.js';
+import { YD, FIELD } from '../core/units.js';
 import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
@@ -77,15 +77,15 @@ export class Show {
   /** The down and the distance on the grass, on the reader's side of the ball, until the play is under way. */
   painted(g, play, words) {
     const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' ? 0 : pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
-    const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, n = Math.round(g.toGo), mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
+    const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, far = g.toGoYards(), goal = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05, mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
     if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
-    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : Math.max(1, n)}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);
+    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${goal ? 'goal' : far < 0.5 ? 'inches' : Math.max(1, Math.round(far))}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);
   }
   /** What the strip under the score has to say while a play is being called. */
   news(g, dt) {
     if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
     if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
-    if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (x) { this.strip = x; this.stripT = 6; } }
+    if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
     if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
   }
   /** Full-width stripes, and the picture changes behind them. */

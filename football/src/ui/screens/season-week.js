@@ -68,7 +68,7 @@ export function result(X) {
   const won = g && S.winner(g) === L.user, tie = g && !S.winner(g), say = !g ? S.weekName(w) : tie ? 'A tie' : won ? `${team(L.user).city} wins` : `${team(L.user).city} loses`;
   const sub = L.phase === 'review' ? '' : `${S.recordText(me)}, ${nth(me.seed)} in the table`;
   return { title: say, sub: sub || `Season ${L.year}`, body: (g ? duel(L, g, T) + `<div class="slines">${link('box', L.games.indexOf(g), 'Box score', g.r.ot ? 'Decided in overtime' : scoringNote(g))}</div>${head('Your best')}${lines.map((x) => row(x.f.m, esc(sayLine(x.r)), { num: '' })).join('')}` : '') + (hurt.length ? head('Hurt') + hurt.map((x) => row(x.m, `${P.POS_NAME[x.m.pos]}. ${hurtWord(x.m)}`)).join('') : '') +
-    (rest.length ? head(g ? 'Around the league' : 'Results') + rest.map((x) => gameLine(L, x)).join('') : '') + head('News') + news.map(story).join(''), foot: foot(['seen', '', L.phase === 'review' ? 'To the cup' : `On to ${S.weekName(L.week).toLowerCase()}`, 'flag']) };
+    (rest.length ? head(g ? 'Around the league' : 'Results') + rest.map((x) => gameLine(L, x)).join('') : '') + head('News') + news.map(story).join(''), foot: foot(['seen', '', L.phase === 'review' ? 'To the cup' : `On to ${L.week >= S.WEEKS ? 'the ' : ''}${S.weekName(L.week).toLowerCase()}`, 'flag']) };
 }
 const scoringNote = (g) => { const a = unpackTeam(g.r.t[1]), h = unpackTeam(g.r.t[0]), y = (t) => t.passYds + t.rushYds - t.sackYds; return `${TEAM[g.a].abbr} ${y(a)} yards, ${TEAM[g.h].abbr} ${y(h)}`; };
 void trophy; void bar; void icon;

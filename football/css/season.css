@@ -191,5 +191,5 @@
 @media (prefers-reduced-motion: reduce) { .rain { display: none; } .sbody.in, .cupday .cup { animation: none; } }
 .ui:has(.season.on) .toasts { bottom: calc(var(--sb) + 8.2rem); } .ui:has(.season.on) .toast { background: var(--ink); color: #fff; }
 [data-layout=short]:has(.season.on) .toasts { bottom: 1rem; left: calc(50% + 6.75rem); }
-.year button, .season .tabs button, .sseg button { min-height: max(2.75rem, 44px); } .stabs button { min-height: max(3rem, 44px); } .tpick-b button { min-width: 44px; }
+.year button, .season .tabs button, .sseg button { min-height: max(2.75rem, 44px); } .stabs button { min-height: max(3rem, 44px); } .tpick-b button { min-width: 44px; min-height: 44px; }
 [data-layout=short] .season:not(.bare):has(.stabs:not([hidden])) .sband > svg { display: none; }

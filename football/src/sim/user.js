@@ -5,6 +5,8 @@ import { clamp, headingOf, hypot2, lerp } from '../core/math.js';
 import { toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
+import { kickInput } from '../football/special.js';
+import { fairCatch } from '../football/ai/special.js';
 
 export const CHARGE = 0.55;       // seconds of holding from the softest throw to the hardest
 
@@ -13,6 +15,7 @@ export function userPlayer(sim) {
   const team = sim.settings.user; if (team === null || team === undefined) return null;
   const c = sim.carrier(), play = sim.play;
   if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
+  if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away ? play.userCover : play.qb] || null;
   if (play.offTeam === team) {
     if (sim.ball.state === 'air' && sim.ball.to >= 0) return sim.players[sim.ball.to];
     return sim.players[play.qb] || null;
@@ -25,10 +28,12 @@ const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 
 export function applyUser(sim, cmd, dt) {
   const e = userPlayer(sim); if (!e) return;
-  const g = sim.game, play = sim.play, off = play.offTeam === e.team;
+  const g = sim.game, play = sim.play, sp = play.special, off = play.offTeam === e.team && !(sp && sp.away);
   for (const a of cmd.actions || []) {
     const name = typeof a === 'string' ? a : Object.keys(a)[0];
+    if (sp && (kickInput(g, a) || name === 'fairCatch' && fairCatch(sim, sp, e))) continue;
     if (g.phase === 'presnap') {
+      if (sp) continue;
       if (off) { if (name === 'snap') g.snap(); else if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1); else if (name === 'look') setFocus(sim, a.look); }
       else if (name === 'switch') switchDefender(sim);
       continue;
@@ -42,7 +47,7 @@ export function applyUser(sim, cmd, dt) {
   }
   if (g.phase !== 'live') return;
   const c = play.charge; if (c) { c.t += dt; c.power = clamp(c.t / CHARGE, 0, 1); c.mph = toMph(lerp(14.5, 22.5 + 4.8 * (sim.players[play.qb].rt.throwPower ?? 80) / 100, c.power)); }
-  if (!canAct(e) || e.engaged) return;
+  if (!canAct(e) || e.engaged || sp && !sp.away) return;
   const m = hypot2(cmd.moveX || 0, cmd.moveY || 0), carrying = e.hasBall && e.ai.runner;
   if (m > 0.12) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet
@@ -101,10 +106,10 @@ export function cycleRead(sim, step) {
 }
 
 function switchDefender(sim) {
-  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, now = sim.play.userDef; let list = sim.defense().filter((d) => d.state === 'up' && d.onField);
+  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, key = sim.play.special && sim.settings.user === sim.play.offTeam ? 'userCover' : 'userDef', now = sim.play[key]; let list = (sim.play.special && sim.settings.user === sim.play.offTeam ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
   if (pre) { // walk across the back seven from left to right
     list = list.filter((d) => !d.assign || d.assign.do !== 'rush').sort((a, b) => (b.p.x - a.p.x) * sim.play.dir); if (!list.length) return; const i = list.findIndex((d) => d.id === now); sim.play.userDef = list[(i + 1) % list.length].id; return;
   }
   let best = null, bd = 1e9; for (const d of list) { if (d.id === now) continue; const q = Math.hypot(d.p.x - c.x, d.p.z - c.z) + (d.engaged ? 4 : 0); if (q < bd) { bd = q; best = d; } }
-  if (best) sim.play.userDef = best.id;
+  if (best) sim.play[key] = best.id;
 }

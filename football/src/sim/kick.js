@@ -10,8 +10,8 @@ import { dragK } from './ball.js';
 const R = (v) => (v ?? 80) / 100;
 /** Per kind: speed at full power (m/s) for a leg of 89, share of it that half a swing keeps, launch angle, drag, end over end. */
 export const SWING = {
-  fieldgoal: { v: 30.6, low: 0.56, angle: 0.70, cd: 0.285, wide: 0.205, curve: 2.4, tumble: 31 },
-  pat:       { v: 30.6, low: 0.56, angle: 0.70, cd: 0.285, wide: 0.205, curve: 2.4, tumble: 31 },
+  fieldgoal: { v: 32.0, low: 0.56, angle: 0.70, cd: 0.285, wide: 0.205, curve: 2.4, tumble: 31 },
+  pat:       { v: 32.0, low: 0.56, angle: 0.70, cd: 0.285, wide: 0.205, curve: 2.4, tumble: 31 },
   kickoff:   { v: 33.4, low: 0.55, angle: 0.77, cd: 0.285, wide: 0.20, curve: 2.6, tumble: 33 },
   safetykick:{ v: 33.4, low: 0.55, angle: 0.77, cd: 0.285, wide: 0.20, curve: 2.6, tumble: 33 },
   onside:    { v: 15.5, low: 0.55, angle: 0.20, cd: 0.40, wide: 0.16, curve: 0.5, tumble: 40 },

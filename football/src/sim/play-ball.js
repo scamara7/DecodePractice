@@ -29,7 +29,9 @@ function holdPoint(e, out) {
   return out;
 }
 
+import { stepKickBall } from '../football/special.js';
 export function stepBall(sim, dt) {
+  if (sim.play.special && stepKickBall(sim, dt)) return;
   const b = sim.ball;
   if (b.state === 'held') {
     holdPoint(sim.players[b.holder], b.p);

@@ -3,6 +3,7 @@
 // quarterback's eyes, because that is all a quarterback can see anyway.
 import { clamp, clamp01, lerp, damp, smooth } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
+import { KICK_SHOTS } from './kick-shots.js';
 
 const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
 const mix = (a, b, t) => v3(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
@@ -45,14 +46,7 @@ const SHOTS = {
     const far = clamp(Math.abs(b.z - u.z), 4, 24);
     return { p: v3(lerp(u.x, b.x, -0.12), (tall ? 7.2 : 5.2) * s.zoom, u.z + c.dir * (tall ? 11 : 9.5) * s.zoom), t: v3(lerp(u.x, b.x, 0.55), 0.8, lerp(u.z, b.z, 0.6) - c.dir * far * 0.15), fov: tall ? 58 : 46, tau: 0.3 };
   },
-  kick(c, s) { // behind the kicker, uprights or the return team in frame
-    const tall = c.aspect < 0.85, b = c.ball;
-    return { p: v3(b.x * 0.9, tall ? 4.6 : 3.2, b.z - c.dir * (tall ? 12.5 : 10)), t: v3(lerp(b.x, 0, 0.6), 3.4, b.z + c.dir * 24), fov: tall ? 56 : 40, tau: 0.35 };
-  },
-  kickAir(c) {
-    const L = c.landing || c.ball, tall = c.aspect < 0.85;
-    return { p: v3(lerp(c.ball.x, L.x, 0.4), 9 + c.ball.y * 0.35, lerp(c.ball.z, L.z, 0.45) - c.dir * 18), t: v3(lerp(c.ball.x, L.x, 0.6), c.ball.y * 0.4, lerp(c.ball.z, L.z, 0.75)), fov: tall ? 56 : 44, tau: 0.45 };
-  },
+  ...KICK_SHOTS,
   // broadcast: high on the sideline at the ball
   sideline(c, s) {
     const tall = c.aspect < 0.85, z = lerp(c.ball.z, (c.carrier || c.ball).z, 0.5) + c.dir * 3;

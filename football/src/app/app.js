@@ -19,7 +19,8 @@ import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
 import { rosterOf } from '../football/roster.js';
 
-const MEN = 22;
+const MEN = 22, _kick = { x: 0, z: 0, yaw: 0, place: false, away: false };
+const kickOf = (sp) => { _kick.x = sp.spot.x; _kick.z = sp.spot.z; _kick.yaw = sp.yaw - (sp.meter || sp.away ? sp.aim * sp.turnMax * 0.8 : 0); _kick.place = sp.kind === 'fieldgoal' || sp.kind === 'pat'; _kick.away = sp.away; return _kick; };
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
 
 export class App {
@@ -107,6 +108,7 @@ export class App {
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { this.replay = null; this.replayedAt = G().playNo; G().skip?.(); });
     on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
+    on('choose', ({ id }) => G().choose(id));
     on('audible', ({ id }) => G().audible(id)); on('hotRoute', ({ id, route }) => G().hotRoute(id, route));
     on('flipPlay', () => G().flipCall?.());
     on('adjust', (o) => this.adjust(o));
@@ -213,6 +215,7 @@ export class App {
     else if (e.type === 'footstep' && e.speed > 5) this.fx.scuff(e.x, e.z, 0, 0, 0.05);
     else if (e.type === 'throw' && !e.away && this.screen === 'game') hud.pin('throw', 'Throw', Math.round(toMph(e.speed)), 'mph', 65, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 0.9, sim.t);
     else if (e.type === 'catch' && this.screen === 'game') { const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
+    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && e.quarter !== 2 && sim.game.phase !== 'final') this.ui?.toast(sim.game.quarter === 5 ? 'Overtime' : `End of the ${e.quarter === 1 ? 'first' : 'third'} quarter`); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); }
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
     const w = { touchdown: 'touchdown', sack: 'sack', intercept: 'turnover', recover: 'turnover', drop: 'groan', kickoff: 'kickoff', fieldgoal: 'score' }[e.type]; if (w) this.world.react?.(w, e);
   }
@@ -222,7 +225,7 @@ export class App {
     const { session } = this, sim = session.sim, play = sim.play, c = sim.carrier(), b = sim.ball, W = session.out, at = (i) => (i >= 0 ? { x: W[i].p[0], y: W[i].p[1], z: W[i].p[2] } : null);
     return {
       dir: play.dir, losZ: play.losZ, ballX: play.ballX, aspect: this.width / this.height, t: play.t, ball: session.ballOut.p, qb: at(play.qb), focus: at(play.focus), carrier: c ? at(c.id) : null, carrierV: c ? c.v : null, runDir: c ? (c.team === play.offTeam ? play.dir : -play.dir) : play.dir,
-      receivers: play.reads ? play.reads.map(at) : [], landing: b.state === 'air' && b.target ? { x: b.target.x, z: b.target.z, left: Math.max(0, b.flight - b.t), flight: b.flight } : null, user: at(this.userId), heroes: [at(c ? c.id : this.hero ?? play.qb)],
+      receivers: play.reads ? play.reads.map(at) : [], landing: b.state === 'air' && b.target ? { x: b.target.x, z: b.target.z, left: Math.max(0, b.flight - b.t), flight: b.flight } : null, kick: play.special ? kickOf(play.special) : null, user: at(this.userId), heroes: [at(c ? c.id : this.hero ?? play.qb)],
     };
   }
   chooseShot() {
@@ -233,7 +236,8 @@ export class App {
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'final') return d.go('aerial', { cut: d.shot !== 'aerial' });
     if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
-    if (play.special) return d.go(b.state === 'air' ? 'kickAir' : c && c.ai.runner ? 'run' : 'kick');
+    if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
+    if (play.special && this.kickShot(g, play.special, c, b, d, st)) return;
     const base = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : mine || sim.settings.user === null ? 'pass' : 'defense', fixed = base === 'sideline' || base === 'all22' || base === 'cable';
     if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base });
     if (g.phase === 'live') {
@@ -245,6 +249,13 @@ export class App {
       return d.go('pass');
     }
     if (g.phase === 'dead' && g.phaseT > 1.0) { if (d.shot !== 'hero') { this.hero = g.result?.by >= 0 ? g.result.by : play.qb; d.go('hero', { cut: true, seed: play.dir > 0 ? 0.6 : 3.6 }); } }
+  }
+  /** Kicks: behind the kicker, or behind the returner when he is ours. */
+  kickShot(g, sp, c, b, d) {
+    const sim = this.session.sim, user = sim.settings.user, recv = user !== null && user !== sim.play.offTeam, place = sp.kind === 'fieldgoal' || sp.kind === 'pat';
+    if (g.phase === 'presnap') { const want = recv && !place ? 'field' : 'kick'; d.go(want, { cut: d.shot !== want }); return true; }
+    if (g.phase !== 'live') return !(g.phaseT > 1 && g.result?.by >= 0 && !place);
+    if (c && sp.away && user === sim.play.offTeam && c.team !== user) d.go('cover'); else if (c && c.ai.runner && sp.away) d.go('run', { cut: d.shot === 'kickAir' && c.team !== sim.play.offTeam }); else if (place && !sp.blocked) d.go('kick'); else if (recv) d.go('field'); else if (sp.away) d.go('kickAir'); return true;
   }
   /** Behind the menus the computer plays on, and the cameras go looking for good pictures. */
   titleShot(g, c) {

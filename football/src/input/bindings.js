@@ -13,6 +13,7 @@ export const GROUPS = [
   { id: 'catch', label: 'Ball in the air' },
   { id: 'def', label: 'Defense' },
   { id: 'kick', label: 'Kicking' },
+  { id: 'field', label: 'Fielding a punt' },
   { id: 'any', label: 'Any time' },
 ];
 
@@ -61,6 +62,7 @@ export const CONTROLS = [
   { id: 'defDive', label: 'Dive tackle', group: 'def', key: 'KeyV', pad: 'X', action: 'dive' },
 
   { id: 'kick', label: 'Start, set, strike', group: 'kick', key: 'Space', pad: 'A', action: 'kick' },
+  { id: 'fairCatch', label: 'Fair catch', group: 'field', key: 'Space', pad: 'Y', action: 'fairCatch' },
 
   { id: 'pause', label: 'Pause', group: 'any', key: 'Escape', pad: 'START', bus: 'pause' },
   { id: 'timeout', label: 'Timeout', group: 'any', key: 'KeyT', pad: 'BACK', bus: 'timeout' },
@@ -77,6 +79,7 @@ export function groupsFor(mode, side = 'O') {
     case 'air': return ['move', side === 'D' ? 'def' : 'catch', 'any'];
     case 'def': return ['move', 'def', 'any'];
     case 'kick': return ['kick', 'any'];
+    case 'field': return ['move', 'field', 'any'];
     default: return ['any'];
   }
 }
@@ -112,7 +115,7 @@ export function conflicts(keys, id, code) {
   }
   return [...out];
 }
-const MOMENTS = [['offPre', 'O'], ['defPre', 'D'], ['pass', 'O'], ['run', 'O'], ['air', 'O'], ['air', 'D'], ['def', 'D'], ['kick', 'O']];
+const MOMENTS = [['offPre', 'O'], ['defPre', 'D'], ['pass', 'O'], ['run', 'O'], ['air', 'O'], ['air', 'D'], ['def', 'D'], ['kick', 'O'], ['field', 'D']];
 
 const NAMES = {
   Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R Shift', ControlLeft: 'Ctrl', ControlRight: 'R Ctrl', AltLeft: 'Alt', AltRight: 'R Alt', MetaLeft: 'Cmd', MetaRight: 'R Cmd',

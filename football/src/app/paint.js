@@ -6,6 +6,7 @@
 // moment exactly as it was.
 import { YD, FIELD } from '../core/units.js';
 import { clamp01, lerp } from '../core/math.js';
+import { carry } from '../sim/kick.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
 const _w = {};
@@ -23,10 +24,17 @@ export function describe(sim) {
   }
   const qb = sim.players[play.qb];
   return {
-    phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
+    phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R,
   };
+}
+
+/** While the user aims: which way it will start, and for punts and kickoffs where it comes down with the power as it is. */
+const _k = { x: 0, z: 0, x0: 0, z0: 0, x1: 0, z1: 0, ring: false };
+function aimMark(sp) {
+  if (!sp.meter) return null; const h = sp.yaw - sp.aim * sp.turnMax, place = sp.kind === 'fieldgoal' || sp.kind === 'pat', far = (place ? 16 : carry(sp.kind, sp.step === 'aim' ? sp.need : sp.power, sp.leg)) * YD, sx = Math.sin(h), cz = Math.cos(h);
+  _k.ring = !place; _k.x = sp.spot.x + sx * far; _k.z = sp.spot.z + cz * far; _k.x0 = sp.spot.x + sx * 1.2; _k.z0 = sp.spot.z + cz * 1.2; const n = place ? far : 18; _k.x1 = sp.spot.x + sx * n; _k.z1 = sp.spot.z + cz * n; return _k;
 }
 
 export class FieldPaint {
@@ -50,6 +58,7 @@ export class FieldPaint {
       g.disc(f.x, f.z, 0.82, INK.eyes, 0.8 * this.eye); g.ring(f.x, f.z, 1.02, INK.eyes, 0.9 * this.eye, { width: 0.06 });
       if (live) g.line(q.x, q.z, f.x, f.z, INK.eyes, 0.16 * this.eye, { width: 0.07, dash: 0.8, phase: -time * 3 });
     }
+    if (s.kick && user) { const k = s.kick; if (k.ring) { g.ring(k.x, k.z, 2.2, INK.ball, 0.95, { width: 0.16 }); g.disc(k.x, k.z, 0.45, INK.ball, 0.9); } g.line(k.x0, k.z0, k.x1, k.z1, INK.ball, 0.55, { width: 0.12, dash: 1.2 }); }
     if (s.ball) {
       g.ring(s.ball.x, s.ball.z, 0.55 + s.ball.left * 1.5, INK.ball, 0.9, { width: 0.07 }); g.disc(s.ball.x, s.ball.z, 0.3, INK.ball, 0.8);
       if (ballAt) g.glow(ballAt.x, ballAt.z, 0.5 + ballAt.y * 0.05, '#000000', 0.45);

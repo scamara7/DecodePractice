@@ -21,7 +21,10 @@ export function coverBrain(sim, e, dt) {
 
 /** Move with a moving point: its velocity plus a pull toward it. Faces the ball while he can, turns and runs when he must. */
 function match(e, x, z, vx, vz, pull, top, faceX, faceZ) {
-  let cx = vx + (x - e.p.x) * pull, cz = vz + (z - e.p.z) * pull; const s = hypot2(cx, cz), m = Math.min(top, e.ph.vmax); if (s > m) { cx *= m / s; cz *= m / s; }
+  const dx = x - e.p.x, dz = z - e.p.z, m = Math.min(top, e.ph.vmax); let cx = vx + dx * pull, cz = vz + dz * pull; const s = hypot2(cx, cz);
+  if (s > m) { // too far away to do both: run to where they will meet, not to where the other one is now
+    const q = m * 0.86, A = q * q - vx * vx - vz * vz, B = dx * vx + dz * vz, C = dx * dx + dz * dz, t = A > 1 ? (B + Math.sqrt(B * B + A * C)) / A : 1.5, k = Math.min(t, 1.6); cx = dx + vx * k; cz = dz + vz * k; const l = hypot2(cx, cz) || 1; cx *= m / l; cz *= m / l;
+  }
   e.cmd.x = cx; e.cmd.z = cz; e.cmd.sprint = 1; e.cmd.yaw = Math.min(s, m) < 5.4 ? headingOf(faceX - e.p.x, faceZ - e.p.z) : null;
 }
 
@@ -107,6 +110,6 @@ export function ballInAirDefense(sim, e) {
   // he cannot make the ball: be where the man will take it once he has it, on the side of the goal, under control if he stops there
   const r = b.to >= 0 ? sim.players[b.to] : null; if (!r) { seek(e, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
   const dir = sim.play.dir, run = clamp01((hypot2(r.v.x, r.v.z) - 2.5) / 3.5), above = (e.p.z - r.p.z) * dir > 0.8; _c.p.x = b.target.x; _c.p.z = b.target.z; _c.v.x = r.v.x; _c.v.z = r.v.z;
-  const i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
+  const still = 1 - clamp01((r.v.z * dir - 1.5) / 3.5), i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left, 0.45 * still), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
   seek(e, i.x, z, above && D < 12 && run < 0.5 ? Math.max(3.4, 2.2 + d * 0.95) : 99); eyes(e, b.p.x, b.p.y, b.p.z);
 }

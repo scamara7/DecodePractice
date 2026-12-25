@@ -4,7 +4,7 @@ import { YD } from '../../core/units.js';
 import { ZONES } from '../playbook/index.js';
 import { seek, hold, eyes, seen, cutOff, yawTo } from './common.js';
 
-const TU = { a: 2.5, b: 0.75, top: 6, last: 1, o: 0, lo: 1, k: 1.3, r: 7, ah: 0.2 };
+const TU = { a: 2.5, b: 0.75, top: 6, last: 1, o: 0, lo: 1, k: 1.3, r: 7, ah: 0.2, s: 0.55 };
 const _o = {}, _q = {}, _w = {};
 
 /** Seeing run takes time; sharper men see it sooner. Play action works because of this. */
@@ -25,17 +25,17 @@ export function escort(sim, e, c) { seek(e, c.p.x + 1.5, c.p.z - sim.play.dir * 
 export function pursueBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), up = c.team === play.offTeam ? play.dir : -play.dir, S = seen(sim, c, lag), sx = S.p.x, sz = S.p.z, vx = S.v.x, vz = S.v.z;
-  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * 0.95 : 0, last ? 0.22 : free ? 0.08 : 0);
+  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * 0.95 : 0, last ? 0.22 : free ? 0.08 : 0, free && hypot2(vx, vz) < 2 ? 0.25 : 0);
   const p = sim.toPlay(c.p.x, c.p.z, _q); eyes(e, c.p.x, 1.1, c.p.z);
   const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, D = hypot2(dx, dz) || 1, s = hypot2(c.v.x, c.v.z);
   // before the back declares, front defenders squeeze their gap instead of chasing
   if (p.d < -0.5 && e.assign && e.assign.do === 'rush') { const g = sim.toWorld(e.assign.gap * 0.7 * YD, -0.5, _w); seek(e, lerp(g.x, i.x, 0.45), lerp(g.z, i.z, 0.45)); }
   else {
-    const deep = e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && (c.p.z - e.p.z) * play.dir < -6, ex = sx - e.p.x, ez = sz - e.p.z, l = hypot2(ex, ez) || 1, vs = hypot2(vx, vz), ahead = vs > 1.5 ? -(ex * vx + ez * vz) / (l * vs) : 0;
+    const deep = e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep && (c.p.z - e.p.z) * play.dir < -6, ex = sx - e.p.x, ez = sz - e.p.z, l = hypot2(ex, ez) || 1, vs = hypot2(vx, vz), ahead = vs > 2 ? -(ex * vx + ez * vz) / (l * vs) : -ez * up / l; // a man who is not going anywhere yet will go toward the goal
     if (ahead > TU.ah && l < TU.r) {
       // he is in front of him: move sideways exactly as the runner does and close what is left under control. A man he
       // keeps on the same bearing cannot get past him. The last man gives ground sooner than he gives an angle
-      const nx = ex / l, nz = ez / l, vn = vx * nx + vz * nz, px = vx - vn * nx, pz = vz - vn * nz, en = e.v.x * nx + e.v.z * nz, off = hypot2(px - (e.v.x - en * nx), pz - (e.v.z - en * nz)), w = clamp(TU.a + TU.b * (l - 1.4), 2.2, TU.top) * (last ? TU.last : 1) * clamp(1.3 - off * TU.o, TU.lo, 1), k = clamp(TU.k - l * 0.09, 0.95, 1.4); let mx = px * k + nx * w, mz = pz * k + nz * w; // not on his line yet: get there first, then come forward
+      const nx = ex / l, nz = ez / l, vn = vx * nx + vz * nz, px = vx - vn * nx, pz = vz - vn * nz, en = e.v.x * nx + e.v.z * nz, off = hypot2(px - (e.v.x - en * nx), pz - (e.v.z - en * nz)), w = clamp(TU.a + TU.b * (l - 1.4), 2.2, TU.top) * (last ? TU.last : 1) * clamp(1.3 - off * TU.o, TU.lo, 1), k = clamp(TU.k - l * 0.09, 0.95, 1.4); let mx = px * k + nx * (w + TU.s * Math.max(0, 4 + Math.min(0, vn))), mz = pz * k + nz * (w + TU.s * Math.max(0, 4 + Math.min(0, vn))); // not on his line yet: get there first, then come forward
       const m = hypot2(mx, mz) || 1, top = e.ph.vmax; if (m > top) { mx *= top / m; mz *= top / m; }
       e.cmd.x = mx; e.cmd.z = mz; e.cmd.sprint = 1; e.cmd.yaw = m < 4.4 ? yawTo(e, c.p.x, c.p.z) : null;
     } else seek(e, i.x, i.z, deep ? e.ph.vmax * 0.85 : 99);

@@ -7,6 +7,7 @@
 // the cut before it happens, and gets lower and wider as he gets faster.
 import { clamp, clamp01, lerp, damp, smooth, wrap, DEG } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
+import { KICK_SHOTS } from './kick-shots.js';
 import { insideWall } from './stadium-shape.js';
 
 const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
@@ -100,14 +101,7 @@ const SHOTS = {
     const far = clamp((D - 4) / 16, 0, 1), back = (tall ? lerp(6.6, 7.8, far) : lerp(6.6, 8.2, far)) * s.zoom, high = (tall ? lerp(4.4, 5.6, far) : lerp(3.6, 4.9, far)) * lerp(1, s.zoom, 0.6);
     return chase(u.x, u.z, yaw, back, high, tall ? lerp(4.5, 7, far) : lerp(5.5, 9, far), 0.8, tall ? 68 : SHORT(c) ? 46 : 51, 6, v.x, v.z);
   },
-  kick(c, s) { // behind the kicker, uprights or the return team in frame
-    const tall = TALL(c), b = c.ball;
-    return out(b.x * 0.9, tall ? 4.6 : 3.2, b.z - c.dir * (tall ? 12.5 : 10), lerp(b.x, 0, 0.6), 3.4, b.z + c.dir * 24, tall ? 56 : 40, 5);
-  },
-  kickAir(c) {
-    const L = c.landing || c.ball, tall = TALL(c);
-    return out(lerp(c.ball.x, L.x, 0.4), 9 + c.ball.y * 0.35, lerp(c.ball.z, L.z, 0.45) - c.dir * 18, lerp(c.ball.x, L.x, 0.6), c.ball.y * 0.4, lerp(c.ball.z, L.z, 0.75), tall ? 56 : 44, 4);
-  },
+  ...KICK_SHOTS,
   // broadcast: high on the sideline, travelling with the ball and leading it
   sideline(c, s) {
     const tall = TALL(c), r = c.carrier || c.ball, v = c.carrierV || ZERO, L = c.landing, z = clamp((L ? lerp(r.z, L.z, 0.55) : r.z) + c.dir * (c.carrier ? 2.5 : 4), -46, 46), x = L ? lerp(r.x, L.x, 0.5) : r.x;

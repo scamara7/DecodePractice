@@ -108,6 +108,7 @@ export class App {
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { this.replay = null; this.replayedAt = G().playNo; G().skip?.(); });
     on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
+    on('choose', ({ id }) => G().choose(id));
     on('audible', ({ id }) => G().audible(id)); on('hotRoute', ({ id, route }) => G().hotRoute(id, route));
     on('flipPlay', () => G().flipCall?.());
     on('adjust', (o) => this.adjust(o));
@@ -202,6 +203,7 @@ export class App {
     } else if (e.type === 'tackle') this.fx.scuff(P(e.on).x, P(e.on).z, 0, 0, 0.9);
     else if (e.type === 'footstep' && e.speed > 5) this.fx.scuff(e.x, e.z, 0, 0, 0.05);
     else if (e.type === 'catch' && this.screen === 'game') { const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
+    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && e.quarter !== 2 && sim.game.phase !== 'final') this.ui?.toast(sim.game.quarter === 5 ? 'Overtime' : `End of the ${e.quarter === 1 ? 'first' : 'third'} quarter`); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); }
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
     const w = { touchdown: 'touchdown', sack: 'sack', intercept: 'turnover', recover: 'turnover', drop: 'groan', kickoff: 'kickoff', fieldgoal: 'score' }[e.type]; if (w) this.world.react?.(w, e);
   }

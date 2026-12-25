@@ -11,13 +11,15 @@ import { coverBrain, ballInAirDefense } from './coverage.js';
 import { pursueBrain, runRecognised, escort } from './pursuit.js';
 import { fitBrain, readStep, runFits } from './fit.js';
 import { betweenBrain } from './between.js';
+import { runSpecial, runQuick } from './special.js';
 
 export { betweenBrain };
 
 export function runBrains(sim, dt) {
   const phase = sim.game.phase;
   if (phase !== 'live') { for (const e of sim.players) if (e.onField) betweenBrain(sim, e, dt); return; }
-  if (sim.play.special) return; // kicks: src/football/special.js runs all 22
+  if (sim.play.special) return runSpecial(sim, dt); // kicks
+  if (sim.play.quick) return runQuick(sim); // a knee or a spike
   const o = sim.play.offTeam; remember(sim); if (sim.play.off.kind !== 'run') rememberRoutes(sim);
   for (const e of sim.players) {
     e.block = e.rush = e.tackle = null;

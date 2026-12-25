@@ -8,6 +8,7 @@ import { playSheet, offenseGroups, defenseGroups } from './coach.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { overall } from '../football/roster.js';
+import { meterModel } from '../football/special.js';
 
 const _v = new THREE.Vector3(), _q = {};
 const TITLE = { go: 'Go', fade: 'Fade', post: 'Post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', dig: 'Dig', curl: 'Curl', drag: 'Drag', out: 'Out', flat: 'Flat', wheel: 'Wheel', seam: 'Seam' };
@@ -40,12 +41,14 @@ export class Hud {
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
-    m.play.off = play.off ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def ? app.card(play.def) : null; m.play.flip = play.flip;
+    m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
+    m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
+    if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
     this.passing(session, m); this.runner(sim, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    m.result = g.phase === 'dead' && g.phaseT > 0.55 && app.screen === 'game' && !app.film ? session.card : null;
+    m.result = g.phase === 'dead' && g.phaseT > 0.55 && app.screen === 'game' && !app.film ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 && app.screen === 'game' && !app.film ? this.half(sim) : null;
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m);
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
@@ -53,6 +56,7 @@ export class Hud {
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
+  half(sim) { const s = sim.game.score, t = sim.teams, k = `${s}`; if (this.halfKey !== k) { this.halfKey = k; this.halfCard = { title: 'Halftime', detail: s[0] === s[1] ? `All square at ${s[0]}` : `${t[s[0] > s[1] ? 0 : 1].city} leads ${Math.max(...s)} to ${Math.min(...s)}`, tone: 'info', gauges: [], coach: '' }; } return this.halfCard; }
   filmList(session) { if (this.filmsN !== session.films || this.filmsAt !== session.films.length + ':' + (session.films.at(-1)?.id ?? '')) { this.filmsN = session.films; this.filmsAt = session.films.length + ':' + (session.films.at(-1)?.id ?? ''); this.filmsOut = session.films.slice().sort((a, b) => b.at - a.at); } return this.filmsOut; }
 
   /** Measurements pinned to the action: how hard the hit was, how fast the ball went. */
@@ -68,6 +72,8 @@ export class Hud {
     if (user === null || user === undefined) return 'watch';
     if (g.phase === 'playcall') return 'playcall';
     if (play.special && play.special.meter && play.offTeam === user) return 'kick';
+    if (play.quick && !play.special) return 'watch';
+    if (play.special) { if (g.phase !== 'live' || !play.special.away) return 'watch'; if (c) return c.team === user ? 'run' : 'def'; return play.offTeam === user ? (play.special.kind === 'fieldgoal' || play.special.kind === 'pat' ? 'watch' : 'def') : sim.ball.state === 'air' && sim.ball.bounces === 0 ? 'field' : 'def'; }
     if (g.phase === 'presnap') return play.offTeam === user ? 'offPre' : 'defPre';
     if (g.phase !== 'live') return 'watch';
     if (c && c.team === user) return play.offTeam === user && c.id === play.qb && !c.ai.runner && play.off.kind !== 'run' ? 'pass' : 'run';
@@ -93,7 +99,7 @@ export class Hud {
     const c = sim.carrier();
     if (!c || !(m.mode === 'run' || (m.mode === 'watch' && c.ai.runner && sim.game.phase === 'live'))) { m.runner = null; this.top = 0; return; }
     const mph = toMph(speedOf(c)); this.top = Math.max(this.top, mph);
-    m.runner = { mph, stamina: c.stamina, gained: (c.p.z - sim.play.losZ) * sim.play.dir / YD, top: this.top };
+    const sp = sim.play.special, d = (c.p.z - sim.play.losZ) * sim.play.dir / YD; m.runner = { mph, stamina: c.stamina, gained: sp && sp.retBy === c.id ? sp.retFrom - (50 + c.p.z * sim.play.dir / YD) : d, top: this.top };
   }
 }
 

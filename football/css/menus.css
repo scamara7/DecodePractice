@@ -213,6 +213,22 @@
 .men td b { font-weight: 700; font-stretch: 90%; }
 .men td span { font-size: .9rem; color: #3b3d41; }
 
+/* ---- credits ---- */
+.settings .page-h { align-items: center; padding-top: .5rem; padding-bottom: .4rem; }
+.settings .page-h .tool { margin-right: -.75rem; text-decoration: underline; text-underline-offset: .25em; }
+.cred { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: 1rem 1rem 2rem; }
+.cred-in { font-size: 1.1rem; font-weight: 600; max-width: 40rem; }
+.cred section { margin-top: 1.6rem; max-width: 60rem; }
+.cred h3 { font-size: 1.35rem; font-weight: 850; font-stretch: 112%; border-bottom: 2px solid var(--ink); padding-bottom: .25rem; }
+.cred section p { margin-top: .6rem; }
+.cred p, .cred span { overflow-wrap: anywhere; }
+.cred ul { list-style: none; margin: 0; padding: 0; }
+.cred li { padding: .55rem 0; border-bottom: 1px solid #d3d3cf; }
+.cred li b, .cred li span { display: block; overflow-wrap: anywhere; line-height: 1.25; }
+.cred li b { font-weight: 750; }
+.cred li span { font-size: .95rem; color: #3b3d41; }
+.credits .foot .back { flex: 1; }
+
 /* ======== landscape phone ======== */
 [data-layout=short] .foot .btn { min-height: 3.1rem; }
 [data-layout=short] .title { flex-direction: row; align-items: stretch; }
@@ -272,6 +288,9 @@
 [data-layout=short] .tm-h { min-height: 3.5rem; padding-top: .25rem; padding-bottom: .35rem; }
 [data-layout=short] .tm-logo svg { width: 2.7rem; height: 2.7rem; }
 [data-layout=wide] .tm-set { grid-area: 3 / 2; justify-content: center; background: rgba(12, 12, 13, .72); border: 0; }
+
+[data-layout=short] .cred-s, [data-layout=wide] .cred-s { columns: 2; column-gap: 2rem; }
+[data-layout=short] .cred-s li, [data-layout=wide] .cred-s li { break-inside: avoid; }
 
 /* ======== desktop ======== */
 [data-layout=wide] .foot { justify-content: flex-end; }
@@ -368,3 +387,5 @@
 [data-layout=wide] .tm-kits span { font-size: 1.05rem; padding: .3rem 1.4rem; }
 [data-layout=wide] .tm-strip button { min-height: 4.4rem; }
 [data-layout=wide] .tm-strip svg { width: 3.3rem; height: 3.3rem; }
+[data-layout=wide] .cred { padding: 1.5rem 4rem 3rem; }
+[data-layout=wide] .cred-s { columns: 3; }

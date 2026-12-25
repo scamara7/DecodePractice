@@ -3,7 +3,7 @@
 // game, and only a handful of men, so a phone rests while the player makes up his mind.
 import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
 import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
-import { rosterOf, overall } from '../football/roster.js';
+import { facesOf } from '../football/scouting.js';
 
 const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
@@ -62,16 +62,10 @@ function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
   return W;
 }
 
-/** The faces of a team: the quarterback, its best man on offense and its best on defense. */
-export function facesOf(team) {
-  const R = rosterOf(team), best = (list) => list.map((p) => R.by[p][0]).sort((a, b) => overall(b) - overall(a))[0];
-  return [R.by.QB[0], best(['HB', 'WR', 'TE']), best(['DE', 'DT', 'OLB', 'MLB', 'CB', 'FS', 'SS'])];
-}
-
-// Where they stand and where the lens is, for each kind of screen. men: [team side, face, pose, x, z, yaw in degrees]
+// Where they stand and where the lens is, for each kind of screen. men: [0 the player's team or 1 the other, face, pose, x, z, yaw in degrees]
 const BLOCK = {
   title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -1.02, -0.85, 14], [0, 1, 'hips', 1.0, -0.95, -14]] },
-  teams: { men: [[1, 0, 'tuck', -0.62, 0, 10], [0, 0, 'tuck', 0.62, 0, -10], [1, 2, 'stand', -1.45, -0.95, 18], [0, 2, 'stand', 1.45, -0.95, -18], [1, 1, 'hips', -2.1, -0.25, 20], [0, 1, 'hips', 2.1, -0.25, -20]] },
+  teams: { men: [[0, 0, 'tuck', -0.60, 0, 10], [1, 0, 'tuck', 0.60, 0, -10], [0, 2, 'stand', -1.45, -0.95, 18], [1, 2, 'stand', 1.45, -0.95, -18], [0, 1, 'hips', -2.1, -0.25, 20], [1, 1, 'hips', 2.1, -0.25, -20]] },
 };
 const AT = { x: 3, z: -9 };                             // on the field, off the painted mark, with the whole bowl behind them
 
@@ -90,10 +84,10 @@ export class Stage {
   pick(o) { Object.assign(this.picked, o); if (o.window) this.window = o.window; }
 
   cast() {
-    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene === 'title', wide = app.width / app.height, n = solo ? 3 : wide > 1.5 ? 6 : wide > 0.85 ? 4 : 2;
-    const mine = picked.user === 1 ? away : home, key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}`; if (key === this.key) return; this.key = key;
+    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene === 'title', w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
+    const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}`; if (key === this.key) return; this.key = key;
     this.men = BLOCK[solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
-      const side = solo ? (mine === home ? 0 : 1) : s, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
+      const side = s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
       app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1 });
       return { m, side, pose: POSES[pick], x: AT.x + x, z: AT.z + z, yaw: yaw * DEG, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
@@ -101,9 +95,10 @@ export class Stage {
   render(dt) {
     const { app, cam: C } = this, a = app.athletes, solo = this.scene === 'title', w = this.window || [0, 0, 1, 1]; this.t += dt; this.cast();
     // the lens: the men fill the free part of the screen, whatever shape it has
-    const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), wideMen = solo ? 2.3 : this.men.length > 4 ? 4.9 : this.men.length > 2 ? 3.6 : 2.15, tallMen = solo ? 1.75 : 2.02;
-    const fov = 30, span = Math.max(tallMen, (solo && free < 0.9 ? 1.35 : wideMen) / free), dist = span / (w[3] - w[1]) / (2 * Math.tan(fov * DEG / 2)), ang = Math.sin(this.t * 0.11) * 0.07 + (solo ? 0.16 : 0), ty = solo ? 1.16 : 1.0;
-    const want = { x: AT.x + Math.sin(ang) * dist, y: solo ? 0.95 : 1.15, z: AT.z + Math.cos(ang) * dist, tx: AT.x, ty, tz: AT.z, sx: 1 - (w[0] + w[2]), sy: (w[1] + w[3]) - 1 }, k = C.fresh ? 1 : 1 - Math.exp(-6 * dt); C.fresh = false;
+    const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
+    const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in
+    const fov = 30, span = Math.max(high, broad / free), dist = span / (w[3] - w[1]) / (2 * Math.tan(fov * DEG / 2)), ang = Math.sin(this.t * 0.11) * 0.07 + (solo ? 0.16 : 0), ty = Math.max(top - span / 2, solo ? 1.0 : 0.94);
+    const want = { x: AT.x + Math.sin(ang) * dist, y: solo ? 1.05 : 1.2, z: AT.z + Math.cos(ang) * dist, tx: AT.x, ty, tz: AT.z, sx: 1 - (w[0] + w[2]), sy: (w[1] + w[3]) - 1 }, k = C.fresh ? 1 : 1 - Math.exp(-6 * dt); C.fresh = false;
     for (const f in want) C[f] += (want[f] - C[f]) * k;
     const cam = app.camera; cam.position.set(C.x, C.y, C.z); cam.fov = fov; cam.aspect = aspect; cam.lookAt(C.tx, C.ty, C.tz);
     cam.setViewOffset(1000 * aspect, 1000, C.sx * 500 * aspect, C.sy * 500 * -1, 1000 * aspect, 1000); cam.updateMatrixWorld();
@@ -114,7 +109,7 @@ export class Stage {
     app.ball.group.visible = ball !== null; if (ball !== null) this.hold(this.men[ball], this.W[ball]);
     app.ground.group.visible = false; app.words.hide(); app.fx.update(dt); a.update(cam);
     app.world.update(dt, { camera: cam, focus: AT, excitement: 0.3, homeBias: 1, clock: 900, score: [0, 0] });
-    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.8 });
+    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
   }
   /** The ball lies between the forearm and the ribs. */
   hold(m, W) {

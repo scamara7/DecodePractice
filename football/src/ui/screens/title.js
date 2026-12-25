@@ -5,22 +5,30 @@ import { rulerSVG, rulerLabels } from '../ruler.js';
 import { icon } from '../icons.js';
 import { TEAM } from '../../football/teams.js';
 import { weekName } from '../../football/season.js';
+import { readySetup } from './teams.js';
 
-export function createTitle(env, bus) {
-  const row = (go, name, note, cls = '') => `<button class="item ${cls}" data-go="${go}" data-focus ${cls ? 'data-default' : ''}><b>${name}</b><span>${note}</span>${icon('next')}</button>`;
+export function createTitle(env, bus, nav) {
+  const row = (go, name, note, cls = '', ref = '') => `<button class="item ${cls}" data-go="${go}" data-focus ${cls.includes('flag') ? 'data-default' : ''}><b>${name}</b><span ${ref ? `data-ref="${ref}"` : ''}>${note}</span>${icon('next')}</button>`;
   const el = node(`<section class="title">
+    <div class="title-stage" data-ref="stage"></div>
     <div class="title-top">${wordmark()}</div>
     <nav class="items">
-      ${row('teams', 'Kick off', 'A full game, your team', 'flag')}
-      <button class="item" data-go="season" data-focus><b>Season</b><span data-ref="season">Fourteen weeks and the years after</span>${icon('next')}</button>
-      ${row('practice', 'Practice', 'Any play, any coverage')}
-      ${row('howto', 'Read a defense', 'Four drills, three minutes')}
-      ${row('films', 'Film room', 'Every play from your last game')}
-      ${row('settings', 'Settings', 'Picture, sound, controls')}
+      ${row('teams', 'Kick off', 'A full game, your team', 'flag', 'game')}
+      ${row('season', 'Season', 'Fourteen weeks and the years after', 'full', 'season')}
+      ${row('practice', 'Practice', 'Any play, any coverage', 'part')}
+      ${row('howto', 'Read a defense', 'Four short drills', 'part')}
+      ${row('films', 'Film room', 'Your last game', 'part')}
+      ${row('settings', 'Settings', 'Picture, sound, controls', 'part')}
     </nav></section>`);
-  const season = textCell(refs(el).season);
+  const r = refs(el), season = textCell(r.season), game = textCell(r.game);
+  const show = () => {
+    const S = nav.setup, b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(); if (!S.home || !b.height) return;
+    bus.emit('stage', { home: TEAM[S.home], away: TEAM[S.away], kits: S.kits, user: S.user, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] });
+  };
   return {
     el, covers: false,
+    enter(p, model) { const S = readySetup(nav, model), me = TEAM[S.user === 1 ? S.away : S.home], you = TEAM[S.user === 1 ? S.home : S.away]; game(`${me.nick} ${S.user === 1 ? 'at' : 'against'} ${you.nick}`); requestAnimationFrame(show); },
+    relayout() { requestAnimationFrame(show); },
     /** One tap goes on where the last season stands. */
     update(m) { const s = m.career?.latest; season(!s ? 'Fourteen weeks and the years after' : `${TEAM[s.user].city} ${s.rec}. ${s.live ? 'Your game is waiting' : s.vs ? `${weekName(s.week)} ${s.home ? 'against' : 'at'} ${TEAM[s.vs].city}` : s.phase === 'regular' || s.phase === 'playoffs' ? weekName(s.week) : 'Off-season'}`); },
   };

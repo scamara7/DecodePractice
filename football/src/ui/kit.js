@@ -53,3 +53,15 @@ export function kitSVG(team, which = 'home', { num = 21, face = 1 } = {}) {
   const edge = `<g fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="round">${mirror(`<path d="${man}"/>`)}<g transform="translate(150 84) scale(${face} 1)"><path d="${shell}"/><path d="M36 2H53C58 2 60 5 59 10L54 41C53 48 49 51 43 51H18Z"/></g></g>`;
   return `<svg class="kit" viewBox="0 0 300 470" aria-hidden="true">${edge}${mirror(half)}<path d="M99 258H201L202 270H98Z" fill="${u.under}"/>${body}${helmet}</svg>`;
 }
+
+/** The shirt alone with its yoke, collar, number and sleeve stripes, over a band of the pants. u: one of team.uniforms. */
+export function shirtSVG(u, { num = 1 } = {}) {
+  const j = u.jersey, p = u.pants, n = j.sleeve.length, w = 13 / Math.max(3, n);
+  const body = 'M33 8 22 12C15 15 11 21 8 30L3 47 17 53 23 41V72H77V41L83 53 97 47 92 30C89 21 85 15 78 12L67 8C62 16 38 16 33 8Z';
+  const band = (c, k) => { const t = 9.5 + (n - k) * w - w, q = t + w + 0.4, at = (m) => [`${(3 + m * 0.31).toFixed(1)} ${(47 - m).toFixed(1)}`, `${(17 + m * 0.44).toFixed(1)} ${(53.5 - m).toFixed(1)}`]; const [a, b] = at(q - 6), [d, e] = at(t - 6); return `<path d="M${a}L${b}L${e}L${d}Z" fill="${c}"/>`; };
+  const sleeves = j.sleeve.map(band).join('');
+  return `<svg class="shirt" viewBox="0 0 100 92" aria-hidden="true"><path d="${body}" fill="${j.base}"/>${j.yoke ? `<path d="M33 8 22 12C15 15 11 21 8 30L22 34C32 33 38 27 41 15 37 14 35 11 33 8ZM67 8 78 12C85 15 89 21 92 30L78 34C68 33 62 27 59 15 63 14 65 11 67 8Z" fill="${j.yoke}"/>` : ''}
+    ${sleeves}<g transform="matrix(-1 0 0 1 100 0)">${sleeves}</g><path d="M33 8C38 16 62 16 67 8L62 6C58 11 42 11 38 6Z" fill="${j.collar}"/>
+    <text x="50" y="58" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="850" style="font-stretch:80%" font-size="38" fill="${j.number}" stroke="${j.outline}" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${num}</text>
+    <path d="M23 75H77V92H23Z" fill="${p.base}"/>${p.stripe.map((c, k) => `<path d="M${23 + k * 3.4} 75h3.6v17h-3.6zM${77 - (k + 1) * 3.4} 75h3.6v17h-3.6z" fill="${c}"/>`).join('')}</svg>`;
+}

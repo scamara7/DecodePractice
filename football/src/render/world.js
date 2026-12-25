@@ -39,7 +39,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
       now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear;
       Object.assign(conditions, { traction: c.traction, ballGrip: c.ballGrip }); Object.assign(conditions.wind, c.wind);     // same objects: the simulation may hold them
       stadium.setTime(t); if (w !== 'clear') { stadium.shared.uSun.value.multiplyScalar(w === 'cloudy' ? 0.28 : 0.1); stadium.shared.uSky.value.multiplyScalar(t === 'night' ? 1.6 : 1.35); }
-      lights.set(t, w); field.setWeather(w); air.set(t, w);
+      stadium.crowd.setAir(w === 'rain' ? 1 : 0); lights.set(t, w); field.setWeather(w); air.set(t, w);
       const look = LOOKS[t] || LOOKS.night, k = BY_WEATHER[w] || {};
       scene.userData.look = { ...look, exposure: look.exposure * (t === 'night' ? Math.sqrt(k.exposure || 1) : k.exposure || 1), glare: look.glare * (k.glare || 1), grade: { ...look.grade, saturation: look.grade.saturation * (k.saturation || 1) }, version: ++version };
       await sky.set(t, w);

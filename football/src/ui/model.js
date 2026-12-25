@@ -26,12 +26,13 @@
 //   runner: { mph, stamina 0..1, gained [+] yards past the line (negative behind it), top [+] best mph of the run } | null
 //
 //   kick: { stage: 'aim' | 'power' | 'accuracy', aim -1..1, power 0..1, accuracy -1..1, distance (yards),
-//           type [+] 'fieldgoal' | 'pat' | 'punt' | 'kickoff', need [+] 0..1 power that just gets there,
+//           type [+] 'fieldgoal' | 'pat' | 'punt' | 'kickoff' | 'onside' | 'safetykick', need [+] 0..1 power that just gets there,
 //           reach [+] yards at full power, wind [+] { mph, dir radians, 0 = at his back } } | null
 //
 //   result: { title, detail, tone: 'good' | 'bad' | 'big' | 'info' | 'flag',
 //             yards [+] number (shown as the headline figure), team [+] 0|1 whose moment it is,
 //             gauges [+] [{ label, value, unit, min, max }]   at most three measurements
+//             next [+] label of the button when it is not the next play ('Second half')
 //             coach [+] one sentence: why it worked or not } | null
 //
 //             who [+] { num, name, line } the man of the play and his game so far

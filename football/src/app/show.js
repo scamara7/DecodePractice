@@ -93,7 +93,7 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    if (g.phase === 'dead' && !fixed && !play.special && !play.quick && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
     if (g.phase === 'dead' && g.phaseT > 1.1 && !this.wiping && !play.quick) return this.reaction(g, play);
     return undefined;
   }

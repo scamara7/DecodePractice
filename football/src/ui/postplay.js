@@ -9,7 +9,7 @@ export function createPostplay(env) {
   const el = node(`<div class="post"><div class="moment" data-ref="moment" aria-hidden="true"><div class="bars">${'<i></i>'.repeat(12)}</div><b data-ref="momentT"></b></div>
     <section class="result" data-ref="result" aria-live="polite">
       <div class="res-head" data-ref="head"></div><div class="res-who" data-ref="who"></div><div class="res-gauges" data-ref="gauges"></div><p class="res-coach" data-ref="coach"></p>
-      <div class="res-act"><button class="btn ink" data-ui="film" data-focus>${icon('film')}Watch it back</button><button class="btn flag" data-ui="next" data-focus data-default>Next play</button></div>
+      <div class="res-act"><button class="btn ink" data-ui="film" data-focus>${icon('film')}Watch it back</button><button class="btn flag" data-ui="next" data-focus data-default data-ref="nx">Next play</button></div>
     </section></div>`);
   const r = refs(el);
   const c = { show: classCell(r.result, 'show'), head: htmlCell(r.head), gauges: htmlCell(r.gauges), who: htmlCell(r.who), hasW: classCell(r.who, 'has'), coach: textCell(r.coach), tone: attrCell(r.result, 'data-tone'), hasG: classCell(r.gauges, 'has'), hasC: classCell(r.coach, 'has') };
@@ -42,6 +42,7 @@ export function createPostplay(env) {
         const g = (res.gauges || []).slice(0, 3);
         c.gauges(g.map((x) => gaugeHTML(x)).join('')); c.hasG(g.length > 0);
         c.who(res.who ? `<b class="n">${res.who.num}</b><span>${esc(res.who.name)} <i>${esc(res.who.line)}</i></span>` : ''); c.hasW(!!res.who);
+        r.nx.textContent = res.next || 'Next play'; r.nx.previousElementSibling.hidden = !!res.next;
         c.coach(res.coach || ''); c.hasC(!!res.coach);
       }
       shown = res;

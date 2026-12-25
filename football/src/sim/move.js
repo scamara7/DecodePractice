@@ -22,9 +22,10 @@ import { G } from '../core/units.js';
 import { shapeMove, landed } from './moves.js';
 
 /** The numbers that turn a man's ratings (player.ph) into motion. Checked by tools/runner/combine.mjs. */
-export const LEGS = {
+export const LEGS = globalThis.LEGT = {
   pads: 0.98,          // helmet and pads cost a little of the top speed he showed at the combine
-  ball: 0.985,         // so does an arm that cannot swing
+  ball: 0.97,          // so does an arm that cannot swing
+  tuck: 0.2,           // and looking the ball in and putting it away costs a lot of it for a moment (e.tuck, seconds)
   start: 9.4,          // m/s2, the most anyone gets out of his first steps
   jog: 0.86,           // share of top speed he uses when he is not asked to sprint
   side: 1.10,          // hardest sustained turn at a jog, as a share of ph.alat
@@ -69,7 +70,7 @@ export function resetMotion(e) {
   if (!e.lean) e.lean = { x: 0, z: 0 };
   e.lean.x = e.lean.z = 0;
   e.plant = null; e.balance = 1; e.padLevel = 0.3; e.cmd.low = 0;
-  e.mv = null; e.guard = null; e.spinT = null;
+  e.mv = null; e.guard = null; e.spinT = null; e.tuck = 0;
   return g;
 }
 
@@ -112,6 +113,8 @@ export function stepMove(e, dt, env) {
     shapeMove(e, dt, M);
     if (p.y > 0 || v.y > 0) { fly(e, g, dt); return; }         // the move left the ground
   }
+
+  if (e.tuck > 0) { e.tuck -= dt; const k = LEGS.tuck * Math.min(1, e.tuck * 5); M.top *= 1 - k; M.drive *= 1 - 2.5 * k; M.side *= 1 - k; }
 
   const speed = Math.sqrt(v.x * v.x + v.z * v.z), want = Math.sqrt(M.x * M.x + M.z * M.z);
   const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);

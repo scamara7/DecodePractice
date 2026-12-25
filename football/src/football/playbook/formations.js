@@ -60,4 +60,4 @@ export function routeSpec(spec, u, flip = false) {
   return arrow ? { name: spec.slice(0, -1), side: arrow * f } : { name: spec, side: Math.sign(u || f) };
 }
 /** Absolute way-points (yards, play space) of a route for a man lined up at (u, d). */
-export function routePoints(name, u, d, side) { return ROUTES[name].legs.map(([inside, depth, how]) => ({ u: u - side * inside, d: d + depth, how })); }
+export function routePoints(name, u, d, side) { const R = ROUTES[name], from = R.line ? 0 : d; return R.legs.map(([inside, depth, how]) => ({ u: u - side * inside, d: from + depth, how })); }

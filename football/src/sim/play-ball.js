@@ -84,7 +84,7 @@ function tryCatch(sim) {
   if (rng.chance(clamp01(p))) {
     // reaching back or down for it costs him stride, running under it hardly any
     const vb = hypot2(b.v.x, b.v.z) || 1, ve = hypot2(e.v.x, e.v.z) || 1, along = (b.v.x * e.v.x + b.v.z * e.v.z) / (vb * ve), keep = how === 'secure' ? 0.62 : how === 'high' ? 0.55 : clamp(0.80 + 0.17 * along - 0.12 * wide + (how === 'run' ? 0.08 : 0), 0.6, 0.985); if (how === 'secure') carryOf(e).cover = 1; e.v.x *= keep; e.v.z *= keep;
-    startAct(e, how === 'high' ? 'jumpCatch' : 'catch', how === 'high' ? 0.7 : 0.45);
+    e.tuck = how === 'secure' ? 0.6 : how === 'run' ? 0.28 : 0.45; startAct(e, how === 'high' ? 'jumpCatch' : 'catch', how === 'high' ? 0.7 : 0.45);
     sim.giveBall(e); e.ai.steered = false;
     e.ai.runner = true;
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });

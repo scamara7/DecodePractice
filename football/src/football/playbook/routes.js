@@ -3,7 +3,8 @@
 //   how: 'run'  pass through at speed        'cut' plant and break here
 //        'sit'  stop here and show the quarterback his numbers     'ease'  drift there, in no hurry
 // `open` is the leg that ends the stem: the ball should arrive soon after it. `wait` = seconds he blocks before he goes.
-// `option` = he decides at the break, by where the nearest man plays him (see ai/receivers.js).
+// `option` = he decides at the break, by where the nearest man plays him (see ai/receivers.js). `line` = depths are from the
+// line of scrimmage: a back's outlet belongs a step past the line, however deep he lined up.
 export const ROUTES = {
   go:       { legs: [[-0.8, 6, 'run'], [-1.4, 48, 'run']], open: 0, kind: 'deep' },
   fade:     { legs: [[-2.5, 6, 'run'], [-3.5, 48, 'run']], open: 0, kind: 'deep' },
@@ -32,18 +33,18 @@ export const ROUTES = {
   drag:     { legs: [[2, 2.6, 'run'], [9, 5, 'run'], [34, 6, 'run']], open: 0, kind: 'quick' },
   mesh:     { legs: [[2.5, 3.2, 'run'], [9, 5.6, 'run'], [34, 6.6, 'run']], open: 0, kind: 'quick' },
   whip:     { legs: [[4.5, 5, 'cut'], [-10, 5.4, 'run']], open: 0, kind: 'quick' },
-  arrow:    { legs: [[-4, 1.8, 'run'], [-14, 4, 'run']], open: 0, kind: 'quick' },
+  arrow:    { legs: [[-4, 1.2, 'run'], [-14, 2.6, 'run'], [-22, 3, 'run']], open: 0, kind: 'quick' },
   sail:     { legs: [[0, 12.5, 'cut'], [-16, 17, 'run']], open: 0, kind: 'mid' },
   leak:     { wait: 1.2, legs: [[-3, 2.5, 'run'], [-7, 11, 'run'], [-8, 46, 'run']], open: 0, kind: 'deep' },
   // behind the line, with blockers in front
   bubble:   { legs: [[-3, -1.3, 'run'], [-8, -0.2, 'run'], [-10.5, 12, 'run']], open: 0, kind: 'screen' },
   tunnel:   { legs: [[-0.4, 1.3, 'cut'], [5.5, -0.9, 'run'], [10.5, 0.2, 'run'], [13, 14, 'run']], open: 0, kind: 'screen' },
   slip:     { wait: 0.8, legs: [[-2.6, 2.2, 'run'], [-9.5, 1.6, 'ease'], [-11.5, 5, 'ease']], open: 0, kind: 'screen' },
-  // out of the backfield: depths are from his spot behind the line
-  flat:     { legs: [[-4, 3.6, 'run'], [-13, 8.4, 'run']], open: 0, kind: 'quick' },
+  // out of the backfield
+  flat:     { line: true, legs: [[-4, -2.4, 'run'], [-11, 0.6, 'run'], [-24, 2.4, 'run']], open: 0, kind: 'quick' },
   swing:    { legs: [[-5, 0.6, 'run'], [-10, 3.5, 'run'], [-12, 30, 'run']], open: 0, kind: 'quick' },
-  check:    { legs: [[-1.5, 7.5, 'run'], [-0.6, 10.2, 'sit']], open: 0, kind: 'quick' },
-  angle:    { legs: [[-4.5, 7.5, 'cut'], [5, 12.5, 'run'], [18, 17, 'run']], open: 0, kind: 'quick' },
+  check:    { line: true, wait: 0.6, legs: [[-1.4, 0.4, 'run'], [-0.6, 3.2, 'sit']], open: 0, kind: 'quick' },    // he looks for somebody to block first
+  angle:    { line: true, legs: [[-4.5, 2.2, 'cut'], [5, 6, 'run'], [18, 9.6, 'run']], open: 0, kind: 'quick' },
   wheel:    { legs: [[-7, 4.4, 'run'], [-11, 9, 'run'], [-12, 48, 'run']], open: 0, kind: 'deep' },
 };
 /** Not routes, but jobs a play can write in the same place: stay in and protect, or go out and block for the man with the ball. */

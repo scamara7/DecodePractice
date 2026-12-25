@@ -10,7 +10,7 @@ import { playBall } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -94,6 +94,30 @@ function matchRead(sim, e, as) {
   return false;
 }
 
+/**
+ * A zone turns into man once the routes have shown themselves: the men underneath share out who is in front of them, each
+ * the one he can get to first, and nobody doubles a man while another stands alone. Written into ai.mine2, ten times a second.
+ */
+const _D = [], _R = [];
+function shareOut(sim) {
+  const play = sim.play; if (play.sharedAt !== undefined && play.t - play.sharedAt < 0.1) return; play.sharedAt = play.t; _D.length = _R.length = 0;
+  for (const d of sim.defense()) if (d.assign && d.assign.do === 'zone' && !ZONES[d.assign.zone].deep && d.ai.mine === undefined && d.state === 'up' && !d.engaged) { _D.push(d); d.ai.had = d.ai.has; d.ai.has = undefined; }
+  for (const r of sim.offense()) { if (!r.ai.legs || r.state !== 'up') continue; const p = sim.toPlay(r.p.x, r.p.z, _q), d = p.d / YD; if (d > -4 && d < TU.deep + 3) _R.push(r); }
+  for (let n = Math.min(_D.length, _R.length); n > 0; n--) {
+    let best = TU.far, bd = null, br = null;
+    for (const d of _D) {
+      if (d.ai.has !== undefined) continue; const Z = ZONES[d.assign.zone], u0 = Z.u * (d.assign.side || 1), m = sim.toPlay(d.p.x + d.v.x * 0.15, d.p.z + d.v.z * 0.15, _g), mu = m.u / YD, md = m.d / YD;
+      for (const r of _R) {
+        if (_D.some((x) => x.ai.has === r.id)) continue; const p = sim.toPlay(r.p.x, r.p.z, _q), u = p.u / YD, dd = p.d / YD, vu = -r.v.x * play.dir / YD, vd = r.v.z * play.dir / YD;
+        // seconds until he could be with him: a man running toward him is his, one running away from him belongs to the next
+        const ex = u - mu, ez = dd + 1 - md, A = 42 - vu * vu - vd * vd, B = ex * vu + ez * vd, C = ex * ex + ez * ez, t = A > 2 ? (B + Math.sqrt(B * B + A * C)) / A : B < 0 ? C / (-2 * B + 1) : 3, au = u + vu * Math.min(t, 1);
+        const c = t + Math.max(0, Math.abs(au - u0) - Z.w) * 0.08 + Math.max(0, 1 - dd) * 0.10 + Math.max(0, dd - TU.deep) * 0.2 - (d.ai.had === r.id ? 0.2 : 0); if (c < best) { best = c; bd = d; br = r; }
+      }
+    }
+    if (!bd) break; bd.ai.has = br.id;
+  }
+}
+
 function zone(sim, e, as) {
   const Z = ZONES[as.zone], play = sim.play, qb = sim.players[play.qb], dir = play.dir, u0 = Z.u * (as.side || 1), iq = (e.rt.zoneCover ?? 70) / 100, me = sim.toPlay(e.p.x, e.p.z, _w), md = me.d / YD, mu = me.u / YD;
   let u = u0, d = Z.d, fu = 0, fd = 0;
@@ -112,17 +136,19 @@ function zone(sim, e, as) {
   } else {
     // eyes on the passer: a man in front of him he sees a moment late, one who has gone behind him he can only feel
     // two routes at two depths in one area cannot both be covered. Which one he leans to is his mind that day, and the passer's to read
+    const late = TU.share ? clamp01((play.t - (play.faked ?? 0) * 0.6 - TU.t0) / TU.dt) : 0; if (late > 0) shareOut(sim);
     if (e.ai.mind === undefined) e.ai.mind = sim.rng.ai.normal(play.toGo > 8 ? 0.25 : play.toGo < 4 ? -0.5 : 0, 0.8); let best = null, bs = -1e9;
     for (const r of sim.offense()) {
       if (!r.ai.legs || r.state !== 'up') continue; const real = sim.toPlay(r.p.x, r.p.z, _q).d / YD, back = clamp01((real - md - 0.5) / 3), g = glimpse(sim, r, lerp(lerp(0.36, 0.20, iq), 0.62, back), _g), vu = -g.vx * dir / YD, vd = g.vz * dir / YD, p = sim.toPlay(g.x, g.z, _q), pu = p.u / YD + vu * 0.35, pd = p.d / YD + vd * 0.35, off = Math.max(0, Math.abs(pu - u0) - Z.w);
-      const s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75 - back * 0.7 + e.ai.mind * clamp((pd - Z.d + 1.5) / 4, -1, 1) * 0.5; if (off < 5 && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd }; }
+      const his = late > 0 && e.ai.has === r.id, s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75 - back * 0.7 + e.ai.mind * clamp((pd - Z.d + 1.5) / 4, -1, 1) * 0.5 + (his ? 9 * late : 0); if ((off < 5 || his) && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd, his }; }
     }
+    if (best && best.his) { best.u += best.vu * TU.lead * late; best.d += best.vd * TU.lead * late; } // where the ball could get to him, not where he is
     if (best) {
-      const go = best.vd > 5 && best.d < 17, tight = go ? 0.75 : lerp(0.36, 0.62, iq); const far = u0 >= 0 ? 1 : -1; u = u0 + clamp((best.u - u0) * tight, far > 0 ? -2.6 : -4.4, far > 0 ? 4.4 : 2.6); fu = Math.abs((best.u - u0) * tight) < 2.6 ? best.vu * tight * 0.6 : 0;
+      const go = best.vd > 5 && best.d < 17, near = best.his ? late : 0, tight = lerp(go ? 0.75 : lerp(0.36, 0.62, iq), lerp(0.8, 1, iq) * TU.tight, near); const far = u0 >= 0 ? 1 : -1, in0 = lerp(2.6, TU.wide, near), out0 = lerp(4.4, TU.wide, near); u = u0 + clamp((best.u - u0) * tight, far > 0 ? -in0 : -out0, far > 0 ? out0 : in0); fu = Math.abs((best.u - u0) * tight) < in0 ? best.vu * tight * lerp(0.6, 0.9, near) : 0;
       // carry an inside man who runs straight through his zone, let an outside one go to the corner, otherwise sit on top of the shortest throw
       if (!go && Math.abs(best.vu) > 3.5 && best.d < Z.d + 2.5 && TU.wall) { // a crosser: run with him through the zone, a step ahead of him and on top, and hand him on at the far edge
         const c = Math.sign(best.vu), k = lerp(0.55, 0.95, iq) * TU.wall, at = clamp(best.u + c * 1.4, u0 - Z.w - 1.5, u0 + Z.w + 1.5), inside = Math.abs(best.u + c * 1.4 - u0) < Z.w + 1.5; u = lerp(u, at, k); fu = inside ? best.vu * 0.9 * k : 0; d = clamp(best.d + 1.4, 2.5, Z.d + 1.5);
-      } else if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d - 0.3, 0.42), 2.5, Z.d + 2.5);
+      } else if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d + lerp(-0.3, TU.on, near), lerp(0.42, 0.95, near)), lerp(2.5, 0.8, near), Z.d + lerp(2.5, 5, near));
     }
     if (play.t < 0.9 && md < Z.d - 1) fd = Math.max(fd, 2.4);
   }
@@ -133,7 +159,7 @@ function zone(sim, e, as) {
   const fake = play.pump, F = fake && play.t - fake.t < 0.55 ? sim.players[fake.to] : null; if (F) { const p = sim.toPlay(F.p.x, F.p.z, _q), near = Math.abs(p.u / YD - u) < 13; if (near) { const bite = 0.75 - 0.5 * iq; d -= Z.deep ? 5 * bite : 0; u += clamp(p.u / YD - u, -4, 4) * bite; fd *= 1 - bite; } }
   if (play.cov === 'over' && Z.deep) d += 2; else if (play.cov === 'under' && !Z.deep) d -= 2;
   const w = sim.toWorld(u * YD, d * YD, _w); w.x = clamp(w.x, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); if (w.z * dir > FIELD.END_Z - 2) { w.z = dir * (FIELD.END_Z - 2); fd = 0; }
-  match(e, w.x, w.z, -fu * dir * YD, fd * dir * YD, Z.deep ? 1.0 : 1.7, 99, qb.p.x, qb.p.z);
+  match(e, w.x, w.z, -fu * dir * YD, fd * dir * YD, Z.deep ? 1.0 : 2.0, 99, qb.p.x, qb.p.z);
   eyes(e, qb.p.x, 1.7, qb.p.z);
 }
 

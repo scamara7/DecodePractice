@@ -4,7 +4,7 @@ import { YD } from '../../core/units.js';
 import { ZONES } from '../playbook/index.js';
 import { seek, hold, eyes, seen, cutOff, yawTo } from './common.js';
 
-const TU = { a: 2.5, b: 0.75, top: 6, last: 1, o: 0, lo: 1, k: 1.3, r: 7, ah: 0.2, s: 0.55 };
+const TU = globalThis.PUR = { a: 2.5, b: 0.75, top: 6, last: 1, o: 0, lo: 1, k: 1.3, r: 7, ah: 0.2, s: 0.55, m0: 0.3, m1: 0.2 };
 const _o = {}, _q = {}, _w = {};
 
 /** Seeing run takes time; sharper men see it sooner. Play action works because of this. */
@@ -25,7 +25,7 @@ export function escort(sim, e, c) { seek(e, c.p.x + 1.5, c.p.z - sim.play.dir * 
 export function pursueBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), up = c.team === play.offTeam ? play.dir : -play.dir, S = seen(sim, c, lag), sx = S.p.x, sz = S.p.z, vx = S.v.x, vz = S.v.z;
-  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * 0.95 : 0, last ? 0.22 : free ? 0.08 : 0, free && hypot2(vx, vz) < 2 ? 0.25 : 0);
+  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * 0.95 : 0, last ? 0.22 : free ? 0.08 : 0, free && hypot2(vx, vz) < 2 ? 0.25 : 0, null, TU.m0 + TU.m1 * hypot2(sx - e.p.x, sz - e.p.z)); // beside him or behind him there is no angle that gets him there first: close the distance, not the field
   const p = sim.toPlay(c.p.x, c.p.z, _q); eyes(e, c.p.x, 1.1, c.p.z);
   const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, D = hypot2(dx, dz) || 1, s = hypot2(c.v.x, c.v.z);
   // before the back declares, front defenders squeeze their gap instead of chasing

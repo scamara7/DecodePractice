@@ -78,17 +78,17 @@ export function seen(sim, c, lag) {
 /**
  * The angle: the first place on the runner's way where e can be as early as he is. The runner is expected to bend toward
  * the goal line he is after (up = +1 or -1 along z) and cannot leave the field. wait = seconds until he gets going: a man
- * who has to stop for the ball and turn round gives everybody that much time.
+ * who has to stop for the ball and turn round gives everybody that much time. most = he looks no further ahead than this.
  */
 const CUT = globalThis.CUT = { to: 0.14, away: 0.045 };
-export function cutOff(e, c, up, out = {}, top = 0, early = 0, wait = 0, bend = null) {
+export function cutOff(e, c, up, out = {}, top = 0, early = 0, wait = 0, bend = null, most = 99) {
   const toward = (e.p.x - c.p.x) * c.v.x > 0, b0 = bend ?? (toward ? CUT.to : CUT.away); // running at him he turns up soon, running away from him he keeps going until the sideline stops him
   const s0 = hypot2(c.v.x, c.v.z); let s = Math.max(wait ? 1.6 : 3.5, s0), dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = wait; const h = 0.12;
   for (let i = 0; i < 40; i++) {
     if (top > s) s += (top - s) * 0.10; // a man in the open will not stay as slow as he is now
     const k = i * h < 1.2 ? b0 : 0.03; dx *= 1 - k; dz = dz * (1 - k) + up * k; const l = hypot2(dx, dz) || 1; x += dx / l * s * h; z += dz / l * s * h; t += h;
     if (Math.abs(x) > FIELD.HALF_W - 0.6) { x = Math.sign(x) * (FIELD.HALF_W - 0.6); dx = 0; }
-    if (timeToReach(e, x, z, 0.5) <= t - early) break;
+    if (timeToReach(e, x, z, 0.5) <= t - early || t >= most) break;
   }
   out.x = x; out.z = z; out.t = t; return out;
 }

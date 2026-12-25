@@ -70,7 +70,12 @@ export function playBall(sim, e) {
   const b = sim.ball, reach = e.ph.reach - 0.15;
   // first point on the path low enough to touch that he can get to in time; else the best chance
   let best = null, bestSlack = -1e9;
-  for (let t = 0.05; t < 4; t += 0.1) {
+  // the man it is meant for runs to the place it was thrown to, as long as he can get there at all: that is where they have met a thousand times
+  if (b.to === e.id && b.flight - b.t > 0.05) {
+    const T = b.flight - b.t, d = Math.max(0, hypot2(b.target.x - e.p.x, b.target.z - e.p.z) - 0.45), ux = (b.target.x - e.p.x) / (d + 0.45), uz = (b.target.z - e.p.z) / (d + 0.45), slack = T - timeToCover(e, d, Math.max(0, e.v.x * ux + e.v.z * uz));
+    if (slack > -0.16) { bestSlack = slack; best = { x: b.target.x, y: b.target.y, z: b.target.z, t: T }; }
+  }
+  if (!best) for (let t = 0.05; t < 4; t += 0.1) {
     predictBall(b, t, _b);
     if (_b.y < 0.3) break;
     if (_b.y > reach) continue;

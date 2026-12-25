@@ -14,7 +14,7 @@ export function createTitle(env, bus) {
       ${row('teams', 'Kick off', 'A full game, your team', 'flag')}
       <button class="item" data-go="season" data-focus><b>Season</b><span data-ref="season">Fourteen weeks and the years after</span>${icon('next')}</button>
       ${row('practice', 'Practice', 'Any play, any coverage')}
-      ${row('howto', 'Read a defense', 'Four drills, three minutes')}
+      ${row('school', 'Football school', 'Learn to read a defense by playing')}
       ${row('films', 'Film room', 'Every play from your last game')}
       ${row('settings', 'Settings', 'Picture, sound, controls')}
     </nav></section>`);

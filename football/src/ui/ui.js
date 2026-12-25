@@ -18,6 +18,7 @@ import { createPanels } from './panels.js';
 import { createCallSheet } from './callsheet.js';
 import { createKick } from './kick.js';
 import { createFilm } from './film.js';
+import { createSchool } from './school.js';
 import { createLearned } from './learned.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
@@ -25,7 +26,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -63,15 +64,15 @@ export function createUI(rootElement, bus) {
 
   const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
-  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus);
+  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
   r.under.append(strip.el, panels.strip, hint);
   r.hud.prepend(markers.el, callouts.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe });
 
   const hudOn = classCell(r.hud, 'show'), underMove = moveCell(r.under);
-  const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -112,7 +113,7 @@ export function createUI(rootElement, bus) {
     screens.update(m, dt);
     if (!inGame) return;
 
-    const covered = menu || !!m.film;
+    schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     env.sheetOpen = !!m.playSheet && !covered;
     bug.update(m);
@@ -169,6 +170,7 @@ export function createUI(rootElement, bus) {
     if (screens.open) return screens.el;
     if (model?.choice) return panels.el;
     if (film.open) return film.el;
+    if (school.open) return school.el;
     if (sheet.open) return sheet.el;
     if (panels.open) return panels.el;
     return model?.result ? post.el : null;
@@ -197,6 +199,7 @@ export function createUI(rootElement, bus) {
     bus.emit('sound', { name: 'back' });
     if (screens.open) screens.back();
     else if (film.open) bus.emit('film', { on: false });
+    else if (school.open) bus.emit('school', { act: 'leave' });
     else if (panels.open && !panels.modal) panels.close();
     else if (sheet.open) bus.emit('pause');
   }
@@ -222,7 +225,7 @@ export function createUI(rootElement, bus) {
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),
-    get menuOpen() { return screens.open || film.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
+    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
     get screen() { return screens.name; },
     ready, env, root,
     dispose() { disposed = true; stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },

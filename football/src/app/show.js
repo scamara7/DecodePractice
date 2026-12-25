@@ -27,7 +27,7 @@ export class Show {
     const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
     if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
-    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || this.shown === g.playNo) return;
+    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || g.choice || !g.result || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
     if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
   }
@@ -79,7 +79,7 @@ export class Show {
     const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' ? 0 : pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
     const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, n = Math.round(g.toGo), mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
     if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
-    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : Math.max(1, n)}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.6) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.9) : 5);
+    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : Math.max(1, n)}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.1) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.7) : 5);
   }
   /** What the strip under the score has to say while a play is being called. */
   news(g, dt) {

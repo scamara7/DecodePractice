@@ -56,7 +56,7 @@ export function setKick(g, kind) {
 /** What a kicker who is not on the user's thumb means to do, and how close he comes to it. */
 function plan(g, sp, k) {
   const sim = g.sim, r = sim.rng.game, acc = (k.rt.kickAcc ?? 80) / 100, toGoal = g.yardsToGoal(), P = sp.plan = { power: 0.8, aim: 0, strike: r.normal(0, lerp(0.19, 0.12, clamp01((acc - 0.6) / 0.35))), at: 1.3 };
-  if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045) + (r.chance(0.18) ? 0.17 : 0); P.flat = clamp01((sp.need - 0.7) / 0.3); }
+  if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045) + (r.chance(sp.kind === 'pat' ? 0.07 : 0.17) ? 0.17 : 0); P.flat = clamp01((sp.need - 0.7) / 0.3); }
   else if (sp.kind === 'punt') {
     const room = toGoal + 14, want = Math.min(sp.reach * 0.945, Math.max(30, room - 10.5)); P.power = clamp(powerFor('punt', want + r.normal(0, 3), sp.leg), 0.12, 1); P.at = r.normal(2.02, 0.06);
     const side = Math.sign(-sim.ball.p.x * sim.play.dir || r.sign()); P.aim = -Math.sign(side) * (r.chance(0.55) ? r.range(0.55, 1.05) : r.range(-0.1, 0.5));
@@ -215,7 +215,7 @@ export function afterSpecial(g) {
   if (!c) return;
   if (Math.abs(c.p.x) > FIELD.HALF_W - 0.1) { sim.emit('outOfBounds', { by: c.id }); return g.specialDead('out', c.p.z, c); }
   const up = c.team === p.offTeam ? p.dir : -p.dir;
-  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || c.team !== p.offTeam)) { sim.emit('touchdown', { team: c.team, by: c.id }); return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
+  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || c.team !== p.offTeam)) { return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
   if (c.state === 'down') return g.specialDead('down', c.p.z, c);
   // nobody runs it out of the end zone with the touchback worth fifteen yards more than the average return
   if (sp.stage === 'ret' && c.id === sp.retBy && sp.retFrom >= 100 && !c.ai.steered && p.t - sp.retAt > 0.5 && 50 + c.p.z * p.dir / YD > 100) { startAct(c, 'hold', 1.4); return g.specialDead('touchback', c.p.z, c); }

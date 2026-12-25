@@ -232,7 +232,7 @@ export class App {
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
     const A = this.heard, cam = this.camera.position; A.sim = sim; A.excitement = ex; A.homeBias = home; A.phase = sim.game.phase; A.down = sim.game.down; A.screen = this.screen; A.quiet = !!this.film || this.paused; A.paused = this.paused; A.film = film || null; A.camera.x = cam.x; A.camera.y = cam.y; A.camera.z = cam.z; A.camera.yaw = director.yaw; this.audio?.update(dt, A);
-    this.talk.update(dt, this.paused || !!this.film || this.screen !== 'game' || !!this.practice);
+    this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice, menu: this.settings.commentary === 'voice' && !this.film && (this.screen === 'title' || this.paused) });
     const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; model.scene = !!this.show.scene; if (model.scene) model.choice = null; this.ui?.update(model, dt);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }

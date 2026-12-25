@@ -6,3 +6,5 @@
 [data-layout=short] .hint.show ~ .say { top: calc(var(--st) - 2.55rem); }
 [data-layout=short] .calling .say { position: static; margin-top: .5rem; }
 [data-layout=wide] .say { max-width: none; margin-top: .5rem; }
+.voice-slot { position: fixed; z-index: 60; right: calc(.9rem + env(safe-area-inset-right)); top: calc(1rem + env(safe-area-inset-top)); width: 44px; height: 44px; }
+.voice-slot[hidden] { display: none; }

@@ -1,5 +1,6 @@
 // One brain per man per tick. Brains only write intentions (cmd, look, hands, block, rush, tackle, move, throw
 // requests); physics decides what comes of them. This file only decides which brain is in charge of whom.
+import { lerp } from '../../core/math.js';
 import { seek, eyes, intercept, remember } from './common.js';
 import { qbBrain } from './qb.js';
 import { lineBrain, passBlock, runBlock, blockFor, LINEMEN } from './line.js';
@@ -8,6 +9,7 @@ import { carrierBrain, handoffBrain } from './carrier.js';
 import { rushBrain } from './rush.js';
 import { coverBrain, ballInAirDefense } from './coverage.js';
 import { pursueBrain, runRecognised, escort } from './pursuit.js';
+import { fitBrain, readStep, runFits } from './fit.js';
 import { betweenBrain } from './between.js';
 
 export { betweenBrain };
@@ -32,7 +34,9 @@ function offense(sim, e, dt) {
   if (e.hasBall && (e.slot !== 'QB' || e.ai.runner)) return carrierBrain(sim, e, dt);
   if (e.slot === 'QB') return qbBrain(sim, e, dt);
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
-  if (c && c.ai.runner) return blockFor(sim, e, c, dt);
+  // on a run everybody keeps the man he was given until the back is well past the line: that is what holds the lanes open
+  const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' || (c.p.z - play.losZ) * play.dir > 5.5);
+  if (through) return blockFor(sim, e, c, dt);
   if (LINEMEN.has(e.slot)) return lineBrain(sim, e, dt);
   if (play.off.kind === 'run') return e.slot === 'RB' ? handoffBrain(sim, e, dt) : runBlock(sim, e, dt);
   if (e.ai.pickup) return passBlock(sim, e, dt);
@@ -44,11 +48,19 @@ function defense(sim, e, dt) {
   if (c && c.team === e.team) return escort(sim, e, c, dt);
   if (ball.state === 'loose' && ball.live) return chase(e, ball);
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirDefense(sim, e, dt);
-  const past = c && (c.p.z - play.losZ) * play.dir > 0.3;
-  if (c && (c.ai.runner || c.slot !== 'QB' || past)) return pursueBrain(sim, e, c, dt);
-  if (runRecognised(sim, e)) return pursueBrain(sim, e, c || sim.players[play.qb], dt);
+  const deep = c ? (c.p.z - play.losZ) * play.dir : -9, past = deep > 0.3;
+  if (play.off.kind === 'run' && c && deep < 0.6 && (c.slot !== 'QB' || !c.ai.runner)) { // the ball is behind the line on a run: gaps first
+    if (runRecognised(sim, e)) return fitBrain(sim, e, c);
+  } else   if (c && (c.ai.runner || c.slot !== 'QB' || past)) return pursueBrain(sim, e, c, dt);
   if (!e.assign || e.assign.do === 'rush') return rushBrain(sim, e, dt);
+  if (reads(sim, e)) return readStep(sim, e);
   return coverBrain(sim, e, dt);
+}
+
+/** Linebackers and whoever else fits a gap look at the line first: high helmets are a pass, low ones a run. */
+function reads(sim, e) {
+  const a = e.ai; if (a.read === undefined) { const F = runFits(sim).get(e.id); a.read = F && F.role === 'fill' && e.assign.do === 'zone' ? lerp(0.62, 0.36, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.range(0, 0.08) : 0; }
+  return sim.play.t < a.read;
 }
 
 function chase(e, what) {

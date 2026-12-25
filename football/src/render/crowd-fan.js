@@ -116,7 +116,7 @@ Fan fanDoing(vec4 r, float passion, vec4 mood, float wave, float t) {
   f.sad = on(1. - eager * .7, mood.w) * (1. - f.up) * (1. - f.clap);
   f.stand = max(on(r.y * mix(1.25, .7, passion), mood.x), max(f.up, wave));
   f.towel = on(fract(r.y * 5.7 + r.x), uHabit.x) * f.stand * (1. - wave) * (1. - f.sad);
-  f.idle = .5 + .5 * sin(t * (.10 + .12 * r.z) + r.w * 40.);                       // drifts between resting poses
+  f.idle = abs(fract(t * (.012 + .018 * r.z) + r.w * 6.4) * 2. - 1.);               // drifts between resting poses, no longer in one than in another
   f.beat = t * mix(.85, 1.15, r.z) * uHabit.y + r.w;                                // his own clapping time
   f.sway = sin(t * (.6 + .7 * r.w) + r.z * 30.) * .5 + sin(t * (1.3 + r.x) + r.y * 20.) * .3;
   return f;
@@ -134,7 +134,7 @@ void armTargets(float s, Fan f, vec4 r, float t, out vec3 e, out vec3 h) {
   bool right = s < 0.;
   // resting: hands on thighs when seated, by the sides when standing, or folded, or holding a drink
   vec3 e0 = mix(vec3(.25, -.25, .06), vec3(.235, -.275, -.02), f.stand), h0 = mix(vec3(.12, -.35, .29), vec3(.225, -.52, .07), f.stand);
-  float fold = smoothstep(.36, .24, f.idle), cup = right ? smoothstep(.70, .80, f.idle) : 0.;
+  float fold = smoothstep(.30, .22, f.idle), cup = right ? smoothstep(.82, .90, f.idle) : 0.;
   e = mix(e0, vec3(.235, -.235, .10), fold); h = mix(h0, right ? vec3(-.05, -.225, .19) : vec3(-.05, -.275, .215), fold);
   e = mix(e, vec3(.225, -.25, .07), cup); h = mix(h, vec3(.11, -.09, .27), cup);
   // clapping in front of the chest

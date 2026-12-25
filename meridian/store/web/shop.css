@@ -1,13 +1,14 @@
 /* The shop keeps the hours: every element with data-hour sits in the light of that hour. */
-:root,[data-hour="12"]{--sky:#232425;--glow:#6b6e70;--paper:#161718;--ink:#efede8;--soft:#b5b4af;--rule:#efede833;--go:#efede8;--ongo:#121314;--sun:.2}
-[data-hour="06"]{--sky:#1b2229;--glow:#5b6d7c;--paper:#11161b;--ink:#e9eef1;--soft:#a9b7c0;--rule:#e9eef133;--go:#cfe0ea;--ongo:#0d1216;--sun:.14}
-[data-hour="18"]{--sky:#241811;--glow:#84583a;--paper:#170f0a;--ink:#f4e9db;--soft:#c7b19b;--rule:#f4e9db33;--go:#e2a552;--ongo:#1a1006;--sun:.17}
-[data-hour="00"]{--sky:#0f1014;--glow:#43464f;--paper:#0a0b0d;--ink:#e6e8e3;--soft:#a2a8ab;--rule:#e6e8e333;--go:#c9f2cf;--ongo:#0c0e0f;--sun:.05}
+:root,[data-hour="12"]{--sky:#232425;--glow:#6b6e70;--paper:#161718;--ink:#efede8;--soft:#b5b4af;--rule:#efede833;--go:#efede8;--ongo:#121314;--sun:.62}
+[data-hour="06"]{--sky:#1b2229;--glow:#5b6d7c;--paper:#11161b;--ink:#e9eef1;--soft:#a9b7c0;--rule:#e9eef133;--go:#cfe0ea;--ongo:#0d1216;--sun:.6}
+[data-hour="18"]{--sky:#241811;--glow:#84583a;--paper:#170f0a;--ink:#f4e9db;--soft:#c7b19b;--rule:#f4e9db33;--go:#e2a552;--ongo:#1a1006;--sun:.6}
+[data-hour="00"]{--sky:#0f1014;--glow:#43464f;--paper:#0a0b0d;--ink:#e6e8e3;--soft:#a2a8ab;--rule:#e6e8e333;--go:#c9f2cf;--ongo:#0c0e0f;--sun:.4}
 :root{--head:"Grenze","Iowan Old Style","Palatino Linotype",Georgia,serif;--text:"Ysabeau Office","Gill Sans","Optima","Segoe UI",sans-serif;--pad:clamp(18px,4.4vw,64px);--bar:56px;--brass:#b08d3e;--flag:#4a0714;--onflag:#f3ede6;color-scheme:dark;transition:--sky .7s,--glow .7s}
 @property --sky{syntax:'<color>';inherits:true;initial-value:#232425}
 @property --glow{syntax:'<color>';inherits:true;initial-value:#6b6e70}
 /* the lamp: the same soft light behind every garment, on every page */
 .day,.stage,.slide,.cell,.four a,.item,.bare,.lostp{--lamp:radial-gradient(90% 78% at 50% 42%,var(--glow),var(--sky) 78%)}
+.stage,.slide,.bare,.lostp{--lamp:radial-gradient(92% 62% at 50% 50%,var(--glow),var(--sky) 80%)}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:120px}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.5 var(--text);font-variant-numeric:lining-nums;overflow-x:clip;transition:background-color .7s,color .4s}
@@ -47,10 +48,10 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .bagbtn.tick b{animation:tick .5s}@keyframes tick{40%{transform:translateY(-9px)}}
 
 /* front page */
-.day{--lamp:radial-gradient(min(120vw,820px) calc(var(--h)*.86) at 50% calc(var(--h)*.5),var(--glow),var(--sky) 82%);--h:clamp(232px,46svh,540px);--R:clamp(270px,calc(var(--h)*.86),620px);--rim:calc(var(--h) + 46px);position:relative;height:calc(100svh - var(--bar));min-height:570px;max-height:1040px;overflow:hidden;background:var(--lamp)}
+.day{--lamp:radial-gradient(min(120vw,820px) calc(var(--h)*.68) at 50% calc(var(--h)*.56),var(--glow),var(--sky) 82%);--h:clamp(232px,46svh,540px);--R:clamp(270px,calc(var(--h)*.86),620px);--rim:calc(var(--h) + 46px);position:relative;height:calc(100svh - var(--bar));min-height:570px;max-height:1040px;overflow:hidden;background:var(--lamp)}
 .brass{position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--brass);transition:background-color .7s}
 .name{display:contents}.word{position:absolute;z-index:1;left:50%;top:6px;width:min(67vw,calc(var(--h)*1.75));overflow:visible;transform:translateX(calc(var(--gap,47.3%)*-1));fill:currentColor}
-.sun{position:absolute;z-index:0;mix-blend-mode:screen;left:50%;top:8%;width:min(74vw,520px);max-width:none;opacity:var(--sun);transform:translateX(calc(-50% + var(--sx,0)*min(34vw,420px))) skewX(calc(var(--sx,0)*-24deg)) scaleY(calc(1 + var(--sx,0)*var(--sx,0)*.25));transition:opacity .7s;pointer-events:none}
+.sun{position:absolute;z-index:0;mix-blend-mode:soft-light;left:50%;top:8%;width:min(74vw,520px);max-width:none;opacity:var(--sun);transform:translateX(calc(-50% + var(--sx,0)*min(34vw,420px))) skewX(calc(var(--sx,0)*-24deg)) scaleY(calc(1 + var(--sx,0)*var(--sx,0)*.25));transition:opacity .7s;pointer-events:none}
 .wheel{position:absolute;z-index:2;left:50%;top:var(--rim);width:0;height:0}
 .rim{position:absolute;left:calc(var(--R)*-1);top:0;width:calc(var(--R)*2);height:calc(var(--R)*2);overflow:visible;fill:none;stroke:currentColor;stroke-width:1.4}
 .rim .lancet{fill:currentColor;stroke:none}.rim text{font:600 46px var(--head);fill:currentColor;stroke:none;text-anchor:middle}
@@ -134,6 +135,7 @@ main:has(#stick)~.foot{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 /* the front once more with four measuring lines; the box keeps the photo's 4 by 5, so the lines stay where they belong */
 .slide.m{container-type:size}.plan{position:relative;width:min(100cqw,80cqh);aspect-ratio:4/5}.plan img{position:absolute;inset:0;transform:translateY(1.2%) scale(.86);filter:brightness(.5) saturate(.7)}.plan svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:var(--ink);stroke-width:2.6}.plan .thin{stroke-width:1.3;stroke-dasharray:4 6;opacity:.8}
 .plan p{position:absolute;display:grid;line-height:1.05;white-space:nowrap;text-shadow:0 0 8px #000,0 0 3px #000}.plan .up{translate:0 -100%}.plan .c{translate:-50% 0;text-align:center}.plan .c.up{translate:-50% -100%}.plan b{font:600 clamp(25px,6.6cqw,44px)/1 var(--head)}.plan span{font-size:15px}.plan i{font-style:normal}
+.stage .brass{bottom:74px;background:linear-gradient(var(--brass) calc(100% - 50px),transparent)}
 .views{position:absolute;z-index:3;inset:auto 0 0;display:flex;justify-content:center;gap:2px;padding:26px 6px 5px;background:linear-gradient(transparent,color-mix(in srgb,var(--sky) 82%,transparent) 55%)}.views button{min-height:44px;padding:0 11px;font-weight:600;border-bottom:2px solid transparent}.views button[aria-pressed=true]{border-color:currentColor}
 .hint{position:absolute;z-index:2;left:var(--pad);top:12px;font-size:16px;line-height:1.1;pointer-events:none;text-shadow:0 0 10px var(--sky)}
 .buy{padding:24px var(--pad) 30px;display:grid;gap:14px;align-content:start}

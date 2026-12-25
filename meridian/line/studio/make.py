@@ -73,7 +73,8 @@ def one(j):
     np.save(f'{out}/.{c}-{s}.npy',np.hstack([small(a,440,550) for a in I])); return c+s
 if __name__=='__main__':
     out=sys.argv[1]; cat=json.load(open(CAT)); pick=sys.argv[2:]; P=[p for p in cat['pieces'] if not pick or p['code'] in pick]; mid={f"{d['code']}-{d['color']}-{d['side']}" for d in cat['dial']+cat.get('four',[])}
+    for d in 'imksz': os.makedirs(f'{out}/{d}',exist_ok=True)
     with ProcessPoolExecutor(4) as ex:
         for r in ex.map(one,[(p['code'],s,p,out,mid) for p in P for s in 'fb']): print(r,end=' ',flush=True)
-    for p in P: c=p['code']; save(f'{out}/s/{c}.webp',np.vstack([np.load(f'{out}/.{c}-{s}.npy') for s in 'fb']),80)
+    for p in P: c=p['code']; save(f'{out}/s/{c}.webp',np.vstack([np.load(f'{out}/.{c}-{s}.npy') for s in 'fb']),80); [os.remove(f'{out}/.{c}-{s}.npy') for s in 'fb']
     print()

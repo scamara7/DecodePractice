@@ -176,7 +176,7 @@ const pages = {
   },
   piece() {
     const main = $('.piece'), p = piece(X.cat, main.dataset.code), g = shirt(X.cat, p), pick = $('#pick'), shot = $('#shot'), stage = $('#stage'), add = $('#add'), note = $('#note'), first = X.here().color
-    let color = p.lead, size = null, view = p.side
+    let color = p.lead, size = null, view = p.side, aim = null                    // aim: where a button sends the strip. Until it is there, or a finger stops it, passing slides do not count.
     lightUp(p.hour)
     const box = $('#view'), slides = $$('.slide', box), hint = $('#hint'), calmly = calm()
     const label = v => `${p.name}, ${low(g.name)} in ${p.colors[color].name}, ${{ f: 'front', b: 'back' }[v]}`
@@ -184,9 +184,9 @@ const pages = {
     const wake = () => slides.forEach(s => { const im = $('img', s); if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute('data-src') } })
     function tell() {
       $$('button[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === view)))
-      hint.textContent = view === 'm' ? `Size ${size || 'M'}, measured flat` : view === 'w' && color !== p.lead ? `Shown in ${p.colors[p.lead].name}` : ''
+      hint.textContent = view === 'm' ? `Size ${size || 'M'}, laid flat` : view === 'w' && color !== p.lead ? `Shown in ${p.colors[p.lead].name}` : ''
     }
-    function show(v, how = calmly) { wake(); view = v; box.scrollTo({ left: slides.findIndex(s => s.dataset.v === v) * box.clientWidth, behavior: how }); tell() }
+    function show(v, how = calmly) { wake(); view = aim = v; box.scrollTo({ left: slides.findIndex(s => s.dataset.v === v) * box.clientWidth, behavior: how }); tell() }
     function paintSides() { for (const v of 'fbzm') { const im = $(`.slide.${v} img`, box), src = v === 'z' ? X.close(p.code, color) : X.pic(p.code, color, v === 'm' ? 'f' : v); if (im.dataset.src) im.dataset.src = src; else if (im.getAttribute('src') !== src) im.src = src; if ('fb'.includes(v)) im.alt = label(v) } }
     function measure() { const row = g.chart.rows[size || 'M']; $$('[data-dim]', box).forEach(b => { b.textContent = `${inches(row[+b.dataset.dim])} in` }); $$('[data-cm]', box).forEach(b => { b.textContent = `${row[+b.dataset.cm]} cm` }) }
     function dress() {                                                           // color or size changed, or stock arrived
@@ -211,7 +211,10 @@ const pages = {
     pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
     $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: calm() }); note.textContent = 'Pick a size first.' }
     let ticking = 0
-    box.addEventListener('scroll', () => { ticking ||= requestAnimationFrame(() => { ticking = 0; const s = slides[Math.round(box.scrollLeft / box.clientWidth)]; if (s && s.dataset.v !== view) { view = s.dataset.v; tell() } }) }, { passive: true })
+    const settle = () => { ticking = 0; const at = box.scrollLeft / box.clientWidth, s = slides[Math.round(at)]; if (!s) return; if (aim) { if (s.dataset.v === aim && Math.abs(at - Math.round(at)) < .02) aim = null; return } if (s.dataset.v !== view) { view = s.dataset.v; tell() } }
+    box.addEventListener('scroll', () => { ticking ||= requestAnimationFrame(settle) }, { passive: true })
+    box.addEventListener('scrollend', () => { aim = null; settle() })
+    for (const on of ['pointerdown', 'touchstart', 'wheel']) box.addEventListener(on, () => { aim = null }, { passive: true })
     const step = k => slides[slides.findIndex(s => s.dataset.v === view) + k]
     box.addEventListener('pointerdown', wake, { once: true })
     box.addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k) return; e.preventDefault(); const s = step(k); if (s) show(s.dataset.v) })

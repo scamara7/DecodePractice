@@ -1,5 +1,5 @@
 // Writes the private preview: one page that runs the whole shop in the browser.   node tools/preview.mjs <pictures folder> <sql.js dist folder> [out]
-import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, readdirSync, copyFileSync } from 'node:fs'
+import { readFileSync as read, writeFileSync as write, mkdirSync as mk, cpSync, readdirSync, copyFileSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { frame, home } from '../web/pages.js'
@@ -34,4 +34,5 @@ for (const f of loose(cat)) put(join(pics, f + '.webp'), f + '.webp')
 const packs = {}, packOf = packer(cat); for (const p of cat.pieces) for (const f of [0, 1, 2, 3, 4].flatMap(i => [`i/${p.code}-${i}-f`, `i/${p.code}-${i}-b`, `z/${p.code}-${i}`, `k/${p.code}-${i}`])) if (!loose(cat).has(f)) (packs[packOf(f)] ||= {})[f] = read(join(pics, f + '.webp')).toString('base64')
 packs['o.json'] = Object.fromEntries(readdirSync(join(pics, 'o')).map(f => ['o/' + f, read(join(pics, 'o', f)).toString('base64')]))
 for (const [f, all] of Object.entries(packs)) { n += Object.keys(all).length; files.push(f); mk(dirname(join(out, f)), { recursive: true }); write(join(out, f), JSON.stringify(all)) }
+if (existsSync(join(pics, 'x'))) for (const f of readdirSync(join(pics, 'x'))) put(join(pics, 'x', f), 'x/' + f)      // the finished black photos every color is made from: kept here, not shown
 console.log('preview', out, n, 'pictures in', files.length, 'files')

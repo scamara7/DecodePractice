@@ -1,0 +1,156 @@
+# Pad Level: architecture and contracts
+
+Working title: **Pad Level** (low man wins). A physics-based American football simulation that runs in a
+browser on a phone or a desktop, with a simulation core that knows nothing about the browser.
+
+The goal is a football game that beats Madden at the things physics makes possible: tackles, blocks and
+catches that are never canned, coverages that really read routes and really read the quarterback's eyes,
+and a game that teaches football while you play it.
+
+## The one rule
+
+**The simulation decides, everything else only shows.** `src/core`, `src/sim`, `src/anim`, `src/football`
+are plain JavaScript modules with no DOM, no three.js, no `Math.random`, no `Date`. They run in Node at
+hundreds of times real time, which is how NFL realism gets measured instead of guessed, and how the core can
+later move to another engine. `src/render`, `src/ui`, `src/audio`, `src/input` may read simulation state but
+never change it, except through `sim.setUser(cmd)` and `game.*` calls.
+
+No build step. Native ES modules, served as they are. three.js 0.187 is vendored; `index.html` has the import
+map (`three`, `three/addons/`). Nothing loads from another host.
+
+## Units and axes (src/core/units.js)
+
+SI everywhere: metres, seconds, kilograms, radians. Yards, mph and pounds only in data entry and UI.
+
+* World: x across the field, y up, z along the field, right handed (three.js). Midfield is the origin. Goal
+  lines z = +-45.72, end lines z = +-54.864, sidelines x = +-24.384.
+* Heading `yaw`: forward vector is (sin yaw, 0, cos yaw). yaw 0 faces +z. A character facing +z has his left at +x.
+* `dir` = +1 when the offense attacks +z, else -1. Play space `(u, d)`: u metres to the offense's right of the
+  ball, d metres downfield of the line of scrimmage. Convert only with `playToWorld` / `worldToPlay`.
+* Simulation tick: 60 Hz fixed (`TICK`). Contact physics substeps inside a tick. Rendering interpolates.
+
+## Skeleton (src/anim/skeleton-data.js, skeleton.js)
+
+28 bones, T-pose rest, rest rotations are identity, so a pose is one quaternion per bone relative to the
+T-pose. `pose.q[0]` (hips) is a world rotation that includes heading; the rest are local to the parent.
+`fk(pose, scale, W)` gives world joint positions `W.p` (N*3) and rotations `W.q` (N*4). The skin matrix of bone
+i is `T(W.p[i]) * R(W.q[i]) * S(scale) * T(-REST[i])`. Rest positions may be refined to fit the mesh; names,
+order and parents may not change.
+
+## Player entity (src/sim/player.js)
+
+```
+id 0..21        index in sim.players; 0..10 belong to team 0, 11..21 to team 1 (fixed for a game)
+team 0|1        side 'O'|'D' (this play)     slot  assignment slot this play: QB RB FB X Z H Y TE2 LT LG C RG RT /
+                                             DE1 DT1 DT2 DE2 WLB MLB SLB CB1 CB2 NB SS FS DB (see playbook)
+pos             roster position: QB HB FB WR TE T G C DE DT OLB MLB CB FS SS K P LS
+num first last  jersey and name             rt   ratings 0..99 (see src/football/ratings.js)
+ph              { height m, mass kg, vmax m/s, tau s, alat m/s2, brake m/s2, turn rad/s, reach m, jump m, radius m,
+                  scale = height / REF_HEIGHT, bulk 0..1 (0 lean, 1 lineman) }
+p {x,y,z}       root: ground point under the pelvis; y > 0 while airborne
+v {x,y,z}  a {x,z}  yaw
+cmd             { x, z desired velocity m/s; yaw desired facing or null; sprint 0..1 }   written by a brain or the user
+look            { x, y, z, w } where the eyes go, w = weight 0..1
+state           'up' | 'air' | 'contact' | 'falling' | 'down' | 'getup'
+engaged         null or the block engagement he is part of
+act             null or { name, t, dur, ...params } the current whole-body action (see Actions)
+stance          pre-snap stance name (see Stances)
+hands           { L:{x,y,z,w}, R:{x,y,z,w} } world IK targets with weights 0..1
+hasBall         stamina 0..1
+body            null, or the physical body while contact physics owns him (see Physics)
+anim            animator state (src/anim/motion.js)
+ai              scratch space for his brain, cleared every snap
+assign          his assignment this play (see Playbook)
+```
+
+## Actions and stances (names are the contract between sim, animation and audio)
+
+Actions `act.name`: `snap throw pumpfake handoff takeHandoff pitch jukeL jukeR spinL spinR stiffarmL stiffarmR truck
+hurdle dive slide catch jumpCatch diveCatch swat tackle tackleDive hitstick passSet drive cutblock swimL swimR rip
+bull kick punt hold fairCatch celebrate* getupFront getupBack stumble signalTD signalFirst signalIncomplete`.
+
+Stances `stance`: `three (3-point) four two (2-point tackle) center qbUnder qbGun back wr slot te lb db safety
+kicker punter holder official`.
+
+## Physics (src/sim/)
+
+`move.js` locomotion with force limits; `body.js` a full physical body (18 mass points on the skeleton, bones as
+rigid rods, joint limits, muscles that pull toward the animated pose, real segment masses); `contact.js` who touches
+whom, blocks, grips, tackles, falls, fumbles; `ball.js` the ball as a spinning ellipsoid with drag, lift, wobble and
+bounce. Player-to-player forces are always equal and opposite; only the ground is external. Outcomes come from
+momentum, leverage and grip, never from a scripted "tackle animation".
+
+When `player.body` is set, `player.body.W` holds the world pose (same layout as `fk`) and overrides animation.
+`poseWorld(player, W)` in `src/anim/motion.js` returns whichever applies: renderers call only that.
+
+## Events (`sim.events`, drained once per rendered frame by `sim.takeEvents()`)
+
+`{ type, t, ... }` types: `whistle snap throw{by,to,speed} catch{by,contested} drop{by} breakup{by} intercept{by} incomplete
+hit{a,b,impulse,x,y,z,big} tackle{by,on,yards,big} breakTackle{by,from} juke{by} spin{by} stiffarm{by,on} hurdle{by} pancake{by,on}
+sack{by,on,yards} pressure{by} fumble{by} recover{by} handoff firstDown touchdown{team,by} safety{team} fieldgoal{good,dist}
+pat{good} twopoint{good} punt{by} kickoff{by} touchback fairCatch{by} bounce{x,z,speed} post{x,y,z} footstep{id,x,z,speed} outOfBounds{by}
+flag{foul,on} quarterEnd twoMinute halftime final timeout{team} playCalled{off,def} read{by,key,decision}`
+
+## Game (src/football/game.js)
+
+`game.phase`: `coin kickoff playcall presnap live dead pat halftime final practice`. Also `quarter clock playClock
+clockRunning score[2] timeouts[2] possession down toGo los (world z) ballX dir`. The game never waits for the UI: an
+uncontrolled side calls its own plays, and a controlled side that waits too long is auto-called.
+
+## User commands (`sim.setUser(cmd)` once per tick)
+
+```
+{ team: 0|1|null, moveX, moveY: -1..1 camera relative (moveY + = away from the camera), sprint 0..1,
+  lookX, lookY: right stick, screen space, camYaw: camera heading,
+  actions: [ ...edge-triggered since the last tick ] }
+```
+Actions: `snap nextRead prevRead {look:id} chargeStart chargeEnd throwAway tuck pumpfake jukeL jukeR spin stiffarm truck
+hurdle dive slide switch tackle hitstick swat pick catchHigh catchSecure catchRun kickAim{v} kickPower kickSwing`.
+
+## HUD model (what the UI is given each frame)
+
+```
+model = {
+  screen: 'title'|'game', paused, teams:[home, away], userTeam: 0|1|null,
+  game: { phase, quarter, clock, playClock, clockRunning, score, timeouts, possession, down, toGo (yards), goalToGo,
+          spot: {yard, half, text:'POR 35'}, },
+  mode: 'offPre'|'pass'|'run'|'air'|'defPre'|'def'|'kick'|'watch'|'playcall',
+  user: { id, num, last, pos } | null,
+  play: { off: Play|null, def: Call|null },
+  passing: { focusId, charge 0..1, charging, pressure 0..1, receivers: [{ id, slot, num, order, open 0..1, x, y, onScreen }] } | null,
+  runner: { mph, stamina } | null,
+  kick: { stage:'aim'|'power'|'accuracy', aim, power, accuracy, distance } | null,
+  result: { title, detail, tone:'good'|'bad'|'big'|'info' } | null,
+  playSheet: { side:'O'|'D', groups: [{ name, plays: [Play|Call] }], suggested: [ids] } | null,
+  adjust: { title, options: [{ id, label, on }] } | null,        // pre-snap coverage / protection choices
+  film: { t, dur, speed, playing, cam, notes: [{ t, text, focus }] } | null,
+  stats, settings
+}
+```
+Receivers' `x, y` are CSS pixels. UI intents go out on one bus: `bus.emit(name, payload)` with names `startGame startPractice
+pause resume quit callPlay flipPlay audible hotRoute adjust timeout film filmSeek filmPlay filmCam setting photo`.
+
+## Rendering contracts
+
+* `src/render/athlete.js`: `loadAthletes(renderer, base)`, `new AthleteRenderer(assets, {max, quality})` with `.group`,
+  `.setLook(i, look)`, `.setPose(i, W)`, `.setVisible(i, on)`, `.update(camera)`. All people on the field, officials included.
+* `src/render/world.js`: `createWorld(renderer, scene, {home, away, time, weather, quality})` with `.update(dt, {camera, focus,
+  excitement})`, `.setConditions({time, weather})`, `.dispose()`. Stadium, field, crowd, sky, lights, shadows, weather.
+* `src/render/post.js`: `createPost(renderer, scene, camera, quality)` with `.render(dt, {focusDist, dof 0..1, ...})`, `.setSize`.
+* `src/render/quality.js`: tiers `low medium high ultra`, automatic choice, dynamic resolution, render scale 0.5 to 2.
+* `src/render/director.js` cameras, `overlays.js` coverage zones, reads, routes and eyes, `fx.js` turf and impact particles,
+  `replay.js` records world poses at 60 Hz and plays them back at any speed.
+
+Everything is lit with physical units in mind and written to be resolution independent: field lines, numbers, jersey
+numbers and stripes are computed in shaders, so they stay sharp at 4K and beyond.
+
+## Performance budget
+
+Phone (recent iPhone, WebGL2, about 780 x 1690 render target): 60 fps, under 350k triangles and 60 draw calls a frame,
+under 4 ms of JavaScript. Desktop: 4K at 60 or more, with quality to spare for supersampling.
+
+## Files and owners
+
+One owner per file. If you need a change in a file you do not own, say so in your report; do not edit it.
+Test pages live in `tests/pages/<area>.html`, tests in `tests/<area>.test.mjs` (node:test), credits and licences for any
+outside asset in `docs/credits/<area>.md`. `tools/shoot.mjs` screenshots a page; `tools/serve.mjs` serves the folder.

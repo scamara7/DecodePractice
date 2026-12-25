@@ -12,14 +12,16 @@ import { isFree } from './rules.js';
 const SNAP = { falseStart: 0.0215, neutralZone: 0.0029, encroachment: 0.0011, delay: 0.0030 };
 /** Chance per snap of what is wrong with the formation: the play goes on under a flag. */
 const FORM = { offside: 0.0046, illegalFormation: 0.0033, illegalShift: 0.0018 };
-/** Chance each time the officials see it (a look every tenth of a second, or once per event). */
-const SEE = { holding: 0.0078, defHolding: 0.0105, illegalContact: 0.0072, dpi: 0.19, opi: 0.04, handsFaceO: 0.0003, handsFaceD: 0.0003, roughPasser: 0.3, faceMask: 0.0058, horseCollar: 0.006, unnecessary: 0.0110, roughKicker: 0.012, blockBack: 0.0006, grounding: 0.2 };
+/** Chance each time the officials see it (once a play for each man, or once per event). */
+const SEE = { holding: 0.031, defHolding: 0.021, illegalContact: 0.016, dpi: 0.2, opi: 0.04, handsFaceO: 0.001, handsFaceD: 0.001, roughPasser: 0.055, faceMask: 0.0058, horseCollar: 0.006, unnecessary: 0.0110, roughKicker: 0.012, blockBack: 0.0006, grounding: 0.2 };
 
 const on = (g) => !!g.drive && !g.sim.settings.practice && g.sim.settings.penalties !== false;
 const O_LINE = ['LT', 'LG', 'C', 'RG', 'RT'], tell = (g, k) => { if (g.tally) g.tally[k] = (g.tally[k] || 0) + 1; };
 const ruler = (g, z) => 50 + z * g.sim.play.dir / YD;
 
-export function clearFlag(g) { g.flag = null; g.lookT = 0; g.wet = null; }
+export function clearFlag(g) { g.flag = null; g.lookT = 0; g.wet = null; g.late = false; (g.cases ||= new Set()).clear(); }
+/** An official makes up his mind about a man once a play, not every time he looks. */
+const first = (g, kind, id) => { const k = kind * 100 + id; if (g.cases.has(k)) return false; g.cases.add(k); return true; };
 
 /** Somebody saw something. The first flag counts; a later one only if it is worse. */
 export function flag(g, foul, who, { a = null, when = 'snap' } = {}) {
@@ -49,13 +51,13 @@ export function officials(g, dt) {
   if (sp) return kicks(g, sp, r);
   const c = sim.carrier(), th = p.thrown, sit = th ? 'pass' : 'run', passing = p.off.kind === 'pass';
   if (!th || b.state === 'air') for (const e of sim.players) { // the line: he is beaten and the hand is still there
-    const q = e.engaged; if (!q || q.o !== e || e.side !== 'O' || q.lead || q.t < 0.35 || q.grip > 0.3) continue; const t = c || sim.players[p.qb], near = hypot2(q.d.p.x - t.p.x, q.d.p.z - t.p.z); if (near > 6) continue;
+    const q = e.engaged; if (!q || q.o !== e || e.side !== 'O' || q.lead || q.t < 0.35 || q.grip > 0.3) continue; const t = c || sim.players[p.qb], near = hypot2(q.d.p.x - t.p.x, q.d.p.z - t.p.z); if (near > 4.5 || !first(g, 1, e.id)) continue;
     tell(g, 'holding'); if (r.chance(SEE.holding)) { const a = ruler(g, e.p.z); flag(g, 'holding', e.id, { a, when: passing ? 'snap' : 'run' }); }
     else if (r.chance(SEE.handsFaceO)) flag(g, 'handsFaceO', e.id, { when: 'snap' }); else if (r.chance(SEE.handsFaceD)) flag(g, 'handsFaceD', q.d.id, { when: 'snap' });
   }
   if (passing && !th && p.t > 0.5) for (const id of p.reads) { // the receivers on their way
     const w = sim.players[id], at = (w.p.z - p.losZ) * d / YD; if (at < 0.5 || w.state !== 'up') continue;
-    for (const q of sim.players) { if (q.side !== 'D' || q.state !== 'up' || hypot2(q.p.x - w.p.x, q.p.z - w.p.z) > 0.62) continue; tell(g, at > 5 ? 'contact' : 'chuck'); if (at > 5 && r.chance(SEE.illegalContact)) flag(g, 'illegalContact', q.id, { when: 'snap' }); else if (r.chance(at > 5 ? SEE.defHolding : SEE.defHolding * 0.5)) flag(g, 'defHolding', q.id, { when: 'snap' }); }
+    for (const q of sim.players) { if (q.side !== 'D' || q.state !== 'up' || hypot2(q.p.x - w.p.x, q.p.z - w.p.z) > 0.62 || !first(g, at > 5 ? 2 : 3, w.id)) continue; tell(g, at > 5 ? 'contact' : 'chuck'); if (at > 5 && r.chance(SEE.illegalContact)) flag(g, 'illegalContact', q.id, { when: 'snap' }); else if (r.chance(at > 5 ? SEE.defHolding : SEE.defHolding * 0.5)) flag(g, 'defHolding', q.id, { when: 'snap' }); }
   }
   if (b.state === 'air' && b.kind === 'pass' && b.to >= 0 && b.flight - b.t > 0.18 && !g.wet) { // early, before the ball is there
     const w = sim.players[b.to]; if ((w.p.z - p.losZ) * d > 0.9 && hypot2(w.p.x - b.target.x, w.p.z - b.target.z) < 6 && Math.abs(b.target.x) < FIELD.HALF_W + 1) for (const q of sim.players) {

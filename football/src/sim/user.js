@@ -47,7 +47,7 @@ export function applyUser(sim, cmd, dt) {
   }
   if (g.phase !== 'live') return;
   const c = play.charge; if (c) { c.t += dt; c.power = clamp(c.t / CHARGE, 0, 1); c.mph = toMph(lerp(14.5, 22.5 + 4.8 * (sim.players[play.qb].rt.throwPower ?? 80) / 100, c.power)); }
-  if (!canAct(e) || e.engaged || sp && !sp.away) return;
+  if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   const m = hypot2(cmd.moveX || 0, cmd.moveY || 0), carrying = e.hasBall && e.ai.runner;
   if (m > 0.12) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet

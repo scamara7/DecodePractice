@@ -16,6 +16,7 @@ const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x
 export function coverBrain(sim, e, dt) {
   const as = e.assign;
   if (as.do === 'man') return manCover(sim, e, sim.slot(as.on));
+  if (ZONES[as.zone].match && matchRead(sim, e, as)) return;
   zone(sim, e, as);
 }
 
@@ -29,7 +30,7 @@ function match(e, x, z, vx, vz, pull, top, faceX, faceZ) {
 }
 
 const play_t = (sim) => sim.play.t;
-function manCover(sim, e, r) {
+function manCover(sim, e, r, style = null) {
   if (!r) return hold(e);
   const a = e.ai, skill = (e.rt.manCover ?? 70) / 100, qb = sim.players[sim.play.qb], dir = sim.play.dir;
   // he reacts to what the receiver did a moment ago, and guesses that he keeps doing it
@@ -40,7 +41,7 @@ function manCover(sim, e, r) {
   }
   // with nobody deep behind him he stays on top and lets the short one be caught in front of him; with two safeties over
   // the top he trails and takes away everything underneath. The user can shade him either way
-  const cov = sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
+  const cov = style || sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
   const q0 = (Math.max(0, k - 7) % 24) * 4, gain = clamp((vz - H[q0 + 3]) * dir / 0.117, -9, 7), soon = clamp(down + (gain > 0 ? gain * 0.5 : gain * 0.2), 0, r.ph.vmax * 0.96); // he will be faster in a moment, or slower
   const safe = (cov === 'over' ? 3 : trail ? 1.0 : 1.7) + 0.9 * (1 - skill);
   if (over > safe * 0.8 && (down > 2.4 || sim.play.t < 0.45)) {
@@ -57,6 +58,40 @@ function manCover(sim, e, r) {
     a.jam = true; const edge = (e.rt.press ?? e.rt.manCover ?? 70) / 100 - (r.rt.release ?? 70) / 100, J = Math.max(0, sim.rng.phys.normal(62 + 130 * edge, 28)), s = hypot2(r.v.x, r.v.z) || 1; r.v.x -= r.v.x / s * J / r.mass; r.v.z -= r.v.z / s * J / r.mass; r.v.x += -inside * J * 0.35 / r.mass; if (J > 40) sim.emit('jam', { by: e.id, on: r.id });
   }
   const look = dist < 1.4 && sim.play.t > 1.7; eyes(e, look ? qb.p.x : r.p.x, 1.4, look ? qb.p.z : r.p.z);
+}
+
+/** Who is number one, two and three on each side, counted from the sideline when the ball was snapped. */
+function counted(sim) {
+  const play = sim.play; if (play.count) return play.count; const K = play.count = { L: [], R: [] };
+  for (const s of ['X', 'Y', 'Z', 'H', 'RB']) { const r = sim.slot(s); if (!r || r.side !== 'O') continue; const h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); if (q.d < -3 * YD) continue; (q.u < 0 ? K.L : K.R).push({ r, u: q.u }); }
+  K.L.sort((a, b) => a.u - b.u); K.R.sort((a, b) => b.u - a.u); K.L = K.L.map((x) => x.r); K.R = K.R.map((x) => x.r); return K;
+}
+const _m1 = {}, _m2 = {};
+/**
+ * Quarters is not four men standing in four quarters. Each of them has a man to read, and what that man does decides whom
+ * he covers. Returns true when he has somebody; until then he plays his zone.
+ *   safety   number two comes up the field: he is mine. He stays short or goes outside: I help on number one from inside
+ *   corner   number one goes up or breaks deep: mine. He stops short: I sink and look for whoever comes behind him
+ *   Palms    number two runs to the flat: the corner takes him at once, and the safety takes number one over the top
+ */
+function matchRead(sim, e, as) {
+  const play = sim.play, a = e.ai, K = counted(sim), side = as.side < 0 ? K.L : K.R, other = as.side < 0 ? K.R : K.L, one = side[0], two = side[1], out = as.side < 0 ? -1 : 1, dir = play.dir, iq = (e.rt.zoneCover ?? 70) / 100, lag = lerp(0.34, 0.16, iq);
+  const see = (r, o) => { const g = glimpse(sim, r, lag, _g), p = sim.toPlay(g.x, g.z, _q); o.u = p.u / YD; o.d = p.d / YD; o.vu = -g.vx * dir / YD; o.vd = g.vz * dir / YD; return o; }, vert = (m, d) => m.d > d && m.vd > 4.2;
+  if (a.mine !== undefined) { const r = sim.players[a.mine]; if (r.state === 'up') { manCover(sim, e, r, a.under ? 'under' : 'over'); return true; } }
+  const goes = (r) => r.ai.legs || r.ai.stalk, take = (r, under) => { a.mine = r.id; a.under = !!under; manCover(sim, e, r, under ? 'under' : 'over'); return true; };
+  // the slot runs to the flat, and somebody on this side is waiting for exactly that
+  if (as.trap === undefined) as.trap = false; const jump = play.def.id === 'palms' && two && two.slot !== 'RB' && play.t > 0.35 && play.t < 1.5 ? see(two, _m2) : null; if (jump && jump.vu * out > 3 && jump.d < 5.5 && jump.vd < 3.4) play.trapped = (play.trapped || 0) | (out > 0 ? 2 : 1);
+  const trapped = ((play.trapped || 0) & (out > 0 ? 2 : 1)) !== 0;
+  if (as.zone === 'quarterIn') {
+    if (trapped && one && goes(one)) return take(one);
+    const key = two || other[2]; if (key && goes(key) && vert(see(key, _m2), 7.5) && Math.abs(_m2.u) < 17) return take(key);
+    if (one && goes(one) && (!two || play.t > 1.1) && vert(see(one, _m1), 12.5) && _m1.vu * out < -1.5) return take(one);      // the post, once number two is no threat
+    return false;
+  }
+  if (!one) return false;
+  if (trapped && as.zone === 'trap') return take(two, true);
+  if (goes(one) && (vert(see(one, _m1), 6.5) || _m1.d > 9)) return take(one);
+  return false;
 }
 
 function zone(sim, e, as) {

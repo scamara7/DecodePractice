@@ -52,7 +52,7 @@ export class LookTable {
     const d = this.data, row = i * SLOTS * 4;
     const put = (slot, color, a = 0) => { _c.set(color); const o = row + slot * 4; d[o] = _c.r; d[o + 1] = _c.g; d[o + 2] = _c.b; d[o + 3] = a; };
     const raw = (slot, x, y, z, w) => d.set([x, y, z, w], row + slot * 4);
-    const kind = KIND[look.kind] ?? 0, team = look.team || TEAMS[0], u = team.uniforms[look.kit === 'away' ? 'away' : 'home'];
+    const kind = KIND[look.kind] ?? 0, team = look.team || TEAMS[0], u = team.uniforms[look.kit] || team.uniforms.home;
     const seed = hash(i * 7.3 + (look.number || 0) * 1.7), hat = look.helmet === false;
     const H = u.helmet, J = u.jersey, [rough, metal] = FINISH[H.finish] || FINISH.gloss;
 

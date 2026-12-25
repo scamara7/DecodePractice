@@ -1,0 +1,119 @@
+// The men behind the menus. On the title and while teams are chosen nobody plays: a few of the real players stand on the lit
+// field in the uniform that was picked and the camera drifts past them. It uses the athletes, the stadium and the lens of the
+// game, and only a handful of men, so a phone rests while the player makes up his mind.
+import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
+import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
+import { facesOf } from '../football/scouting.js';
+
+const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
+const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
+
+// ---------------------------------------------------------------- poses, in metres of a man of 1.88 who faces +z; his left is +x
+// hips [x, down, z, yaw, roll]  chest [yaw, pitch, roll]  head [yaw, pitch]  hand/elbow: where they are, foot [x, z, turned out]
+const POSES = {
+  tuck: { hips: [0.045, 0.012, 0, -4, 2], chest: [-6, -3, -2], head: [5, 1], handR: [-0.19, 1.13, 0.255], poleR: [-0.7, -0.35, -0.62], curlR: 34, turnR: -62, handL: [0.335, 0.865, 0.085], poleL: [0.45, 0, -0.9], curlL: 38, turnL: 8, footL: [0.155, 0.055, 16], footR: [-0.135, -0.035, 24], ball: true },
+  hips: { hips: [-0.035, 0.012, 0, 5, -2], chest: [4, -4, 1], head: [-6, 1], handR: [-0.235, 1.075, 0.075], poleR: [-1, 0, -0.55], curlR: 30, turnR: -40, handL: [0.235, 1.075, 0.075], poleL: [1, 0, -0.55], curlL: 30, turnL: 40, footL: [0.17, 0.02, 20], footR: [-0.17, 0.0, 22] },
+  stand: { hips: [0, 0.03, 0, 0, 0], chest: [0, 3, 0], head: [0, -5], handR: [-0.385, 0.885, 0.13], poleR: [-0.8, 0, -0.75], curlR: 70, turnR: -14, handL: [0.385, 0.885, 0.13], poleL: [0.8, 0, -0.75], curlL: 70, turnL: 14, footL: [0.2, 0.03, 18], footR: [-0.2, -0.02, 20] },
+  lean: { hips: [0.02, 0.035, -0.02, 14, 1], chest: [20, 6, -2], head: [-24, -5], handR: [-0.36, 0.9, 0.2], poleR: [-0.9, 0, -0.6], curlR: 66, turnR: -20, handL: [0.36, 0.86, 0.02], poleL: [0.6, 0, -0.9], curlL: 60, turnL: 12, footL: [0.16, 0.14, 12], footR: [-0.17, -0.09, 34] },
+};
+
+const q = new Float64Array(4), r = new Float64Array(4), v = new Float64Array(3), T3 = () => [0, 0, 0];
+const euler = (out, yaw, pitch, roll) => { // yaw about y, then pitch forward about x, then roll about z, degrees
+  const a = yaw * DEG / 2, b = pitch * DEG / 2, c = roll * DEG / 2; qSet(q, 0, 0, Math.sin(a), 0, Math.cos(a)); qSet(r, 0, Math.sin(b), 0, 0, Math.cos(b)); qMul(out, 0, q, 0, r, 0); qSet(r, 0, 0, 0, Math.sin(c), Math.cos(c)); qMul(q, 0, out, 0, r, 0); return qCopy(out, 0, q, 0), out;
+};
+const norm = (a) => { const k = 1 / (Math.hypot(a[0], a[1], a[2]) || 1); a[0] *= k; a[1] *= k; a[2] *= k; return a; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/** Rotation that turns the rest direction d0 into d and the rest hinge n0 into n (both pairs at right angles). */
+function frame(W, bone, d, n, d0, n0) {
+  const m = cross(d, n), m0 = cross(d0, n0), im = (i) => [0, 1, 2].map((k) => d[k] * d0[i] + n[k] * n0[i] + m[k] * m0[i]), x = im(0), y = im(1), z = im(2);
+  qFromAxes(W.q, bone * 4, x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]);
+}
+function put(W, bone, parent) { qRot(v, 0, W.q, parent * 4, OFFSET[bone * 3], OFFSET[bone * 3 + 1], OFFSET[bone * 3 + 2]); for (let k = 0; k < 3; k++) W.p[bone * 3 + k] = W.p[parent * 3 + k] + v[k]; }
+/** Two bones that reach for a point; the joint between them bends toward pole. */
+function reach(W, a, b, end, target, pole, d0, n0, la, lb) {
+  const S = [W.p[a * 3], W.p[a * 3 + 1], W.p[a * 3 + 2]], d = [target[0] - S[0], target[1] - S[1], target[2] - S[2]], D = clamp(Math.hypot(...d), 0.05, (la + lb) * 0.996); norm(d);
+  const along = (la * la - lb * lb + D * D) / (2 * D), h = Math.sqrt(Math.max(1e-6, la * la - along * along)), dot = pole[0] * d[0] + pole[1] * d[1] + pole[2] * d[2], p = norm([pole[0] - d[0] * dot, pole[1] - d[1] * dot, pole[2] - d[2] * dot]);
+  const up = norm([0, 1, 2].map((k) => d[k] * along + p[k] * h)), low = norm([0, 1, 2].map((k) => d[k] * (D - along) - p[k] * h)), n = norm(cross(up, low));
+  frame(W, a, up, n, d0, n0); put(W, b, a); frame(W, b, low, n, d0, n0); put(W, end, b);
+}
+const turn = (W, bone, from, x, y, z, deg) => { const s = Math.sin(deg * DEG / 2); qSet(r, 0, x * s, y * s, z * s, Math.cos(deg * DEG / 2)); qMul(W.q, bone * 4, W.q, from * 4, r, 0); };
+
+/** Writes the world pose of a man who stands at x, z and faces yaw. t only makes him breathe. */
+function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
+  const breath = Math.sin(t * 1.55 + seed * 5), sway = Math.sin(t * 0.42 + seed * 9), nod = Math.sin(t * 0.31 + seed * 3), set = (b, e) => qCopy(W.q, b * 4, e, 0), E = T3().concat(0);
+  const [hx, down, hz, hyaw, hroll] = P.hips; W.p[0] = hx + sway * 0.006; W.p[1] = 1 - down - 0.004; W.p[2] = hz;
+  euler(E, hyaw, 0, hroll); set(B.hips, E); const [cy, cp, cr] = P.chest;
+  euler(E, hyaw + (cy - hyaw) * 0.35, cp * 0.3, hroll * 0.4); put(W, B.spine1, B.hips); set(B.spine1, E);
+  euler(E, hyaw + (cy - hyaw) * 0.7, cp * 0.7 - breath * 0.4, cr * 0.5); put(W, B.spine2, B.spine1); set(B.spine2, E);
+  euler(E, cy, cp - breath * 0.9, cr); put(W, B.chest, B.spine2); set(B.chest, E);
+  const hy = P.head[0] + look + sway * 2.5, hp = P.head[1] + nod * 1.2; euler(E, (cy + hy) / 2, cp * 0.5, 0); put(W, B.neck, B.chest); set(B.neck, E); euler(E, hy, hp, 0); put(W, B.head, B.neck); set(B.head, E);
+  for (const [s, side] of [['L', 1], ['R', -1]]) {
+    const cl = B[`clavicle${s}`], ua = B[`upperArm${s}`], fa = B[`forearm${s}`], ha = B[`hand${s}`], fi = B[`fingers${s}`], f2 = B[`fingers2${s}`], th = B[`thumb${s}`], h = P[`hand${s}`], c = P[`curl${s}`];
+    put(W, cl, B.chest); turn(W, cl, B.chest, 0, 0, 1, -side * (7 - breath * 0.5)); put(W, ua, cl);
+    reach(W, ua, fa, ha, [h[0] + sway * 0.004, h[1] + breath * 0.004, h[2]], P[`pole${s}`], [side, 0, 0], [0, -side, 0], L.arm, L.fore);
+    turn(W, ha, fa, 1, 0, 0, side * P[`turn${s}`]); put(W, fi, ha); turn(W, fi, ha, 0, 0, 1, -side * c); put(W, f2, fi); turn(W, f2, fi, 0, 0, 1, -side * c * 1.2); put(W, th, ha); turn(W, th, ha, 0, side, 0, -c * 0.5);
+    const tg = B[`thigh${s}`], sh = B[`shin${s}`], fo = B[`foot${s}`], to = B[`toe${s}`], [fx, fz, out] = P[`foot${s}`], a = side * out * DEG;
+    put(W, tg, B.hips); reach(W, tg, sh, fo, [fx, L.ankle, fz], [Math.sin(a), 0, Math.cos(a)], [0, -1, 0], [1, 0, 0], L.thigh, L.shin);
+    euler(E, side * out, 0, 0); set(fo, E); put(W, to, fo); set(to, E);
+  }
+  const c = Math.cos(yaw), s = Math.sin(yaw); qSet(q, 0, 0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)); W.scale = scale;
+  for (let i = 0; i < N; i++) { const o = i * 3, X = W.p[o] * scale, Y = W.p[o + 1] * scale, Z = W.p[o + 2] * scale; W.p[o] = x + X * c + Z * s; W.p[o + 1] = Y; W.p[o + 2] = z - X * s + Z * c; qMul(r, 0, q, 0, W.q, i * 4); qCopy(W.q, i * 4, r, 0); }
+  return W;
+}
+
+// Where they stand and where the lens is, for each kind of screen. men: [0 the player's team or 1 the other, face, pose, x, z, yaw in degrees]
+const BLOCK = {
+  title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -1.02, -0.85, 14], [0, 1, 'hips', 1.0, -0.95, -14]] },
+  teams: { men: [[0, 0, 'tuck', -0.60, 0, 10], [1, 0, 'tuck', 0.60, 0, -10], [0, 2, 'stand', -1.45, -0.95, 18], [1, 2, 'stand', 1.45, -0.95, -18], [0, 1, 'hips', -2.1, -0.25, 20], [1, 1, 'hips', 2.1, -0.25, -20]] },
+};
+const AT = { x: 3, z: -9 };                             // on the field, off the painted mark, with the whole bowl behind them
+
+export class Stage {
+  constructor(app) {
+    this.app = app; this.on = false; this.scene = 'title'; this.W = Array.from({ length: MAX }, makeWorldPose); this.men = []; this.key = ''; this.t = 0; this.side = 0;
+    this.cam = { x: 0, y: 1.3, z: 5, tx: 0, ty: 1.1, tz: 0, fov: 30, sx: 0, sy: 0, fresh: true }; this.window = null; this.picked = { home: null, away: null, kits: ['home', 'away'], user: 0 };
+  }
+  /** Which menu is open. name null = none, the game has the picture. */
+  open(name) {
+    const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
+    if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
+    this.on = on; if (on) this.scene = name;
+  }
+  /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
+  pick(o) { Object.assign(this.picked, o); if (o.window) this.window = o.window; }
+
+  cast() {
+    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene === 'title', w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
+    const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}`; if (key === this.key) return; this.key = key;
+    this.men = BLOCK[solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
+      const side = s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
+      app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1 });
+      return { m, side, pose: POSES[pick], x: AT.x + x, z: AT.z + z, yaw: yaw * DEG, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
+    });
+  }
+  render(dt) {
+    const { app, cam: C } = this, a = app.athletes, solo = this.scene === 'title', w = this.window || [0, 0, 1, 1]; this.t += dt; this.cast();
+    // the lens: the men fill the free part of the screen, whatever shape it has
+    const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
+    const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in
+    const fov = 30, span = Math.max(high, broad / free), dist = span / (w[3] - w[1]) / (2 * Math.tan(fov * DEG / 2)), ang = Math.sin(this.t * 0.11) * 0.07 + (solo ? 0.16 : 0), ty = Math.max(top - span / 2, solo ? 1.0 : 0.94);
+    const want = { x: AT.x + Math.sin(ang) * dist, y: solo ? 1.05 : 1.2, z: AT.z + Math.cos(ang) * dist, tx: AT.x, ty, tz: AT.z, sx: 1 - (w[0] + w[2]), sy: (w[1] + w[3]) - 1 }, k = C.fresh ? 1 : 1 - Math.exp(-6 * dt); C.fresh = false;
+    for (const f in want) C[f] += (want[f] - C[f]) * k;
+    const cam = app.camera; cam.position.set(C.x, C.y, C.z); cam.fov = fov; cam.aspect = aspect; cam.lookAt(C.tx, C.ty, C.tz);
+    cam.setViewOffset(1000 * aspect, 1000, C.sx * 500 * aspect, C.sy * 500 * -1, 1000 * aspect, 1000); cam.updateMatrixWorld();
+
+    let ball = null;
+    this.men.forEach((m, i) => { strike(m.pose, this.W[i], { x: m.x, z: m.z, yaw: m.yaw, scale: m.scale, t: this.t, seed: m.seed }); a.setPose(i, this.W[i]); if (m.pose.ball && (!ball || m.side === (this.picked.user === 1 ? 1 : 0))) ball = i; });
+    for (let i = 0; i < a.max; i++) a.setVisible(i, i < this.men.length);
+    app.ball.group.visible = ball !== null; if (ball !== null) this.hold(this.men[ball], this.W[ball]);
+    app.ground.group.visible = false; app.words.hide(); app.fx.update(dt); a.update(cam);
+    app.world.update(dt, { camera: cam, focus: AT, excitement: 0.3, homeBias: 1, clock: 900, score: [0, 0] });
+    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
+  }
+  /** The ball lies between the forearm and the ribs. */
+  hold(m, W) {
+    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, ax = { x: p[h] - p[e], y: p[h + 1] - p[e + 1], z: p[h + 2] - p[e + 2] }, k = 0.62, s = Math.sin(m.yaw), c = Math.cos(m.yaw), inx = 0.055, up = 0.075;
+    this.app.ball.set({ x: p[e] + ax.x * k + inx * c, y: p[e + 1] + ax.y * k + up, z: p[e + 2] + ax.z * k - inx * s }, ax, 0.4);
+  }
+}

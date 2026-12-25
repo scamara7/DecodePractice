@@ -128,3 +128,24 @@ export class GroundGraphics {
     if (this.ni) { for (const [k, w] of [['position', 3], ['aSide', 2], ['aCol', 4], ['aInfo', 4]]) { const a = r.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, this.v * w); a.needsUpdate = true; } r.index.clearUpdateRanges(); r.index.addUpdateRange(0, this.ni); r.index.needsUpdate = true; }
   }
 }
+
+/** Words painted on the grass: the down and the distance, beside the ball. One textured quad, redrawn only when the words change. */
+export class TurfWords {
+  constructor(parent) { this.parent = parent; this.mesh = null; this.text = ''; }
+  hide() { if (this.mesh) this.mesh.visible = false; }
+  /** yaw: the way the reader looks. x, z: middle of the words. */
+  show(text, x, z, yaw, color = '#ffffff', ink = '#0c0c0d', alpha = 1, size = 5) {
+    if (!this.mesh) {
+      const c = this.canvas = document.createElement('canvas'); c.width = 512; c.height = 128; const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      const g = new THREE.PlaneGeometry(1, 0.25); g.rotateX(-Math.PI / 2);
+      this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.renderOrder = 4; this.mesh.position.y = 0.02; this.parent.add(this.mesh);
+    }
+    const key = text + color;
+    if (key !== this.text) {
+      this.text = key; const c = this.canvas, g = c.getContext('2d'); g.clearRect(0, 0, 512, 128); g.font = "800 92px Archivo, 'Arial Black', sans-serif"; try { g.fontStretch = 'extra-condensed'; } catch { /* older Safari keeps the normal width */ }
+      const w = Math.min(500, g.measureText(text).width + 92), x0 = 256 - w / 2; g.fillStyle = color; g.beginPath(); g.moveTo(x0, 8); g.lineTo(x0 + w - 42, 8); g.lineTo(x0 + w, 64); g.lineTo(x0 + w - 42, 120); g.lineTo(x0, 120); g.closePath(); g.fill();
+      g.fillStyle = ink; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, 256 - 18, 68, 420); this.tex.needsUpdate = true;
+    }
+    const m = this.mesh; m.visible = alpha > 0.02; m.material.opacity = alpha * 0.92; m.position.x = x; m.position.z = z; m.rotation.y = yaw + Math.PI; m.scale.set(size, 1, size * 1.75);
+  }
+}

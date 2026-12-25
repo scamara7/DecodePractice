@@ -7,7 +7,7 @@ import { Extras } from './extras.js';
 import { Show } from './show.js';
 import { FieldPaint, describe } from './paint.js';
 import { Film, Replay } from './film.js';
-import { GroundGraphics } from '../render/ground.js';
+import { GroundGraphics, TurfWords } from '../render/ground.js';
 import { Director } from '../render/director.js';
 import { Effects } from '../render/fx.js';
 import { createBall } from '../render/ball.js';
@@ -41,7 +41,7 @@ export class App {
     report('athletes'); this.athletes = await parts.createAthletes(this.renderer, this.quality); this.scene.add(this.athletes.group);
     report('stadium'); await this.buildWorld();
     this.ball = createBall(); this.scene.add(this.ball.group);
-    this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground);
+    this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground); this.words = new TurfWords(this.ground.group);
     this.fx = new Effects({ max: this.quality.tier === 'low' ? 300 : 900, amount: this.quality.config?.particles ?? 1 }); this.scene.add(this.fx.group);
     this.post = parts.createPost(this.renderer, this.scene, this.camera, this.quality);
     this.bus = parts.bus; this.audio = parts.createAudio ? parts.createAudio() : null; this.volume();
@@ -217,6 +217,7 @@ export class App {
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx);
 
     const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
+    this.show.painted(sim.game, sim.play, this.words);
     if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {
       this.ground.group.visible = true;

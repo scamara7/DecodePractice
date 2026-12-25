@@ -19,10 +19,10 @@ export class Show {
     this.box = { qb: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.blocked = 0; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.lastPhase = ''; this.blocked = 0; }
 
   update(dt) {
-    const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); }
+    const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
     // while the result card is up the lens slides, so that the pile lies above it or beside it
     const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
     if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
@@ -51,6 +51,11 @@ export class Show {
     const tall = this.app.width < this.app.height, a0 = from;
     this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const k = Math.min(1, t / 6), a = a0 + t * 0.10, r = 58 - 20 * k; return out(Math.sin(a) * r * 0.78, 25 - 13 * k, Math.cos(a) * r, 0, tall ? 7 : 4, 0, tall ? 62 : 44, 3); } });
   }
+  /** The coin toss: the captains face to face, the lens walking slowly round them. The question sits on the other side of the picture. */
+  captains() {
+    const tall = this.app.width < this.app.height;
+    this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const a = 0.35 + t * 0.045, r = tall ? 9.4 : 8.2; return out(Math.sin(a) * r, 2.5, Math.cos(a) * r, 0, 1.05, 0, tall ? 54 : 38, 3, 0, 0, 0.12, tall ? 0 : -0.3, tall ? 0.22 : 0.04); } });
+  }
   opening() {
     const { app } = this, s = app.session.sim, st = app.settings, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
     const star = (t) => ({ dur: 2.5, start: () => { const id = this.bestFace(t); if (id < 0) return; this.scene.air = { ...lower(s, id), skip: true }; this.close(id); } });
@@ -59,6 +64,22 @@ export class Show {
   closing() {
     const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
     this.play('final', [{ dur: 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => this.sweep(2.4) }, best && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
+  }
+  /** The stands answer: noise on third down when the home side defends, a roar for a big play or a hit, clapping for a first down. */
+  crowd(g) {
+    if (g.phase === this.lastPhase) return; this.lastPhase = g.phase; const { app } = this, sim = app.session.sim, w = app.world, F = app.session.facts;
+    if (g.phase === 'presnap' && g.down >= 3 && !sim.play.special && sim.play.offTeam === 1) w.react?.('thirdDown', { team: 0 });
+    if (g.phase !== 'dead' || !g.result) return; const H = honour(sim), hit = F?.hit > 480 && g.result.why === 'down' ? sim.play.tackler : -1;
+    if (hit >= 0 && H?.kind !== 'td' && H?.kind !== 'turnover') w.react?.('bigplay', { team: sim.players[hit].team });
+    else if (H && (H.kind === 'big' || H.kind === 'stop')) w.react?.(H.kind === 'big' || g.down >= 4 ? 'bigplay' : 'applause', { team: H.team });
+    else if (H?.kind === 'first') w.react?.('applause', { team: H.team });
+  }
+  /** The down and the distance on the grass, on the reader's side of the ball, until the play is under way. */
+  painted(g, play, words) {
+    const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' ? 0 : pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
+    const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, n = Math.round(g.toGo), mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
+    if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
+    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : Math.max(1, n)}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.6) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.9) : 5);
   }
   /** What the strip under the score has to say while a play is being called. */
   news(g, dt) {
@@ -113,7 +134,8 @@ export class Show {
     if (app.screen === 'title') return d.go(...this.titleShot(g, c));
     if (this.scene) { d.s.slideX = d.s.slideY = 0; return undefined; }
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
-    if (g.phase === 'final' || g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
+    if (g.phase === 'coin') { if (d.shot !== 'scene') this.captains(); return undefined; }
+    if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
     if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;

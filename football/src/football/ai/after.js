@@ -53,14 +53,39 @@ export function huddleBrain(sim, e) {
   eyes(e, g.ballX, 1.5, g.los - g.dir * 7, 0.5);
 }
 
-/** Phase 'dead'. */
+/** The row in the box score that decided the game: yards, scores and plays on defense on one scale, a little extra for winning. */
+export function decider(g) {
+  const win = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; let best = null, top = -1;
+  for (const r of g.box.players.values()) {
+    const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4 + (r.team === win ? 4 : 0);
+    if (v > top) { top = v; best = r; }
+  }
+  return best;
+}
+/** The man the winners gather round when it is over: the one who decided it, if he is on the field. */
+function finalHonour(sim) {
+  const g = sim.game, p = sim.play; if (p.finalOf === g.box) return p.honour; p.finalOf = g.box; const win = g.score[0] === g.score[1] ? -1 : g.score[0] > g.score[1] ? 0 : 1, r = decider(g); if (win < 0) return p.honour = null;
+  const e = sim.players.find((q) => r && q.team === r.team && q.num === r.num && q.team === win) || sim.players.find((q) => q.team === win && q.slot === 'QB') || sim.players[win * 11 + 5]; for (const q of sim.players) { q.ai.cheered = q.ai.joined = false; q.ai.place = undefined; }
+  return p.honour = { by: e.id, kind: 'td', team: win };
+}
+
+/** Before the kick and at the half: three captains a side at midfield, everybody else along his own sideline. */
+export function sidelineBrain(sim, e) {
+  const i = e.id % 11, s = e.team === 0 ? -1 : 1, cap = i < 3 && sim.game.phase === 'coin'; _p.x = s * (cap ? 1.7 : FIELD.HALF_W - 1.6 - (i % 2) * 0.9); _p.z = cap ? (i - 1) * 1.05 : (i - 6.5) * 1.35; const yaw = s < 0 ? Math.PI / 2 : -Math.PI / 2, key = 'S' + sim.game.phase;
+  if (e.ai.huddle !== key) { if (sim.game.phase === 'coin') { resetForPlay(e); e.p.x = _p.x; e.p.z = _p.z; e.yaw = yaw; } e.ai.huddle = key; loose(sim, e); }
+  if (e.state === 'down' && !e.body) return setState(e, 'getup'); if (e.state !== 'up' || e.body) return;
+  const d = hypot2(_p.x - e.p.x, _p.z - e.p.z); if (d > 0.3) seek(e, _p.x, _p.z, 3.4, { stop: true, yaw: d < 1.2 ? yaw : null }); else hold(e, yaw); eyes(e, 0, 1.6, 0, 0.6);
+}
+
+/** Phases 'dead' and 'final'. */
 export function afterBrain(sim, e) {
-  const g = sim.game, t = g.phaseT, r = g.result, H = honour(sim), hero = H ? sim.players[H.by] : null;
+  const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;
   if (t > 0.12 + (e.id % 5) * 0.06) loose(sim, e);
   if (e.state === 'down' && !e.body && e.stateT > 0.45) { setState(e, 'getup'); return; }     // the man with the ball gets up as well
   if (e.state !== 'up' || e.body) return;
   if (e.act) { hold(e, e.act.name === 'celebrate' ? e.yaw : null); return; }
-  if (!r || r.kick) return hold(e);
+  if (over ? !H : !r || r.kick) return hold(e);
+  if (over && e.ai.cheered && g.phaseT % 5 < 0.02) e.ai.cheered = false;                      // they keep at it
 
   if (hero && e === hero && !e.ai.cheered) {
     const speed = hypot2(e.v.x, e.v.z), big = H.kind === 'td' || H.kind === 'turnover';
@@ -81,7 +106,7 @@ export function afterBrain(sim, e) {
   }
   // the rest: a moment to breathe, then back to the huddle at a jog. Beaten men walk with their heads down.
   if (t < 0.5 + (e.id * 7 % 10) * 0.09) { hold(e); return; }
-  place(sim, e, _p); const beaten = hero && e.team !== H.team && H.kind !== 'first', d = hypot2(_p.x - e.p.x, _p.z - e.p.z), yaw = _p.yaw;
+  if (over) { _p.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W - 2); _p.z = clamp(e.p.z, -12, 12); _p.yaw = 0; } else place(sim, e, _p); const beaten = hero && e.team !== H.team && H.kind !== 'first', d = hypot2(_p.x - e.p.x, _p.z - e.p.z), yaw = _p.yaw;
   if (d < 0.4) { hold(e, yaw); return; } if (d > 3) skirt(sim, e, _p);
   seek(e, _p.x, _p.z, beaten ? 1.5 : 2.6 + (e.id % 4) * 0.35, { stop: true, yaw: d < 1.5 ? yaw : null, sprint: 0 });
   if (beaten) eyes(e, e.p.x + Math.sin(e.yaw) * 2.2, 0.2, e.p.z + Math.cos(e.yaw) * 2.2, 0.8); else eyes(e, sim.ball.p.x, 1.2, sim.ball.p.z, 0.4);

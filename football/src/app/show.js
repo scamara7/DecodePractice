@@ -3,7 +3,7 @@
 import { YD } from '../core/units.js';
 import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
-import { lower, driveSummary, quarterBreak, playerOfGame } from './airtime.js';
+import { lower, driveSummary, quarterBreak, playerOfGame, starOf } from './airtime.js';
 import { INK } from './paint.js';
 import { Replay } from './film.js';
 import { honour } from '../football/ai/after.js';
@@ -18,10 +18,10 @@ export class Show {
     this.box = { qb: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; }
 
-  update() {
-    const { app } = this, g = app.session.sim.game, d = app.director;
+  update(dt) {
+    const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); }
     // while the result card is up the lens slides, so that the pile lies above it or beside it
     const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
     if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
@@ -29,6 +29,34 @@ export class Show {
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
     if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
+  }
+  // ---------------------------------------------------------------- scenes: the opening and the end
+  /** steps: [{ dur, air, start() }]. A tap leaves the whole thing. */
+  play(name, steps, done) { this.scene = { name, steps, done, i: -1, t: 0, air: null }; this.nextStep(); }
+  nextStep() { const S = this.scene; S.i++; S.t = 0; const c = S.steps[S.i]; if (!c) { this.endScene(true); return; } S.air = c.air ? { ...c.air, skip: true } : null; c.start(); }
+  stepScene(dt) { const S = this.scene; if (!S || S.leaving) return; S.t += dt; if (S.t >= S.steps[S.i].dur) this.nextStep(); }
+  endScene(wipe) { const S = this.scene; if (!S || S.leaving) return; const f = () => { if (this.scene === S) this.scene = null; S.done?.(); }; if (wipe) { S.leaving = true; this.wipe(f); } else f(); }
+  /** A man on his own, waist up to head to toe, with his name under him. */
+  close(id) { const d = this.app.director; this.hero = id; const L = this.portrait(id); if (!L) return d.go('aerial', { cut: true, force: true }); const tall = this.app.width < this.app.height; L.sx = tall ? 0 : 0.2; L.sy = tall ? 0.1 : 0.02; L.fov = lensFor(tall ? 0.56 : 0.95, L.r); d.go('hero', { cut: true, force: true, look: L }); }
+  sweep(from) {
+    const tall = this.app.width < this.app.height, a0 = from;
+    this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const k = Math.min(1, t / 6), a = a0 + t * 0.10, r = 58 - 20 * k; return out(Math.sin(a) * r * 0.78, 25 - 13 * k, Math.cos(a) * r, 0, tall ? 7 : 4, 0, tall ? 62 : 44, 3); } });
+  }
+  opening() {
+    const { app } = this, s = app.session.sim, st = app.settings, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
+    const star = (t) => { const e = starOf(s, t); return e ? { dur: 2.5, air: lower(s, e.id), start: () => this.close(e.id) } : null; };
+    this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => this.sweep(0.6) }, star(1), star(0)].filter(Boolean));
+  }
+  closing() {
+    const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), on = s.play.honour?.by ?? -1, [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
+    this.play('final', [{ dur: 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. Nobody wins this one' }, start: () => this.sweep(2.4) }, best && { dur: 4.2, air: best, start: () => { if (on >= 0) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.5; } else this.sweep(1.2); } }].filter(Boolean));
+  }
+  /** What the strip under the score has to say while a play is being called. */
+  news(g, dt) {
+    if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
+    if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
+    if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (x) { this.strip = x; this.stripT = 6; } }
+    if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
   }
   /** Full-width stripes, and the picture changes behind them. */
   wipe(change) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f); else f(); }
@@ -41,7 +69,7 @@ export class Show {
   /** The graphic that is on the air now, or null. */
   air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) a.gauge = app.width > app.height ? this.found?.[0] || null : null; return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
   /** One tap, and the next play is on. */
-  skip() { this.app.replay = null; this.shown = this.app.session.sim.game.playNo; }
+  skip() { if (this.scene) { this.scene.leaving = false; this.endScene(false); return true; } this.app.replay = null; this.shown = this.app.session.sim.game.playNo; }
   graphics(time) { const { app } = this; this.found = measure(app.replay, app.replay.tape, app.ground, INK, time); }
   callouts(hud) { const out = this.pins; out.length = 0; if (this.app.width > this.app.height) return out; for (const p of this.found || []) { const q = hud.project(p.w.x, p.w.y, p.w.z, this.scr ||= {}); if (q.front) { p.x = q.x; p.y = q.y; out.push(p); } } return out; }
 
@@ -74,8 +102,9 @@ export class Show {
     const film = app.film || app.replay;
     if (film) { const cut = film.cut; film.cut = false; return d.go(film.cam, { cut: true, force: cut, side: film.side ?? 1, look: film.look }); }
     if (app.screen === 'title') return d.go(...this.titleShot(g, c));
+    if (this.scene) { d.s.slideX = d.s.slideY = 0; return undefined; }
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
-    if (g.phase === 'final') return d.go('aerial', { cut: d.shot !== 'aerial' });
+    if (g.phase === 'final' || g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
     if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (play.special) return d.go(b.state === 'air' ? 'kickAir' : c && c.ai.runner ? 'run' : 'kick');
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');

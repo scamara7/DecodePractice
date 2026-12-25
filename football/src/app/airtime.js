@@ -1,5 +1,7 @@
 // The numbers a broadcast puts on screen: a man's line so far, what the drive was, who decided the game.
 import { rowOf } from '../football/stats.js';
+import { decider } from '../football/ai/after.js';
+import { overall } from '../football/roster.js';
 
 const n = (v, one, many = one + 's') => `${v} ${v === 1 ? one : many}`, R = Math.round;
 
@@ -32,13 +34,14 @@ export function quarterBreak(sim, q) {
   return { type: 'strip', team: a >= b ? 0 : 1, title: `End of the ${Q[q]}`, line: a === b ? `${a} all` : a > b ? `${name(h)} ${a}, ${name(v)} ${b}` : `${name(v)} ${b}, ${name(h)} ${a}` };
 }
 
-/** Who decided the game: yards, scores and plays on defense on one scale, a little extra for winning. */
+/** The lower third for the man who decided it. */
 export function playerOfGame(sim) {
-  const g = sim.game, win = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; let best = null, top = -1;
-  for (const r of g.box.players.values()) {
-    const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4 + (r.team === win ? 4 : 0);
-    if (v > top) { top = v; best = r; }
-  }
-  if (!best) return null; const v = { pass: best.passYds * 0.045 + best.passTD * 4, run: best.rushYds * 0.1 + best.rushTD * 5, catch: best.recYds * 0.1 + best.recTD * 5, def: best.tkl * 0.8 + best.sack * 3.5 + best.pick * 6 }, lead = Object.keys(v).sort((a, b) => v[b] - v[a])[0];
+  const best = decider(sim.game); if (!best) return null;
+  const v = { pass: best.passYds * 0.045 + best.passTD * 4, run: best.rushYds * 0.1 + best.rushTD * 5, catch: best.recYds * 0.1 + best.recTD * 5, def: best.tkl * 0.8 + best.sack * 3.5 + best.pick * 6 }, lead = Object.keys(v).sort((a, b) => v[b] - v[a])[0];
   return { type: 'lower', team: best.team, num: best.num, name: best.name, sub: 'Player of the game', line: lineOf(best, lead) };
+}
+/** The best man a team has on the field, by position: quarterback, runner, receiver or whoever leads the defense. */
+export function starOf(sim, team) {
+  let best = null, top = -1; for (const e of sim.players) if (e.team === team && e.onField) { const v = overall(e.entry || e) + (/^(QB|HB|WR|TE|CB|MLB|OLB|FS|SS|DE)$/.test(e.pos) ? 3 : 0); if (v > top) { top = v; best = e; } }
+  return best;
 }

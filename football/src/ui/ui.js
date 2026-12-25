@@ -105,7 +105,7 @@ export function createUI(rootElement, bus) {
       if (lastPaused) { if (!screens.open) screens.show('pause'); } else if (screens.name === 'pause' || screens.name === 'settings' || screens.name === 'howto') screens.show('game');
     }
     // The box score follows the final whistle once the last banner has been read.
-    if (m.screen === 'game' && m.game.phase === 'final' && m.stats) { finalAt += dt; if (finalAt > 3.2 && finalAt - dt <= 3.2 && !screens.open) screens.show('post'); } else finalAt = 0;
+    if (m.screen === 'game' && m.game.phase === 'final' && m.stats && !m.scene) { finalAt += dt; if (finalAt > 0.4 && finalAt - dt <= 0.4 && !screens.open) screens.show('post'); } else finalAt = 0;
 
     const menu = screens.open, inGame = m.screen === 'game' && screens.name !== 'post';
     hudOn(inGame && !(menu && screens.covers));

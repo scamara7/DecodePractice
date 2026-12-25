@@ -1,0 +1,58 @@
+// One brain per man per tick. Brains only write intentions (cmd, look, hands, block, rush, tackle, move, throw
+// requests); physics decides what comes of them. This file only decides which brain is in charge of whom.
+import { seek, eyes, intercept } from './common.js';
+import { qbBrain } from './qb.js';
+import { lineBrain, passBlock, runBlock, blockFor, LINEMEN } from './line.js';
+import { routeBrain, ballInAirOffense } from './receivers.js';
+import { carrierBrain, handoffBrain } from './carrier.js';
+import { rushBrain } from './rush.js';
+import { coverBrain, ballInAirDefense } from './coverage.js';
+import { pursueBrain, runRecognised, escort } from './pursuit.js';
+import { betweenBrain } from './between.js';
+
+export { betweenBrain };
+
+export function runBrains(sim, dt) {
+  const phase = sim.game.phase;
+  if (phase !== 'live') { for (const e of sim.players) if (e.onField) betweenBrain(sim, e, dt); return; }
+  if (sim.play.special) return; // kicks: src/football/special.js runs all 22
+  const o = sim.play.offTeam;
+  for (const e of sim.players) {
+    e.block = e.rush = e.tackle = null;
+    if (!e.onField || e.state !== 'up') continue;
+    if (e.team === o) offense(sim, e, dt); else defense(sim, e, dt);
+  }
+}
+
+const _o = {};
+function offense(sim, e, dt) {
+  const play = sim.play, c = sim.carrier(), ball = sim.ball;
+  if (c && c.team !== e.team) return chase(e, c);                       // it was intercepted or lost
+  if (ball.state === 'loose' && ball.live) return chase(e, ball);
+  if (e.hasBall && (e.slot !== 'QB' || e.ai.runner)) return carrierBrain(sim, e, dt);
+  if (e.slot === 'QB') return qbBrain(sim, e, dt);
+  if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
+  if (c && c.ai.runner) return blockFor(sim, e, c, dt);
+  if (LINEMEN.has(e.slot)) return lineBrain(sim, e, dt);
+  if (play.off.kind === 'run') return e.slot === 'RB' ? handoffBrain(sim, e, dt) : runBlock(sim, e, dt);
+  if (e.ai.pickup) return passBlock(sim, e, dt);
+  return routeBrain(sim, e, dt);
+}
+
+function defense(sim, e, dt) {
+  const play = sim.play, c = sim.carrier(), ball = sim.ball;
+  if (c && c.team === e.team) return escort(sim, e, c, dt);
+  if (ball.state === 'loose' && ball.live) return chase(e, ball);
+  if (ball.state === 'air' && ball.kind === 'pass') return ballInAirDefense(sim, e, dt);
+  const past = c && (c.p.z - play.losZ) * play.dir > 0.3;
+  if (c && (c.ai.runner || c.slot !== 'QB' || past)) return pursueBrain(sim, e, c, dt);
+  if (runRecognised(sim, e)) return pursueBrain(sim, e, c || sim.players[play.qb], dt);
+  if (!e.assign || e.assign.do === 'rush') return rushBrain(sim, e, dt);
+  return coverBrain(sim, e, dt);
+}
+
+function chase(e, what) {
+  if (what.id === undefined) { seek(e, what.p.x, what.p.z); eyes(e, what.p.x, what.p.y, what.p.z); return; }
+  const i = intercept(e, what, _o); seek(e, i.x, i.z); eyes(e, what.p.x, 1.2, what.p.z);
+  if (Math.hypot(what.p.x - e.p.x, what.p.z - e.p.z) < 1.6) e.tackle = { on: what.id, style: 'wrap' };
+}

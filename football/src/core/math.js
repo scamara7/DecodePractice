@@ -14,6 +14,7 @@ export const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
 export const smoothstep = (a, b, v) => smooth((v - a) / (b - a));
 /** Frame-rate independent exponential approach. rate is 1/s. */
 export const damp = (cur, target, rate, dt) => target + (cur - target) * Math.exp(-rate * dt);
+export const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 export const sign = (v) => (v < 0 ? -1 : 1);
 export const hypot2 = (x, z) => Math.sqrt(x * x + z * z);
 export const dist2 = (a, b) => { const dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz); };

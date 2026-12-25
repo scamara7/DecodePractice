@@ -1,0 +1,12 @@
+{
+  "name": "pad-level",
+  "private": true,
+  "type": "module",
+  "description": "A physics-based American football simulation for the browser",
+  "scripts": {
+    "start": "node tools/serve.mjs 8080",
+    "check": "node tools/check.mjs",
+    "test": "node --test tests/",
+    "simulate": "node tools/simulate.mjs 8"
+  }
+}

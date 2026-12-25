@@ -1,0 +1,57 @@
+// The player entity: one plain object per man, reused for the whole game.
+
+export function makeEntity(id, team, entry) {
+  return {
+    id, team,
+    side: team === 0 ? 'O' : 'D',
+    slot: '', pos: entry.pos,
+    num: entry.num, first: entry.first, last: entry.last,
+    height: entry.height, mass: entry.mass,
+    rt: entry.rt, ph: entry.ph, appearance: entry.look || {}, entry,
+
+    p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, a: { x: 0, z: 0 },
+    yaw: 0, yawRate: 0,
+    cmd: { x: 0, z: 0, yaw: null, sprint: 0 },
+    look: { x: 0, y: 1.6, z: 0, w: 0 },
+    hands: { L: { x: 0, y: 0, z: 0, w: 0 }, R: { x: 0, y: 0, z: 0, w: 0 } },
+
+    state: 'up', stateT: 0,
+    act: null, stance: null,
+    engaged: null,
+    hasBall: false,
+    stamina: 1,
+    body: null,
+    anim: null,
+    ai: {},
+    assign: null,
+    onField: true,
+  };
+}
+
+/** Swap the man in an entity (substitution) without touching his place in the arrays. */
+export function dressEntity(e, entry) {
+  e.pos = entry.pos; e.num = entry.num; e.first = entry.first; e.last = entry.last;
+  e.height = entry.height; e.mass = entry.mass; e.rt = entry.rt; e.ph = entry.ph;
+  e.appearance = entry.look || {}; e.entry = entry;
+  e.stamina = entry.stamina ?? 1;
+}
+
+export function resetForPlay(e) {
+  e.v.x = e.v.y = e.v.z = 0; e.a.x = e.a.z = 0; e.p.y = 0; e.yawRate = 0;
+  e.cmd.x = e.cmd.z = 0; e.cmd.yaw = null; e.cmd.sprint = 0;
+  e.look.w = 0; e.hands.L.w = e.hands.R.w = 0;
+  e.state = 'up'; e.stateT = 0; e.act = null; e.engaged = null; e.hasBall = false; e.body = null;
+  e.ai = {}; e.assign = null; e.stance = null;
+}
+
+export function setState(e, state) { if (e.state !== state) { e.state = state; e.stateT = 0; } }
+
+/** Start a whole-body action. dur in seconds; extra fields travel with it to the animator. */
+export function startAct(e, name, dur, extra) {
+  e.act = Object.assign({ name, t: 0, dur }, extra);
+  return e.act;
+}
+
+export const speedOf = (e) => Math.sqrt(e.v.x * e.v.x + e.v.z * e.v.z);
+export const canAct = (e) => e.state === 'up' && !e.body;
+export const onFeet = (e) => e.state === 'up' || e.state === 'air' || e.state === 'contact';

@@ -75,7 +75,7 @@ function nextMan(sim, e, c) {
 }
 /** Receivers on a run: get in the way of the nearest defensive back and stay there. */
 function stalk(sim, e) {
-  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
+  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
   if (!best) return hold(e); const h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q), dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
   e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }

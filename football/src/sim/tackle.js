@@ -119,10 +119,10 @@ function held(sim, c, dt) {
     c.v.x -= fx * dt / c.mass * 0.62; c.v.z -= fz * dt / c.mass * 0.62; c.tipV.x -= fx * dt / c.mass * 0.38 * (H.h - 0.3); c.tipV.z -= fz * dt / c.mass * 0.38 * (H.h - 0.3);
     d.v.x += fx * dt / d.mass; d.v.z += fz * dt / d.mass;
     // he drives his own legs against the run, and hangs his weight on the man
-    const down = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, square = clamp01((d.p.z - c.p.z) * down / dist), drive = (260 + 620 * R(d, 'strength')) * settle * square * clamp01(1.2 - H.slip * 2); d.v.z -= down * drive * dt / d.mass;
+    const down = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, square = clamp01((d.p.z - c.p.z) * down / dist), drive = (340 + 760 * R(d, 'strength')) * settle * square * clamp01(1.2 - H.slip * 2); d.v.z -= down * drive * dt / d.mass;
     const hang = 0.34 * H.q * settle * d.mass * 9.81; c.tipV.x -= nx * hang * 0.30 / (c.mass * 1.05) * dt; c.tipV.z -= nz * hang * 0.30 / (c.mass * 1.05) * dt;
     legs *= 1 - H.q * settle * (H.h < 0.75 ? 0.85 : H.h < 0.95 ? 0.45 : 0.28); grip += H.q * settle;
-    d.v.x *= 1 - 0.9 * dt; d.v.z *= 1 - 0.9 * dt; d.p.x += d.v.x * dt; d.p.z += d.v.z * dt; d.yaw = headingOf(dx, dz);
+    const plough = 1 - (0.9 + 2.4 * H.q * settle) * dt; d.v.x *= plough; d.v.z *= plough; d.p.x += d.v.x * dt; d.p.z += d.v.z * dt; d.yaw = headingOf(dx, dz);
     if (dist < want) { const push = (want - dist) * 0.5; d.p.x -= nx * push; d.p.z -= nz * push; }
     hands(d, c, H);
     if (dist > ARM + 0.14 || H.slip > 0.26 + 0.40 * R(d, 'tackle')) letGo(sim, H, true);
@@ -132,9 +132,9 @@ function held(sim, c, dt) {
   // legs under load: he is slower the more he drags
   const s = hypot2(c.v.x, c.v.z), top = lerp(5.6, 1.2, clamp01(grip / (1.05 + 0.6 * strong))); if (s > top) { const k = 1 - Math.min(1, dt * 5) * (1 - top / s); c.v.x *= k; c.v.z *= k; }
   // his own legs keep driving forward as long as somebody has not taken them away
-  const ahead = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, prog = c.p.z * ahead; c.v.z += ahead * (330 + 560 * strong) * c.free * (1 - 0.5 * clamp01(grip - 1)) * dt / c.mass;
-  c.best = c.best === undefined ? prog : Math.max(c.best, prog); c.stuck = s < 1.35 || prog < c.best - 0.25 ? (c.stuck || 0) + dt * (0.8 + 0.6 * grip) : Math.max(0, (c.stuck || 0) - dt);
-  if (c.stuck > 0.30 + 0.30 * strong || grip > 1.7 && c.holds[0].t > 0.3) drop(sim, c, 'wrapped');
+  const ahead = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, prog = c.p.z * ahead; c.v.z += ahead * (330 + 560 * strong) * c.free * (1 - (0.72 - 0.34 * strong) * clamp01(grip)) * (1 - 0.5 * clamp01(grip - 1)) * dt / c.mass; // both arms around him leave the legs little room
+  c.best = c.best === undefined ? prog : Math.max(c.best, prog); c.stuck = s < 1.5 || prog < c.best - 0.2 ? (c.stuck || 0) + dt * (0.8 + 0.9 * grip) : Math.max(0, (c.stuck || 0) - dt);
+  if (c.stuck > 0.17 + 0.30 * strong || grip > 1.6 && c.holds[0].t > 0.25) drop(sim, c, 'wrapped');
 }
 /** Tackler's hands reach around the runner at the height he has him. */
 function hands(d, c, H) {

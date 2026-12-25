@@ -23,7 +23,7 @@ export function stepTackles(sim, dt) {
     for (const d of sim.players) {
       if (d.team === c.team || !d.onField || d.state !== 'up' || d.body || d.lunge || d.hold || (d.ai.missUntil ?? 0) > sim.t) continue;
       const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz); if (dist > 3) continue;
-      if (d.engaged) { if (dist < 0.98 && c.p.y < 0.4 && !d.ai.reached) { d.ai.reached = true; take(sim, d, c, 0.30 * (0.6 + 0.5 * R(d, 'blockShed')), 0); } continue; } // an arm out of a block
+      if (d.engaged) { if (dist < 0.86 && c.p.y < 0.4 && !d.ai.reached) { d.ai.reached = true; take(sim, d, c, 0.24 * (0.5 + 0.6 * R(d, 'blockShed')), 0); } continue; } // an arm out of a block
       const closing = -((c.v.x - d.v.x) * dx + (c.v.z - d.v.z) * dz) / (dist || 1);
       if (d.tackle || dist < 0.95) if (dist < 0.85 + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
     }
@@ -58,7 +58,7 @@ function lunge(sim, d, c, dt) {
 
 /** Nothing but air. How long it costs him depends on how much he had thrown into it. */
 function whiff(sim, d) {
-  const s = hypot2(d.v.x, d.v.z); d.ai.missUntil = sim.t + 0.55 + 0.07 * s; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72;
+  sim.emit('miss', { by: d.id }); const s = hypot2(d.v.x, d.v.z); d.ai.missUntil = sim.t + 0.55 + 0.07 * s; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72;
 }
 
 /** Pads meet. Impulse from the closing speed, height from who is lower, grip from what the arms can get around. */
@@ -111,26 +111,28 @@ function held(sim, c, dt) {
     // what it would take to move as one, and what the arms can carry
     const ux = c.v.x + c.tipV.x - d.v.x, uz = c.v.z + c.tipV.z - d.v.z, mu = c.mass * d.mass / (c.mass + d.mass), want = CHEST - 0.04, k = 5200 * (dist - want);
     let fx = mu * ux / 0.09 + nx * k, fz = mu * uz / 0.09 + nz * k; const f = Math.sqrt(fx * fx + fz * fz); H.pull = f;
-    if (f > H.cap) { fx *= H.cap / f; fz *= H.cap / f; H.slip += dt * clamp(f / H.cap - 1, 0, 3); } else H.slip = Math.max(0, H.slip - dt * 0.7);
+    if (f > H.cap) { fx *= H.cap / f; fz *= H.cap / f; H.slip += dt * clamp(f / H.cap - 1, 0, 2.2) * 0.8; } else H.slip = Math.max(0, H.slip - dt * 0.7);
     // the hands slide down a man they cannot stop
     H.h = Math.max(0.35, H.h - dt * (0.35 + 0.8 * clamp01(H.slip * 4)));
     c.v.x -= fx * dt / c.mass * 0.62; c.v.z -= fz * dt / c.mass * 0.62; c.tipV.x -= fx * dt / c.mass * 0.38 * (H.h - 0.3); c.tipV.z -= fz * dt / c.mass * 0.38 * (H.h - 0.3);
     d.v.x += fx * dt / d.mass; d.v.z += fz * dt / d.mass;
     // he drives his own legs against the run, and hangs his weight on the man
-    const drive = (420 + 620 * R(d, 'strength')) * settle * clamp01(1.2 - H.slip), bx = -sim.play.dir, along = d.team === sim.play.offTeam ? 1 : -1; d.v.z += along * sim.play.dir * -1 * -1 * drive * dt / d.mass * (sim.play.offTeam === c.team ? 1 : -1); void bx;
+    const down = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, square = clamp01((d.p.z - c.p.z) * down / dist), drive = (260 + 620 * R(d, 'strength')) * settle * square * clamp01(1.2 - H.slip * 2); d.v.z -= down * drive * dt / d.mass;
     const hang = 0.34 * H.q * settle * d.mass * 9.81; c.tipV.x -= nx * hang * 0.30 / (c.mass * 1.05) * dt; c.tipV.z -= nz * hang * 0.30 / (c.mass * 1.05) * dt;
     legs *= 1 - H.q * settle * (H.h < 0.75 ? 0.85 : H.h < 0.95 ? 0.45 : 0.28); grip += H.q * settle;
     d.v.x *= 1 - 0.9 * dt; d.v.z *= 1 - 0.9 * dt; d.p.x += d.v.x * dt; d.p.z += d.v.z * dt; d.yaw = headingOf(dx, dz);
     if (dist < want) { const push = (want - dist) * 0.5; d.p.x -= nx * push; d.p.z -= nz * push; }
     hands(d, c, H);
-    if (dist > ARM + 0.14 || H.slip > 0.16 + 0.22 * R(d, 'tackle')) letGo(sim, H, true);
+    if (dist > ARM + 0.14 || H.slip > 0.26 + 0.40 * R(d, 'tackle')) letGo(sim, H, true);
   }
   c.free = Math.max(0.12, legs); c.gripped = grip;
   if (!c.holds.length) { c.free = 1; c.gripped = 0; c.stuck = 0; return; }
   // legs under load: he is slower the more he drags
   const s = hypot2(c.v.x, c.v.z), top = lerp(5.6, 1.2, clamp01(grip / (1.05 + 0.6 * strong))); if (s > top) { const k = 1 - Math.min(1, dt * 5) * (1 - top / s); c.v.x *= k; c.v.z *= k; }
-  c.stuck = s < 1.35 ? (c.stuck || 0) + dt * (0.7 + 0.6 * grip) : Math.max(0, (c.stuck || 0) - dt);
-  if (c.stuck > 0.42 + 0.35 * strong || grip > 1.9 && c.holds[0].t > 0.35) drop(sim, c, 'wrapped');
+  // his own legs keep driving forward as long as somebody has not taken them away
+  const ahead = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, prog = c.p.z * ahead; c.v.z += ahead * (330 + 560 * strong) * c.free * (1 - 0.5 * clamp01(grip - 1)) * dt / c.mass;
+  c.best = c.best === undefined ? prog : Math.max(c.best, prog); c.stuck = s < 1.35 || prog < c.best - 0.25 ? (c.stuck || 0) + dt * (0.8 + 0.6 * grip) : Math.max(0, (c.stuck || 0) - dt);
+  if (c.stuck > 0.30 + 0.30 * strong || grip > 1.7 && c.holds[0].t > 0.3) drop(sim, c, 'wrapped');
 }
 /** Tackler's hands reach around the runner at the height he has him. */
 function hands(d, c, H) {
@@ -234,7 +236,9 @@ function bodies(sim, dt) {
 /** Knee, elbow, back or helmet on the grass with the ball in his hands. */
 function groundedCarrier(sim, e, b) {
   const touched = e.fellBy >= 0 || (e.touched !== undefined && sim.t - e.touched < 1.2) || b.t > 0.7; if (!touched) return;
-  setState(e, 'down'); const by = e.fellBy >= 0 ? e.fellBy : e.touchedBy ?? -1; sim.emit('tackle', { by, on: e.id, big: false });
+  setState(e, 'down'); const by = e.fellBy >= 0 ? e.fellBy : e.touchedBy ?? -1, ahead = e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir;
+  // forward progress: the spot is as far as he got before they drove him back
+  const z = e.best !== undefined && e.best > e.p.z * ahead ? e.best * ahead : e.p.z; sim.emit('tackle', { by, on: e.id, big: false, spot: z });
 }
 /** Physics lets go: he gets up from exactly the way he lies. */
 function rise(sim, e, b) {

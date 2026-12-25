@@ -29,3 +29,18 @@ export function intercept(e, target, out = {}) {
   out.t = t;
   return out;
 }
+
+// What people saw a moment ago. Nobody reacts at once: a defender runs to where the ball carrier was going, not to where
+// he has just decided to go. This is what makes a cut work.
+const KEEP = 40;
+export function remember(sim) {
+  const m = sim.trail || (sim.trail = { a: new Float64Array(KEEP * 4), i: 0, n: 0, id: -1 }), c = sim.carrier(); if (!c) { m.id = -1; m.n = 0; return; }
+  if (m.id !== c.id) { m.id = c.id; m.n = 0; }
+  m.i = (m.i + 1) % KEEP; m.n = Math.min(KEEP, m.n + 1); const o = m.i * 4; m.a[o] = c.p.x; m.a[o + 1] = c.p.z; m.a[o + 2] = c.v.x; m.a[o + 3] = c.v.z;
+}
+const _seen = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
+/** The ball carrier as e believes him to be: position now, as far as he can tell from `lag` seconds ago. */
+export function seen(sim, c, lag) {
+  const m = sim.trail; if (!m || m.id !== c.id || m.n < 2) return c; const k = Math.min(m.n - 1, Math.round(lag * 60)), o = ((m.i - k + KEEP) % KEEP) * 4, t = k / 60;
+  _seen.p.x = m.a[o] + m.a[o + 2] * t; _seen.p.z = m.a[o + 1] + m.a[o + 3] * t; _seen.v.x = m.a[o + 2]; _seen.v.z = m.a[o + 3]; return _seen;
+}

@@ -99,9 +99,18 @@ export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
     if (slot === 'SS' && call.shell !== 2) put(slot, a.u + Math.sign(a.u || 1) * -0.5, 6, 'safety');
     if (slot === 'MLB' && man[slot] !== 'RB') put(slot, a.u - Math.sign(a.u || 1) * 1.2, 4.6, 'lb');
   }
+  // the safety who comes down rolls away from the nickel, so that both sides have a curl and flat defender
+  const nbSide = Math.sign(out.NB.u) || 1;
+  if (!two && call.assign.SS && call.assign.SS.do === 'zone' && !call.assign.SS.zone.startsWith('deep')) put('SS', -nbSide * 6.8, 8.5, 'safety');
   for (const slot in out) {
     const a = call.assign[slot] || rush(0);
     out[slot].assign = a.do === 'man' ? { do: 'man', on: man[slot] } : { ...a };
+  }
+  // underneath zones belong to whoever stands on that side; nobody crosses the field to find his
+  const held = new Set();
+  for (const slot of ['NB', 'SS', 'WLB', 'MLB', 'CB1', 'CB2']) {
+    const as = out[slot].assign; if (as.do !== 'zone' || ZONES[as.zone].deep || ZONES[as.zone].u < 2) continue;
+    let s = Math.abs(out[slot].u) > 0.4 ? Math.sign(out[slot].u) : as.side || 1; if (held.has(as.zone + s)) s = -s; held.add(as.zone + s); as.side = s;
   }
   return out;
 }

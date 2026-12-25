@@ -5,6 +5,7 @@ import { OFFENSE, OFF, DEFENSE, DEF, alignOffense, alignDefense, routePoints, RO
 import { dressEntity, resetForPlay } from '../sim/player.js';
 import { lineup } from './roster.js';
 import { newBox, creditPlay, noteEvent, addScore } from './stats.js';
+import { blockRun } from './playbook/blocking.js';
 
 const _q = {};
 /** What a man in the backfield runs when he is given a receiver's route. */
@@ -148,12 +149,7 @@ export class Game {
       const pairs = matchInOrder(line, rushers, (a) => this.uOf(a));
       for (const [o, d] of pairs) o.ai.manId = d.id;
       if (rushers.length > line.length || rushers.some((r) => !pairs.find((p) => p[1] === r))) by.RB.ai.pickup = true;
-    } else {
-      const front = Object.values(by).filter((e) => e.side === 'D' && this.sim.toPlay(e.p.x, e.p.z, _q).d < 8 * YD && Math.abs(_q.u) < 9 * YD).sort((a, b) => this.uOf(a) - this.uOf(b));
-      const men = [...line, by.Y, ...(by.H && by.H.pos === 'FB' ? [by.H] : [])].filter(Boolean).sort((a, b) => this.uOf(a) - this.uOf(b));
-      const near = front.sort((a, b) => this.sim.toPlay(a.p.x, a.p.z, _q).d - this.sim.toPlay(b.p.x, b.p.z, {}).d).slice(0, men.length).sort((a, b) => this.uOf(a) - this.uOf(b));
-      for (const [o, d] of matchInOrder(men, near, (a) => this.uOf(a))) o.ai.manId = d.id;
-    }
+    } else blockRun(off, by, (e) => { const q = this.sim.toPlay(e.p.x, e.p.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1);
   }
   uOf(e) { return this.sim.toPlay(e.p.x, e.p.z, _q).u; }
 
@@ -206,13 +202,13 @@ export class Game {
       if (Math.abs(c.p.x) > FIELD.HALF_W - 0.1) { sim.emit('outOfBounds', { by: c.id }); return this.whistle('out', c.p.z, c); }
       const dir = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir;
       if (c.p.z * dir >= FIELD.GOAL_Z - 0.2) { sim.emit('touchdown', { team: c.team, by: c.id }); return this.whistle('touchdown', dir * FIELD.GOAL_Z, c); }
-      if (c.ai.goDown && sim.t > c.ai.goDown) return this.whistle('down', c.p.z, c);
+      if (c.state === 'down') return this.whistle('down', c.p.z, c);
     }
   }
   onEvent(e) {
     if (this.phase !== 'live') return;
     const sim = this.sim; noteEvent(this, e);
-    if (e.type === 'tackle') { const c = sim.players[e.on]; const p = sim.toPlay(c.p.x, c.p.z, _q).d / YD; e.yards = p; if (c.team === sim.play.offTeam && c.slot === 'QB' && p < 0 && sim.play.off.kind === 'pass') sim.emit('sack', { by: e.by, on: c.id, yards: p }); this.whistle('down', c.p.z, c, e); }
+    if (e.type === 'tackle') { const c = sim.players[e.on], spot = e.spot ?? c.p.z; const p = sim.toPlay(c.p.x, spot, _q).d / YD; e.yards = p; if (c.team === sim.play.offTeam && c.slot === 'QB' && p < 0 && sim.play.off.kind === 'pass') sim.emit('sack', { by: e.by, on: c.id, yards: p }); this.whistle('down', spot, c, e); }
     else if (e.type === 'incomplete') this.whistle('incomplete', sim.play.losZ);
     else if (e.type === 'catch' || e.type === 'intercept') sim.play.caught = { by: e.by, z: sim.players[e.by].p.z, t: sim.play.t };
   }

@@ -41,7 +41,7 @@ export function resetForPlay(e) {
   e.cmd.x = e.cmd.z = 0; e.cmd.yaw = null; e.cmd.sprint = 0;
   e.look.w = 0; e.hands.L.w = e.hands.R.w = 0;
   e.state = 'up'; e.stateT = 0; e.act = null; e.engaged = null; e.hasBall = false; e.body = null;
-  e.hold = null; if (e.holds) e.holds.length = 0; e.lunge = null; e.touched = undefined; e.touchedBy = -1; e.fellBy = -1; e.stuck = 0; e.gripped = 0; e.free = 1; e.hurry = 0; if (e.tip) e.tip.x = e.tip.z = e.tipV.x = e.tipV.z = 0;
+  e.hold = null; if (e.holds) e.holds.length = 0; e.lunge = null; e.touched = undefined; e.touchedBy = -1; e.fellBy = -1; e.stuck = 0; e.best = undefined; e.gripped = 0; e.free = 1; e.hurry = 0; if (e.tip) e.tip.x = e.tip.z = e.tipV.x = e.tipV.z = 0;
   e.ai = {}; e.assign = null; e.stance = null;
 }
 

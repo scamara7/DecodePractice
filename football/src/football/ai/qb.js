@@ -6,7 +6,7 @@ import { predictMan } from './routes.js';
 import { timeToCover } from '../../sim/move.js';
 import { startAct, speedOf } from '../../sim/player.js';
 import { throwBall } from '../../sim/play-ball.js';
-import { estimateFlight } from '../../sim/ball.js';
+import { flightTime } from '../../sim/ball.js';
 
 const _q = {};
 
@@ -46,12 +46,13 @@ export function qbBrain(sim, e, dt) {
     return;
   }
   const planted = d < 0.5 || play.t > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0);
-  if (!a.nextLook) { a.nextLook = play.t + 0.3; }
+  if (!a.nextLook) { a.nextLook = play.t + 0.45; }
   if (planted && play.t > a.nextLook) {
     const r = sim.players[play.focus], open = r ? openness(sim, e, r) : null;
-    const clock = clamp01((play.t - 2.1) / 1.6), brave = lerp(0.60, 0.40, Math.max(clock, press.p * 0.8));
-    if (open && open.ready && open.p > brave) return beginThrow(sim, e, r, open.power);
-    if (!open || open.ready || open.p < 0.3) { // on to the next read
+    // what he settles for goes down with the clock and with the noise around him
+    const clock = clamp01((play.t - 1.7) / 1.9), ask = lerp(6.6, 1.6, Math.max(clock, press.p * 0.75)) * (off.drop === 'three' ? 0.8 : 1);
+    if (open && open.ready && open.value > ask) return beginThrow(sim, e, r, open.power);
+    if (!open || open.ready || open.margin < -0.25 || play.focusT > 0.75) { // on to the next read
       a.i = (a.i ?? 0) + 1;
       if (a.i >= play.reads.length) { a.i = 0; a.loops = (a.loops || 0) + 1; }
       play.focus = play.reads[a.i]; play.focusT = 0;
@@ -78,39 +79,45 @@ export function pressure(sim, e) {
   return { p, from };
 }
 
-/** Can this throw be made now? Chance that the receiver gets there clean, with the speed to use. */
+/**
+ * Can this throw be made now? Plays the pass in his head: where the receiver will be, the ball's path to him, and for
+ * every defender whether he can get a hand on any part of that path in time. margin = seconds he is late by.
+ */
 export function openness(sim, qb, r) {
-  const dist = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z);
-  const route = r.ai.route, legs = r.ai.legs, kind = r.ai.kind || 'mid';
-  const speed = throwSpeed(qb, dist, kind);
-  let T = estimateFlight(dist, speed) + 0.28, at = predictMan(sim, r, T, {});
-  T = estimateFlight(hypot2(at.x - qb.p.x, at.z - qb.p.z), speed) + 0.28; at = predictMan(sim, r, T, at);
-  // he has to be coming out of his break when the ball gets there
-  const legNow = route ? route.leg : 0, brk = legs ? Math.min(r.ai.open ?? 0, legs.length - 1) : 0;
-  let ready = legNow > brk;
-  if (!ready && legs) { const g = predictMan(sim, r, Math.max(0, T - 0.35), {}); const L = legs[brk]; ready = hypot2(g.x - L.x, g.z - L.z) < 2.2 || kind === 'deep' && sim.play.t > 1.9; }
-  let worst = 9;
+  const dist = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z), route = r.ai.route, legs = r.ai.legs, kind = r.ai.kind || 'mid';
+  const P = _plan; aimFor(sim, qb, r, null, 0.26, P); const T = P.T + 0.26, at = { x: P.x, z: P.z };
+  // he has to be coming out of his break: the best throw it just before, the rest wait to see it
+  const legNow = route ? route.leg : 0, brk = legs ? Math.min(r.ai.open ?? 0, legs.length - 1) : 0; let ready = legNow > brk;
+  if (!ready && legs) { const g = predictMan(sim, r, lerp(0.08, 0.34, clamp01(((qb.rt.awareness ?? 70) - 55) / 45)) + 0.24, {}), L = legs[brk]; ready = hypot2(g.x - L.x, g.z - L.z) < 1.2 || kind === 'deep' && sim.play.t > 2.1; }
+  const up = 0.5 * 9.81 * P.T * P.T, dx = at.x - qb.p.x, dz = at.z - qb.p.z; let worst = 1.2;
   for (const d of sim.defense()) {
-    if (d.state !== 'up') continue;
-    const dx = at.x - d.p.x, dz = at.z - d.p.z, D = hypot2(dx, dz), closing = (d.v.x * dx + d.v.z * dz) / (D || 1);
-    const t = 0.24 + timeToCover(d, Math.max(0, D - 0.75), Math.max(0, closing));
-    if (t - T < worst) worst = t - T;
-    // defenders sitting in the throwing lane
-    const lx = at.x - qb.p.x, lz = at.z - qb.p.z, L2 = lx * lx + lz * lz, s = ((d.p.x - qb.p.x) * lx + (d.p.z - qb.p.z) * lz) / (L2 || 1);
-    if (s > 0.12 && s < 0.9) {
-      const off = Math.abs((d.p.x - qb.p.x) * lz - (d.p.z - qb.p.z) * lx) / Math.sqrt(L2 || 1);
-      const high = kind === 'deep' || L2 > 30 * 30 ? s > 0.25 && s < 0.8 : false;
-      if (!high) worst = Math.min(worst, (off - 0.8) / 4.2 - 0.1);
+    if (d.state !== 'up' || d.engaged) continue; const see = 0.26 + (d.assign && d.assign.do === 'man' ? 0.10 : 0);
+    for (let k = 2; k <= 6; k++) {
+      const q = k / 6, y = 1.95 - 0.4 * q + up * q * (1 - q); if (y > 2.75) continue;
+      const x = qb.p.x + dx * q, z = qb.p.z + dz * q, ex = x - d.p.x, ez = z - d.p.z, D = hypot2(ex, ez); if (D > 16) continue;
+      const need = see + timeToCover(d, Math.max(0, D - (k === 6 ? 0.8 : 0.65)), Math.max(0, (d.v.x * ex + d.v.z * ez) / (D || 1))), late = need - 0.26 - P.T * q + (k < 6 ? 0.06 : 0); if (late < worst) worst = late;
     }
   }
-  return { p: sigmoid((worst + 0.02) * 7), ready, T, at, power: kind === 'deep' ? 0.55 : 0.75, margin: worst };
+  const air = (at.z - sim.play.losZ) * sim.play.dir / YD, D = hypot2(dx, dz), hit = lerp(0.97, 0.60, clamp01((D - 8) / 38)), pc = hit * sigmoid((worst - 0.02) * 7), pick = 0.17 * sigmoid((-worst - 0.05) * 9);
+  return { p: sigmoid((worst + 0.02) * 7), ready, T, at, power: kind === 'deep' ? 0.55 : 0.75, margin: worst, air, value: pc * (3.2 + 1.05 * clamp(air, -3, 11) + 0.42 * Math.max(0, air - 11)) - 42 * pick };
 }
 
+const _plan = { x: 0, z: 0, T: 0, speed: 0, loft: 0 };
+/** Speed and arc for the distance: short ones firm, medium ones driven, deep ones with just enough air to drop in. */
 function throwSpeed(qb, dist, kind) {
-  const arm = (qb.rt.throwPower ?? 80) / 100, max = 22.5 + 4.8 * arm;           // 50 to 61 mph
-  if (kind === 'deep') return max * 0.98;
-  return clamp(15.5 + dist * 0.42, 15, max);
+  const max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100;                       // 50 to 61 mph
+  return dist > 30 || kind === 'deep' ? clamp(17 + dist * 0.24, 19, max) : clamp(15.5 + dist * 0.42, 15, max * 0.98);
 }
+/** Where to throw so that ball and man get there together, `wait` seconds from now. power null = the passer's own choice. */
+function aimFor(sim, qb, r, power, wait, out) {
+  let D = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z); const kind = r.ai.kind || 'mid'; let T = 0;
+  for (let i = 0; i < 3; i++) {
+    out.speed = power === null ? throwSpeed(qb, D, kind) : lerp(14.5, 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, power); out.loft = power === null && D > 26 ? 0.12 : 0;
+    T = flightTime(D, out.speed, out.loft); predictMan(sim, r, T + wait, _at); out.x = _at.x; out.z = _at.z; D = hypot2(_at.x - qb.p.x, _at.z - qb.p.z);
+  }
+  out.T = T; return out;
+}
+const _at = {};
 
 export function beginThrow(sim, e, r, power = 0.75) {
   if (!r) return;
@@ -122,19 +129,15 @@ function releasing(sim, e) {
   const th = sim.play.throwing, r = sim.players[th.to];
   hold(e, yawTo(e, r.p.x, r.p.z)); eyes(e, r.p.x, 1.5, r.p.z);
   if (sim.play.t < th.at) return;
-  const kind = r.ai.kind || 'mid', D0 = hypot2(r.p.x - e.p.x, r.p.z - e.p.z);
-  const user = sim.settings.user === e.team;
-  const speed = user ? lerp(14.5, 22.5 + 4.8 * (e.rt.throwPower ?? 80) / 100, th.power) : throwSpeed(e, D0, kind);
-  let T = estimateFlight(D0, speed), at = predictMan(sim, r, T, {});
-  for (let i = 0; i < 2; i++) { T = estimateFlight(hypot2(at.x - e.p.x, at.z - e.p.z), speed); at = predictMan(sim, r, T, at); }
+  const kind = r.ai.kind || 'mid', user = sim.settings.user === e.team, P = aimFor(sim, e, r, user ? th.power : null, 0, _plan), at = { x: P.x, z: P.z }, speed = P.speed, loft = P.loft;
   const D = hypot2(at.x - e.p.x, at.z - e.p.z);
   // accuracy: angle and distance error grow with depth, pressure and moving feet
   const acc = D < 11 ? e.rt.accShort : D < 21 ? e.rt.accMid : e.rt.accDeep;
-  const sd = lerp(0.052, 0.018, clamp01(((acc ?? 75) - 40) / 60)) * (1 + 0.9 * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e));
+  const sd = lerp(0.046, 0.015, clamp01(((acc ?? 75) - 40) / 60)) * (1 + 0.8 * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e));
   const rng = sim.rng.phys, side = rng.normal(0, sd) * D, long = rng.normal(0, sd * 1.25) * D, ux = (at.x - e.p.x) / (D || 1), uz = (at.z - e.p.z) / (D || 1);
   const target = { x: at.x + uz * side + ux * long, z: at.z - ux * side + uz * long, y: (kind === 'deep' ? 1.9 : 1.55) + rng.normal(0, 0.10 + 0.012 * D) };
   target.y = clamp(target.y, 0.35, 3.0);
-  const s = throwBall(sim, e, target, speed, { loft: kind === 'deep' && !user ? 0.5 : user && D > 25 ? 0.35 : 0, to: r.id });
+  const s = throwBall(sim, e, target, speed, { loft, to: r.id });
   sim.play.throwing = null; sim.play.thrown = { t: sim.play.t, air: sim.toPlay(at.x, at.z, _q).d, to: r.id };
   sim.emit('throw', { by: e.id, to: r.id, speed: s.speed, dist: D });
 }

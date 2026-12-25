@@ -1,59 +1,86 @@
 // The man with the ball, and the back who is about to get it.
-import { hypot2, headingOf, wrap } from '../../core/math.js';
-import { YD } from '../../core/units.js';
+//
+// He looks down a fan of headings and asks of each: how far do I get before somebody has me? Free defenders run to cut
+// him off, blocked ones are obstacles with arms, his own men are obstacles without. He takes the heading that is worth
+// the most yards, pays for every turn with speed, and once he has nothing better he puts his pads down and goes forward.
+import { clamp, clamp01, hypot2, headingOf, wrap } from '../../core/math.js';
+import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, eyes } from './common.js';
 import { startAct, speedOf } from '../../sim/player.js';
+import { timeToCover } from '../../sim/move.js';
+import { runnerMove, canMove, carryOf } from '../../sim/moves.js';
 
-const _q = {};
+const _q = {}, _l = { r: 0, by: null, blocked: false };
+const FAN = [0, 0.18, -0.18, 0.38, -0.38, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1, 1.38, -1.38];
 
 export function handoffBrain(sim, e) {
-  const qb = sim.players[sim.play.qb], play = sim.play;
-  if (play.t < (play.off.scheme === 'draw' ? 0.9 : 0.12)) return hold(e, play.dir > 0 ? 0 : Math.PI);
-  const d = seek(e, qb.p.x + 0.35 * Math.sign(e.p.x - qb.p.x || 1), qb.p.z, 5.2);
-  if (d < 0.75 && qb.hasBall) {
-    sim.giveBall(e); e.ai.runner = true; e.ai.aim = play.holeU;
-    startAct(e, 'takeHandoff', 0.35); startAct(qb, 'handoff', 0.45);
+  const qb = sim.players[sim.play.qb], play = sim.play, scheme = play.off.scheme, wait = scheme === 'draw' ? 0.85 : scheme === 'power' ? 0.16 : 0.1;
+  if (play.t < wait) return hold(e, play.dir > 0 ? 0 : Math.PI);
+  // from the gun he crosses in front of the quarterback, from under centre he comes past him on the side of the run
+  const s = -play.dir * Math.sign(play.holeU || 1), gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : 0.42 * s, z = gun ? 0.42 : 0.1; if (!gun) e.ai.deep = true;
+  const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : 5.4);
+  eyes(e, qb.p.x + s * 3, 1.3, qb.p.z + play.dir * 6);
+  if (d < 0.85 && qb.hasBall) {
+    sim.giveBall(e); e.ai.runner = true; e.ai.aim = play.holeU; carryOf(e).side = carryOf(e).want = play.holeU > 0 ? 'R' : 'L';
+    startAct(e, 'takeHandoff', 0.4); startAct(qb, 'handoff', 0.5);
     sim.emit('handoff', { by: qb.id, to: e.id });
   }
 }
 
-/** The man with the ball: look at every direction he could run and take the one that lives longest. */
-export function carrierBrain(sim, e, dt) {
-  const play = sim.play, dir = e.team === play.offTeam ? play.dir : -play.dir, a = e.ai;
-  if (a.goDown && sim.t > a.goDown) return;
-  if (!a.next || sim.t > a.next) {
-    a.next = sim.t + 0.09;
-    const s0 = speedOf(e), face = headingOf(0, dir), cur = s0 > 1.5 ? headingOf(e.v.x, e.v.z) : face;
-    const behind = (e.p.z - play.losZ) * dir < 0.5 && a.aim !== undefined;
-    let best = -1e9, bh = face;
-    for (let i = -7; i <= 7; i++) {
-      const h = face + i * 0.2, hx = Math.sin(h), hz = Math.cos(h);
-      let free = 14; // metres he can run this way before someone has him
-      for (const d of sim.players) {
-        if (d.team === e.team || d.state !== 'up') continue;
-        const dx = d.p.x - e.p.x, dz = d.p.z - e.p.z;
-        const busy = d.engaged ? 2.6 : 0;
-        for (let r = 1.5; r < free; r += 1.5) {
-          const px = dx - hx * r, pz = dz - hz * r, reach = 0.9 + (d.engaged ? 0.15 : 0);
-          const td = Math.max(0, hypot2(px, pz) - reach) / (d.ph.vmax * 0.82) + 0.15 + busy;
-          if (td < r / Math.max(4.5, s0 * 0.5 + e.ph.vmax * 0.42)) { free = r; break; }
-        }
+/** How far he gets on heading h. Fills _l and returns metres to the first man who has him. */
+function look(sim, e, h, near, most) {
+  const hx = Math.sin(h), hz = Math.cos(h), v0 = Math.max(1.2, e.v.x * hx + e.v.z * hz); let r = 0.6; _l.by = null; _l.blocked = false;
+  for (; r <= most; r += r < 4 ? 0.7 : 1.3) {
+    const x = e.p.x + hx * r, z = e.p.z + hz * r, t = timeToCover(e, r, v0); if (Math.abs(x) > FIELD.HALF_W - 0.4) { _l.by = null; _l.blocked = false; return r - 0.4; }
+    for (const d of near) {
+      if (d.team === e.team) { // a friend in the way: only if he is still going to be there
+        const k = Math.min(t, 0.6), ox = d.p.x + d.v.x * k - x, oz = d.p.z + d.v.z * k - z; if (r < 3 && ox * ox + oz * oz < 0.30) { _l.by = null; _l.blocked = true; return r; }
+        continue;
       }
-      for (const o of sim.players) { // do not run up a teammate's back
-        if (o === e || o.team !== e.team || o.state !== 'up') continue;
-        const dx = o.p.x - e.p.x, dz = o.p.z - e.p.z, along = dx * hx + dz * hz, off = Math.abs(dx * hz - dz * hx);
-        if (along > 0.2 && along < 2.2 && off < 0.6) free = Math.min(free, along + 0.8);
-      }
-      const gain = Math.cos(h - face), xEnd = e.p.x + hx * Math.min(free, 8);
-      let score = free * (0.35 + 0.65 * gain) - 0.9 * Math.abs(wrap(h - cur));
-      if (Math.abs(xEnd) > 23.4) score -= 4;
-      if (behind) { const p = sim.toWorld(a.aim * YD, 1.5, _q); score -= 1.6 * Math.abs(wrap(h - headingOf(p.x - e.p.x, p.z - e.p.z))); }
-      if (score > best) { best = score; bh = h; }
+      if (d.engaged || d.state !== 'up') { const k = Math.min(t, 0.45), ox = d.p.x + d.v.x * k - x, oz = d.p.z + d.v.z * k - z, reach = d.engaged ? 0.92 + 0.35 * clamp01(t - 0.5) : 0.6; if (ox * ox + oz * oz < reach * reach) { _l.by = d; _l.blocked = true; return r; } continue; }
+      const ox = x - d.p.x - d.v.x * 0.18, oz = z - d.p.z - d.v.z * 0.18, D = Math.sqrt(ox * ox + oz * oz) - 0.95;
+      if (D < 0 || D / (d.ph.vmax * 0.84) + 0.20 < t) { _l.by = d; return r; }
     }
-    a.h = bh;
   }
-  const v = e.ph.vmax;
-  e.cmd.x = Math.sin(a.h) * v; e.cmd.z = Math.cos(a.h) * v; e.cmd.yaw = null; e.cmd.sprint = 1;
+  return most;
+}
+
+/** The man with the ball. */
+export function carrierBrain(sim, e, dt) {
+  const play = sim.play, dir = e.team === play.offTeam ? play.dir : -play.dir, a = e.ai, face = headingOf(0, dir), s0 = speedOf(e);
+  if (!a.next || sim.t > a.next) {
+    a.next = sim.t + 0.1; const near = a.near || (a.near = []); near.length = 0;
+    for (const d of sim.players) if (d !== e && d.onField && d.state !== 'down' && !(d.body && d.state === 'falling' && d.team === e.team)) { const dx = d.p.x - e.p.x, dz = d.p.z - e.p.z; if (dx * dx + dz * dz < 260 && dz * dir > -7) near.push(d); }
+    const cur = s0 > 1 ? headingOf(e.v.x, e.v.z) : face, behind = (e.p.z - play.losZ) * dir < 0.3 && a.aim !== undefined && e.team === play.offTeam, togo = Math.abs(dir * FIELD.GOAL_Z - e.p.z);
+    let best = -1e9, bh = a.h ?? face, br = 0, by = null, blocked = false;
+    for (const f of FAN) {
+      const h = face + f, r = look(sim, e, h, near, 15), gain = Math.min(r * Math.cos(f), togo + 2), who = _l.by;
+      let v = gain + (r >= 15 ? 1.5 : 0) + 1.1 * Math.cos(f) - 0.62 * Math.abs(wrap(h - cur)) * (0.4 + s0 * 0.22) + (a.h !== undefined && Math.abs(wrap(h - a.h)) < 0.1 ? 0.35 : 0);
+      if (_l.blocked) v += 0.5 * Math.cos(f);                                          // an arm from a blocked man is not a tackle yet
+      if (behind) { const p = sim.toWorld(a.aim * YD, 1.2 * YD, _q); v -= 1.25 * Math.abs(wrap(h - headingOf(p.x - e.p.x, p.z - e.p.z))) * clamp01(2.4 - play.t); }
+      if (v > best) { best = v; bh = h; br = r; by = who; blocked = _l.blocked; }
+    }
+    a.h = bh; a.free = br; a.wall = by;
+    if (sim.settings.user !== e.team || sim.settings.auto) moves(sim, e, dir, near, br, by, blocked, togo);
+  }
+  const v = e.ph.vmax; e.cmd.x = Math.sin(a.h) * v; e.cmd.z = Math.cos(a.h) * v; e.cmd.yaw = null; e.cmd.sprint = 1;
+  // patience behind the line: let the blocks form, then go
+  if ((e.p.z - play.losZ) * dir < -1.2 && e.team === play.offTeam && a.aim !== undefined && a.free < 1.8 && play.t < 1.5) { e.cmd.x *= 0.78; e.cmd.z *= 0.78; }
+  if (a.free < 1.6 && a.wall) e.cmd.low = 0.9;
   eyes(e, e.p.x + e.cmd.x * 2, 1.5, e.p.z + e.cmd.z * 2);
 }
 
+/** What he does about the man in front of him. One answer per man, and it costs him if it is the wrong one. */
+function moves(sim, e, dir, near, free, by, blocked, togo) {
+  const a = e.ai, rt = e.rt; if ((a.moved ?? -9) > sim.t - 0.9 || e.holds && e.holds.length) return;
+  let d = null, best = 0.55; const s = speedOf(e);
+  for (const q of near) { if (q.team === e.team || q.engaged || q.state !== 'up') continue; const dx = q.p.x - e.p.x, dz = q.p.z - e.p.z, D = hypot2(dx, dz), close = -((q.v.x - e.v.x) * dx + (q.v.z - e.v.z) * dz) / (D || 1), t = (D - 0.8) / Math.max(1, close); if (close > 1 && t < best) { best = t; d = q; } }
+  const c = carryOf(e); c.cover = near.some((q) => q.team !== e.team && hypot2(q.p.x - e.p.x, q.p.z - e.p.z) < 1.8) ? 0.7 : 0;
+  if (!d) return; const r = sim.rng.ai, fx = e.v.x / (s || 1), fz = e.v.z / (s || 1), dx = d.p.x - e.p.x, dz = d.p.z - e.p.z, D = hypot2(dx, dz) || 1, ahead = (dx * fx + dz * fz) / D, side = Math.sign(dx * fz - dz * fx) || 1; // side: +1 he is on my left
+  a.moved = sim.t;
+  if (e.slot === 'QB' && (e.p.z - sim.play.losZ) * dir > 0 && togo > 3) { runnerMove(sim, e, 'slide'); return; }
+  if (togo < 2.2 && r.chance(0.75)) { runnerMove(sim, e, 'dive'); return; }
+  const agile = ((rt.elusive ?? rt.agility ?? 65) - 40) / 60, power = ((rt.trucking ?? 60) - 40) / 60, w = { juke: ahead > 0.75 && s > 3 ? 0.25 + 1.2 * agile : 0, spin: ahead > 0.4 && s > 3 ? 0.08 + 0.35 * agile : 0, stiffarm: ahead < 0.88 && s > 3.5 ? 0.8 * ((rt.stiffArm ?? 65) - 35) / 60 : 0, truck: ahead > 0.72 ? 0.2 + 1.1 * power * clamp(e.mass / d.mass, 0.7, 1.3) : 0, none: 0.9 };
+  const keys = Object.keys(w), pick = r.weighted(keys, keys.map((k) => w[k])); if (pick === 'none' || !canMove(e, pick)) return;
+  runnerMove(sim, e, pick, { side: -side, on: d.id });
+}

@@ -33,31 +33,54 @@ function nearestRusher(sim, e) {
   return best;
 }
 
+/** Run blocking: his job comes from playbook/blocking.js. Pull, double, climb, then drive his man out of the way. */
 export function runBlock(sim, e) {
-  let d = e.ai.manId !== undefined ? sim.players[e.ai.manId] : null;
-  if (!d || d.state !== 'up') d = null;
-  if (!d) { // climb to whoever threatens the hole
-    let bd = 9;
-    const hole = sim.toWorld(sim.play.holeU * YD, 4 * YD, _q);
-    for (const q of sim.defense()) {
-      if (q.state !== 'up' || q.engaged) continue;
-      const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + 0.4 * hypot2(q.p.x - hole.x, q.p.z - hole.z);
-      if (s < bd) { bd = s; d = q; }
-    }
+  const job = e.ai.job, play = sim.play, t = play.t, c = sim.carrier(), run = c && c.ai.runner && (c.p.z - play.losZ) * play.dir > 1.5;
+  if (!job) return e.pos === 'WR' ? stalk(sim, e) : blockFor(sim, e, c || sim.players[play.qb]);
+  if (play.off.scheme === 'draw' && t < 0.75) return passBlock(sim, e);
+  if (job.pull && job.pull.length) {
+    const p = job.pull[0], w = sim.toWorld(p.u * YD, p.d * YD, _q), m = job.man !== undefined ? sim.players[job.man] : null;
+    if (m && hypot2(m.p.x - e.p.x, m.p.z - e.p.z) < 1.8) job.pull.length = 0;
+    else { if (seek(e, w.x, w.z, 99, { yaw: job.pull.length > 1 ? null : play.dir > 0 ? 0 : Math.PI }) < 0.9) job.pull.shift(); return; }
   }
-  if (!d) return seek(e, e.p.x, e.p.z + sim.play.dir * 3, 4);
-  const p = sim.toPlay(d.p.x, d.p.z, _q), side = Math.sign(p.u - sim.play.holeU * YD) || 1;
-  // drive him away from the hole and downfield
-  const w = Math.sign(-sim.play.dir * side);
-  e.block = { on: d.id, kind: 'drive', x: w * 0.75, z: sim.play.dir * 0.66 };
-  const i = intercept(e, d, _o);
-  seek(e, i.x - w * 0.25, i.z, 99, { yaw: yawTo(e, d.p.x, d.p.z) });
+  let d = job.man !== undefined ? sim.players[job.man] : null; if (d && (d.state !== 'up' || run && behind(sim, e, d, c))) { d = null; job.man = undefined; }
+  // the double team first, as long as the linebacker is not on him
+  if (job.help !== undefined) {
+    const h = sim.players[job.help], close = d && hypot2(d.p.x - e.p.x, d.p.z - e.p.z) < 2.1;
+    if (h.state === 'up' && t < job.until && !close) d = h; else job.help = undefined;
+  }
+  const g = e.engaged; if (g && !g.lead) d = g.d;                       // hands on a man: finish him
+  if (!d) d = g ? g.d : nextMan(sim, e, c);
+  if (!d) return seek(e, e.p.x, e.p.z + play.dir * 3, 4);
+  const p = sim.toPlay(d.p.x, d.p.z, _q), man = d.id === job.man || d.id === job.help;
+  let pu = job.push.u, pd = job.push.d;
+  if (!man || p.d > 2.5 * YD) { const s = Math.sign(p.u - play.holeU * YD) || 1; pu = s * 0.7; pd = 0.7; }
+  const w = -play.dir * pu, z = play.dir * pd; e.block = { on: d.id, kind: 'drive', x: w, z };
+  if (e.engaged) return;
+  // get between him and the hole: aim at the shoulder on the side the ball is going
+  const i = intercept(e, d, _o), far = hypot2(d.p.x - e.p.x, d.p.z - e.p.z); seek(e, i.x - w * Math.min(0.5, far * 0.3), i.z - z * 0.2, 99, { yaw: yawTo(e, d.p.x, d.p.z) }); e.cmd.low = 0.6;
   eyes(e, d.p.x, 1.3, d.p.z);
+}
+const behind = (sim, e, d, c) => (d.p.z - c.p.z) * sim.play.dir < -1.5;
+/** Nobody left on his card: the most dangerous free man near the hole. */
+function nextMan(sim, e, c) {
+  let best = null, bd = 9; const hole = sim.toWorld(sim.play.holeU * YD, 4 * YD, _q), x = c && c.ai.runner ? c.p.x : hole.x, z = c && c.ai.runner ? c.p.z + sim.play.dir * 3 : hole.z;
+  for (const q of sim.defense()) {
+    if (q.state !== 'up' || q.engaged || (q.p.z - e.p.z) * sim.play.dir < -1.2) continue;
+    const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + 0.5 * hypot2(q.p.x - x, q.p.z - z); if (s < bd) { bd = s; best = q; }
+  }
+  return best;
+}
+/** Receivers on a run: get in the way of the nearest defensive back and stay there. */
+function stalk(sim, e) {
+  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
+  if (!best) return hold(e); const h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q), dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
+  e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }
 
 export function blockFor(sim, e, c) {
-  let best = null, bd = 12;
-  for (const q of sim.defense()) {
+  let best = e.engaged ? e.engaged.d : null, bd = 12;
+  if (!best) for (const q of sim.defense()) {
     if (q.state !== 'up' || q.engaged) continue;
     const a = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), b = hypot2(q.p.x - c.p.x, q.p.z - c.p.z), s = a + 0.35 * b;
     if (s < bd) { bd = s; best = q; }

@@ -1,7 +1,7 @@
 // Running a route, and predicting where a man who is running one will be.
 // The prediction is honest: a shadow of the receiver runs the same code with the same legs.
 import { clamp, hypot2, wrap, headingOf } from '../../core/math.js';
-import { stepMove } from '../../sim/move.js';
+import { stepMove, copyMotion } from '../../sim/move.js';
 import { FIELD } from '../../core/units.js';
 
 /** Speed a man can carry through a cut of angle a (radians): gentle bends cost nothing, a dig costs a lot. */
@@ -53,7 +53,7 @@ const gst = { leg: 0 };
 /** Where e will be in T seconds if nobody touches him. out {x, z, vx, vz}. */
 export function predictMan(sim, e, T, out = {}) {
   const g = ghost;
-  g.p.x = e.p.x; g.p.y = 0; g.p.z = e.p.z; g.v.x = e.v.x; g.v.y = 0; g.v.z = e.v.z; g.yaw = e.yaw; g.ph = e.ph; g.rt = e.rt; g.stamina = e.stamina;
+  g.p.x = e.p.x; g.p.y = 0; g.p.z = e.p.z; g.v.x = e.v.x; g.v.y = 0; g.v.z = e.v.z; g.yaw = e.yaw; g.ph = e.ph; g.rt = e.rt; g.stamina = e.stamina; copyMotion(g, e);
   const legs = e.ai.legs;
   gst.leg = e.ai.route ? e.ai.route.leg : 0; gst.near = undefined;
   const h = 1 / 20; let t = 0;

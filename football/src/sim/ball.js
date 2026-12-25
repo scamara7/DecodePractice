@@ -95,8 +95,13 @@ export function solveThrow(from, to, speed, { loft = 0, cd = 0.15 } = {}) {
   return { x: (dx / D) * s * Math.cos(th), y: s * Math.sin(th), z: (dz / D) * s * Math.cos(th), t: r.t, speed: s, angle: th };
 }
 
-/** Quick flight-time estimate for decisions, without solving the arc. */
-export const estimateFlight = (D, speed) => D / Math.max(6, speed * 0.93 - D * 0.045);
+const known = new Map(), zero = { x: 0, y: 1.9, z: 0 }, there = { x: 0, y: 1.55, z: 0 };
+/** Flight time of a throw over D metres, exactly as solveThrow would fly it. Answers are remembered. */
+export function flightTime(D, speed, loft = 0) {
+  const d = Math.max(1, Math.round(D * 2) / 2), v = Math.round(speed * 2) / 2, key = d * 1e6 + v * 1e3 + loft * 100; let t = known.get(key);
+  if (t === undefined) { there.z = d; t = solveThrow(zero, there, v, { loft, cd: 0.14 }).t; if (known.size > 20000) known.clear(); known.set(key, t); }
+  return t * (D > 1 ? D / d : 1);
+}
 
 /** Where the ball will be after time t (from now), ignoring the ground. out {x,y,z}. */
 export function predictBall(b, t, out) {

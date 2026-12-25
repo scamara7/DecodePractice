@@ -43,7 +43,7 @@ export function playBall(sim, e) {
   }
   if (!best) { hold(e, yawTo(e, b.p.x, b.p.z)); return -9; }
   const d = hypot2(best.x - e.p.x, best.z - e.p.z);
-  const v = Math.min(e.ph.vmax, best.t > 0.12 ? d / Math.max(0.1, best.t - 0.06) : 99);
+  const v = bestSlack < 0.3 ? 99 : Math.min(e.ph.vmax, d / Math.max(0.1, best.t - 0.12)); // no time to spare: run
   seek(e, best.x, best.z, Math.max(v, Math.min(d * 6, 3)), { yaw: d < 2.5 && speedOf(e) < 4 ? yawTo(e, b.p.x, b.p.z) : null });
   eyes(e, b.p.x, b.p.y, b.p.z);
   return bestSlack;

@@ -64,20 +64,21 @@ function tryCatch(sim) {
   predictBall(b, TICK, _p);
   if (Math.hypot(_p.x - e.p.x, _p.z - e.p.z) < n.d && n.d > 0.25) return;
   e.ai.triedAt = sim.t;
-  const contested = sim.players.some((o) => o.team !== e.team && o.state === 'up' && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.0);
-  const hands = (e.rt.hands ?? 60) / 100;
-  let p = offense ? 0.72 + 0.27 * hands : 0.18 + 0.3 * hands;
-  if (contested) p -= offense ? 0.28 - 0.14 * ((e.rt.contested ?? 60) / 100) : 0.06;
-  p -= clamp(n.d - 0.35, 0, 0.5) * 0.55 + (b.touched ? 0.2 : 0);
+  const rival = sim.players.find((o) => o.team !== e.team && o.onField && o.state === 'up' && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.05), contested = !!rival;
+  const hands = (e.rt.hands ?? (offense ? 55 : 45)) / 100, wide = clamp((n.d - 0.38) / 0.4, 0, 1), fast = clamp01((hypot2(b.v.x, b.v.z) - 19) / 9), aware = e.ai.seeBall === undefined || sim.t - e.ai.seeBall > 0.32; let p;
+  // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
+  if (offense) p = 0.90 + 0.085 * hands - 0.30 * wide - 0.05 * fast - (contested ? 0.40 - 0.26 * ((e.rt.contested ?? 60) / 100) : 0) - (b.to !== e.id ? 0.08 : 0);
+  else p = (0.05 + 0.34 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
+  if (b.touched) p *= 0.4;
   if (rng.chance(clamp01(p))) {
     startAct(e, 'catch', 0.45);
     sim.giveBall(e);
     e.ai.runner = true;
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });
   } else {
-    sim.emit(offense && !contested ? 'drop' : 'breakup', { by: contested && offense ? near.find((q) => q.e.team !== e.team)?.e.id ?? e.id : e.id });
+    const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) startAct(e, 'swat', 0.55);
     b.touched = true;
-    b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = Math.abs(b.v.y) * 0.3 + rng.range(0, 2);
+    b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(0.25) ? rng.range(0.5, 3) : rng.range(-4, -1);
     b.cd = 0.45; b.tumble = 12;
   }
 }

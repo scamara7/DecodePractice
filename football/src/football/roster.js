@@ -2,7 +2,8 @@
 import * as Ratings from './ratings.js';
 import { Rng } from '../core/rng.js';
 
-const NEED = { QB: 2, HB: 3, FB: 1, WR: 6, TE: 3, T: 4, G: 3, C: 2, DE: 4, DT: 4, OLB: 3, MLB: 2, CB: 5, FS: 2, SS: 2, K: 1, P: 1, LS: 1 };
+/** The 46: how many men a team carries at each position. */
+export const NEED = { QB: 2, HB: 3, FB: 1, WR: 6, TE: 3, T: 4, G: 3, C: 2, DE: 4, DT: 4, OLB: 3, MLB: 2, CB: 5, FS: 2, SS: 2, K: 1, P: 1, LS: 1 };
 /** Who can stand in when a position has run out of bodies. */
 const COVER = { FB: ['TE', 'HB'], TE: ['T', 'WR'], WR: ['HB', 'TE'], HB: ['FB', 'WR'], T: ['G'], G: ['C', 'T'], C: ['G'], DE: ['OLB', 'DT'], DT: ['DE'], OLB: ['MLB', 'DE'], MLB: ['OLB'], CB: ['FS', 'SS'], FS: ['SS', 'CB'], SS: ['FS', 'CB'], K: ['P'], P: ['K'], LS: ['C'] };
 

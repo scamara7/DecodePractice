@@ -192,7 +192,7 @@ export class Game {
     for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
-    this.protection(off, by);
+    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def);
   }
   giveRoute(e, what) {
     const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];
@@ -274,12 +274,12 @@ export class Game {
   /** Time has run out in this quarter. The situation waits in this.up, or on the field if a play was about to start. */
   endQuarter() {
     this.clockRunning = false; const q = this.quarter, s = this.sim.settings, tie = this.score[0] === this.score[1];
-    if (q === 4 && !tie || q >= 5) return this.over();
+    if (q === 4 && !tie || q >= 5 && !(s.must && tie)) return this.over(); // a playoff game goes on until somebody wins
     this.sim.emit('quarterEnd', { quarter: q });
     if (q === 2) { this.setPhase('halftime'); this.up = null; this.choice = null; this.result = null; return; }
-    this.quarter++; this.clock = this.quarter === 5 ? s.quarterLen * 10 / 15 : s.quarterLen;
+    this.quarter++; this.clock = this.quarter >= 5 ? s.quarterLen * 10 / 15 : s.quarterLen;
     if (this.quarter === 5) { this.up = null; this.timeouts = [2, 2]; this.had = [false, false]; this.notice = 'Overtime'; return this.toss(); }
-    this.notice = `End of the ${q === 1 ? 'first' : 'third'} quarter`;
+    this.notice = q > 4 ? 'Still level. Another overtime' : `End of the ${q === 1 ? 'first' : 'third'} quarter`;
     // ends swap, the situation does not
     this.attack = -this.attack; this.los = -this.los; this.first = -this.first; this.ballX = -this.ballX; if (this.up) this.up.x = -this.up.x;
     if (this.phase === 'presnap' || this.phase === 'playcall') { this.playClock = 40; this.playCall(); }

@@ -32,6 +32,8 @@ const NUMBERS = {
   OLB: [[40, 59], [0, 9]], MLB: [[40, 59]], CB: [[0, 9], [20, 39]], FS: [[20, 39], [1, 9]], SS: [[20, 39], [1, 9]], K: [[1, 19]], P: [[1, 19]], LS: [[40, 49]],
 };
 
+export const numbersFor = (pos) => NUMBERS[pos].flatMap(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
+
 export function makePlayer(pos, level, rng, used) {
   const kinds = KINDS[pos], kind = kinds ? rng.weighted(Object.keys(kinds), Object.values(kinds).map((k) => k[0])) : 'standard', [, b, extra] = kinds ? kinds[kind] : [1, [0, 0, 0, 0, 0, 0], {}];
   const t = BODY[pos], d = (level - 80) * 0.35, r = (base, sd = 4) => clamp(Math.round(rng.normal(base, sd)), 30, 99), body = (i) => r(t[i] + b[i] + d, 2.4), skill = (base) => r(base, 3.4), L = level;

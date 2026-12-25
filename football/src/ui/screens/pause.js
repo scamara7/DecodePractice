@@ -12,7 +12,7 @@ export function createPause(env, bus) {
     ${row('data-go="settings"', 'Settings', '', 'Picture, sound, controls')}
     ${row('data-pause="quit"', 'Leave the game', 'quit', 'This game is not saved')}</nav></section>`);
   const r = refs(el), when = textCell(r.when), left = htmlCell(r.left), quit = textCell(r.quit);
-  let sure = false;
+  let sure = false, last = 'This game is not saved';
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pause]');
     if (!b) return;
@@ -23,7 +23,7 @@ export function createPause(env, bus) {
   });
   return {
     el, covers: false,
-    enter() { sure = false; quit('This game is not saved'); },
+    enter(p, m) { sure = !!m?.career?.on; last = sure ? 'Kept as it stands. Go on whenever you like' : 'This game is not saved'; quit(last); },
     update(m) {
       const n = m.game.timeouts[m.userTeam ?? 0];
       when(`${quarterText(m.game.quarter)} quarter, ${clockText(m.game.clock)} left`);

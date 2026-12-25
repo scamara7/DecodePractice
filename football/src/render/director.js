@@ -159,11 +159,12 @@ const SHOTS = {
 const ZERO = { x: 0, z: 0 }, HERO = { az: 0.6, r: 5.8, h: 1.25, fov: 34 };
 export const SHOT_NAMES = Object.keys(SHOTS);
 
-// One number that follows another with weight: critically damped, and told how fast its target moves, so it does not lag.
+// One number that follows another with weight: critically damped. exact 1: it knows how fast its target moves and stays on it.
+// exact 0: it trails a fast man by 2 v / w, about two metres at a sprint. The playing cameras are set up with that trail: it is what makes speed felt.
 class Follow {
   constructor(x = 0) { this.x = x; this.v = 0; }
   set(x, v = 0) { this.x = x; this.v = v; }
-  to(target, w, dt, vt = 0) { const e = this.x - target, u = this.v - vt, k = (u + w * e) * dt, f = Math.exp(-w * dt); this.x = target + (e + k) * f; this.v = vt + (u - w * k) * f; return this.x; }
+  to(target, w, dt, vt = 0, exact = 0) { const e = this.x + vt * dt * exact - target, u = this.v - vt, k = (u + w * e) * dt, f = Math.exp(-w * dt); this.x = target + (e + k) * f; this.v = vt + (u - w * k) * f; return this.x; }
 }
 
 export class Director {
@@ -184,13 +185,13 @@ export class Director {
   update(dt, ctx) {
     const s = this.s, f = this.f; s.t += dt; s.dt = dt; this.clock += dt;
     let W; if (this.free) { const q = this.free; W = out(q.p.x, q.p.y, q.p.z, q.t.x, q.t.y, q.t.z, q.fov, q.tau ? 1 / q.tau : 60); } else W = SHOTS[this.shot](ctx, s);
-    keepIn(W.p); W.sx += s.slideX; W.sy += s.slideY;
+    keepIn(W.p); const wx = (W.sx || 0) + s.slideX, wy = (W.sy || 0) + s.slideY; // never written back: a shot may hand out the same object every time
     const dx = W.t.x - W.p.x, dy = W.t.y - W.p.y, dz = W.t.z - W.p.z, flat = Math.hypot(dx, dz), dist = Math.hypot(flat, dy), yaw = Math.atan2(dx, dz), pitch = Math.atan2(dy, flat);
     if (s.fresh) this.dof = W.dof || 0; // a new picture is sharp at once
-    if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(W.sx); f.sy.set(W.sy); s.fresh = false; } else if (dt > 0) {
+    if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(wx); f.sy.set(wy); s.fresh = false; } else if (dt > 0) {
       // a new shot takes hold gently: the crane has to get moving first
-      const w = W.w * lerp(0.6, 1, clamp01(s.t / 0.7)), now = f.yaw.x; f.x.to(W.t.x, w, dt, W.vx); f.y.to(W.t.y, w * 0.8, dt); f.z.to(W.t.z, w, dt, W.vz);
-      f.yaw.to(now + wrap(yaw - now), w * 0.72, dt); f.pitch.to(pitch, w * 0.72, dt); f.dist.to(dist, w * 0.72, dt); f.fov.to(W.fov, 3, dt); f.sx.to(W.sx, 5, dt); f.sy.to(W.sy, 5, dt);
+      const w = W.w * lerp(0.6, 1, clamp01(s.t / 0.7)), now = f.yaw.x, on = this.shot === 'replay' ? 1 : 0; f.x.to(W.t.x, w, dt, W.vx, on); f.y.to(W.t.y, w * 0.8, dt); f.z.to(W.t.z, w, dt, W.vz, on);
+      f.yaw.to(now + wrap(yaw - now), w * 0.72, dt); f.pitch.to(pitch, w * 0.72, dt); f.dist.to(dist, w * 0.72, dt); f.fov.to(W.fov, 3, dt); f.sx.to(wx, 5, dt); f.sy.to(wy, 5, dt);
     }
     const c0 = Math.cos(f.pitch.x), D = f.dist.x, t = this.t, p = this.p; t.x = f.x.x; t.y = f.y.x; t.z = f.z.x; this.fov = f.fov.x;
     p.x = t.x - Math.sin(f.yaw.x) * c0 * D; p.z = t.z - Math.cos(f.yaw.x) * c0 * D; p.y = Math.max(0.35, t.y - Math.sin(f.pitch.x) * D); keepIn(p);

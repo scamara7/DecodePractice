@@ -168,7 +168,7 @@ export class Show {
     } else {
       this.hero = H ? H.by : g.result?.by >= 0 ? g.result.by : play.thrown?.to >= 0 ? play.thrown.to : play.qb;
       // a man under a pile is not a picture: stay wide until he is on his feet
-      const e = sim.players[this.hero]; if ((e.body || e.state !== 'up') && t < 4) return;
+      const e = sim.players[this.hero]; if ((e.body || e.state !== 'up') && t < 4) { if (d.shot !== 'pile') d.go('pile', { cut: Math.hypot(d.t.x - e.p.x, d.t.z - e.p.z) > 14 }); return; }
     }
     const look = this.portrait(this.hero, d.shot === 'hero' ? d.s.look?.az : null, H && (H.kind === 'td' || H.kind === 'turnover')); this.blocked = 0; this.heroCheck = t + 0.4;
     if (look) d.go('hero', { cut: true, force: true, look });

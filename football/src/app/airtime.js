@@ -45,3 +45,8 @@ export function playerOfGame(sim) {
 export function starsOf(sim, team, count) {
   return sim.players.filter((e) => e.team === team && e.onField && /^(QB|HB|WR|TE|CB|MLB|OLB|FS|SS|DE)$/.test(e.pos)).sort((a, b) => overall(b.entry) - overall(a.entry)).slice(0, count);
 }
+/** The best man of the half in one sentence, for the halftime card. */
+export function leaders(sim) {
+  let best = null, top = 0; for (const r of sim.game.box.players.values()) { const v = r.passYds * 0.45 + r.passTD * 15 + r.rushYds + r.rushTD * 20 + r.recYds + r.recTD * 20 + r.sack * 25 + r.pick * 30; if (v > top) { top = v; best = r; } }
+  return best ? `${full(sim, best)}, ${sim.teams[best.team].city}: ${lineOf(best, best.passYds > best.rushYds ? 'pass' : best.rushYds > best.recYds ? 'run' : 'catch')}.` : '';
+}

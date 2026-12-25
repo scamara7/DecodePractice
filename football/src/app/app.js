@@ -198,10 +198,9 @@ export class App {
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
       if (this.settings.haptics !== false) this.input?.rumble?.(Math.min(1, e.impulse / 700), 120);
-      if (e.impulse > 210 && this.screen === 'game') hud.pin('hit', 'Hit force', Math.round(e.force || e.impulse / 0.12 / 4.448).toLocaleString('en-US'), 'lb', 2400, { x: e.x, y: 1.9, z: e.z }, 1.5, sim.t);
+      if ((e.impulse > 330 || (e.impulse > 210 && sim.game.phase === 'dead')) && this.screen === 'game') hud.pin('hit', 'Hit force', Math.round(e.force || e.impulse / 0.12 / 4.448).toLocaleString('en-US'), 'lb', 2400, { x: e.x, y: 1.9, z: e.z }, 1.5, sim.t);
     } else if (e.type === 'tackle') this.fx.scuff(P(e.on).x, P(e.on).z, 0, 0, 0.9);
     else if (e.type === 'footstep' && e.speed > 5) this.fx.scuff(e.x, e.z, 0, 0, 0.05);
-    else if (e.type === 'throw' && !e.away && this.screen === 'game') hud.pin('throw', 'Throw', Math.round(toMph(e.speed)), 'mph', 65, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 0.9, sim.t);
     else if (e.type === 'catch' && this.screen === 'game') { const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
     const w = { touchdown: 'touchdown', sack: 'sack', intercept: 'turnover', recover: 'turnover', drop: 'groan', kickoff: 'kickoff', fieldgoal: 'score' }[e.type]; if (w) this.world.react?.(w, e);

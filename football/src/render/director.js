@@ -43,12 +43,12 @@ const SHOTS = {
     if (!tall) {
       const fov = lerp(48, 40, clamp01((c.aspect - 1.3) / 0.9)), half = Math.tan(fov * DEG / 2) * c.aspect; let wide = 9;
       for (const r of c.receivers) wide = Math.max(wide, Math.abs(r.x - c.ballX) + 1.4);
-      const need = clamp(wide / half, 14, 21) * s.zoom, depth = Math.max(0, (c.losZ - qb.z) * d), f = c.focus, back = Math.max(need, depth + 8), k = f ? clamp((f.x - qb.x) * 0.14, -3, 3) : 0;
+      const need = clamp(wide / half, pre ? 13 : 11, pre ? 17 : 13) * s.zoom, depth = Math.max(0, (c.losZ - qb.z) * d), f = c.focus, back = Math.max(need, depth + 10.6), k = f ? clamp((f.x - qb.x) * (pre ? 0.14 : 0.26), -4.5, 4.5) : 0;
       const deep = f && !pre ? clamp((f.z - c.losZ) * d * 0.18, 0, 4) : 0;
-      return out(lerp(c.ballX, qb.x, 0.6) - k * 0.8, 4.2 + need * 0.17, c.losZ - d * (back - deep * 0.7), c.ballX * 0.88 + k, 0.7, c.losZ + d * (11 + deep), fov, 4);
+      return out(lerp(c.ballX, qb.x, 0.6) - k * 0.8, 3.4 + need * 0.17, c.losZ - d * (back - deep * 0.7), c.ballX * 0.88 + k, 0.7, c.losZ + d * (6.5 + deep), fov, 4);
     }
     // upright phone: find the swing and the distance that fit quarterback and receiver, with the others as company
-    const fov = 66, hh = Math.atan(Math.tan(fov * DEG / 2) * c.aspect) * 0.80, b0 = (pre ? 12.5 : 10) * s.zoom, was = s.swing ?? 0, f = c.focus || (c.receivers[0] ?? c.ball);
+    const fov = 65, hh = Math.atan(Math.tan(fov * DEG / 2) * c.aspect) * 0.80, b0 = (pre ? 9.8 : 8.2) * s.zoom, was = s.swing ?? 0, f = c.focus || (c.receivers[0] ?? c.ball);
     let best = 1e9, bp = 0, bb = b0, by = 0;
     for (let i = -8; i <= 8; i++) for (let j = 0; j < 4; j++) {
       const phi = i * 4.5 * DEG, b = b0 + j * 1.5, px = qb.x - Math.sin(phi) * b, pz = -b * Math.cos(phi); // z from here on is measured downfield from him
@@ -57,22 +57,22 @@ const SHOTS = {
       const over = Math.max(0, (hi - lo) / 2 - hh); cost += over * over * 90; let mid = (lo + hi) / 2; const slack = Math.max(0, hh - (hi - lo) / 2);
       let m = 0, n = 0; for (const r of c.receivers) { const w = pre ? 1 : (r.z - f.z) * (r.z - f.z) + (r.x - f.x) * (r.x - f.x) < 150 ? 1 : 0.35; m += aim(r) * w; n += w; } if (n) mid += clamp(m / n - mid, -slack, slack);
       for (const r of c.receivers) { const o = Math.max(0, Math.abs(aim(r) - mid) - hh * 1.1); cost += Math.min(0.12, o * o) * (pre ? 1.6 : 0.7); }
-      cost += phi * phi * 0.28 + (b - b0) * (b - b0) * 0.0032 + (phi - was) * (phi - was) * 0.35;
+      cost += phi * phi * 0.28 + (b - b0) * (b - b0) * 0.0045 + (phi - was) * (phi - was) * 0.35;
       if (cost < best) { best = cost; bp = phi; bb = b; by = mid; }
     }
-    s.swing = damp(was, bp, 5, s.dt || 0); const px = qb.x - Math.sin(bp) * bb, pz = qb.z - d * Math.cos(bp) * bb, h = (6.0 + (bb - 10) * 0.38) * lerp(1, s.zoom, 0.5), L = 17;
-    return out(px, h, pz, px + Math.sin(by) * L, h - L * 0.235, pz + d * Math.cos(by) * L, fov, c.live ? 4.2 : 3.4);
+    s.swing = damp(was, bp, 5, s.dt || 0); const px = qb.x - Math.sin(bp) * bb, pz = qb.z - d * Math.cos(bp) * bb, h = (1 + bb * 0.60) * lerp(1, s.zoom, 0.4), L = 17;
+    return out(px, h, pz, px + Math.sin(by) * L, h - L * 0.35, pz + d * Math.cos(by) * L, fov, c.live ? 4.2 : 3.4);
   },
   // A called run before the runner has the ball: his eyes, the line and the gap he is heading for.
   hand(c, s) {
-    const tall = TALL(c), r = c.user || c.qb || c.ball, d = c.dir, hole = c.ballX + (c.holeX ?? 0), x = lerp(r.x, hole, 0.35), yaw = Math.atan2((hole - x) * 0.5, 9 * d), back = Math.max(tall ? 6.4 : 7.6, 0) * s.zoom;
-    return chase(x, r.z, yaw, back + (c.live ? 0 : 1), (tall ? 5.2 : 4.3) * s.zoom, tall ? 7 : 8, 0.7, tall ? 68 : SHORT(c) ? 46 : 50, 4.5, 0, 0);
+    const tall = TALL(c), r = c.user || c.qb || c.ball, d = c.dir, hole = c.ballX + (c.holeX ?? 0), x = lerp(r.x, hole, 0.35), yaw = Math.atan2((hole - x) * 0.5, 9 * d), back = (tall ? 5.8 : 7.4) * s.zoom;
+    return chase(x, r.z, yaw, back + (c.live ? 0 : 0.8), (tall ? 4.9 : 4.3) * s.zoom, tall ? 5 : 8, 0.7, tall ? 70 : SHORT(c) ? 46 : 50, 4.5, 0, 0);
   },
   // The ball is in the air: get down behind the man who is running under it and hold ball, man and defender.
   air(c, s) {
     const tall = TALL(c), L = c.landing || c.ball, d = c.dir, k = smooth(1 - (c.landing ? c.landing.left / Math.max(0.5, c.landing.flight) : 0)), who = c.target || c.user || L, q = c.qb || c.ball;
-    const x = lerp(lerp(c.ball.x, L.x, 0.6 + 0.3 * k), who.x, 0.45), z = lerp(lerp(c.ball.z, L.z, 0.62 + 0.3 * k), who.z, 0.45), yaw = clamp(Math.atan2(L.x - q.x, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5);
-    const back = lerp(tall ? 12.5 : 13, tall ? 8.2 : 8.6, k) * s.zoom, high = lerp(tall ? 7.4 : 6, tall ? 4.6 : 3.9, k) + c.ball.y * 0.10, v = c.targetV;
+    const x = lerp(lerp(c.ball.x, L.x, 0.6 + 0.3 * k), who.x, 0.45 + 0.4 * k), z = lerp(lerp(c.ball.z, L.z, 0.62 + 0.3 * k), who.z, 0.45 + 0.4 * k), yaw = clamp(Math.atan2(L.x - q.x, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5);
+    const back = lerp(tall ? 11 : 11.5, tall ? 7 : 7.4, k) * s.zoom, high = lerp(tall ? 7.2 : 5.6, tall ? 4.4 : 3.6, k) + c.ball.y * 0.10, v = c.targetV;
     return chase(x, z, d > 0 ? yaw : Math.PI - yaw, back, high, lerp(4, 4.5, k), lerp(1.4, 0.9, k) + c.ball.y * 0.22 * (1 - k), tall ? 66 : SHORT(c) ? 45 : 48, 4.6, v ? v.x * 0.5 : 0, v ? v.z * 0.5 : 0);
   },
   // Behind the man with the ball. Close enough to see his feet; the hole in the middle of the picture.
@@ -81,9 +81,9 @@ const SHOTS = {
     const goal = (FIELD.GOAL_Z * d - r.z) * d; // metres to the goal line: near it the camera looks for the pylon, not for the stands
     const turn = clamp(Math.atan2(v.x, Math.max(2.5, v.z * d + 2)) * (0.25 + 0.25 * open), -0.42, 0.42) * fast, yaw = d > 0 ? turn : Math.PI - turn;
     const lead = clamp(v.x * 0.34, -2.2, 2.2), edge = Math.max(0, Math.abs(r.x) - (FIELD.HALF_W - 5)) * Math.sign(r.x), x = r.x + lead * 0.55 - edge * 0.12;
-    const back = (tall ? 7.0 : SHORT(c) ? 7.4 : 7.8) * s.zoom - fast * 0.5, high = lerp(tall ? 4.9 : 4.0, tall ? 3.7 : 2.9, open * (0.4 + 0.6 * fast)) * lerp(1, s.zoom, 0.6), ahead = lerp(tall ? 5.0 : 6, tall ? 6.4 : 8, open) - (goal < 9 && goal > 0 ? (9 - goal) * 0.18 : 0);
+    const back = (tall ? 5.9 : SHORT(c) ? 6.8 : 7.4) * s.zoom - fast * 0.4, high = lerp(tall ? 4.7 : 4.0, tall ? 3.3 : 2.8, open * (0.4 + 0.6 * fast)) * lerp(1, s.zoom, 0.6), ahead = lerp(tall ? 3.2 : 6, tall ? 4.6 : 8, open) - (goal < 9 && goal > 0 ? (9 - goal) * 0.18 : 0);
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
-    return out(x - lead * 0.35 - sn * back, high, r.z - cs * back, x + lead * 0.6 + sn * ahead, 0.75, r.z + cs * ahead, (tall ? 64 : SHORT(c) ? 44 : 48) + fast * (tall ? 9 : 8), 7, v.x, v.z);
+    return out(x - lead * 0.35 - sn * back, high, r.z - cs * back, x + lead * 0.6 + sn * ahead, 0.75, r.z + cs * ahead, (tall ? 68 : SHORT(c) ? 45 : 48) + fast * (tall ? 7 : 8), 7, v.x, v.z);
   },
   // They took it from us and run at the camera: back away from them, never spin round.
   back(c, s) {

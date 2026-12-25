@@ -11,7 +11,7 @@ const FILES = ['field', 'crowd', 'beds'];
 
 /** options.context: a ready-made context, used by tests/pages/sound.html to render whole plays into a file. */
 export function createAudio(options = {}) {
-  let ctx = null, out, duck, bus = {}, far, room, sprites = {}, beds = null, view = null, sim = null, quiet = 1, closed = false, loading = null;
+  let ctx = null, out, duck, grass, bus = {}, far, room, sprites = {}, beds = null, view = null, sim = null, quiet = 1, closed = false, loading = null;
   const lvl = { master: 1, crowd: 0.8, hits: 1, field: 0.8, voices: 0.8, music: 0.7, ui: 1 }, live = [], last = {}, stands = new Stands(), steps = new Map();
   let lastPads = 0, padsIn = 0, lastPhase = '', sayAt = 0, nextNumber = 0, numberClip = 0, tick = 0, chantOn = null, talking = 0;
   const awake = () => ctx.state === 'running' || !!options.context;
@@ -26,9 +26,9 @@ export function createAudio(options = {}) {
     glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 2.2; glue.attack.value = 0.02; glue.release.value = 0.24; // evens out the stands only: a hit must not be turned down because the crowd is loud
     stop.threshold.value = -4; stop.knee.value = 0; stop.ratio.value = 20; stop.attack.value = 0.001; stop.release.value = 0.09;  // nothing leaves above full scale
     out.connect(stop); const trim = ctx.createGain(); trim.gain.value = 0.84; stop.connect(trim); trim.connect(ctx.destination);
-    duck = ctx.createGain(); glue.connect(duck); duck.connect(out);
-    room = ctx.createConvolver(); room.normalize = true; room.buffer = bowl(ctx, 1.5); const wet = ctx.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(out);
-    for (const k of BUSES) { const g = bus[k] = ctx.createGain(); g.gain.value = (lvl[k] ?? 0.8) * TRIM[k]; g.connect(k === 'crowd' || k === 'music' ? glue : out); }
+    grass = ctx.createGain(); grass.connect(out); duck = ctx.createGain(); glue.connect(duck); duck.connect(out);
+    room = ctx.createConvolver(); room.normalize = true; room.buffer = bowl(ctx, 1.5); const wet = ctx.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(grass);
+    for (const k of BUSES) { const g = bus[k] = ctx.createGain(); g.gain.value = (lvl[k] ?? 0.8) * TRIM[k]; g.connect(k === 'crowd' || k === 'music' ? glue : k === 'ui' ? out : grass); }
     for (const [k, v] of [['hits', 0.2], ['field', 0.34], ['voices', 0.42]]) { const s = ctx.createGain(); s.gain.value = v; bus[k].connect(s); s.connect(room); }
     // far away the air takes the top off a sound: one shared filter for each bus instead of one for each voice
     far = {}; for (const k of ['hits', 'field', 'voices']) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3400; f.Q.value = 0.4; f.connect(bus[k]); far[k] = f; }
@@ -150,7 +150,7 @@ export function createAudio(options = {}) {
       if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { const c = stands.dead(sim); if (c && ctx.currentTime - (last['at' + c.clip] || -9) > 0.5) crowd(c.clip, c.gain, c.pick, c.wait); } lastPhase = g.phase; }
       if (!still && !title) { line(dt, s); feet(); }
       if ((tick = (tick + 1) % 5) || !beds) return; // ten or so times a second is enough for the slow things
-      const t = ctx.currentTime; quiet = still ? 0.3 : title ? 0.6 : 1; const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
+      const t = ctx.currentTime; quiet = s.paused ? 0 : still ? 0.3 : title ? 0.55 : 1; set(grass.gain, s.paused ? 0 : title ? 0.3 : 1, t); const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
       set(beds.quiet.g.gain, b.quiet * quiet * wave, t); set(beds.charged.g.gain, b.charged * quiet * wave * 0.9, t); set(beds.roar.g.gain, b.roar * quiet * (2 - wave) * 1.9, t); set(beds.roar.f.frequency, 2600 + 9000 * b.bright, t); set(beds.charged.f.frequency, 3000 + 7000 * b.bright, t);
       const want = still || title ? 0 : b.chant;
       if (want > 0.05 && !chantOn && sprites.crowd) { const a = play('crowd', 'defense', { loop: true, gain: 0, pan: -0.6, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0, pan: 0.6, wait: 0.026, bus: 'crowd', rank: 3 }); if (a && c) chantOn = [a, c]; }

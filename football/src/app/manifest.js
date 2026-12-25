@@ -1,10 +1,10 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 3975261;
+export const TOTAL = 4411382;
 export const FILES = {
  "src/anim/action-times.js": 1961,
  "src/anim/actions.js": 1598,
  "src/anim/ik.js": 4489,
- "src/anim/library.js": 4438,
+ "src/anim/library.js": 4388,
  "src/anim/motion.js": 41233,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
@@ -19,6 +19,7 @@ export const FILES = {
  "src/audio/audio.js": 13571,
  "src/audio/crowd.js": 3684,
  "src/config.js": 869,
+ "src/core/bytes.js": 641,
  "src/core/math.js": 5274,
  "src/core/rng.js": 2680,
  "src/core/units.js": 2154,
@@ -47,13 +48,13 @@ export const FILES = {
  "src/football/teams.js": 10742,
  "src/input/bindings.js": 7707,
  "src/input/input.js": 19997,
- "src/main.js": 2942,
+ "src/main.js": 2943,
  "src/render/athlete-atlas.js": 6918,
  "src/render/athlete-look.js": 7263,
  "src/render/athlete-mesh.js": 2342,
  "src/render/athlete-rig.js": 5816,
  "src/render/athlete-shader.js": 24336,
- "src/render/athlete.js": 8735,
+ "src/render/athlete.js": 8691,
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 15702,
  "src/render/crowd.js": 40864,
@@ -125,7 +126,7 @@ export const FILES = {
  "src/ui/wordmark.js": 2167,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.bin": 224174,
+ "assets/anim/motion.json": 298912,
  "assets/look/fonts/COL.woff2": 2596,
  "assets/look/fonts/MEM.woff2": 2832,
  "assets/look/fonts/ORL.woff2": 2496,
@@ -144,12 +145,12 @@ export const FILES = {
  "assets/look/sky/overcast-2048.webp": 32786,
  "assets/look/sky/overcast-4096.webp": 75508,
  "assets/look/sky/skies.json": 1072,
- "assets/models/athlete.bin": 1082472,
+ "assets/models/athlete.json": 1443308,
  "assets/models/face.webp": 44828,
  "assets/ui/archivo.woff2": 67788,
  "css/art.css": 2604,
  "css/hud.css": 22128,
  "css/menus.css": 21601,
  "css/paper.css": 7697,
- "css/ui.css": 7821
+ "css/ui.css": 7820
 };

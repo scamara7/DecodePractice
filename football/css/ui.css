@@ -1,7 +1,7 @@
 /* The pieces every part of the interface is built from: type, colour, buttons, rulers, sliders.
    Black and white like an official's shirt, one accent (the colour of a penalty flag), and the two teams.
    Everything is measured in rem: src/ui/layout.js sets the size of one rem for the screen it is on. */
-@font-face { font-family: Archivo; src: url(../assets/ui/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: block; }
+@font-face { font-family: Archivo; src: url(../assets/ui/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 .ui {
   --ink: #0c0c0d; --paper: #fff; --flag: #ffcc00; --dim: #c5c7ca; --line: #3a3c40; --team: #0e4a3b;

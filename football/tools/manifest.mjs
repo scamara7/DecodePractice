@@ -14,10 +14,11 @@ while (todo.length) {
   }
 }
 const mods = [...seen].filter((f) => f !== 'src/app/manifest.js').sort();
-const data = [...walk('assets'), ...walk('css')].filter((f) => !/\.(md|txt|json5)$/.test(f)).sort();
+for (const f of walk('assets')) if (f.endsWith('.bin')) writeFileSync(join(ROOT, f.replace(/bin$/, 'json')), JSON.stringify({ bytes: readFileSync(join(ROOT, f)).toString('base64') })); // what the page loads, see src/core/bytes.js
+const data = [...walk('assets'), ...walk('css')].filter((f) => !/\.(md|txt|json5|bin)$/.test(f)).sort();
 const files = Object.fromEntries([...mods, ...data].map((f) => [f, statSync(join(ROOT, f)).size])), total = Object.values(files).reduce((a, b) => a + b, 0);
 writeFileSync(join(ROOT, 'src/app/manifest.js'), `// Written by tools/manifest.mjs. Do not edit.\nexport const TOTAL = ${total};\nexport const FILES = ${JSON.stringify(files, null, 1)};\n`);
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8'), links = mods.map((f) => `<link rel="modulepreload" href="./${f}">`).join('\n');
 writeFileSync(join(ROOT, 'index.html'), html.replace(/<!-- modules:begin -->[\s\S]*<!-- modules:end -->/, `<!-- modules:begin -->\n${links}\n<!-- modules:end -->`));
 console.log(`${mods.length} modules, ${data.length} assets, ${(total / 1048576).toFixed(2)} MB`);
-const missing = [...mods, 'assets/anim/motion.bin'].filter((f) => !existsSync(join(ROOT, f))); if (missing.length) console.log('missing', missing);
+const missing = [...mods, 'assets/anim/motion.json'].filter((f) => !existsSync(join(ROOT, f))); if (missing.length) console.log('missing', missing);

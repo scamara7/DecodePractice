@@ -8,6 +8,8 @@
 //   leg     per side: ball of the foot (3), foot orientation (4), knee direction (3), on the ground 0..1
 // In gait cycles the ball of the foot is stored relative to the line of travel: (across, height, along).
 
+import { fetchBytes } from '../core/bytes.js';
+
 export const F = { root: 0, pelvis: 3, chest: 7, head: 11, arm: 15, armSize: 16, curl: 47, leg: 49, legSize: 11 };
 export const FRAME = 71;
 const MAGIC = 0x4d4c4450; // 'PDLM'
@@ -50,9 +52,7 @@ export async function readLibrary(source) {
     const { readFile } = await import('node:fs/promises');
     return decodeLibrary(await readFile(url.startsWith('file:') ? new URL(url) : url));
   }
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`motion library: ${r.status} ${url}`);
-  return decodeLibrary(await r.arrayBuffer());
+  return decodeLibrary(await fetchBytes(url));
 }
 
 /** Where the quaternions sit inside a frame. */

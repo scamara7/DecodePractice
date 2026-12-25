@@ -23,7 +23,7 @@ async function boot() {
     import('./render/sideline.js'), import('./ui/ui.js'), import('./input/input.js'), import('./audio/audio.js'), import('./ui/bus.js'), import('./football/logos.js'),
   ]);
   if (art.gameLogoSVG) $('brand').innerHTML = art.gameLogoSVG({ layout: 'stacked' });
-  await motion.loadMotion(new URL('../assets/anim/motion.bin', import.meta.url));
+  await motion.loadMotion(new URL('../assets/anim/motion.json', import.meta.url));
   const app = new App($('field'), $('ui'), {
     motion, createQuality: quality.createQuality, renderStill: quality.renderStill, createWorld: world.createWorld, createPost: post.createPost, SIDELINE_SPOTS: stadium.SIDELINE_SPOTS,
     createUI: ui.createUI, createInput: input.createInput, createAudio: audio.createAudio, bus: bus.createBus(),

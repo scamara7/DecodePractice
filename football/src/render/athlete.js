@@ -15,6 +15,7 @@ import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
 import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
 import { tierOf } from './quality.js';
+import { fetchBytes } from '../core/bytes.js';
 
 const PEOPLE = 64;          // rows in the textures; more than any scene needs, small enough not to matter
 const REACH = 1.35;         // radius around the pelvis that holds a man in any pose, metres at scale 1
@@ -33,7 +34,7 @@ const BUDGET = {
 export async function loadAthletes(renderer, baseURL) {
   const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
   const [file, atlas] = await Promise.all([
-    fetch(new URL('athlete.bin', base)).then((r) => { if (!r.ok) throw new Error(`athlete.bin: ${r.status}`); return r.arrayBuffer(); }),
+    fetchBytes(new URL('athlete.json', base)),
     new Atlas(PEOPLE).load(base),
   ]);
   const { header, models } = readAthleteFile(file);

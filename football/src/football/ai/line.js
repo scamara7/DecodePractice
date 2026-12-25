@@ -16,12 +16,12 @@ export function passBlock(sim, e) {
 }
 function protect(sim, e, r, qb) {
   e.block = { on: r.id, kind: 'pass', x: 0, z: 0 };
-  // stand on the rusher's line to the quarterback, giving ground slowly
-  const dx = qb.p.x - r.p.x, dz = qb.p.z - r.p.z, d = hypot2(dx, dz) || 1, gap = Math.min(0.9, d * 0.4);
-  const x = r.p.x + dx / d * gap, z = r.p.z + dz / d * gap;
-  // never set more than four yards behind the line, never ahead of it
-  const depth = clamp((z - sim.play.losZ) * sim.play.dir, -4.2 * YD, -0.4);
-  seek(e, x, sim.play.losZ + sim.play.dir * depth, 4.5, { stop: true, yaw: yawTo(e, r.p.x, r.p.z) });
+  // give ground first and stay between the rusher and the spot where the quarterback will stand: tackles kick back to
+  // meet a wide man on his arc, guards and centre stay firmer. Once he is past, turn and run him by the pocket
+  const play = sim.play, dir = play.dir, S = qb.ai.set || qb.p, sx = (S.x + qb.p.x) / 2, sz = (S.z + qb.p.z) / 2, late = hypot2(r.p.x - sx, r.p.z - sz) < hypot2(e.p.x - sx, e.p.z - sz) - 0.2;
+  const ahead = late ? 0.42 : 0.26, rx = r.p.x + r.v.x * ahead, rz = r.p.z + r.v.z * ahead, dx = sx - rx, dz = sz - rz, d = hypot2(dx, dz) || 1, gap = Math.min(0.85, d * 0.4), x = rx + dx / d * gap, z = rz + dz / d * gap;
+  const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, depth = clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first);
+  seek(e, x, play.losZ + dir * depth, late ? 99 : 4.9, { stop: !late, yaw: late ? null : yawTo(e, r.p.x, r.p.z) });
   eyes(e, r.p.x, 1.4, r.p.z);
 }
 function nearestRusher(sim, e) {
@@ -75,7 +75,7 @@ function nextMan(sim, e, c) {
 }
 /** Receivers on a run: get in the way of the nearest defensive back and stay there. */
 function stalk(sim, e) {
-  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
+  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
   if (!best) return hold(e); const h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q), dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
   e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }

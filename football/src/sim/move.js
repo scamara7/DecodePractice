@@ -106,6 +106,8 @@ export function stepMove(e, dt, env) {
 
   const mu = env ? env.traction : 1, bal = e.balance;
   M.x = cmd.x; M.z = cmd.z; M.yaw = cmd.yaw; M.turn = 0; M.top = 1; M.side = 1; M.brake = 1; M.drive = 1; M.foot = 0; M.low = cmd.low || 0;
+  // arms around him: he cannot sprint any more, only drive (the drive itself is in tackle.js)
+  if (e.gripped > 0.1) { const k = clamp01(1 - 0.85 * e.gripped); M.drive *= k; M.side *= 0.35 + 0.65 * k; }
   if (e.mv) {
     shapeMove(e, dt, M);
     if (p.y > 0 || v.y > 0) { fly(e, g, dt); return; }         // the move left the ground

@@ -26,13 +26,18 @@
 //   runner: { mph, stamina 0..1, gained [+] yards past the line (negative behind it), top [+] best mph of the run } | null
 //
 //   kick: { stage: 'aim' | 'power' | 'accuracy', aim -1..1, power 0..1, accuracy -1..1, distance (yards),
-//           type [+] 'fieldgoal' | 'pat' | 'punt' | 'kickoff', need [+] 0..1 power that just gets there,
+//           type [+] 'fieldgoal' | 'pat' | 'punt' | 'kickoff' | 'onside' | 'safetykick', need [+] 0..1 power that just gets there,
 //           reach [+] yards at full power, wind [+] { mph, dir radians, 0 = at his back } } | null
 //
 //   result: { title, detail, tone: 'good' | 'bad' | 'big' | 'info' | 'flag',
 //             yards [+] number (shown as the headline figure), team [+] 0|1 whose moment it is,
 //             gauges [+] [{ label, value, unit, min, max }]   at most three measurements
+//             next [+] label of the button when it is not the next play ('Second half')
 //             coach [+] one sentence: why it worked or not } | null
+//
+//             who [+] { num, name, line } the man of the play and his game so far
+//
+//   air [+]: broadcast graphic, see src/ui/broadcast.js: { type, team, num, name, sub, title, line, skip } | null
 //
 //   callouts [+]: [{ id, label, value, unit, x, y, min, max }]   live measurements pinned to a point on
 //             screen ("Hit force 1,240 lb"). Same id = same callout. Leave x, y out to dock it at the side.
@@ -107,7 +112,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, callouts: [], playSheet: null, adjust: null, audibles: [],
+    passing: null, runner: null, kick: null, result: null, callouts: [], air: null, playSheet: null, adjust: null, audibles: [],
     choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

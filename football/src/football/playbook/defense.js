@@ -9,9 +9,9 @@ export const ZONES = {
   quarterIn: { u: 7, d: 15, w: 7, deep: true, match: true },
   quarterOut:{ u: 18, d: 14, w: 7, deep: true, match: true },
   curlFlat:  { u: 13, d: 8, w: 7 },
-  hook:      { u: 4.5, d: 9, w: 5 },
+  hook:      { u: 4.5, d: 8, w: 5 },
   flat:      { u: 18, d: 5, w: 7 },
-  middle:    { u: 0, d: 11, w: 6 },
+  middle:    { u: 0, d: 10, w: 6 },
   robber:    { u: 1, d: 11, w: 7 },
 };
 
@@ -25,19 +25,19 @@ const C = (id, name, group, shell, assign, extra) => ({ id, name, group, personn
 // Nickel 4-2-5 people: DE1 DT1 DT2 DE2 WLB MLB NB CB1 CB2 FS SS. 1 = offense's left, 2 = right.
 export const DEFENSE = [
   C('c1', 'Cover 1 Robber', 'Man', 1, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), SS: m('te'), MLB: m('back'), WLB: z('robber'), FS: z('deepMid') },
-    { tip: 'Everyone has a man, one robber in the hole, one safety in the post.' }),
+    { cushion: 5, tip: 'Everyone has a man, one robber in the hole, one safety in the post.' }),
   C('c3sky', 'Cover 3 Sky', 'Zone', 1, { CB1: z('deepThird', -1), CB2: z('deepThird', 1), FS: z('deepMid'), SS: z('curlFlat', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('hook', 1) },
     { tip: 'Three deep, four under. Weak at the seams and in the flats.' }),
   C('c3buzz', 'Cover 3 Buzz', 'Zone', 2, { CB1: z('deepThird', -1), CB2: z('deepThird', 1), FS: z('deepMid'), SS: z('hook', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('curlFlat', 1) },
     { tip: 'Shows two high, then the strong safety drops into the hook.' }),
   C('c2', 'Cover 2', 'Zone', 2, { CB1: z('flat', -1), CB2: z('flat', 1), FS: z('deepHalf', -1), SS: z('deepHalf', 1), NB: z('hook', -1), WLB: z('middle'), MLB: z('hook', 1) },
-    { tip: 'Corners squat in the flats. The holes are the deep middle and behind the corners.' }),
+    { cushion: 5, tip: 'Corners squat in the flats. The holes are the deep middle and behind the corners.' }),
   C('c4', 'Quarters', 'Match', 2, { CB1: z('quarterOut', -1), CB2: z('quarterOut', 1), FS: z('quarterIn', -1), SS: z('quarterIn', 1), NB: z('curlFlat', -1), WLB: z('middle'), MLB: z('curlFlat', 1) },
     { tip: 'Safeties read number two. If he goes vertical they carry him, if not they help on number one.' }),
   C('c2man', 'Two Man', 'Man', 2, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), MLB: m('te'), WLB: m('back'), FS: z('deepHalf', -1), SS: z('deepHalf', 1) },
     { tip: 'Trail everyone underneath with two safeties on top. The quarterback can run.' }),
   C('blitz1', 'Nickel Fire', 'Pressure', 1, { CB1: m('1L'), CB2: m('1R'), NB: rush(-7), SS: m('slot'), MLB: m('te'), WLB: m('back'), FS: z('deepMid') },
-    { tip: 'The slot corner comes. Man behind it: get the ball out to the receiver he left.' }),
+    { cushion: 6, tip: 'The slot corner comes. Man behind it: get the ball out to the receiver he left.' }),
 ];
 export const DEF = Object.fromEntries(DEFENSE.map((c) => [c.id, c]));
 
@@ -86,7 +86,7 @@ export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
 
   const x = cnt.L[0] ? off[cnt.L[0]].u : -14, r = cnt.R[0] ? off[cnt.R[0]].u : 14;
   const two = call.shell === 2, off7 = call.group === 'Zone' || call.group === 'Match';
-  put('CB1', x + 0.6, off7 ? (call.id === 'c2' ? 5 : 7) : 2.2, 'db'); put('CB2', r - 0.6, off7 ? (call.id === 'c2' ? 5 : 7) : 2.2, 'db');
+  const cd = call.cushion ?? (off7 ? 7 : 2.2); put('CB1', x + 0.6, cd, 'db'); put('CB2', r - 0.6, cd, 'db');
   // the nickel plays over the widest slot
   const slots = [...cnt.L.slice(1), ...cnt.R.slice(1)].filter((s) => s !== 'Y');
   const nb = slots.length ? off[slots[0]] : null;

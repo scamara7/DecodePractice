@@ -93,6 +93,11 @@ flag{foul,on} quarterEnd twoMinute halftime final timeout{team} playCalled{off,d
 
 ## Game (src/football/game.js)
 
+`game.choice` = { title, detail, options, then } while the game waits for an answer (toss, try, kickoff, penalty); answer with
+`game.choose(id)`. `play.special` describes a kick (src/football/special.js), `play.quick` is 'kneel' or 'spike'.
+Rules: rules.js (what a dead ball means), penalties.js (what a foul costs), flags.js (who sees it), decide.js (the coach).
+Events of the kicks and the officials: `coin meter snapCaught kick fieldgoal blocked fielded muff downed flag{foul,by,dead} kneel spike
+timeout twoMinute quarterEnd`.
 `game.phase`: `coin kickoff playcall presnap live dead pat halftime final practice`. Also `quarter clock playClock
 clockRunning score[2] timeouts[2] possession down toGo los (world z) ballX dir`. The game never waits for the UI: an
 uncontrolled side calls its own plays, and a controlled side that waits too long is auto-called.
@@ -114,7 +119,7 @@ model = {
   screen: 'title'|'game', paused, teams:[home, away], userTeam: 0|1|null,
   game: { phase, quarter, clock, playClock, clockRunning, score, timeouts, possession, down, toGo (yards), goalToGo,
           spot: {yard, half, text:'POR 35'}, },
-  mode: 'offPre'|'pass'|'run'|'air'|'defPre'|'def'|'kick'|'watch'|'playcall',
+  mode: 'offPre'|'pass'|'run'|'air'|'defPre'|'def'|'kick'|'field'|'watch'|'playcall',   // field: under a kick, before the catch
   user: { id, num, last, pos } | null,
   play: { off: Play|null, def: Call|null },
   passing: { focusId, charge 0..1, charging, pressure 0..1, receivers: [{ id, slot, num, order, open 0..1, x, y, onScreen }] } | null,

@@ -1,5 +1,6 @@
 // Receivers: running the route, and going to get the ball once it is thrown.
-import { hypot2 } from '../../core/math.js';
+import { hypot2, clamp } from '../../core/math.js';
+import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { runRoute } from './routes.js';
 import { LINEMEN, blockFor } from './line.js';
@@ -13,9 +14,28 @@ export function routeBrain(sim, e) {
   const qb = sim.players[sim.play.qb];
   if (!e.ai.legs) return hold(e, yawTo(e, qb.p.x, qb.p.z));
   if (!e.ai.route) e.ai.route = { leg: 0 };
+  settle(sim, e, qb);
   const s = runRoute(e, e.ai.legs, e.ai.route, qb.p.x, qb.p.z);
   if (s !== 'run' || e.ai.route.leg > 0) eyes(e, qb.p.x, 1.7, qb.p.z, 0.8);
   else eyes(e, e.p.x + e.v.x * 3, 1.6, e.p.z + e.v.z * 3, 0.6);
+}
+
+/**
+ * A route that stops does not stop on a spot, it stops in a window: he looks who stands between him and the passer and
+ * slides to the side where the ball can get to him. Against a man on his back there is nothing to slide to.
+ */
+function settle(sim, e, qb) {
+  const a = e.ai, legs = a.legs, i = legs.length - 1, L = legs[i]; if (L.how !== 'sit' || a.route.leg < i - 1 || sim.t < (a.settleAt ?? 0)) return;
+  const D = hypot2(L.x - e.p.x, L.z - e.p.z); if (a.route.leg < i && D > 3.5 * YD) return; a.settleAt = sim.t + 0.2; if (!a.home) a.home = { x: L.x, z: L.z };
+  const read = 0.5 + 0.5 * ((e.rt.route ?? 75) / 100); let best = -1e9, bx = L.x;
+  for (let k = -3; k <= 3; k++) {
+    const x = clamp(a.home.x + k * 0.9 * YD, -FIELD.HALF_W + 1.5, FIELD.HALF_W - 1.5), dx = x - qb.p.x, dz = L.z - qb.p.z, l = hypot2(dx, dz) || 1; let near = 4.2;
+    for (const d of sim.defense()) {
+      if (d.state !== 'up' || d.engaged) continue; const ox = d.p.x + d.v.x * 0.3 - qb.p.x, oz = d.p.z + d.v.z * 0.3 - qb.p.z, al = clamp((ox * dx + oz * dz) / l, l * 0.6, l), q = hypot2(ox - dx / l * al, oz - dz / l * al); if (q < near) near = q;
+    }
+    const v = near * read - Math.abs(k) * 0.22 - Math.abs(x - L.x) * 0.12; if (v > best) { best = v; bx = x; }
+  }
+  L.x = bx;
 }
 
 export function ballInAirOffense(sim, e) {

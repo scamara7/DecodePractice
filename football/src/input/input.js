@@ -29,7 +29,7 @@ const FLICKS = { // what a swipe on the open half of the screen does
   airO: { up: 'catchHigh', down: 'catchSecure', left: 'catchRun', right: 'catchRun' },
   airD: { up: 'swat', down: 'pick', left: 'switch', right: 'switch' },
 };
-const CLICK = { run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick' }; // the left mouse button
+const CLICK = { run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
 const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',

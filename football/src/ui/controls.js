@@ -26,8 +26,9 @@ const CLUSTERS = {
   defPre: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}${side(2, 'Coverage', 'data-ui="coverage"')}${side(3, 'Audible', 'data-ui="audible"')}`,
   def: main('Wrap up', 'data-act="tackle" data-up="hitstick"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Dive', 'data-act="dive"'),
   kick: main('Kick', 'data-act="kick"'),
+  field: main('Fair catch', 'data-act="fairCatch"'),
 };
-const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre']);
+const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre', 'field']);
 
 // What the prompt list shows, most useful first.
 const PROMPTS = {
@@ -39,6 +40,7 @@ const PROMPTS = {
   defPre: [['preSwitch', 'Switch'], ['adjust', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout']],
   def: [['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['switch', 'Switch'], ['swat', 'Swat'], ['pick', 'Play the ball'], ['defDive', 'Dive']],
   kick: [['kick', 'Start, set, strike']],
+  field: [['fairCatch', 'Fair catch']],
 };
 
 export function createControls(env) {

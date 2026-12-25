@@ -5,6 +5,8 @@ import { YD, toMph, toLb } from '../core/units.js';
 import { speedOf } from '../sim/player.js';
 import { playCard, callCard } from './cards.js';
 import { routeTitle } from './hud.js';
+import { lineOf } from './airtime.js';
+import { rowOf } from '../football/stats.js';
 
 const groupsOf = (list) => { const m = new Map(); for (const p of list) { if (!m.has(p.group)) m.set(p.group, []); m.get(p.group).push(p); } return [...m].map(([name, plays]) => ({ name, plays })); };
 export const offenseGroups = () => groupsOf(OFFENSE).map((g) => ({ name: g.name, plays: g.plays.map(playCard) }));
@@ -59,8 +61,9 @@ export function playSheet(sim) {
   const side = g.possession === user ? 'O' : 'D'; if (g.call[side === 'O' ? 'off' : 'def']) return null;
   const long = g.toGoYards(), goal = Math.abs(g.first) >= 45.7;
   const groups = side === 'O' ? offenseGroups() : defenseGroups();
-  if (side === 'O' && g.kicks && g.down === 4) groups.unshift({ name: 'Kick', plays: g.kicks().map((k) => ({ id: k.id, name: k.name, formation: k.note, personnel: '', group: 'Kick', type: 'kick', note: k.note, why: k.why, players: k.players || {} })) });
-  const pick = side === 'O' && g.down === 4 && g.kicks ? [...g.kicks().filter((k) => k.best).map((k) => ({ id: k.id, why: k.why })), ...suggest(sim, side)].slice(0, 3) : suggest(sim, side);
+  const kicks = side === 'O' && g.kicks ? g.kicks() : [];
+  if (kicks.length) groups.unshift({ name: g.down === 4 ? 'Kick' : 'Clock', plays: kicks.map((k) => ({ id: k.id, name: k.name, formation: k.note, personnel: '', group: 'Kick', type: 'kick', note: k.note, why: k.why, players: k.players || {} })) });
+  const pick = kicks.length ? [...kicks.filter((k) => k.best).map((k) => ({ id: k.id, why: k.why })), ...suggest(sim, side)].slice(0, 3) : suggest(sim, side);
   return { side, groups, suggested: pick, flip: false, title: `${NTH[g.down][0].toUpperCase()}${NTH[g.down].slice(1)} and ${goal ? 'goal' : Math.max(1, Math.round(long))}` };
 }
 
@@ -73,10 +76,11 @@ export function resultCard(sim, facts) {
   const by = r.by >= 0 ? sim.players[r.by] : null, off = play.offTeam, y = r.yards, mineO = user === off, neutral = user === null, th = r.thrown, to = th && th.to >= 0 ? sim.players[th.to] : null, qb = sim.players[play.qb];
   const good = (v) => (neutral ? 'info' : v === mineO ? 'good' : 'bad'), gauges = [], G = (label, value, unit, min, max) => gauges.push({ label, value, unit, min, max });
   let title = '', detail = '', tone = 'info', team = off, coach = '', yd = y;
-  if (r.kick) { title = r.kick.title; detail = r.kick.detail; tone = r.kick.tone === 'good' ? good(true) : r.kick.tone === 'bad' ? good(false) : 'info'; yd = undefined; if (r.kick.gauges) gauges.push(...r.kick.gauges); return { title, detail, tone, team: r.kick.team ?? off, gauges, coach: r.kick.coach || '' }; }
+  if (r.kick) { title = r.kick.title; detail = r.kick.detail; tone = r.kick.tone === 'big' || r.kick.tone === 'flag' ? r.kick.tone : r.kick.tone === 'good' ? good(true) : r.kick.tone === 'bad' ? good(false) : 'info'; yd = undefined; if (r.kick.gauges) gauges.push(...r.kick.gauges); return { title, detail, tone, team: r.kick.team ?? off, gauges, coach: r.kick.coach || '' }; }
+  if (play.quick) return play.quick === 'kneel' ? { title: 'He takes a knee', detail: g.clock > 0 ? 'The clock keeps running' : 'That is the half', tone: 'info', team: off, gauges, coach: '' } : { title: 'Spiked', detail: 'The clock stops', tone: 'info', team: off, gauges, coach: '' };
   if (r.why === 'touchdown') { title = 'Touchdown'; tone = 'big'; team = by ? by.team : off; detail = r.turnover ? `${nameOf(by)} takes it all the way back` : th ? `${nameOf(qb)} to ${nameOf(by)}, ${yards(y)}` : `${nameOf(by)}, ${yards(y)}`; }
   else if (r.why === 'safety') { title = 'Safety'; tone = 'big'; team = 1 - off; detail = `${nameOf(by)} goes down in his own end zone`; }
-  else if (r.turnover) { title = r.fumble ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].name}`; yd = undefined; }
+  else if (r.turnover) { title = r.fumble || !th ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].city}`; yd = undefined; }
   else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
   else if (facts.sack) { title = 'Sack'; detail = `${nameOf(sim.players[facts.sack.by])} brings down ${nameOf(qb)}`; tone = good(false); }
   else if (th) { title = r.first ? 'First down' : `Complete to ${nameOf(by)}`; detail = `${nameOf(qb)} to ${nameOf(by)} on the ${routeTitle(by?.ai.routeName).toLowerCase() || 'route'}`; tone = good(y > 0 && (r.first || y >= 4)); }
@@ -87,8 +91,10 @@ export function resultCard(sim, facts) {
   if (!th && facts.top > 4) G('Top speed', +facts.top.toFixed(1), 'mph', 0, 23);
   if (facts.hit > 120 && gauges.length < 3) G('Hit', Math.round(facts.hit), 'N·s', 0, 900);
   if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('Yards after contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
+  if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
-  return { title, detail, tone, yards: yd, team, gauges, coach };
+  const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
+  return { title, detail, tone, yards: yd, team, gauges, coach, who: line ? { num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
 }
 
 /** One sentence: why it worked or did not. */

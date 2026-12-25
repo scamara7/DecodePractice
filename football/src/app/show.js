@@ -1,0 +1,136 @@
+// The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
+// television does when it is not. It reads the game and never changes it.
+import { YD } from '../core/units.js';
+import { kickOf, kickShot } from './kickcam.js';
+import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
+import { planReplay, measure, worth } from './highlights.js';
+import { lower, driveSummary, quarterBreak, playerOfGame } from './airtime.js';
+import { INK } from './paint.js';
+import { Replay } from './film.js';
+import { honour } from '../football/ai/after.js';
+
+const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
+
+export class Show {
+  constructor(app) {
+    this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
+    // what the camera operator is told, one object for the whole evening
+    const c = this.ctx = { dir: 1, losZ: 0, ballX: 0, aspect: 1, t: 0, live: false, runPlay: false, holeX: 0, ball: null, qb: null, focus: null, carrier: null, carrierV: null, runDir: 1, receivers: [], landing: null, target: null, targetV: null, user: null, userV: null, duty: null, heroes: [null] };
+    this.box = { qb: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
+  }
+  /** A new session is on the screen. */
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; }
+
+  update() {
+    const { app } = this, g = app.session.sim.game, d = app.director;
+    // while the result card is up the lens slides, so that the pile lies above it or beside it
+    const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
+    if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
+    if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
+    if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || g.choice || !g.result || this.shown === g.playNo) return;
+    const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
+    if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
+  }
+  /** Full-width stripes, and the picture changes behind them. */
+  wipe(change) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f); else f(); }
+  /** Show the play again. asked: the player wants it, so any play will do. */
+  replay(asked) {
+    const { app } = this, s = app.session, g = s.sim.game; if (g.phase !== 'dead' || app.replay || app.film || this.wiping) return; this.shown = g.playNo;
+    const plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
+    this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } });
+  }
+  /** The graphic that is on the air now, or null. */
+  air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) a.gauge = app.width > app.height ? this.found?.[0] || null : null; return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
+  /** One tap, and the next play is on. */
+  skip() { this.app.replay = null; this.shown = this.app.session.sim.game.playNo; }
+  graphics(time) { const { app } = this; this.found = measure(app.replay, app.replay.tape, app.ground, INK, time); }
+  callouts(hud) { const out = this.pins; out.length = 0; if (this.app.width > this.app.height) return out; for (const p of this.found || []) { const q = hud.project(p.w.x, p.w.y, p.w.z, this.scr ||= {}); if (q.front) { p.x = q.x; p.y = q.y; out.push(p); } } return out; }
+
+  put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
+  context() {
+    const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD;
+    c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
+    if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
+    c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
+    c.landing = null; if (b.state === 'air' && b.target) { const L = B.landing; L.x = b.target.x; L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
+    const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
+    const u = id >= 0 ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
+    c.duty = null; if (u && u.assign && u.side === 'D') { const a = u.assign, m = a.do === 'man' ? sim.slot(a.on) : null; if (m) c.duty = at(B.duty, m.id); else if (u.ai.zone) { sim.toWorld(u.ai.zone.u * YD, u.ai.zone.d * YD, B.duty); c.duty = B.duty; } }
+    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1;
+    return c;
+  }
+
+  /** Everybody who can stand in front of a lens: the 22, the officials, the men on the sideline. */
+  bodies() {
+    const { app, men } = this, W = app.session.out, players = app.session.sim.players; let n = 22;
+    for (let i = 0; i < 22; i++) { this.put(men[i], i); men[i].off = !players[i].onField; }
+    for (const m of app.extras.men) { if (n >= men.length) men.push(P()); const o = men[n++]; o.x = m.p.x; o.y = 1; o.z = m.p.z; o.off = false; }
+    for (let i = n; i < men.length; i++) men[i].off = true; return men;
+  }
+
+  /** The camera for this moment. */
+  shot() {
+    const { app } = this, sim = app.session.sim, g = sim.game, play = sim.play, d = app.director, c = sim.carrier(), b = sim.ball, st = app.settings, user = sim.settings.user, mine = user !== null && play.offTeam === user;
+    const film = app.film || app.replay;
+    if (film) { const cut = film.cut; film.cut = false; return d.go(film.cam, { cut: true, force: cut, side: film.side ?? 1, look: film.look }); }
+    if (app.screen === 'title') return d.go(...this.titleShot(g, c));
+    d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
+    if (g.phase === 'final') return d.go('aerial', { cut: d.shot !== 'aerial' });
+    if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
+    if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
+    if (play.special && kickShot(sim, d)) return undefined;
+    const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
+    if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base });
+    if (g.phase === 'live') {
+      if (fixed) return d.go(base);
+      const runs = c && c.ai.runner;
+      if (runs && c.team === user) return d.go('run');
+      if (base === 'defense') return d.go('defense');
+      if (c && c.team !== play.offTeam) return d.go('back');
+      if (b.state === 'air' && b.kind === 'pass') return d.go('air');
+      if (runs || (b.state === 'loose' && (d.shot === 'run' || d.shot === 'air'))) return d.go('run');
+      if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
+      return d.go(base);
+    }
+    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+    if (g.phase === 'dead' && g.phaseT > 1.1 && !this.wiping && !play.quick) return this.reaction(g, play);
+    return undefined;
+  }
+
+  // ---------------------------------------------------------------- after the whistle
+  /** One man fills the picture. If somebody walks in front of him, find a better place. */
+  reaction(g, play) {
+    const { app } = this, d = app.director, t = g.phaseT, sim = app.session.sim, H = honour(sim);
+    if (d.shot === 'hero') {
+      if (t < this.heroCheck) return; this.heroCheck = t + 0.3; const L = d.s.look; if (!L) return;
+      const az = L.az + d.s.t * 0.05 * (L.drift || 1), h = this.put(this.box.hero, this.hero), men = this.bodies(), bad = stillClear(L, az, h, men, this.hero); this.blocked = bad > 1.6 ? (this.blocked || 0) + 1 : 0;
+      if (this.blocked < 2 || d.s.t < 1.6) return;
+    } else {
+      this.hero = H ? H.by : g.result?.by >= 0 ? g.result.by : play.thrown?.to >= 0 ? play.thrown.to : play.qb;
+      // a man under a pile is not a picture: stay wide until he is on his feet
+      const e = sim.players[this.hero]; if ((e.body || e.state !== 'up') && t < 4) return;
+    }
+    const look = this.portrait(this.hero, d.shot === 'hero' ? d.s.look?.az : null, H && (H.kind === 'td' || H.kind === 'turnover')); this.blocked = 0; this.heroCheck = t + 0.4;
+    if (look) d.go('hero', { cut: true, force: true, look });
+  }
+  /** Where to stand for a picture of one man now, with room for the card. */
+  portrait(id, avoid = null, group = false) {
+    const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, r = group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8];
+    const L = findAngle([{ h, yaw: up ? facing(W) : null, men: this.bodies() }], { skip: id, radii: r, avoid, heights: group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); if (!L) return null;
+    this.frame(L, up, group); return L;
+  }
+  /** Keep him clear of the result card and the score: the lens slides instead of the camera turning away. */
+  frame(L, up = true, group = false) {
+    const { app } = this, tall = app.width < app.height, wide = app.width > 900 && !tall; L.fov = lensFor(up ? (tall ? 0.4 : 0.86) : tall ? 0.6 : 1.1, L.r); if (group) L.fov = lensFor(tall ? 0.34 : 0.62, L.r);
+    if (tall) { L.sx = 0; L.sy = 0.36; } else if (wide) { L.sx = 0.22; L.sy = 0; } else { L.sx = -0.42; L.sy = -0.1; } return L;
+  }
+
+  /** Behind the menus the computer plays on, and the cameras go looking for good pictures. */
+  titleShot(g, c) {
+    const n = g.playNo % 4;
+    if (g.phase === 'live') return [n === 0 ? 'sideline' : n === 1 ? 'pass' : n === 2 ? 'aerial' : c && c.ai.runner ? 'run' : 'pass', { cut: true }];
+    if (g.phase === 'presnap') return [n === 2 ? 'aerial' : 'huddle', { cut: true }];
+    return ['aerial', { cut: true }];
+  }
+}

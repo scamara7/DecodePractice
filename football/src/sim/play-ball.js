@@ -29,7 +29,9 @@ function holdPoint(e, out) {
   return out;
 }
 
+import { stepKickBall } from '../football/special.js';
 export function stepBall(sim, dt) {
+  if (sim.play.special && stepKickBall(sim, dt)) return;
   const b = sim.ball;
   if (b.state === 'held') {
     holdPoint(sim.players[b.holder], b.p);
@@ -53,7 +55,8 @@ function tryCatch(sim) {
   const near = [];
   for (const e of sim.players) {
     if (!e.onField || e.state === 'down' || e.id === b.from || (e.ai.triedAt !== undefined && sim.t - e.ai.triedAt < 0.5)) continue;
-    if (b.t < 0.45 && e.team !== sim.play.offTeam && e.assign && e.assign.do === 'rush') { if (e.ai.batted) continue; e.ai.batted = !rng.chance(0.09); if (e.ai.batted) continue; } // hands up in the lane: rare
+    if (b.t < 0.45 && e.team !== sim.play.offTeam && e.assign && e.assign.do === 'rush') { if (e.ai.batted) continue; e.ai.batted = !rng.chance(0.045); if (e.ai.batted) continue; } // hands up in the lane: rare
+    if (e.team === sim.play.offTeam && NOT_ELIGIBLE.has(e.slot) && (b.p.y > e.p.y + e.height - 0.05 || hypot2(b.p.x - e.p.x, b.p.z - e.p.z) > 0.3)) continue; // his own linemen have their hands full and the ball goes over them
     const chest = e.p.y + e.height * 0.75;
     const dx = b.p.x - e.p.x, dz = b.p.z - e.p.z, dy = b.p.y - chest;
     const d = Math.sqrt(dx * dx + dz * dz);
@@ -66,10 +69,11 @@ function tryCatch(sim) {
   predictBall(b, TICK, _p);
   if (Math.hypot(_p.x - e.p.x, _p.z - e.p.z) < n.d && n.d > 0.25) return;
   e.ai.triedAt = sim.t;
-  const rival = sim.players.find((o) => o.team !== e.team && o.onField && o.state === 'up' && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.05), contested = !!rival;
+  let rival = null, crowd = 0; for (const o of sim.players) { if (o.team === e.team || !o.onField || o.state === 'down') continue; const q = clamp01((1.5 - Math.hypot(o.p.x - b.p.x, o.p.z - b.p.z)) / 0.6) * (o.ai.seeBall === undefined || sim.t > o.ai.seeBall ? 1 : 0.55); if (q <= 0) continue; if (!rival || q > crowd) rival = o; crowd = Math.max(crowd, q) + 0.4 * Math.min(crowd, q); }
+  const contested = crowd > 0.3; crowd = Math.min(1.35, crowd);
   const hands = (e.rt.hands ?? (offense ? 55 : 45)) / 100, wide = clamp((n.d - 0.38) / 0.4, 0, 1), fast = clamp01((hypot2(b.v.x, b.v.z) - 19) / 9), aware = e.ai.seeBall === undefined || sim.t - e.ai.seeBall > 0.32; let p;
   // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
-  if (offense) p = 0.925 + 0.07 * hands - 0.30 * wide - 0.05 * fast - (contested ? 0.40 - 0.26 * ((e.rt.contested ?? 60) / 100) : 0) - (b.to !== e.id ? 0.08 : 0);
+  if (offense) p = 0.925 + 0.07 * hands - 0.30 * wide - 0.05 * fast - crowd * (0.70 - 0.30 * ((e.rt.contested ?? 60) / 100)) - (b.to !== e.id ? 0.08 : 0);
   else p = (0.10 + 0.46 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
   // what the user asked for: hands and body around it, over everybody's head, or in stride
   const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;

@@ -1,8 +1,10 @@
-// The gate every change to the simulation has to pass: every kind of play against every call, one whole game,
+// The gate every change to the simulation has to pass: every kind of play against every call, every kick, one whole game,
 // nothing may throw, go NaN, leave the stadium or differ between two runs of the same seed.  node tools/check.mjs
 import { scenario, runPlay } from '../src/football/scenario.js';
 import { OFFENSE, DEFENSE } from '../src/football/playbook/index.js';
 import { Sim } from '../src/sim/sim.js';
+import { setKick } from '../src/football/special.js';
+import { YD, FIELD } from '../src/core/units.js';
 let animate = null;
 try { const m = await import('../src/anim/motion.js'); const { existsSync } = await import('node:fs'); const f = new URL('../assets/anim/motion.bin', import.meta.url); if (existsSync(f)) { await m.loadMotion(f); animate = m; } } catch { /* motion library not there yet */ }
 const fail = [], say = (m) => { if (fail.length < 25) fail.push(m); };
@@ -28,7 +30,13 @@ if (part === 'plays') OFFENSE.forEach((o, i) => { for (let k = 0; k < 2; k++) {
     if (!r) say(`${where}: never ended`);
   } catch (e) { say(`${where}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
 } });
-const game = (seed) => { const s = new Sim({ seed, animate, settings: { fast: true, quarterLen: 240, auto: true } }); let i = 0; while (s.game.phase !== 'final' && i++ < 6e5) { s.step(); s.takeEvents(); if (i % 30 === 0) bad(s, `game ${seed}`); } if (s.game.phase !== 'final') say(`game ${seed} never finished (phase ${s.game.phase})`); return JSON.stringify([s.game.score, s.game.box.plays.length, s.players.map((p) => p.p.x)]); };
+if (part === 'plays') for (const [kind, spot] of [['kickoff', 35], ['onside', 35], ['safetykick', 20], ['punt', 20], ['punt', 55], ['fieldgoal', 60], ['fieldgoal', 85], ['pat', 85]]) for (let seed = 1; seed < 3; seed++) { // every kick
+  const where = `${kind} from ${spot}, seed ${seed}`; try {
+    const s = new Sim({ seed, animate, settings: { fast: true, quarterLen: 900, auto: true } }), g = s.game; g.possession = 0; g.attack = 1; g.quarter = 1; g.choice = null; g.trying = kind === 'pat' ? 0 : null; g.los = (spot - 50) * YD; g.down = 4; g.first = Math.min(FIELD.GOAL_Z, g.los + 6 * YD); g.openDrive(30);
+    setKick(g, kind); g.snap(); let i = 0; while (g.phase !== 'dead' && i++ < 1800) { s.step(); s.takeEvents(); if (i % 10 === 0) bad(s, where); } n++; if (g.phase !== 'dead' || !g.up) say(`${where}: never ended`);
+  } catch (e) { say(`${where}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
+}
+const game = (seed) => { const s = new Sim({ seed, animate, settings: { fast: true, quarterLen: 180, auto: true } }); let i = 0; while (s.game.phase !== 'final' && i++ < 6e5) { s.step(); s.takeEvents(); if (i % 30 === 0) bad(s, `game ${seed}`); } if (s.game.phase !== 'final') say(`game ${seed} never finished (phase ${s.game.phase})`); return JSON.stringify([s.game.score, s.game.box.plays.length, s.players.map((p) => p.p.x)]); };
 let played = ''; if (part === 'game') try { played = game(5); } catch (e) { say('game: ' + e.stack.split('\n').slice(0, 3).join(' ')); }
 if (fail.length) { console.log('CHECK FAILED\n' + fail.join('\n')); process.exit(1); }
 console.log(part === 'game' ? played : `${n} plays, motion ${animate ? 'on' : 'off'}`);

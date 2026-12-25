@@ -227,7 +227,7 @@ void uniformPaint(inout Paint o) {
     if (metal > 0.0) o.color *= 0.90 + 0.35 * noise3(p * 1500.0) * near;
     if (a.a > 0.0) { o.color = mix(o.color, b.rgb, 1.0 - above(v, a.a + b.a)); o.color = mix(o.color, a.rgb, 1.0 - above(v, a.a)); o.metal *= above(v, a.a + b.a); }
     if (logo.z > 0.0 && ax > 0.055) {
-      vec2 q = (vec2(p.z * -side, p.y) - vec2(0.022 * side, 1.8020)) / 0.092 + 0.5;
+      vec2 q = (vec2(p.z, p.y) - vec2(-0.024, 1.8050)) / 0.122 + 0.5;                       // the mark looks forward on both sides
       if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { vec4 t = texture2D(uLogos, logo.xy + vec2(q.x, 1.0 - q.y) * logo.zw); o.color = o.color * (1.0 - t.a) + t.rgb; o.metal *= 1.0 - t.a; o.rough = mix(o.rough, 0.25, t.a); }
     }
     float inner = 1.0 - above(u, -0.0034);

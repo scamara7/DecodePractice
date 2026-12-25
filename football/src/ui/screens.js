@@ -24,7 +24,7 @@ const WIPES = new Set(['loading>title', 'match>game', 'practice>game', 'post>tit
 
 export function createScreens(host, env, bus, { wipe }) {
   const live = new Map();
-  let name = 'game', stack = [], model = null, setup = {};
+  let name = 'game', stack = [], model = null, setup = {}, turn = 0;
 
   const nav = {
     show, back,
@@ -60,10 +60,11 @@ export function createScreens(host, env, bus, { wipe }) {
 
   function show(next, params, { returning = false } = {}) {
     if (next !== 'game' && !FACTORY[next]) throw new Error(`No screen called ${next}`);
+    const mine = ++turn; // a wipe takes a moment: if another screen was asked for meanwhile, the older one must not come back over it
     if (next === name) { if (next !== 'game') live.get(next).enter?.(params || {}, model); return; }
     if (ROOTS.has(next)) stack = [];
     else if (!returning && !['game', 'loading'].includes(name)) stack.push(name);
-    if (WIPES.has(`${name}>${next}`)) wipe(() => swap(next, params)); else swap(next, params);
+    if (WIPES.has(`${name}>${next}`)) wipe(() => { if (mine === turn) swap(next, params); }); else swap(next, params);
   }
   function back() {
     const s = live.get(name);

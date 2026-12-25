@@ -2,7 +2,7 @@
 // television does when it is not. It reads the game and never changes it.
 import { YD, FIELD } from '../core/units.js';
 import { kickOf, kickShot } from './kickcam.js';
-import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
+import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
 import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
 import { INK } from './paint.js';
@@ -11,6 +11,7 @@ import { honour } from '../football/ai/after.js';
 
 const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 
+const AHEAD = [0.5, 1.1];
 export class Show {
   constructor(app) {
     this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
@@ -37,7 +38,7 @@ export class Show {
   nextStep() { const S = this.scene; S.i++; S.t = 0; const c = S.steps[S.i]; if (!c) { this.endScene(true); return; } S.air = c.air ? { ...c.air, skip: true } : null; c.start(); }
   stepScene(dt) { const S = this.scene; if (!S || S.leaving) return; S.t += dt; if (S.t >= S.steps[S.i].dur) { this.nextStep(); return; }
     const d = this.app.director, L = d.s.look; if (d.shot !== 'hero' || !L || S.steps[S.i].dur - S.t < 1) { this.blocked = 0; return; }   // somebody walked in front of him: another camera has him
-    if (stillClear(L, L.az, this.put(this.box.hero, this.hero), this.bodies(), this.hero) > 1.6) { if ((this.blocked += dt) > 0.35) { this.blocked = 0; this.close(this.hero, L.az); } } else this.blocked = 0;
+    if (lensCost(d.p.x, d.p.y, d.p.z, this.put(this.box.hero, this.hero), this.bodies(), this.hero) > 1.6) { if ((this.blocked += dt) > 0.35) { this.blocked = 0; this.close(this.hero, L.az); } } else this.blocked = 0;
   }
   endScene(wipe) { const S = this.scene; if (!S || S.leaving) return; const f = () => { if (this.scene === S) this.scene = null; S.done?.(); }; if (wipe) { S.leaving = true; this.wipe(f); } else f(); }
   /** A man on his own, waist up to head to toe, with his name under him. */
@@ -114,7 +115,7 @@ export class Show {
     const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
     const u = id >= 0 ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
     c.duty = null; if (u && u.assign && u.side === 'D') { const a = u.assign, m = a.do === 'man' ? sim.slot(a.on) : null; if (m) c.duty = at(B.duty, m.id); else if (u.ai.zone) { sim.toWorld(u.ai.zone.u * YD, u.ai.zone.d * YD, B.duty); c.duty = B.duty; } }
-    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1;
+    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
     return c;
   }
 
@@ -162,9 +163,9 @@ export class Show {
   reaction(g, play) {
     const { app } = this, d = app.director, t = g.phaseT, sim = app.session.sim, H = honour(sim);
     if (d.shot === 'hero') {
-      if (t < this.heroCheck) return; this.heroCheck = t + 0.3; const L = d.s.look; if (!L) return;
-      const az = L.az + d.s.t * 0.05 * (L.drift || 1), h = this.put(this.box.hero, this.hero), men = this.bodies(), bad = stillClear(L, az, h, men, this.hero); this.blocked = bad > 1.6 ? (this.blocked || 0) + 1 : 0;
-      if (this.blocked < 2 || d.s.t < 1.6) return;
+      if (t < this.heroCheck) return; this.heroCheck = t + 0.2; const L = d.s.look; if (!L) return;
+      const h = this.put(this.box.hero, this.hero), bad = lensCost(d.p.x, d.p.y, d.p.z, h, this.bodies(), this.hero), far = Math.hypot(d.p.x - h.x, d.p.z - h.z); this.blocked = bad > 1.6 || far > L.r + 5 || far < 3 ? (this.blocked || 0) + 1 : 0;
+      if (this.blocked < 2 || d.s.t < 0.8) return;
     } else {
       this.hero = H ? H.by : g.result?.by >= 0 ? g.result.by : play.thrown?.to >= 0 ? play.thrown.to : play.qb;
       // a man under a pile is not a picture: stay wide until he is on his feet
@@ -173,10 +174,13 @@ export class Show {
     const look = this.portrait(this.hero, d.shot === 'hero' ? d.s.look?.az : null, H && (H.kind === 'td' || H.kind === 'turnover')); this.blocked = 0; this.heroCheck = t + 0.4;
     if (look) d.go('hero', { cut: true, force: true, look });
   }
+  /** Where somebody will be in u seconds if he keeps going. */
+  later(i, u, now) { const m = now[i], e = i < 22 ? this.app.session.sim.players[i] : this.app.extras.men[i - 22], v = e?.v; return { x: m.x + (v ? v.x * u : 0), y: m.y, z: m.z + (v ? v.z * u : 0), off: m.off }; }
   /** Where to stand for a picture of one man now, with room for the card. */
   portrait(id, avoid = null, group = false) {
     const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, r = group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8];
-    const L = findAngle([{ h, yaw: up ? facing(W) : null, men: this.bodies() }], { skip: id, radii: r, avoid, heights: group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); if (!L) return null;
+    const now = this.bodies(), yaw = up ? facing(W) : null, moments = [{ h, yaw, men: now, w: 0.8 }]; for (const u of AHEAD) moments.push({ h: this.later(id, u, now), yaw: null, men: now.map((m, i) => this.later(i, u, now)), w: 0.4 });
+    const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, heights: group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); if (!L) return null;
     this.frame(L, up, group); return L;
   }
   /** Keep him clear of the result card and the score: the lens slides instead of the camera turning away. */

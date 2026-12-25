@@ -128,8 +128,9 @@ const SHOTS = {
   },
   // One man, waist high, from the angle that was found free (s.look, see angles.js). Drifts a little, like a steady hand.
   hero(c, s) {
-    const h = c.heroes[0] || c.ball, L = s.look || HERO, a = L.az + s.t * 0.05 * (L.drift || 1), r = L.r - Math.min(1, s.t * 0.16), y = (h.y === undefined ? 1 : h.y) > 0.55 ? 1.42 : 0.55, v = c.carrierV || ZERO;
-    return out(h.x + Math.sin(a) * r, L.h, h.z + Math.cos(a) * r, h.x, y, h.z, L.fov, 5, v.x, v.z, 0.75, L.sx || 0, L.sy || 0);
+    const h = c.heroes[0] || c.ball, L = s.look || HERO, a = L.az + s.t * 0.05 * (L.drift || 1), r = L.r - Math.min(1, s.t * 0.16), y = (h.y === undefined ? 1 : h.y) > 0.55 ? 1.42 : 0.55, v = c.heroV || ZERO;
+    const A = s.stand ||= v3(h.x, 0, h.z); // the operator stands still and turns with the man
+    return out(A.x + Math.sin(a) * r, L.h, A.z + Math.cos(a) * r, h.x, y, h.z, L.fov, 5, v.x, v.z, 0.75, L.sx || 0, L.sy || 0);
   },
   // Replay: the same, but the angle is chosen for the whole clip and the camera pans with the action.
   replay(c, s) {
@@ -176,7 +177,7 @@ export class Director {
   /** Change shot. cut = jump there this frame, else glide. look = an angle from angles.js, path = a move for 'scene'. */
   go(shot, { cut = false, side = this.s.side, seed = 0, force = false, look = null, path = null } = {}) {
     if (this.shot === shot && !force) return;
-    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
+    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
     if (cut) this.cuts++;
   }
   /** Impulse in newton seconds: a big tackle is around 400 to 900. */
@@ -190,7 +191,7 @@ export class Director {
     if (s.fresh) this.dof = W.dof || 0; // a new picture is sharp at once
     if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(wx); f.sy.set(wy); s.fresh = false; } else if (dt > 0) {
       // a new shot takes hold gently: the crane has to get moving first
-      const w = W.w * lerp(0.6, 1, clamp01(s.t / 0.7)), now = f.yaw.x, on = this.shot === 'replay' ? 1 : 0; f.x.to(W.t.x, w, dt, W.vx, on); f.y.to(W.t.y, w * 0.8, dt); f.z.to(W.t.z, w, dt, W.vz, on);
+      const w = W.w * lerp(0.6, 1, clamp01(s.t / 0.7)), now = f.yaw.x, on = this.shot === 'replay' || this.shot === 'hero' ? 1 : 0; f.x.to(W.t.x, w, dt, W.vx, on); f.y.to(W.t.y, w * 0.8, dt); f.z.to(W.t.z, w, dt, W.vz, on);
       f.yaw.to(now + wrap(yaw - now), w * 0.72, dt); f.pitch.to(pitch, w * 0.72, dt); f.dist.to(dist, w * 0.72, dt); f.fov.to(W.fov, 3, dt); f.sx.to(wx, 5, dt); f.sy.to(wy, 5, dt);
     }
     const c0 = Math.cos(f.pitch.x), D = f.dist.x, t = this.t, p = this.p; t.x = f.x.x; t.y = f.y.x; t.z = f.z.x; this.fov = f.fov.x;

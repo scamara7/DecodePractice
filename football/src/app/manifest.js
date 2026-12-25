@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 6272036;
+export const TOTAL = 6273476;
 export const FILES = {
  "src/anim/action-times.js": 1961,
  "src/anim/actions.js": 1598,
@@ -9,7 +9,7 @@ export const FILES = {
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
  "src/app/airtime.js": 4450,
- "src/app/app.js": 20841,
+ "src/app/app.js": 20943,
  "src/app/cards.js": 9961,
  "src/app/career.js": 11417,
  "src/app/coach.js": 22905,
@@ -31,7 +31,7 @@ export const FILES = {
  "src/audio/caption.js": 2258,
  "src/audio/sprites.js": 1705,
  "src/audio/stands.js": 7719,
- "src/audio/voice.js": 5006,
+ "src/audio/voice.js": 6123,
  "src/config.js": 869,
  "src/core/bytes.js": 641,
  "src/core/math.js": 5274,
@@ -165,7 +165,7 @@ export const FILES = {
  "src/ui/screens/season-league.js": 13972,
  "src/ui/screens/season-parts.js": 5991,
  "src/ui/screens/season-team.js": 8801,
- "src/ui/screens/season-week.js": 11982,
+ "src/ui/screens/season-week.js": 11998,
  "src/ui/screens/season-year.js": 11715,
  "src/ui/screens/season.js": 6781,
  "src/ui/screens/settings.js": 8581,
@@ -206,7 +206,7 @@ export const FILES = {
  "css/hud.css": 22135,
  "css/menus.css": 21601,
  "css/paper.css": 7697,
- "css/say.css": 872,
+ "css/say.css": 1077,
  "css/season.css": 22559,
  "css/ui.css": 7975
 };

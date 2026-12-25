@@ -27,12 +27,13 @@ function args(argv) {
   return o;
 }
 
-export async function open({ page = 'index.html', query = '', size = '1280x720', dpr = 1, touch = false, timeout = 60000 } = {}) {
+export async function open({ page = 'index.html', query = '', size = '1280x720', dpr = 1, touch = false, timeout = 60000, init = null } = {}) {
   const free = await takeSlot('browser', 3); // the machine is shared: three browsers at a time, the rest wait their turn
   const { server, port } = await serve(0);
   const [width, height] = size.split('x').map(Number);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(dpr), hasTouch: touch, isMobile: touch });
+  if (init) await ctx.addInitScript(init); // what a host page would put there before ours runs
   const tab = await ctx.newPage();
   tab.setDefaultTimeout(Number(timeout));
   const errors = [];

@@ -10,7 +10,7 @@ const _o = {}, _q = {}, _w = {};
 export function runRecognised(sim, e) {
   const play = sim.play;
   if (play.off.kind !== 'run') return false;
-  if (e.ai.seeRun === undefined) e.ai.seeRun = lerp(0.75, 0.38, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.range(0, 0.12) + (play.off.scheme === 'draw' ? 0.5 : 0);
+  if (e.ai.seeRun === undefined) e.ai.seeRun = Math.max(0.24, lerp(0.86, 0.40, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.normal(0, 0.15)) + (play.off.scheme === 'draw' ? 0.5 : 0); // some snaps he smells it, some he is late
   return play.t > e.ai.seeRun;
 }
 

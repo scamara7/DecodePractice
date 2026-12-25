@@ -27,6 +27,23 @@ export function handoffBrain(sim, e) {
   }
 }
 
+/**
+ * The field as he sees it: a moment old, and carried on in his head. A lineman who has just torn himself loose is still
+ * blocked as far as he knows, which is how backs get caught behind the line.
+ */
+const row = () => Array.from({ length: 22 }, () => ({ id: 0, team: 0, p: { x: 0, z: 0 }, v: { x: 0, z: 0 }, engaged: false, state: 'up', ph: null, mass: 0, on: false }));
+function asSeen(sim, e, dir) {
+  const a = e.ai, S = a.film || (a.film = { n: 0, rec: [row(), row(), row()], view: row(), near: [] }), now = S.rec[S.n % 3];
+  for (let i = 0; i < 22; i++) { const d = sim.players[i], r = now[i]; r.p.x = d.p.x; r.p.z = d.p.z; r.v.x = d.v.x; r.v.z = d.v.z; r.engaged = !!d.engaged; r.state = d.state; r.on = d !== e && d.onField && d.state !== 'down' && !(d.body && d.state === 'falling' && d.team === e.team); }
+  const back = Math.min(S.n, (e.rt.awareness ?? 70) > 84 ? 1 : 2), old = S.rec[(S.n + 3 - back) % 3], t = back * 0.1, near = S.near; S.n++; near.length = 0;
+  for (let i = 0; i < 22; i++) {
+    const o = old[i], d = sim.players[i], r = S.view[i]; if (!o.on || !now[i].on) continue;
+    r.id = d.id; r.team = d.team; r.ph = d.ph; r.mass = d.mass; r.engaged = o.engaged; r.state = o.state; r.v.x = o.v.x; r.v.z = o.v.z; r.p.x = o.p.x + o.v.x * t; r.p.z = o.p.z + o.v.z * t;
+    const dx = r.p.x - e.p.x, dz = r.p.z - e.p.z; if (dx * dx + dz * dz < 260 && dz * dir > -7) near.push(r);
+  }
+  return near;
+}
+
 /** How far he gets on heading h. Fills _l and returns metres to the first man who has him. */
 function look(sim, e, h, near, most) {
   const hx = Math.sin(h), hz = Math.cos(h), v0 = Math.max(1.2, e.v.x * hx + e.v.z * hz); let r = 0.6; _l.by = null; _l.blocked = false;
@@ -49,8 +66,7 @@ function look(sim, e, h, near, most) {
 export function carrierBrain(sim, e, dt) {
   const play = sim.play, dir = e.team === play.offTeam ? play.dir : -play.dir, a = e.ai, face = headingOf(0, dir), s0 = speedOf(e);
   if (!a.next || sim.t > a.next) {
-    a.next = sim.t + 0.1; const near = a.near || (a.near = []); near.length = 0;
-    for (const d of sim.players) if (d !== e && d.onField && d.state !== 'down' && !(d.body && d.state === 'falling' && d.team === e.team)) { const dx = d.p.x - e.p.x, dz = d.p.z - e.p.z; if (dx * dx + dz * dz < 260 && dz * dir > -7) near.push(d); }
+    a.next = sim.t + 0.1; const near = asSeen(sim, e, dir);
     const cur = s0 > 1 ? headingOf(e.v.x, e.v.z) : face, behind = (e.p.z - play.losZ) * dir < 0.3 && a.aim !== undefined && e.team === play.offTeam, togo = Math.abs(dir * FIELD.GOAL_Z - e.p.z);
     let best = -1e9, bh = a.h ?? face, br = 0, by = null, blocked = false;
     for (const f of FAN) {

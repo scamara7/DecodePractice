@@ -35,22 +35,34 @@ export function readStep(sim, e) {
   const qb = sim.players[play.qb]; eyes(e, qb.p.x, 1.2, qb.p.z);
 }
 
+/** Decided at the snap, once per man and play: quick, clever linemen gamble more, and a pressure call sends more of them. */
+export function shoots(sim, e) {
+  const a = e.ai; if (a.shoot === undefined) { const F = runFits(sim).get(e.id), quick = ((e.rt.passRushFinesse ?? 60) + (e.rt.accel ?? 70)) / 200 - 0.6, line = F && F.role === 'line'; a.shoot = sim.rng.ai.chance(clamp((line ? 0.25 : F && F.role === 'fill' ? 0.14 : 0) + 0.25 * quick * (line ? 1 : 0.5) + (sim.play.def?.group === 'Pressure' ? 0.08 : 0), 0, 0.4)); }
+  return a.shoot;
+}
+
 /** Playing the run while the ball is still behind the line. */
 export function fitBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, dir = play.dir, F = runFits(sim).get(e.id) || { u: 0, role: 'edge' }, b = sim.toPlay(c.p.x, c.p.z, _q), bu = b.u / YD, bd = b.d / YD, me = sim.toPlay(e.p.x, e.p.z, _m), mu = me.u / YD, md = me.d / YD;
   const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), i = cutOff(e, seen(sim, c, lag), dir, _i), iu = sim.toPlay(i.x, i.z, _o).u / YD, sure = clamp01((bd + 3.4) / 3.0), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
+  // not every fit is right: a linebacker who reads the blocks wrong is a gap off
+  if (F.role === 'fill' && e.ai.off === undefined) e.ai.off = sim.rng.ai.chance(lerp(0.34, 0.10, (e.rt.playRec ?? 70) / 100)) ? (sim.rng.ai.chance(0.5) ? 1.7 : -1.7) : 0;
   let u, d, v = 99;
   if (F.role === 'line') {
     // his gap first: he presses up the field in it and squeezes toward the ball, and lets go of everything once it is beside him
     if (gap < 1.7 || Math.abs(bu - mu) < 1.5 && bd > -2.2) { seek(e, i.x, i.z); eyes(e, c.p.x, 1.1, c.p.z); if (gap < 1.6) e.tackle = { on: c.id, style: 'wrap' }; return; }
-    u = F.u + clamp((bu - F.u) * (0.12 + 0.34 * sure), -1.7, 1.7); d = Math.min(md - 0.6, -0.2);
+    // now and then he gambles: straight through his gap at full speed. If he gets by, the play is dead; if not, his gap is empty
+    if (shoots(sim, e) && md > -2.6 && sim.play.t < 1.7) { const s = sim.toWorld((F.u + clamp((bu - F.u) * 0.25, -1, 1)) * YD, -3 * YD, _w); seek(e, s.x, s.z); eyes(e, c.p.x, 1.1, c.p.z); return; }
+    // a yard and a half into the backfield is enough: further up the field he only opens the door behind him
+    const wide = Math.abs(F.u) > 4; u = F.u + clamp((bu - F.u) * (wide ? 0.22 + 0.45 * sure : 0.12 + 0.34 * sure), -2.6, 2.6); d = clamp(md - 0.8, wide ? -1.0 : -1.6, -0.3);
   } else if (F.role === 'fill') {
     // downhill, inside out, there when the back is
-    u = lerp(F.u + clamp((bu - F.u) * 0.30, -1.5, 1.5), iu, sure * sure); d = lerp(Math.min(md, 3.6), 0.9, sure); v = lerp(4.6, 99, clamp01((sure - 0.25) * 1.6));
+    u = lerp(F.u + e.ai.off + clamp((bu - F.u) * 0.30, -1.5, 1.5), iu, sure * sure * (e.ai.off ? 0.5 : 1)); d = lerp(Math.min(md, 3.0), 0.1, sure); v = lerp(5.2, 99, clamp01((sure - 0.15) * 1.8));
     if (md > 7) { d = lerp(6.5, 1.6, sure); v = lerp(5.2, 99, sure); }
+    else if (shoots(sim, e) && md > -1.5) { u = lerp(F.u, iu, sure); d = -2.2; v = 99; }
   } else if (F.role === 'edge') { const out = Math.sign(mu - bu) || 1; u = lerp(mu, bu + out * 4.5, 0.35 + 0.4 * sure); d = lerp(Math.min(md, 5), 1.8, sure); v = lerp(3.8, 6.8, sure); }
-  else { u = lerp(mu, bu, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(11.5, 8.5, sure)); v = lerp(2.2, 5.2, sure); }
+  else { u = lerp(mu, bu, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(12.5, 10.2, sure)); v = lerp(1.8, 4.2, sure); }
   const w = sim.toWorld(u * YD, d * YD, _w); _o.x = w.x; _o.z = w.z; if (F.role !== 'line') skirt(sim, e, _o, c.id);
   seek(e, _o.x, _o.z, v, { stop: v < 99, yaw: F.role === 'line' ? null : yawTo(e, c.p.x, c.p.z) }); eyes(e, c.p.x, 1.1, c.p.z);
   if (gap < 1.6) e.tackle = { on: c.id, style: 'wrap' };

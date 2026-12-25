@@ -34,12 +34,12 @@ function manCover(sim, e, r) {
   if (r.slot === 'RB' && (r.p.z - sim.play.losZ) * dir < -0.5) { // stay square until the back declares
     const run = clamp01((Math.abs(vx) - 2) / 3), p = sim.toWorld(sim.toPlay(r.p.x, r.p.z, _q).u, lerp(4, 2.2, run) * YD, _w); eyes(e, r.p.x, 1.4, r.p.z); return match(e, p.x + vx * 0.4 * run, p.z, vx * (0.7 + 0.3 * run), 0, 1.8, run > 0.4 ? 99 : 5.5, r.p.x, r.p.z);
   }
-  const over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
+  const cov = sim.play.cov, over = (e.p.z - z) * dir - (cov === 'over' ? 1.2 : 0), down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
   if (over > 1.3 && (down > 2.4 || sim.play.t < 0.45)) { // cushion: give ground so that both arrive at the same speed when it is gone
     // up close he opens his hips and runs at once, from depth he can afford to backpedal and look
     const near = over < 4.6, give = near ? Math.max(down + 1.5 * clamp01(1 - (over - 1.3) / 2.4), play_t(sim) > 0.18 ? 3.0 : 0.6) * clamp(1.5 - over * 0.12, 0.6, 1.2) : down * clamp(1.28 - (over - 1.3) * 0.17, 0.12, 1.1), side = x + inside * 0.55 - e.p.x;
     e.cmd.x = clamp(vx * 0.75 + side * 1.5, -5, 5); e.cmd.z = dir * Math.max(0, give); e.cmd.sprint = 1; e.cmd.yaw = !near && give < 5.2 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null;
-  } else match(e, x + inside * 0.35, z + dir * 0.25, vx, vz, dist < 1.6 ? 2.6 : 3.4, 99, r.p.x, r.p.z);
+  } else match(e, x + inside * 0.35, z + dir * (cov === 'over' ? 1.4 : cov === 'under' ? -0.7 : 0.25), vx, vz, dist < 1.6 ? 2.6 : 3.4, 99, r.p.x, r.p.z);
   // hands on him in the first five yards: a push that costs him his start, if it lands
   if (!a.jam && over > -0.2 && dist < 1.25 && sim.play.t < 1.4 && (r.p.z - sim.play.losZ) * dir < 5 * YD) {
     a.jam = true; const edge = (e.rt.press ?? e.rt.manCover ?? 70) / 100 - (r.rt.release ?? 70) / 100, J = Math.max(0, sim.rng.phys.normal(62 + 130 * edge, 28)), s = hypot2(r.v.x, r.v.z) || 1; r.v.x -= r.v.x / s * J / r.mass; r.v.z -= r.v.z / s * J / r.mass; r.v.x += -inside * J * 0.35 / r.mass; if (J > 40) sim.emit('jam', { by: e.id, on: r.id });
@@ -78,6 +78,9 @@ function zone(sim, e, as) {
   // the quarterback's eyes pull underneath defenders toward the man he stares at, and move the deep ones a little
   const f = sim.players[play.focus];
   if (f && play.t > 0.6 && !Z.match) { const p = sim.toPlay(f.p.x, f.p.z, _q), pull = clamp01(play.focusT / 1.1) * (Z.deep ? 0.20 : 0.42) * (0.6 + 0.4 * iq); u += clamp(p.u / YD - u, -Z.w, Z.w) * pull; }
+  // a pump fake at somebody in his area: he takes the step he should not
+  const fake = play.pump, F = fake && play.t - fake.t < 0.55 ? sim.players[fake.to] : null; if (F) { const p = sim.toPlay(F.p.x, F.p.z, _q), near = Math.abs(p.u / YD - u) < 13; if (near) { const bite = 0.75 - 0.5 * iq; d -= Z.deep ? 5 * bite : 0; u += clamp(p.u / YD - u, -4, 4) * bite; fd *= 1 - bite; } }
+  if (play.cov === 'over' && Z.deep) d += 2; else if (play.cov === 'under' && !Z.deep) d -= 2;
   const w = sim.toWorld(u * YD, d * YD, _w); w.x = clamp(w.x, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); if (w.z * dir > FIELD.END_Z - 2) { w.z = dir * (FIELD.END_Z - 2); fd = 0; }
   match(e, w.x, w.z, -fu * dir * YD, fd * dir * YD, Z.deep ? 1.0 : 1.7, 99, qb.p.x, qb.p.z);
   eyes(e, qb.p.x, 1.7, qb.p.z);

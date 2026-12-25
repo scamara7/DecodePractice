@@ -14,8 +14,13 @@ const bad = (sim, where) => {
   }
   if (!Number.isFinite(sim.ball.p.x + sim.ball.p.y + sim.ball.p.z)) say(`${where}: ball is NaN`);
 };
-const t0 = performance.now(); let n = 0;
-OFFENSE.forEach((o, i) => { for (let k = 0; k < 2; k++) {
+const t0 = performance.now(); let n = 0; const part = process.argv[2];
+if (!part) { // three parts that do not depend on each other, side by side: the plays, and the same game twice
+  const { spawn } = await import('node:child_process'), run = (a) => new Promise((ok) => { const c = spawn(process.execPath, [new URL(import.meta.url).pathname, a]); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => ok({ code, out: out.trim() })); });
+  const [p, a, b] = await Promise.all([run('plays'), run('game'), run('game')]), same = a.out.split('\n').pop() === b.out.split('\n').pop(), ok = !p.code && !a.code && !b.code && same;
+  console.log([p.out, a.code ? a.out : '', b.code ? b.out : '', same ? '' : 'same seed, different game'].filter(Boolean).join('\n')); console.log(ok ? `check ok: two identical games, ${((performance.now() - t0) / 1000).toFixed(1)}s` : 'CHECK FAILED'); process.exit(ok ? 0 : 1);
+}
+if (part === 'plays') OFFENSE.forEach((o, i) => { for (let k = 0; k < 2; k++) {
   const d = DEFENSE[(i * 3 + k * 2) % DEFENSE.length], where = `${o.id} vs ${d.id}`;
   try {
     const sim = scenario({ seed: 100 + i * 7 + k, off: o.id, def: d.id, flip: k === 1, spot: 20 + (i * 9) % 70, hash: k ? 2.8 : -2.8, animate });
@@ -24,6 +29,6 @@ OFFENSE.forEach((o, i) => { for (let k = 0; k < 2; k++) {
   } catch (e) { say(`${where}: ${e.stack.split('\n').slice(0, 3).join(' ')}`); }
 } });
 const game = (seed) => { const s = new Sim({ seed, animate, settings: { fast: true, quarterLen: 240, auto: true } }); let i = 0; while (s.game.phase !== 'final' && i++ < 6e5) { s.step(); s.takeEvents(); if (i % 30 === 0) bad(s, `game ${seed}`); } if (s.game.phase !== 'final') say(`game ${seed} never finished (phase ${s.game.phase})`); return JSON.stringify([s.game.score, s.game.box.plays.length, s.players.map((p) => p.p.x)]); };
-try { if (game(5) !== game(5)) say('same seed, different game'); } catch (e) { say('game: ' + e.stack.split('\n').slice(0, 3).join(' ')); }
+let played = ''; if (part === 'game') try { played = game(5); } catch (e) { say('game: ' + e.stack.split('\n').slice(0, 3).join(' ')); }
 if (fail.length) { console.log('CHECK FAILED\n' + fail.join('\n')); process.exit(1); }
-console.log(`check ok: ${n} plays, 2 games, ${((performance.now() - t0) / 1000).toFixed(1)}s, motion ${animate ? 'on' : 'off'}`);
+console.log(part === 'game' ? played : `${n} plays, motion ${animate ? 'on' : 'off'}`);

@@ -3,6 +3,7 @@ import { flyBall, solveThrow, predictBall } from './ball.js';
 import { TICK } from '../core/units.js';
 import { clamp, clamp01, hypot2 } from '../core/math.js';
 import { startAct } from './player.js';
+import { carryOf } from './moves.js';
 
 const _p = { x: 0, y: 0, z: 0 }, NOT_ELIGIBLE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 
@@ -22,7 +23,7 @@ export function throwBall(sim, e, target, speed, { loft = 0, to = -1, kind = 'pa
 function holdPoint(e, out) {
   const s = Math.sin(e.yaw), c = Math.cos(e.yaw), h = e.height;
   const passing = e.slot === 'QB' && !e.ai.runner;
-  const fwd = passing ? 0.18 : 0.14, side = passing ? -0.16 : -0.2, up = passing ? h * 0.82 : h * 0.62;
+  const arm = e.carry && e.carry.side === 'L' ? 0.2 : -0.2, fwd = passing ? 0.18 : 0.14, side = passing ? -0.16 : arm, up = passing ? h * 0.82 : h * 0.62;
   // character's left is (cos, -sin) in (x, z)
   out.x = e.p.x + s * fwd + c * side; out.z = e.p.z + c * fwd - s * side; out.y = e.p.y + up;
   return out;
@@ -56,7 +57,7 @@ function tryCatch(sim) {
     const chest = e.p.y + e.height * 0.75;
     const dx = b.p.x - e.p.x, dz = b.p.z - e.p.z, dy = b.p.y - chest;
     const d = Math.sqrt(dx * dx + dz * dz);
-    if (d < 0.75 && dy < e.ph.reach - e.height * 0.75 + 0.15 && dy > -e.height * 0.6) near.push({ e, d });
+    const up = e.ai.catchMode === 'high' || e.ai.ballMode ? 0.4 : 0; if (d < 0.75 + (e.ai.ballMode === 'swat' ? 0.18 : 0) && dy < e.ph.reach - e.height * 0.75 + 0.15 + up && dy > -e.height * 0.6) near.push({ e, d });
   }
   if (!near.length) return;
   near.sort((p, q) => p.d - q.d);
@@ -70,15 +71,19 @@ function tryCatch(sim) {
   // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
   if (offense) p = 0.925 + 0.07 * hands - 0.30 * wide - 0.05 * fast - (contested ? 0.40 - 0.26 * ((e.rt.contested ?? 60) / 100) : 0) - (b.to !== e.id ? 0.08 : 0);
   else p = (0.10 + 0.46 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
+  // what the user asked for: hands and body around it, over everybody's head, or in stride
+  const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;
+  if (!offense && want) p = want === 'pick' ? Math.min(0.75, p * 1.55 + 0.05) : 0.015;
   if (b.touched) p *= 0.4; if (offense && NOT_ELIGIBLE.has(e.slot)) p = 0;
   if (rng.chance(clamp01(p))) {
     // reaching back or down for it costs him stride, running under it hardly any
-    const vb = hypot2(b.v.x, b.v.z) || 1, ve = hypot2(e.v.x, e.v.z) || 1, along = (b.v.x * e.v.x + b.v.z * e.v.z) / (vb * ve), keep = clamp(0.80 + 0.17 * along - 0.12 * wide, 0.6, 0.97); e.v.x *= keep; e.v.z *= keep;
-    startAct(e, 'catch', 0.45);
-    sim.giveBall(e);
+    const vb = hypot2(b.v.x, b.v.z) || 1, ve = hypot2(e.v.x, e.v.z) || 1, along = (b.v.x * e.v.x + b.v.z * e.v.z) / (vb * ve), keep = how === 'secure' ? 0.62 : how === 'high' ? 0.55 : clamp(0.80 + 0.17 * along - 0.12 * wide + (how === 'run' ? 0.08 : 0), 0.6, 0.985); if (how === 'secure') carryOf(e).cover = 1; e.v.x *= keep; e.v.z *= keep;
+    startAct(e, how === 'high' ? 'jumpCatch' : 'catch', how === 'high' ? 0.7 : 0.45);
+    sim.giveBall(e); e.ai.steered = false;
     e.ai.runner = true;
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });
   } else {
+    if (!offense && want === 'pick' && rng.chance(0.45)) return; // he went for the ball and got nothing: it goes through to the receiver
     const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) startAct(e, 'swat', 0.55);
     b.touched = true;
     b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(0.25) ? rng.range(0.5, 3) : rng.range(-4, -1);

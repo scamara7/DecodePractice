@@ -46,7 +46,7 @@ export class Hud {
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
     m.result = g.phase === 'dead' && g.phaseT > 0.55 && app.screen === 'game' && !app.film ? session.card : null;
-    const canAudible = m.mode === 'offPre'; if (canAudible && this.audKey !== play.off) { this.audKey = play.off; m.audibles = g.audibles().map(playCard); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
+    const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m);
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;

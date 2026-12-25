@@ -17,6 +17,7 @@ import { TEAM, TEAMS } from '../football/teams.js';
 import { loadSettings, saveSettings } from '../config.js';
 import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
+import { rosterOf } from '../football/roster.js';
 
 const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
@@ -68,7 +69,7 @@ export class App {
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
     this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false;
     this.hud = this.hud || new Hud(this); this.hud.m.teams = this.teams;
-    this.ratings = Object.fromEntries(this.session.sim.teams.map((t, i) => [t.id, teamRatings(this.session.sim.rosters[i])]));
+    this.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))]));
   }
   /** The computer against itself behind the title screen. */
   demo() {

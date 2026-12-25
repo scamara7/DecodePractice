@@ -23,6 +23,9 @@ export function runRoute(e, legs, st, faceX, faceZ) {
     e.cmd.x = dx / m * e.ph.vmax * 0.9; e.cmd.z = dz / m * e.ph.vmax * 0.9; e.cmd.yaw = null; e.cmd.sprint = 1;
     const room = FIELD.HALF_W - 1.2 - Math.abs(e.p.x + e.v.x * 0.5); // out of field: throttle down along the sideline and look for the ball
     if (room < 0 && e.cmd.x * e.p.x > 0) { e.cmd.x = 0; e.cmd.z = Math.sign(e.cmd.z || 1) * 1.5; e.cmd.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); }
+    // out of end zone: throttle down in front of the back line and work along it, back toward the passer
+    const deep = FIELD.END_Z - 1.6 - Math.abs(e.p.z + e.v.z * 0.45);
+    if (deep < 0 && e.cmd.z * e.p.z > 0) { e.cmd.z = 0; e.cmd.x = Math.abs(e.p.x) > 3 ? -Math.sign(e.p.x) * 2.2 : 0; e.cmd.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); }
     return 'done';
   }
   const L = legs[i], dx = L.x - e.p.x, dz = L.z - e.p.z, d = hypot2(dx, dz), v = hypot2(e.v.x, e.v.z);

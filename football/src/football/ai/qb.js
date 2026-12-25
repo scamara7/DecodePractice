@@ -1,6 +1,6 @@
 // The quarterback: drop, eyes, progression, pocket feel, and the throw.
 import { clamp, clamp01, hypot2, lerp, sigmoid } from '../../core/math.js';
-import { YD } from '../../core/units.js';
+import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { predictMan } from './routes.js';
 import { timeToCover } from '../../sim/move.js';
@@ -98,7 +98,8 @@ export function openness(sim, qb, r) {
       const need = see + timeToCover(d, Math.max(0, D - (k === 6 ? 0.8 : 0.65)), Math.max(0, (d.v.x * ex + d.v.z * ez) / (D || 1))), late = need - 0.26 - P.T * q + (k < 6 ? 0.06 : 0); if (late < worst) worst = late;
     }
   }
-  const air = (at.z - sim.play.losZ) * sim.play.dir / YD, D = hypot2(dx, dz), hit = lerp(0.97, 0.60, clamp01((D - 8) / 38)), pc = hit * sigmoid((worst - 0.02) * 7), pick = 0.17 * sigmoid((-worst - 0.05) * 9);
+  const air = (at.z - sim.play.losZ) * sim.play.dir / YD, D = hypot2(dx, dz); if (D > reachOf(qb) * 0.96) return { p: 0, ready, T, at, power: 1, margin: -1, air, value: -9 };
+  const hit = lerp(0.97, 0.60, clamp01((D - 8) / 38)), pc = hit * sigmoid((worst - 0.02) * 7), pick = 0.17 * sigmoid((-worst - 0.05) * 9);
   return { p: sigmoid((worst + 0.02) * 7), ready, T, at, power: kind === 'deep' ? 0.55 : 0.75, margin: worst, air, value: pc * (3.2 + 1.05 * clamp(air, -3, 11) + 0.42 * Math.max(0, air - 11)) - 42 * pick };
 }
 
@@ -115,9 +116,11 @@ function aimFor(sim, qb, r, power, wait, out) {
     out.speed = power === null ? throwSpeed(qb, D, kind) : lerp(14.5, 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, power); out.loft = power === null && D > 26 ? 0.12 : 0;
     T = flightTime(D, out.speed, out.loft); predictMan(sim, r, T + wait, _at); out.x = _at.x; out.z = _at.z; D = hypot2(_at.x - qb.p.x, _at.z - qb.p.z);
   }
-  out.T = T; return out;
+  out.x = clamp(out.x, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); out.T = T; return out;
 }
 const _at = {};
+/** How far he can throw it in the air, metres: 52 to 66 yards. */
+const reachOf = (qb) => (38 + 26 * (qb.rt.throwPower ?? 80) / 100) * YD;
 
 export function beginThrow(sim, e, r, power = 0.75) {
   if (!r) return;
@@ -136,7 +139,7 @@ function releasing(sim, e) {
   const sd = lerp(0.046, 0.015, clamp01(((acc ?? 75) - 40) / 60)) * (1 + 0.8 * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e));
   const rng = sim.rng.phys, side = rng.normal(0, sd) * D, long = rng.normal(0, sd * 1.25) * D, ux = (at.x - e.p.x) / (D || 1), uz = (at.z - e.p.z) / (D || 1);
   const target = { x: at.x + uz * side + ux * long, z: at.z - ux * side + uz * long, y: (kind === 'deep' ? 1.9 : 1.55) + rng.normal(0, 0.10 + 0.012 * D) };
-  target.y = clamp(target.y, 0.35, 3.0);
+  target.y = clamp(target.y, 0.35, 3.0); const arm = reachOf(e), far = hypot2(target.x - e.p.x, target.z - e.p.z); if (far > arm) { target.x = e.p.x + (target.x - e.p.x) * arm / far; target.z = e.p.z + (target.z - e.p.z) * arm / far; } // nobody throws it further than he can
   const s = throwBall(sim, e, target, speed, { loft, to: r.id });
   sim.play.throwing = null; sim.play.thrown = { t: sim.play.t, air: sim.toPlay(at.x, at.z, _q).d, to: r.id };
   sim.emit('throw', { by: e.id, to: r.id, speed: s.speed, dist: D });

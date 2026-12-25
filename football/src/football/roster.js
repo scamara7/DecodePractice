@@ -1,24 +1,35 @@
 // Rosters: 46 men per team, a depth chart, and the eleven that match a set of positions.
-import * as Ratings from './ratings-lite.js';
+import * as Ratings from './ratings.js';
+import { Rng } from '../core/rng.js';
 
 const NEED = { QB: 2, HB: 3, FB: 1, WR: 6, TE: 3, T: 4, G: 3, C: 2, DE: 4, DT: 4, OLB: 3, MLB: 2, CB: 5, FS: 2, SS: 2, K: 1, P: 1, LS: 1 };
 /** Who can stand in when a position has run out of bodies. */
 const COVER = { FB: ['TE', 'HB'], TE: ['T', 'WR'], WR: ['HB', 'TE'], HB: ['FB', 'WR'], T: ['G'], G: ['C', 'T'], C: ['G'], DE: ['OLB', 'DT'], DT: ['DE'], OLB: ['MLB', 'DE'], MLB: ['OLB'], CB: ['FS', 'SS'], FS: ['SS', 'CB'], SS: ['FS', 'CB'], K: ['P'], P: ['K'], LS: ['C'] };
 
-export function buildRoster(team, rng) {
-  const men = [], used = new Set();
+// What each team is built around: better or worse than a normal starter, by position. It follows the style in teams.js.
+const BUILT = {
+  POR: { QB: 5, C: 3, FS: 4, SS: 3, HB: 1, WR: -2, DT: -3 }, ORL: { WR: 6, CB: 4, DE: 3, QB: 1, G: -4, TE: -2 },
+  SAT: { HB: 6, G: 5, C: 3, DT: 5, WR: -5, CB: -2 }, SLC: { QB: 3, HB: 2, FS: 4, SS: 2, T: -2, DT: -4 },
+  STL: { TE: 4, MLB: 5, SS: 4, QB: 1, CB: -2 }, COL: { T: 5, G: 3, TE: 3, DE: 5, WR: -4, FS: -2 },
+  MEM: { HB: 4, TE: 3, OLB: 4, CB: 2, QB: -1, T: -3 }, SAC: { WR: 5, QB: 4, MLB: 2, CB: 1, G: -4, DT: -3, DE: -1 },
+};
+
+/** The same 46 men every time: a team is its people, not a roll of the dice. */
+const made = new Map();
+export function buildRoster(team) {
+  const rng = new Rng(`roster:${team.id}:3`), men = [], used = { nums: new Set(), names: new Set() }, lean = BUILT[team.id] || {};
   for (const pos in NEED) for (let i = 0; i < NEED[pos]; i++) {
-    const level = Math.max(58, Math.min(97, rng.normal(84 - i * 5.5, 5)));
-    let e = Ratings.makePlayer(pos, level, rng, { used });
-    for (let k = 0; k < 60 && used.has(e.num); k++) e = Ratings.makePlayer(pos, level, rng, { used });
-    used.add(e.num); e.id = men.length; e.team = team.id; e.depth = i; e.stamina = 1;
-    men.push(e);
+    const level = Math.max(58, Math.min(97, rng.normal(84.5 - i * 5.2 + (lean[pos] || 0), 4)));
+    const e = Ratings.makePlayer(pos, level, rng, used);
+    e.id = men.length; e.team = team.id; e.depth = i; e.stamina = 1; men.push(e);
   }
   const by = {};
   for (const m of men) (by[m.pos] ||= []).push(m);
   for (const p in by) by[p].sort((a, b) => overall(b) - overall(a));
   return { team: team.id, men, by };
 }
+/** For screens that only read: one shared copy per team. */
+export function rosterOf(team) { if (!made.has(team.id)) made.set(team.id, buildRoster(team)); return made.get(team.id); }
 const KEY = {
   QB: ['accShort', 'accMid', 'accDeep', 'throwPower', 'awareness'], HB: ['speed', 'elusive', 'carrying', 'trucking'], WR: ['speed', 'routeRun', 'hands', 'release'],
   TE: ['hands', 'runBlock', 'routeRun'], T: ['passBlock', 'runBlock', 'strength'], G: ['runBlock', 'passBlock', 'strength'], C: ['runBlock', 'passBlock', 'awareness'],

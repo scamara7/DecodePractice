@@ -75,10 +75,43 @@ export class Game {
     return out;
   }
   /** Same formation, new play: nobody has to move, everybody has a new job. */
-  audibles() { const f = this.call.off?.formation; return this.phase === 'presnap' && f ? OFFENSE.filter((p) => p.formation === f && p !== this.call.off).slice(0, 4) : []; }
+  audibles(side = 'O') {
+    if (this.phase !== 'presnap') return []; const f = this.call.off?.formation; if (side === 'D') return DEFENSE.filter((d) => d !== this.call.def).slice(0, 4);
+    return f ? OFFENSE.filter((p) => p.formation === f && p !== this.call.off).slice(0, 4) : [];
+  }
   audible(id) {
-    if (this.phase !== 'presnap' || !this.audibles().some((p) => p.id === id)) return false;
+    if (this.phase !== 'presnap') return false;
+    if (DEF[id]) { this.call.def = DEF[id]; this.sim.play.def = DEF[id]; this.shift(); this.sim.emit('audible', { def: id }); return true; }
+    if (!this.audibles().some((p) => p.id === id)) return false;
     this.call.off = OFF[id]; this.assignOffense(); this.sim.emit('audible', { off: id }); return true;
+  }
+  /** The same play to the other side. */
+  flipCall() { if (this.phase !== 'presnap') return false; this.call.flip = !this.call.flip; this.sim.play.flip = this.call.flip; this.shift(); this.sim.emit('audible', { flip: this.call.flip }); return true; }
+
+  /** Pre-snap menus. kind: 'protection' or 'coverage'. */
+  adjustments(kind) {
+    const on = kind === 'coverage' ? this.cov : this.prot, list = kind === 'coverage' ? COVERAGE : PROTECTION;
+    return { title: kind === 'coverage' ? 'How the backs play it' : 'Protection', options: list.map(([id, label, detail]) => ({ id, label, detail, on: id === on })) };
+  }
+  adjust(kind, id) {
+    if (this.phase !== 'presnap') return false;
+    if (kind === 'coverage') { this.cov = id; this.sim.play.cov = id; this.shift(); } else { this.prot = id; this.assignOffense(); }
+    this.sim.emit('adjust', { kind, id }); return true;
+  }
+  /** Everybody jogs to where the new call wants him. */
+  shift() {
+    const sim = this.sim, { off, def, flip } = this.call, dir = this.dir, L = right0(this.ballX, dir, -1), R = right0(this.ballX, dir, 1);
+    const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R }); this.align = A; this.leverage(B, A);
+    for (const e of sim.players) {
+      const s = (e.side === 'O' ? A : B)[e.slot]; if (!s) continue; const w = sim.toWorld(s.u * YD, s.d * YD, _q), f = e.side === 'O' ? dir : -dir;
+      e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; if (e.side === 'D') e.assign = s.assign;
+    }
+    this.assignOffense();
+  }
+  /** Press or give ground: moves the corners and the nickel before the snap. */
+  leverage(B, A) {
+    if (this.cov !== 'press' && this.cov !== 'off') return;
+    for (const s of ['CB1', 'CB2', 'NB']) { const b = B[s]; if (!b || b.assign.do === 'rush') continue; b.d = this.cov === 'press' ? 1.5 : s === 'NB' ? 6.5 : 8; }
   }
   hotRoute(id, route) {
     const e = this.sim.players[id]; if (this.phase !== 'presnap' || !e || e.team !== this.possession || !(e.ai.legs || e.ai.pickup)) return false;
@@ -101,11 +134,12 @@ export class Game {
     const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir;
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
+    this.cov = 'base'; this.prot = 'base';
     Object.assign(sim.play, { off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
-    p.qb = by.QB.id;
+    p.qb = by.QB.id; p.cov = this.cov; p.pump = null;
     by.QB.ai.gun = A.QB.d < -3; this.align = A;
     for (const slot in B) by[slot].assign = B[slot].assign;
     this.assignOffense();
@@ -146,12 +180,14 @@ export class Game {
     const rushers = Object.values(by).filter((e) => e.assign && e.assign.do === 'rush').sort((a, b) => this.uOf(a) - this.uOf(b));
     const line = ['LT', 'LG', 'C', 'RG', 'RT'].map((s) => by[s]).sort((a, b) => this.uOf(a) - this.uOf(b));
     if (off.kind === 'pass') {
-      const pairs = matchInOrder(line, rushers, (a) => this.uOf(a));
+      const slide = this.prot === 'left' ? -1.5 : this.prot === 'right' ? 1.5 : 0, pairs = matchInOrder(line, rushers, (a) => this.uOf(a) + (a.side === 'O' ? slide * YD : 0));
       for (const [o, d] of pairs) o.ai.manId = d.id;
-      if (rushers.length > line.length || rushers.some((r) => !pairs.find((p) => p[1] === r))) by.RB.ai.pickup = true;
-    } else blockRun(off, by, (e) => { const q = this.sim.toPlay(e.p.x, e.p.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1);
+      const left = rushers.some((r) => !pairs.find((p) => p[1] === r)), stay = (e) => { if (!e || !e.ai.legs) return; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const P = this.sim.play; P.reads = P.reads.filter((i) => i !== e.id); if (P.focus === e.id) P.focus = P.reads[0] ?? -1; };
+      if (left && this.prot !== 'free') by.RB.ai.pickup = true;
+      if (this.prot === 'max') { stay(by.RB); if (by.Y && Math.abs(this.align.Y?.u ?? 9) < 7) stay(by.Y); } else if (this.prot === 'back') stay(by.RB);
+    } else blockRun(off, by, (e) => { const h = e.ai.home || e.p, q = this.sim.toPlay(h.x, h.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1);
   }
-  uOf(e) { return this.sim.toPlay(e.p.x, e.p.z, _q).u; }
+  uOf(e) { const h = e.ai.home || e.p; return this.sim.toPlay(h.x, h.z, _q).u; }
 
   snap() {
     if (this.phase !== 'presnap') return;
@@ -262,6 +298,15 @@ export class Game {
   }
   spotText() { const y = yardLabel(this.los); return String(y); }
 }
+
+const PROTECTION = [
+  ['base', 'Man for man', 'Five on their four. The back checks, then leaves.'], ['left', 'Slide left', 'The line shifts left. The back has the right edge.'], ['right', 'Slide right', 'The line shifts right. The back has the left edge.'],
+  ['back', 'Keep the back in', 'Six blockers, four routes.'], ['max', 'Max protect', 'Back and tight end stay. Three routes, plenty of time.'], ['free', 'Empty it', 'Everybody out. Throw hot if they bring more.'],
+];
+const COVERAGE = [
+  ['base', 'As called', 'Depth and leverage from the call.'], ['press', 'Press', 'Hands on them at the line. Beaten early means beaten deep.'], ['off', 'Play off', 'Eight yards of cushion. Gives up the quick game.'],
+  ['over', 'Stay on top', 'Nobody gets deep. The comeback is open.'], ['under', 'Jump the short throw', 'Sit in front of them. Dangerous against a double move.'],
+];
 
 /** Share of kicks that go through from this distance (league-wide, 2022 to 2025). */
 export const kickChance = (dist) => clamp(1.03 - Math.pow(Math.max(0, dist - 22) / 52, 2.2), 0.2, 0.995);

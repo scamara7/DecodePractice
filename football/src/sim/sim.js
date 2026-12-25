@@ -7,6 +7,7 @@ import { makeBall } from './ball.js';
 import { stepContact } from './contact.js';
 import { stepBall } from './play-ball.js';
 import { applyUser } from './user.js';
+import { stepCarry } from './moves.js';
 import { runBrains } from '../football/ai/index.js';
 import { Game } from '../football/game.js';
 import { buildRoster, starters } from '../football/roster.js';
@@ -25,7 +26,7 @@ export class Sim {
     this.rng = { ai: root.fork('ai'), phys: root.fork('phys'), game: root.fork('game'), roster: root.fork('roster') };
     this.settings = Object.assign({ quarterLen: 300, difficulty: 'pro', user: null, auto: true, fast: false }, settings);
     this.teams = [TEAM[home], TEAM[away]];
-    this.rosters = [buildRoster(this.teams[0], this.rng.roster), buildRoster(this.teams[1], this.rng.roster)];
+    this.rosters = [buildRoster(this.teams[0]), buildRoster(this.teams[1])];
     this.players = [];
     for (let t = 0; t < 2; t++) {
       const eleven = starters(this.rosters[t], 'O');
@@ -62,10 +63,12 @@ export class Sim {
     for (const e of this.players) {
       e.stateT += dt;
       if (e.act) { e.act.t += dt; if (e.act.t >= e.act.dur) e.act = null; }
+      if (e.state === 'getup' && e.stateT > 1.2) { e.state = 'up'; e.stateT = 0; }
     }
     runBrains(this, dt);
     if (this.userCmd) { applyUser(this, this.userCmd, dt); this.userCmd.actions = []; }
     for (const e of this.players) if (e.onField && !e.body && !e.engaged && !e.hold) stepMove(e, dt, this.env);
+    const c = this.carrier(); if (c) { stepCarry(c, dt); c.ai.ballArm = c.carry.side; }
     stepContact(this, dt);
     stepBall(this, dt);
     if (this.animate) for (const e of this.players) if (e.onField) this.animate.stepAnim(e, dt);

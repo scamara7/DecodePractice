@@ -37,3 +37,7 @@ test('ten years: rosters full, under the cap, the league keeps its level, the sa
   assert.equal(L.history.length, 10); assert.ok(champs.size >= 2); assert.ok(Math.abs(level() - first) < 4, `${first} ${level()}`); assert.ok(pack(L).length < 700000); assert.ok(performance.now() - t0 < 60000);
 });
 test('the scouting report adds up to a hundred', () => { for (const id of S.IDS) for (const k of ['off', 'def']) assert.ok(Math.abs(habits(id)[k].reduce((s, x) => s + x.share, 0) - 1) < 1e-6); });
+test('a tied playoff game goes into another overtime, a tied league game ends', async () => {
+  const { Sim } = await import('../src/sim/sim.js');
+  for (const must of [true, false]) { const s = new Sim({ seed: 3, settings: { auto: true, fast: true, quarterLen: 180, must } }), g = s.game; g.choice = null; g.quarter = 5; g.had = [true, true]; g.timeouts = [2, 2]; g.clock = 0; g.endQuarter(); assert.equal(g.phase === 'final', !must); if (must) { assert.equal(g.quarter, 6); let i = 0; while (g.phase !== 'final' && i++ < 400000) { s.step(); s.takeEvents(); } assert.equal(g.phase, 'final'); assert.notEqual(g.score[0], g.score[1]); } }
+});

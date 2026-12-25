@@ -28,7 +28,7 @@
 .sseg { margin: .8rem 1rem 0; }
 .snav { position: sticky; top: 0; z-index: 3; background: #fff; padding-bottom: .35rem; }
 .snav .sseg { margin: 0; }
-.snav .sseg button { min-height: 3rem; font-size: .95rem; }
+.snav .sseg button { min-height: max(3rem, 44px); font-size: .95rem; }
 .season .pad { padding: 0 1rem; }
 .season .pad .sh { margin-left: 0; margin-right: 0; } .season .pad .sseg { margin-left: 0; margin-right: 0; }
 
@@ -150,7 +150,7 @@
 /* ---- between seasons ---- */
 .steps { display: flex; margin: 0; padding: 0; list-style: none; border-bottom: 2px solid var(--ink); } .steps li { flex: 1; padding: .6rem .2rem .5rem; text-align: center; font-size: .9rem; font-weight: 700; font-stretch: 84%; color: var(--soft); border-right: 1px solid var(--rule); white-space: nowrap; } .steps li:last-child { border: 0; } .steps .on { background: var(--ink); color: #fff; } .steps .done { background: #ececea; color: var(--ink); }
 .deal { border-bottom: 2px solid var(--ink); } .deal > button { display: grid; grid-template-columns: 2.7rem 1fr auto; align-items: center; gap: .55rem; width: 100%; min-height: 3.4rem; padding: .45rem 1rem .3rem; } .deal strong { grid-column: 3; }
-.deal > div { display: grid; grid-template-columns: 1fr 2fr; gap: .5rem; padding: 0 1rem .8rem; } .deal > div button { min-height: 3rem; background: #ececea; font-weight: 750; text-align: center; line-height: 1.15; } .deal small { display: block; font-size: .875rem; font-weight: 600; } .deal > div .yes { background: var(--ink); color: #fff; }
+.deal > div { display: grid; grid-template-columns: 1fr 2fr; gap: .5rem; padding: 0 1rem .8rem; } .deal > div button { min-height: max(3rem, 44px); background: #ececea; font-weight: 750; text-align: center; line-height: 1.15; } .deal small { display: block; font-size: .875rem; font-weight: 600; } .deal > div .yes { background: var(--ink); color: #fff; }
 .ticker { display: flex; overflow-x: auto; scrollbar-width: none; background: var(--ink); color: #fff; touch-action: pan-x; } .ticker span { flex: none; display: flex; align-items: center; gap: .4rem; padding: .55rem .9rem; border-right: 1px solid #3a3c40; font-size: .9rem; font-weight: 650; white-space: nowrap; }
 .champ { display: grid; grid-template-columns: 1.6rem 2.2rem 1fr; align-items: center; gap: .6rem; width: 100%; min-height: 3.5rem; padding: .3rem 1rem; border-bottom: 1px solid var(--rule); } .champ i { font-size: 1.4rem; color: var(--soft); } .champ b { display: block; font-size: 1.15rem; font-weight: 800; } .champ span { font-size: .95rem; color: var(--soft); }
 .award { display: grid; grid-template-columns: .5rem 1fr; gap: .8rem; width: 100%; padding: .65rem 1rem; border-bottom: 1px solid var(--rule); } .award span { font-size: .9rem; font-weight: 650; color: var(--soft); } .award b { display: block; font-size: 1.25rem; line-height: 1.1; font-weight: 850; } .award p { font-size: .95rem; color: var(--soft); margin-top: .1rem; }
@@ -191,3 +191,5 @@
 @media (prefers-reduced-motion: reduce) { .rain { display: none; } .sbody.in, .cupday .cup { animation: none; } }
 .ui:has(.season.on) .toasts { bottom: calc(var(--sb) + 8.2rem); } .ui:has(.season.on) .toast { background: var(--ink); color: #fff; }
 [data-layout=short]:has(.season.on) .toasts { bottom: 1rem; left: calc(50% + 6.75rem); }
+.year button, .season .tabs button, .sseg button { min-height: max(2.75rem, 44px); } .stabs button { min-height: max(3rem, 44px); } .tpick-b button { min-width: 44px; }
+[data-layout=short] .season:not(.bare):has(.stabs:not([hidden])) .sband > svg { display: none; }

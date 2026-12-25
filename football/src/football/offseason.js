@@ -52,12 +52,13 @@ export function toResign(L) {
   for (const id of IDS) {
     const t = L.teams[id]; t.dead = 0;
     for (const m of [...t.men]) {
+      m.hurt = null; m.out = false; // by the time contracts are talked about everybody walks again
       if (P.retires(m, rng)) { t.men.splice(t.men.indexOf(m), 1); L.gone.push({ pid: m.pid, name: `${m.first} ${m.last}`, pos: m.pos, age: m.age, team: id, line: packLine(careerOf(m)), years: m.past.length, honors: (m.honors || []).length, won: m.won || 0 }); continue; }
       if (--m.years <= 0) { m.want = P.ask(m, rng.range(0.92, 1.18)); L.expiring.push(m.pid); }
     }
     keepDepth(t);
   }
-  L.free = L.free.filter((m) => m.age < 33 && rng.chance(0.75)); News.goodbyes(L);
+  L.free = L.free.filter((m) => m.age < 33 && rng.chance(0.75)); for (const m of L.free) { m.hurt = null; m.out = false; } News.goodbyes(L);
 }
 /** Keep one of your own. Returns a reason when it cannot be done. */
 export function keep(L, pid) {

@@ -20,7 +20,7 @@ export const capLine = (L) => { const t = L.teams[L.user], used = S.payroll(t); 
 function pay({ L }) { const t = L.teams[L.user]; return capLine(L) + [...t.men].sort((a, b) => b.pay - a.pay || S.overall(b) - S.overall(a)).map((m) => row(m, `${P.POS_NAME[m.pos]}, ${m.age}. ${m.years} year${m.years === 1 ? '' : 's'}`, { lead: m.pos, tag: `<em class="n cost">${P.money(m.pay)}</em>` })).join(''); }
 function free({ L, v }) {
   const unit = v.unit || 'O', t = L.teams[L.user], list = L.free.filter((m) => UNITS[unit].includes(m.pos)).sort((a, b) => S.overall(b) - S.overall(a)).slice(0, 40), full = S.playing(L) && t.men.length >= P.ROSTER;
-  return capLine(L) + seg('unit', [['O', 'Offense'], ['D', 'Defense'], ['K', 'Kicking']], unit) + `<p class="nb tip">${full ? `Your roster is full. Whoever you sign takes the place of your last man there.` : 'Tap a man to see him and sign him.'}</p>` + list.map((m) => row(m, `${P.POS_NAME[m.pos]}, ${m.age}. You have ${bestAt(t, m.pos)}`, { lead: m.pos, tag: `<em class="n cost">${P.money(m.want?.pay ?? P.MIN_PAY)}</em>` })).join('');
+  return capLine(L) + seg('unit', [['O', 'Offense'], ['D', 'Defense'], ['K', 'Kicking']], unit) + `<p class="nb tip">${full ? `Your roster is full. Whoever you sign takes the place of your last man there.` : 'Tap a man to see him and sign him.'}</p>` + list.map((m) => row(m, m.hurt ? hurtWord(m) : `${P.POS_NAME[m.pos]}, ${m.age}. You have ${bestAt(t, m.pos)}`, { lead: m.pos, tag: `<em class="n cost">${P.money(m.want?.pay ?? P.MIN_PAY)}</em>` })).join('');
 }
 export const bestAt = (t, pos) => { const L = t.men.filter((m) => m.pos === pos).map((m) => P.ovr(m)).sort((a, b) => b - a); return L.length ? L.slice(0, Math.max(1, P.STARTERS[pos])).join(', ') : 'nobody'; };
 

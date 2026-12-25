@@ -1,6 +1,6 @@
 // What the pages do once they are open. The same file runs the live site and the private preview:
-// setup = { cat, api(path, body?), href(page, arg, color), pic, close, words(), mesh(garment), light(garment), cloth(code, color), go(url, instead of this page?), here(), mark(page, arg, color) /* only the address changes */ }
-import { esc, money, lat, tagNo, shirt, piece, skuOf, readSku } from './kit.js'
+// setup = { cat, api(path, body?), href(page, arg, color), pic, close, words(), go(url, instead of this page?), here(), mark(page, arg, color) /* only the address changes */ }
+import { esc, money, lat, tagNo, shirt, piece, priceOf, skuOf, readSku, inches, SKY } from './kit.js'
 import { CITIES } from './words.js'
 import { dial } from './dial.js'
 
@@ -19,7 +19,7 @@ const level = (code, color, size) => {
   const l = p.stock[color]?.[shirt(X.cat, piece(X.cat, code)).sizes.indexOf(size)] ?? '0'
   return l === '0' && mine(skuOf(X.cat, code, color, size)) ? '1' : l
 }
-const price = code => shop?.pieces[code]?.price ?? shirt(X.cat, piece(X.cat, code)).price
+const price = code => shop?.pieces[code]?.price ?? priceOf(X.cat, piece(X.cat, code))
 const cash = c => money(c, shop?.currency)
 let retry = 0
 async function refresh() {
@@ -40,7 +40,7 @@ function settingText(k) {
 // ——— the light: your own hour, unless a page or you say otherwise
 const hourNow = (h = new Date().getHours()) => h >= 5 && h < 10 ? '06' : h >= 10 && h < 16 ? '12' : h >= 16 && h < 20 ? '18' : '00'
 export const ambient = () => keep.get('light') || hourNow()
-const lightUp = h => { document.documentElement.dataset.hour = h; const m = $('meta[name=theme-color]'); if (m) m.content = { '06': '#9db4c4', 12: '#dfe0db', 18: '#d0913f', '00': '#121316' }[h] }
+const lightUp = h => { document.documentElement.dataset.hour = h; const m = $('meta[name=theme-color]'); if (m) m.content = SKY[h] }
 
 // ——— times
 const zone = () => shop?.tz && shop.tz !== 'UTC' ? shop.tz : Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -77,7 +77,7 @@ function put(sku, qty = 1) { const l = lines.find(l => l.sku === sku), max = sho
 const trouble = {}                                                               // sku → what the server said is left
 function bagHTML(tag) {
   const rows = lines.map(l => ({ l, i: readSku(X.cat, l.sku) })).filter(r => r.i), sub = tag === 'h1' ? 'h2' : 'h3'
-  if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.mid('sw18', 2, 'f')}" alt="A green sweatshirt knitted with a borzoi called Noon." width="800" height="1000"><h2>Nothing in here yet</h2><p>Noon is guarding an empty bag.</p><a class="btn main" href="${X.href('shop')}">See all 52</a></div></div>`
+  if (!rows.length) return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div class="bare"><img src="${X.pic('ls00', 4, 'f')}" alt="Night Snake, a black long sleeve with a silver snake asleep on the shoulder." width="1200" height="1500"><h2>Nothing in here yet</h2><p>The snake is keeping an eye on it for you.</p><a class="btn main" href="${X.href('shop')}">See all ${X.cat.pieces.length}</a></div></div>`
   const goods = rows.reduce((a, { l, i }) => a + price(i.p.code) * l.qty, 0), s = shop?.ship, free = s && (s.flat === 0 || (s.free_over !== null && goods >= s.free_over)), post = s && !free ? s.flat : 0, bad = rows.some(({ l, i }) => l.sku in trouble || level(i.p.code, i.color, i.size) === '0'), made = rows.some(({ i }) => level(i.p.code, i.color, i.size) === 'm')
   return `<div class="sack"><header><${tag}>Your bag</${tag}>${tag === 'h2' ? '<button class="x" type="button" data-close aria-label="Close the bag"></button>' : ''}</header><div>${rows.map(({ l, i }) => {
     const out = shop && level(i.p.code, i.color, i.size) === '0', left = trouble[l.sku], msg = left === 0 || out ? 'Sold out. Take it out to go on.' : left ? `Only ${left} left.` : ''
@@ -176,15 +176,19 @@ const pages = {
   },
   piece() {
     const main = $('.piece'), p = piece(X.cat, main.dataset.code), g = shirt(X.cat, p), pick = $('#pick'), shot = $('#shot'), stage = $('#stage'), add = $('#add'), note = $('#note'), first = X.here().color
-    let color = p.lead, size = null, view = p.side, spin = null, loading = null
+    let color = p.lead, size = null, view = p.side
     lightUp(p.hour)
-    const label = v => `${p.name}, ${low(g.name)} in ${p.colors[color].name}, ${{ f: 'front', b: 'back', z: 'close up' }[v]}`
-    function show(v = view) {
-      view = v; const src = v === 'z' ? X.close(p.code) : X.pic(p.code, color, v); if (shot.getAttribute('src') !== src) shot.src = src
-      shot.alt = v === 'z' ? `${p.name}, close up in ${p.colors[p.lead].name}` : label(v); shot.classList.toggle('near', v === 'z'); stage.classList.toggle('close', v === 'z')
-      $$('[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); $('#hint').textContent = v === 'z' ? (color === p.lead ? '' : `Shown in ${p.colors[p.lead].name}`) : 'Drag to turn it around'
-      if (spin?.on) { shot.classList.remove('away'); $('#turn').hidden = true; spin.on = false }
+    const box = $('#view'), slides = $$('.slide', box), hint = $('#hint'), calmly = calm()
+    const label = v => `${p.name}, ${low(g.name)} in ${p.colors[color].name}, ${{ f: 'front', b: 'back' }[v]}`
+    // The pictures lie side by side and you swipe through them. The buttons, the arrow keys and a click move the same strip.
+    const wake = () => slides.forEach(s => { const im = $('img', s); if (im.dataset.src) { im.src = im.dataset.src; im.removeAttribute('data-src') } })
+    function tell() {
+      $$('button[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === view)))
+      hint.textContent = view === 'm' ? `Size ${size || 'M'}, measured flat` : view === 'w' && color !== p.lead ? `Shown in ${p.colors[p.lead].name}` : ''
     }
+    function show(v, how = calmly) { wake(); view = v; box.scrollTo({ left: slides.findIndex(s => s.dataset.v === v) * box.clientWidth, behavior: how }); tell() }
+    function paintSides() { for (const v of 'fbzm') { const im = $(`.slide.${v} img`, box), src = v === 'z' ? X.close(p.code, color) : X.pic(p.code, color, v === 'm' ? 'f' : v); if (im.dataset.src) im.dataset.src = src; else if (im.getAttribute('src') !== src) im.src = src; if ('fb'.includes(v)) im.alt = label(v) } }
+    function measure() { const row = g.chart.rows[size || 'M']; $$('[data-dim]', box).forEach(b => { b.textContent = `${inches(row[+b.dataset.dim])} in` }); $$('[data-cm]', box).forEach(b => { b.textContent = `${row[+b.dataset.cm]} cm` }) }
     function dress() {                                                           // color or size changed, or stock arrived
       const c = p.colors[color]; $('#colorname').textContent = c.name; $('#tagcolor').textContent = c.name; $('#taglat').textContent = lat(X.cat.lats[color]); $('#tagno').textContent = tagNo(p, X.cat.lats[color])
       const s = shop?.pieces[p.code], sale = shop?.open && s?.state === 'on', all = g.sizes.map(z => level(p.code, color, z)).join('')
@@ -203,27 +207,24 @@ const pages = {
     let seen = true; const stick = () => { $('#stick').hidden = seen || add.hidden }
     // seen: the button is on the screen or still below it
     const eye = new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; stick() }, { rootMargin: '0px 0px 99999px 0px' }); eye.observe(add); leave.push(() => eye.disconnect())
-    pick.addEventListener('change', e => { if (e.target.name === 'color') { color = +e.target.value; if (view === 'z') view = p.side; if (spin?.on) spin.wear(color); else show(view); X.mark?.('piece', p.slug, color) } else size = e.target.value; dress() })
+    pick.addEventListener('change', e => { if (e.target.name === 'color') { color = +e.target.value; paintSides(); if (view === 'w') show(p.side); else tell(); X.mark?.('piece', p.slug, color) } else { size = e.target.value; measure(); tell() } dress() })
     pick.addEventListener('submit', e => { e.preventDefault(); if (!size) { note.textContent = 'Pick a size first.'; const f = $('[name=size]:not(:disabled)', pick); f?.focus(); return } put(skuOf(X.cat, p.code, color, size)); openBag() })
     $('#stickadd').onclick = () => { if (size) return pick.requestSubmit(); $('.sizes').scrollIntoView({ block: 'center', behavior: calm() }); note.textContent = 'Pick a size first.' }
-    // turning: the photo gives way to the real 3D garment under your finger
-    const ready = () => loading ||= import('./turn.js').then(m => m.turn($('#turn'), { mesh: X.mesh(g.code), light: X.light(g.code), cloth: i => X.cloth(p.code, i), label: X.img('neck.webp'), colors: X.trim(p.code), lined: X.lined?.(p.code), hex: p.colors.map(c => c.hex) })).then(s => { spin = s; leave.push(() => s.end()); return s }).catch(e => { console.warn('turn', e); $('#hint').classList.add('gone'); loading = Promise.reject(e); loading.catch(() => {}); throw e })
-    const box = $('#view'); let from = null
-    box.addEventListener('pointerdown', e => { if (e.button || view === 'z') return; from = { x: e.clientX, y: e.clientY, a: spin?.on ? spin.angle : view === 'b' ? 180 : 0, go: false, id: e.pointerId } })
-    box.addEventListener('pointermove', e => {
-      if (!from || e.pointerId !== from.id) return; const dx = e.clientX - from.x
-      if (!from.go) { if (Math.abs(dx) < 7 || Math.abs(dx) < Math.abs(e.clientY - from.y)) return; from.go = true; try { box.setPointerCapture(e.pointerId) } catch { /* the finger is already gone */ } const f = from; $('#hint').textContent = spin ? '' : 'Turning…'; ready().then(s => s.wear(color)).then(s => { if (!s) return; s.angle = f.a; s.draw(); $('#turn').hidden = false; shot.classList.add('away'); s.on = true; $('#hint').textContent = ''; $$('[data-v]', stage).forEach(b => b.setAttribute('aria-pressed', 'false')) }).catch(() => {}) }
-      if (spin?.on) spin.drag(from.a + dx * 180 / Math.min(420, box.clientWidth * .8))
-    })
-    const up = e => { if (from && spin?.on && from.go) spin.fling(); from = null }; box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up)
-    stage.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; if (spin?.on && v !== 'z') { $$('[data-v]', stage).forEach(q => q.setAttribute('aria-pressed', String(q === b))); spin.to(v === 'b' ? 180 : 0).then(done => { if (done) show(v) }) } else show(v) })
-    if (!navigator.connection?.saveData) setTimeout(() => { if (document.contains(box)) ready().then(s => s.wear(color)).catch(() => {}) }, 1800)
+    let ticking = 0
+    box.addEventListener('scroll', () => { ticking ||= requestAnimationFrame(() => { ticking = 0; const s = slides[Math.round(box.scrollLeft / box.clientWidth)]; if (s && s.dataset.v !== view) { view = s.dataset.v; tell() } }) }, { passive: true })
+    const step = k => slides[slides.findIndex(s => s.dataset.v === view) + k]
+    box.addEventListener('pointerdown', wake, { once: true })
+    box.addEventListener('keydown', e => { const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!k) return; e.preventDefault(); const s = step(k); if (s) show(s.dataset.v) })
+    box.addEventListener('click', e => { if (e.pointerType === 'mouse') show((step(1) || slides[0]).dataset.v) })
+    stage.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v) })
+    const wide = new ResizeObserver(() => { box.scrollLeft = slides.findIndex(s => s.dataset.v === view) * box.clientWidth }); wide.observe(box); leave.push(() => wide.disconnect())
+    if (!navigator.connection?.saveData) setTimeout(() => { if (document.contains(box)) wake() }, 1200)
     for (let i = 0; i < 5; i++) if (i !== color) setTimeout(() => { if (document.contains(box)) new Image().src = X.pic(p.code, i, p.side) }, 2600 + i * 400)
     opened = { paint: dress }
-    if (Number.isInteger(first) && first >= 0 && first < 5) { $(`[name=color][value="${first}"]`, pick).checked = true; color = first; show(view) }
+    if (Number.isInteger(first) && first >= 0 && first < 5) { $(`[name=color][value="${first}"]`, pick).checked = true; color = first; paintSides(); tell() }
     dress()
   },
-  sizes() { $('#units').addEventListener('change', e => { const cm = e.target.value === 'cm'; $$('td[data-cm]').forEach(td => { const v = +td.dataset.cm; td.textContent = cm ? v : Math.round(v / 2.54 * 4) / 4 }) }); const a = X.here().arg; if (a) $('#s-' + a)?.scrollIntoView() },
+  sizes() { $('#units').addEventListener('change', e => { const cm = e.target.value === 'cm'; $$('td[data-cm]').forEach(td => { const v = +td.dataset.cm; td.textContent = cm ? v : inches(v) }) }); const a = X.here().arg; if (a) $('#s-' + a)?.scrollIntoView() },
   help() { form($('#write'), 'message', null, 'Sent. We answer by email.'); const a = X.here().arg; if (a) document.getElementById(a)?.scrollIntoView() },
   async bag() {
     bagClicks($('#bagpage')); drawBag()

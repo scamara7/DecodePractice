@@ -7,7 +7,13 @@ export const tagNo = (p, l) => `MRD-${p.garment.toUpperCase()}-${p.hour}00-${l}`
 export const hourOf = (cat, id) => cat.hours.find(h => h.id === id)
 export const when = (cat, id) => { const h = hourOf(cat, id); return `${h.time}, ${h.name}` }
 export const shirt = (cat, p) => cat.garments.find(g => g.code === p.garment)
+export const priceOf = (cat, p) => p.price ?? shirt(cat, p).price                 // before the desk changes it
 export const piece = (cat, code) => cat.pieces.find(p => p.code === code)
+export const SKY = { '06': '#1b2229', 12: '#232425', 18: '#241811', '00': '#0f1014' }          // the color of the browser's own bar, as in shop.css
+// The pictures of a piece, in the order you swipe: the better side first, on a man if there is a photo, close up, and last the measurements.
+export const VIEW = { f: 'Front', b: 'Back', w: 'Worn', z: 'Close', m: 'Fit' }
+export const viewsOf = p => [p.side, p.side === 'f' ? 'b' : 'f', ...['w', 'z'].filter(v => p.shots.includes(v)), 'm']
+export const inches = cm => { const q = Math.round(cm / 2.54 * 4); return Math.floor(q / 4) + ['', '¼', '½', '¾'][q % 4] }
 export const skuOf = (cat, code, color, size) => `${code}-${cat.lats[color]}-${size}`.toUpperCase()
 export function readSku(cat, sku) {
   const [c, l, size] = String(sku).split('-'), p = piece(cat, c.toLowerCase()), color = cat.lats.indexOf(l)

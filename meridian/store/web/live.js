@@ -14,8 +14,6 @@ start({
     return j
   },
   words: () => fetch(here + 'word.json').then(r => r.json()),
-  trim: code => cat.trims[code],
-  lined: code => cat.trims.lined[code],
   go: (url, instead) => instead ? location.replace(url) : location.assign(url),
   here: () => ({ arg: q.get('hour') || location.hash.slice(1).replace(/^s-/, ''), color: q.has('c') ? +q.get('c') : undefined, id: q.get('id'), key: q.get('key'), back: q.get('back') }),
   mark(...to) { history.replaceState(history.state, '', paths(cat).href(...to)) },

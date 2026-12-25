@@ -3,11 +3,11 @@
 One small program (a Cloudflare Worker, plain JavaScript modules, **no runtime dependencies**) serves static pages, a JSON API and the desk (back office). Data lives in D1 (SQLite). Cards are only ever typed on Stripe's own payment page.
 
 ```
-data/catalog.json   the pieces: names, colors, sizes, copy, default prices (made by tools/catalog.py, never edited by hand)
+data/catalog.json   the pieces: names, colors, sizes, copy, default prices (made by ../line/line.py, never edited by hand)
 server/             index.js (fetch + scheduled), schema.js, small modules
 desk/               back office page: index.html, desk.js, desk.css
 web/                storefront: templates that run both in Node (build) and in the browser
-tools/              build.mjs → dist/, preview.mjs → the private preview, seed.mjs, and the picture makers (see README)
+tools/              build.mjs → dist/, preview.mjs → the private preview, unpack.mjs, seed.mjs
 test/               node --test files, fake Stripe
 ```
 
@@ -15,11 +15,12 @@ test/               node --test files, fake Stripe
 ```
 { hours:[{id:'06',name:'First Light',time:'6 AM'},{id:'12',name:'High Noon',time:'12 PM'},{id:'18',name:'Golden Hour',time:'6 PM'},{id:'00',name:'Dead of Night',time:'12 AM'}],
   lats:['66N','23N','0','23S','66S'],
-  garments:[{code:'ot',id:'oversized-tee',name,short,fabric,sizes:['XS',…],price /*cents, default*/, chart:{…}}],   // 13
-  pieces:[{code:'ot12',garment:'ot',hour:'12',slug:'grand-complication',name,line,story,technique,print,lead /*0-4*/,side:'f'|'b',colors:[{name,hex,swatch:[…]}] /*5, in lats order*/}],   // 52
-  dial:[{code,color}] }                          // the 12 launch pieces
+  garments:[{code:'kn',id:'sweater',name,fabric,fit,care,sizes:['XS',…],price /*cents: the lowest of its four*/, chart:{cols:[…],rows:{XS:[chest,length,shoulder,sleeve],…} /*cm*/}}],   // 5
+  pieces:[{code:'kn12',garment:'kn',hour:'12',slug:'vault',name,price /*cents, default*/,line,story,technique,print,lead /*0-4*/,side:'f'|'b' /*the better side*/,shots:'fbz' /*photos there are; w: on a man*/,plan:[…] /*measuring lines, see line.py*/,colors:[{name,hex,swatch:[…]}] /*5, in lats order*/}],   // 20
+  dial:[{code,color,side}],                      // the 12 on the front page
+  four:[{code,color,side}] }                     // the four doors, one per hour; side 'w' is the photo on a man
 ```
-**SKU** = `<CODE>-<LAT>-<SIZE>` in capitals: `OT12-23N-M`. 52 pieces x 5 colors x 5 or 6 sizes. The number printed on the tag is `MRD-OT-1200-23N`.
+**SKU** = `<CODE>-<LAT>-<SIZE>` in capitals: `KN12-23N-M`. 20 pieces x 5 colors x 6 sizes. The number printed on the tag is `MRD-KN-1200-23N`.
 
 ## Settings (table `settings`, JSON values; defaults in code)
 `mode`: `soon` (nothing for sale, people can join the list) | `drop` (opens at 12:00 noon **in each visitor's own time zone** on `drop_date`, e.g. `2027-03-20`) | `open`. Default `soon`.
@@ -27,7 +28,7 @@ test/               node --test files, fake Stripe
 `drop` and `open` are refused while `company`, `address` or `email` is empty. A visitor from a country that is not in `countries` waits for their own noon or for the first noon in `countries[0]`, whichever is later: otherwise robots in Auckland would empty the shelf before anyone at home may buy.
 
 ## Public API (JSON in, JSON out; errors are `{error:'code', message:'plain sentence a customer can read', …}`)
-- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, country, away /*we do not ship to this visitor's country*/, europe /*we ship to the EU or the UK*/, currency, countries, ship, made_days, made_of, per_sku, per_order, company, address, email, pieces:{ot12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out. `pieces` comes from the one-row table `shelf`, so a visit reads about 20 rows instead of 1,600. Triggers in `schema.js` raise `shelf.version` when a price, a state or a visible stock level changes, and the next visit counts again.
+- `GET /api/store` → `{now, mode, open, opens_at /*ms or null, for this visitor*/, tz, city, country, away /*we do not ship to this visitor's country*/, europe /*we ship to the EU or the UK*/, currency, countries, ship, made_days, made_of, per_sku, per_order, company, address, email, pieces:{kn12:{price, state:'on'|'soon'|'off', stock:['222210', …5 strings]}}}`. One character per size, in the garment's size order: `0` sold out, `1` three or fewer left, `2` in stock, `m` made to order. `off` pieces are left out. `pieces` comes from the one-row table `shelf`, so a visit reads about 20 rows instead of 600. Triggers in `schema.js` raise `shelf.version` when a price, a state or a visible stock level changes, and the next visit counts again.
 - `POST /api/checkout` `{lines:[{sku,qty}]}` → `{url, id, key}`. Prices come from the database, never from the browser. Reserves stock and writes the order (state `hold`) in **one atomic batch**, then creates a Stripe Checkout Session that expires in 31 minutes. If Stripe fails, the stock goes back. Errors: `409 stock` with `lines:[{sku,left}]`, `409 closed` with `opens_at`, `400 bag`, `503 pay` when no Stripe key is set, `429 slow`. One address (IPv6: a /56) holds at most 40 unpaid orders and 40 pieces, and never more than half of what there is of a size; the first order always fits. The limits are part of the insert, so requests in the same instant cannot slip past them. When it is full, its oldest hold is let go, but only after ten minutes.
 - `POST /api/checkout/cancel` `{id,key}`: the customer came back from the payment page. Expires the Stripe session, returns the stock. Must never undo an order that was paid in the meantime. → `{ok, state, pending}`; `pending`: the bank is still working on it.
 - `POST /api/stripe`: Stripe's webhook. Verifies the signature over the raw body, handles each event once, tolerates any order of delivery. An order is found by `metadata.order` alone: `client_reference_id` can be written by anyone who opens a Payment Link.

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fakeStripe } from '../web/preview/stripe.js';
 
-const ROOT = resolve(import.meta.dirname, '..'), A = 'OT12-23N-M', B = 'BU00-0-S';
+const ROOT = resolve(import.meta.dirname, '..'), A = 'LS12-23N-M', B = 'BU00-0-S';
 const wrangler = (() => { try { return join(dirname(createRequire(import.meta.url).resolve('wrangler/package.json')), 'bin/wrangler.js'); } catch { return null; } })();
 const listen = server => new Promise(ok => server.listen(0, '127.0.0.1', () => ok(server.address().port)));
 
@@ -44,7 +44,7 @@ test('a customer and the desk on the real runtime', { skip: !wrangler && 'wrangl
   writeFileSync(sql, (await run(process.execPath, [join(ROOT, 'tools/seed.mjs')])).stdout + `
     INSERT INTO settings VALUES ('mode', '"open"'); UPDATE stock SET left = 3 WHERE sku = '${A}'; UPDATE stock SET left = NULL WHERE sku = '${B}';
     INSERT INTO orders (id, key, state, created, until, site, session, currency, count, subtotal, total) VALUES ('M7777777', 'k', 'hold', 1, 1, '', 'cs_gone', 'usd', 2, 1, 1);
-    INSERT INTO lines (order_id, sku, qty, price, name, took) VALUES ('M7777777', 'BJ00-0-S', 2, 1, 'x', 2);`);
+    INSERT INTO lines (order_id, sku, qty, price, name, took) VALUES ('M7777777', 'KN00-0-S', 2, 1, 'x', 2);`);
   await run(process.execPath, [wrangler, 'd1', 'execute', 'DB', '--local', '--persist-to', join(dir, 'state'), '--file', sql], { cwd: dir, env });
 
   child = spawn(process.execPath, [wrangler, 'dev', '--port', String(port), '--ip', '127.0.0.1', '--persist-to', join(dir, 'state'), '--inspector-port', '0', '--show-interactive-dev-session=false', '--test-scheduled'], { cwd: dir, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -62,8 +62,8 @@ test('a customer and the desk on the real runtime', { skip: !wrangler && 'wrangl
 
   let s = await get('/api/store');
   assert.equal(s.open, true);
-  assert.equal(Object.keys(s.pieces).length, 52);
-  assert.match(s.pieces.ot12.stock[1], /^001000$/);
+  assert.equal(Object.keys(s.pieces).length, 20);
+  assert.match(s.pieces.ls12.stock[1], /^001000$/);
   assert.match(await (await fetch(base + '/')).text(), /Meridian/);
   assert.equal((await fetch(base + '/nowhere')).status, 404);
   assert.equal((await fetch(base + '/api/nowhere')).status, 404);
@@ -78,7 +78,7 @@ test('a customer and the desk on the real runtime', { skip: !wrangler && 'wrangl
   assert.deepEqual(hooks, [200]);
   assert.equal((await get(`/api/order?id=${got[0].id}&key=${got[0].key}`)).state, 'paid');
   assert.equal((await post('/api/checkout/cancel', got[1])).state, 'lapsed');
-  assert.match((await get('/api/store')).pieces.ot12.stock[1], /^001000$/);
+  assert.match((await get('/api/store')).pieces.ls12.stock[1], /^001000$/);
   assert.equal((await buy(B, 3, 20)).status, 200); // made to order
 
   const { cookie, status } = await post('/api/desk/in', { password: PASSWORD }, { origin: base });
@@ -88,15 +88,15 @@ test('a customer and the desk on the real runtime', { skip: !wrangler && 'wrangl
   assert.equal((await post('/api/desk/stock', { set: [{ sku: A, left: 9 }, { sku: B, left: null }] }, desk)).status, 200);
   assert.deepEqual((await post('/api/desk/stock', { set: [{ sku: A, left: 1, was: 8 }] }, desk)).lines, [{ sku: A, left: 9 }]);
   assert.equal((await post('/api/desk/stock', { set: [{ sku: A, left: 9, was: 9 }] }, desk)).status, 200);
-  const o = await post('/api/desk/order', { id: got[0].id, do: 'refund', amount: 15900, restock: true }, desk);
-  assert.deepEqual([o.state, o.refunded], ['refunded', 15900], JSON.stringify(o));
+  const o = await post('/api/desk/order', { id: got[0].id, do: 'refund', amount: 14900, restock: true }, desk);
+  assert.deepEqual([o.state, o.refunded], ['refunded', 14900], JSON.stringify(o));
   s = await get('/api/desk/stock', desk);
-  assert.equal(s.pieces.find(p => p.code === 'ot12').left[A], 10);
+  assert.equal(s.pieces.find(p => p.code === 'ls12').left[A], 10);
   assert.equal((await fetch(base + '/api/desk/orders.csv', { headers: desk })).status, 200);
 
   // The five-minute sweep finds an old hold that Stripe has never heard of.
   assert.equal((await fetch(base + '/cdn-cgi/handler/scheduled?cron=*/5+*+*+*+*')).status, 200, out.slice(-1500));
   assert.equal((await get('/api/order?id=M7777777&key=k')).state, 'lapsed');
-  assert.match((await get('/api/store')).pieces.bj00.stock[2], /^010000$/);
+  assert.match((await get('/api/store')).pieces.kn00.stock[2], /^010000$/);
   assert.ok(!/error:|sweep:/.test(out), out.slice(-2000));
 });

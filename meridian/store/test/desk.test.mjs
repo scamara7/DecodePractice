@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { open, from, SITE, MIN, PASSWORD } from './shop.mjs';
 import { csv } from '../server/desk.js';
 
-const A = 'OT12-23N-M', B = 'OT12-0-M';
+const A = 'LS12-23N-M', B = 'LS12-0-M';
 async function sold(more) {
   const t = await open({ stock: { [A]: 5, [B]: null }, env: { RESEND_KEY: 'x', MAIL_FROM: 'store@example.com' }, ...more });
   const r = await t.buy({ [A]: 2, [B]: 1 });
@@ -29,7 +29,7 @@ test('nobody gets in without a session, from another site, or with the wrong kin
   assert.ok(!JSON.stringify((await t.db.prepare('SELECT * FROM sessions').all()).results).includes(secret));
   for (const p of gets) if (!/order\?|csv/.test(p)) assert.equal((await t.desk(p)).status, 200, p);
 
-  const say = headers => t.raw('/api/desk/piece', { method: 'POST', body: JSON.stringify({ code: 'ot12', price: 100 }), headers: { cookie: t.cookie, 'content-type': 'application/json', ...headers } }).then(r => r.status);
+  const say = headers => t.raw('/api/desk/piece', { method: 'POST', body: JSON.stringify({ code: 'ls12', price: 100 }), headers: { cookie: t.cookie, 'content-type': 'application/json', ...headers } }).then(r => r.status);
   assert.equal(await say({ origin: 'https://evil.example' }), 403);
   assert.equal(await say({ origin: 'null' }), 403);
   assert.equal(await say({}), 403);
@@ -153,7 +153,7 @@ test('home: sums in the owner’s own day, what is low, what needs doing', async
   t.ms = Date.parse('2027-03-21T03:59:00Z'); // still the 20th in New York, already the 21st in Paris
   assert.equal((await t.desk('home', null, { tz: 'America/New_York' })).today.orders, 1);
   assert.equal((await t.desk('home', null, { tz: 'Europe/Paris' })).today.orders, 0);
-  for (const code of ['', 'ot12', 'hd12']) await t.post('/api/list', { email: 'ada@example.com', code });
+  for (const code of ['', 'ls12', 'ho12']) await t.post('/api/list', { email: 'ada@example.com', code });
   assert.equal((await t.desk('home')).list, 1); // one person, three pieces
   await t.db.exec('UPDATE stock SET left = 0');
   assert.equal((await t.desk('home')).counted, false); // a new store: nothing typed in yet
@@ -184,15 +184,15 @@ test('stock, pieces and settings are checked before they are stored, and logged'
   const t = await open();
   await t.signIn();
   let s = await t.desk('stock');
-  assert.equal(s.pieces.length, 52);
-  assert.equal(Object.keys(s.pieces.find(p => p.code === 'ot12').left).length, 30);
+  assert.equal(s.pieces.length, 20);
+  assert.equal(Object.keys(s.pieces.find(p => p.code === 'ls12').left).length, 30);
   assert.equal((await t.desk('stock', { set: [{ sku: A, left: 7 }, { sku: B, left: null }] })).status, 200);
   assert.deepEqual([await t.left(A), await t.left(B)], [7, null]);
   for (const set of [[], 'x', [{ sku: A }], [{ sku: A, left: -1 }], [{ sku: A, left: 1.5 }], [{ sku: A, left: '3' }], [{ sku: 'X', left: 1 }], [{ sku: A, left: 9 }, { sku: B, left: 1e9 }]]) assert.equal((await t.desk('stock', { set })).status, 400);
   assert.equal(await t.left(A), 7);
-  assert.deepEqual((await t.desk('piece', { code: 'ot12', price: 12000, state: 'soon' })).piece, { code: 'ot12', price: 12000, state: 'soon' });
-  for (const p of [{ code: 'xx' }, { code: 'ot12' }, { code: 'ot12', price: 0 }, { code: 'ot12', price: '5' }, { code: 'ot12', state: 'gone' }]) assert.equal((await t.desk('piece', p)).status, 400);
-  assert.deepEqual((await t.get('/api/store')).pieces.ot12, { price: 12000, state: 'soon', stock: ['000000', '002000', '00m000', '000000', '000000'] });
+  assert.deepEqual((await t.desk('piece', { code: 'ls12', price: 12000, state: 'soon' })).piece, { code: 'ls12', price: 12000, state: 'soon' });
+  for (const p of [{ code: 'xx' }, { code: 'ls12' }, { code: 'ls12', price: 0 }, { code: 'ls12', price: '5' }, { code: 'ls12', state: 'gone' }]) assert.equal((await t.desk('piece', p)).status, 400);
+  assert.deepEqual((await t.get('/api/store')).pieces.ls12, { price: 12000, state: 'soon', stock: ['000000', '002000', '00m000', '000000', '000000'] });
 
   const bad = { mode: 'x', drop_date: '2027-02-30', currency: 'jpy', countries: ['US', 'KP'], ship: { flat: -1 }, made_days: 0, made_of: { zz: 'x' }, per_sku: 0, per_order: 1e6, tax: 1, company: 5, email: 'x', address: 'y'.repeat(301), nope: 1, __proto__x: 1 };
   for (const [k, v] of Object.entries(bad)) { const r = await t.desk('settings', { [k]: v }); assert.equal(r.status, 400, k); assert.ok(r.fields[k]); }
@@ -204,9 +204,9 @@ test('stock, pieces and settings are checked before they are stored, and logged'
   assert.deepEqual([s.status, s.mode, s.company, s.made_days], [200, 'drop', 'Meridian LLC', 20]);
   assert.equal((await t.desk('settings', { drop_date: null })).status, 400);
   assert.deepEqual((await t.desk('settings', { address: '' })).fields, { address: 'The shop needs this for as long as it is open.' });
-  assert.equal((await t.desk('home')).made_of, 13);
-  assert.deepEqual((await t.desk('settings', { made_of: { ot: ' 100% cotton. Made in Portugal. ', cs: '' } })).made_of, { ot: '100% cotton. Made in Portugal.' });
-  assert.deepEqual([(await t.get('/api/store')).made_of.ot, (await t.desk('home')).made_of, (await t.desk('home')).who], ['100% cotton. Made in Portugal.', 12, true]);
+  assert.equal((await t.desk('home')).made_of, 5);
+  assert.deepEqual((await t.desk('settings', { made_of: { ls: ' 100% cotton. Made in Portugal. ', kn: '' } })).made_of, { ls: '100% cotton. Made in Portugal.' });
+  assert.deepEqual([(await t.get('/api/store')).made_of.ls, (await t.desk('home')).made_of, (await t.desk('home')).who], ['100% cotton. Made in Portugal.', 4, true]);
   assert.deepEqual((await t.desk('settings')).ship, { flat: 500, free_over: null, min_days: 2, max_days: 4 });
   assert.equal((await t.db.prepare(`SELECT COUNT(DISTINCT what) AS n FROM log WHERE what IN ('stock', 'piece', 'settings')`).first('n')), 3);
 });
@@ -236,7 +236,7 @@ test('spreadsheets cannot be tricked into running anything', async () => {
   const read = async p => { const r = await t.raw('/api/desk/' + p, { headers: { cookie: t.cookie } }); return [r.headers.get('content-type'), await r.text()]; };
   const [type, text] = await read('orders.csv');
   assert.match(type, /^text\/csv/);
-  assert.ok(text.includes(`"'=HYPERLINK(""http://evil"")"`) && text.includes('2 x OT12-23N-M; 1 x OT12-0-M'));
+  assert.ok(text.includes(`"'=HYPERLINK(""http://evil"")"`) && text.includes('2 x LS12-23N-M; 1 x LS12-0-M'));
   assert.match((await read('list.csv'))[1], /"'=cmd@example.com"/);
 });
 
@@ -252,7 +252,7 @@ test('the preview’s cookie jar works where headers cannot', async () => {
 test('the list: taking somebody off removes every line of theirs and does not note whom', async () => {
   const t = await open();
   await t.signIn();
-  for (const code of [undefined, 'ot12']) await t.post('/api/list', { email: 'Ada@example.com', code });
+  for (const code of [undefined, 'ls12']) await t.post('/api/list', { email: 'Ada@example.com', code });
   await t.post('/api/list', { email: 'bea@example.com' }, from(2));
   assert.equal((await t.desk('list', { email: 'ada@example.com' })).status, 200);
   assert.deepEqual((await t.desk('list')).list.map(x => x.email), ['bea@example.com']);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { open, from, HOOK, MIN } from './shop.mjs';
 
-const A = 'OT12-23N-M', B = 'OT12-0-M';
+const A = 'LS12-23N-M', B = 'LS12-0-M';
 const state = async (t, r) => (await t.row(r.id)).state;
 async function held(more) {
   const t = await open({ stock: { [A]: 3 }, ...more });
@@ -139,7 +139,7 @@ test('money that arrives after the hold lapsed is never lost', async () => {
     await t.setLeft(A, left);
     assert.equal((await t.deliver(t.heard[0].body, t.heard[0].signature)).status, 200);
     const row = await t.row(r.id);
-    assert.deepEqual([row.state, row.total], ['paid', 30000]);
+    assert.deepEqual([row.state, row.total], ['paid', 28000]);
     await t.signIn();
     return { t, r, row, left: await t.left(A), view: await t.desk('order?id=' + r.id) };
   };
@@ -179,9 +179,9 @@ test('slow banks: finished but unpaid keeps the stock until the bank has spoken'
 test('a 100% code: paid without a payment', async () => {
   const t = await open({ stock: { [A]: 3 }, settings: { mode: 'open', ship: { flat: 0, free_over: null, min_days: 1, max_days: 2 } } });
   const r = await t.buy({ [A]: 1 });
-  await t.pay.pay(await t.session(r.id), { discount: 15000 });
+  await t.pay.pay(await t.session(r.id), { discount: 14000 });
   const row = await t.row(r.id);
-  assert.deepEqual([row.state, row.total, row.discount, row.intent], ['paid', 0, 15000, null]);
+  assert.deepEqual([row.state, row.total, row.discount, row.intent], ['paid', 0, 14000, null]);
   await t.signIn();
   assert.equal((await t.desk('order', { id: r.id, do: 'refund', amount: 0, restock: true })).state, 'refunded');
   assert.equal(await t.left(A), 3);

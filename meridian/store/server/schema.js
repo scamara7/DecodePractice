@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER
 CREATE INDEX IF NOT EXISTS log_ref ON log (ref);
 `;
 // shelf        one row with what every visitor sees of prices and stock. The triggers move its version when that changes, and the next visit
-//              works it out again (shop.js). Cloudflare counts every row a database reads, so a visit reads about 20 and not 1,600
+//              works it out again (shop.js). Cloudflare counts every row a database reads, so a visit reads about 20 and not 600
 // stock_there  the sizes that can be bought, without the sold-out ones
 // orders.who   whose hold it is (a scrambled address), for as long as nobody has paid it
 // lines.took   how many were really taken from counted stock and not yet given back (0 for made to order)
@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS log_ref ON log (ref);
 /** SQL that fills pieces and stock from the catalog. Never changes a row that is already there. */
 export function seed(catalog) {
   const sizes = Object.fromEntries(catalog.garments.map(g => [g.code, g]));
-  const pieces = catalog.pieces.map(p => `('${p.code}',${sizes[p.garment].price},'on')`);
+  const pieces = catalog.pieces.map(p => `('${p.code}',${p.price ?? sizes[p.garment].price},'on')`);
   const skus = catalog.pieces.flatMap(p => catalog.lats.flatMap(lat =>
     sizes[p.garment].sizes.map(size => `('${p.code.toUpperCase()}-${lat}-${size}',0)`)));
   const out = [`INSERT OR IGNORE INTO pieces (code, price, state) VALUES ${pieces.join(',')};`];

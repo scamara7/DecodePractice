@@ -6,7 +6,7 @@ const garments = new Map(catalog.garments.map(g => [g.code, g]));
 export const pieces = new Map(catalog.pieces.map(p => [p.code, p]));
 export const garmentOf = piece => garments.get(piece.garment);
 
-/** 'OT12-23N-M' → everything about it, or null when no such thing is made. */
+/** 'LS12-23N-M' → everything about it, or null when no such thing is made. */
 export function item(sku) {
   const m = typeof sku === 'string' && /^([A-Z]{2}\d{2})-([0-9A-Z]{1,3})-([A-Z]{1,4})$/.exec(sku);
   const piece = m && pieces.get(m[1].toLowerCase());

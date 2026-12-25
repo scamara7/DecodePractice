@@ -52,7 +52,7 @@ const list = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} an
 const first = (name) => String(name || '').trim().split(/\s+/)[0];
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const split = (name) => name.replace(/(\w{6,})(tions?)\b/, '$1\u00AD$2'); // where a long word may break in a narrow tile
-const every = (garment) => `every ${/(shorts|pants)$/i.test(garment) ? 'pair of ' : ''}${lower(garment)}`;
+const every = (garment) => `every ${lower(garment)}`;
 // "150", "$150.00", "1,150" are read; "12,50" is not guessed at.
 function cents(text) {
   const s = String(text).trim().replace(/^\$\s*/, '');
@@ -477,7 +477,7 @@ export function mount(root, { api, picture, catalog, onSettings } = {}) {
 
   /* ---------- settings ---------- */
   const NAMES = { company: 'Company name', address: 'Address', email: 'Support email', flat: 'Shipping price', free_over: 'Free shipping from', min_days: 'At least', max_days: 'At most', made_days: 'Made-to-order pieces leave within', countries: 'Countries', per_sku: 'Of one size', per_order: 'In one order', tax: 'Tax', order_note: 'Note to customers' };
-  const names = () => ({ ...NAMES, ...Object.fromEntries(cat.garments.map((g) => ['of-' + g.code, g.name])) }); // of-ot: what the oversized tee is made of
+  const names = () => ({ ...NAMES, ...Object.fromEntries(cat.garments.map((g) => ['of-' + g.code, g.name])) }); // of-kn: what the sweater is made of
   const setValue = (d, k) => k.startsWith('of-') ? d.made_of?.[k.slice(3)] || '' : ({ flat: plain(d.ship.flat), free_over: d.ship.free_over === null ? '' : plain(d.ship.free_over), min_days: String(d.ship.min_days), max_days: String(d.ship.max_days), made_days: String(d.made_days), per_sku: String(d.per_sku), per_order: String(d.per_order), countries: d.countries.join(' '), tax: !!d.tax })[k] ?? d[k] ?? '';
   const setChanged = (d) => Object.keys(names()).filter((k) => 'set-' + k in S.form && S.form['set-' + k] !== setValue(d, k));
   function settings() {

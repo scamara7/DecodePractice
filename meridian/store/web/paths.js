@@ -12,9 +12,7 @@ export const paths = cat => ({
   mid: (code, color, side) => `/m/${code}-${color}-${side}.webp`,
   small: (code, color) => `/k/${code}-${color}.webp`,
   sheet: code => `/s/${code}.webp`,
-  close: code => `/z/${code}.webp`,
+  worn: code => `/w/${code}.webp`,
+  close: (code, color) => `/z/${code}-${color}.webp`,
   img: name => `/b/${name}`,
-  mesh: g => `/g/${g}.json`,
-  light: g => `/g/${g}.webp`,
-  cloth: (code, color) => `/t/${code}-${color}.webp`,
 })

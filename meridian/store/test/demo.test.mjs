@@ -24,18 +24,18 @@ test('the sample shop is the same every time, and its times and sums make sense'
 });
 
 test('the desk works on sample orders as on real ones', async () => {
-  const t = await sample(), id = await t.find('paid', 'OT12');
-  const left = await t.left('OT12-0-M');
+  const t = await sample(), id = await t.find('paid', 'LS12-66S');
+  const left = await t.left('LS12-66S-M');
   assert.equal((await t.desk('order', { id, do: 'ship', carrier: 'UPS', tracking: 'SAMPLE1' })).state, 'shipped');
   assert.equal((await t.desk('order', { id, do: 'unship' })).state, 'paid');
   let o = await t.desk('order', { id, do: 'refund', amount: 1000 });
-  assert.deepEqual([o.state, o.refunded, await t.left('OT12-0-M')], ['paid', 1000, left]);
+  assert.deepEqual([o.state, o.refunded, await t.left('LS12-66S-M')], ['paid', 1000, left]);
   o = await t.desk('order', { id, do: 'refund', amount: o.total - 1000, restock: true });
-  assert.deepEqual([o.state, await t.left('OT12-0-M')], ['refunded', left + 1]);
+  assert.deepEqual([o.state, await t.left('LS12-66S-M')], ['refunded', left + 1]);
   assert.equal(t.hook.status, 200);
   assert.equal((await t.desk('order', { id: await t.find('hold'), do: 'check' })).state, 'hold');
   t.ms += 60 * 60000; // both people on the payment page gave up
-  const before = await t.left('BU00-0-M');
+  const before = await t.left('BU00-66S-M');
   await t.sweep();
-  assert.deepEqual([(await t.desk('home')).holds, await t.left('BU00-0-M')], [0, before + 1]);
+  assert.deepEqual([(await t.desk('home')).holds, await t.left('BU00-66S-M')], [0, before + 1]);
 });

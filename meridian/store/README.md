@@ -19,13 +19,7 @@ A new store starts closed ("coming soon") with every size at zero. Count the sto
 
 ## Pictures
 
-The photos, the 3D garments and the cloth for them are about 150 MB, so they are not in this repository. Put them in `pictures/` (folders `i k m s t z g b o`). They are made from the artwork in `../designs`:
-
-| Step | What it makes |
-| --- | --- |
-| `tools/pictures.py` | product photos, card sheets, cloth |
-| `tools/bake3d.py`, then `tools/pack3d.py` | the garments you can turn |
-| `tools/extras.py` | thumbnails, front page pictures, close-ups, link cards, marks |
+The pictures are about 60 MB, so they are not in this repository. Put them in `pictures/` (folders `i k m s w z b o`). What is in which folder and how they are made is in [`../line/README.md`](../line/README.md).
 
 `npm run deploy` stops if one is missing.
 
@@ -56,7 +50,7 @@ If Stripe's messages ever stop arriving, Today in the desk says so.
 ## Before you sell
 
 - Every garment needs a sewn-in label with its fibers, its country and your company. The shop shows the same line on every piece: Settings, "What each garment is made of".
-- The youth tee is a children's product. Most countries ask for a safety test and papers for those.
+- Every picture shows a design, not a finished garment. Have samples made and photograph those before you take money.
 - Have a trademark search done for the name and the symbol, and for the names of the pieces.
 - Before you ship to the EU or the UK: talk to a lawyer. The withdrawal button and the 14 days are built in, a contact inside the EU is not.
 - The list does not write by itself. Before a drop, take the file from the desk and write to people from your mail program.
@@ -64,7 +58,7 @@ If Stripe's messages ever stop arriving, Today in the desk says so.
 ## Change things
 
 - Prices, stock, drop date, shipping, which countries you ship to: the desk. No new deploy needed.
-- Words on the pages: `web/words.js`. Names and stories of the pieces: the artwork's own files, then `tools/catalog.py`.
+- Words on the pages: `web/words.js`. Names, stories, colors, sizes and first prices of the pieces: `../line/line.py`.
 - Colors, type and layout: `web/shop.css`.
 
 ## The private preview

@@ -12,7 +12,7 @@ import { SCHEMA, seed } from '../server/schema.js';
 import { catalog } from '../server/catalog.js';
 import { fakeStripe } from '../web/preview/stripe.js';
 
-const A = 'OT12-23N-M', utc = s => Date.parse(s);
+const A = 'LS12-23N-M', utc = s => Date.parse(s);
 
 test('noon in every zone, also on the days the clocks change', () => {
   for (const [date, zone, at] of [
@@ -70,34 +70,34 @@ test('the shelf is read once and then remembered, until something a visitor can 
   await t.signIn();
   let n = 0;
   t.db.prepare = q => (n++, prepare(q));
-  const see = async () => { n = 0; const s = await t.get('/api/store'); return [n, s.pieces.ot12?.stock[1], s.pieces.ot12?.price]; };
-  assert.deepEqual(await see(), [6, '002000', 15000]);
-  assert.deepEqual(await see(), [2, '002000', 15000]);
+  const see = async () => { n = 0; const s = await t.get('/api/store'); return [n, s.pieces.ls12?.stock[1], s.pieces.ls12?.price]; };
+  assert.deepEqual(await see(), [6, '002000', 14000]);
+  assert.deepEqual(await see(), [2, '002000', 14000]);
   await t.buy({ [A]: 3 });
-  assert.deepEqual(await see(), [2, '002000', 15000]); // 27 left looks like 30
+  assert.deepEqual(await see(), [2, '002000', 14000]); // 27 left looks like 30
   await t.setLeft(A, 3);
-  assert.deepEqual(await see(), [6, '001000', 15000]);
+  assert.deepEqual(await see(), [6, '001000', 14000]);
   await t.setLeft(A, null);
-  assert.deepEqual(await see(), [6, '00m000', 15000]);
-  await t.desk('piece', { code: 'ot12', price: 9900 });
+  assert.deepEqual(await see(), [6, '00m000', 14000]);
+  await t.desk('piece', { code: 'ls12', price: 9900 });
   assert.deepEqual(await see(), [6, '00m000', 9900]);
-  await t.desk('piece', { code: 'ot12', state: 'off' });
+  await t.desk('piece', { code: 'ls12', state: 'off' });
   assert.deepEqual((await see()).slice(1), [undefined, undefined]);
   await t.db.exec(`UPDATE shelf SET made = '1 1'`); // from another version of the catalog
   assert.equal((await see())[0], 6);
 });
 
 test('the store in one look: shape and stock levels', async () => {
-  const t = await open({ stock: { 'OT12-66N-XS': 1, 'OT12-66N-S': 3, 'OT12-66N-M': 4, 'OT12-66N-L': null } });
-  await t.db.exec(`UPDATE pieces SET state = 'off' WHERE code = 'ot06'`);
+  const t = await open({ stock: { 'LS12-66N-XS': 1, 'LS12-66N-S': 3, 'LS12-66N-M': 4, 'LS12-66N-L': null } });
+  await t.db.exec(`UPDATE pieces SET state = 'off' WHERE code = 'ls06'`);
   const prepare = t.db.prepare.bind(t.db);
   let n = 0;
   t.db.prepare = q => (n++, prepare(q));
   const s = await t.get('/api/store', { tz: 'America/New_York' });
   assert.ok(n <= 6, `${n} queries`);
-  assert.equal(Object.keys(s.pieces).length, 51);
-  assert.deepEqual(s.pieces.ot12, { price: 15000, state: 'on', stock: ['112m00', '000000', '000000', '000000', '000000'] });
-  assert.equal(s.pieces.yt12.stock[0].length, 5);
+  assert.equal(Object.keys(s.pieces).length, 19);
+  assert.deepEqual(s.pieces.ls12, { price: 14000, state: 'on', stock: ['112m00', '000000', '000000', '000000', '000000'] });
+  assert.equal(s.pieces.kn12.stock[0].length, 6);
   assert.deepEqual([s.now, s.open, s.city, s.per_sku, s.currency], [t.ms, true, 'New York', 3, 'usd']);
   const plan = (await prepare('EXPLAIN QUERY PLAN SELECT sku, left FROM stock WHERE left IS NULL OR left > 0').all()).results[0].detail;
   assert.match(plan, /stock_there/);
@@ -133,12 +133,12 @@ const handleEmpty = async t => { t.env.DB = nodeD1(); return t.get('/api/store')
 test('the list and the message box: checked, limited, and no addresses kept', async () => {
   const t = await open();
   for (const email of ['Ada@Example.com ', 'ada@example.com']) assert.deepEqual(await t.post('/api/list', { email }).then(r => [r.status, r.ok]), [200, true]);
-  await t.post('/api/list', { email: 'ada@example.com', code: 'ot12' });
+  await t.post('/api/list', { email: 'ada@example.com', code: 'ls12' });
   for (const email of ['', 'x', 'a@b', 'a b@example.com', 'a@example.com,b@example.com', '<a@example.com>', null, 5, 'a'.repeat(250) + '@example.com']) assert.equal((await t.post('/api/list', { email })).status, 400, String(email));
   assert.equal((await t.post('/api/list', { email: 'a@example.com', code: 'zz' })).status, 400);
   await t.signIn();
   const l = await t.desk('list');
-  assert.deepEqual([l.total, l.people, l.list.map(x => x.email + x.code).sort()], [2, 1, ['ada@example.com', 'ada@example.comot12']]);
+  assert.deepEqual([l.total, l.people, l.list.map(x => x.email + x.code).sort()], [2, 1, ['ada@example.com', 'ada@example.comls12']]);
 
   assert.equal((await t.post('/api/message', { email: 'ada@example.com', order: 'M2222222', text: 'Hello\nthere\u0000' })).status, 200);
   assert.equal((await t.post('/api/message', { email: 'ada@example.com', text: ' ' })).status, 400);
@@ -236,9 +236,9 @@ test('sql.js in the browser and SQLite in Node give the same answers', { skip: !
 
 test('the seed can run again without touching what is there', async () => {
   const db = await freshDb();
-  await db.exec(`UPDATE stock SET left = 5 WHERE sku = '${A}'; UPDATE pieces SET price = 1, state = 'off' WHERE code = 'ot12'; DELETE FROM stock WHERE sku = 'BU00-0-M'`);
+  await db.exec(`UPDATE stock SET left = 5 WHERE sku = '${A}'; UPDATE pieces SET price = 1, state = 'off' WHERE code = 'ls12'; DELETE FROM stock WHERE sku = 'BU00-0-M'`);
   await freshDb(db);
-  assert.deepEqual([await db.prepare(`SELECT left FROM stock WHERE sku = '${A}'`).first('left'), await db.prepare(`SELECT price FROM pieces WHERE code = 'ot12'`).first('price'), await db.prepare(`SELECT left FROM stock WHERE sku = 'BU00-0-M'`).first('left')], [5, 1, 0]);
+  assert.deepEqual([await db.prepare(`SELECT left FROM stock WHERE sku = '${A}'`).first('left'), await db.prepare(`SELECT price FROM pieces WHERE code = 'ls12'`).first('price'), await db.prepare(`SELECT left FROM stock WHERE sku = 'BU00-0-M'`).first('left')], [5, 1, 0]);
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM stock').first('n'), catalog.pieces.reduce((n, p) => n + 5 * catalog.garments.find(g => g.code === p.garment).sizes.length, 0));
 });
 

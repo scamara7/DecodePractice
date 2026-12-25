@@ -13,7 +13,7 @@ import { demo } from './demo.js'
 import { pictures } from './packs.js'
 
 const $ = s => document.querySelector(s), json = f => fetch(f).then(r => r.json()), SITE = 'https://preview.meridian.example', tz = Intl.DateTimeFormat().resolvedOptions().timeZone
-const cat = catalog, [marks, trims] = await Promise.all([json('data/marks.json'), json('data/trims.json')]), app = $('#app')
+const cat = catalog, marks = await json('data/marks.json'), app = $('#app')
 let keys = {}; try { keys = JSON.parse(localStorage.getItem('meridian.preview.orders')) || {} } catch { /* no storage: the orders last as long as the page */ }
 const know = (id, key) => { keys[id] = key; try { localStorage.setItem('meridian.preview.orders', JSON.stringify(keys)) } catch { /* same */ } }
 const pix = pictures(cat), paths = {
@@ -23,7 +23,7 @@ const pix = pictures(cat), paths = {
     if (page === 'order' && arg) { know(arg.id, arg.key); return '#order-' + arg.id }
     return '#' + page + (arg ? '-' + arg : '')
   },
-  pic: (c, n, v) => pix.url(`i/${c}-${n}-${v}`), mid: (c, n, v) => `m/${c}-${n}-${v}.webp`, small: (c, n) => pix.url(`k/${c}-${n}`), sheet: c => `s/${c}.webp`, close: c => pix.url(`z/${c}`), img: n => `b/${n}`, mesh: g => `g/${g}.json`, light: g => `g/${g}.webp`, cloth: (c, n) => pix.later(`t/${c}-${n}`),
+  pic: (c, n, v) => pix.url(`i/${c}-${n}-${v}`), mid: (c, n, v) => `m/${c}-${n}-${v}.webp`, small: (c, n) => pix.url(`k/${c}-${n}`), sheet: c => `s/${c}.webp`, worn: c => `w/${c}.webp`, close: (c, n) => pix.url(`z/${c}-${n}`), img: n => `b/${n}`,
 }
 const x = { cat, ...paths, word: marks.hours[24][0], symbol: marks.symbol }, all = routes(cat)
 
@@ -37,7 +37,7 @@ let db, jar = '', saving = 0, session = null, away = null
 const env = { STRIPE_KEY: 'sk_test_preview', STRIPE_HOOK: 'whsec_preview', DESK_PASSWORD: 'the preview needs none', JAR: { get: () => jar, set: c => { jar = c.split(';')[0] } } }, ctx = { waitUntil: p => p?.catch?.(() => {}) }
 const till = fakeStripe({ hook: env.STRIPE_HOOK, onEvent: (body, signature) => handle(new Request(SITE + '/api/stripe', { method: 'POST', body, headers: { 'stripe-signature': signature } }), env, ctx) })
 env.STRIPE_FETCH = till.fetch
-const keep = () => { clearTimeout(saving); saving = setTimeout(() => store.set({ v: 2, db: db.export(), till: till.save(), at: Date.now() }), 300) }
+const keep = () => { clearTimeout(saving); saving = setTimeout(() => store.set({ v: 3, db: db.export(), till: till.save(), at: Date.now() }), 300) }
 let sql = null
 async function engine(file) {                                                      // SQLite as WebAssembly, or as plain JavaScript where that is not allowed
   await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'web/preview/' + file; s.onload = ok; s.onerror = () => no(new Error('The preview could not load its database.')); document.head.append(s) })
@@ -45,7 +45,7 @@ async function engine(file) {                                                   
 }
 async function setUp(fresh) {
   const SQL = sql ||= await engine('sql-wasm-inline.js').catch(() => engine('sql-asm.js')), old = fresh ? null : await store.get()
-  if (old?.v === 2 && Date.now() - old.at < 20 * 86400000) { db = openD1(SQL, old.db); till.load(old.till) } else { db = openD1(SQL); await db.exec(SCHEMA); await db.exec(seed(cat)); till.load(await demo(db, cat, Date.now())); keep() }
+  if (old?.v === 3 && Date.now() - old.at < 20 * 86400000) { db = openD1(SQL, old.db); till.load(old.till) } else { db = openD1(SQL); await db.exec(SCHEMA); await db.exec(seed(cat)); till.load(await demo(db, cat, Date.now())); keep() }
   env.DB = db
 }
 let ready = null
@@ -57,7 +57,7 @@ async function call(path, body) {
   return j
 }
 
-// ——— addresses: #shop-06, #p-grand-complication-c3, #sizes-ot, #help-contact, #bag, #order-M…, #pay, #desk
+// ——— addresses: #shop-06, #p-black-tie-c3, #sizes-pl, #help-contact, #bag, #order-M…, #pay, #desk
 function read() {
   const h = location.hash.slice(1); let m
   if (!h || h === 'home') return { page: 'home' }
@@ -80,7 +80,7 @@ function draw() {
 function show() {
   const to = clicked ? 0 : seen[location.hash] || 0; if (last !== null) seen[last] = seen.now || 0; last = location.hash; clicked = false
   if (typeof unmount === 'function') unmount(); unmount = null
-  const swap = () => { draw(); if (!['sizes', 'help', 'shop'].includes(read().page) || !read().arg || to) scrollTo({ top: to, behavior: 'instant' }) }
+  const swap = () => { draw(); if (!['sizes', 'help'].includes(read().page) || !read().arg || to) scrollTo({ top: to, behavior: 'instant' }) }
   document.startViewTransition && !still ? document.startViewTransition(swap) : swap()
 }
 addEventListener('scroll', () => { seen.now = scrollY }, { passive: true })
@@ -94,7 +94,7 @@ document.addEventListener('click', e => {
 // ——— where Stripe's own page would open
 function drawTill() {
   const box = $('#till'), s = till.sessions.find(q => q.id === session)
-  if (!s || s.status !== 'open') { box.innerHTML = `<h1>Nothing to pay</h1><a class="btn main" href="#shop">See all 52</a>`; return }
+  if (!s || s.status !== 'open') { box.innerHTML = `<h1>Nothing to pay</h1><a class="btn main" href="#shop">See all ${cat.pieces.length}</a>`; return }
   const back = new URL(s.sent.success_url), quit = new URL(s.sent.cancel_url)               // the same two addresses the real page would send you to
   box.innerHTML = `<h1>Stripe’s page opens here</h1><p>On the live store you are now on Stripe’s own payment page: address, card, Apple Pay, Google Pay. This is a preview, so there is no card and nothing is charged.</p>
 <div class="stub">${s.sent.line_items.map(l => `<div><span>${esc(l.price_data.product_data.name)}${l.quantity > 1 ? ` × ${l.quantity}` : ''}</span><span>${money(l.price_data.unit_amount * l.quantity, s.currency)}</span></div>`).join('')}<div><span>Shipping</span><span>${s.total_details.amount_shipping ? money(s.total_details.amount_shipping, s.currency) : 'Free'}</span></div><div class="big"><span>Total</span><span>${money(s.amount_total, s.currency)}</span></div></div>
@@ -105,7 +105,7 @@ function drawTill() {
 
 // ——— start
 start({
-  cat, ...paths, api: call, words: async () => marks.hours, trim: c => trims[c], lined: c => trims.lined[c],
+  cat, ...paths, api: call, words: async () => marks.hours,
   here() { const r = read(); if (r.page === 'bag' && away) { const a = away; away = null; return { ...r, back: a.id, key: a.key } } return r },
   go(url, instead) { if (url.startsWith('https://checkout.stripe.com/')) { session = url.split('/').pop(); clicked = true; location.hash = '#pay' } else if (instead) { history.replaceState(null, '', url); show() } else location.hash = url },
   mark(...to) { last = paths.href(...to); history.replaceState(null, '', last) },

@@ -5,8 +5,8 @@
 const MINUTE = 60000, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SHIP = { flat: 900, free_over: 20000, min_days: 3, max_days: 7 };
-const MADE = 'oh18';  // The Waiting List: made to order
-const SOON = 'wu00';  // shown, not yet for sale
+const MADE = 'ho12';  // Twelve Bar: made to order
+const SOON = 'ls00';  // shown, not yet for sale
 
 const PEOPLE = [
   ['Ada', 'Brooklyn', 'NY', 'US'], ['Bruno', 'Chicago', 'IL', 'US'], ['Carmen', 'Austin', 'TX', 'US'], ['Dev', 'Oakland', 'CA', 'US'],
@@ -17,30 +17,30 @@ const PEOPLE = [
 ];
 // [state, how long ago in hours, person, [piece, color, size, how many]…]
 const ORDERS = [
-  ['hold', .1, 12, ['ot12', 2, 'L']], ['hold', .3, 15, ['bu00', 2, 'M'], ['cs00', 2, 'M']],
-  ['paid', 1.2, 0, ['ot12', 2, 'M']],
-  ['paid', 3.5, 10, ['hd12', 4, 'L'], ['wp12', 2, 'M']],
-  ['paid', 9, 3, ['et06', 4, 'S', 2], ['ot06', 2, 'L'], ['cs06', 0, 'L']],
-  ['paid', 21, 8, ['sw18', 2, 'S']],
-  ['paid', 28, 17, ['bj00', 2, 'XL'], ['bu06', 2, 'XL']],
-  ['paid', 47, 5, ['oh18', 1, 'M']],
-  ['paid', 66, 13, ['wt00', 2, 'M'], ['wt18', 3, 'M']],
-  ['lapsed', 14, 6, ['oh06', 2, 'XL']], ['lapsed', 130, 18, ['fj12', 4, 'L']],
-  ['shipped', 75, 1, ['ot18', 1, 'XL'], ['ot00', 4, 'XL']], ['shipped', 92, 7, ['bj12', 0, 'S']],
-  ['shipped', 110, 14, ['hd18', 3, 'M']], ['shipped', 121, 4, ['wp06', 1, 'L'], ['et12', 1, 'M', 2]],
-  ['shipped', 140, 16, ['sw12', 2, 'L']],
-  ['delivered', 190, 2, ['bu18', 2, 'M'], ['wt12', 2, 'M']], ['delivered', 226, 19, ['oh12', 0, 'S']],
-  ['delivered', 262, 9, ['fj06', 2, 'XXL']], ['delivered', 318, 0, ['yt06', 1, 'M'], ['yt12', 3, 'L']],
-  ['delivered', 371, 11, ['cs12', 4, 'M'], ['ot12', 0, 'M']], ['delivered', 452, 17, ['bj18', 1, 'L']],
-  ['refunded', 205, 13, ['wu12', 2, 'S']], ['refunded', 400, 6, ['sw00', 4, 'M']],
+  ['hold', .1, 12, ['kn12', 2, 'L']], ['hold', .3, 15, ['bu00', 4, 'M'], ['pl00', 4, 'M']],
+  ['paid', 1.2, 0, ['ls12', 4, 'M']],
+  ['paid', 3.5, 10, ['kn00', 4, 'L'], ['pl12', 2, 'L']],
+  ['paid', 9, 3, ['ls12', 2, 'L', 2], ['ho06', 3, 'L'], ['pl18', 3, 'L']],
+  ['paid', 21, 8, ['ho00', 4, 'S']],
+  ['paid', 28, 17, ['ho18', 0, 'XL'], ['bu06', 4, 'XL']],
+  ['paid', 47, 5, ['ho12', 4, 'M']],
+  ['paid', 66, 13, ['ls18', 2, 'M'], ['ls06', 4, 'M']],
+  ['lapsed', 14, 6, ['kn06', 0, 'XL']], ['lapsed', 130, 18, ['ho00', 2, 'L']],
+  ['shipped', 75, 1, ['pl06', 4, 'XL'], ['ls18', 0, 'XL']], ['shipped', 92, 7, ['kn18', 1, 'S']],
+  ['shipped', 110, 14, ['pl00', 0, 'M']], ['shipped', 121, 4, ['bu12', 4, 'L'], ['ls06', 0, 'M', 2]],
+  ['shipped', 140, 16, ['kn12', 4, 'L']],
+  ['delivered', 190, 2, ['bu18', 4, 'M'], ['pl12', 3, 'M']], ['delivered', 226, 19, ['ho06', 0, 'S']],
+  ['delivered', 262, 9, ['kn06', 3, 'XXL']], ['delivered', 318, 0, ['pl18', 1, 'M'], ['ls12', 0, 'L']],
+  ['delivered', 371, 11, ['kn18', 2, 'M'], ['ls12', 4, 'S']], ['delivered', 452, 17, ['ho18', 4, 'L']],
+  ['refunded', 205, 13, ['bu00', 2, 'S']], ['refunded', 400, 6, ['kn00', 2, 'M']],
 ];
-const NOTES = { 4: 'Two of the tees are a gift. Leave the price slip out of the box.', 7: 'Made to order. Cut this week, goes out next week.' };
+const NOTES = { 4: 'The two long sleeves are a gift. Leave the price slip out of the box.', 7: 'Made to order. Cut this week, goes out next week.' };
 const PART = 18;      // this delivered order had some of its money back
 const CARRIERS = ['USPS', 'UPS', 'DHL'];
 // Nearly gone, or gone: [piece, color, size, left]
 const SCARCE = [
-  ['ot12', 2, 'M', 1], ['ot12', 2, 'L', 0], ['ot12', 4, 'M', 3], ['hd12', 4, 'M', 0], ['hd12', 4, 'L', 2], ['hd12', 4, 'XL', 1],
-  ['sw18', 2, 'S', 2], ['bu00', 2, 'M', 0], ['et06', 4, 'XS', 3], ['bj00', 2, 'XL', 1], ['wt00', 2, 'M', 2],
+  ['ls12', 4, 'M', 1], ['ls12', 4, 'L', 0], ['ls12', 2, 'M', 3], ['kn00', 4, 'M', 0], ['kn00', 4, 'L', 2], ['kn00', 4, 'XL', 1],
+  ['ho00', 4, 'S', 2], ['bu00', 4, 'M', 0], ['ls06', 4, 'XS', 3], ['ho18', 0, 'XL', 1], ['ls18', 2, 'M', 2],
 ];
 
 export async function demo(db, catalog, now) {
@@ -68,7 +68,7 @@ export async function demo(db, catalog, now) {
   ORDERS.forEach(([state, ago, who, ...items], n) => {
     const id = 'M' + word(7, LETTERS), created = Math.round(now - ago * HOUR - rnd() * 5 * MINUTE), [first, city, region, country] = PEOPLE[who];
     const known = state !== 'hold' && state !== 'lapsed', name = `${first} Sample`;
-    const lines = items.map(([code, i, size, qty = 1]) => ({ sku: sku(code, i, size), qty, price: garment[piece[code].garment].price, name: `${piece[code].name}, ${piece[code].colors[i].name}, ${size}`, made: code === MADE }));
+    const lines = items.map(([code, i, size, qty = 1]) => ({ sku: sku(code, i, size), qty, price: piece[code].price, name: `${piece[code].name}, ${piece[code].colors[i].name}, ${size}`, made: code === MADE }));
     const subtotal = lines.reduce((a, l) => a + l.qty * l.price, 0), shipping = subtotal >= SHIP.free_over ? 0 : SHIP.flat, total = subtotal + shipping;
     const paid = known ? created + Math.round((2 + rnd() * 6) * MINUTE) : null;
     const shipped = state === 'shipped' || state === 'delivered' || n === ORDERS.length - 1 ? paid + Math.round((20 + rnd() * 20) * HOUR) : null;
@@ -91,12 +91,12 @@ export async function demo(db, catalog, now) {
     if (state === 'lapsed') log(created + 32 * MINUTE, id, 'lapsed', 'not paid');
     remember(bank, row);
     if (n === 14) say(20, 'elif@example.com', id, 'Hello! The tracking has not moved since yesterday. Is it on its way?');
-    if (n === 18) say(170, 'jonah@example.com', id, 'The jersey runs big. I would rather keep it than send it back, is there anything you can do?', 1);
+    if (n === 18) say(170, 'jonah@example.com', id, 'The hoodie runs big. I would rather keep it than send it back, is there anything you can do?', 1);
   });
   function say(ago, email, order, text, done = 0) { add('INSERT INTO messages (at, email, order_id, text, done) VALUES (?, ?, ?, ?, ?)', Math.round(now - ago * HOUR), email, order, text, done); }
-  say(5, 'uma@example.com', '', 'Will Grand Complication come back in Ruby at Noon, size L?\nI missed it by a minute.');
+  say(5, 'uma@example.com', '', 'Will Every Noon come back in Long Exposure, size L?\nI missed it by a minute.');
 
-  const waiting = ['uma', 'viktor', 'wren', 'ximena', 'yusuf', 'zoe', 'aldo', 'bea', 'cyrus', 'dina', 'emil', 'fay', 'goran', 'hollis'], want = ['ot12', '', 'hd12', '', 'ot12', '', 'bu00', '', 'wu00', '', '', 'hd12', '', 'wu00'];
+  const waiting = ['uma', 'viktor', 'wren', 'ximena', 'yusuf', 'zoe', 'aldo', 'bea', 'cyrus', 'dina', 'emil', 'fay', 'goran', 'hollis'], want = ['ls12', '', 'kn00', '', 'ls12', '', 'bu00', '', 'ls00', '', '', 'kn00', '', 'ls00'];
   waiting.forEach((name, i) => add('INSERT INTO list (email, code, at) VALUES (?, ?, ?)', `${name}@example.com`, want[i], Math.round(now - (i * 1.4 + rnd()) * DAY)));
 
   await db.batch(jobs);

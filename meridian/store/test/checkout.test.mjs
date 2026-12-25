@@ -6,7 +6,7 @@ import { orderId, isOrderId, reserve, HOLDS } from '../server/orders.js';
 import { context, Refusal } from '../server/web.js';
 import { DEFAULTS } from '../server/settings.js';
 
-const A = 'OT12-23N-M', B = 'OT12-0-M', KIDS = 'YT06-0-XXL';
+const A = 'LS12-23N-M', B = 'LS12-0-M', NOSIZE = 'LS06-0-3XL';
 
 test('a customer buys: prices, names and shipping come from the server', async () => {
   const t = await open({ stock: { [A]: 5, [B]: 5 }, env: { RESEND_KEY: 're_x', MAIL_FROM: 'Meridian <store@example.com>' } });
@@ -18,9 +18,9 @@ test('a customer buys: prices, names and shipping come from the server', async (
   assert.deepEqual([await t.left(A), await t.left(B)], [3, 4]);
 
   const { sent } = t.pay.sessions[0];
-  assert.deepEqual(sent.line_items.map(l => [l.price_data.product_data.metadata.sku, l.quantity, l.price_data.unit_amount]), [[A, '2', '15000'], [B, '1', '15000']]);
+  assert.deepEqual(sent.line_items.map(l => [l.price_data.product_data.metadata.sku, l.quantity, l.price_data.unit_amount]), [[A, '2', '14000'], [B, '1', '14000']]);
   assert.deepEqual(sent.line_items[1].price_data.product_data, {
-    name: 'Grand Complication, Ruby at Noon, M', description: 'Oversized tee, MRD-OT-1200-0', images: [`${SITE}/i/ot12-2-b.webp`], metadata: { sku: B } });
+    name: 'Every Noon, Darkroom, M', description: 'Long sleeve, MRD-LS-1200-0', images: [`${SITE}/i/ls12-2-b.webp`], metadata: { sku: B } });
   assert.equal(sent.shipping_options[0].shipping_rate_data.fixed_amount.amount, '0'); // 450.00 is over the free shipping line
   assert.equal(sent.expires_at, String(Math.floor(t.ms / 1000) + 31 * 60));
   assert.equal(sent.success_url, `${SITE}/order?id=${r.id}&key=${r.key}`);
@@ -32,12 +32,12 @@ test('a customer buys: prices, names and shipping come from the server', async (
   await t.pay.pay(await t.session(r.id), { email: 'ada@example.com', name: 'Ada Sample' });
   await t.rest();
   const o = await t.get(`/api/order?id=${r.id}&key=${r.key}`);
-  assert.deepEqual([o.state, o.total, o.shipping, o.city, o.country, o.email, o.items.length], ['paid', 45000, 0, 'Sampleton', 'US', 'a', 2]);
+  assert.deepEqual([o.state, o.total, o.shipping, o.city, o.country, o.email, o.items.length], ['paid', 42000, 0, 'Sampleton', 'US', 'a', 2]);
   assert.ok(!JSON.stringify(o).includes('ada@') && !JSON.stringify(o).includes('Sample Street'));
   const row = await t.row(r.id);
   assert.deepEqual([row.email, row.name, row.phone, JSON.parse(row.address).line1, row.who], ['ada@example.com', 'Ada Sample', '+15555550100', '1 Sample Street', null]);
   assert.equal(t.mails.length, 1);
-  assert.match(t.mails[0].body.text, /Grand Complication, Ruby at Noon, M {2}\$150\.00/);
+  assert.match(t.mails[0].body.text, /Every Noon, Darkroom, M {2}\$140\.00/);
   assert.equal((await t.get(`/api/order?id=${r.id}&key=${r.key}x`)).status, 404);
 });
 
@@ -47,7 +47,7 @@ test('shipping is charged below the line, tax only when switched on, old address
   assert.equal(t.pay.sessions[0].sent.shipping_options[0].shipping_rate_data.fixed_amount.amount, '900');
   await t.pay.pay(await t.session(r.id), { discount: 1000 });
   let row = await t.row(r.id);
-  assert.deepEqual([row.subtotal, row.shipping, row.discount, row.tax, row.total], [15000, 900, 1000, 0, 14900]);
+  assert.deepEqual([row.subtotal, row.shipping, row.discount, row.tax, row.total], [14000, 900, 1000, 0, 13900]);
 
   await t.set({ tax: true });
   const q = await t.buy({ [A]: 1 });
@@ -62,17 +62,17 @@ test('shipping is charged below the line, tax only when switched on, old address
   const body = JSON.stringify(e);
   assert.equal((await t.deliver(body, await t.pay.sign(body))).status, 200);
   row = await t.row(q.id);
-  assert.deepEqual([row.city, row.name, row.total], ['Oldtown', 'Bo Sample', 15000 + 900 + row.tax]);
+  assert.deepEqual([row.city, row.name, row.total], ['Oldtown', 'Bo Sample', 14000 + 900 + row.tax]);
   assert.ok(row.tax > 0);
 });
 
 test('a bag that makes no sense is refused and nothing is held', async () => {
-  const t = await open({ stock: { [A]: 50, 'OT18-0-M': 9, 'OT06-0-M': 9 } });
-  await t.db.exec(`UPDATE pieces SET state = 'soon' WHERE code = 'ot18'; UPDATE pieces SET state = 'off' WHERE code = 'ot06'`);
+  const t = await open({ stock: { [A]: 50, 'LS18-0-M': 9, 'LS06-0-M': 9 } });
+  await t.db.exec(`UPDATE pieces SET state = 'soon' WHERE code = 'ls18'; UPDATE pieces SET state = 'off' WHERE code = 'ls06'`);
   const bags = [
     undefined, null, [], {}, 'x', [null], [{}], [{ sku: A }], [{ sku: A, qty: 0 }], [{ sku: A, qty: -1 }], [{ sku: A, qty: 1.5 }], [{ sku: A, qty: '1' }], [{ sku: A, qty: 1e9 }],
     [{ sku: A, qty: null }], [{ sku: A, qty: 4 }], [{ sku: A, qty: 2 }, { sku: A, qty: 2 }], [{ sku: 'ZZ99-0-M', qty: 1 }], [{ sku: A.toLowerCase(), qty: 1 }], [{ sku: A + ' ', qty: 1 }],
-    [{ sku: ['OT12-0-M'], qty: 1 }], [{ sku: KIDS, qty: 1 }], [{ sku: 'OT12-24N-M', qty: 1 }], [{ sku: '__proto__', qty: 1 }], [{ sku: 'OT18-0-M', qty: 1 }], [{ sku: 'OT06-0-M', qty: 1 }],
+    [{ sku: ['LS12-0-M'], qty: 1 }], [{ sku: NOSIZE, qty: 1 }], [{ sku: 'LS12-24N-M', qty: 1 }], [{ sku: '__proto__', qty: 1 }], [{ sku: 'LS18-0-M', qty: 1 }], [{ sku: 'LS06-0-M', qty: 1 }],
     Array.from({ length: 41 }, () => ({ sku: A, qty: 1 })),
     ['ET06', 'ET12', 'ET18', 'ET00', 'WT06'].map(p => ({ sku: `${p}-0-M`, qty: 3 })), // 15 pieces, 12 allowed
   ];

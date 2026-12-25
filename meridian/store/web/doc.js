@@ -1,5 +1,5 @@
 // The document around a page. The builder writes one file per page with it.
-import { esc, shirt } from './kit.js'
+import { esc, shirt, SKY } from './kit.js'
 import { frame } from './pages.js'
 
 // Runs before the first paint: the light of your own hour, or the one you chose. Pages about one piece keep the light of that piece.
@@ -11,9 +11,8 @@ export const EARLY = `(function(c,s){if(c)s.src=s.src.replace(/-[0-4]-([fb])/,'-
 export const FIRST = `(function(h,p,t,i,m){while(i<p.length&&p[i].dataset.h!==h)i++;if(!p[i])i=0;m=p[i].firstElementChild;m.fetchPriority='high';m.src=m.dataset.src;m.removeAttribute('data-src');t[0].hidden=true;t[i].hidden=false})(document.documentElement.dataset.hour,document.querySelectorAll('.hang'),document.querySelectorAll('#tell article'),0)`
 export const FONTS = (dir = 'fonts') => [['Grenze', 600, 'Grenze-600'], ['Ysabeau Office', '400 700', 'YsabeauOffice']].flatMap(([name, w, f]) => [['latin-ext', 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20AB,U+20AD-20C0'], ['latin', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212']].map(([s, r]) => `@font-face{font-family:"${name}";font-weight:${w};font-display:swap;src:url(${dir}/${f}-${s}.woff2) format("woff2");unicode-range:${r}}`)).join('\n')
 
-const SKY = { '06': '#9db4c4', 12: '#dfe0db', 18: '#d0913f', '00': '#121316' }
 export function doc(x, page, { path, v, url = '', mail = '' }) {
-  const { cat } = x, p = page.piece, title = page.page === 'home' ? 'Meridian: 52 pieces for four hours of the day' : `${page.title}, Meridian`, hidden = ['bag', 'order', 'lost'].includes(page.page), card = `${url}/o/${p ? p.code : 'meridian'}.jpg`
+  const { cat } = x, p = page.piece, title = page.page === 'home' ? `Meridian: ${cat.pieces.length} pieces for four hours of the day` : `${page.title}, Meridian`, hidden = ['bag', 'order', 'lost'].includes(page.page), card = `${url}/o/${p ? p.code : 'meridian'}.jpg`
   const ld = p && { '@context': 'https://schema.org', '@type': 'Product', name: `${p.name}, ${shirt(cat, p).name}`, description: p.line, brand: { '@type': 'Brand', name: 'Meridian' }, material: shirt(cat, p).fabric, color: p.colors.map(c => c.name).join(', '), image: ['f', 'b'].map(s => url + x.pic(p.code, p.lead, s)), url: url + path }
   return `<!doctype html>
 <html lang="en" data-page="${page.page}" data-hour="${p ? p.hour : '12'}"${p ? ' data-own="1"' : ''}>

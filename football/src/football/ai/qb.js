@@ -6,6 +6,7 @@ import { predictMan } from './routes.js';
 import { timeToCover } from '../../sim/move.js';
 import { startAct, speedOf } from '../../sim/player.js';
 import { throwBall } from '../../sim/play-ball.js';
+import { screenBrain } from './screens.js';
 import { flightTime } from '../../sim/ball.js';
 
 const _q = {};
@@ -17,17 +18,13 @@ export function qbBrain(sim, e, dt) {
   const play = sim.play, a = e.ai, off = play.off;
   if (!e.hasBall) return hold(e);
   if (play.throwing) return releasing(sim, e);
-  if (off.kind === 'run' && !a.runner) {
-    // open to the back and put the ball in his belly
-    const rb = sim.slot('RB');
-    const z = play.losZ - play.dir * (off.scheme === 'draw' ? 5 : 4.2);
-    seek(e, e.p.x, z, 3, { stop: true, yaw: rb ? yawTo(e, rb.p.x, rb.p.z) : null });
-    if (play.t > 2.4) a.runner = true;
-    return;
-  }
+  if (off.kind === 'run' && !a.runner) return giveIt(sim, e, off);
   const user = sim.settings.user === e.team;
   const depth = (a.gun ? 5 * YD + DROP[off.drop] : UNDER[off.drop]);
-  a.set = a.set || { x: play.ballX, z: play.losZ - play.dir * depth };
+  if (!a.set) { a.set = { x: play.ballX, z: play.losZ - play.dir * depth }; if (off.boot) { const w = sim.toWorld(off.boot[0] * (play.flip ? -1 : 1) * YD, off.boot[1] * YD, _q); a.set.x = clamp(w.x, -FIELD.HALF_W + 2.5, FIELD.HALF_W - 2.5); a.set.z = w.z; } }
+  if (!a.look) a.look = schedule(sim, e);
+  if (off.pa && play.faked === undefined && !(user && (a.steered || a.throwTo !== undefined))) return showRun(sim, e, off);
+  const start = play.faked ?? 0; // the clock in his head starts when he has turned round again
   const f = sim.players[play.focus];
   const face = f ? yawTo(e, f.p.x, f.p.z) : null;
 
@@ -46,12 +43,13 @@ export function qbBrain(sim, e, dt) {
     if (a.throwTo !== undefined) { const to = a.throwTo; a.throwTo = undefined; return beginThrow(sim, e, sim.players[to], a.power); }
     return;
   }
-  const planted = d < 0.5 || play.t > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0), aware = (e.rt.awareness ?? 70) / 100;
-  if (!a.look) { a.look = schedule(sim, e); a.nextLook = play.t + 0.45; }
+  if (off.screen) return screenBrain(sim, e, press, { beginThrow, throwAway });
+  const T = play.t - start * 0.75, planted = d < 0.5 || T > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0), aware = (e.rt.awareness ?? 70) / 100;
+  if (a.nextLook === undefined) a.nextLook = play.t + (start ? 0.25 : 0.45);
   if (planted && play.t > a.nextLook) {
     const L = a.look, cur = L.find((x) => x.id === play.focus), r = sim.players[play.focus], open = r && cur ? openness(sim, e, r) : null;
     // what he settles for goes down with the clock and with the noise around him
-    const clock = clamp01((play.t - 1.7) / 1.9), ask = lerp(6.6, 1.6, Math.max(clock, clamp01((press.p - 0.15) / 0.45))) * (off.drop === 'three' ? 0.8 : 1);
+    const clock = clamp01((T - 1.7) / 1.9), ask = lerp(6.6, 1.6, Math.max(clock, clamp01((press.p - 0.15) / 0.45))) * (off.drop === 'three' ? 0.8 : 1);
     if (open && open.ready && open.value > ask) return beginThrow(sim, e, r, open.power);
     // he stays with a route that is about to break; one that has broken and is covered is done, and so is one that is dead already
     const wait = open && !open.ready && cur.t - play.t < (press.p > 0.4 ? 0.15 : 0.7) && !(open.margin < -0.55 && play.focusT > 0.3);
@@ -63,10 +61,10 @@ export function qbBrain(sim, e, dt) {
   }
   // nothing there after a while and grass in front of him: he goes. Quick men sooner than slow ones
   const legsOf = clamp01(((e.rt.speed ?? 60) - 50) / 45);
-  if (planted && play.t > 2.5 && play.t > (a.nextRun ?? 0)) { a.nextRun = play.t + 0.3; const L = lane(sim, e); if (L > 0 && sim.rng.ai.chance((0.03 + 0.20 * legsOf) * clamp01(L / 6) * (press.p > 0.3 ? 1.6 : 1))) { a.runner = true; return; } }
+  if (planted && T > 2.5 && play.t > (a.nextRun ?? 0)) { a.nextRun = play.t + 0.3; const L = lane(sim, e); if (L > 0 && sim.rng.ai.chance((0.03 + 0.20 * legsOf) * clamp01(L / 6) * (press.p > 0.3 ? 1.6 : 1))) { a.runner = true; return; } }
   // somebody is on him. He has no time to look at all of them: the man he is on, the next one, and the back he knows is there.
   // Get it to one of those, or get it away, or run. Sometimes he is too late for all three
-  if (press.p > 0.52 && play.t > 1.0 || play.t > 4.4) {
+  if (press.p > 0.52 && T > 1.0 || T > 4.4) {
     if (a.hurry === undefined) a.hurry = play.t + Math.max(0, lerp(0.30, 0.10, aware) + sim.rng.ai.normal(0, 0.07));
     if (play.t > a.hurry) {
       a.hurry = play.t + 0.26; let to = null, v = 1.0, power = 0.75; const next = a.look.filter((x) => x.id !== play.focus && x.t < play.t + 0.2).sort((x, y) => (x.seen ?? 0) - (y.seen ?? 0))[0], back = sim.slot('RB');
@@ -75,6 +73,24 @@ export function qbBrain(sim, e, dt) {
       if (sim.rng.ai.chance(0.08 + 0.34 * legsOf)) { a.runner = true; return; } if (sim.rng.ai.chance(0.12 + 0.22 * aware)) return throwAway(sim, e);
     }
   } else if (press.p < 0.35) a.hurry = undefined;
+}
+
+/** A run: open to the back and put the ball in his belly, toss it to him, or go himself. */
+function giveIt(sim, e, off) {
+  const play = sim.play, a = e.ai, rb = sim.slot('RB'), dir = play.dir;
+  if (off.scheme === 'sneak') { e.cmd.x = 0; e.cmd.z = dir * 5; e.cmd.yaw = null; e.cmd.sprint = 1; e.cmd.low = 0.95; if (play.t > 0.12) { a.runner = true; a.sneak = true; a.aim = play.holeU; } return; }
+  if (off.scheme === 'toss' && rb) {
+    hold(e, yawTo(e, rb.p.x, rb.p.z)); eyes(e, rb.p.x, 1.3, rb.p.z); if (a.tossed || play.t < 0.42) { if (a.tossed && !e.hasBall) return; return; }
+    a.tossed = true; startAct(e, 'pitch', 0.48); const T = 0.62; predictMan(sim, rb, T, _at); const D = hypot2(_at.x - e.p.x, _at.z - e.p.z); throwBall(sim, e, { x: _at.x, y: 1.15, z: _at.z }, clamp(D / T, 6, 13), { to: rb.id, kind: 'pitch' }); return;
+  }
+  const z = play.losZ - dir * (off.scheme === 'draw' ? 5 : 4.2); seek(e, e.p.x, z, 3, { stop: true, yaw: rb ? yawTo(e, rb.p.x, rb.p.z) : null });
+  if (play.t > 2.4) a.runner = true;
+}
+/** Play action, first part: his back to the defense, eyes on the back, exactly as on a run. */
+function showRun(sim, e, off) {
+  const play = sim.play, rb = sim.slot('RB'); play.focusT = 0; play.pressure = 0;
+  const z = e.ai.gun ? play.losZ - play.dir * 5 * YD : play.losZ - play.dir * 4.2; seek(e, e.p.x, z, 3.2, { stop: true, yaw: rb ? yawTo(e, rb.p.x, rb.p.z) : null }); if (rb) eyes(e, rb.p.x, 1.2, rb.p.z);
+  if (play.t > 1.5) play.faked = play.t; void off;
 }
 
 /** Open grass in front of him: how many metres past the line he could get before anybody is there. Below zero there is no way out. */
@@ -92,7 +108,7 @@ function lane(sim, e) {
 function schedule(sim, qb) {
   return sim.play.reads.map((id, o) => {
     const r = sim.players[id], legs = r.ai.legs; if (!legs) return { id, o, t: 9 }; const k = Math.min(r.ai.open ?? 0, legs.length - 1); let d = 0, x = r.p.x, z = r.p.z;
-    for (let i = 0; i <= k; i++) { d += hypot2(legs[i].x - x, legs[i].z - z); x = legs[i].x; z = legs[i].z; } const t = sim.play.t + 0.35 + d / (r.ph.vmax * 0.74); return { id, o, t: r.ai.kind === 'deep' ? Math.max(1.7, t) : t };
+    for (let i = r.ai.route ? r.ai.route.leg : 0; i <= k; i++) { d += hypot2(legs[i].x - x, legs[i].z - z); x = legs[i].x; z = legs[i].z; } const t = sim.play.t + 0.35 + (r.ai.wait || 0) + d / (r.ph.vmax * 0.74); return { id, o, t: r.ai.kind === 'deep' ? Math.max(1.7, t) : t };
   });
 }
 
@@ -136,7 +152,8 @@ export function openness(sim, qb, r) {
 
 const _plan = { x: 0, z: 0, T: 0, speed: 0, loft: 0 };
 /** Speed and arc for the distance: short ones firm, medium ones driven, deep ones with just enough air to drop in. */
-function throwSpeed(qb, dist, kind) {
+function throwSpeed(qb, dist, kind, route) {
+  if (route === 'slip') return 12.5;                                             // over the rush, soft
   const max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100;                       // 50 to 61 mph
   return dist > 30 || kind === 'deep' ? clamp(17 + dist * 0.24, 19, max) : clamp(15.5 + dist * 0.42, 15, max * 0.98);
 }
@@ -144,7 +161,7 @@ function throwSpeed(qb, dist, kind) {
 function aimFor(sim, qb, r, power, wait, out) {
   let D = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z); const kind = r.ai.kind || 'mid'; let T = 0;
   for (let i = 0; i < 3; i++) {
-    out.speed = power === null ? throwSpeed(qb, D, kind) : lerp(14.5, 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, power); out.loft = power === null && D > 26 ? 0.12 : 0;
+    out.speed = power === null ? throwSpeed(qb, D, kind, r.ai.routeName) : lerp(14.5, 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, power); out.loft = r.ai.routeName === 'slip' ? 0.3 : power === null && D > 26 ? 0.12 : 0;
     T = flightTime(D, out.speed, out.loft); predictMan(sim, r, T + wait, _at); out.x = _at.x; out.z = _at.z; D = hypot2(_at.x - qb.p.x, _at.z - qb.p.z);
   }
   out.x = clamp(out.x, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); out.T = T; return out;

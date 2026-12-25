@@ -1,7 +1,9 @@
 // The game: downs, clock, score, and the flow from play call to whistle.
 import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
-import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, routePoints, ROUTES } from './playbook/index.js';
+import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
+import { callOffense, callDefense } from './callsheet.js';
+import { convoy } from './ai/screens.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup } from './roster.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
@@ -90,14 +92,7 @@ export class Game {
     if (side === 'O') { this.call.off = OFF[id]; if (flip !== undefined) this.call.flip = flip; } else this.call.def = DEF[id];
   }
 
-  autoCall(side) {
-    const r = this.sim.rng.game, long = this.toGoYards();
-    if (side === 'O') {
-      const run = this.down === 1 ? 0.48 : this.down === 2 ? (long > 7 ? 0.32 : 0.5) : long <= 2 ? 0.55 : long < 5 ? 0.18 : 0.07;
-      const kind = r.chance(run) ? 'run' : 'pass', list = OFFENSE.filter((p) => p.kind === kind);
-      this.call.off = r.pick(list); this.call.flip = r.chance(0.5);
-    } else this.call.def = r.weighted(DEFENSE, DEFENSE.map((d) => ({ c1: 1.1, c3sky: 1.5, c3buzz: 1, c2: 0.9, c4: 1.2, c2man: 0.5, blitz1: 0.8 })[d.id] ?? 1));
-  }
+  autoCall(side) { if (side === 'O') { this.call.off = callOffense(this); this.call.flip = this.sim.rng.game.chance(0.5); } else this.call.def = callDefense(this); }
   /** The kicks on offer on fourth down, best first, and what ends a half on any down. */
   kicks() {
     if (this.trying !== null) return []; if (this.down < 4) return this.endings();
@@ -175,7 +170,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base'; this.runoff();
-    Object.assign(sim.play, { special: null, quick: null, caught: null, off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -192,17 +187,17 @@ export class Game {
   /** Routes, reads and blocking for the play that is called, from where everybody stands now. */
   assignOffense() {
     const sim = this.sim, off = this.call.off, p = sim.play, by = {};
-    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.manId = undefined; e.ai.pickup = false; } }
+    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.manId = undefined; e.ai.pickup = e.ai.stalk = e.ai.convoy = false; e.ai.wait = 0; } }
     p.off = off; p.holeU = (off.hole ?? 0) * (this.call.flip ? -1 : 1);
-    for (const slot in off.routes) if (by[slot]) this.giveRoute(by[slot], off.routes[slot]);
+    for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
     this.protection(off, by);
   }
-  giveRoute(e, name) {
-    const sim = this.sim, a = this.align[e.slot], side = Math.sign(a.u || (this.call.flip ? -1 : 1)), R = ROUTES[name];
+  giveRoute(e, what) {
+    const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];
     e.ai.legs = routePoints(name, a.u, a.d, side).map((q) => { const w = sim.toWorld(q.u * YD, q.d * YD); w.x = clamp(w.x, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9); w.z = clamp(w.z, -FIELD.END_Z + 1, FIELD.END_Z - 1); return { x: w.x, z: w.z, how: q.how }; });
-    e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name;
+    e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
   }
   place(team, spots, face) {
     const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos));
@@ -217,13 +212,15 @@ export class Game {
   }
   /** Who blocks whom: linemen take the nearest rusher in order, a back takes the man left over. */
   protection(off, by) {
-    const rushers = Object.values(by).filter((e) => e.assign && e.assign.do === 'rush').sort((a, b) => this.uOf(a) - this.uOf(b));
+    let rushers = Object.values(by).filter((e) => e.assign && e.assign.do === 'rush').sort((a, b) => this.uOf(a) - this.uOf(b));
     const line = ['LT', 'LG', 'C', 'RG', 'RT'].map((s) => by[s]).sort((a, b) => this.uOf(a) - this.uOf(b));
     if (off.kind === 'pass') {
+      if (off.boot && rushers.length > 3) rushers = off.boot[0] * (this.call.flip ? -1 : 1) < 0 ? rushers.slice(1) : rushers.slice(0, -1); // the man on that side is left alone: the run fake has to take care of him
+      if (off.screen) convoy(off, by, null, this.call.flip);
       const slide = this.prot === 'left' ? -1.5 : this.prot === 'right' ? 1.5 : 0, pairs = matchInOrder(line, rushers, (a) => this.uOf(a) + (a.side === 'O' ? slide * YD : 0));
       for (const [o, d] of pairs) o.ai.manId = d.id;
       const left = rushers.some((r) => !pairs.find((p) => p[1] === r)), stay = (e) => { if (!e || !e.ai.legs) return; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const P = this.sim.play; P.reads = P.reads.filter((i) => i !== e.id); if (P.focus === e.id) P.focus = P.reads[0] ?? -1; };
-      if (left && this.prot !== 'free') by.RB.ai.pickup = true;
+      if (left && this.prot !== 'free' && !off.screen && !off.pa && Math.abs(this.align.RB.u) < 6) by.RB.ai.pickup = true;
       if (this.prot === 'max') { stay(by.RB); if (by.Y && Math.abs(this.align.Y?.u ?? 9) < 7) stay(by.Y); } else if (this.prot === 'back') stay(by.RB);
     } else blockRun(off, by, (e) => { const h = e.ai.home || e.p, q = this.sim.toPlay(h.x, h.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1);
   }

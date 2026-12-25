@@ -13,18 +13,35 @@ import { runnerMove, canMove, carryOf } from '../../sim/moves.js';
 const _q = {}, _l = { r: 0, by: null, blocked: false };
 const FAN = [0, 0.18, -0.18, 0.38, -0.38, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1, 1.38, -1.38];
 
-export function handoffBrain(sim, e) {
-  const qb = sim.players[sim.play.qb], play = sim.play, scheme = play.off.scheme, wait = scheme === 'draw' ? 0.85 : scheme === 'power' ? 0.16 : 0.1;
-  if (play.t < wait) return hold(e, play.dir > 0 ? 0 : Math.PI);
+const WAIT = { draw: 0.85, power: 0.16, counter: 0.36, split: 0.14, sneak: 9 };
+/** The way to the ball. look = what he shows: a real run, or a fake of one. Returns how far he is from the quarterback's hands. */
+function mesh(sim, e, qb, look, hole) {
+  const play = sim.play, scheme = look.scheme, wait = WAIT[scheme] ?? 0.1, s = -play.dir * Math.sign(hole || 1);
+  if (scheme === 'sneak') { seek(e, qb.p.x, qb.p.z - play.dir * 1.1, 4); return 9; }            // he gets behind the pile and pushes
+  if (play.t < wait) { if (scheme === 'counter' && play.t > 0.08) seek(e, e.p.x - s, e.p.z + play.dir * 0.25, 2.6); else hold(e, play.dir > 0 ? 0 : Math.PI); return 9; }
   // from the gun he crosses in front of the quarterback, from under centre he comes past him on the side of the run
-  const s = -play.dir * Math.sign(play.holeU || 1), gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : 0.42 * s, z = gun ? 0.42 : 0.1; if (!gun) e.ai.deep = true;
+  const gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : 0.42 * s, z = gun ? 0.42 : 0.1; if (!gun) e.ai.deep = true;
   const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : 5.4);
-  eyes(e, qb.p.x + s * 3, 1.3, qb.p.z + play.dir * 6);
+  eyes(e, qb.p.x + s * 3, 1.3, qb.p.z + play.dir * 6); return d;
+}
+export function handoffBrain(sim, e) {
+  const qb = sim.players[sim.play.qb], play = sim.play;
+  if (play.off.scheme === 'toss') { const w = sim.toWorld((Math.sign(play.holeU) * 6.6) * YD, (sim.toPlay(0, play.losZ - play.dir * 5.4 * YD, _q).d), _q); seek(e, w.x, w.z, 99); eyes(e, qb.p.x, 1.5, qb.p.z); return; }
+  const d = mesh(sim, e, qb, play.off, play.holeU);
   if (d < 0.85 && qb.hasBall) {
-    sim.giveBall(e); e.ai.runner = true; e.ai.aim = play.holeU; carryOf(e).side = carryOf(e).want = play.holeU > 0 ? 'R' : 'L';
+    sim.giveBall(e); take(e, play.holeU);
     startAct(e, 'takeHandoff', 0.4); startAct(qb, 'handoff', 0.5);
     sim.emit('handoff', { by: qb.id, to: e.id });
   }
+}
+/** He has it: which hole, which arm. */
+export function take(e, hole) { e.ai.runner = true; e.ai.aim = hole; carryOf(e).side = carryOf(e).want = hole > 0 ? 'R' : 'L'; }
+/** Play action: everything about the run except the ball. Afterwards he looks for somebody to block, or goes out for a pass. */
+export function fakeBrain(sim, e) {
+  const play = sim.play, qb = sim.players[play.qb], hole = play.off.pa.hole * (play.flip ? -1 : 1);
+  if (play.faked === undefined) { const d = mesh(sim, e, qb, play.off.pa, hole); if (d < 0.95) { play.faked = play.t; startAct(e, 'takeHandoff', 0.4); startAct(qb, 'handoff', 0.5); sim.emit('fake', { by: qb.id, to: e.id }); } return true; }
+  if (play.t > play.faked + 0.55) return false;
+  const w = sim.toWorld(hole * YD, -0.4 * YD, _q); seek(e, w.x, w.z, 5.6); e.cmd.low = 0.6; return true;
 }
 
 /**
@@ -94,7 +111,7 @@ function moves(sim, e, dir, near, free, by, blocked, togo) {
   const c = carryOf(e); c.cover = near.some((q) => q.team !== e.team && hypot2(q.p.x - e.p.x, q.p.z - e.p.z) < 1.8) ? 0.7 : 0;
   if (!d) return; const r = sim.rng.ai, fx = e.v.x / (s || 1), fz = e.v.z / (s || 1), dx = d.p.x - e.p.x, dz = d.p.z - e.p.z, D = hypot2(dx, dz) || 1, ahead = (dx * fx + dz * fz) / D, side = Math.sign(dx * fz - dz * fx) || 1; // side: +1 he is on my left
   a.moved = sim.t;
-  if (e.slot === 'QB' && (e.p.z - sim.play.losZ) * dir > 0 && togo > 3) { runnerMove(sim, e, 'slide'); return; }
+  if (e.slot === 'QB' && !a.sneak && (e.p.z - sim.play.losZ) * dir > 0 && togo > 3) { runnerMove(sim, e, 'slide'); return; }
   if (togo < 2.2 && r.chance(0.75)) { runnerMove(sim, e, 'dive'); return; }
   const agile = ((rt.elusive ?? rt.agility ?? 65) - 40) / 60, power = ((rt.trucking ?? 60) - 40) / 60, w = { juke: ahead > 0.75 && s > 3 ? 0.25 + 1.2 * agile : 0, spin: ahead > 0.4 && s > 3 ? 0.08 + 0.35 * agile : 0, stiffarm: ahead < 0.88 && s > 3.5 ? 0.8 * ((rt.stiffArm ?? 65) - 35) / 60 : 0, truck: ahead > 0.72 ? 0.2 + 1.1 * power * clamp(e.mass / d.mass, 0.7, 1.3) : 0, none: 0.9 };
   const keys = Object.keys(w), pick = r.weighted(keys, keys.map((k) => w[k])); if (pick === 'none' || !canMove(e, pick)) return;

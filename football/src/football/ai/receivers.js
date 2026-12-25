@@ -3,7 +3,7 @@ import { hypot2, clamp } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { runRoute } from './routes.js';
-import { LINEMEN, blockFor } from './line.js';
+import { LINEMEN, blockFor, passBlock } from './line.js';
 import { timeToCover } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 import { predictBall } from '../../sim/ball.js';
@@ -13,11 +13,24 @@ const _b = { x: 0, y: 0, z: 0 };
 export function routeBrain(sim, e) {
   const qb = sim.players[sim.play.qb];
   if (!e.ai.legs) return hold(e, yawTo(e, qb.p.x, qb.p.z));
+  if (e.ai.wait && sim.play.t < (sim.play.faked ?? 0) + e.ai.wait) return passBlock(sim, e); // he blocks first
   if (!e.ai.route) e.ai.route = { leg: 0 };
+  if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);
   const s = runRoute(e, e.ai.legs, e.ai.route, qb.p.x, qb.p.z);
   if (s !== 'run' || e.ai.route.leg > 0) eyes(e, qb.p.x, 1.7, qb.p.z, 0.8);
   else eyes(e, e.p.x + e.v.x * 3, 1.6, e.p.z + e.v.z * 3, 0.6);
+}
+
+/**
+ * An option route: at the top of it he looks at the man closest to him. Somebody tight on him: break away from the side he
+ * is on. Nobody tight: sit down where the space is. The passer reads the same thing, so both know where the ball goes.
+ */
+function choose(sim, e, qb) {
+  const a = e.ai, L = a.legs[0], D = hypot2(L.x - e.p.x, L.z - e.p.z); if (D > 1.9 * YD || a.route.leg > 0) return; a.chosen = true;
+  let near = 4.6, m = null; for (const d of sim.defense()) { if (d.state !== 'up' || d.engaged || (d.p.z - e.p.z) * sim.play.dir < -1.5) continue; const q = hypot2(d.p.x + d.v.x * 0.25 - e.p.x, d.p.z + d.v.z * 0.25 - e.p.z); if (q < near) { near = q; m = d; } }
+  if (!m) return; const out = a.outward || 1, side = (m.p.x + m.v.x * 0.2 - e.p.x) * out, dir = sim.play.dir;          // > 0: he stands between him and the sideline
+  const go = side > 0 ? -out : out, wide = go === out ? 11 : 14; a.legs[1] = { x: clamp(L.x + go * wide * YD, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9), z: L.z + dir * 0.5 * YD, how: 'run' }; void qb;
 }
 
 /**
@@ -42,7 +55,7 @@ export function ballInAirOffense(sim, e) {
   const b = sim.ball, me = b.to === e.id;
   if (!me) { // everyone else turns into a blocker near the catch
     const r = b.to >= 0 ? sim.players[b.to] : null;
-    if (r && !LINEMEN.has(e.slot)) return blockFor(sim, e, r);
+    if (r && (!LINEMEN.has(e.slot) || e.ai.convoy && sim.play.t > e.ai.convoy.at)) return blockFor(sim, e, r);
     return hold(e, yawTo(e, b.p.x, b.p.z));
   }
   playBall(sim, e);

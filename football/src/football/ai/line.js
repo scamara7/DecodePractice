@@ -3,6 +3,7 @@ import { clamp, hypot2 } from '../../core/math.js';
 import { YD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes, intercept, skirt } from './common.js';
 import { handOver } from '../../sim/blocks.js';
+import { convoyBrain, claimed } from './screens.js';
 
 const _o = {}, _q = {};
 export const LINEMEN = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
@@ -10,6 +11,7 @@ export const LINEMEN = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 export function lineBrain(sim, e, dt) { return sim.play.off.kind === 'run' ? runBlock(sim, e) : passBlock(sim, e); }
 
 export function passBlock(sim, e) {
+  if (e.ai.convoy && convoyBrain(sim, e)) return;
   const qb = sim.players[sim.play.qb], r = e.ai.manId !== undefined ? sim.players[e.ai.manId] : nearestRusher(sim, e);
   if (!r || r.state !== 'up') { e.ai.manId = undefined; const h = nearestRusher(sim, e); if (!h) { hold(e, sim.play.dir > 0 ? 0 : Math.PI); return; } return protect(sim, e, h, qb); }
   protect(sim, e, r, qb);
@@ -20,7 +22,7 @@ function protect(sim, e, r, qb) {
   // meet a wide man on his arc, guards and centre stay firmer. Once he is past, turn and run him by the pocket
   const play = sim.play, dir = play.dir, S = qb.ai.set || qb.p, sx = (S.x + qb.p.x) / 2, sz = (S.z + qb.p.z) / 2, late = hypot2(r.p.x - sx, r.p.z - sz) < hypot2(e.p.x - sx, e.p.z - sz) - 0.2;
   const ahead = late ? 0.42 : 0.26, rx = r.p.x + r.v.x * ahead, rz = r.p.z + r.v.z * ahead, dx = sx - rx, dz = sz - rz, d = hypot2(dx, dz) || 1, gap = Math.min(0.85, d * 0.4), x = rx + dx / d * gap, z = rz + dz / d * gap;
-  const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, depth = clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first);
+  const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, fire = play.off.pa && play.t < 0.8 && !late, depth = fire ? -0.35 * YD : clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first); if (fire) e.cmd.low = 0.6; // a run fake: he comes off the ball first
   seek(e, x, play.losZ + dir * depth, late ? 99 : 4.9, { stop: !late, yaw: late ? null : yawTo(e, r.p.x, r.p.z) });
   eyes(e, r.p.x, 1.4, r.p.z);
 }
@@ -73,9 +75,9 @@ function nextMan(sim, e, c) {
   }
   return best;
 }
-/** Receivers on a run: get in the way of the nearest defensive back and stay there. */
-function stalk(sim, e) {
-  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); if (s < bd) { bd = s; best = q; } }
+/** Receivers on a run or a screen: get in the way of the nearest defensive back and stay there. */
+export function stalk(sim, e) {
+  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + (claimed(sim, e, q) ? 5 : 0); if (s < bd) { bd = s; best = q; } }
   if (!best) return hold(e); const h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q), dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
   e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }
@@ -84,7 +86,7 @@ export function blockFor(sim, e, c) {
   let best = e.engaged ? e.engaged.d : null, bd = 12;
   if (!best) for (const q of sim.defense()) {
     if (q.state !== 'up' || q.engaged) continue;
-    const a = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), b = hypot2(q.p.x - c.p.x, q.p.z - c.p.z), s = a + 0.35 * b;
+    const a = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), b = hypot2(q.p.x - c.p.x, q.p.z - c.p.z), s = a + 0.35 * b + (claimed(sim, e, q) ? 4 : 0);
     if (s < bd) { bd = s; best = q; }
   }
   if (!best) return seek(e, c.p.x, c.p.z + sim.play.dir * 6, 6);

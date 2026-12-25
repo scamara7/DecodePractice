@@ -47,10 +47,10 @@ export class Hud {
     this.passing(session, m); this.runner(sim, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
-    if (g.phase !== 'playcall' || app.film || app.replay) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    m.result = g.phase === 'dead' && g.phaseT > 0.55 && app.screen === 'game' && !app.film ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 && app.screen === 'game' && !app.film ? this.half(sim) : null;
+    if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
+    const calm = app.screen === 'game' && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > 0.55 ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
-    m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m);
+    m.film = app.film ? app.film.model : null; m.callouts = this.callouts(session, m); m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;
     m.settings.draw = app.quality.draw || m.settings.draw;
@@ -61,7 +61,7 @@ export class Hud {
 
   /** Measurements pinned to the action: how hard the hit was, how fast the ball went. */
   callouts(session, m) {
-    const out = this.pins || (this.pins = []), app = this.app, now = session.sim.t; if (app.screen !== 'game' || app.film) return NONE;
+    const out = this.pins || (this.pins = []), app = this.app, now = session.sim.t; if (app.replay) return app.show.callouts(this); if (app.screen !== 'game' || app.film) return NONE;
     for (let i = out.length - 1; i >= 0; i--) { const c = out[i]; if (now - c.at > c.life || now < c.at) { out.splice(i, 1); continue; } if (!c.w) continue; const p = this.project(c.w.x, c.w.y, c.w.z, _q); c.x = p.x; c.y = p.y; if (!p.front) out.splice(i, 1); }
     return out;
   }

@@ -5,12 +5,13 @@
 import { clamp, clamp01, hypot2, lerp, headingOf } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { ZONES } from '../playbook/index.js';
-import { hold, yawTo, eyes, seek } from './common.js';
+import { hold, yawTo, eyes, seek, glimpse, cutOff } from './common.js';
 import { playBall } from './receivers.js';
 import { timeToCover } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const _q = {}, _w = {};
+const TU = { s0: 0.20, s1: -0.05, sm: 0.22 };
+const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
   const as = e.assign;
@@ -34,12 +35,20 @@ function manCover(sim, e, r) {
   if (r.slot === 'RB' && (r.p.z - sim.play.losZ) * dir < -0.5) { // stay square until the back declares
     const run = clamp01((Math.abs(vx) - 2) / 3), p = sim.toWorld(sim.toPlay(r.p.x, r.p.z, _q).u, lerp(4, 2.2, run) * YD, _w); eyes(e, r.p.x, 1.4, r.p.z); return match(e, p.x + vx * 0.4 * run, p.z, vx * (0.7 + 0.3 * run), 0, 1.8, run > 0.4 ? 99 : 5.5, r.p.x, r.p.z);
   }
-  const cov = sim.play.cov, over = (e.p.z - z) * dir - (cov === 'over' ? 1.2 : 0), down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
-  if (over > 1.3 && (down > 2.4 || sim.play.t < 0.45)) { // cushion: give ground so that both arrive at the same speed when it is gone
-    // up close he opens his hips and runs at once, from depth he can afford to backpedal and look
-    const near = over < 4.6, give = near ? Math.max(down + 1.5 * clamp01(1 - (over - 1.3) / 2.4), play_t(sim) > 0.18 ? 3.0 : 0.6) * clamp(1.5 - over * 0.12, 0.6, 1.2) : down * clamp(1.28 - (over - 1.3) * 0.17, 0.12, 1.1), side = x + inside * 0.55 - e.p.x;
-    e.cmd.x = clamp(vx * 0.75 + side * 1.5, -5, 5); e.cmd.z = dir * Math.max(0, give); e.cmd.sprint = 1; e.cmd.yaw = !near && give < 5.2 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null;
-  } else match(e, x + inside * 0.35, z + dir * (cov === 'over' ? 1.4 : cov === 'under' ? -0.7 : 0.25), vx, vz, dist < 1.6 ? 2.6 : 3.4, 99, r.p.x, r.p.z);
+  // with nobody deep behind him he stays on top and lets the short one be caught in front of him; with two safeties over
+  // the top he trails and takes away everything underneath. The user can shade him either way
+  const cov = sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
+  const q0 = (Math.max(0, k - 7) % 24) * 4, gain = clamp((vz - H[q0 + 3]) * dir / 0.117, -9, 7), soon = clamp(down + (gain > 0 ? gain * 0.5 : gain * 0.2), 0, r.ph.vmax * 0.96); // he will be faster in a moment, or slower
+  const safe = (cov === 'over' ? 3 : trail ? 1.0 : 1.7) + 0.9 * (1 - skill);
+  if (over > safe * 0.8 && (down > 2.4 || sim.play.t < 0.45)) {
+    // cushion: let him come, and give ground just fast enough to be at his speed when the space between them is gone
+    const give = clamp(soon - Math.sqrt(5.4 * Math.max(0, over - safe)), 0, 99), side = x + inside * 0.55 - e.p.x;
+    e.cmd.x = clamp(vx * 0.75 + side * 1.5, -5, 5); e.cmd.z = dir * give; e.cmd.sprint = 1; e.cmd.yaw = give < 4.6 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null;
+  } else {
+    const deep = clamp01((down - 4.5) / 3); // stride for stride down the field: on top of him, or on his back hip
+    const spot = z + dir * (cov === 'over' ? 2.2 : trail ? -0.35 : lerp(0.25, 1.2, deep)), above = down > 3 && gain > -2 ? Math.max(0, (e.p.z - spot) * dir) : 0; // too far on top of a man who is still running: that is no reason to wait for him
+    match(e, x + inside * (trail ? 0.55 : 0.35), above > 0 ? e.p.z - dir * Math.min(above, 0.35) : spot, vx, down > 3 ? soon * dir : vz, dist < 1.6 ? 2.6 : 3.4, 99, r.p.x, r.p.z);
+  }
   // hands on him in the first five yards: a push that costs him his start, if it lands
   if (!a.jam && over > -0.2 && dist < 1.25 && sim.play.t < 1.4 && (r.p.z - sim.play.losZ) * dir < 5 * YD) {
     a.jam = true; const edge = (e.rt.press ?? e.rt.manCover ?? 70) / 100 - (r.rt.release ?? 70) / 100, J = Math.max(0, sim.rng.phys.normal(62 + 130 * edge, 28)), s = hypot2(r.v.x, r.v.z) || 1; r.v.x -= r.v.x / s * J / r.mass; r.v.z -= r.v.z / s * J / r.mass; r.v.x += -inside * J * 0.35 / r.mass; if (J > 40) sim.emit('jam', { by: e.id, on: r.id });
@@ -63,15 +72,17 @@ function zone(sim, e, as) {
     if (man) { u = lerp(u0, su / sw, 0.85); d = Math.max(Z.match ? 9 : Z.d - 4, man.d + (Z.match ? 1.6 : 3.4) - 0.25 * Math.max(0, play.t - 2.6)); fd = Math.max(0, tv) * (man.d > md - 7 ? 1 : clamp01(1.5 - (md - man.d) * 0.1)); fu = man.vu * 0.7; }
     else d = clamp(md + (play.t < 1.2 ? 2 : 0), Z.match ? 9.5 : 11.5, Z.d - 4);   // nothing going up his part of the field: sit where he can see it all
   } else {
-    let best = null, bs = -1e9;
+    // eyes on the passer: a man in front of him he sees a moment late, one who has gone behind him he can only feel
+    // two routes at two depths in one area cannot both be covered. Which one he leans to is his mind that day, and the passer's to read
+    if (e.ai.mind === undefined) e.ai.mind = sim.rng.ai.normal(play.toGo > 8 ? 0.25 : play.toGo < 4 ? -0.5 : 0, 0.8); let best = null, bs = -1e9;
     for (const r of sim.offense()) {
-      if (!r.ai.legs || r.state !== 'up') continue; const vu = -r.v.x * dir / YD, vd = r.v.z * dir / YD, p = sim.toPlay(r.p.x, r.p.z, _q), pu = p.u / YD + vu * 0.45, pd = p.d / YD + vd * 0.45, off = Math.max(0, Math.abs(pu - u0) - Z.w);
-      const s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75; if (off < 5 && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd }; }
+      if (!r.ai.legs || r.state !== 'up') continue; const real = sim.toPlay(r.p.x, r.p.z, _q).d / YD, back = clamp01((real - md - 0.5) / 3), g = glimpse(sim, r, lerp(lerp(0.36, 0.20, iq), 0.62, back), _g), vu = -g.vx * dir / YD, vd = g.vz * dir / YD, p = sim.toPlay(g.x, g.z, _q), pu = p.u / YD + vu * 0.35, pd = p.d / YD + vd * 0.35, off = Math.max(0, Math.abs(pu - u0) - Z.w);
+      const s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75 - back * 0.7 + e.ai.mind * clamp((pd - Z.d + 1.5) / 4, -1, 1) * 0.5; if (off < 5 && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd }; }
     }
     if (best) {
-      const go = best.vd > 5 && best.d < 17, tight = go ? 0.8 : lerp(0.45, 0.72, iq); u = lerp(u0, clamp(best.u, u0 - Z.w - 1, u0 + Z.w + 1), tight); fu = best.vu * tight * 0.8;
-      // carry a man who runs straight through his zone, otherwise sit on top of the shortest throw
-      if (go) { d = Math.max(Z.d, best.d + 0.8); fd = best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d - 0.3, 0.5), 2.5, Z.d + 4);
+      const go = best.vd > 5 && best.d < 17, tight = go ? 0.75 : lerp(0.36, 0.62, iq); const far = u0 >= 0 ? 1 : -1; u = u0 + clamp((best.u - u0) * tight, far > 0 ? -2.6 : -4.4, far > 0 ? 4.4 : 2.6); fu = Math.abs((best.u - u0) * tight) < 2.6 ? best.vu * tight * 0.6 : 0;
+      // carry an inside man who runs straight through his zone, let an outside one go to the corner, otherwise sit on top of the shortest throw
+      if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d - 0.3, 0.42), 2.5, Z.d + 2.5);
     }
     if (play.t < 0.9 && md < Z.d - 1) fd = Math.max(fd, 2.4);
   }
@@ -88,11 +99,14 @@ function zone(sim, e, as) {
 
 export function ballInAirDefense(sim, e) {
   const b = sim.ball, a = e.ai, man = e.assign && e.assign.do === 'man';
-  if (a.seeBall === undefined) a.seeBall = sim.t + lerp(0.34, 0.14, (e.rt.awareness ?? 70) / 100) + (man ? 0.12 : 0);
+  if (a.seeBall === undefined) a.seeBall = sim.t + lerp(TU.s0, TU.s1, (e.rt.awareness ?? 70) / 100) + (man ? TU.sm : 0); // eyes on the passer: he has seen the arm go back
   if (sim.t < a.seeBall) { if (e.assign && e.assign.do !== 'rush') coverBrain(sim, e); return; }
   const D = hypot2(b.target.x - e.p.x, b.target.z - e.p.z), left = Math.max(0.05, b.flight - b.t);
-  if (timeToCover(e, Math.max(0, D - 1), speedOf(e) * 0.5) < left + 0.12 || D < 2.5) { playBall(sim, e); return; }
-  // he cannot make the ball: be there when the man comes down with it, on the side of the goal, under control
-  const r = b.to >= 0 ? sim.players[b.to] : null, x = r ? b.target.x : b.p.x, z = r ? b.target.z + sim.play.dir * ((e.p.z - r.p.z) * sim.play.dir < 0.8 ? 0.2 : D > 8 ? 3.5 : 1.4) : b.p.z, d = hypot2(x - e.p.x, z - e.p.z);
-  const above = r && (e.p.z - r.p.z) * sim.play.dir > 0.8; seek(e, x, z, above && D < 12 ? Math.max(3.4, 2.2 + d * 0.95) : 99); eyes(e, b.p.x, b.p.y, b.p.z);
+  const along = Math.max(0, (e.v.x * (b.target.x - e.p.x) + e.v.z * (b.target.z - e.p.z)) / (D || 1));
+  if (timeToCover(e, Math.max(0, D - 1), along) < left + 0.2 || D < 2.5) { playBall(sim, e); return; }
+  // he cannot make the ball: be where the man will take it once he has it, on the side of the goal, under control if he stops there
+  const r = b.to >= 0 ? sim.players[b.to] : null; if (!r) { seek(e, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
+  const dir = sim.play.dir, run = clamp01((hypot2(r.v.x, r.v.z) - 2.5) / 3.5), above = (e.p.z - r.p.z) * dir > 0.8; _c.p.x = b.target.x; _c.p.z = b.target.z; _c.v.x = r.v.x; _c.v.z = r.v.z;
+  const i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
+  seek(e, i.x, z, above && D < 12 && run < 0.5 ? Math.max(3.4, 2.2 + d * 0.95) : 99); eyes(e, b.p.x, b.p.y, b.p.z);
 }

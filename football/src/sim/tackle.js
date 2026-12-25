@@ -25,7 +25,7 @@ export function stepTackles(sim, dt) {
       const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz); if (dist > 3) continue;
       if (d.engaged) { if (dist < 0.86 && c.p.y < 0.4 && !d.ai.reached) { d.ai.reached = true; take(sim, d, c, 0.24 * (0.5 + 0.6 * R(d, 'blockShed')), 0); } continue; } // an arm out of a block
       const closing = -((c.v.x - d.v.x) * dx + (c.v.z - d.v.z) * dz) / (dist || 1);
-      if (d.tackle || dist < 0.95) if (dist < 0.85 + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
+      if (d.tackle || dist < 0.95) if (dist < (d.tackle && d.tackle.style === 'dive' ? 1.5 : d.tackle && d.tackle.now ? 1.3 : 0.85) + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
     }
   }
   for (const e of sim.players) if (e.holds && e.holds.length) held(sim, e, dt);
@@ -55,6 +55,7 @@ function lunge(sim, d, c, dt) {
   const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz), leaving = dist > L.best + 0.004; L.best = Math.min(L.best, dist);
   const reach = ARM * (0.9 + 0.1 * d.ph.scale) * (1 - 0.18 * clamp01(c.spinT > 0 ? 1 : 0));
   if ((dist < CHEST + 0.05) || (leaving && dist < reach)) { d.lunge = null; arrive(sim, d, c, L, dx, dz, dist); return; }
+  if (L.t > L.dur && dist < reach) { d.lunge = null; arrive(sim, d, c, L, dx, dz, dist); return; }
   if (leaving && dist > reach || L.t > L.dur) { d.lunge = null; whiff(sim, d); }
 }
 
@@ -105,7 +106,7 @@ export function letGo(sim, H, broke) {
 function held(sim, c, dt) {
   if (c.body || sim.play.dead) { return; }
   if (!c.hasBall) { while (c.holds.length) letGo(sim, c.holds[0], false); c.free = 1; return; }
-  let legs = 1, grip = 0; const strong = R(c, 'trucking', 65) * 0.5 + R(c, 'strength', 65) * 0.5;
+  let legs = 1, grip = 0, weight = 0; const strong = R(c, 'trucking', 65) * 0.5 + R(c, 'strength', 65) * 0.5;
   for (const H of [...c.holds]) {
     const d = H.d; H.t += dt; if (d.body || d.state === 'down') { letGo(sim, H, false); continue; }
     const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz) || 1, nx = dx / dist, nz = dz / dist, settle = clamp01(H.t / 0.28);
@@ -124,17 +125,22 @@ function held(sim, c, dt) {
     legs *= 1 - H.q * settle * (H.h < 0.75 ? 0.85 : H.h < 0.95 ? 0.45 : 0.28); grip += H.q * settle;
     const plough = 1 - (0.9 + 2.4 * H.q * settle) * dt; d.v.x *= plough; d.v.z *= plough; d.p.x += d.v.x * dt; d.p.z += d.v.z * dt; d.yaw = headingOf(dx, dz);
     if (dist < want) { const push = (want - dist) * 0.5; d.p.x -= nx * push; d.p.z -= nz * push; }
+    // a man who is being carried along backwards loses his own feet, and from then on all of him hangs on the runner
+    const tow = hypot2(d.v.x, d.v.z); H.tow = Math.max(0, (H.tow || 0) + dt * (tow > 2 ? Math.min(2.2, tow / 3.6) * (0.4 + 0.6 * H.q) : -0.4)); if (H.tow > 0.34) { weight += H.q * settle; legs *= 1 - 0.5 * H.q; }
     hands(d, c, H);
     if (dist > ARM + 0.14 || H.slip > 0.26 + 0.40 * R(d, 'tackle')) letGo(sim, H, true);
   }
   c.free = Math.max(0.12, legs); c.gripped = grip;
-  if (!c.holds.length) { c.free = 1; c.gripped = 0; c.stuck = 0; return; }
+  if (!c.holds.length) { c.free = 1; c.gripped = 0; c.stuck = 0; c.towing = 0; return; }
+  // at speed he cannot bring his legs through with a man hanging on them: his weight runs away from his feet
+  const s0 = hypot2(c.v.x, c.v.z); if (s0 > 2.5) { const a = (1.55 - 0.5 * strong) * Math.min(1, grip) * (s0 - 2.5) * dt / s0; c.tipV.x += c.v.x * a; c.tipV.z += c.v.z * a; }
   // legs under load: he is slower the more he drags
   const s = hypot2(c.v.x, c.v.z), top = lerp(5.6, 1.2, clamp01(grip / (1.05 + 0.6 * strong))); if (s > top) { const k = 1 - Math.min(1, dt * 5) * (1 - top / s); c.v.x *= k; c.v.z *= k; }
   // his own legs keep driving forward as long as somebody has not taken them away
   const ahead = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, prog = c.p.z * ahead; c.v.z += ahead * (330 + 560 * strong) * c.free * (1 - (0.72 - 0.34 * strong) * clamp01(grip)) * (1 - 0.5 * clamp01(grip - 1)) * dt / c.mass; // both arms around him leave the legs little room
   c.best = c.best === undefined ? prog : Math.max(c.best, prog); c.stuck = s < 1.5 || prog < c.best - 0.2 ? (c.stuck || 0) + dt * (0.8 + 0.9 * grip) : Math.max(0, (c.stuck || 0) - dt);
-  if (c.stuck > 0.17 + 0.30 * strong || grip > 1.6 && c.holds[0].t > 0.25) drop(sim, c, 'wrapped');
+  c.towing = weight > 0.2 ? (c.towing || 0) + dt * (0.6 + 0.6 * weight) : 0;
+  if (c.stuck > 0.17 + 0.30 * strong || grip > 1.6 && c.holds[0].t > 0.25 || c.towing > 0.10 + 0.42 * strong) drop(sim, c, 'wrapped');
 }
 /** Tackler's hands reach around the runner at the height he has him. */
 function hands(d, c, H) {
@@ -204,7 +210,7 @@ export function drop(sim, c, why) {
     }
     d.hold = null;
   }
-  if (c.holds) c.holds.length = 0; c.free = 1; c.gripped = 0; c.stuck = 0; void why;
+  if (c.holds) c.holds.length = 0; c.free = 1; c.gripped = 0; c.stuck = 0; c.towing = 0; void why;
 }
 const HAND = { x: 0, y: 0, z: 0 }, REACH = { [PART.chest]: [0, 1.32, 0], [PART.pelvis]: [0, 1.02, 0], [PART.thighL]: [0.096, 0.72, 0], [PART.thighR]: [-0.096, 0.72, 0] };
 

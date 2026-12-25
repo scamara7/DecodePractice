@@ -1,7 +1,7 @@
 // One brain per man per tick. Brains only write intentions (cmd, look, hands, block, rush, tackle, move, throw
 // requests); physics decides what comes of them. This file only decides which brain is in charge of whom.
 import { lerp } from '../../core/math.js';
-import { seek, eyes, intercept, remember } from './common.js';
+import { seek, eyes, intercept, remember, rememberRoutes } from './common.js';
 import { qbBrain } from './qb.js';
 import { lineBrain, passBlock, runBlock, blockFor, LINEMEN } from './line.js';
 import { routeBrain, ballInAirOffense } from './receivers.js';
@@ -20,7 +20,7 @@ export function runBrains(sim, dt) {
   if (phase !== 'live') { for (const e of sim.players) if (e.onField) betweenBrain(sim, e, dt); return; }
   if (sim.play.special) return runSpecial(sim, dt); // kicks
   if (sim.play.quick) return runQuick(sim); // a knee or a spike
-  const o = sim.play.offTeam; remember(sim);
+  const o = sim.play.offTeam; remember(sim); if (sim.play.off.kind !== 'run') rememberRoutes(sim);
   for (const e of sim.players) {
     e.block = e.rush = e.tackle = null;
     if (!e.onField || e.state !== 'up') continue;

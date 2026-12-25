@@ -13,6 +13,7 @@ import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
 import { createControls } from './controls.js';
 import { createPostplay, createCallouts } from './postplay.js';
+import { createBroadcast } from './broadcast.js';
 import { createPanels } from './panels.js';
 import { createCallSheet } from './callsheet.js';
 import { createKick } from './kick.js';
@@ -24,7 +25,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -61,11 +62,12 @@ export function createUI(rootElement, bus) {
   };
 
   const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus);
   const hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
-  r.under.append(panels.strip, hint);
+  r.under.append(strip.el, panels.strip, hint);
   r.hud.prepend(markers.el, callouts.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, panels.el, sheet.el, film.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el);
   const screens = createScreens(r.screens, env, bus, { wipe });
 
   const hudOn = classCell(r.hud, 'show'), underMove = moveCell(r.under);
@@ -118,6 +120,7 @@ export function createUI(rootElement, bus) {
     sheet.update(m, covered);
     panels.update(m, covered || !!m.playSheet);
     post.update(m, dt, covered || !!m.playSheet || panels.modal);
+    const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low);
     markers.update(m, dt);
     callouts.update(m, covered || !!m.playSheet);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
@@ -216,7 +219,7 @@ export function createUI(rootElement, bus) {
     update,
     /** 'loading' 'title' 'teams' 'match' 'practice' 'films' 'howto' 'settings' 'pause' 'post' 'game' */
     show: (screen, params) => screens.show(screen, params),
-    toast,
+    toast, wipe,
     progress: (f, label) => screens.progress(f, label),
     get menuOpen() { return screens.open || film.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
     get screen() { return screens.name; },

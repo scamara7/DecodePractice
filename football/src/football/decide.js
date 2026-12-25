@@ -49,7 +49,7 @@ export function pace(g) {
   return H < 390 * w ? 'milk' : 'normal';
 }
 /** Seconds between the whistle and the next snap when the clock runs, on a sixty-minute scale. */
-export const PACE = { hurry: 13, normal: 29, milk: 38, kneel: 39, spike: 6 };
+export const PACE = { hurry: 14, normal: 33, milk: 39, kneel: 39, spike: 6 };
 
 /** Who stops the clock now that the play is over and it runs: a team, or null. */
 export function stops(g) {

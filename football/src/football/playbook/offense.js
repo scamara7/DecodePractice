@@ -49,7 +49,7 @@ export const OFFENSE = [
   // ---- play action -------------------------------------------------------------------------------------------------
   P('paboot', 'Boot', 'Play action', 'singleback', { X: 'go', H: 'sail', Y: 'drag', Z: 'deepOver', RB: 'block' }, ['H', 'Y', 'Z', 'X'],
     { pa: { scheme: 'outsideZone', hole: 5.2 }, boot: [-8.5, -7.5], w: 1.4, tip: 'Everybody runs right, you come out left. Three receivers at three depths in front of you.' }),
-  P('padig', 'Play-Action Dig', 'Play action', 'gunDoubles', { X: 'dig', H: 'seam', Y: 'arrow', Z: 'curl', RB: 'block' }, ['X', 'Z', 'H', 'Y'],
+  P('padig', 'Play-Action Dig', 'Play action', 'gunDoubles', { X: 'deepDig', H: 'seam', Y: 'arrow', Z: 'curl', RB: 'block' }, ['X', 'Z', 'H', 'Y'],
     { pa: { scheme: 'insideZone', hole: 1.0 }, w: 1.2, tip: 'The linebackers step up for the run. The dig lands in the hole behind them.' }),
   P('pacross', 'Play-Action Cross', 'Play action', 'aceTight', { X: 'go', H: 'over', Y: 'arrow', Z: 'comeback', RB: 'block' }, ['H', 'Z', 'Y', 'X'],
     { pa: { scheme: 'duo', hole: 1.7 }, w: 1.1, tip: 'Watch the middle linebacker. If he bites on the run, the tight end crosses right behind his back.' }),
@@ -82,9 +82,9 @@ export const OFFENSE = [
   P('scissors', 'Scissors', 'Zone beaters', 'gunBunch', { X: 'dig', Y: 'corner', H: 'arrow', Z: 'post', RB: 'check' }, ['Y', 'X', 'H', 'Z', 'RB'],
     { w: 0.7, tip: 'A post and a corner cross in front of the same safety. He has to pick one.' }),
   // ---- shots -------------------------------------------------------------------------------------------------------
-  P('dagger', 'Dagger', 'Shots', 'gunDoubles', { X: 'dig', H: 'seam', Y: 'drag', Z: 'comeback', RB: 'check' }, ['X', 'Y', 'H', 'Z', 'RB'],
+  P('dagger', 'Dagger', 'Shots', 'gunDoubles', { X: 'deepDig', H: 'seam', Y: 'drag', Z: 'comeback', RB: 'check' }, ['X', 'Y', 'H', 'Z', 'RB'],
     { drop: 'seven', w: 2, tip: 'The seam pulls the safety, the dig comes in behind the linebackers.' }),
-  P('mills', 'Mills', 'Shots', 'gunDoubles', { X: 'post', H: 'basic', Y: 'drag', Z: 'comeback', RB: 'check' }, ['H', 'X', 'Y', 'Z', 'RB'],
+  P('mills', 'Mills', 'Shots', 'gunDoubles', { X: 'post', H: 'dig', Y: 'drag', Z: 'comeback', RB: 'check' }, ['H', 'X', 'Y', 'Z', 'RB'],
     { drop: 'seven', w: 1.2, tip: 'If the safety steps up on the dig, throw the post over his head. If he stays, take the dig.' }),
   P('verts', 'Four Verticals', 'Shots', 'gunDoubles', { X: 'go', H: 'seam', Y: 'seam', Z: 'go', RB: 'check' }, ['H', 'Y', 'X', 'Z', 'RB'],
     { drop: 'seven', w: 1.1, tip: 'Hold the deep safety with your eyes, then throw the seam away from him.' }),

@@ -108,7 +108,7 @@ function lane(sim, e) {
 }
 
 /** What a completion there is worth to him, before he thinks about whether it can be completed. */
-const QT = globalThis.QT = { hope: 0.5, far: 1.3, deep: 0.26, early: 2.1 };
+const QT = globalThis.QT = { hope: 0.5, far: 1.3, deep: 0.26, early: 1.7 };
 const worth = (air) => 3.2 + 1.05 * clamp(air, -3, 11) + QT.deep * Math.max(0, air - 11);
 
 /** When every route is meant to come open, in the order he will want to see them: short ones first, late ones when they break. */

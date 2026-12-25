@@ -34,14 +34,14 @@ export function quarterBreak(sim, q) {
   return { type: 'strip', team: a >= b ? 0 : 1, title: `End of the ${Q[q]}`, line: a === b ? `${a} all` : a > b ? `${name(h)} ${a}, ${name(v)} ${b}` : `${name(v)} ${b}, ${name(h)} ${a}` };
 }
 
+const full = (sim, r) => { const m = sim.rosters[r.team].men.find((q) => q.num === r.num); return m ? `${m.first} ${m.last}` : r.name; };
 /** The lower third for the man who decided it. */
 export function playerOfGame(sim) {
   const best = decider(sim.game); if (!best) return null;
   const v = { pass: best.passYds * 0.045 + best.passTD * 4, run: best.rushYds * 0.1 + best.rushTD * 5, catch: best.recYds * 0.1 + best.recTD * 5, def: best.tkl * 0.8 + best.sack * 3.5 + best.pick * 6 }, lead = Object.keys(v).sort((a, b) => v[b] - v[a])[0];
-  return { type: 'lower', team: best.team, num: best.num, name: best.name, sub: 'Player of the game', line: lineOf(best, lead) };
+  return { type: 'lower', team: best.team, num: best.num, name: full(sim, best), sub: 'Player of the game', line: lineOf(best, lead) };
 }
-/** The best man a team has on the field, by position: quarterback, runner, receiver or whoever leads the defense. */
-export function starOf(sim, team) {
-  let best = null, top = -1; for (const e of sim.players) if (e.team === team && e.onField) { const v = overall(e.entry || e) + (/^(QB|HB|WR|TE|CB|MLB|OLB|FS|SS|DE)$/.test(e.pos) ? 3 : 0); if (v > top) { top = v; best = e; } }
-  return best;
+/** The better men a team has on the field, best first: the ball carriers, the passer and the men who chase them. */
+export function starsOf(sim, team, count) {
+  return sim.players.filter((e) => e.team === team && e.onField && /^(QB|HB|WR|TE|CB|MLB|OLB|FS|SS|DE)$/.test(e.pos)).sort((a, b) => overall(b.entry) - overall(a.entry)).slice(0, count);
 }

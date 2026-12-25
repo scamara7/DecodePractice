@@ -1,7 +1,7 @@
 // Between the whistle and the next play: men get off the pile, the one who made the play enjoys it, his team mates
 // come to him, everybody else jogs to the huddle. Nothing here decides anything about the game.
 import { hold, seek, eyes, skirt } from './common.js';
-import { resetForPlay, setState, startAct } from '../../sim/player.js';
+import { dressEntity, resetForPlay, setState, startAct } from '../../sim/player.js';
 import { part } from '../../sim/blocks.js';
 import { letGo } from '../../sim/tackle.js';
 import { headingOf, hypot2, clamp } from '../../core/math.js';
@@ -54,10 +54,11 @@ export function huddleBrain(sim, e) {
 }
 
 /** The row in the box score that decided the game: yards, scores and plays on defense on one scale, a little extra for winning. */
-export function decider(g) {
+export function decider(g) { // of the winners, when somebody won
   const win = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; let best = null, top = -1;
   for (const r of g.box.players.values()) {
-    const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4 + (r.team === win ? 4 : 0);
+    if (win >= 0 && r.team !== win) continue;
+    const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4;
     if (v > top) { top = v; best = r; }
   }
   return best;
@@ -65,7 +66,9 @@ export function decider(g) {
 /** The man the winners gather round when it is over: the one who decided it, if he is on the field. */
 function finalHonour(sim) {
   const g = sim.game, p = sim.play; if (p.finalOf === g.box) return p.honour; p.finalOf = g.box; const win = g.score[0] === g.score[1] ? -1 : g.score[0] > g.score[1] ? 0 : 1, r = decider(g); if (win < 0) return p.honour = null;
-  const e = sim.players.find((q) => r && q.team === r.team && q.num === r.num && q.team === win) || sim.players.find((q) => q.team === win && q.slot === 'QB') || sim.players[win * 11 + 5]; for (const q of sim.players) { q.ai.cheered = q.ai.joined = false; q.ai.place = undefined; }
+  // He may have watched the last play from the sideline. He comes on while the picture is up in the stands.
+  const eleven = sim.players.filter((q) => q.team === win), entry = r && sim.rosters[win].men.find((q) => q.num === r.num);
+  let e = eleven.find((q) => r && q.num === r.num); if (!e) { e = eleven.find((q) => q.id !== sim.ball.carrier) || eleven[0]; if (entry) { loose(sim, e); dressEntity(e, entry); } } for (const q of sim.players) { q.ai.cheered = q.ai.joined = false; q.ai.place = undefined; }
   return p.honour = { by: e.id, kind: 'td', team: win };
 }
 
@@ -93,6 +96,7 @@ export function afterBrain(sim, e) {
     if (H.kind === 'first') { hold(e, g.dir > 0 ? 0 : Math.PI); if (speed < 1) { startAct(e, 'signalFirst', 1.5); e.ai.cheered = true; } return; }
     hold(e, big ? headingOf(-e.p.x, -e.p.z * 0.6) : null); if (speed < 1.2) cheer(e); return;
   }
+  if (over && e === hero) { hold(e, headingOf(-e.p.x, -e.p.z * 0.6)); return; }
   if (hero && e.team === H.team && e !== hero) {
     // the nearest ones come to him: how many depends on how much it was worth
     const want = H.kind === 'td' || H.kind === 'turnover' ? 6 : H.kind === 'sack' || H.kind === 'big' ? 3 : 1, mine = hypot2(e.p.x - hero.p.x, e.p.z - hero.p.z); let ahead = 0;

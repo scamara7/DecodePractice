@@ -3,7 +3,7 @@
 import { YD } from '../core/units.js';
 import { findAngle, facing, lensFor, stillClear } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
-import { lower, driveSummary, quarterBreak, playerOfGame, starOf } from './airtime.js';
+import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
 import { INK } from './paint.js';
 import { Replay } from './film.js';
 import { honour } from '../football/ai/after.js';
@@ -18,7 +18,7 @@ export class Show {
     this.box = { qb: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.blocked = 0; }
 
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); }
@@ -34,22 +34,30 @@ export class Show {
   /** steps: [{ dur, air, start() }]. A tap leaves the whole thing. */
   play(name, steps, done) { this.scene = { name, steps, done, i: -1, t: 0, air: null }; this.nextStep(); }
   nextStep() { const S = this.scene; S.i++; S.t = 0; const c = S.steps[S.i]; if (!c) { this.endScene(true); return; } S.air = c.air ? { ...c.air, skip: true } : null; c.start(); }
-  stepScene(dt) { const S = this.scene; if (!S || S.leaving) return; S.t += dt; if (S.t >= S.steps[S.i].dur) this.nextStep(); }
+  stepScene(dt) { const S = this.scene; if (!S || S.leaving) return; S.t += dt; if (S.t >= S.steps[S.i].dur) { this.nextStep(); return; }
+    const d = this.app.director, L = d.s.look; if (d.shot !== 'hero' || !L || S.steps[S.i].dur - S.t < 1) { this.blocked = 0; return; }   // somebody walked in front of him: another camera has him
+    if (stillClear(L, L.az, this.put(this.box.hero, this.hero), this.bodies(), this.hero) > 1.6) { if ((this.blocked += dt) > 0.35) { this.blocked = 0; this.close(this.hero, L.az); } } else this.blocked = 0;
+  }
   endScene(wipe) { const S = this.scene; if (!S || S.leaving) return; const f = () => { if (this.scene === S) this.scene = null; S.done?.(); }; if (wipe) { S.leaving = true; this.wipe(f); } else f(); }
   /** A man on his own, waist up to head to toe, with his name under him. */
-  close(id) { const d = this.app.director; this.hero = id; const L = this.portrait(id); if (!L) return d.go('aerial', { cut: true, force: true }); const tall = this.app.width < this.app.height; L.sx = tall ? 0 : 0.2; L.sy = tall ? 0.1 : 0.02; L.fov = lensFor(tall ? 0.56 : 0.95, L.r); d.go('hero', { cut: true, force: true, look: L }); }
+  close(id, avoid = null) { const d = this.app.director; this.hero = id; const L = this.portrait(id, avoid); if (!L) return d.go('aerial', { cut: true, force: true }); const tall = this.app.width < this.app.height; L.sx = tall ? 0 : 0.2; L.sy = tall ? 0.1 : 0.02; L.fov = lensFor(tall ? 0.56 : 0.95, L.r); d.go('hero', { cut: true, force: true, look: L }); }
+  /** Of a team's better players, the one whose face the cameras can get at now. */
+  bestFace(team) {
+    const s = this.app.session.sim, top = starsOf(s, team, 6); let best = -1, cost = 1e9;
+    for (let i = 0; i < top.length; i++) { const L = this.portrait(top[i].id); if (L && L.cost + i * 0.12 < cost) { cost = L.cost + i * 0.12; best = top[i].id; } } return best >= 0 ? best : top[0]?.id ?? -1;
+  }
   sweep(from) {
     const tall = this.app.width < this.app.height, a0 = from;
     this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const k = Math.min(1, t / 6), a = a0 + t * 0.10, r = 58 - 20 * k; return out(Math.sin(a) * r * 0.78, 25 - 13 * k, Math.cos(a) * r, 0, tall ? 7 : 4, 0, tall ? 62 : 44, 3); } });
   }
   opening() {
     const { app } = this, s = app.session.sim, st = app.settings, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
-    const star = (t) => { const e = starOf(s, t); return e ? { dur: 2.5, air: lower(s, e.id), start: () => this.close(e.id) } : null; };
+    const star = (t) => ({ dur: 2.5, start: () => { const id = this.bestFace(t); if (id < 0) return; this.scene.air = { ...lower(s, id), skip: true }; this.close(id); } });
     this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => this.sweep(0.6) }, star(1), star(0)].filter(Boolean));
   }
   closing() {
-    const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), on = s.play.honour?.by ?? -1, [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
-    this.play('final', [{ dur: 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. Nobody wins this one' }, start: () => this.sweep(2.4) }, best && { dur: 4.2, air: best, start: () => { if (on >= 0) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.5; } else this.sweep(1.2); } }].filter(Boolean));
+    const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
+    this.play('final', [{ dur: 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => this.sweep(2.4) }, best && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
   }
   /** What the strip under the score has to say while a play is being called. */
   news(g, dt) {

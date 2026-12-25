@@ -19,6 +19,7 @@ import { loadSettings, saveSettings } from '../config.js';
 import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
 import { rosterOf } from '../football/roster.js';
+import { Career } from './career.js';
 
 const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
@@ -29,7 +30,7 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
     this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this);
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this);
   }
 
   async init(report = () => {}) {
@@ -85,8 +86,8 @@ export class App {
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]];
   }
   async startGame(o = {}) {
-    this.match(o); const s = this.settings; await this.buildWorld();
-    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty } });
+    const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
+    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty }, ...o.sim });
     this.enter('huddle');
   }
   /** Any play against any call, again and again, until the player has had enough. */
@@ -101,10 +102,10 @@ export class App {
 
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
-    on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o));
+    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o));
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { this.paused = false; this.ui?.show('game'); });
-    on('quit', () => { this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); this.demo(); this.ui?.show('title'); });
+    on('quit', () => { this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { this.show.skip(); G().skip?.(); }); on('replay', () => this.show.replay(true));
     on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
@@ -186,6 +187,7 @@ export class App {
     this.extras.step(TICK, sim);
     if (s.cut) { s.cut = false; this.extras.place(sim.play); this.world.setChains?.({ los: sim.play.losZ, first: sim.game.first, dir: sim.play.dir }); }
     for (const e of ev) this.onEvent(e, sim);
+    if (this.career.on) this.career.tick();
   }
   dress() {
     const sim = this.session.sim; this.dressed = this.session.dressed; this.adj = null; if (this.hud) this.hud.m.adjust = null;
@@ -227,7 +229,7 @@ export class App {
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
     this.audio?.update(dt, { excitement: ex, homeBias: home, phase: sim.game.phase, down: sim.game.down, screen: this.screen, quiet: !!film || this.paused, camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: director.yaw } });
-    const model = this.hud.update(session); model.screen = this.screen; this.ui?.update(model, dt);
+    const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; this.ui?.update(model, dt);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }
   excitement(sim) {

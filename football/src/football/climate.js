@@ -17,7 +17,7 @@ export function dateOf(week) { let d = 8 + week * 7 + (week > 14 ? 7 : 0), m = 0
 /** { time: 'day'|'dusk'|'night', weather: 'clear'|'cloudy'|'rain'|'snow', temp } for a game in this city this week. */
 export function weatherFor(rng, team, week, slot = null) {
   const time = slot || rng.weighted(['day', 'dusk', 'night'], [5, 3, 2]), c = CITY[team][dateOf(week).month], [lo, hi, wet, cloud] = c;
-  const temp = Math.round((time === 'day' ? hi - 2 : time === 'dusk' ? (lo + hi) / 2 + 2 : lo + 4) + rng.normal(0, 6.5)), x = rng.next();
+  const temp = Math.round((time === 'day' ? hi - 2 : time === 'dusk' ? (lo + hi) / 2 + 2 : lo + 4) + rng.normal(0, 5.5, 1.6)), x = rng.next();
   // a wet day is not wet for all of its hours: about half of them catch the game
   const weather = x < wet * 0.55 ? (temp <= 34 ? 'snow' : 'rain') : x < wet * 0.55 + cloud ? 'cloudy' : 'clear';
   return { time, weather, temp };

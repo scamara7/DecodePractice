@@ -13,14 +13,15 @@ import { createHowto } from './screens/howto.js';
 import { createSettings } from './screens/settings.js';
 import { createPause } from './screens/pause.js';
 import { createPost } from './screens/post.js';
+import { createSeason } from './screens/season.js';
 
 const FACTORY = {
   loading: createLoading, title: createTitle, teams: createTeams, match: createMatch, practice: createPractice, films: createFilms,
-  howto: createHowto, settings: createSettings, pause: createPause, post: createPost,
+  howto: createHowto, settings: createSettings, pause: createPause, post: createPost, season: createSeason,
 };
-const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'game']); // "back" never goes past one of these
+const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'game', 'season']); // "back" never goes past one of these
 // Moves big enough to deserve the stripes. Everything else just slides.
-const WIPES = new Set(['loading>title', 'match>game', 'practice>game', 'post>title', 'pause>title', 'game>title', 'game>post', 'films>game']);
+const WIPES = new Set(['loading>title', 'match>game', 'practice>game', 'post>title', 'pause>title', 'game>title', 'game>post', 'films>game', 'season>game', 'game>season', 'post>season', 'pause>season', 'title>season', 'season>title']);
 
 export function createScreens(host, env, bus, { wipe }) {
   const live = new Map();

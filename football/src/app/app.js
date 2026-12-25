@@ -30,7 +30,7 @@ export class App {
   constructor(canvas, uiRoot, parts) {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
-    this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
+    this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
     this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this);
   }
 
@@ -231,8 +231,8 @@ export class App {
     this.fx.update(film ? 0 : dt); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
-    this.audio?.update(dt, { sim, excitement: ex, homeBias: home, phase: sim.game.phase, down: sim.game.down, screen: this.screen, quiet: !!this.film || this.paused, paused: this.paused, replay: !!this.replay, film: this.film || this.replay, camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: director.yaw } });
-    this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice });
+    const A = this.heard, cam = this.camera.position; A.sim = sim; A.excitement = ex; A.homeBias = home; A.phase = sim.game.phase; A.down = sim.game.down; A.screen = this.screen; A.quiet = !!this.film || this.paused; A.paused = this.paused; A.film = film || null; A.camera.x = cam.x; A.camera.y = cam.y; A.camera.z = cam.z; A.camera.yaw = director.yaw; this.audio?.update(dt, A);
+    this.talk.update(dt, this.paused || !!this.film || this.screen !== 'game' || !!this.practice);
     const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; model.scene = !!this.show.scene; if (model.scene) model.choice = null; this.ui?.update(model, dt);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }

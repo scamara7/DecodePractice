@@ -48,7 +48,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
     /** Once per tick of the simulation. */
     tick(sim, events) { if (mode !== 'off') booth.tick(sim, events); },
     /** Once per picture. still = paused, in the film room or in a menu. */
-    update(dt, { still = false } = {}) {
+    update(dt, still = false) {
       if (still) { if (!held) { held = true; shut(); caption.hide(); booth.drop(3); } return; } held = false; if (mode === 'off') return;
       t += dt; booth.clock(dt); if (busy && t > until) over(token); const it = booth.next(busy); if (it) speak(it); caption.update(dt);
     },

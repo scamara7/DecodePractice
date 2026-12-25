@@ -70,7 +70,7 @@ export function createAudio(options = {}) {
   const PLACE = { g: 0.6, pan: 0, d: 10 };
   function place(x, y, z, reach) {
     const o = PLACE; if (!view) { o.g = 0.6; o.pan = 0; o.d = 10; return o; }
-    const dx = x - view.x, dy = y - view.y, dz = z - view.z, d = Math.hypot(dx, dy, dz) || 1; o.g = 0.14 + 0.86 / (1 + (d / reach) ** 1.6); o.d = d;
+    const dx = x - view.x, dy = y - view.y, dz = z - view.z, d = Math.hypot(dx, dy, dz) || 1; o.g = 0.36 + 0.64 / (1 + (d / reach) ** 1.6); o.d = d;
     o.pan = clamp((-dx * Math.cos(view.yaw) + dz * Math.sin(view.yaw)) / d * 0.85, -0.85, 0.85) * clamp(d / 6, 0, 1); return o;
   }
   /** Everything behind the field steps back for an instant, so a hit reads as big without being louder than full scale. */
@@ -94,7 +94,7 @@ export function createAudio(options = {}) {
     hit(e) {
       const p = place(e.x, e.y, e.z, 17), k = clamp((e.impulse - 60) / 520, 0, 1), big = e.impulse > 260;
       play('field', big ? 'big' : 'hit', { gain: (big ? 0.75 + 0.75 * k : 0.28 + 0.75 * k) * p.g, pan: p.pan * 0.7, dist: big ? 0 : p.d, rate: rnd(0.93, 1.07) * (big ? 1.02 - 0.1 * k : 1.04), bus: 'hits', rank: big ? 3 : 2 });
-      if (big) { play('field', 'hit', { gain: 0.35 * p.g, pan: -p.pan, rate: rnd(1.1, 1.3), wait: rnd(0.045, 0.075), bus: 'hits', rank: 1 }); dip(clamp(0.4 + 0.45 * k, 0, 0.78), 0.12 + 0.14 * k); }
+      if (big) { for (let i = 0; i < 3; i++) play('field', i ? 'pads' : 'hit', { gain: (0.55 + 0.4 * k) * p.g, pan: i ? p.pan * 0.5 + rnd(-0.3, 0.3) : -p.pan, rate: rnd(0.95, 1.25), wait: 0.022 + i * rnd(0.025, 0.04), bus: 'hits', rank: 2 }); dip(clamp(0.4 + 0.45 * k, 0, 0.78), 0.12 + 0.14 * k); }
       if (e.impulse > 150) grunt(p, 0.35 + 0.55 * k, 0.03);
     },
     pads(e) {
@@ -106,7 +106,7 @@ export function createAudio(options = {}) {
     breakTackle(e, P) { const q = P(e.by), p = place(q.x, 1.2, q.z, 13); play('field', 'pads', { gain: 0.7 * p.g, pan: p.pan, rate: rnd(0.95, 1.2), bus: 'hits', rank: 1 }); grunt(p, 0.55, 0.02); },
     stiffarm(e, P) { const q = P(e.by), p = place(q.x, 1.4, q.z, 13); play('field', 'pads', { gain: 0.8 * p.g, pan: p.pan, rate: 0.85, bus: 'hits', rank: 2 }); grunt(p, 0.45); },
     throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field', rank: 2 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (e.speed > 21) grunt(p, 0.4); },
-    catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 1.7 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
+    catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 2.3 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
     handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); },
     breakup(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 20); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, rate: 1.25, rank: 2 }); },
     bounce(e) { const p = place(e.x, 0, e.z, 14); if (e.speed > 3) play('field', 'step', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: 1.2 }); },
@@ -150,7 +150,7 @@ export function createAudio(options = {}) {
       const v = Math.hypot(e.v.x, e.v.z), ph = e.anim?.phase; if (v < 3.2 || ph === undefined || e.state !== 'up') { steps.delete(e.id); continue; }
       const half = (ph * 2) | 0, was = steps.get(e.id); steps.set(e.id, half); if (was === undefined || was === half || n > 2) continue;
       const p = place(e.p.x, 0.1, e.p.z, 7), mine = c && c.id === e.id; if (!mine && p.d > 13) continue; n++;
-      play('field', 'step', { gain: clamp(v / 9, 0.3, 1) * (mine ? 0.62 : 0.3) * p.g, pan: p.pan, rate: rnd(0.88, 1.16), rank: 0 });
+      play('field', 'step', { gain: clamp(v / 9, 0.3, 1) * (mine ? 0.62 : 0.3) * Math.max(0, (p.g - 0.25) * 1.33), pan: p.pan, rate: rnd(0.88, 1.16), rank: 0 });
     }
   }
 
@@ -179,7 +179,7 @@ export function createAudio(options = {}) {
       if (!still && !title && !s.film) { line(dt, s); feet(); } tape(s.paused ? null : s.film);
       band.update(dt, sim, still || title); if ((tick = (tick + 1) % 5)) return; theme(title && !s.paused); if (!beds) return; // ten or so times a second is enough for the slow things
       const t = ctx.currentTime; quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1; set(grass.gain, s.paused ? 0 : title ? 0.3 : 1, t); set(lift.gain, 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1), t); const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
-      set(beds.quiet.g.gain, b.quiet * quiet * wave, t); set(beds.charged.g.gain, b.charged * quiet * wave * 0.9, t); set(beds.roar.g.gain, b.roar * quiet * (2 - wave) * 1.9, t); set(beds.roar.f.frequency, 2600 + 9000 * b.bright, t); set(beds.charged.f.frequency, 3000 + 7000 * b.bright, t);
+      set(beds.quiet.g.gain, b.quiet * quiet * wave, t); set(beds.charged.g.gain, b.charged * quiet * wave * 0.9, t); set(beds.roar.g.gain, b.roar * quiet * (2 - wave) * 1.45, t); set(beds.roar.f.frequency, 2600 + 9000 * b.bright, t); set(beds.charged.f.frequency, 3000 + 7000 * b.bright, t);
       const want = still || title ? 0 : b.chant;
       if (want > 0.05 && !chantOn && sprites.crowd) { const a = play('crowd', 'defense', { loop: true, gain: 0, pan: -0.6, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0, pan: 0.6, wait: 0.026, bus: 'crowd', rank: 3 }); if (a && c) chantOn = [a, c]; }
       if (chantOn) { for (const v of chantOn) v.g.gain.setTargetAtTime(want * 0.62, t, 0.25); if (want < 0.02) { for (const v of chantOn) { v.n.stop(t + 1); v.until = t + 1; } chantOn = null; } }

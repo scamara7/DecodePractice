@@ -175,7 +175,7 @@ void main() {
         }
       }
       // midfield mark
-      vec2 m = vec2(p.y, -p.x) / 9.4;
+      vec2 m = vec2(p.y, -p.x) / 14.5;
       if (max(abs(m.x), abs(m.y)) < .5) { color = texture(uLogo, vec2(m.x + .5, .5 - m.y)); white *= 1. - color.a; }
     }
     if (a.y > ${f(FIELD.GOAL_Z + FIELD.GOAL_LINE_W)}) {

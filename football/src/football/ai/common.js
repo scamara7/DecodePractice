@@ -31,6 +31,25 @@ export function intercept(e, target, out = {}) {
   return out;
 }
 
+/**
+ * Go round the men in the way instead of into their backs. Bends out {x, z} to the nearest line past them that is wide
+ * enough to run through. skip = the man he is going to.
+ */
+export function skirt(sim, e, out, skip = -1, clear = 0.8, far = 2.8) {
+  let dx = out.x - e.p.x, dz = out.z - e.p.z; const D = hypot2(dx, dz); if (D < 1.1) return out; dx /= D; dz /= D; const n = Math.min(far, D - 0.3);
+  let m = 0, near = far; for (const q of sim.players) {
+    if (q === e || q.id === skip || !q.onField || q.p.y > 0.6) continue; const ox = q.p.x + q.v.x * 0.2 - e.p.x, oz = q.p.z + q.v.z * 0.2 - e.p.z, al = ox * dx + oz * dz; if (al < 0.1 || al > n) continue;
+    const lat = ox * dz - oz * dx; if (Math.abs(lat) > 3.4) continue; _lat[m] = lat; _al[m++] = al; if (Math.abs(lat) < clear && al < near) near = al;
+  }
+  if (near >= far) return out;                  // nobody in the way
+  let best = 0, cost = 1e9; for (let k = -10; k <= 10; k++) {
+    const o = k * 0.3; let c = Math.abs(o) + (o * (e.v.x * dz - e.v.z * dx) < 0 ? 0.35 : 0); for (let i = 0; i < m; i++) { const g = Math.abs(_lat[i] - o * Math.min(1, 0.45 + 0.55 * _al[i] / near)); if (g < clear) c += (clear - g) * 6; }
+    if (c < cost) { cost = c; best = o; }
+  }
+  const f = Math.max(0.9, near), l = hypot2(f, best); out.x = e.p.x + (dx * f + dz * best) / l * D; out.z = e.p.z + (dz * f - dx * best) / l * D; return out;
+}
+const _lat = new Float64Array(24), _al = new Float64Array(24);
+
 // What people saw a moment ago. Nobody reacts at once: a defender runs to where the ball carrier was going, not to where
 // he has just decided to go. This is what makes a cut work.
 const KEEP = 40;

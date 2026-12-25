@@ -240,7 +240,8 @@ function groundedCarrier(sim, e, b) {
   const touched = e.fellBy >= 0 || (e.touched !== undefined && sim.t - e.touched < 1.2) || b.t > 0.7; if (!touched) return;
   setState(e, 'down'); const by = e.fellBy >= 0 ? e.fellBy : e.touchedBy ?? -1, ahead = e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir;
   // forward progress: the spot is as far as he got before they drove him back
-  const z = e.best !== undefined && e.best > e.p.z * ahead ? e.best * ahead : e.p.z; sim.emit('tackle', { by, on: e.id, big: false, spot: z });
+  const arm = b.X[(e.ai.ballArm === 'L' ? PART.foreL : PART.foreR) * 3 + 2] * ahead + 0.12, at = Math.max(e.p.z * ahead, Math.min(arm, e.p.z * ahead + 0.9)); // the ball counts, not his belt
+  const z = (e.best !== undefined && e.best > at ? e.best : at) * ahead; sim.emit('tackle', { by, on: e.id, big: false, spot: z });
 }
 /** Physics lets go: he gets up from exactly the way he lies. */
 function rise(sim, e, b) {

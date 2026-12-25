@@ -8,6 +8,9 @@ export function stepContact(sim, dt) {
   stepTackles(sim, dt);
 }
 
+/** A man who runs into a block pushes the whole block. */
+function lean(e, jx, jz) { const g = e.engaged.lead || e.engaged, M = g.o.mass + g.d.mass; g.vx += jx / M; g.vz += jz / M; }
+
 function separate(sim) {
   const ps = sim.players;
   for (let i = 0; i < ps.length; i++) {
@@ -24,6 +27,7 @@ function separate(sim) {
       if (vn < 0) {
         const J = -vn / (im + jm);
         a.v.x -= dx * J * im; a.v.z -= dz * J * im; b.v.x += dx * J * jm; b.v.z += dz * J * jm;
+        if (a.engaged) lean(a, -dx * J, -dz * J); if (b.engaged) lean(b, dx * J, dz * J);
       }
     }
   }

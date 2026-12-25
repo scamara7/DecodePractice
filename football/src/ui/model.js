@@ -79,7 +79,8 @@
 //   next {} (skip the dead time)   film { on: true | false, id }   filmSeek { t }   filmPlay { playing, speed }
 //   filmCam { id }   filmFocus { id }   filmLayer { key, on }   setting { key, value }   keymap { action: code }
 //   screen { name }  which menu is showing, for the camera behind it      sound { name: 'move'|'select'|'back'|'whoosh' }
-// BUS, controls to interface: device { kind }, nav { dir }, act { name, device }
+// BUS, controls to interface: device { kind }, nav { dir }, act { name, id, device }, ui { name }, keymap { id: code }
+// BUS, interface to controls: menu { open }  true while a menu, the call sheet or a question owns the buttons
 
 export const CAMERAS = [
   { id: 'quarterback', label: 'Quarterback', detail: 'Low behind the ball. Best for reading a defense.' },

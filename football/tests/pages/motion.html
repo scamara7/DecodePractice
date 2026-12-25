@@ -17,6 +17,9 @@
 <script type="module">
 import * as THREE from 'three';
 import { N, B, REST, fk, makePose, makeWorldPose } from '../../src/anim/skeleton.js';
+import * as motion from '../../src/anim/motion.js';
+import { ACTIONS } from '../../src/anim/actions.js';
+import { makeEntity } from '../../src/sim/player.js';
 
 const canvas = document.getElementById('c'), tags = document.getElementById('tags');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -178,7 +181,31 @@ async function rawSheet(url, { from = 0, to = null, n = 12, views = ['side'], sp
   return drawCells(cells, { cols, span, title: url.split('/').pop() });
 }
 
-window.PL = { drawCells, drawScene, rawSheet, loadRaw, rawWorld, fk, makePose, makeWorldPose, THREE, scene, extras, renderer };
+// ---- the runtime: one man driven by a script, sampled at the given times ----
+await motion.loadMotion(new URL('../../assets/anim/motion.bin', import.meta.url));
+const PH = { height: 1.88, mass: 100, vmax: 9.5, tau: 1, alat: 8, brake: 8, turn: 9, reach: 2.5, jump: 0.8, radius: 0.28, scale: 1, bulk: 0.4 };
+function man(set = {}) { const e = makeEntity(set.id ?? 3, 0, { pos: 'HB', ph: PH, rt: {}, height: 1.88, mass: 100 }); Object.assign(e, set); e.slot = set.slot || 'HB'; e.anim = motion.makeAnim(e); return e; }
+/** set: fields of the man; drive(e, t, dt) changes him every tick before he is moved; times: when to take a picture. */
+function film(set, drive, times, warm = 0.6) {
+  const e = man(set), cells = [], dt = 1 / 60; let next = 0;
+  for (let i = -Math.round(warm * 60); next < times.length && i < 6000; i++) {
+    const t = i / 60; e.stateT += dt; if (e.act) { e.act.t += dt; if (e.act.t >= e.act.dur) e.act = null; }
+    drive(e, t, dt); e.p.x += e.v.x * dt; e.p.y = Math.max(0, e.p.y + e.v.y * dt); e.p.z += e.v.z * dt; motion.stepAnim(e, dt);
+    if (t >= times[next] - 1e-6) { cells.push({ W: motion.poseWorld(e, makeWorldPose()), label: times[next].toFixed(2), e }); next++; }
+  }
+  return cells;
+}
+/** Cells of one action, standing (v = 0) or running at v. */
+function act(name, { v = 0, n = 10, view = 'side', set = {}, tail = 0.15, dur = ACTIONS[name].dur, extra = {} } = {}) {
+  const times = Array.from({ length: n }, (_, i) => +((dur + tail) * i / (n - 1)).toFixed(3));
+  const cells = film({ ...set }, (e, t) => { e.v.z = v; if (!e.done && t >= 0) { e.done = true; e.act = { name, t: 0, dur, ...extra }; } }, times);
+  cells.forEach((c, i) => { c.view = view; c.label = (i ? '' : name + (v ? ` v${v}` : '') + ' ') + c.label; });
+  return cells;
+}
+window.PL = { motion, ACTIONS, man, film, act, drawCells, drawScene, rawSheet, loadRaw, rawWorld, fk, makePose, makeWorldPose, THREE, scene, extras, renderer };
+// Opened by hand: ?act=throw&v=0&view=side shows one action as a contact sheet.
+const ask = new URLSearchParams(location.search), first = ask.get('act') || 'throw';
+drawCells(act(first, { v: +(ask.get('v') || 0), view: ask.get('view') || 'side', set: { hasBall: true, slot: first === 'throw' ? 'QB' : 'HB' } }), { cols: 5, span: 2.5 });
 window.READY = true;
 </script>
 </body>

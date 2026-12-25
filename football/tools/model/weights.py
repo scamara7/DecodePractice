@@ -13,7 +13,7 @@ from body import WORK, adjacency
 from rig import B, BIND_P, BIND_R
 
 HELPERS = ['elbowL', 'elbowR', 'kneeL', 'kneeR', 'hipL', 'hipR', 'fore1L', 'fore1R', 'fore2L', 'fore2R',
-           'arm0L', 'arm0R', 'arm1L', 'arm1R', 'padL', 'padR', 'towel', 'hairL', 'hairR']
+           'arm0L', 'arm0R', 'arm1L', 'arm1R', 'padL', 'padR', 'towel']
 ALL = rig.NAMES + HELPERS
 I = {n: i for i, n in enumerate(ALL)}
 NA = len(ALL)
@@ -193,7 +193,6 @@ def helper_pose(rot, pos):
         out['arm1' + s] = (g('clavicle' + s) * sw * R.from_rotvec(tw.as_rotvec() * 0.5), P('upperArm' + s))
         out['pad' + s] = (g('chest'), P('clavicle' + s))
     out['towel'] = (g('hips'), P('hips'))
-    out['hairL'] = out['hairR'] = (g('head'), P('head'))
     for n in HELPERS:
         rr.append(out[n][0]); pp.append(out[n][1])
     return rr, np.array(pp)

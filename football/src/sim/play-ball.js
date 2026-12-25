@@ -4,11 +4,11 @@ import { TICK } from '../core/units.js';
 import { clamp, clamp01, hypot2 } from '../core/math.js';
 import { startAct } from './player.js';
 
-const _p = { x: 0, y: 0, z: 0 };
+const _p = { x: 0, y: 0, z: 0 }, NOT_ELIGIBLE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 
 /** Release a pass from e toward a world point. speed m/s, loft 0..1. The error is already in the target. */
 export function throwBall(sim, e, target, speed, { loft = 0, to = -1, kind = 'pass', wobble = 0 } = {}) {
-  const b = sim.ball, from = { x: b.p.x, y: b.p.y, z: b.p.z };
+  const b = sim.ball, from = { x: b.p.x, y: kind === 'pass' ? e.p.y + e.height * 1.12 : b.p.y, z: b.p.z }; b.p.y = from.y; // over the top, not from the chest
   const s = solveThrow(from, target, speed, { loft, cd: 0.14 + 0.2 * wobble });
   b.state = 'air'; b.kind = kind; b.holder = -1; b.from = e.id; b.to = to;
   b.v.x = s.x; b.v.y = s.y; b.v.z = s.z; b.cd = 0.14 + 0.2 * wobble; b.wobble = wobble;
@@ -52,6 +52,7 @@ function tryCatch(sim) {
   const near = [];
   for (const e of sim.players) {
     if (!e.onField || e.state === 'down' || e.id === b.from || (e.ai.triedAt !== undefined && sim.t - e.ai.triedAt < 0.5)) continue;
+    if (b.t < 0.45 && e.team !== sim.play.offTeam && e.assign && e.assign.do === 'rush') { if (e.ai.batted) continue; e.ai.batted = !rng.chance(0.09); if (e.ai.batted) continue; } // hands up in the lane: rare
     const chest = e.p.y + e.height * 0.75;
     const dx = b.p.x - e.p.x, dz = b.p.z - e.p.z, dy = b.p.y - chest;
     const d = Math.sqrt(dx * dx + dz * dz);
@@ -67,10 +68,12 @@ function tryCatch(sim) {
   const rival = sim.players.find((o) => o.team !== e.team && o.onField && o.state === 'up' && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.05), contested = !!rival;
   const hands = (e.rt.hands ?? (offense ? 55 : 45)) / 100, wide = clamp((n.d - 0.38) / 0.4, 0, 1), fast = clamp01((hypot2(b.v.x, b.v.z) - 19) / 9), aware = e.ai.seeBall === undefined || sim.t - e.ai.seeBall > 0.32; let p;
   // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
-  if (offense) p = 0.90 + 0.085 * hands - 0.30 * wide - 0.05 * fast - (contested ? 0.40 - 0.26 * ((e.rt.contested ?? 60) / 100) : 0) - (b.to !== e.id ? 0.08 : 0);
-  else p = (0.05 + 0.34 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
-  if (b.touched) p *= 0.4;
+  if (offense) p = 0.925 + 0.07 * hands - 0.30 * wide - 0.05 * fast - (contested ? 0.40 - 0.26 * ((e.rt.contested ?? 60) / 100) : 0) - (b.to !== e.id ? 0.08 : 0);
+  else p = (0.10 + 0.46 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
+  if (b.touched) p *= 0.4; if (offense && NOT_ELIGIBLE.has(e.slot)) p = 0;
   if (rng.chance(clamp01(p))) {
+    // reaching back or down for it costs him stride, running under it hardly any
+    const vb = hypot2(b.v.x, b.v.z) || 1, ve = hypot2(e.v.x, e.v.z) || 1, along = (b.v.x * e.v.x + b.v.z * e.v.z) / (vb * ve), keep = clamp(0.80 + 0.17 * along - 0.12 * wide, 0.6, 0.97); e.v.x *= keep; e.v.z *= keep;
     startAct(e, 'catch', 0.45);
     sim.giveBall(e);
     e.ai.runner = true;

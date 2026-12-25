@@ -1,0 +1,646 @@
+"""Every piece of a player and of the staff as a detailed mesh in the bind pose, with what the renderer needs to paint
+it. parts() returns {name: Part}; export.py thins them out, binds them to the skeleton and writes the game file."""
+import json
+import os
+import numpy as np
+import cloth
+import field as F
+import helmet as H
+import mh
+import pads
+import rig
+from body import WORK, NB
+from rig import B, BIND_P, BIND_R
+
+# Paint ids, shared with src/render/athlete-shader.js.
+SKIN, JERSEY, PANTS, SOCK, SHOE, SHELL, MASK, STRAP, VISOR, BELT, EYE, TOWEL, CAP, SHIRT, SLACKS, BULL = range(16)
+
+HEM = 0.085      # how far below the knee joint the pants end, along the shin
+PANTS_TOP = 1.082
+
+
+class Part:
+    """v, tri: the detailed mesh. paint: id. uv: two painting coordinates in metres (see the shader). tris: triangle
+    budget for the three levels of detail. bind: how it follows the skeleton. hem: depth of the turned-in edge."""
+
+    def __init__(self, v, tri, paint, uv, tris, bind='body', hem=0.0, levels=None, morph=1.0):
+        self.v, self.tri, self.paint, self.uv = np.asarray(v, float), np.asarray(tri), paint, np.asarray(uv, float)
+        self.tris, self.bind, self.hem, self.levels, self.morph = tris, bind, hem, levels, morph
+
+
+_body = np.load(os.path.join(WORK, 'body.npz'))
+BODY = _body['athletic']
+QUADS = _body['faces']
+BTRI = F.triangulate(QUADS)
+_groups = [str(g) for g in _body['groups']]
+
+
+def gw(*names):
+    return sum(_body['gw'][:, _groups.index(n)] for n in names)
+
+
+def mirror(v):
+    return v * [-1, 1, 1]
+
+
+def arm_coord(v):
+    """Distance down the arm from the shoulder joint, following the bend at the elbow, and roll around it."""
+    p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
+    S, E, W = (BIND_P[B[n]] for n in ('upperArmL', 'forearmL', 'handL'))
+    a, b = np.linalg.norm(E - S), np.linalg.norm(W - E)
+    t1, t2 = (p - S) @ (E - S) / a, (p - E) @ (W - E) / b
+    return np.where(t2 > 0, a + t2, np.minimum(t1, a))
+
+
+def leg_coord(v):
+    """Distance down the leg from the hip joint and the position around it: 0 on the outer seam, metres."""
+    p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
+    T, K, A = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
+    a, b = np.linalg.norm(K - T), np.linalg.norm(A - K)
+    t1, t2 = (p - T) @ (K - T) / a, (p - K) @ (A - K) / b
+    u = np.where(t2 > 0, a + t2, np.minimum(t1, a))
+    lower = np.clip(t2, 0, b)[:, None] / b
+    axis = np.where(t2[:, None] > 0, K + (A - K) * lower, T + (K - T) * np.minimum(t1, a)[:, None] / a)
+    # The seam faces outward and turns with the thigh; above the hip it runs straight up the side of the pelvis.
+    side = np.array([1.0, 0, 0.10])
+    r = p - axis
+    ang = np.arctan2(r[:, 2] - 0.10 * r[:, 0], r @ side)
+    radius = np.hypot(r[:, 0], r[:, 2])
+    seam = np.where(v[:, 1] > 0.99, p[:, 2] - 0.012, ang * np.minimum(radius, 0.10))
+    return u, seam
+
+
+def shin_along(v, s='L'):
+    p = v if s == 'L' else mirror(v)
+    K, A = BIND_P[B['shinL']], BIND_P[B['footL']]
+    return (p - K) @ (A - K) / np.linalg.norm(A - K)
+
+
+def cut(v, tri, f):
+    v, tri = cloth.clip(v, tri, f)
+    return v, tri
+
+
+def both(v, tri):
+    """A left-hand mesh together with its mirror image."""
+    return np.concatenate([v, mirror(v)]), np.concatenate([tri, tri[:, ::-1] + len(v)])
+
+
+# --- skin -----------------------------------------------------------------------------------------------------------
+def head():
+    v, tri = cut(BODY, BTRI, np.where(BODY[:, 1] > 1.60, 1.0, np.minimum(BODY[:, 1] - 1.455, (1.22 - pads.neck_ring(BODY[:, 0], BODY[:, 2])) * 0.09)))   # nothing under the pads
+    v, tri = cloth.largest_piece(v, tri)
+    return Part(v, tri, SKIN, np.stack([np.full(len(v), -1.0), 0 * v[:, 0]], 1), (2000, 620, 170), 'head')
+
+
+def arms():
+    v = BODY
+    f = np.where(np.abs(v[:, 0]) > 0.15, arm_coord(v) - 0.080, -1)
+    limb = sum(gw(g + s) for g in ('acro', 'uarm', 'farm1', 'farm2', 'hand') for s in 'LR')
+    f = np.where((np.abs(v[:, 0]) < 0.15) | (limb < 0.3), -1, f)
+    v, tri = cut(v, BTRI, f)
+    return Part(v, tri, SKIN, np.stack([arm_coord(v), 0 * v[:, 0]], 1), (1900, 760, 240), 'body')
+
+
+def eyes():
+    h = mh.Human() if not hasattr(eyes, 'h') else eyes.h
+    import body
+    h = body.shape('athletic')
+    raw = h.verts()
+    lo, hi = raw[:NB, 1].min(), raw[:NB, 1].max()
+    k = 1.875 / (hi - lo)
+    meta = json.load(open(os.path.join(mh.DATA, 'mesh_metadata/basemesh_vertex_groups.json')))
+    ids = np.concatenate([np.arange(a, b + 1) for a, b in _find(meta, 'helper-l-eye')])
+    e = (raw[ids] - [0, lo, 0]) * k + [0, 0.005, -0.024]
+    c = (e.min(0) + e.max(0)) / 2
+    r = (e.max(0) - e.min(0))[0] / 2
+    c = c * [1 if c[0] > 0 else -1, 1, 1]
+    print('eye', c, r)
+    v, tri = sphere(14, 10)
+    v = v[:, [0, 2, 1]] * [1, 1, 1]
+    v = v * r * 1.0 + c
+    tri = tri[:, ::-1]
+    v, tri = both(v, tri)
+    uv = np.stack([np.abs(v[:, 0]) - c[0], v[:, 1] - c[1]], 1)
+    return Part(v, tri, EYE, uv, (180, 40, 0), 'head')
+
+
+def _find(meta, name):
+    if isinstance(meta, dict):
+        if name in meta:
+            return meta[name]
+        for x in meta.values():
+            r = _find(x, name)
+            if r is not None:
+                return r
+    return None
+
+
+def sphere(nu, nv):
+    """Unit sphere, poles on z."""
+    v = [[0, 0, 1]]
+    for j in range(1, nv):
+        t = np.pi * j / nv
+        for i in range(nu):
+            a = 2 * np.pi * i / nu
+            v.append([np.sin(t) * np.cos(a), np.sin(t) * np.sin(a), np.cos(t)])
+    v.append([0, 0, -1])
+    tri = []
+    last = len(v) - 1
+    for i in range(nu):
+        j = (i + 1) % nu
+        tri.append([0, 1 + i, 1 + j])
+        for r in range(nv - 2):
+            a, b = 1 + r * nu + i, 1 + r * nu + j
+            c, d = a + nu, b + nu
+            tri += [[a, c, b], [b, c, d]]
+        a = 1 + (nv - 2) * nu
+        tri.append([a + i, last, a + j])
+    return np.array(v, float), np.array(tri)
+
+
+# --- cloth ----------------------------------------------------------------------------------------------------------
+def tuck(v):
+    """Below the belt line a shirt goes under the pants."""
+    g, d = _legs()
+    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
+    t = pads.ramp(v[:, 1], 1.112, 1.086)
+    k = t > 0
+    v[k] -= g.gradient(s, v[k]) * (np.maximum(g.sample(s, v[k]) + 0.002, 0) * t[k])[:, None]
+    return v
+
+
+def jersey():
+    j = np.load(os.path.join(WORK, 'jersey_sim.npz'))
+    v, tri = j['v'], j['tri']
+    # The solver leaves the sleeve ends curled: square them off, and keep the cloth clear of the skin.
+    g = pads.torso_grid(0.005)
+    d = np.load(os.path.join(WORK, 'pads_athletic.npz'))['body']
+    for _ in range(3):
+        k = pads_along(v) > 0.03
+        gap = g.sample(d, v[k])
+        v[k] += g.gradient(d, v[k]) * np.maximum(0.0085 - gap, 0)[:, None]
+        w = pads.ramp(pads_along(v), 0.05, 0.10)[:, None]
+        for _ in range(6):
+            v = v + 0.5 * w * (cloth.neighbours(tri, len(v)) @ v - v)
+    ribs = (np.abs(v[:, 0]) - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0]
+    f = np.minimum(v[:, 1] - 1.045, np.where(np.abs(v[:, 0]) > 0.2, 0.146 - pads_along(v) + 0.4 * pads.ramp(ribs, 0.080, 0.125), 1))
+    v, tri = cut(v, tri, f)
+    v, tri = cloth.largest_piece(v, tri)
+    v = tuck(v)
+    # The start shape still knows where each vertex sits on the pattern: distances to the hems come from there.
+    x, z = np.abs(v[:, 0]), v[:, 2]
+    neck = (pads.neck_ring(x, z) - 1.03) * 0.095
+    neck = np.where((v[:, 1] > 1.42) & (x < 0.17), np.minimum(neck, 0.05), 0.05)
+    return Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (3000, 1200, 400), 'jersey', hem=0.012)
+
+
+def pads_along(v):
+    p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
+    return np.where(p[:, 0] > 0.17, (p - pads.SHO) @ pads.ARM, -0.2)
+
+
+def lower_grid(step=0.005):
+    return F.Grid((-0.36, 0.06, -0.26), (0.36, 1.16, 0.30), step)
+
+
+def _legs():
+    if not hasattr(_legs, 'c'):
+        g = lower_grid()
+        _legs.c = g, F.mesh_sdf(g, BODY, BTRI)
+    return _legs.c
+
+
+def pants():
+    g, d = _legs()
+    X, Y, Z = np.abs(g.X), g.Y, g.Z
+    P = np.stack([X, Y, Z], -1)
+    T, K, A = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
+    Rt, Rk = BIND_R[B['thighL']], BIND_R[B['shinL']]
+    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
+    # Pads are worn inside: thigh boards, knee cups and hips push the cloth out with soft edges.
+    front = lambda a, b, t, off: a + (b - a) * t + off
+    fwd = Rt.apply([0, 0, 1])
+    thigh = F.rbox(P, front(T, K, 0.50, fwd * 0.078 + [0.012, 0, 0]), (0.056, 0.090, 0.016), 0.015, Rt)
+    knee = F.rbox(P, K + Rk.apply([0, 0.016, 0.047]), (0.040, 0.056, 0.012), 0.011, Rk)
+    hip = F.ellipsoid(P, (0.158, 1.005, 0.008), (0.020, 0.050, 0.058))
+    out = s - 0.0045
+    for q, k in ((thigh, 0.016), (knee, 0.014), (hip, 0.02)):
+        out = F.smin(out, q - 0.003, k * 2)
+    out = F.blur(out, 0.0065, g.step)
+    # The waist: snug under the belt, no pinched stomach.
+    v, tri = g.mesh(out)
+    f = np.where(v[:, 1] < 0.70, HEM - np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R')), 1.0)
+    v, tri = cut(v, tri, np.minimum(f, PANTS_TOP - v[:, 1]))
+    v, tri = cloth.largest_piece(v, tri)
+    v = wrinkle(v, tri, g, out)
+    u, seam = leg_coord(v)
+    return Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 850, 300), 'legs', hem=0.012)
+
+
+def wrinkle(v, tri, g, solid):
+    """Folds where stretch cloth gathers: behind the knees, in the crotch and under the seat."""
+    n = F.vertex_normals(v, tri)
+    p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
+    K = BIND_P[B['shinL']]
+    along = shin_along(p)
+    behind = np.clip(-n[:, 2] * 1.4, 0, 1) * np.exp(-(along / 0.055) ** 2)
+    a = np.sin(along * 210 + p[:, 0] * 38 + 1.2 * np.sin(p[:, 0] * 60)) * behind * 0.0030
+    crotch = np.exp(-(((p[:, 1] - 0.93) / 0.045) ** 2 + ((p[:, 0]) / 0.07) ** 2))
+    a += np.sin((p[:, 1] * 1.0 - p[:, 0] * 0.75) * 190) * crotch * 0.0028
+    low = np.exp(-((along - 0.06) / 0.03) ** 2)
+    a += np.sin(along * 300 + 3 * np.sin(np.arctan2(p[:, 2] - K[2], p[:, 0] - K[0]) * 2)) * low * 0.0010
+    return v + n * a[:, None]
+
+
+def belt():
+    """A flat band around the waist with a buckle; swept, so the coarse levels stay clean."""
+    g, d = _legs()
+    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
+    lv = []
+    for l, n in enumerate((32, 20, 10)):
+        a = 2 * np.pi * np.arange(n) / n
+        D = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
+        rows = []
+        for y, off in ((1.0480, 0.002), (1.0490, 0.0105), (1.0830, 0.0105), (1.0840, 0.002)):
+            lo, hi = np.full(n, 0.02), np.full(n, 0.30)
+            for _ in range(24):
+                m = (lo + hi) / 2
+                k = g.sample(s, D * m[:, None] + [0, y, -0.01]) < off
+                lo, hi = np.where(k, m, lo), np.where(k, hi, m)
+            rows.append(D * lo[:, None] + [0, y, -0.01])
+        v = np.concatenate(rows)
+        tri = []
+        for r in range(3):
+            for i in range(n):
+                j = (i + 1) % n
+                p, q, e, f = r * n + i, r * n + j, (r + 1) * n + i, (r + 1) * n + j
+                tri += [[p, q, e], [q, f, e]]
+        front = rows[1][0][2]
+        uv = np.stack([0 * v[:, 0], v[:, 1] - 1.066], 1)
+        if l < 2:
+            x, y, z = 0.023, 0.0205, 0.008
+            c = np.array([[sx, sy, sz] for sz in (0.0, 1.0) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            c = np.where(c[:, 2:] > 0.5, c * [0.88, 0.86, 1], c) * [x, y, z] + [0, 1.066, front]
+            t = np.array([[4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]])
+            tri = np.concatenate([tri, t + len(v)])
+            v, uv = np.concatenate([v, c]), np.concatenate([uv, np.stack([np.ones(8), 0 * c[:, 1]], 1)])
+        lv.append((v, np.array(tri), uv))
+    p = Part(*lv[0][:2], BELT, lv[0][2], None, 'legs', levels=lv)
+    p.front = lv[0][0][32][2]
+    return p
+
+
+def towel():
+    z = cached('belt').front + 0.012
+    nx, ny = 5, 8
+    v, tri = [], []
+    for j in range(ny):
+        t = j / (ny - 1)
+        for i in range(nx):
+            s = i / (nx - 1) - 0.5
+            v.append([s * (0.085 + 0.02 * t), 1.055 - 0.27 * t, z + 0.020 * np.sin(t * 2.4) + 0.006 * np.sin(s * 9 + t * 2) * (0.4 + t)])
+    for j in range(ny - 1):
+        for i in range(nx - 1):
+            a = j * nx + i
+            tri += [[a, a + nx, a + 1], [a + 1, a + nx, a + nx + 1]]
+    v, tri = np.array(v), np.array(tri)
+    n = len(v)
+    v = np.concatenate([v, v - [0, 0, 0.005]])
+    tri = np.concatenate([tri, tri[:, ::-1] + n])
+    return Part(v, tri, TOWEL, np.stack([v[:, 0], v[:, 1] - 1.055], 1), (112, 40, 14), 'towel')
+
+
+def socks():
+    n = F.vertex_normals(BODY, BTRI)
+    grow = 0.0022
+    v = BODY + n * grow
+    s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
+    f = np.minimum(s - (HEM - 0.036), 0.424 - s)
+    f = np.where(v[:, 1] > 0.62, -1, f)
+    f = np.where((np.abs(v[:, 0]) < 0.05) | (v[:, 1] > 0.6), -1, f)
+    v, tri = cut(v, BTRI, f)
+    s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
+    v = v - F.vertex_normals(v, tri) * (0.009 * pads.ramp(s, HEM + 0.014, HEM))[:, None]
+    u, seam = leg_coord(v)
+    return Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 64), 'legs')
+
+
+# --- shoes ----------------------------------------------------------------------------------------------------------
+def shoes():
+    """A low cleat, modelled in the left foot's own frame where the ground is flat at y = -0.083."""
+    i = B['footL']
+    G = -0.083
+    g = F.Grid((-0.085, -0.100, -0.115), (0.095, 0.080, 0.262), 0.0028)
+    P = np.stack([g.X, g.Y, g.Z], -1)
+    k = (gw('footL', 'toeL', 'shinL') > 0.5)[BTRI].all(1)
+    v0, t0 = cloth.compact(BODY, BTRI[k])
+    q = BIND_R[i].inv().apply(v0 - BIND_P[i])
+    t0 = t0[(q[t0][:, :, 1] < 0.12).all(1)]
+    q, t0 = cloth.compact(q, t0)
+    d = F.mesh_sdf(g, q, t0, workers=2)
+    d = np.where(g.Y > 0.085, 1, d)
+    s = F.blur(F.close(d, 0.012, g.step), 0.0055, g.step)
+    upper = s - 0.0060
+    # Toe box: rounder and longer than toes
+    upper = F.smin(upper, F.ellipsoid(P, (0.004, G + 0.036, 0.168), (0.043, 0.031, 0.062)), 0.020)
+    tongue = F.rbox(P, (0.000, -0.012, 0.062), (0.024, 0.008, 0.052), 0.008, rig._e([1, 0, 0], 33))
+    upper = F.smin(upper, tongue, 0.012)
+    heel = F.ellipsoid(P, (0.0, -0.028, -0.058), (0.026, 0.040, 0.020))
+    upper = F.smin(upper, heel, 0.016)
+    # Collar line: high at the back and the tongue, scooped under the ankle bones.
+    top = 0.006 + 0.020 * np.clip(-(g.Z + 0.02) / 0.05, 0, 1) + 0.022 * np.clip((g.Z - 0.005) / 0.05, 0, 1)
+    upper = F.smax(upper, g.Y - top, 0.005)
+    # Sole plate: the outline of the foot from below, 9 mm thick, toe spring at the tip.
+    spring = 0.010 * np.clip((g.Z - 0.12) / 0.10, 0, 1) ** 2
+    lowest = upper[:, (np.abs(g.Y[0, :, 0] - (G + 0.026)) < 0.004), :].min(1)
+    outline = F.gaussian_filter(lowest, 1.0)[:, None, :] - 0.0035
+    plate = F.smax(np.broadcast_to(outline, upper.shape), np.abs(g.Y - (G + 0.0145 + spring)) - 0.0075, 0.004)
+    body = F.smax(upper, (G + 0.010 + spring) - g.Y, 0.002)
+    studs = np.full(upper.shape, 1.0)
+    for x, z in ((-0.024, 0.178), (0.030, 0.165), (-0.031, 0.128), (0.040, 0.112), (0.004, 0.200), (-0.020, -0.048), (0.022, -0.050), (-0.022, 0.0), (0.026, 0.004)):
+        c = np.array([x, 0, z])
+        rad = np.hypot(g.X - c[0], g.Z - c[2]) - (0.0062 + 0.10 * np.clip(g.Y - G, 0, 0.02))
+        studs = np.minimum(studs, F.smax(rad, np.abs(g.Y - (G + 0.002)) - 0.010, 0.002))
+    bottom = F.smin(plate, studs, 0.003)
+    out = F.smin(body, bottom, 0.0015)
+    v, tri = g.mesh(out)
+    v, tri = cloth.largest_piece(v, tri)
+    is_sole = g.sample(bottom, v) < g.sample(body, v)
+    y = v[:, 1] - G
+    uv = np.stack([y, v[:, 2]], 1)
+    vb = BIND_R[i].apply(v) + BIND_P[i]
+    vb, tri2 = both(vb, tri)
+    p = Part(vb, tri2, SHOE, np.concatenate([uv, uv]), (1500, 440, 130), 'foot', morph=0)
+    # The plate is painted by height; the shader needs only one id for both.
+    return p
+
+
+# --- helmet ---------------------------------------------------------------------------------------------------------
+def shell():
+    path = os.path.join(WORK, 'shell.npz')
+    if not os.path.exists(path):
+        g, s, o, c = H.shell_field()
+        v, tri = g.mesh(s)
+        v, tri = cloth.largest_piece(v, tri)
+        np.savez_compressed(path, v=v, tri=tri, depth=g.sample(o, v))
+    d = np.load(path)
+    v = d['v']
+    return Part(v, d['tri'], SHELL, np.stack([d['depth'], np.abs(v[:, 0])], 1), (2700, 760, 230), 'rigid', morph=0)
+
+
+def tube(points, radius, sides, segs, flat=1.0, closed=False):
+    """A swept bar through points: rounded-off ends, 'flat' squashes the section along the outward direction."""
+    from scipy.interpolate import CubicSpline
+    P = np.array(points, float)
+    t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
+    s = CubicSpline(t, P)
+    tt = np.linspace(0, t[-1], segs + 1)
+    c, d = s(tt), s(tt, 1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    out = c - np.array([0, 1.735, 0.03])
+    out -= d * np.einsum('ij,ij->i', out, d)[:, None]
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    b = np.cross(d, out)
+    v, tri = [], []
+    for k in range(segs + 1):
+        for i in range(sides):
+            a = 2 * np.pi * (i + 0.5) / sides
+            v.append(c[k] + radius * (np.cos(a) * out[k] * flat + np.sin(a) * b[k]))
+    for k in range(segs):
+        for i in range(sides):
+            j = (i + 1) % sides
+            a, e = k * sides, (k + 1) * sides
+            tri += [[a + i, a + j, e + i], [a + j, e + j, e + i]]
+    return np.array(v), np.array(tri)
+
+
+def join(list_):
+    v, t, o = [], [], 0
+    for a, b in list_:
+        v.append(a); t.append(b + o); o += len(a)
+    return np.concatenate(v), np.concatenate(t)
+
+
+def cage(y, z, x=0.113, back=0.082, wide=0.94, rise=0.0):
+    """One bar around the front of the face at height y, z forward at the middle."""
+    half = [(x, y + rise, back), (x * wide * 0.97, y + rise * 0.6, back + (z - back) * 0.42), (x * 0.63, y + rise * 0.15, back + (z - back) * 0.84), (x * 0.26, y, z - 0.0015)]
+    return half + [(0, y, z)] + [(-a, b, c) for a, b, c in half[::-1]]
+
+
+def mask_level(l):
+    sides, seg, vs, r = ((6, 16, 5, 0.0041), (4, 9, 3, 0.0044), (3, 5, 2, 0.0056))[l]
+    bars = [
+        tube(cage(1.7270, 0.2000, back=0.0740, x=0.1165), r, sides, seg),
+        tube(cage(1.6965, 0.2010, back=0.0850, x=0.1140), r, sides, seg),
+        tube(cage(1.6640, 0.1940, back=0.0920, x=0.1060, rise=0.012), r, sides, seg),
+    ]
+    if l < 2:
+        bars.append(tube(cage(1.6440, 0.1760, back=0.1000, x=0.0880, rise=0.022), r, sides, seg))
+    for m in (1, -1):
+        bars.append(tube([(m * 0.036, 1.7270, 0.1985), (m * 0.0345, 1.6965, 0.1990), (m * 0.032, 1.6640, 0.1915), (m * 0.028, 1.6440, 0.1735)], r, sides, vs))
+        if l < 2:
+            bars.append(tube([(m * 0.0800, 1.8280, 0.1290), (m * 0.0925, 1.8080, 0.1395), (m * 0.0995, 1.7700, 0.1440), (m * 0.1020, 1.7270, 0.1370), (m * 0.0990, 1.6965, 0.1340), (m * 0.0900, 1.6700, 0.1330)], r, sides, vs + 2))
+    if l == 0:  # clips that hold the cage on the shell
+        for m in (1, -1):
+            for p in ((0.1165, 1.727, 0.071), (0.1145, 1.6965, 0.082)):
+                q = np.array(p) * [m, 1, 1]
+                v, t = sphere(8, 5)
+                bars.append((v * [0.0045, 0.0075, 0.0110] + q, t))
+        for x in (0.079, -0.079):
+            v, t = sphere(8, 5)
+            bars.append((v * [0.0080, 0.0095, 0.0070] + [x, 1.8270, 0.1290], t))
+    return join(bars)
+
+
+def mask():
+    lv = [mask_level(l) for l in range(3)]
+    return Part(lv[0][0], lv[0][1], MASK, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+
+
+def bull():
+    """The extra bar down the middle that linemen wear."""
+    lv = [tube([(0.0, 1.8240, 0.1650), (0.0, 1.8060, 0.1850), (0, 1.7700, 0.1985), (0.0, 1.7270, 0.2000)], r, n, k) for n, k, r in ((7, 8, 0.0040), (4, 4, 0.0044), (3, 2, 0.0056))]
+    return Part(*lv[0], BULL, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+
+
+def strap():
+    """Chin cup and the four straps that hold it."""
+    g = F.Grid((-0.055, 1.625, 0.05), (0.055, 1.705, 0.165), 0.0025)
+    k = (gw('head', 'neck') > 0.5)[BTRI].all(1)
+    v0, t0 = cloth.compact(BODY, BTRI[k])
+    d = F.mesh_sdf(g, v0, t0)
+    s = F.blur(d, 0.004, g.step)
+    P = np.stack([np.abs(g.X), g.Y, g.Z], -1)
+    zone = F.ellipsoid(P, (0, 1.658, 0.135), (0.036, 0.024, 0.045))
+    cup = F.smax(F.smax(s - 0.0070, -(s - 0.0015), 0.002), zone, 0.004)
+    v, tri = g.mesh(cup)
+    v, tri = cloth.largest_piece(v, tri)
+    lv = []
+    for l in range(3):
+        parts = []
+        if l == 0:
+            parts.append(thin(v, tri, 260))
+        elif l == 1:
+            parts.append(thin(v, tri, 70))
+        if l < 2:
+            sd, sg = ((4, 8), (3, 4))[l]
+            for m in (1, -1):
+                parts.append(tube([(m * 0.030, 1.664, 0.132), (m * 0.066, 1.680, 0.116), (m * 0.098, 1.698, 0.104), (m * 0.1155, 1.712, 0.080), (m * 0.1205, 1.718, 0.058)], 0.0060, sd, sg, flat=0.25))
+                parts.append(tube([(m * 0.030, 1.655, 0.130), (m * 0.062, 1.654, 0.112), (m * 0.094, 1.664, 0.100), (m * 0.1125, 1.672, 0.074), (m * 0.1180, 1.680, 0.050)], 0.0060, sd, sg, flat=0.25))
+                if l == 0:
+                    for c in ((0.1200, 1.718, 0.058), (0.1175, 1.680, 0.050)):
+                        a, t = sphere(8, 5)
+                        parts.append((a * [0.0030, 0.0075, 0.0075] + np.array(c) * [m, 1, 1], t))
+        lv.append(join(parts) if parts else (np.zeros((0, 3)), np.zeros((0, 3), int)))
+    return Part(lv[0][0], lv[0][1], STRAP, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+
+
+def visor():
+    lv = []
+    for nx, ny in ((14, 4), (6, 2), (4, 1)):
+        v, tri = [], []
+        for j in range(ny + 1):
+            y = 1.7360 + 0.0790 * j / ny
+            bulge = 0.006 * (1 - (2 * j / ny - 1) ** 2)
+            pts = np.array(cage(y, 0.178 + bulge - 0.022 * (j / ny), x=0.1100, back=0.092))
+            from scipy.interpolate import CubicSpline
+            t = np.linspace(0, 1, len(pts))
+            v += list(CubicSpline(t, pts)(np.linspace(0, 1, nx + 1)))
+        for j in range(ny):
+            for i in range(nx):
+                a = j * (nx + 1) + i
+                b = a + nx + 1
+                tri += [[a, b, a + 1], [a + 1, b, b + 1]]
+        lv.append((np.array(v), np.array(tri)))
+    return Part(lv[0][0], lv[0][1], VISOR, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+
+
+# --- officials and coaches ------------------------------------------------------------------------------------------
+def shirt():
+    g = pads.torso_grid(0.006)
+    d = pads.body_sdf(g, BODY, QUADS)
+    s = F.blur(F.close(d, 0.035, g.step), 0.010, g.step)
+    p = np.stack([np.abs(g.X), g.Y, g.Z], -1)
+    # A loose short sleeve and a shirt that blouses a little over the belt
+    sl = F.capsule(p, pads.SHO, pads.SHO + pads.ARM * 0.30, 0.070, 0.074)
+    out = s - 0.010 - 0.012 * pads.ramp(g.Y, 1.30, 1.12) * pads.ramp(g.Y, 1.05, 1.10)
+    out = F.smin(out, np.where(np.abs(g.X) > 0.16, sl, 1.0), 0.02)
+    v, tri = g.mesh(out)
+    x, z = np.abs(v[:, 0]), v[:, 2]
+    al = pads_along(v)
+    f = v[:, 1] - 1.045
+    f = np.where((x > 0.2) & (v[:, 1] < 1.62) & ((x - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0] < 0.115), np.minimum(f, 0.200 - al), f)
+    neck = np.where(x < 0.14, 1.548 - 0.42 * z + 1.6 * np.maximum(x - 0.055, 0) - v[:, 1], 1.0)
+    v, tri = cut(v, tri, np.minimum(f, neck))
+    v, tri = cloth.largest_piece(v, tri)
+    n = F.vertex_normals(v, tri)
+    fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 120 + v[:, 2] * 25) * 0.0022 * pads.ramp(v[:, 1], 1.32, 1.12)
+    v = v + n * fold[:, None]
+    v = tuck(v)
+    neck = np.where(np.abs(v[:, 0]) < 0.14, np.clip(1.548 - 0.42 * v[:, 2] + 1.6 * np.maximum(np.abs(v[:, 0]) - 0.055, 0) - v[:, 1], 0, 0.05), 0.05)
+    return Part(v, tri, SHIRT, np.stack([pads_along(v), neck], 1), (2000, 800, 330), 'shirt', hem=0.012)
+
+
+def slacks():
+    g, d = _legs()
+    P = np.stack([np.abs(g.X), g.Y, g.Z], -1)
+    T, K, A = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
+    s = F.blur(F.close(d, 0.020, g.step), 0.008, g.step) - 0.007
+    leg = F.smin(F.capsule(P, T + (K - T) * 0.35, K + [0, 0, -0.012], 0.088, 0.076), F.capsule(P, K + [0, 0, -0.012], A + (K - A) * 0.02, 0.076, 0.072), 0.02)
+    out = F.smin(s, leg, 0.02)
+    v, tri = g.mesh(out)
+    a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
+    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.452 - a, 1), PANTS_TOP - v[:, 1]))
+    v, tri = cloth.largest_piece(v, tri)
+    n = F.vertex_normals(v, tri)
+    a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
+    p = np.abs(v[:, 0])
+    f = np.sin(a * 95 + v[:, 2] * 30) * 0.0035 * np.exp(-((a - 0.40) / 0.06) ** 2) + np.sin(a * 80 + p * 40) * 0.003 * np.exp(-(a / 0.07) ** 2)
+    v = v + n * f[:, None]
+    u, seam = leg_coord(v)
+    return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012)
+
+
+def cap():
+    """A fitted ball cap with a curved bill."""
+    g = F.Grid((-0.105, 1.755, -0.115), (0.105, 1.920, 0.270), 0.0030)
+    k = (gw('head') > 0.5)[BTRI].all(1)
+    v0, t0 = cloth.compact(BODY, BTRI[k])
+    d = F.mesh_sdf(g, v0, t0)
+    s = F.blur(F.close(d, 0.02, g.step), 0.006, g.step)
+    line = 1.800 - 0.10 * (g.Z - 0.12)
+    crown = F.smax(F.smax(s - 0.0085, -(s - 0.003), 0.002), line - g.Y, 0.003)
+    z0 = 0.110
+    r = np.hypot(g.X / 0.088, (g.Z - z0) / 0.098)
+    y = 1.806 - 0.9 * g.X ** 2 / 0.088 * 0.35 - 0.10 * (g.Z - z0)
+    bill = F.smax((r - 1) * 0.085, np.abs(g.Y - y) - 0.0022, 0.002)
+    bill = F.smax(bill, -(s - 0.004), 0.002)
+    out = F.smin(crown, bill, 0.003)
+    v, tri = g.mesh(out)
+    v, tri = cloth.largest_piece(v, tri)
+    return Part(v, tri, CAP, np.stack([v[:, 1] - 1.80, v[:, 2]], 1), (900, 320, 110), 'rigid', morph=0)
+
+
+# --- thinning -------------------------------------------------------------------------------------------------------
+def thin(v, tri, count):
+    """Quadric edge collapse down to about count triangles, symmetric left to right."""
+    import bpy
+    if len(tri) <= count:
+        return np.array(v), np.array(tri)
+    me = bpy.data.meshes.new('t')
+    me.vertices.add(len(v))
+    me.vertices.foreach_set('co', np.asarray(v, np.float32).ravel())
+    me.loops.add(len(tri) * 3)
+    me.polygons.add(len(tri))
+    me.loops.foreach_set('vertex_index', np.asarray(tri, np.int32).ravel())
+    me.polygons.foreach_set('loop_start', np.arange(len(tri), dtype=np.int32) * 3)
+    me.update(calc_edges=True)
+    ob = bpy.data.objects.new('t', me)
+    bpy.context.scene.collection.objects.link(ob)
+    m = ob.modifiers.new('d', 'DECIMATE')
+    m.ratio = count / len(tri)
+    m.use_symmetry = True
+    m.symmetry_axis = 'X'
+    m.use_collapse_triangulate = True
+    ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    r = ev.to_mesh()
+    r.calc_loop_triangles()
+    vo = np.empty(len(r.vertices) * 3, np.float32)
+    r.vertices.foreach_get('co', vo)
+    to = np.empty(len(r.loop_triangles) * 3, np.int32)
+    r.loop_triangles.foreach_get('vertices', to)
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    return vo.reshape(-1, 3).astype(float), to.reshape(-1, 3).astype(np.int64)
+
+
+PLAYER = ['head', 'arms', 'eyes', 'jersey', 'pants', 'belt', 'towel', 'socks', 'shoes', 'shell', 'mask', 'bull', 'strap', 'visor']
+STAFF = ['head', 'arms', 'eyes', 'shirt', 'slacks', 'belt', 'shoes', 'cap']
+
+
+def cached(name):
+    """Detailed parts take a while; keep each until its source changes."""
+    import hashlib
+    import inspect
+    import pickle
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, lower_grid, wrinkle, tuck, tube, cage, mask_level, thin))
+    files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz')] + [pads.__file__, H.__file__]
+    key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
+    path = os.path.join(WORK, f'part_{name}_{key}.pkl')
+    if os.path.exists(path):
+        return pickle.load(open(path, 'rb'))
+    part = globals()[name]()
+    pickle.dump(part, open(path, 'wb'))
+    return part
+
+
+def build(names):
+    import time
+    out = {}
+    for n in names:
+        t = time.time()
+        out[n] = cached(n)
+        print(f'{n:8s} {len(out[n].v):7d} verts {len(out[n].tri):7d} tris {time.time() - t:5.1f} s', flush=True)
+    return out

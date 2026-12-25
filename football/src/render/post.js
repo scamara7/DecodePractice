@@ -350,7 +350,7 @@ export function createPost(renderer, scene, camera, quality) {
   }
   function lensFor(o, wholeHeight) {                            // strength 1 is a long lens wide open: an 85 mm look on a close-up
     const largest = wholeHeight * 0.5 * 0.021 * Math.min(1, 0.35 + o.dof);
-    return [Math.max(0.3, o.focusDist ?? 10), wholeHeight * 0.5 * 0.05 * o.dof, largest];
+    return [Math.max(0.3, o.focusDist ?? 10), wholeHeight * 0.5 * 0.03 * o.dof, largest];
   }
   function drawDof(b, cam, l) {
     const f = pass('dofFirst'), g = pass('dofGather'), [t0, t1] = b.dof;

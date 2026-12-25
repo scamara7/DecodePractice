@@ -52,7 +52,7 @@ export function qbBrain(sim, e, dt) {
     // what he settles for goes down with the clock and with the noise around him
     const clock = clamp01((play.t - 1.7) / 1.9), ask = lerp(6.6, 1.6, Math.max(clock, press.p * 0.75)) * (off.drop === 'three' ? 0.8 : 1);
     if (open && open.ready && open.value > ask) return beginThrow(sim, e, r, open.power);
-    if (!open || open.ready || open.margin < -0.25 || play.focusT > 0.75) { // on to the next read
+    if (!open || open.ready || open.margin < -0.25 || play.focusT > 0.6) { // on to the next read
       a.i = (a.i ?? 0) + 1;
       if (a.i >= play.reads.length) { a.i = 0; a.loops = (a.loops || 0) + 1; }
       play.focus = play.reads[a.i]; play.focusT = 0;

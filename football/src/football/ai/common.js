@@ -1,6 +1,7 @@
 // Steering helpers shared by every brain.
 import { headingOf, hypot2, clamp } from '../../core/math.js';
-import { timeToCover } from '../../sim/move.js';
+import { timeToCover, timeToReach } from '../../sim/move.js';
+import { FIELD } from '../../core/units.js';
 import { speedOf } from '../../sim/player.js';
 
 /** Run to a point at a given speed, easing in over the last metre when stop is set. */
@@ -43,4 +44,18 @@ const _seen = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 export function seen(sim, c, lag) {
   const m = sim.trail; if (!m || m.id !== c.id || m.n < 2) return c; const k = Math.min(m.n - 1, Math.round(lag * 60)), o = ((m.i - k + KEEP) % KEEP) * 4, t = k / 60;
   _seen.p.x = m.a[o] + m.a[o + 2] * t; _seen.p.z = m.a[o + 1] + m.a[o + 3] * t; _seen.v.x = m.a[o + 2]; _seen.v.z = m.a[o + 3]; return _seen;
+}
+
+/**
+ * The angle: the first place on the runner's way where e can be as early as he is. The runner is expected to bend toward
+ * the goal line he is after (up = +1 or -1 along z) and cannot leave the field.
+ */
+export function cutOff(e, c, up, out = {}) {
+  const s = Math.max(3.5, hypot2(c.v.x, c.v.z)); let dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = 0; const h = 0.12;
+  for (let i = 0; i < 40; i++) {
+    const k = i * h < 1.2 ? 0.09 : 0.03; dx *= 1 - k; dz = dz * (1 - k) + up * k; const l = hypot2(dx, dz) || 1; x += dx / l * s * h; z += dz / l * s * h; t += h;
+    if (Math.abs(x) > FIELD.HALF_W - 0.6) { x = Math.sign(x) * (FIELD.HALF_W - 0.6); dx = 0; }
+    if (timeToReach(e, x, z, 0.5) <= t) break;
+  }
+  out.x = x; out.z = z; out.t = t; return out;
 }

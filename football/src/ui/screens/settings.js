@@ -1,0 +1,120 @@
+// Settings, one tab each for the picture, the game, the sound and the controls. A change applies at once and
+// goes out on the bus as it is made. The picture tab shows the pixels really being drawn, as a ruler against
+// the pixels the screen has, so "resolution" is something you can see and not a word.
+import { node, refs, htmlCell, textCell, scaleCell, clamp } from '../dom.js';
+import { CAMERAS, DEFAULT_SETTINGS } from '../model.js';
+import { CONTROLS, GROUPS, conflicts, defaultKeys, keyName, saveKeys, CONTROL } from '../../input/bindings.js';
+import { padGlyph } from '../prompts.js';
+import { segment, field, toggle, slider } from '../widgets.js';
+import { rulerSVG } from '../ruler.js';
+import { footer } from '../screens.js';
+
+const TABS = [['picture', 'Picture'], ['game', 'Game'], ['sound', 'Sound'], ['controls', 'Controls']];
+const TIERS = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
+const BOOLS = new Set(['dynamicRes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded']);
+const NUMBERS = new Set(['fps']);
+
+export function createSettings(env, bus) {
+  const el = node(`<section class="settings"><header class="page-h"><h2>Settings</h2></header><nav class="tabs" data-ref="tabs"></nav><div class="fields" data-ref="fields"></div></section>`);
+  el.append(footer('<button class="btn flag" data-go="back" data-focus data-default>Done</button>', 'Back'));
+  el.querySelector('.back').remove();
+  const r = refs(el), tabs = htmlCell(r.tabs);
+  let tab = 'picture', s = { ...DEFAULT_SETTINGS }, sliders = {}, asking = null, drawn = null, wait = 0;
+
+  const send = (key, value) => { s[key] = value; bus.emit('setting', { key, value }); };
+  const row = (label, control, note) => r.fields.append(node(field(label, typeof control === 'string' ? control : '<span class="slot"></span>', note)));
+  const bar = (label, key, o = {}, note) => {
+    row(label, null, note);
+    const x = slider({ key, value: s[key], ...o, onInput: (v) => send(key, v) });
+    r.fields.lastElementChild.querySelector('.slot').replaceWith(x.el);
+    sliders[key] = x;
+  };
+
+  const PAGE = {
+    picture() {
+      r.fields.append(node(`<div class="pixels"><p><b class="n" data-ref="size"></b><span data-ref="of"></span></p><div class="pix-r"><div class="pix-f"><u data-ref="fill"></u></div>${rulerSVG({ from: 0, to: 100, minor: 2.5, mid: 25, major: 25, h: 16, len: [0.4, 1, 1] })}</div><p class="pix-l"><span data-ref="note"></span></p></div>`));
+      const q = refs(r.fields);
+      drawn = { size: textCell(q.size), of: textCell(q.of), fill: scaleCell(q.fill), note: textCell(q.note) };
+      row('Detail', segment('tier', TIERS, s.tier), 'Crowd, shadows, turf and light. Auto picks for this device.');
+      bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.');
+      row('Hold the frame rate', toggle('dynamicRes', s.dynamicRes), 'Softens the picture for a moment instead of dropping frames.');
+      row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps));
+      row('Camera', segment('camera', CAMERAS, s.camera, 'cams'), (CAMERAS.find((c) => c.id === s.camera) || CAMERAS[0]).detail);
+      bar('Camera height', 'camHeight'); bar('Camera shake', 'shake');
+    },
+    game() {
+      bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.');
+      row('Read clock', toggle('readClock', s.readClock), 'When each receiver makes his cut.');
+      row('Brackets show who is open', toggle('openness', s.openness), 'Off: only on the man you are looking at.');
+      row('Routes on the field', toggle('art', s.art), 'Drawn on the grass until the ball is snapped.');
+      row('Hints', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Always' }, { id: 'off', label: 'Never' }], s.hints));
+      row('Sprint without holding', toggle('autoSprint', s.autoSprint));
+    },
+    sound() { for (const [k, l] of [['master', 'Everything'], ['crowd', 'Crowd'], ['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials']]) bar(l, k); },
+    controls() {
+      row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
+      row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
+      row('Hints you have learned', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
+      r.fields.append(node('<h3 class="keys-h">Keyboard and gamepad</h3>'));
+      for (const g of GROUPS) {
+        const list = CONTROLS.filter((c) => c.group === g.id);
+        r.fields.append(node(`<div class="keys"><h4>${g.label}</h4>${list.map((c) => {
+          const clash = conflicts(env.keys, c.id, env.keys[c.id]);
+          return `<button class="key-row${asking === c.id ? ' ask' : ''}" data-key="${c.id}" data-focus><span>${c.label}${clash.length ? `<em>Same key as ${CONTROL[clash[0]].label.toLowerCase()}</em>` : ''}</span>${asking === c.id ? '<b>Press a key</b>' : `<kbd class="kb">${keyName(env.keys[c.id])}</kbd>`}${padGlyph(c.pad, env.brand)}</button>`;
+        }).join('')}</div>`));
+      }
+      r.fields.append(node('<button class="tool ink wide" data-cmd="keys" data-focus>Put the keys back</button>'));
+    },
+  };
+
+  function draw() {
+    const at = r.fields.scrollTop;
+    tabs(TABS.map(([id, label]) => `<button data-tab="${id}" data-focus class="${id === tab ? 'on' : ''}">${label}</button>`).join(''));
+    r.fields.textContent = ''; sliders = {}; drawn = null;
+    PAGE[tab](); measure(s.draw);
+    r.fields.scrollTop = at;
+  }
+
+  /** The size of the picture this second: what the game reports, else the canvas itself. */
+  function measure(d) {
+    if (!drawn) return;
+    const c = document.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
+    const sw = Math.round(innerWidth * dpr), sh = Math.round(innerHeight * dpr), w = d?.w || c?.width || sw, h = d?.h || c?.height || sh;
+    drawn.size(`${w} x ${h}`); drawn.of(`${(w * h / 1e6).toFixed(2)} million pixels`);
+    drawn.fill(clamp(w / sw, 0, 2) / 2);
+    drawn.note(`This screen has ${sw} x ${sh}.${d?.fps ? ` ${Math.round(d.fps)} frames a second${d.tier ? `, ${d.tier} detail` : ''}.` : ''}`);
+  }
+
+  function setKeys(keys) { env.keys = keys; saveKeys(keys); bus.emit('keymap', keys); asking = null; draw(); }
+  // Capture phase, so the key being chosen never also moves the focus or closes the page.
+  const choose = (e) => {
+    if (!asking) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.code === 'Escape' && asking !== 'pause') { asking = null; draw(); return; }
+    setKeys({ ...env.keys, [asking]: e.code });
+  };
+  addEventListener('keydown', choose, true);
+
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.tab) { tab = d.tab; asking = null; r.fields.scrollTop = 0; } else if (d.set) send(d.set, BOOLS.has(d.set) ? d.val === '1' : NUMBERS.has(d.set) ? +d.val : d.val);
+    else if (d.key) asking = asking === d.key ? null : d.key;
+    else if (d.cmd === 'keys') { setKeys(defaultKeys()); return; } else if (d.cmd === 'hints') { env.learned.reset(); b.textContent = 'They are back'; return; } else return;
+    bus.emit('sound', { name: 'move' });
+    draw();
+  });
+
+  return {
+    el, covers: true,
+    enter(params, model) { s = { ...DEFAULT_SETTINGS, ...(model?.settings || {}) }; if (params.tab) tab = params.tab; asking = null; r.fields.scrollTop = 0; draw(); },
+    leave() { asking = null; },
+    update(m, dt) {
+      if (m.settings) for (const k in sliders) if (m.settings[k] !== undefined && m.settings[k] !== s[k]) { s[k] = m.settings[k]; sliders[k].set(s[k]); }
+      wait -= dt; if (wait <= 0) { wait = 0.25; measure(m.settings?.draw); }
+    },
+    back() { if (asking) { asking = null; draw(); return true; } return false; },
+    step(d) { const i = TABS.findIndex((t) => t[0] === tab); tab = TABS[(i + d + TABS.length) % TABS.length][0]; asking = null; r.fields.scrollTop = 0; draw(); },
+  };
+}

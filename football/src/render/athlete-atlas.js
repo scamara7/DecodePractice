@@ -1,0 +1,114 @@
+// Pictures the uniforms need: numerals and names as distance fields (sharp at any size), helmet marks as an atlas.
+import * as THREE from 'three';
+import { TEAMS } from '../football/teams.js';
+import { logoSVG } from '../football/logos.js';
+
+export const DIGIT = { w: 64, h: 96, reach: 12, styles: 2 };   // cell size and reach of the distance field, texels
+export const NAME = { w: 256, h: 32, reach: 5 };
+export const LOGO = { size: 256, cols: 4, rows: 2 };
+const OVER = 2;                                                // supersampling of the drawings the fields are made from
+
+/** Distance to the nearest set cell, squared, in place along both axes (Felzenszwalb and Huttenlocher). */
+function transform(f, w, h) {
+  const n = Math.max(w, h), v = new Int32Array(n), z = new Float64Array(n + 1), g = new Float64Array(n);
+  const line = (at, step, len) => {
+    for (let i = 0; i < len; i++) g[i] = f[at + i * step];
+    let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < len; q++) {
+      let s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) { k--; s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]); }
+      v[++k] = q; z[k] = s; z[k + 1] = 1e20;
+    }
+    for (let q = 0, j = 0; q < len; q++) { while (z[j + 1] < q) j++; f[at + q * step] = (q - v[j]) ** 2 + g[v[j]]; }
+  };
+  for (let x = 0; x < w; x++) line(x, w, h);
+  for (let y = 0; y < h; y++) line(y * w, 1, w);
+}
+
+/** Coverage (0..255 in the alpha channel of a canvas) to a distance field of w x h texels, 128 on the edge. */
+export function distanceField(rgba, w, h, reach, out, at, stride) {
+  const W = w * OVER, H = h * OVER, inn = new Float64Array(W * H), outs = new Float64Array(W * H);
+  for (let i = 0; i < W * H; i++) { const on = rgba[i * 4 + 3] > 127; inn[i] = on ? 1e12 : 0; outs[i] = on ? 0 : 1e12; }
+  transform(inn, W, H); transform(outs, W, H);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let d = 0;
+    for (let j = 0; j < OVER; j++) for (let i = 0; i < OVER; i++) { const k = (y * OVER + j) * W + x * OVER + i; d += Math.sqrt(inn[k]) - Math.sqrt(outs[k]); }
+    out[at + y * stride + x] = Math.max(0, Math.min(255, Math.round(128 + d / (OVER * OVER) / OVER / reach * 127)));
+  }
+}
+
+function board(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); }
+function singleChannel(w, h, mips) {
+  const t = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat, THREE.UnsignedByteType);
+  t.magFilter = THREE.LinearFilter; t.minFilter = mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mips; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+
+/** Fits text into a box by scaling the glyph shapes themselves, so every numeral has the same height and width. */
+function stretch(ctx, text, font, x, y, w, h) {
+  ctx.font = font; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const m = ctx.measureText(text), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  ctx.save(); ctx.translate(x, y); ctx.scale(w / mw, h / mh); ctx.fillText(text, m.actualBoundingBoxLeft, m.actualBoundingBoxAscent); ctx.restore();
+}
+
+export class Atlas {
+  constructor(people) {
+    this.digits = singleChannel(DIGIT.w * 10, DIGIT.h * DIGIT.styles, true);
+    this.names = singleChannel(NAME.w, NAME.h * people, true);
+    this.written = new Array(people).fill(null);
+    this.logos = null;
+  }
+
+  async load(base) {
+    const faces = [['PL Numerals', new URL('../look/fonts/numerals.woff2', base)], ['PL Archivo', new URL('../ui/archivo.woff2', base)]];
+    const ok = await Promise.all(faces.map(async ([name, url]) => {
+      try { const f = await new FontFace(name, `url(${url})`, name === 'PL Archivo' ? { weight: '100 900', stretch: '62% 125%' } : {}).load(); document.fonts.add(f); return true; } catch { return false; }
+    }));
+    this.fonts = [ok[0] ? '100px "PL Numerals"' : null, `900 100px ${ok[1] ? '"PL Archivo", ' : ''}"Arial Black", Arial, sans-serif`];
+    this.drawDigits();
+    [this.face] = await Promise.all([new THREE.TextureLoader().loadAsync(new URL('face.webp', base).href), this.drawLogos()]);
+    this.face.anisotropy = 4;
+    return this;
+  }
+
+  drawDigits() {
+    const { w, h, reach, styles } = DIGIT, ctx = board(w * OVER, h * OVER), data = this.digits.image.data, pad = 11;
+    for (let s = 0; s < styles; s++) for (let d = 0; d < 10; d++) {
+      ctx.clearRect(0, 0, w * OVER, h * OVER);
+      const gw = (w - pad * 2) * (d === 1 ? 0.62 : 1), x = (w - gw) / 2;
+      ctx.fillStyle = '#fff';
+      stretch(ctx, String(d), this.fonts[s] || this.fonts[1], x * OVER, pad * OVER, gw * OVER, (h - pad * 2) * OVER);
+      distanceField(ctx.getImageData(0, 0, w * OVER, h * OVER).data, w, h, reach, data, s * h * w * 10 + d * w, w * 10);
+    }
+    this.digits.needsUpdate = true;
+  }
+
+  /** Writes a name into row i. Returns its width as a share of the row. */
+  drawName(i, text) {
+    const { w, h, reach } = NAME, up = text.toUpperCase().slice(0, 14);
+    if (this.written[i]?.text === up) return this.written[i].width;
+    const ctx = this.nameBoard ||= board(w * OVER, h * OVER), data = this.names.image.data;
+    ctx.clearRect(0, 0, w * OVER, h * OVER); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = this.fonts[1].replace('900 100px', `800 ${h * OVER * 0.86}px`); if ('letterSpacing' in ctx) ctx.letterSpacing = `${OVER * 2.5}px`;
+    const full = ctx.measureText(up).width, fit = Math.min(1, (w * OVER * 0.95) / Math.max(1, full));
+    ctx.save(); ctx.translate(w * OVER / 2, h * OVER * 0.54); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore();
+    distanceField(ctx.getImageData(0, 0, w * OVER, h * OVER).data, w, h, reach, data, i * w * h, w);
+    this.names.needsUpdate = true;
+    this.written[i] = { text: up, width: Math.min(1, (full * fit) / (w * OVER) + 0.04) };
+    return this.written[i].width;
+  }
+
+  async drawLogos() {
+    const { size, cols, rows } = LOGO, ctx = board(size * cols, size * rows);
+    await Promise.all(TEAMS.map((t, i) => new Promise((done) => {
+      const img = new Image();
+      img.onload = () => { const p = 8; ctx.drawImage(img, (i % cols) * size + p, Math.floor(i / cols) * size + p, size - 2 * p, size - 2 * p); done(); };
+      img.onerror = done;                                      // a team without a mark plays in a plain helmet
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSVG(t.id, { size: size - 16 }));
+    })));
+    const t = this.logos = new THREE.CanvasTexture(ctx.canvas);
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = true;
+  }
+
+  dispose() { this.digits.dispose(); this.names.dispose(); this.logos?.dispose(); this.face?.dispose(); }
+}

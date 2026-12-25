@@ -87,7 +87,7 @@ const VIEWS = {
 };
 const PL = {
   renderer, scene, camera, stadium, THREE, build,
-  state: { excitement: 0.25, homeBias: 0, focus: { x: 0, z: 0 }, clock: { quarter: 2, time: 754, play: 25 }, score: [17, 14] },
+  state: { excitement: 0.25, homeBias: 0, focus: { x: 0, z: 0 }, clock: 754, score: [17, 14] },
   view(name, over = {}) { const v = { ...VIEWS[name], ...over }; camera.fov = v.fov; camera.position.set(...v.p); camera.lookAt(...v.l); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); },
   time(t) {
     const [a, b, k] = SKY[t]; sky.material.uniforms.a.value.set(a); sky.material.uniforms.b.value.set(b);

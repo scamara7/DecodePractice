@@ -161,6 +161,14 @@ function flat(s) {
   if (s.look) a.push(...s.look);
   return a;
 }
+/** An arm rewritten from whatever it was attached to into the player's own frame. */
+function inBody(s, k) {
+  const w = makeWorldPose(), a = s[k], f = a.in || 'chest', out = { ...a, in: 'body' };
+  solve(s, makePose(), w);
+  out.hand = fromFrame(w, f, a.hand, [0, 0, 0], false);
+  for (const d of ['elbow', 'fingers', 'palm']) out[d] = fromFrame(w, f, a[d], [0, 0, 0], true);
+  return out;
+}
 const unit = (d) => { const l = Math.hypot(...d) || 1; return d.map((x) => x / l); };
 function unflat(a, like) {
   let i = 0; const take = (n) => a.slice(i, i += n);
@@ -179,6 +187,8 @@ function unflat(a, like) {
 export function keyed(keys, { base = null, loop = false } = {}) {
   let cur = base; const T = [], specs = [];
   for (const [time, part] of keys) { cur = extend(cur, part); T.push(time); specs.push(cur); }
+  // Hands are blended as numbers, so all keys of an arm must speak of the same frame.
+  for (const k of ['L', 'R']) if (new Set(specs.map((s) => s[k].in || 'chest')).size > 1) specs.forEach((s, i) => { specs[i] = { ...s, [k]: inBody(s, k) }; });
   // A look point must exist in all keys or in none.
   const useLook = specs.some((s) => s.look);
   if (useLook) { let last = specs.find((s) => s.look).look; for (const s of specs) { if (!s.look) s.look = last; last = s.look; } }

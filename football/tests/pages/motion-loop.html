@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Game loop with the real motion</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#ui{position:absolute;inset:0;pointer-events:none}</style></head>
+<body><canvas id="c"></canvas><div id="ui"></div><script type="module">
+import * as THREE from 'three';
+import { App } from '../../src/app/app.js';
+import { createQuality } from '../../src/render/quality.js';
+import { createBus } from '../../src/ui/bus.js';
+import { StickAthletes } from './standins.js';
+import * as motion from '../../src/anim/motion.js';
+import { FIELD, YD } from '../../src/core/units.js';
+const createWorld = async (renderer, scene) => {
+  const g = new THREE.Group(), f = new THREE.Mesh(new THREE.PlaneGeometry(80, 140), new THREE.MeshStandardMaterial({ color: '#2f6b38', roughness: 1 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; g.add(f);
+  const line = (x, z, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: '#cfd6cc' })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.01, z); g.add(m); };
+  for (let i = -50; i <= 50; i += 5) line(0, i * YD, FIELD.HALF_W * 2, 0.1); line(-FIELD.HALF_W, 0, 0.15, 110); line(FIELD.HALF_W, 0, 0.15, 110);
+  const sun = new THREE.DirectionalLight('#fff', 2.2); sun.position.set(20, 40, -20); g.add(sun, new THREE.HemisphereLight('#cfe4ff', '#335533', 1.4)); scene.add(g); scene.background = new THREE.Color('#1b2733');
+  return { update() {}, setConditions() {}, dispose() { scene.remove(g); }, conditions: { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } } };
+};
+const createPost = (r, s, c) => ({ setSize(w, h) { r.setPixelRatio(1); r.setSize(w, h, false); }, render() { r.render(s, c); } });
+const app = new App(document.getElementById('c'), document.getElementById('ui'), { motion, createQuality, createWorld, createPost, bus: createBus(), createAthletes: async () => new StickAthletes(), keepBuffer: true });
+await motion.loadMotion(new URL('../../assets/anim/motion.bin', import.meta.url)); await app.init(); app.manual = true;
+window.PL = { app, advance(n) { for (let i = 0; i < n; i++) app.update(1 / 60); app.render(1 / 60); }, async play(user = 0) { await app.startGame({ userTeam: user }); }, get g() { return app.session.sim.game; } };
+app.render(1 / 60); window.READY = true;
+</script></body></html>

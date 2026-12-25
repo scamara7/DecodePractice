@@ -13,29 +13,25 @@ export const TIERS = {
     shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
     arms: 3, shade: 512,      // how many floodlight groups throw a shadow under each player; soft shadow map size
     stamp: 512, words: 2048, logo: 512, sky: 2048, // wear map width, end zone lettering, midfield mark, sky picture
-    blades: 0, bladePx: 9,    // nodes of real grass; blades narrower than this many pixels are left to the texture
-    bloom: 4, ao: 0, dofTaps: 22, sharpen: 0.35, shafts: 0.6, particles: 0.35, env: 256,
+    bloom: 4, ao: 0, dofTaps: 22, sharpen: 0.35, particles: 0.35, env: 256,
   },
   medium: {                   // current iPhones: about 780 x 1690
     dpr: 2, pixels: 1.45e6, msaa: 4, small: false, aniso: 4, turf: 1024,
     shadow: 1536, shadowTaps: 6, arms: 4, shade: 768,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
-    blades: 28, bladePx: 2.4,
-    bloom: 5, ao: 0, dofTaps: 30, sharpen: 0.35, shafts: 1, particles: 0.6, env: 256,
+    bloom: 5, ao: 0, dofTaps: 30, sharpen: 0.35, particles: 0.6, env: 256,
   },
   high: {                     // laptops and desktops with a real GPU, iPad Pro
     dpr: 2, pixels: 5.0e6, msaa: 4, small: false, aniso: 8, turf: 1024,
     shadow: 2048, shadowTaps: 12, arms: 6, shade: 1024,
     stamp: 1536, words: 4096, logo: 2048, sky: 4096,
-    blades: 110, bladePx: 1.5,
-    bloom: 6, ao: 6, dofTaps: 48, sharpen: 0.3, shafts: 1, particles: 1, env: 256,
+    bloom: 6, ao: 6, dofTaps: 48, sharpen: 0.3, particles: 1, env: 256,
   },
   ultra: {                    // desktop cards with power to spare; 4K and supersampling
     dpr: 3, pixels: 8.9e6, msaa: 8, small: false, aniso: 16, turf: 2048,
     shadow: 4096, shadowTaps: 16, arms: 6, shade: 1536,
     stamp: 2048, words: 4096, logo: 2048, sky: 4096,
-    blades: 300, bladePx: 1.0,
-    bloom: 6, ao: 12, dofTaps: 72, sharpen: 0.25, shafts: 1, particles: 1.6, env: 512,
+    bloom: 6, ao: 12, dofTaps: 72, sharpen: 0.25, particles: 1.6, env: 512,
   },
 };
 

@@ -26,7 +26,7 @@ export function createMatch(env, bus, nav) {
 
   function draw() {
     const h = TEAM[nav.setup.home], a = TEAM[nav.setup.away];
-    const side = (t, cls, note) => `<div class="vs ${cls}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 56 })}<div><span>${note}</span><b>${esc(t.nick)}</b></div></div>`;
+    const side = (t, cls, note) => `<div class="vs ${cls}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary};--n:${t.nick.length}">${logoSVG(t.id, { size: 56 })}<div><span>${note}</span><b>${esc(t.nick)}</b></div></div>`;
     versus(side(a, 'away', a.city) + side(h, 'home', h.city));
     const level = LEVELS.find((x) => x.id === s.difficulty) || LEVELS[1];
     fields(

@@ -23,7 +23,11 @@ export function createFocus(getScope) {
     e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     return e;
   }
-  const home = (scope) => focus(scope.querySelector('[data-default][data-focus]') || items(scope)[0]);
+  const home = (scope) => {
+    const all = items(scope);
+    // Never start on the button that closes the panel: Enter would only undo what was just opened.
+    return focus(all.find((e) => 'default' in e.dataset) || all.find((e) => e.getAttribute('aria-label') !== 'Close') || all[0]);
+  };
 
   function move(dir) {
     const scope = getScope();
@@ -60,5 +64,7 @@ export function createFocus(getScope) {
     lastSign = sign(e);
     e.click();
   }
-  return { move, press, home: () => { const s = getScope(); lastScope = s; return s && home(s); } };
+  /** A menu has just opened: whatever was chosen in the last one must not be what Enter presses in this one. */
+  function reset() { lastSign = ''; lastScope = null; if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); }
+  return { move, press, reset, home: () => { const s = getScope(); lastScope = s; return s && home(s); } };
 }

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Interface, every state</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<!-- Every state of the interface from a sample model, over grass as bright as the game ever draws it.
+     PL.state(name) shows one; PL.states lists them; PL.check() lists text that is cut off or controls that collide;
+     PL.time() is the cost of a frame in milliseconds; PL.log is everything said on the bus. Try ?state=passing. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #3f7a3c; }
+  #grass { position: fixed; inset: 0; background: repeating-linear-gradient(0deg, #4c8a45 0 60px, #437f3e 60px 120px); }
+  #grass i { position: absolute; left: 0; right: 0; height: 3px; background: #e9eee4; opacity: .8; }
+  #field { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #ui { position: fixed; inset: 0; }
+</style></head>
+<body><div id="grass"></div><canvas id="field"></canvas><div id="ui"></div>
+<script type="module">
+import { createUI } from '../../src/ui/ui.js';
+import { createBus } from '../../src/ui/bus.js';
+import { createInput } from '../../src/input/input.js';
+import { createModel } from '../../src/ui/model.js';
+import { TEAMS } from '../../src/football/teams.js';
+import { bookOf } from '../../src/ui/book.js';
+import { domWrites } from '../../src/ui/dom.js';
+import { PLAYS, CALLS, groupsOf } from '../../src/ui/sample-plays.js';
+
+for (let i = 1; i < 8; i++) { const l = document.createElement('i'); l.style.top = `${i * 13}%`; document.getElementById('grass').append(l); }
+const q = new URLSearchParams(location.search), bus = createBus(), root = document.getElementById('ui'), canvas = document.getElementById('field');
+const team = (id) => TEAMS.find((t) => t.id === id), home = team(q.get('home') || 'POR'), away = team(q.get('away') || 'ORL');
+const log = []; bus.on('*', (p, name) => log.push([name, p]));
+const ui = createUI(root, bus), input = createInput(canvas, root, bus);
+if (q.get('device')) bus.emit('device', { kind: q.get('device'), brand: q.get('brand') || 'xbox' });
+
+let m = createModel(home, away);
+const base = () => {
+  m = createModel(home, away);
+  Object.assign(m, { screen: 'game', ratings: Object.fromEntries(TEAMS.map((t, i) => [t.id, { pass: 72 + (i * 7) % 24, run: 70 + (i * 11) % 27, coverage: 68 + (i * 5) % 29, front: 74 + (i * 3) % 22 }])) });
+  Object.assign(m.game, { phase: 'live', quarter: 2, clock: 312, playClock: 14, score: [28, 14], timeouts: [2, 3], possession: 0, down: 3, toGo: 7, spot: { yard: 37, half: 1, text: `${away.abbr} 37` } });
+  m.settings.draw = { w: 1170, h: 2532, fps: 60, tier: 'high' };
+};
+const men = (pre) => {
+  const W = innerWidth, H = innerHeight, at = [[0.8, 0.5], [0.47, 0.47], [0.6, 0.36], [0.33, 0.52], [0.12, 0.44]], n = ['Okafor', 'Brandt', 'Whitlock', 'Reyes', 'Dunn'], r = ['Dig', 'Drag', 'Seam', 'Swing', 'Curl'], open = [0.86, 0.3, 0.05, 0.6, 0.45];
+  return { focusId: 1, charge: 0, charging: false, pressure: 0.3, t: pre ? 0 : 1.7, qb: { x: W * 0.46, y: H * 0.62 },
+    receivers: at.map(([x, y], i) => ({ id: i + 1, slot: 'XYHRZ'[i], num: 80 + i, last: n[i], order: i + 1, open: open[i], sep: open[i] * 4, route: r[i], breakAt: [2.1, 1.1, 1.6, 2.7, 1.9][i], x: W * x, y: H * y, onScreen: true })) };
+};
+const stats = () => ({
+  line: [[7, 14, 0, 7], [0, 7, 7, 0]],
+  team: [{ plays: 61, yards: 402, pass: 268, rush: 134, first: 22, third: [6, 12], fourth: [1, 1], red: [3, 4], turnovers: 1, sacks: [2, 13], penalties: [4, 35], possession: 1012 },
+    { plays: 55, yards: 318, pass: 241, rush: 77, first: 17, third: [4, 13], fourth: [0, 1], red: [2, 3], turnovers: 2, sacks: [4, 27], penalties: [6, 55], possession: 908 }],
+  players: {
+    passing: [{ team: 0, num: 7, name: 'D. Marchetti', cmp: 24, att: 33, yds: 281, td: 3, int: 1, sacks: 2, ttt: 2.6 }, { team: 1, num: 12, name: 'T. Vance', cmp: 21, att: 38, yds: 268, td: 2, int: 2, sacks: 4, ttt: 2.9 }],
+    rushing: [{ team: 0, num: 22, name: 'M. Okonkwo', att: 19, yds: 104, long: 31, td: 1, broken: 6 }, { team: 1, num: 28, name: 'J. Hale', att: 14, yds: 61, long: 12, td: 0, broken: 2 }],
+    receiving: [{ team: 0, num: 11, name: 'C. Okafor', tgt: 11, rec: 8, yds: 121, long: 34, td: 2, sep: 3.1 }, { team: 1, num: 84, name: 'K. Lindqvist', tgt: 9, rec: 6, yds: 88, long: 27, td: 1, sep: 2.2 }],
+    defense: [{ team: 1, num: 54, name: 'R. Castellano', tkl: 11, tfl: 2, sack: 1, int: 0, pd: 1 }, { team: 0, num: 31, name: 'A. Boone', tkl: 7, tfl: 0, sack: 0, int: 2, pd: 3 }],
+  },
+  measured: [{ label: 'Hardest hit', value: '1,640', unit: 'lb', min: 0, max: 2400, who: 'Castellano on Okonkwo' }, { label: 'Top speed', value: '20.9', unit: 'mph', min: 0, max: 24, who: 'Okafor, 34 yard catch' }, { label: 'Fastest throw', value: '57', unit: 'mph', min: 0, max: 65, who: 'Marchetti' }, { label: 'Quickest release', value: '1.4', unit: 's', min: 0, max: 4, who: 'Vance' }],
+});
+const user = (pos, last, num, side = 'O') => ({ id: 0, num, last, pos, side });
+
+const STATES = {
+  title() { m = createModel(home, away); m.ratings = null; },
+  loading() { ui.progress(0.37, 'Teams taking the field'); return ['loading']; },
+  teams: () => ['teams'], match: () => ['match'],
+  practice: () => ['practice', { off: 'mesh', def: 'c1' }], howto: () => ['howto'],
+  settings: () => ['settings', { tab: 'picture' }], game: () => ['settings', { tab: 'game' }], keys: () => ['settings', { tab: 'controls' }],
+  films() { m.films = [{ id: 1, title: 'Okafor takes it 34', detail: 'Dagger against Quarters', yards: '+34', when: '2nd, 5:12' }, { id: 2, title: 'Boone steals the out', detail: 'Cover 3 Buzz against Smash', yards: '0', when: '3rd, 9:40' }]; return ['films']; },
+  callsheet() { m.mode = 'playcall'; m.game.phase = 'playcall'; m.playSheet = { side: 'O', groups: groupsOf(PLAYS), suggested: [{ id: 'dagger' }, { id: 'mesh' }, { id: 'stick' }] }; },
+  callgroup() { STATES.callsheet(); after = () => root.querySelector('.sheet [data-tab="1"]').click(); },
+  callbook() { const b = bookOf(null); m.mode = 'playcall'; m.game.phase = 'playcall'; m.playSheet = { side: 'O', groups: b.off, suggested: [b.off[0].plays[0].id, b.off[1].plays[0].id, b.off[4]?.plays[0].id] }; },
+  calldefense() { m.mode = 'playcall'; m.game.phase = 'playcall'; m.game.possession = 1; m.playSheet = { side: 'D', groups: groupsOf(CALLS), suggested: CALLS.slice(0, 3).map((c) => ({ id: c.id })) }; },
+  presnap() { m.mode = 'offPre'; m.game.phase = 'presnap'; m.play.off = PLAYS[0]; m.passing = men(true); m.audibles = PLAYS.slice(1, 5); m.user = user('QB', 'Marchetti', 7); },
+  hotroute() { STATES.presnap(); after = () => bus.emit('act', { name: 'look', id: 1 }); },
+  audible() { STATES.presnap(); after = () => bus.emit('ui', { name: 'audible' }); },
+  protection() { STATES.presnap(); m.adjust = { title: 'Protection', options: [{ id: 'a', label: 'Slide left', detail: 'Three men go left, the back takes the right edge', on: true }, { id: 'b', label: 'Slide right', detail: 'The other way round' }, { id: 'c', label: 'Everybody blocks', detail: 'Seven stay in, three go out' }] }; },
+  passing() { m.mode = 'pass'; m.game.clockRunning = true; m.passing = men(false); m.user = user('QB', 'Marchetti', 7); },
+  crowded() { STATES.passing(); const W = innerWidth, H = innerHeight; m.passing.receivers.forEach((r, i) => { r.x = [W + 40, W + 60, W * 0.97, -30, W * 0.5][i]; r.y = [H * 0.9, H * 0.88, H * 0.86, H * 0.8, H * 1.2][i]; r.onScreen = false; }); },
+  charging() { STATES.passing(); Object.assign(m.passing, { charging: true, charge: 0.62, mph: 51, pressure: 0.8 }); },
+  running() { m.mode = 'run'; m.runner = { mph: 17.3, stamina: 0.7, gained: 12.4, top: 18.8 }; m.user = user('HB', 'Okonkwo', 22); m.callouts = [{ id: 'x', label: 'Broke the tackle of Hale', value: '860', unit: 'lb', min: 0, max: 2000, x: innerWidth * 0.5, y: innerHeight * 0.48 }]; },
+  air() { m.mode = 'air'; m.passing = men(false); m.user = user('WR', 'Okafor', 11); },
+  defpre() { m.mode = 'defPre'; m.game.phase = 'presnap'; m.game.possession = 1; m.play.def = CALLS[0]; m.user = user('FS', 'Boone', 31, 'D'); },
+  defense() { m.mode = 'def'; m.game.possession = 1; m.user = user('FS', 'Boone', 31, 'D'); },
+  kicking() { m.mode = 'kick'; m.game.phase = 'live'; m.game.down = 4; m.kick = { stage: 'power', aim: 0.1, power: 0.58, accuracy: 0, distance: 47, type: 'fieldgoal', need: 0.74, reach: 60 }; },
+  strike() { STATES.kicking(); m.kick.stage = 'accuracy'; m.kick.accuracy = -0.3; },
+  result() { m.game.phase = 'dead'; m.result = { title: `First down, ${home.city}`, detail: 'Okafor on the dig. Nine yards in the air, three after the catch.', tone: 'good', yards: 12, team: 0, gauges: [{ label: 'Time to throw', value: '2.6', unit: 's', min: 0, max: 5 }, { label: 'Separation', value: '3.1', unit: 'yd', min: 0, max: 6 }, { label: 'Ball speed', value: '51', unit: 'mph', min: 0, max: 65 }], coach: 'You looked left long enough to move the safety off the hash, so the dig opened behind him.' }; },
+  touchdown() { m.game.phase = 'dead'; m.result = { title: 'Touchdown', detail: 'Okonkwo from nine yards out.', tone: 'big', team: 0, yards: 9 }; },
+  choice() { m.game.phase = 'coin'; m.choice = { title: 'You won the toss', detail: 'Wind is out of the north at 9 mph.', options: [{ id: 'kick', label: 'Kick', detail: 'Ball to start the second half', primary: true }, { id: 'receive', label: 'Receive', detail: 'Ball now' }] }; },
+  film() { m.game.phase = 'dead'; m.film = { t: 2.4, dur: 6.2, speed: 0.25, playing: false, cam: 'all22', snapAt: 0.8, throwAt: 3.3, title: 'Dagger against Quarters', layers: { zones: true, eyes: true, routes: false }, notes: [{ t: 1.2, text: 'Two safeties, and both turn to run with the seam.' }, { t: 2.3, text: 'You are still looking left. The near safety takes one step that way, and that is the whole window.' }, { t: 3.3, text: 'Out of your hand as he plants, 2.5 seconds after the snap.' }] }; },
+  pause() { m.game.phase = 'presnap'; m.paused = true; },
+  boxscore() { m.game.phase = 'final'; m.stats = stats(); m.game.quarter = 4; m.game.clock = 0; return ['post']; },
+  measured() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="measured"]').click(); return ['post']; },
+  men() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="receiving"]').click(); return ['post']; },
+  // Exactly what the game hands over when it has nothing to say: everything optional is null or missing.
+  nothing() { m.mode = 'watch'; m.userTeam = null; for (const k of ['user', 'passing', 'runner', 'kick', 'result', 'playSheet', 'adjust', 'choice', 'film', 'stats', 'playbook', 'ratings', 'films', 'callouts', 'audibles']) m[k] = null; m.game.spot = null; m.game.possession = null; },
+};
+let after = null;
+ui.env.still = true;
+const tick = (n = 1) => { for (let i = 0; i < n; i++) { input.poll(m.mode); ui.update(m, 1 / 60); } };
+
+// The few answers the real game would give, so the page can be clicked through by hand.
+bus.on('pause', () => { m.paused = true; }); bus.on('resume', () => { m.paused = false; }); bus.on('quit', () => { state('title'); });
+bus.on('setting', ({ key, value }) => { m.settings[key] = value; }); bus.on('startGame', () => state('presnap')); bus.on('startPractice', () => state('presnap'));
+bus.on('callPlay', () => state('presnap')); bus.on('next', () => state('callsheet'));
+bus.on('filmSeek', ({ t }) => { if (m.film) m.film.t = t; }); bus.on('filmPlay', (p) => { if (m.film) Object.assign(m.film, p); }); bus.on('filmCam', ({ id }) => { if (m.film) m.film.cam = id; });
+
+async function state(name) {
+  after = null; base(); ui.show('game'); tick();
+  const screen = STATES[name]();
+  tick(3);
+  if (screen) ui.show(...screen); else if (m.screen === 'title') ui.show('title');
+  if (after) after();
+  tick(30);
+  await new Promise((r) => setTimeout(r, 380));
+  tick(1);
+}
+/** Text cut off by its own box, things hanging off the screen, and controls on top of each other. */
+function check() {
+  const out = [], W = innerWidth, H = innerHeight, seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().replace(/\s+/g, '.')} "${(e.textContent || '').trim().slice(0, 24)}"`;
+  const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX)) return p; return null; };
+  for (const e of root.querySelectorAll('.ui *')) {
+    if (e.closest('svg, .wipe, .moment, .ticks, .bug-ruler, .mark, .film-rule, .slide-r, .gauge-r, .pix-r, .km, .bug .tos') || !seen(e)) continue;
+    const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own && (e.scrollWidth > e.clientWidth + 2) && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis') out.push(`cut: ${name(e)} ${e.scrollWidth}>${e.clientWidth}`);
+    if (own && !scroller(e)) { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push(`off screen: ${name(e)} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); }
+    if (own && parseFloat(getComputedStyle(e).fontSize) < 12.9 * Math.min(1, ui.env.layout.u)) out.push(`small: ${name(e)} ${getComputedStyle(e).fontSize}`);
+  }
+  const btn = [...root.querySelectorAll('button')].filter((e) => seen(e) && !e.closest('.mk')), top = (e) => { const b = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
+  for (const e of btn) {
+    const b = e.getBoundingClientRect(), s = scroller(e), v = s?.getBoundingClientRect();
+    if (v && (b.top + b.height / 2 > v.bottom || b.left + b.width / 2 > v.right || b.top + b.height / 2 < v.top)) continue;
+    if (Math.min(b.width, b.height) < 43 && innerWidth < 1000) out.push(`small target: ${name(e)} ${Math.round(b.width)}x${Math.round(b.height)}`);
+    if (b.bottom <= H && b.right <= W && !top(e)) out.push(`covered: ${name(e)}`);
+  }
+  return out;
+}
+function time(n = 600) {
+  const w = domWrites(), t = performance.now();
+  for (let i = 0; i < n; i++) { const p = m.passing; if (p) { p.t = (p.t + 1 / 60) % 4; for (const r of p.receivers) { r.x += Math.sin(i / 9 + r.id); r.y += Math.cos(i / 7 + r.id); r.sep = 1 + (i % 30) / 10; } } if (m.runner) { m.runner.mph = 12 + (i % 60) / 10; m.runner.gained = i / 40; } m.game.clock -= 1 / 60; input.poll(m.mode); ui.update(m, 1 / 60); }
+  return { ms: +((performance.now() - t) / n).toFixed(4), writes: +((domWrites() - w) / n).toFixed(1) };
+}
+await ui.ready;
+window.PL = { state, states: Object.keys(STATES), check, time, tick, log, ui, input, bus, get m() { return m; } };
+await state(q.get('state') || 'title');
+const loop = () => { tick(); requestAnimationFrame(loop); };
+if (!q.has('still')) loop();
+window.READY = true;
+</script></body></html>

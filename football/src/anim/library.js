@@ -55,9 +55,24 @@ export async function readLibrary(source) {
   return decodeLibrary(await r.arrayBuffer());
 }
 
-/** Mixes frames a and b of data into out. */
-export function mixFrames(data, a, b, t, out) {
-  const i = a * FRAME, j = b * FRAME, r = 1 - t;
-  for (let k = 0; k < FRAME; k++) out[k] = data[i + k] * r + data[j + k] * t;
+/** Where the quaternions sit inside a frame. */
+export const QUATS = [F.pelvis, F.chest, F.head, ...[0, 1].flatMap((s) => [0, 1, 2, 3].map((i) => F.arm + s * F.armSize + i * 4)), F.leg + 3, F.leg + F.legSize + 3];
+
+/** The mirror image of every frame: left and right change places, everything across flips. */
+export function mirrorFrames(data) {
+  const out = new Float32Array(data.length), n = data.length / FRAME;
+  const quat = (a, b) => { out[a] = data[b]; out[a + 1] = -data[b + 1]; out[a + 2] = -data[b + 2]; out[a + 3] = data[b + 3]; };
+  for (let f = 0; f < n; f++) {
+    const o = f * FRAME;
+    out[o] = -data[o]; out[o + 1] = data[o + 1]; out[o + 2] = data[o + 2];
+    quat(o + F.pelvis, o + F.pelvis); quat(o + F.chest, o + F.chest); quat(o + F.head, o + F.head);
+    for (let s = 0; s < 2; s++) {
+      const a = o + F.arm + s * F.armSize, b = o + F.arm + (1 - s) * F.armSize, l = o + F.leg + s * F.legSize, m = o + F.leg + (1 - s) * F.legSize;
+      for (let i = 0; i < 16; i += 4) quat(a + i, b + i);
+      out[o + F.curl + s] = data[o + F.curl + 1 - s];
+      out[l] = -data[m]; out[l + 1] = data[m + 1]; out[l + 2] = data[m + 2]; quat(l + 3, m + 3);
+      out[l + 7] = -data[m + 7]; out[l + 8] = data[m + 8]; out[l + 9] = data[m + 9]; out[l + 10] = data[m + 10];
+    }
+  }
   return out;
 }

@@ -4,7 +4,7 @@
 import { N, B, PARENT, makePose, makeWorldPose, fk } from '../../src/anim/skeleton.js';
 import { LEG, bulge } from '../../src/anim/ik.js';
 import { qConj, qMul, qNorm, qCopy, qAxis, qRot } from '../../src/core/math.js';
-import { F, FRAME } from '../../src/anim/library.js';
+import { F, FRAME, QUATS } from '../../src/anim/library.js';
 
 const W = makeWorldPose(), t = new Float64Array(12), v = new Float64Array(6);
 
@@ -37,8 +37,6 @@ export function poseToFrame(pose, ground, curl, out = new Float32Array(FRAME), o
 }
 function copyQ(out, o, q, a) { const s = q[a + 3] < 0 ? -1 : 1; for (let k = 0; k < 4; k++) out[o + k] = s * q[a + k]; }
 
-/** All quaternion offsets inside a frame. */
-export const QUATS = [F.pelvis, F.chest, F.head, ...[0, 1].flatMap((s) => [0, 1, 2, 3].map((i) => F.arm + s * F.armSize + i * 4)), F.leg + 3, F.leg + F.legSize + 3];
 
 /** Makes neighbouring frames agree in quaternion sign, so sampling is a plain linear mix. */
 export function alignSigns(data, frames) {
@@ -49,13 +47,4 @@ export function alignSigns(data, frames) {
   return data;
 }
 
-/** Turns a whole pose about the vertical through the ground point, then shifts it. */
-export function movePose(pose, yaw, x = 0, y = 0, z = 0, out = pose) {
-  const c = Math.cos(yaw), s = Math.sin(yaw), px = pose.root[0], pz = pose.root[2];
-  out.root[0] = px * c + pz * s + x; out.root[1] = pose.root[1] + y; out.root[2] = pz * c - px * s + z;
-  qAxis(t, 0, 0, 1, 0, yaw); qMul(t, 4, t, 0, pose.q, 0);
-  if (out !== pose) out.q.set(pose.q);
-  qCopy(out.q, 0, t, 4);
-  return out;
-}
 export { N, B, PARENT, makePose, makeWorldPose, fk, qConj, qNorm };

@@ -26,7 +26,9 @@ export function createPostplay(env) {
   }
 
   function update(m, dt, blocked) {
-    const res = blocked ? null : m.result;
+    const res = m.result;
+    // Behind a menu the card only steps aside: forgetting it would play the whole moment again on the way back.
+    if (blocked && res) { c.show(false); return; }
     if (res !== shown) {
       if (res && (!shown || shown.title !== res.title || shown.detail !== res.detail)) {
         const big = res.tone === 'big';
@@ -68,10 +70,13 @@ export function createCallouts(env) {
       c.show(null);
       const free = x.x === undefined;
       c.dock(free);
-      if (free) { c.move(0.75 * rem, env.bugBottom + (4 + docked * 6.2) * rem); docked++; } else {
+      if (free) { c.px = undefined; c.move(0.75 * rem, env.bugBottom + (4 + docked * 6.2) * rem); docked++; } else {
         const left = x.x > w - 11 * rem;
         c.flip(left);
-        c.move(clamp(x.x, 0.5 * rem, w - 0.5 * rem), clamp(x.y, env.bugBottom + 7 * rem, h - 3 * rem));
+        c.px = clamp(x.x, 0.5 * rem, w - 0.5 * rem); c.py = clamp(x.y, env.bugBottom + 7.6 * rem, h - 3 * rem);
+        // Two measurements of the same moment land on the same spot: the later one drops below the earlier.
+        for (let j = 0; j < i; j++) { const q = pool[j]; if (q.id !== null && q.px !== undefined && Math.abs(q.px - c.px) < 11 * rem && Math.abs(q.py - c.py) < 6.4 * rem) c.py = q.py + 6.4 * rem; }
+        c.move(c.px, c.py);
       }
       if (c.id !== x.id) { c.id = x.id; replay(c.e, 'in'); }
     }

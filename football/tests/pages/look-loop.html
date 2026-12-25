@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Game loop with the real world</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#ui{position:absolute;inset:0;pointer-events:none}</style></head>
+<body><canvas id="c"></canvas><div id="ui"></div><script type="module">
+// The whole game with the real stadium, light and men, without interface and sound. Query: q=tier t=night w=clear sticks=1
+import { App } from '../../src/app/app.js';
+import { createQuality } from '../../src/render/quality.js';
+import { createWorld } from '../../src/render/world.js';
+import { createPost } from '../../src/render/post.js';
+import { SIDELINE_SPOTS } from '../../src/render/sideline.js';
+import { createBus } from '../../src/ui/bus.js';
+import * as standins from './standins.js';
+const q = new URLSearchParams(location.search), sticks = q.get('sticks') === '1', motion = sticks ? standins.motion : await import('../../src/anim/motion.js');
+if (!sticks) await motion.loadMotion(new URL('../../assets/anim/motion.bin', import.meta.url));
+const createAthletes = async (renderer, quality) => { if (sticks) return new standins.StickAthletes(); const m = await import('../../src/render/athlete.js'); return new m.AthleteRenderer(await m.loadAthletes(renderer, new URL('../../assets/models/', import.meta.url)), { max: 48, quality }); };
+const app = new App(document.getElementById('c'), document.getElementById('ui'), { motion, createQuality: (o) => createQuality({ ...o, tier: q.get('q') || 'medium', dynamic: false }), createWorld, createPost, SIDELINE_SPOTS, bus: createBus(), createAthletes, keepBuffer: true });
+app.settings.time = q.get('t') || 'night'; app.settings.weather = q.get('w') || 'clear';
+await app.init(); app.manual = true; app.renderer.info.autoReset = false;
+window.PL = {
+  app, async play(user = 0) { await app.startGame({ userTeam: user, time: app.settings.time, weather: app.settings.weather }); }, get g() { return app.session.sim.game; },
+  advance(n) { for (let i = 0; i < n; i++) { app.update(1 / 60); app.context && app.chooseShot(); if (i % 20 === 19) app.render(1 / 3); } return PL.draw(); },
+  draw() { const r = app.renderer.info; r.reset(); app.render(1 / 60); return { calls: r.render.calls, tris: r.render.triangles, phase: PL.g.phase, shot: app.director.shot }; },
+  look(p, l, fov, dof = 0) { app.director.free = { p: { x: p[0], y: p[1], z: p[2] }, t: { x: l[0], y: l[1], z: l[2] }, fov, tau: 0, dof }; return PL.draw(); },
+};
+app.render(1 / 60); window.READY = true;
+</script></body></html>

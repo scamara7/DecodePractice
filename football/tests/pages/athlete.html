@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Athletes</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- ?shot=lineup|close|back|helmet|stances|game|staff&team=POR&az=20&tier=high. PL.shot(name, options) from the console. -->
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { loadAthletes, AthleteRenderer } from '../../src/render/athlete.js';
+import { TEAMS, TEAM } from '../../src/football/teams.js';
+import { makePose, makeWorldPose, fk } from '../../src/anim/skeleton.js';
+import { qAxis, qMul } from '../../src/core/math.js';
+import { solve, extend } from '../../tools/motion/rig.mjs';
+import { STANCES } from '../../tools/motion/author/stances.mjs';
+
+const Q = new URLSearchParams(location.search), canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 400);
+
+// A plain stadium evening: sky, warm key light, cool fill, bright ribbon boards to reflect.
+const sky = new THREE.Scene(), box = (c, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sky.add(m); };
+sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16).scale(-1, 1, 1), new THREE.ShaderMaterial({ side: THREE.FrontSide, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 d; void main(){ float y = normalize(d).y; vec3 c = mix(vec3(0.34, 0.40, 0.48), vec3(0.16, 0.27, 0.50), smoothstep(0.0, 0.8, y)); c = mix(c, vec3(0.055, 0.10, 0.035), smoothstep(0.02, -0.06, y)); c = mix(c, vec3(0.13, 0.12, 0.12), smoothstep(0.04, 0.05, y) * smoothstep(0.42, 0.40, y)); gl_FragColor = vec4(c, 1.0); }' })));
+for (const [x, z] of [[-30, 22], [30, 22], [-30, -22], [30, -22]]) box('#fff6e4', 26, 11, 4, x, 27, z);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0.01).texture; scene.background = new THREE.Color('#5f6f80');
+const sun = new THREE.DirectionalLight('#fff1dd', 2.6); sun.position.set(-9, 13, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02; sun.shadow.bias = -0.0004; sun.shadow.radius = 2;
+scene.add(sun, sun.target);
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(120, 120).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#3c6a2a', roughness: 1 })); grass.receiveShadow = true; scene.add(grass);
+
+const people = new AthleteRenderer(await loadAthletes(renderer, new URL('../../assets/models/', location.href)), { max: 48, quality: Q.get('tier') || 'high' });
+scene.add(people.group);
+
+const S = { ...STANCES };
+S.stand = extend(S.official, {});
+S.sprint = extend(null, { hips: [0, 0.94, 0], turn: [14, 8, 0], spine: [10, -16, 0], look: [0, 1.6, 9], curl: [0.6, 0.6],
+  L: { hand: [0.10, 1.38, 0.42], in: 'body', elbow: [0.6, -1, -0.4], fingers: [-0.3, 0.8, 0.6], palm: [-1, 0, 0] }, R: { hand: [-0.34, 0.98, -0.22], in: 'body', elbow: [-0.4, 0.2, -1], fingers: [0.1, -0.9, 0.5], palm: [1, 0, 0] },
+  FL: { at: [0.10, -0.62, 0.42], heel: 74, yaw: 0, knee: [0, -0.3, 1] }, FR: { at: [-0.09, 0.36, 0.18], heel: 0, yaw: 0, knee: [0, 0.3, 1] } });
+S.throw = extend(null, { hips: [0, 0.93, 0], turn: [-2, -52, 0], spine: [-4, -26, 6], look: [0, 1.6, 12], curl: [0.2, 0.45],
+  L: { hand: [0.44, 1.36, 0.38], elbow: [0.4, -1, 0], fingers: [0.2, 0.2, 1], palm: [0, -1, 0] }, R: { hand: [-0.34, 1.86, -0.30], elbow: [-1, -0.3, -0.4], fingers: [0.1, 1, -0.2], palm: [0.2, 0.1, 1] },
+  FL: { at: [0.16, 0.44], heel: 0, yaw: 10, knee: [0, 0, 1] }, FR: { at: [-0.20, -0.30], heel: 12, yaw: -60, knee: [-0.5, 0, 0.6] } });
+
+const cache = {};
+function world(name, { x = 0, z = 0, yaw = 0, height = 1.88 } = {}) {
+  let pose = cache[name];
+  if (!pose) {
+    pose = cache[name] = makePose();
+    if (name === 'dive' || name === 'down') { const r = solve(S.sprint, makePose()); pose.q.set((r?.q ? r : r.pose || pose).q); solve(S.sprint, pose); const t = new Float32Array(4); qAxis(t, 0, 1, 0, 0, name === 'dive' ? 1.15 : 1.45); qMul(pose.q, 0, t, 0, pose.q, 0); pose.root[1] = name === 'dive' ? 0.72 : 0.22; } else solve(S[name], pose);
+  }
+  const p = makePose(), t = new Float32Array(4), s = height / 1.88; p.q.set(pose.q); qAxis(t, 0, 0, 1, 0, yaw); qMul(p.q, 0, t, 0, pose.q, 0);
+  const [a, , b] = pose.root, c = Math.cos(yaw), n = Math.sin(yaw); p.root[0] = x + (a * c + b * n) * s; p.root[1] = pose.root[1] * s; p.root[2] = z + (b * c - a * n) * s;
+  return fk(p, s, makeWorldPose());
+}
+
+const LOOKS = [
+  { number: 12, name: 'Calloway', bulk: 0.30, height: 1.92, skin: 0.10, sleeves: false, towel: true }, { number: 88, name: 'Okafor', bulk: 0.10, height: 1.85, skin: 0.85, sleeves: 'long', visor: true },
+  { number: 74, name: 'Brandvold', bulk: 1.00, height: 1.97, skin: 0.35, sleeves: 'elbow', dirt: 0.5 }, { number: 24, name: 'Reyes', bulk: 0.35, height: 1.80, skin: 0.6, sleeves: 'wrist', towel: true },
+];
+const team = TEAM[Q.get('team')] || TEAMS[0], other = TEAM[Q.get('other')] || TEAMS[(TEAMS.indexOf(team) + 1) % TEAMS.length];
+let used = 0;
+const put = (look, pose, at) => { const i = used++; people.setLook(i, { kind: 'player', team, kit: 'home', ...look }); people.setPose(i, world(pose, { height: look.height || 1.88, ...at })); people.setVisible(i, true); };
+const eye = (tx, ty, tz, az, el, dist, fov) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; camera.fov = fov; camera.position.set(tx + Math.sin(a) * Math.cos(e) * dist, ty + Math.sin(e) * dist, tz + Math.cos(a) * Math.cos(e) * dist); camera.lookAt(tx, ty, tz); camera.updateProjectionMatrix(); };
+
+const SHOTS = {
+  lineup(o) { LOOKS.forEach((l, i) => put({ ...l, kit: i % 2 ? 'away' : 'home' }, o.pose || 'stand', { x: (i - 1.5) * 1.05 })); eye(0, 0.98, 0, o.az ?? 0, o.el ?? 4, 9, 15); },
+  close(o) { put(LOOKS[o.who ?? 0], o.pose || 'stand', {}); eye(0, o.y ?? 1.45, 0, o.az ?? 25, o.el ?? 4, o.dist ?? 4, o.fov ?? 14); },
+  stances(o) { (o.poses ? String(o.poses).split(',') : ['three', 'throw', 'sprint', 'dive', 'two', 'wr']).forEach((p, i, a) => put({ ...LOOKS[[2, 0, 3, 1][i % 4]], kit: i % 2 ? 'away' : 'home' }, p, { x: (i - (a.length - 1) / 2) * 1.35 })); eye(0, 0.85, 0, o.az ?? 30, o.el ?? 6, 12, o.fov ?? 17); },
+  staff(o) { put({ kind: 'official', skin: 0.2, height: 1.83, bulk: 0.3 }, 'stand', { x: -1.5 }); put({ kind: 'official', skin: 0.7, height: 1.8, bulk: 0.55 }, 'stand', { x: -0.5, yaw: Math.PI }); put({ kind: 'coach', skin: 0.3, height: 1.8, bulk: 0.8, number: 3 }, 'stand', { x: 0.5 }); put({ ...LOOKS[3], helmet: false }, 'stand', { x: 1.5 }); eye(0, 0.98, 0, o.az ?? 8, 4, 9, 15); },
+  game(o) {
+    const O = ['two', 'two', 'center', 'two', 'two', 'qbGun', 'back', 'wr', 'wr', 'slot', 'te'], ox = [-3, -1.5, 0, 1.5, 3, 0, 1.6, -15, 15, -9, 4.6], oz = [0.4, 0.3, 0.2, 0.3, 0.4, 4.6, 5.2, 0.4, 0.5, 1.4, 0.6];
+    const D = ['three', 'three', 'three', 'three', 'lb', 'lb', 'lb', 'db', 'db', 'safety', 'safety'], dx = [-3.6, -1.1, 1.1, 3.8, -4, 0, 4.5, -14.5, 14.6, -7, 7], dz = [-1, -0.9, -0.9, -1, -4.5, -4.8, -4.4, -6, -5, -12, -13];
+    O.forEach((p, i) => put({ ...LOOKS[i % 4], number: [72, 66, 55, 61, 78, 12, 24, 84, 17, 11, 87][i], bulk: i < 5 ? 0.95 : 0.25, skin: (i * 0.37) % 1 }, S[p] ? p : 'two', { x: ox[i], z: oz[i], yaw: Math.PI }));
+    D.forEach((p, i) => put({ ...LOOKS[(i + 1) % 4], team: other, kit: 'away', number: [94, 97, 91, 99, 52, 56, 44, 21, 23, 31, 35][i], bulk: i < 4 ? 0.9 : 0.35, skin: (i * 0.61) % 1 }, S[p] ? p : 'two', { x: dx[i], z: dz[i] }));
+    put({ kind: 'official' }, 'stand', { x: -8, z: 9, yaw: Math.PI }); eye(o.x ?? 0, 0.7, o.z ?? 0, o.az ?? 0, o.el ?? 17, o.dist ?? 15, o.fov ?? 34);
+  },
+};
+function shot(name = 'lineup', o = {}) {
+  for (let i = 0; i < 48; i++) people.setVisible(i, false);
+  used = 0; SHOTS[name](o); people.group.updateMatrixWorld(); const r = name === 'game' ? 18 : 6, c = sun.shadow.camera; c.left = c.bottom = -r; c.right = c.top = r; c.far = 60; c.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); people.update(camera); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera);
+  return { ...people.stats, calls: renderer.info.render.calls, all: renderer.info.render.triangles };
+}
+window.PL = { shot, people, renderer, camera, scene, world, S };
+window.STATS = shot(Q.get('shot') || 'lineup', Object.fromEntries([...Q].filter(([k]) => !['shot', 'team', 'other', 'tier'].includes(k)).map(([k, v]) => [k, isNaN(v) ? v : Number(v)])));
+window.READY = true;
+</script></body></html>

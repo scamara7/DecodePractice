@@ -27,12 +27,18 @@ def along(v):
     return (side(v) - SHO) @ ARM
 
 
+def toward_ribs(v):
+    """Distance from the arm's axis toward the body, in the plane of the arms."""
+    return (side(v) - SHO) @ np.array([ARM[1], -ARM[0], 0.0])
+
+
 def outline(v):
     """Positive where the jersey exists, zero on its hems."""
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
     f = y - 1.000
+    # the sleeve is what lies around the arm; the side of the chest is just as far 'down the arm' and must stay
     arm = (x > 0.20) & (y < 1.60)
-    f = np.where(arm, np.minimum(f, SLEEVE - along(v)), f)
+    f = np.where(arm, np.minimum(f, SLEEVE - along(v) + 0.4 * ramp(toward_ribs(v), 0.080, 0.125)), f)
     neck = (pads.neck_ring(x, z) - 1.03) * 0.095
     f = np.where((y > 1.46) & (x < 0.16), np.minimum(f, neck), f)
     return f

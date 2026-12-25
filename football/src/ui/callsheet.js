@@ -9,8 +9,8 @@ import { icon } from './icons.js';
 const artOf = (p, side, o = {}) => (side === 'D' ? playArt(null, p, { callFlip: o.flip, ...o }) : playArt(p, null, o));
 const where = (p, side) => (side === 'D' ? [p.front, p.shell] : [p.formation, p.personnel && /^\d/.test(p.personnel) ? `${p.personnel} personnel` : '']).filter(Boolean).join(', ');
 
-export function cardHTML(p, side, { flip = false, on = false, attr = 'data-play' } = {}) {
-  return `<button class="card${on ? ' on' : ''}" ${attr}="${esc(p.id)}" data-focus>${artOf(p, side, { flip })}<b>${esc(p.name)}</b><span>${esc(p.note || where(p, side))}</span></button>`;
+export function cardHTML(p, side, { flip = false, on = false, first = false, attr = 'data-play' } = {}) {
+  return `<button class="card${on ? ' on' : ''}" ${attr}="${esc(p.id)}" data-focus${first ? ' data-default' : ''}>${artOf(p, side, { flip })}<b>${esc(p.name)}</b><span>${esc(p.note || where(p, side))}</span></button>`;
 }
 export function bigHTML(p, side, { flip = false, why = '', call = null } = {}) {
   return `${side === 'D' ? playArt(null, p, { big: true, w: 340, h: 250, callFlip: flip }) : playArt(p, call, { big: true, w: 340, h: 250, flip })}` +
@@ -53,7 +53,7 @@ export function createCallSheet(env, bus) {
     c.tabs(groups.map((x, i) => `<button data-tab="${i}" data-focus class="${i === tab ? 'on' : ''}" aria-pressed="${i === tab}">${esc(x.name)}</button>`).join(''));
     c.grid(g.best
       ? g.items.map((x, i) => `<button class="row${i === 0 ? ' hl' : ''}" data-play="${esc(x.play.id)}" data-focus ${i === 0 ? 'data-default' : ''}>${artOf(x.play, side, { flip })}<div><b>${esc(x.play.name)}</b><span>${esc(where(x.play, side).split(',')[0])}</span><p>${esc(x.why)}</p></div></button>`).join('')
-      : g.items.map((x) => cardHTML(x.play, side, { flip })).join(''));
+      : g.items.map((x, i) => cardHTML(x.play, side, { flip, first: i === 0 })).join(''));
     preview();
   }
   function preview() {

@@ -39,7 +39,7 @@ export function createMarkers(env) {
   function update(m, dt) {
     const p = m.passing, pre = m.mode === 'offPre';
     const active = p && (pre || m.mode === 'pass' || m.mode === 'air') && !m.playSheet && !m.film;
-    const { w, h, rem } = env.layout;
+    const { w, h, rem } = env.layout, tall = env.layout.kind === 'tall', thumbs = env.device === 'touch' && env.layout.kind !== 'wide';
     slots.length = 0;
     if (active) for (const x of p.receivers) if (x.order || x.id === p.focusId) slots.push(x);
     if (slots.length > POOL) slots.length = POOL;
@@ -55,16 +55,21 @@ export function createMarkers(env) {
       c.name(`Read ${x.order}${x.last ? `, ${x.last}` : ''}${x.route ? `, ${x.route}` : ''}`);
 
       // Keep him on screen: a receiver out of frame gets a marker on the edge with an arrow.
-      const mx = 1.9 * rem, top = env.bugBottom + 3 * rem, bottom = h - 1 * rem;
-      const px = clamp(x.x, mx, w - mx), py = clamp(x.y, top, bottom);
+      const mx = 1.9 * rem;
+      let px = clamp(x.x, mx, w - mx), bottom = h - rem;
+      // Nor may he sit under a thumb: upright he waits above the controls, on its side he waits beside them.
+      if (thumbs && x.y > h - (tall ? 14.5 : 12.4) * rem) { if (tall) bottom -= 13.5 * rem; else px = clamp(px, 11 * rem, w - 14.5 * rem); }
+      const top = (tall || px < env.bugRight + 2 * rem ? env.bugBottom + (pre ? 2.6 * rem : 0) : env.layout.kind === 'short' ? 2.4 * rem : rem) + 3 * rem, py = clamp(x.y, top, bottom);
       const out = x.onScreen === false || Math.abs(px - x.x) > 2 || Math.abs(py - x.y) > 2;
       c.off(!out ? null : px > x.x + 2 ? 'l' : px < x.x - 2 ? 'r' : py > x.y ? 'u' : 'd');
 
-      // Two markers may not sit on top of each other: the later read steps up, and eases there.
+      // Two markers may not sit on top of each other: the later read steps up, and eases there. Going over the
+      // earlier ones twice is enough to find a gap among five.
+      const step = (pre || on ? 3.4 : 2.6) * rem;
       let want = 0;
-      for (let j = 0; j < i; j++) {
-        const q = slots[j];
-        if (q.id !== x.id && pool[j].px !== undefined && Math.abs(pool[j].px - px) < 2.9 * rem && Math.abs(pool[j].py - (py + want)) < 2.5 * rem) want = pool[j].py - py - 2.5 * rem;
+      for (let k = 0; k < 2 * i; k++) {
+        const q = pool[k % i];
+        if (q.id !== null && Math.abs(q.px - px) < 2.9 * rem && Math.abs(q.py - (py + want)) < step) want = q.py - py - step;
       }
       c.dy += (want - c.dy) * Math.min(1, dt * 14);
       if (Math.abs(want - c.dy) < 0.5) c.dy = want;
@@ -72,8 +77,8 @@ export function createMarkers(env) {
       c.move(px, py + c.dy);
 
       const open = m.settings?.openness === false && !on ? 0.5 : clamp(x.open ?? 0.5, 0, 1);
-      const step = Math.round(open * 14) / 14;
-      c.jl(-step * jaw, 0); c.jr(step * jaw, 0);
+      const gap = Math.round(open * 14) / 14;
+      c.jl(-gap * jaw, 0); c.jr(gap * jaw, 0);
       const charging = on && p.charging;
       c.charging(charging);
       if (charging) c.ch(p.charge);

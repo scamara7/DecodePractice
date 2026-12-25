@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>World test page</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas><script type="module">
+// Query: t=night|dusk|day  w=clear|cloudy|rain|snow  q=low|medium|high|ultra  home=POR away=ORL  view=qb|...  live=1
+import * as THREE from 'three';
+import { createWorld } from '../../src/render/world.js';
+import { createPost } from '../../src/render/post.js';
+import { createQuality } from '../../src/render/quality.js';
+import { SIDELINE_SPOTS } from '../../src/render/sideline.js';
+import { TEAM } from '../../src/football/teams.js';
+import { B, makePose, fk, makeWorldPose } from '../../src/anim/skeleton.js';
+import { StickAthletes, motion } from './standins.js';
+
+const q = new URLSearchParams(location.search), renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: false, preserveDrawingBuffer: true });
+renderer.info.autoReset = false;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.12, 900), quality = createQuality({ renderer, tier: q.get('q') || 'medium', dynamic: false });
+const home = TEAM[q.get('home') || 'POR'], away = TEAM[q.get('away') || 'ORL'], t0 = performance.now();
+const world = await createWorld(renderer, scene, { home, away, time: q.get('t') || 'night', weather: q.get('w') || 'clear', quality }), build = Math.round(performance.now() - t0);
+const post = createPost(renderer, scene, camera, quality); post.setSize(innerWidth, innerHeight);
+
+// two teams of stick men at the line of scrimmage, enough to judge scale, light and shadows
+const men = new StickAthletes(), W = makeWorldPose(), people = []; scene.add(men.group); for (let i = 0; i < 48; i++) { men.on[i] = 1; men.setVisible(i, false); }
+const add = (team, x, z, yaw, v = 0) => { const i = people.length; men.setLook(i, { team, kit: team === home ? 'home' : 'away', kind: 'player' }); const e = { p: { x, y: 0, z }, v: { x: Math.sin(yaw) * v, z: Math.cos(yaw) * v }, yaw, state: 'up', ph: { scale: 1 }, anim: { phase: i * 1.3 } }; motion.poseWorld(e, W); men.setPose(i, W); men.setVisible(i, true); people.push(e); };
+if (q.get('men') !== '0') {
+  for (const x of [-3.2, -1.6, 0, 1.6, 3.2]) add(home, x, -0.9, 0); add(home, 0.2, -5.6, 0); add(home, 1.9, -6.2, 0.2); add(home, -14, -0.8, 0, 6); add(home, 13, -0.9, 0, 6); add(home, 8.4, -1.8, 0.3, 4); add(home, 5, -0.9, 0);
+  for (const x of [-4.4, -1.4, 1.2, 4.6]) add(away, x, 0.9, Math.PI); for (const x of [-5, 0.6, 5.4]) add(away, x, 5.2, Math.PI); add(away, -13.2, 5.5, Math.PI); add(away, 13.6, 4.8, Math.PI); add(away, -5, 13, Math.PI); add(away, 6, 14, Math.PI);
+  for (const s of SIDELINE_SPOTS.slice(0, 20)) add(s.team ? away : home, s.x, s.z, s.yaw);
+}
+men.update();
+world.setChains({ los: 0, first: 9.144 });
+
+const VIEWS = {
+  qb: { p: [0.4, 5, -14], l: [0, 0.6, 8], fov: 42 }, back: { p: [0.4, 5, 14], l: [0, 0.6, -8], fov: 42 }, side: { p: [-46, 17, 3], l: [0, 0.5, 3], fov: 26 }, low: { p: [19, 0.9, -7], l: [30, 1.7, 5], fov: 40 },
+  aerial: { p: [30, 21, 34], l: [0, 3, 0], fov: 42 }, high: { p: [36, 62, -66], l: [-4, 4, 8], fov: 52 }, turf: { p: [2.4, 1, -3.2], l: [0.4, 0, 0.4], fov: 42 }, hero: { p: [5, 1, -8], l: [0, 1.3, -5.6], fov: 26 },
+  goal: { p: [0, 4.6, 33], l: [0, 4.2, 60], fov: 46 }, south: { p: [2, 6, -24], l: [0, 16, -90], fov: 50 }, top: { p: [0, 150, 0.1], l: [0, 0, 0], fov: 50 }, tall: { p: [0.4, 9.6, -17.5], l: [0, 0.6, 11], fov: 56 }, board: { p: [0, 7, 10], l: [0, 22, 108], fov: 34 },
+};
+window.PL = {
+  THREE, renderer, scene, camera, world, post, build, state: { excitement: 0.3, homeBias: 0.5, clock: 134, score: [17, 14], focus: { x: 0, z: 0 } },
+  async shot(name, over = {}) {
+    const v = { ...VIEWS[name], ...over }; camera.fov = v.fov; camera.aspect = innerWidth / innerHeight; camera.position.set(...v.p); camera.lookAt(...v.l); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    if (v.focus) PL.state.focus = v.focus; else PL.state.focus = { x: 0, z: 0 };
+    for (let i = 0; i < 3; i++) PL.world.update(0.4, { camera, ...PL.state });
+    renderer.info.reset(); const s = performance.now(); PL.world.update(1 / 60, { camera, ...PL.state }); const js = performance.now() - s, inWorld = renderer.info.render.calls; post.render(1 / 60, { focusDist: 6, dof: v.dof || 0 }); renderer.getContext().finish();
+    return { js: +js.toFixed(1), shadeCalls: inWorld, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, tex: renderer.info.memory.textures, ms: Math.round(performance.now() - s), crowd: PL.world.stadium.crowd.stats() };
+  },
+};
+const first = await PL.shot(q.get('view') || 'qb'); PL.first = first;
+if (q.get('live')) { let last = performance.now(); renderer.setAnimationLoop((now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; world.update(dt, { camera, ...PL.state }); post.render(dt, {}); }); }
+window.READY = true;
+</script></body></html>

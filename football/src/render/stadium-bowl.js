@@ -10,7 +10,7 @@ import { Geo, steps } from './stadium-geo.js';
 import { bakeLight } from './stadium-light.js';
 import { FRAGMENT_END, LIGHT_GLSL, NOISE_GLSL, PLAN_GLSL, stadiumMaterial } from './stadium-shaders.js';
 
-export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9 };
+export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9, suite: 10 };
 
 const SPREAD = { low: [1, 1, 2], medium: [1, 2, 2], high: [2, 3, 4], ultra: [2, 4, 6] };
 /** Segments per bay: few on the straight sides, more where the plan bends. */
@@ -34,7 +34,7 @@ export function buildBowl({ quality, colors }) {
   const g = new Geo(), fine = quality === 'high' || quality === 'ultra';
   const C = {
     concrete: new THREE.Color(0.36, 0.355, 0.34), dark: new THREE.Color(0.052, 0.056, 0.064), steel: new THREE.Color(0.12, 0.125, 0.135), white: new THREE.Color(0.62, 0.63, 0.64),
-    seat: colors.seat, club: colors.club, primary: colors.primary, accent: colors.accent, secondary: colors.secondary, warm: new THREE.Color(0.5, 0.42, 0.33),
+    seat: colors.seat, club: colors.club, primary: colors.primary, accent: colors.accent, secondary: colors.secondary, warm: new THREE.Color(0.5, 0.42, 0.33), pad: colors.primary.clone().multiplyScalar(0.75),
   };
   const lit = (d, y, nd, ny, open, k = 1) => { const l = bakeLight(d, y, nd, ny, open); return k === 1 ? l : [l[0] * k, l[1] * k, l[2] * k, l[3] * k]; };
   const set = (kind, color, light) => { g.kind = kind; g.color(color); g.light = light; };
@@ -45,6 +45,7 @@ export function buildBowl({ quality, colors }) {
   const wallRing = ring(TUNNEL.bay + gap, TUNNEL.bay - gap + BAYS, quality);
   set(KIND.metal, C.dark, lit(-0.4, 1.6, -1, 0));
   g.band(wallRing, -0.05, WALL_TOP.pad1, -0.05, WALL_TOP.cap);
+  g.color(C.pad); g.band(wallRing, -0.16, 0, -0.16, WALL_TOP.pad1); g.band(wallRing, -0.16, WALL_TOP.pad1, -0.05, WALL_TOP.pad1);
   g.light = lit(0.1, 2.1, 0, 1); g.color(C.steel);
   g.band(wallRing, -0.05, WALL_TOP.cap, 0.14, WALL_TOP.cap);
   g.band(wallRing, 0.14, WALL_TOP.cap, 0.14, LOWER.y[0]);
@@ -127,9 +128,10 @@ export function buildBowl({ quality, colors }) {
     const y = GLASS.y0 + i * storey, h = 0.16, d = GLASS.d - 0.55;
     set(KIND.metal, C.white, lit(d - 0.2, y, -1, 0)); g.band(cover, d, y - h, d, y + h);
     if (i) { g.light = lit(d + 0.2, y - h - 0.2, 0, -1); g.band(cover, GLASS.d, y - h, d, y - h); }
-    if (i < GLASS.storeys) { g.light = lit(d + 0.2, y + h + 0.1, 0, 1, false, 0.7); g.band(cover, d, y + h, GLASS.d, y + h); }
+    if (i < GLASS.storeys) { set(KIND.suite, C.dark, lit(GLASS.d - 0.4, y + 1.5, -1, 0)); g.band(cover, GLASS.d + 0.05, y + h, GLASS.d + 0.05, y + storey - h, { v0: 0, v1: storey - h * 2 }); set(KIND.metal, C.white, lit(d, y, 0, 1)); g.light = lit(d + 0.2, y + h + 0.1, 0, 1, false, 0.7); g.band(cover, d, y + h, GLASS.d, y + h); }
   }
 
+  roof(g, cover, C, lit, set);
   terrace(g, north, C, lit, set, quality);
   tunnel(g, C, lit, set);
   endWalls(g, C, lit, set);
@@ -154,6 +156,19 @@ function doorway(g, p, C, lit, set) {
   g.quad(at(-w, d0, top), at(w, d0, top), at(w, d1 + 0.1, top), at(-w, d1 + 0.1, top));
   g.quad(at(-w, d1, y0), at(-w, d0, y0), at(-w, d0, top), at(-w, d1, top));
   g.quad(at(w, d0, y0), at(w, d1, y0), at(w, d1, top), at(w, d0, top));
+}
+
+/** The canopy over the upper deck: a thin wing with a deep front edge that carries the floodlights. */
+function roof(g, cover, C, lit, set) {
+  const R = ROOF, front = R.d0 - 0.4;
+  set(KIND.metal, C.white, [0.05, 0.32, 0, 0.16]); g.band(cover, R.d1, R.y1, front, R.y0, { v0: 0, v1: 40 });
+  set(KIND.metal, C.white, lit(front - 0.4, R.y0 + 0.6, -1, 0)); g.band(cover, front, R.y0, front, R.y0 + 1.5);
+  set(KIND.metal, C.concrete, [0.9, 0, 0, 0.02]); g.band(cover, front, R.y0 + 1.5, R.d1, R.y1 + 1.3, { v0: 0, v1: 40 });
+  // ribs under the wing, one per bay, so the underside is not a blank sheet
+  for (let k = Math.ceil(cover[0]); k <= cover[cover.length - 1]; k++) {
+    plan(k + 0.5, front + 0.6, A); const a = [A.x, R.y0 - 0.55, A.z]; plan(k + 0.5, R.d1 - 1, A);
+    set(KIND.plain, C.white, [0.05, 0.5, 0.03, 0.2]); g.bar(a, [A.x, R.y1 - 0.9, A.z], 0.22, 3);
+  }
 }
 
 function terrace(g, north, C, lit, set, quality) {
@@ -284,6 +299,13 @@ export function bowlMaterial(shared, { crowd = 1 } = {}) {
           float back = .55 + .45 * vnoise(vec2(vUv.x * 1.3, top * 5.));
           glow += tint * open * back * (r < .9 ? 1. : .15) * mix(.10, .85, uDark);
           col *= mix(1., .35, open);
+        } else if (vKind == ${KIND.suite}) {
+          // private boxes: a room behind every pane, some dark, some full of light
+          float cell = vUv.x / 5.24, id = floor(cell), x = (fract(cell) - .5) * 5.24, r = hash1(id * 2.3 + floor(vPos.y / 3.) * 7.1), y = vUv.y;
+          vec3 room = mix(vec3(1., .76, .48), vec3(1., .90, .74), hash1(id * 5.1)) * (r < .25 ? .10 : .35 + .65 * r) * (.45 + .55 * smoothstep(.2, 2.6, y));
+          room *= mix(.30, 1., smoothstep(.75, 1.05, y));            // a counter with stools in front of the room
+          float frame = max(smoothstep(2.50 - w.x, 2.50 + w.x, abs(x)), stripe(vUv.x / 1.31, 0., .03, w.x / 1.31));
+          glow += room * (1. - frame * .85) * mix(.16, .62, uDark); col = mix(vec3(.02, .03, .04), col, frame);
         } else if (vKind == ${KIND.door}) {
           float x = abs(vUv.x - .5) * 2., y = vUv.y;
           col = mix(col * .18, vec3(.02), smoothstep(0., .5, y)) ;

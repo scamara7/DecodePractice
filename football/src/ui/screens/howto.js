@@ -1,0 +1,70 @@
+// Read a defense: four short drills. Look at the picture, answer one question, hear why, then run it for real.
+import { node, refs, htmlCell, classCell, esc } from '../dom.js';
+import { playArt } from '../playart.js';
+import { bookOf, findIn } from '../book.js';
+import { icon } from '../icons.js';
+import { footer } from '../screens.js';
+
+const DRILLS = [
+  {
+    title: 'Count the safeties', off: 'verts', def: 'c3sky',
+    ask: 'The safeties stand deepest. How many are deep in the middle before the snap?',
+    options: ['One', 'Two'], right: 0,
+    why: 'One high means three deep, or man to man. The sidelines are covered, so work the seams on either side of him.',
+  },
+  {
+    title: 'Find the empty grass', off: 'flood', def: 'c2',
+    ask: 'Two safeties split the deep field and five men sit underneath. Where is the hole?',
+    options: ['Straight down the middle, short', 'The sideline, behind the corner'], right: 1,
+    why: 'The corner stays low and the safety starts inside. About eighteen yards deep on the sideline is open for one second.',
+  },
+  {
+    title: 'Beat a man with a crowd', off: 'mesh', def: 'c1',
+    ask: 'Everybody has one receiver to follow. Which route makes that hardest?',
+    options: ['Two men crossing at the same depth', 'One man running straight up the field'], right: 0,
+    why: 'The defenders have to run around each other. Throw it as he comes out of the traffic, and lead him.',
+  },
+  {
+    title: 'Lie with your eyes', off: 'dagger', def: 'c4',
+    ask: 'The safeties watch where the quarterback looks. You want to throw to the right. Look where first?',
+    options: ['Right, at your man', 'Left, for about a second'], right: 1,
+    why: 'Hold the safety with a look to the left, then come back. Yellow brackets show who you are looking at, and how much room he has.',
+  },
+];
+
+export function createHowto(env, bus) {
+  const el = node(`<section class="howto paper"><header class="page-h"><h2 data-ref="title"></h2><p data-ref="count"></p></header>
+    <div class="how-art" data-ref="art"></div>
+    <div class="how-text"><p class="how-ask" data-ref="ask"></p><div class="how-opts" data-ref="opts"></div><p class="how-why" data-ref="why"></p></div></section>`);
+  el.append(footer('<button class="btn ink" data-how="run" data-focus>Run it</button><button class="btn flag" data-how="next" data-focus data-default>Next</button>'));
+  const r = refs(el), title = htmlCell(r.title), count = htmlCell(r.count), art = htmlCell(r.art), ask = htmlCell(r.ask), opts = htmlCell(r.opts), why = htmlCell(r.why), whyOn = classCell(r.why, 'show');
+  const next = htmlCell(el.querySelector('[data-how=next]'));
+  let i = 0, pick = -1, book = null;
+
+  function draw() {
+    const d = DRILLS[i], done = pick >= 0, off = findIn(book.off, d.off) || book.off[0].plays[0], def = findIn(book.def, d.def) || book.def[0].plays[0];
+    title(esc(d.title)); count(`<b class="n">${i + 1}</b> of ${DRILLS.length}`);
+    // Before you answer you only see what a quarterback sees: where they stand. The answer adds what they do.
+    const seen = done ? def : { ...def, players: Object.fromEntries(Object.entries(def.players).map(([s, p]) => [s, { u: p.u, d: p.d }])) };
+    art(playArt(off, seen, { big: true, w: 340, h: env.layout.kind === 'tall' ? 265 : 240 }));
+    ask(esc(d.ask));
+    opts(d.options.map((t, k) => `<button data-answer="${k}" data-focus class="${!done ? '' : k === d.right ? 'right' : k === pick ? 'wrong' : ''}">${esc(t)}${done && k === d.right ? icon('check') : done && k === pick ? icon('close') : ''}</button>`).join(''));
+    why(done ? `<b>${pick === d.right ? 'Yes.' : 'Not this time.'}</b> ${esc(d.why)}` : ''); whyOn(done);
+    next(i < DRILLS.length - 1 ? 'Next' : 'Done');
+  }
+  const go = (n) => { i = n; pick = -1; draw(); };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'), d = b?.dataset;
+    if (!d) return;
+    if (d.answer) { if (pick < 0) { pick = +d.answer; bus.emit('sound', { name: 'select' }); draw(); } }
+    else if (d.how === 'run') { bus.emit('sound', { name: 'select' }); bus.emit('startPractice', { off: DRILLS[i].off, def: DRILLS[i].def, flip: false, spot: 60, hash: 0, userTeam: 0, time: 'day', weather: 'clear' }); }
+    else if (d.how === 'next') { bus.emit('sound', { name: 'move' }); if (i < DRILLS.length - 1) go(i + 1); else el.querySelector('[data-go=back]').click(); }
+  });
+  return {
+    el, covers: true,
+    enter(params, model) { book = bookOf(model); if (model) env.teamInk(el, model.teams[0], model.teams[1]); go(0); },
+    back() { if (i > 0) { go(i - 1); return true; } return false; },
+    relayout() { if (book) draw(); },
+    step(d) { go(Math.max(0, Math.min(DRILLS.length - 1, i + d))); },
+  };
+}

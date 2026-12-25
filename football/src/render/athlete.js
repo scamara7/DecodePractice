@@ -1,0 +1,142 @@
+// Everybody on the field and beside it: players, officials and coaches, drawn with a handful of draw calls.
+//
+//   const assets = await loadAthletes(renderer, new URL('assets/models/', document.baseURI));
+//   const people = new AthleteRenderer(assets, { max: 48, quality });   scene.add(people.group)
+//   people.setLook(i, look)      when a man changes (see LookTable.set in athlete-look.js for the fields)
+//   people.setPose(i, W)         every frame, W = { p, q, scale } as made by fk()
+//   people.setVisible(i, on)     people.update(camera) once per frame before rendering
+//
+// Each person is one row in a bone texture and one row in a look texture. A mesh per body kind and level of detail
+// draws all the people who are at that level this frame, so the cost in draw calls does not depend on the crowd.
+import * as THREE from 'three';
+import { readAthleteFile, levelAttributes, crowdGeometry } from './athlete-mesh.js';
+import { Rig, TEXELS } from './athlete-rig.js';
+import { Atlas } from './athlete-atlas.js';
+import { LookTable } from './athlete-look.js';
+import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
+import { tierOf } from './quality.js';
+
+const PEOPLE = 64;          // rows in the textures; more than any scene needs, small enough not to matter
+const REACH = 1.35;         // radius around the pelvis that holds a man in any pose, metres at scale 1
+const LEVELS = 3;
+
+// How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, which
+// level casts the shadow, and whether cloth weave is drawn.
+const BUDGET = {
+  low: { finest: 2, near: 520, mid: 150, shadow: 2, detail: 0 },
+  medium: { finest: 5, near: 430, mid: 115, shadow: 2, detail: 1 },
+  high: { finest: 14, near: 330, mid: 90, shadow: 1, detail: 1 },
+  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, detail: 1 },
+};
+
+/** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
+export async function loadAthletes(renderer, baseURL) {
+  const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
+  const [file, atlas] = await Promise.all([
+    fetch(new URL('athlete.bin', base)).then((r) => { if (!r.ok) throw new Error(`athlete.bin: ${r.status}`); return r.arrayBuffer(); }),
+    new Atlas(PEOPLE).load(base),
+  ]);
+  const { header, models } = readAthleteFile(file);
+  return { renderer, header, atlas, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+}
+
+export class AthleteRenderer {
+  constructor(assets, { max = 48, quality = 'high' } = {}) {
+    if (max > PEOPLE) throw new Error(`at most ${PEOPLE} people`);
+    this.assets = assets; this.max = max; this.quality = quality; this.renderer = assets.renderer;
+    this.group = new THREE.Group(); this.group.name = 'athletes';
+    this.looks = new LookTable(PEOPLE, assets.atlas);
+    this.bones = new Float32Array(PEOPLE * TEXELS * 4);
+    this.boneTexture = new THREE.DataTexture(this.bones, TEXELS, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
+    this.uniforms = {
+      uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, uLogos: { value: assets.atlas.logos }, uFace: { value: assets.atlas.face },
+      uPeople: { value: PEOPLE }, uDetail: { value: 1 },
+    };
+    this.material = athleteMaterial(assets.header, this.uniforms);
+    this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
+    this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
+    this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
+    this.centre = new Float32Array(max * 4);                  // pelvis and size
+    this.order = []; this.distance = new Float32Array(max);
+    this.meshes = {}; this.shadows = {};
+    for (const [kind, levels] of Object.entries(assets.levels)) {
+      this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
+      this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, true));
+    }
+    this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.size = new THREE.Vector2();
+    this.stats = { drawn: 0, triangles: 0, calls: 0 };
+    for (let i = 0; i < max; i++) this.looks.set(i, { kind: 'player' });
+  }
+
+  addMesh(name, shared, shadowOnly) {
+    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, this.material);
+    m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
+    m.userData.count = 0; m.userData.triangles = shared.triangles;
+    if (shadowOnly) {
+      // People outside the picture still throw shadows into it, and shadows need less detail than the picture: these
+      // meshes exist only while a shadow map is being drawn.
+      m.onBeforeShadow = () => { g.instanceCount = m.userData.count; };
+      m.onAfterShadow = () => { g.instanceCount = 0; };
+    }
+    this.group.add(m);
+    return m;
+  }
+
+  /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet }. */
+  setLook(i, look) {
+    this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
+    this.looks.set(i, look);
+  }
+
+  setPose(i, W) {
+    const s = W.scale ?? 1, o = i * 4;
+    this.assets.rig.write(W, this.bones, i * TEXELS * 4);
+    this.centre[o] = W.p[0]; this.centre[o + 1] = W.p[1]; this.centre[o + 2] = W.p[2]; this.centre[o + 3] = s;
+    this.posed[i] = 1;
+  }
+
+  setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
+
+  /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. */
+  update(camera) {
+    const b = BUDGET[tierOf(this.quality)], { centre, distance, order } = this, e = camera.matrixWorld.elements;
+    camera.updateMatrixWorld();
+    this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix, camera.coordinateSystem);
+    this.renderer.getDrawingBufferSize(this.size);
+    this.uniforms.uDetail.value = b.detail;
+    const lens = camera.projectionMatrix.elements[5] * this.size.y * 0.5 * 1.9;     // pixels per man at one metre
+    order.length = 0;
+    for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.userData.count = 0;
+    for (let i = 0; i < this.max; i++) {
+      if (!this.visible[i] || !this.posed[i]) { this.level[i] = -1; continue; }
+      const o = i * 4, dx = centre[o] - e[12], dy = centre[o + 1] - e[13], dz = centre[o + 2] - e[14];
+      distance[i] = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      this.sphere.center.set(centre[o], centre[o + 1], centre[o + 2]); this.sphere.radius = REACH * centre[o + 3];
+      if (this.frustum.intersectsSphere(this.sphere)) order.push(i); else this.level[i] = -1;
+      this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
+    }
+    order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
+    let finest = b.finest;
+    for (const i of order) {
+      const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
+      let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
+      if (l === 0 && finest-- <= 0) l = 1;
+      this.level[i] = l; this.put(this.meshes[this.kind[i]][l], i);
+    }
+    const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
+    for (const k in this.meshes) for (const m of this.meshes[k]) {
+      const n = m.userData.count; m.geometry.instanceCount = n; m.visible = n > 0; this.send(m);
+      if (n) { st.calls++; st.triangles += n * m.userData.triangles; }
+    }
+    for (const k in this.shadows) for (const m of this.shadows[k]) { m.visible = m.userData.count > 0; m.geometry.instanceCount = 0; this.send(m); }
+    this.boneTexture.needsUpdate = true;
+  }
+
+  put(mesh, i) { mesh.geometry.attributes.aWho.array[mesh.userData.count++] = i; }
+  send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }
+
+  dispose() {
+    for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.geometry.dispose();
+    this.material.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
+  }
+}

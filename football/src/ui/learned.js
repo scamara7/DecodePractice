@@ -33,8 +33,8 @@ export const HINTS = [
   { id: 'escape', mode: 'pass', after: ['jaws'], by: ['throwAway', 'tuck', 'pumpfake'], times: 2, text: {
     touch: 'Slide off Throw while you hold it: down throws it away, left tucks and runs, up is a pump fake.',
     pad: '{throwAway} throws it away. {tuck} tucks and runs. {pumpfake} is a pump fake.', keys: '{throwAway} throws it away. {tuck} tucks and runs. {pumpfake} is a pump fake.' } },
-  { id: 'moves', mode: 'run', by: ['jukeL', 'jukeR', 'truck', 'spin', 'stiffarm', 'hurdle', 'dive'], times: 6, text: {
-    touch: 'Flick on the right side: left or right to juke, up to lower your pads, down to spin. Double tap dives.',
+  { id: 'moves', mode: 'run', by: ['skill', 'jukeL', 'jukeR', 'truck', 'spin', 'stiffarm', 'hurdle', 'dive'], times: 6, text: {
+    touch: 'Push the stick to its edge to sprint. Flick on the right: sideways to juke, up to lower your pads, down to spin.',
     pad: 'Flick the right stick: sideways to juke, up to lower your pads, down to spin. {hurdle} hurdles.', keys: '{jukeL} {jukeR} juke, {truck} lowers your pads, {spin} spins, {hurdle} hurdles.' } },
   { id: 'air', mode: 'air', side: 'O', by: ['catchHigh', 'catchSecure', 'catchRun'], times: 3, text: {
     touch: 'You are the receiver now. High point it in a crowd, secure it over the middle.',
@@ -45,7 +45,7 @@ export const HINTS = [
   { id: 'tackle', mode: 'def', by: ['tackle', 'hitstick', 'dive', 'swat', 'pick'], times: 5, text: {
     touch: 'Wrap up is safe. Flick up on it for the big hit: miss and he is gone.',
     pad: '{tackle} wraps up. Right stick up is the big hit: miss and he is gone.', keys: '{tackle} wraps up. {hitstick} is the big hit: miss and he is gone.' } },
-  { id: 'kick', mode: 'kick', by: ['kickSwing'], times: 3, text: {
+  { id: 'kick', mode: 'kick', by: ['kickSwing', 'kick'], times: 3, text: {
     touch: 'Drag to aim. Tap Kick to start, tap at the power you want, tap again on the center line.',
     all: 'Aim left or right. {kick} starts it, {kick} sets the power, {kick} on the center line strikes it.' } },
 ];

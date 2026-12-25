@@ -67,14 +67,14 @@ vec2 cellOf(int variant, int view, int frame) { int i = (variant * ${VIEWS} + vi
 
 const SEAT_GLSL = /* glsl */`
 uniform sampler2D uSeats, uSeatLight, uShirt, uExtra;
-uniform vec4 uCrew;          // how far the chain crew has walked (x, z), clothing brightness
+uniform vec4 uCrew;          // how far the chain crew has walked up the field: the man with the box, the men with the chain; clothing brightness
 ivec2 texelOf(float seat) { int i = int(seat + .5); return ivec2(i % ${TABLE}, i / ${TABLE}); }
 vec3 skinTone(float k) {     // light to dark, linear
   return k < .35 ? mix(vec3(.72, .46, .34), vec3(.56, .32, .21), k / .35) : k < .7 ? mix(vec3(.56, .32, .21), vec3(.26, .125, .07), (k - .35) / .35) : mix(vec3(.26, .125, .07), vec3(.075, .036, .022), (k - .7) / .3);
 }
 /** Staff ignore the game, some people never sit down. */
 void applyRole(inout Fan f, inout vec3 p, float code, vec4 r) {
-  if (code > 251.5 && code < 253.5) { f.up = f.clap = f.sad = f.towel = 0.; f.stand = 1.; if (code < 252.5) p.xz += uCrew.xy; }
+  if (code > 251.5 && code < 253.5) { f.up = f.clap = f.sad = f.towel = 0.; f.stand = 1.; if (code < 252.5) p.z += p.x < 0. ? uCrew.x : uCrew.y; }
   else if (code > 254.5) f.stand = 1.;
 }
 /** Light on a fan for a direction n: the four baked numbers bent by direction, plus the sun. */
@@ -113,6 +113,7 @@ function seatTable({ home, away, extras }) {
   const dress = (s, visitor, passion) => {
     const w = visitor ? wearAway() : wearHome(), fade = rng.range(0, 0.18), gain = rng.range(0.66, 1.0);
     tmp.copy(w.shirt); const g = (tmp.r + tmp.g + tmp.b) / 3; s.shirt = [lerp(tmp.r, g, fade) * gain, lerp(tmp.g, g, fade) * gain, lerp(tmp.b, g, fade) * gain];
+    s.shirt = s.shirt.map((v) => v / (1 + 0.55 * v));       // worn cotton, never paper white: keeps the stands from sparkling
     s.trim = [w.trim.r, w.trim.g, w.trim.b]; s.visitor = visitor; s.passion = passion;
     const u = rng.next(); s.skin = u < 0.56 ? rng.range(0, 0.34) : u < 0.76 ? rng.range(0.34, 0.62) : rng.range(0.62, 1);
   };
@@ -265,7 +266,7 @@ function photographAtlas(renderer, level, geometry) {
   const keep = { target: renderer.getRenderTarget(), color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(), auto: renderer.autoClear };
   renderer.setRenderTarget(target); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.clear(); renderer.render(scene, cam);
   renderer.setRenderTarget(keep.target); renderer.setClearColor(keep.color, keep.alpha); renderer.autoClear = keep.auto;
-  material.dispose();
+  material.dispose(); g.dispose();
   target.texture.anisotropy = 1;
   return { target, grid: new THREE.Vector4(cols, rows, level.variants, 1 / height) };
 }
@@ -372,7 +373,7 @@ function fourMaterial(shared, u) {
         float n = mod(aSeat, 8.), s0 = floor(aSeat / 8.); ivec2 k = texelOf(s0), k2 = texelOf(s0 + n - 1.);
         vec4 a = texelFetch(uSeats, k, 0), b = texelFetch(uSeats, k2, 0), L = texelFetch(uSeatLight, k, 0); vec4 r = seatRandom(s0);
         float w = max(1., n), code = floor(texelFetch(uShirt, k, 0).a * 255. + .5); vec3 mid = (a.xyz + b.xyz) * .5, along = n > 1.5 ? (b.xyz - a.xyz) / (n - 1.) : vec3(cos(a.w), 0., -sin(a.w)) * .5;
-        if (code > 251.5 && code < 252.5) mid.xz += uCrew.xy;
+        if (code > 251.5 && code < 252.5) mid.z += mid.x < 0. ? uCrew.x : uCrew.y;
         vMood = moodAt(mid, 0., r.w); vMood2 = moodAt(mid, 1., r.w); vWave = waveAt(mid);
         float tall = max(max(vMood.x, vMood2.x), vWave) > .02 || code > 251.5 ? 2.5 : 1.55;
         vec3 eye = cameraPosition - mid - vec3(0., 1., 0.), to = normalize(vec3(eye.x, 0., eye.z)); float pitch = length(along); vec3 dir = along / pitch;
@@ -440,7 +441,7 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const px = renderer.getDrawingBufferSize(size).y * now[6] / 2; order.length = 0;
     for (const b of blocks) {
-      const dist = Math.hypot(b.cx - now[0], b.cy - now[1], b.cz - now[2]);
+      const gone = b.walks ? (b.cx < 0 ? U.uCrew.value.x : U.uCrew.value.y) : 0, dist = Math.hypot(b.cx - now[0], b.cy - now[1], b.cz + gone - now[2]);
       sphere.center.set(b.cx, b.cy, b.cz); sphere.radius = b.r + 2 + dist * 0.045 + (b.walks ? 60 : 0);     // slack, so a slow pan does not rebuild every frame
       if (!frustum.intersectsSphere(sphere)) continue;
       b.px = px / Math.max(1, dist - b.r * 0.6); order.push(b);
@@ -465,6 +466,7 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
     touchdown: { m: [1, 0.05, 0.94, 0], hold: 5, fade: 6, towel: 0.35, energy: 1 }, bigplay: { m: [0.92, 0.30, 0.58, 0], hold: 1.8, fade: 3.5, towel: 0.1, energy: 0.8 },
     sack: { m: [0.95, 0.25, 0.68, 0], hold: 2, fade: 3.5, towel: 0.15, energy: 0.9 }, turnover: { m: [1, 0.1, 0.88, 0], hold: 3.5, fade: 4.5, towel: 0.25, energy: 1 },
     thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.6 },
+    score: { m: [0.90, 0.50, 0.50, 0], hold: 2.5, fade: 4, towel: 0.2, energy: 0.8 },
     dismay: { m: [0.55, 0, 0, 0.82], hold: 2.2, fade: 4, towel: 0, energy: 0.2 }, hush: { m: [0.30, 0.02, 0, 0.35], hold: 2.5, fade: 4, towel: 0, energy: 0.2 }, applause: { m: [0.45, 0.72, 0.05, 0], hold: 2.5, fade: 3, towel: 0, energy: 0.3 },
   };
   const start = (side, kind) => { burst[side] = { ...PEAK[kind], t: 0, total: PEAK[kind].hold + PEAK[kind].fade }; };
@@ -476,11 +478,11 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
       const winner = good >= 0 ? 'home' : 'away', loser = good >= 0 ? 'away' : 'home';
       if (at) U.uFocus.value.set(at.x, at.z, 150);
       if (kind === 'wave') { wave = 0; return; }
-      if (kind === 'groan') { start(loser === 'home' ? 'home' : 'home', 'dismay'); start('away', 'applause'); return; }
+      if (kind === 'groan') { start(winner, 'dismay'); start(loser, 'applause'); return; }   // good says whose chance it was
       if (kind === 'thirdDown') { start('home', 'thirdDown'); return; }
       if (kind === 'kickoff') { start('home', 'kickoff'); start('away', 'applause'); return; }
       if (!PEAK[kind]) return;
-      start(winner, kind); start(loser, kind === 'bigplay' || kind === 'sack' ? 'hush' : 'dismay');
+      start(winner, kind); start(loser, kind === 'bigplay' || kind === 'sack' || kind === 'score' ? 'hush' : 'dismay');
     },
     update(dt, { camera, excitement = 0.2, homeBias = 0, focus = null, force = false } = {}) {
       clock += dt;
@@ -507,8 +509,8 @@ export function createCrowd({ renderer, shared, home, away, quality, extras = []
       const h = U.uHabit.value; h.x = now.towel; if (focus) { h.z = damp(h.z, focus.x, 1.4, dt); h.w = damp(h.w, focus.z, 1.4, dt); }
       if (camera) choose(camera, force);
     },
-    /** Move the chain gang, metres from where they were placed. */
-    setCrew(x, z) { U.uCrew.value.x = x; U.uCrew.value.y = z; },
+    /** Walk the chain gang, metres up the field from where they were placed: the man with the box, the two with the chain. */
+    setCrew(box, chain) { U.uCrew.value.x = box; U.uCrew.value.y = chain; },
     atlas: atlas.target, seats: table, uniforms: U,
     stats: () => ({ near: near.n, mid: mid.n, far: far.n, figure: figure.index.count / 3, atlas: [atlas.target.width, atlas.target.height] }),
     dispose() { for (const l of [near, mid, far]) { l.mesh.geometry.dispose(); l.mesh.material.dispose(); } figure.dispose(); card.dispose(); atlas.target.dispose(); for (const k in table.uniforms) table.uniforms[k].value.dispose(); },

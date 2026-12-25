@@ -1,0 +1,40 @@
+// Reads assets/models/athlete.bin (written by tools/model/export.py) into three.js geometry. Everything stays in the
+// compact integer formats of the file; the GPU expands it.
+import * as THREE from 'three';
+
+const TYPES = { position: [Int16Array, 4, true], normal: [Int8Array, 4, true], bones: [Uint8Array, 4, false], weights: [Uint8Array, 4, true], paint: [Int16Array, 4, false], lean: [Int8Array, 4, true], heavy: [Int8Array, 4, true] };
+const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy' };
+
+/** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. */
+export function readAthleteFile(buffer) {
+  const size = new DataView(buffer).getUint32(0, true), base = 4 + size;
+  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
+  if (header.format !== 1) throw new Error(`athlete file format ${header.format} is not supported`);
+  const models = {};
+  for (const [name, levels] of Object.entries(header.models)) {
+    models[name] = levels.map((l) => {
+      const a = { vertices: l.vertices, triangles: l.triangles };
+      for (const [k, [at, count]] of Object.entries(l.arrays)) a[k] = new (k === 'index' ? Uint16Array : TYPES[k][0])(buffer, base + at, count);
+      return a;
+    });
+  }
+  return { header, models };
+}
+
+/** Vertex buffers of one level, shared by every mesh that draws it. */
+export function levelAttributes(level) {
+  const out = { index: new THREE.BufferAttribute(level.index, 1), attributes: {}, triangles: level.triangles };
+  for (const [k, [, size, norm]] of Object.entries(TYPES)) out.attributes[NAMES[k]] = new THREE.BufferAttribute(level[k], size, norm);
+  return out;
+}
+
+/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures. */
+export function crowdGeometry(shared, max) {
+  const g = new THREE.InstancedBufferGeometry();
+  g.setIndex(shared.index);
+  for (const [k, a] of Object.entries(shared.attributes)) g.setAttribute(k, a);
+  const who = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); who.setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('aWho', who); g.instanceCount = 0;
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+  return g;
+}

@@ -29,7 +29,7 @@ export function createLoading() {
   const r = refs(el), label = textCell(r.label), pct = textCell(r.pct), fill = scaleCell(r.fill), ptr = slideCell(r.ptr);
   return {
     el, covers: true,
-    enter(p) { this.progress(p.progress ?? 0, p.label); },
+    enter(p) { if (p.progress !== undefined) this.progress(p.progress, p.label); },
     progress(f, text) { f = clamp(f, 0, 1); fill(f); ptr(f); pct(String(Math.round(f * 100))); if (text) label(text); },
   };
 }

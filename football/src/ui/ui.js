@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, htmlCell, moveCell } from './dom.js';
+import { node, refs, classCell, htmlCell, moveCell, attrCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -15,6 +15,7 @@ import { createControls } from './controls.js';
 import { createPostplay, createCallouts } from './postplay.js';
 import { createPanels } from './panels.js';
 import { createCallSheet } from './callsheet.js';
+import { createKick } from './kick.js';
 import { createFilm } from './film.js';
 import { createLearned } from './learned.js';
 import { createFocus } from './focus.js';
@@ -51,7 +52,7 @@ export function createUI(rootElement, bus) {
 
   const env = {
     layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
-    learned: createLearned(), bugBottom: 100, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    learned: createLearned(), bugBottom: 100, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
       el.style.setProperty('--team', inkOn('#ffffff', team.colors));
@@ -60,15 +61,15 @@ export function createUI(rootElement, bus) {
   };
 
   const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
-  const panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus);
+  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus);
   const hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
   r.under.append(panels.strip, hint);
   r.hud.prepend(markers.el, callouts.el);
-  r.hud.append(bug.el, controls.el, post.el, panels.el, sheet.el, film.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, panels.el, sheet.el, film.el);
   const screens = createScreens(r.screens, env, bus, { wipe });
 
   const hudOn = classCell(r.hud, 'show'), underMove = moveCell(r.under);
-  const pauseOn = classCell(r.pauseB, 'show');
+  const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -82,6 +83,14 @@ export function createUI(rootElement, bus) {
   /** Everything per frame. Cheap by construction: each piece compares before it writes. */
   function update(m, dt = 1 / 60) {
     if (disposed) return;
+    draw(m, dt);
+    const s = scope();
+    if (s !== scopeWas) { scopeWas = s; if (!screens.open) { focus.reset(); if (s && env.device !== 'touch') focus.home(); } }
+    // The controls have to know who owns the buttons this frame: a menu, or the man on the field.
+    if (api.menuOpen !== menuWas) { menuWas = api.menuOpen; bus.emit('menu', { open: menuWas }); }
+  }
+  let menuWas = null, scopeWas = null;
+  function draw(m, dt) {
     model = m;
     const k = m.teams[0].id + m.teams[1].id;
     if (k !== kits) { kits = k; applyColors(m); }
@@ -102,9 +111,10 @@ export function createUI(rootElement, bus) {
     if (!inGame) return;
 
     const covered = menu || !!m.film;
+    hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     env.sheetOpen = !!m.playSheet && !covered;
     bug.update(m);
-    film.update(m, menu);
+    film.update(m, menu); filming(film.open); calling(env.sheetOpen);
     sheet.update(m, covered);
     panels.update(m, covered || !!m.playSheet);
     post.update(m, dt, covered || !!m.playSheet || panels.modal);
@@ -114,13 +124,17 @@ export function createUI(rootElement, bus) {
     const text = covered || panels.open ? '' : controls.hint(m);
     if (text) hintIn(text);
     hintOn(!!text);
-    pauseOn(!covered);
+    pauseOn(!covered && !(panels.open && env.layout.kind === 'short')); // a panel fills the right of a phone on its side
   }
 
   function setLayout(l) {
     env.layout = l;
+    root.style.setProperty('--w', `${l.w}px`); root.style.setProperty('--h', `${l.h}px`);
     // Where the scorebug ends, in CSS pixels. Read once per resize, never per frame.
-    requestAnimationFrame(() => { env.bugBottom = bug.el.getBoundingClientRect().bottom - root.getBoundingClientRect().top || 100; underMove(0, env.bugBottom); });
+    requestAnimationFrame(() => {
+      const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect();
+      env.bugBottom = b.bottom - o.top || 100; env.bugRight = b.right - o.left; underMove(0, env.bugBottom);
+    });
     sheet.relayout(); screens.relayout();
   }
 
@@ -172,7 +186,7 @@ export function createUI(rootElement, bus) {
     bus.on('nav', ({ dir }) => {
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();
-      else if (dir === 'tabL' || dir === 'tabR') { const d = dir === 'tabL' ? -1 : 1; if (screens.open) screens.step(d); else if (sheet.open) sheet.step(d); } else if (focus.move(dir)) bus.emit('sound', { name: 'move' });
+      else if (dir === 'tabL' || dir === 'tabR') { const d = dir === 'tabL' ? -1 : 1; if (screens.open) screens.step(d); else if (sheet.open) { sheet.step(d); focus.home(); } } else if (focus.move(dir)) bus.emit('sound', { name: 'move' });
     }),
   ];
   function back() {
@@ -197,7 +211,7 @@ export function createUI(rootElement, bus) {
     setLayout(env.layout);
   });
 
-  return {
+  const api = {
     update,
     /** 'loading' 'title' 'teams' 'match' 'practice' 'films' 'howto' 'settings' 'pause' 'post' 'game' */
     show: (screen, params) => screens.show(screen, params),
@@ -208,4 +222,5 @@ export function createUI(rootElement, bus) {
     ready, env, root,
     dispose() { disposed = true; stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };
+  return api;
 }

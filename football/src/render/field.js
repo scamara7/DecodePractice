@@ -1,0 +1,282 @@
+// The playing surface: one quad and one shader. Every line, number, letter and mowing band is worked out per pixel
+// from the position on the field, so paint stays sharp at any resolution and any distance, and nothing shimmers:
+// lines are averaged over the pixel exactly, the blades live in a mipmapped tile.
+import * as THREE from 'three';
+import { FIELD, YD, IN, FT } from '../core/units.js';
+import { WALL } from './stadium-shape.js';
+import { logoSVG } from '../football/logos.js';
+
+const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
+const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
+const TILE = 1.44;                                           // metres of turf in one tile of blades
+const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
+
+// ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
+/** RGBA: brightness of the blades, slope x, slope z, and slow blotches for large-scale variation. */
+export function turfTile(size, seed = 7) {
+  const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.16); let k = seed;
+  const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE;
+  const count = Math.round(16500 * TILE * TILE);
+  for (let i = 0; i < count; i++) {
+    // blades lie mostly along the mowing direction (z), older ones first and darker
+    const x = rnd() * size, y = rnd() * size, a = Math.PI / 2 + (rnd() + rnd() + rnd() - 1.5) * 1.5, len = (0.018 + rnd() * 0.026) * px, w = Math.max(0.7, (0.0014 + rnd() * 0.0014) * px), age = i / count;
+    const tone = (0.30 + 0.45 * age) * (0.72 + 0.56 * rnd()), c = Math.cos(a), s = Math.sin(a) * (rnd() < 0.5 ? -1 : 1), bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    for (let j = 0; j < steps; j++) {
+      const t = j / steps, r = w * (1 - 0.75 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
+      for (let q = -n; q <= n; q++) {
+        if (Math.abs(q) > r + 0.35) continue;
+        const o = ((Math.round(cy + c * q) & mask) * size) + (Math.round(cx - s * q) & mask);
+        height[o] = h - Math.abs(q) * 0.05; shade[o] = tone * (0.62 + 0.5 * t) * (q < 0 ? 0.9 : 1.08);
+      }
+    }
+  }
+  // value noise that repeats with the tile, in three octaves
+  const lattice = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (u, v) => { const x = u * n, y = v * n, i = x | 0, j = y | 0, f = x - i, e = y - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), at = (p, q) => g[(q % n) * n + (p % n)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
+  const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size;
+    out[o * 4] = Math.min(255, (shade[o] / mean) * 110); out[o * 4 + 1] = Math.max(0, Math.min(255, 128 - dx * 150)); out[o * 4 + 2] = Math.max(0, Math.min(255, 128 - dy * 150));
+    out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
+  }
+  return out;
+}
+
+// ---- lettering as distance fields -----------------------------------------------------------------------------
+const FAR = 1e12;
+function distance1d(f, d, v, z, n) {
+  let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
+  for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = FAR; }
+  for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = v[j]; d[q] = f[r] + (q - r) * (q - r); }
+}
+function distance2d(g, w, h) {
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
+  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; distance1d(f, d, v, z, h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; distance1d(f, d, v, z, w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
+}
+/** Signed distance (inside positive) of a drawn alpha channel, 0.5 on the edge, `spread` pixels to either end. */
+export function signedDistance(alpha, w, h, spread) {
+  const out = new Float64Array(w * h), inn = new Float64Array(w * h), r = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) { const a = alpha[i] / 255; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, 0.5 - a) ** 2; inn[i] = a >= 1 ? FAR : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
+  distance2d(out, w, h); distance2d(inn, w, h);
+  for (let i = 0; i < w * h; i++) r[i] = Math.max(0, Math.min(255, 127.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / spread * 127.5));
+  return r;
+}
+const alphaOf = (g, w, h) => { const d = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; return a; };
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+export async function loadFont(name, url, options) { try { const f = await new FontFace(name, `url(${url})`, options).load(); document.fonts.add(f); return name; } catch { return 'Arial Black'; } }
+
+const DIGIT = { w: 80, h: 120 };                             // pixels per numeral cell: 6 cells side by side, 0 to 5
+/** Red: the numerals 0..5. Then the two end zone words, one per row. */
+async function lettering(home, config) {
+  const [numbers, words] = await Promise.all([loadFont('field-numerals', FONTS + 'numerals.woff2'), loadFont(`field-${home.id}`, FONTS + home.id + '.woff2')]);
+  const W = 1024, H = 192 * 2 + 128, scale = config.words >= 4096 ? 2 : 1, w = W * scale, h = H * scale, [, g] = canvas(w, h);
+  g.scale(scale, scale); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  for (let i = 0; i < 6; i++) { // every numeral is stretched to fill its cell, like the stencils a grounds crew uses
+    g.save(); g.textAlign = 'left'; g.font = `100px "${numbers}"`; const m = g.measureText(String(i)), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, pad = 9;
+    g.translate(i * DIGIT.w + pad, pad); g.scale((DIGIT.w - pad * 2) / mw, (DIGIT.h - pad * 2) / mh); g.fillText(String(i), m.actualBoundingBoxLeft, m.actualBoundingBoxAscent); g.restore();
+  }
+  [home.city, home.nick].forEach((text, row) => {
+    const word = text.toUpperCase(), cw = W - 40, ch = 192 - 44; g.save(); g.font = `100px "${words}"`; if ('letterSpacing' in g) g.letterSpacing = word.length < 8 ? '14px' : '5px';
+    const m = g.measureText(word), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, sy = ch / mh, sx = Math.min(cw / mw, sy * 1.55), real = Math.min(sy, sx * 1.5);
+    g.translate(W / 2 - sx * (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, 128 + 192 * row + 96 + (mh * real) / 2 - m.actualBoundingBoxDescent * real); g.scale(sx, real); g.fillText(word, 0, 0); g.restore();
+  });
+  const t = new THREE.DataTexture(signedDistance(alphaOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
+  return t;
+}
+/** The home team's mark for midfield, premultiplied so that its edge does not go dark in the distance. */
+async function midfield(renderer, home, size) {
+  const svg = logoSVG(home.id, { size }), img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const [c, g] = canvas(size, size);
+  try { img.src = url; await img.decode(); g.drawImage(img, 0, 0, size, size); } catch { /* a missing mark leaves plain grass */ } finally { URL.revokeObjectURL(url); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.premultiplyAlpha = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); return t;
+}
+
+// ---- the shader -----------------------------------------------------------------------------------------------
+const f = (n) => n.toFixed(4);
+const VERTEX = /* glsl */`
+varying vec3 vWorld; varying vec3 vToEye;
+#include <common>
+#include <fog_pars_vertex>
+#include <shadowmap_pars_vertex>
+void main() {
+  vec3 transformedNormal = normalMatrix * vec3(0., 1., 0.); vec4 worldPosition = modelMatrix * vec4(position, 1.), mvPosition = viewMatrix * worldPosition;
+  #define HAS_NORMAL
+  vWorld = worldPosition.xyz; vToEye = cameraPosition - worldPosition.xyz; gl_Position = projectionMatrix * mvPosition;
+  #include <shadowmap_vertex>
+  #include <fog_vertex>
+}`;
+const FRAGMENT = /* glsl */`
+#include <common>
+#include <packing>
+#include <fog_pars_fragment>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+varying vec3 vWorld; varying vec3 vToEye;
+uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
+uniform vec4 uShadeBox; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
+uniform float uWet, uSnow;
+
+/** Share of a pixel of width w centred on x that lies inside [a, b]. */
+float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
+float letter(vec2 uv) { return textureLod(uLetters, uv, 0.).r; }
+
+void main() {
+  vec2 p = vWorld.xz, w = max(fwidth(p), vec2(1e-4)), a = abs(p); float eye = length(vToEye); vec3 V = vToEye / eye;
+  float px = max(w.x, w.y);
+
+  // ---- grass -------------------------------------------------------------------------------------------------
+  vec4 blades = texture(uTurf, p / ${f(TILE)}), wide = texture(uTurf, p.yx / 9.7 + .37);
+  float blotch = texture(uTurf, p / 23.).a * .55 + texture(uTurf, p.yx / 71. + .2).a * .45, fine = wide.a;
+  float close = smoothstep(.02, .003, px);                                     // the tile is only read as blades when it is near
+  float tone = mix(1., blades.r * 2.32, mix(.40, .92, close)) * mix(1., wide.r * 2.32, .22);
+  vec3 N = normalize(vec3((blades.g - .5) * 1.3, 1., (blades.b - .5) * 1.3));
+
+  bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
+  // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
+  float cell = p.y / ${f(5 * YD)}, edge = w.y / ${f(5 * YD)} * .7 + .045, tri = abs(fract((cell + (fine - .5) * .05) * .5) - .5) * 2.;
+  float band = smoothstep(.5 - edge * .5, .5 + edge * .5, tri) * 2. - 1.;
+  float lean = band * V.z; float mow = band * .045 - lean * .125 * smoothstep(.95, .4, V.y);
+  if (!field) mow = -.05;
+  vec3 deep = vec3(.050, .094, .024), pale = vec3(.122, .180, .052);
+  vec3 col = mix(deep, pale, clamp(.46 + mow * 2.4 + (blotch - .5) * .55 + (fine - .5) * .30, 0., 1.)) * tone;
+  col = mix(col, col * vec3(1.28, 1.02, .70), smoothstep(.55, .80, fine) * .55);                    // drier tufts
+
+  // ---- wear: between the hashes and where men have been digging in ----------------------------------------------
+  vec4 marks = texture(uWear, p / vec2(${f(WEAR.x * 2)}, ${f(WEAR.z * 2)}) + .5);
+  float used = smoothstep(7.5, 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 28., a.y) * .30 + smoothstep(8., 2., a.x) * smoothstep(4.5, .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * .16;
+  float worn = clamp(smoothstep(.36, .92, used + (fine - .5) * .8 + (blotch - .5) * .5) * .55 + marks.r * smoothstep(.10, .55, marks.r + (blades.a + blades.r * .5 - .62) * .8), 0., .9);
+  vec3 soil = vec3(.115, .098, .052) * (.55 + .9 * blades.r * 1.6);
+  col = mix(col, soil, worn * .72);
+
+  // ---- paint ---------------------------------------------------------------------------------------------------
+  vec3 ink = vec3(.80, .81, .78); float white = 0.; vec4 color = vec4(0.);
+  if (field) {
+    float yard = p.y / ${f(YD)}, line = abs(fract(yard / 5. + .5) - .5) * ${f(5 * YD)};
+    if (a.y < ${f(FIELD.GOAL_Z + 0.2)}) {
+      white = span(line, w.y, ${f(-FIELD.LINE_W / 2)}, ${f(FIELD.LINE_W / 2)});
+      white = max(white, span(a.y, w.y, ${f(FIELD.GOAL_Z)}, ${f(FIELD.GOAL_Z + FIELD.GOAL_LINE_W)}));
+      // one-yard marks at the hashes and along both sidelines
+      float tick = span(abs(fract(yard + .5) - .5) * ${f(YD)}, w.y, ${f(-FIELD.LINE_W / 2)}, ${f(FIELD.LINE_W / 2)}) * step(a.y, ${f(FIELD.GOAL_Z - 0.5 * YD)});
+      white = max(white, tick * max(span(a.x, w.x, ${f(FIELD.HASH_X)}, ${f(FIELD.HASH_X + 2 * FT)}), span(a.x, w.x, ${f(FIELD.HALF_W - 4 * IN - 2 * FT)}, ${f(FIELD.HALF_W - 4 * IN)})));
+      white = max(white, span(a.y, w.y, ${f(FIELD.GOAL_Z - 2 * YD - FIELD.LINE_W / 2)}, ${f(FIELD.GOAL_Z - 2 * YD + FIELD.LINE_W / 2)}) * span(a.x, w.x, -1., ${f(YD / 2)}));
+      // numbers: six feet tall, four feet wide, read from the nearer sideline, with an arrow toward the nearer goal
+      float side = p.x < 0. ? -1. : 1., ten = floor(a.y / ${f(10 * YD)} + .5), v = ${f(FIELD.NUM_BOTTOM)} - a.x, u = -side * (p.y - sign(p.y) * ten * ${f(10 * YD)});
+      if (ten < 4.5 && v > -.3 && v < ${f(FIELD.NUM_H + 0.3)}) {
+        float which = u < 0. ? 5. - ten : 0., c = abs(u) - .92;
+        if (abs(c) < .74) {
+          vec2 q = vec2((u < 0. ? u + .92 : u - .92) / ${f(FIELD.NUM_W)} * .775 + .5, 1. - (v / ${f(FIELD.NUM_H)} * .85 + .075));
+          float d = (letter(vec2((which + clamp(q.x, .02, .98)) * ${f(DIGIT.w / 1024)}, clamp(q.y, 0., 1.) * ${f(DIGIT.h / 512)})) - .5) * .50, s = clamp(fwidth(d), px * .6, px);
+          white = max(white, clamp(d / s + .5, 0., 1.));
+        }
+        if (ten > .5) { // the arrow
+          float along = abs(p.y) - (ten * ${f(10 * YD)} + 1.72), t = ${f(18 * IN / 2)} * (1. - along / ${f(36 * IN)}) - abs(v - 1.28); float tip = min(t * .97, along);
+          white = max(white, clamp(tip / px + .5, 0., 1.) * step(along, ${f(36 * IN)}));
+        }
+      }
+      // midfield mark
+      vec2 m = vec2(p.y, -p.x) / 9.4;
+      if (max(abs(m.x), abs(m.y)) < .5) { color = texture(uLogo, vec2(m.x + .5, .5 - m.y)); white *= 1. - color.a; }
+    }
+    if (a.y > ${f(FIELD.GOAL_Z + FIELD.GOAL_LINE_W)}) {
+      // end zone: team colour, the city at one end and the nickname at the other
+      float inside = span(a.x, w.x, -1., ${f(FIELD.HALF_W - 0.42)}) * span(a.y, w.y, ${f(FIELD.GOAL_Z + FIELD.GOAL_LINE_W + 0.42)}, ${f(FIELD.END_Z - 0.42)});
+      float far = p.y > 0. ? -1. : 1.; vec2 q = vec2(far * p.x / 46.5 + .5, 1. - (a.y - ${f(FIELD.GOAL_Z + 0.25)}) / 8.72);
+      float d = (letter(vec2(clamp(q.x, .002, .998), (128. + 192. * clamp(q.y, .01, .99) + (p.y > 0. ? 0. : 192.)) / 512.)) - .5) * 32. * 46.5 / 1024., s = clamp(fwidth(d), px * .6, px);
+      vec3 paint = mix(uPrimary, uAccent, clamp((d + .34) / s + .5, 0., 1.)); paint = mix(paint, uSecondary, clamp((d + .05) / s + .5, 0., 1.));
+      color = vec4(paint, inside);
+    }
+  } else {
+    float o = max(w.x, w.y);
+    float bench = span(a.y, w.y, -1., ${f(32 * YD)});
+    // the restraining line in front of the benches, broken every foot
+    white = max(white, span(a.x, w.x, 29.2, 29.32) * bench * step(.5, fract(p.y / .61)));
+    float wall = pow(pow(a.x / ${f(WALL.A)}, ${f(WALL.N)}) + pow(a.y / ${f(WALL.B)}, ${f(WALL.N)}), ${f(1 / WALL.N)});
+    float track = smoothstep(-o, o, (wall - 1.) * 38. + 2.6);
+    color = vec4(mix(uPrimary * .55, vec3(.055), .55), span(a.x, w.x, 29.32, 33.6) * bench * .94);
+    col = mix(col, vec3(.050, .052, .056) * (.8 + .4 * fine), track); color.a *= 1. - track;
+  }
+  // the white border, six feet wide all round, averaged over the pixel on both of its edges
+  vec2 in0 = clamp((a - vec2(${f(FIELD.HALF_W)}, ${f(FIELD.END_Z)})) / w + .5, 0., 1.), out0 = 1. - clamp((a - vec2(${f(FIELD.HALF_W + FIELD.BORDER)}, ${f(FIELD.END_Z + FIELD.BORDER)})) / w + .5, 0., 1.);
+  white = max(white, max(in0.x, in0.y) * out0.x * out0.y);
+  // paint sits on the blades: the gaps between them stay green, and cleats wear it off
+  float gaps = mix(1., smoothstep(.12, .42, blades.r + .10), close), keep = (1. - worn * .75) * mix(.94, 1., fine);
+  float ground = tone * .30 + .70;
+  col = mix(col, color.rgb / max(color.a, 1e-3) * ground * mix(1., .86, 1. - fine), color.a * keep * mix(.70, .95, gaps));
+  col = mix(col, ink * ground, white * keep * mix(.52, .97, gaps));
+
+  // ---- weather ---------------------------------------------------------------------------------------------------
+  col *= mix(1., .66, uWet * (1. - white * .55));
+  float snow = 0.;
+  if (uSnow > 0.) { // it settles in the grass first; the crew keeps the lines clear with shovels
+    float line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)}, swept = field ? max(smoothstep(.75, .40, line), max(white, smoothstep(9.2, 8.6, length(a - vec2(12.5, clamp(floor(a.y / 9.144 + .5), 0., 4.) * 9.144)) * 4.))) : max(in0.x, in0.y) * out0.x * out0.y;
+    swept = max(swept, smoothstep(.9, .4, min(abs(a.x - ${f(FIELD.HALF_W)}), abs(a.y - ${f(FIELD.GOAL_Z)}))));
+    snow = smoothstep(.98, .56, fine * .75 + blotch * .30 + blades.r * .22 + swept * (.42 + .3 * fine) + marks.g * .7 + marks.r * .4) * uSnow;
+    col = mix(col, vec3(.74, .77, .82) * (.80 + .3 * fine), snow * .90); N = normalize(mix(N, vec3(0., 1., 0.), snow * .7));
+  }
+
+  // ---- light ------------------------------------------------------------------------------------------------------
+  vec2 q = (p - uShadeBox.xy) * uShadeBox.z; vec3 shade = max(abs(q.x), abs(q.y)) < .5 ? texture(uShade, vec2(q.x, -q.y) + .5).rgb : vec3(1.);
+  float key = mix(shade.b, getShadowMask(), uShadeBox.w);
+  float fall = 1. - .16 * smoothstep(10., 60., length(p * vec2(1.3, 1.)));                         // the banks aim at the middle
+  float kd = max(0., dot(N, uKeyDir)), fd = max(0., dot(N, uFillDir));
+  vec3 light = (uKey * kd * key + uFill * fd * mix(shade.r, 1., .12)) * fall + uAmbient * shade.g * mix(shade.r, 1., .2);
+  col *= light * RECIPROCAL_PI * mix(shade.g, 1., .35);
+  // sheen: grass is a forest of tiny waxy mirrors, wet grass and standing water much more so
+  vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.), gloss = mix(18., 90., uWet);
+  float s1 = pow(max(0., dot(N, H1)), gloss) * key, s2 = pow(max(0., dot(N, H2)), gloss) * shade.r;
+  col += (uKey * s1 + uFill * s2) * mix(.010 + .016 * grazing, .12 + .3 * grazing, uWet * (1. - snow)) * (1. - white * .6) * (.6 + .4 * tone);
+  col += uAmbient * uWet * grazing * .11;
+  gl_FragColor = vec4(col, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+// ---- scuffs ---------------------------------------------------------------------------------------------------
+const MAX_STAMPS = 64;
+/** A map of the field that remembers cleat marks: red torn turf, green pressed or swept clean. */
+function wearMap(renderer, width) {
+  const target = new THREE.WebGLRenderTarget(width, width * 2, { format: THREE.RGFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: THREE.LinearFilter });
+  const g = new THREE.InstancedBufferGeometry(), place = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STAMPS * 4), 4), how = new THREE.InstancedBufferAttribute(new Float32Array(MAX_STAMPS * 4), 4);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aPlace', place); g.setAttribute('aHow', how); g.instanceCount = 0;
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcColorFactor,
+    vertexShader: `attribute vec4 aPlace, aHow; varying vec2 vQ; varying vec4 vHow; void main() { vQ = position.xy; vHow = aHow; float c = cos(aPlace.w), s = sin(aPlace.w); vec2 q = vec2(position.x * (aHow.w > .5 ? .35 : 1.), position.y) * aPlace.z; q = vec2(q.x * c + q.y * s, -q.x * s + q.y * c); gl_Position = vec4((aPlace.xy + q) / vec2(${f(WEAR.x)}, ${f(WEAR.z)}), 0., 1.); }`,
+    fragmentShader: `varying vec2 vQ; varying vec4 vHow; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main() { float r = length(vQ), n = h(floor(vQ * 7. + vHow.z * 91.)); float k = smoothstep(1., .25, r) * mix(.45, 1., n); gl_FragColor = vec4(vHow.xy * k, 0., 1.); }`,
+  })); mesh.frustumCulled = false;
+  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); scene.add(mesh); let n = 0, fresh = true;
+  const draw = () => {
+    const to = renderer.getRenderTarget(), was = renderer.autoClear, back = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(); renderer.autoClear = fresh; if (fresh) renderer.setClearColor(0x000000, 0);
+    g.instanceCount = n; place.needsUpdate = how.needsUpdate = true; renderer.setRenderTarget(target); renderer.render(scene, eye); renderer.setRenderTarget(to); renderer.autoClear = was; renderer.setClearColor(back, alpha); n = 0; fresh = false;
+  };
+  return {
+    texture: target.texture,
+    add({ x, z, r = 0.3, kind = 'scuff', strength = 0.5, yaw = Math.random() * 6.283 }) {
+      if (Math.abs(x) > WEAR.x || Math.abs(z) > WEAR.z || n >= MAX_STAMPS) return;
+      place.setXYZW(n, x, z, r, yaw); how.setXYZW(n++, kind === 'press' ? 0 : strength, strength, Math.random(), kind === 'slide' ? 1 : 0);
+    },
+    flush() { if (n || fresh) draw(); },
+    clear() { fresh = true; n = 0; },
+    dispose() { target.dispose(); g.dispose(); mesh.material.dispose(); },
+  };
+}
+
+/** A paint is a little duller than the cloth it is named after; very dark ones are lifted so they read as paint. */
+const paintOf = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); c.setHSL(h.h, h.s * 0.9, Math.max(0.10, Math.min(0.72, h.l))); return c.multiplyScalar(0.92); };
+
+export async function createField(renderer, { home, config, light, group }) {
+  const size = config.turf, tile = new THREE.DataTexture(turfTile(size), size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.generateMipmaps = true; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy()); tile.needsUpdate = true;
+  const [letters, logo] = await Promise.all([lettering(home, config), midfield(renderer, home, config.logo)]), wear = wearMap(renderer, config.stamp);
+  const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 } };
+  const material = new THREE.ShaderMaterial({ lights: true, fog: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
+  Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads
+  const plane = new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2, 4, 6); plane.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(plane, material); mesh.receiveShadow = true; mesh.name = 'field'; mesh.renderOrder = 10; group.add(mesh);
+  return {
+    mesh, stamp: (o) => wear.add(o), clean: () => wear.clear(),
+    setWeather(weather) { own.uWet.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.15 : 0; own.uSnow.value = weather === 'snow' ? 1 : 0; },
+    update() { wear.flush(); },
+    dispose() { for (const t of [tile, letters, logo]) t.dispose(); wear.dispose(); plane.dispose(); material.dispose(); },
+  };
+}

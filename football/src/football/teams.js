@@ -49,9 +49,9 @@ const SAT = {
   colors: { primary: HIDE, secondary: SAND, accent: TEAL, dark: SADDLE, onPrimary: SAND },
   style: 'Downhill power running, play action, a front that eats blocks',
   uniforms: {
-    home: kit('Red dirt', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [HIDE, null, LINEN, SADDLE, SAND, SAND, TEAL, SAND], [SAND, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL], [SADDLE, SADDLE, SADDLE]),
-    away: kit('Linen', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [LINEN, null, HIDE, SAND, HIDE, HIDE, TEAL, HIDE], [SAND, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL], [SADDLE, HIDE, LINEN]),
-    alt: kit('Turquoise', [SAND, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [TEAL, null, LINEN, SADDLE, SADDLE, SADDLE, SAND, SADDLE], [LINEN, SADDLE, TEAL, SADDLE], [SADDLE, TEAL, SAND], [SADDLE, SADDLE, SADDLE]),
+    home: kit('Red dirt', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [HIDE, null, LINEN, SADDLE, SAND, SAND, TEAL, SAND], [SADDLE, SAND, TEAL, SAND], [HIDE, SAND, TEAL], [SADDLE, SADDLE, SADDLE]),
+    away: kit('Linen', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [LINEN, null, HIDE, SAND, HIDE, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL, SAND], [LINEN, HIDE, TEAL], [SADDLE, HIDE, LINEN]),
+    alt: kit('Turquoise', [SADDLE, 'satin', LINEN, [TEAL, 0.5], [SAND, 0.75]], [TEAL, null, LINEN, SADDLE, SADDLE, SADDLE, SAND, SADDLE], [LINEN, SADDLE, TEAL, SADDLE], [SADDLE, TEAL, SAND], [SADDLE, SADDLE, SADDLE]),
   },
 };
 

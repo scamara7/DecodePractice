@@ -263,6 +263,14 @@
 [data-layout=short] .tm-set { grid-area: 3 / 2; min-height: 44px; background: rgba(12, 12, 13, .72); border: 0; }
 [data-layout=short] .tm-h { padding-left: calc(.7rem + var(--sl)); min-height: 3.9rem; }
 [data-layout=short] .tm-scout { display: none; }
+[data-layout=short] .tm-i { padding: .4rem .7rem 0; }
+[data-layout=short] .teams .rates { gap: .1rem; }
+[data-layout=short] .teams .rate b { font-size: 1.05rem; }
+[data-layout=short] .tm-men { margin-top: .25rem; }
+[data-layout=short] .tm-men div { line-height: 1.12; }
+[data-layout=short] .tm-kits span { font-size: .875rem; padding-top: 0; padding-bottom: 0; }
+[data-layout=short] .tm-h { min-height: 3.5rem; padding-top: .25rem; padding-bottom: .35rem; }
+[data-layout=short] .tm-logo svg { width: 2.7rem; height: 2.7rem; }
 [data-layout=wide] .tm-set { grid-area: 3 / 2; justify-content: center; background: rgba(12, 12, 13, .72); border: 0; }
 
 /* ======== desktop ======== */
@@ -271,7 +279,7 @@
 [data-layout=wide] .foot .btn.back { margin-right: auto; min-width: 11rem; }
 [data-layout=wide] .title-stage { left: 48%; right: 3%; top: 4%; bottom: 0; }
 [data-layout=wide] .title { flex-direction: column; align-items: flex-start; justify-content: flex-end; }
-[data-layout=wide] .title-top { width: 25rem; padding: 0; margin: 0 0 2.4rem 4rem; }
+[data-layout=wide] .title-top { width: 18rem; padding: 0; margin: 0 0 2.4rem 4rem; }
 [data-layout=wide] .title .items { width: 25rem; margin: 0 0 3rem 4rem; z-index: 1; }
 [data-layout=wide] .title .mark-line { height: .75rem; margin: 1rem 0; }
 [data-layout=wide] .title .item { min-height: 4.2rem; }

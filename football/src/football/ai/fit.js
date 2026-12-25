@@ -54,11 +54,13 @@ export function shoots(sim, e) {
   return a.shoot;
 }
 
+// how far out the ball has to be heading before the gaps inside stop mattering: from there on everybody runs with it
+const FT = globalThis.FT = { out: 4.2, over: 2.6 };
 /** Playing the run while the ball is still behind the line. */
 export function fitBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, dir = play.dir, F = runFits(sim).get(e.id) || { u: 0, role: 'edge' }, b = sim.toPlay(c.p.x, c.p.z, _q), bu = b.u / YD, bd = b.d / YD, me = sim.toPlay(e.p.x, e.p.z, _m), mu = me.u / YD, md = me.d / YD;
-  const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), i = cutOff(e, seen(sim, c, lag), dir, _i), iu = sim.toPlay(i.x, i.z, _o).u / YD, sure = clamp01((bd + 3.4) / 3.0), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
+  const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), vbu = -c.v.x * dir / YD, wideU = Math.abs(bu + vbu * 0.45), i = cutOff(e, seen(sim, c, lag), dir, _i, wideU > FT.out ? c.ph.vmax * 0.92 : 0), iu = sim.toPlay(i.x, i.z, _o).u / YD, sure = Math.max(clamp01((bd + 3.4) / 3.0), clamp01((wideU - FT.out) / FT.over)), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
   // not every fit is right: a linebacker who reads the blocks wrong is a gap off
   if (F.role === 'fill' && e.ai.off === undefined) e.ai.off = sim.rng.ai.chance(lerp(0.34, 0.10, (e.rt.playRec ?? 70) / 100)) ? (sim.rng.ai.chance(0.5) ? 1.7 : -1.7) : 0;
   let u, d, v = 99;
@@ -74,8 +76,12 @@ export function fitBrain(sim, e, c) {
     u = lerp(F.u + e.ai.off + clamp((bu - F.u) * 0.30, -1.5, 1.5), iu, sure * sure * (e.ai.off ? 0.5 : 1)); d = lerp(Math.min(md, 3.0), 0.1, sure); v = lerp(5.2, 99, clamp01((sure - 0.15) * 1.8));
     if (md > 7) { d = lerp(6.5, 1.6, sure); v = lerp(5.2, 99, sure); }
     else if (shoots(sim, e) && md > -1.5) { u = lerp(F.u, iu, sure); d = -2.2; v = 99; }
-  } else if (F.role === 'edge') { const out = Math.sign(mu - bu) || 1; u = lerp(mu, bu + out * 4.5, 0.35 + 0.4 * sure); d = lerp(Math.min(md, 5), 1.8, sure); v = lerp(3.8, 6.8, sure); }
-  else { u = lerp(mu, bu, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(12.5, 10.2, sure)); v = lerp(1.8, 4.2, sure); }
+  } else if (F.role === 'edge') {
+    // the last man on his side: nothing gets round him. A step or two outside of where the ball is going, and up to meet it
+    const s = Math.sign(F.u) || 1, go = (bu + vbu * 0.55) * s;
+    if (go > 1.5) { u = s * Math.max(go + 2.2, Math.min(mu * s, go + 5)); d = lerp(Math.min(md, 6), Math.max(1.6, bd + 3.2), sure); v = lerp(4.2, 99, sure); }
+    else { u = lerp(mu, s * (go + 5), 0.35 + 0.4 * sure); d = lerp(Math.min(md, 6), 4, sure); v = lerp(3.8, 6.8, sure); }
+  } else { const run = clamp01((wideU - FT.out) / FT.over); u = lerp(mu, bu + vbu * 0.6 * run, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(12.5, 10.2, sure)); v = lerp(1.8, 4.2 + 2.6 * run, sure); }
   const w = sim.toWorld(u * YD, d * YD, _w); _o.x = w.x; _o.z = w.z; if (F.role !== 'line') skirt(sim, e, _o, c.id);
   seek(e, _o.x, _o.z, v, { stop: v < 99, yaw: F.role === 'line' ? null : yawTo(e, c.p.x, c.p.z) }); eyes(e, c.p.x, 1.1, c.p.z);
   if (gap < 1.6) e.tackle = { on: c.id, style: 'wrap' };

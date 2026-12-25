@@ -74,8 +74,8 @@ function pocket(sim, e, name, a) {
 
 function defend(sim, e, name) {
   if (name === 'switch') switchDefender(sim);
-  else if (name === 'skill' || name === 'tackle') e.tackle = { on: sim.ball.holder, style: 'wrap' };
-  else if (name === 'dive' || name === 'hitstick') e.tackle = { on: sim.ball.holder, style: name === 'hitstick' ? 'hit' : 'dive' };
+  else if (name === 'skill' || name === 'tackle') e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true };
+  else if (name === 'dive' || name === 'hitstick') e.tackle = { on: sim.ball.holder, style: name === 'hitstick' ? 'hit' : 'dive', asked: true };
   else if (name === 'swat' || name === 'pick') e.ai.ballMode = name;
 }
 

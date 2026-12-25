@@ -171,7 +171,7 @@ function blocked(sim, sp, b) {
   for (const e of sim.players) {
     if (e.side !== 'D' || e.state !== 'up' || e.body) continue; const d = hypot2(b.p.x - e.p.x, b.p.z - e.p.z); if (d > (e.engaged ? 0.62 : 1.1)) continue; // an arm at full stretch reaches farther out and less high
     if (e.ai.leap === undefined) e.ai.leap = e.engaged ? sim.rng.phys.range(-0.35, 0.25) : sim.rng.phys.range(-0.05, 0.6);
-    if (b.p.y > e.height * 1.28 + e.ai.leap - Math.max(0, d - 0.5) * 0.8 || b.p.y < 0.3) continue;
+    if (b.p.y > e.height * 1.28 + e.ai.leap + (e.act?.name === 'swat' && e.act.t < 0.35 ? 0.22 : 0) - Math.max(0, d - 0.5) * 0.8 || b.p.y < 0.3) continue;
     const r = sim.rng.phys, back = -sim.play.dir; sp.blocked = true; sp.free = true; sp.blockBy = e.id; startAct(e, 'swat', 0.55); b.kind = 'blocked'; b.v.z = back * r.range(-3, 7); b.v.x = r.normal(0, 3.5); b.v.y = r.range(1, 5); b.tumble = 16; b.curve = 0; b.cd = 0.45; b.t = 0; land(b, sim.env, _l); b.target.x = _l.x; b.target.z = _l.z; b.flight = _l.t; b.state = 'air';
     sim.emit('blocked', { by: e.id, on: sp.by, kick: sp.kind }); return true;
   }

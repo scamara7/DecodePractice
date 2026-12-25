@@ -119,7 +119,7 @@ export function toCamp(L) {
 }
 /** Cut and fill to exactly the 46 a team needs. */
 export function squad(L, id, rng = dice(L, 'squad' + id)) {
-  const t = L.teams[id], add = (pos) => { const c = L.free.filter((m) => m.pos === pos).sort((a, b) => overall(b) - overall(a))[0]; if (c) sign(L, id, c.pid, { pay: P.MIN_PAY, years: 1 }); else giveMan(L, t, makeStreet(L, rng, pos)); };
+  const t = L.teams[id], add = (pos) => { const c = L.free.filter((m) => m.pos === pos).sort((a, b) => overall(b) - overall(a))[0]; if (c) sign(L, id, c.pid, { pay: P.MIN_PAY, years: 2 }); else giveMan(L, t, makeStreet(L, rng, pos)); };
   for (const pos of P.POSITIONS) { while (t.men.filter((m) => m.pos === pos).length > NEED[pos] + 1) release(L, id, t.men.filter((m) => m.pos === pos).sort((a, b) => value(a) - value(b))[0].pid); while (t.men.filter((m) => m.pos === pos).length < NEED[pos]) add(pos); }
   while (t.men.length > P.ROSTER) { const c = t.men.filter((m) => t.men.filter((x) => x.pos === m.pos).length > NEED[m.pos]).sort((a, b) => value(a) - value(b))[0]; if (!c) break; release(L, id, c.pid); }
   while (payroll(t) > CAP) { const c = t.men.filter((m) => m.pay > 2).sort((a, b) => (b.pay - P.market(b)) - (a.pay - P.market(a)))[0]; if (!c) break; release(L, id, c.pid); add(c.pos); }

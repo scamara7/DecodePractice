@@ -39,8 +39,8 @@ export function newLeague({ seed, user, minutes = 5, difficulty = 'pro' }) {
 /** At the start nobody may be over the cap: the dearest contracts are written down until they fit. */
 function underCap(L, id) { const t = L.teams[id]; for (let i = 0; i < 60 && payroll(t) > CAP - 6; i++) { const m = t.men.reduce((a, b) => (b.pay > a.pay ? b : a)); m.pay = Math.round(m.pay * 9.2) / 10; } }
 /** Somebody without a team: a useful back-up, seldom more. */
-function journeyman(L, rng, pos, level = rng.normal(70, 3.5)) {
-  const m = buildOne(rng, pos, level); m.pid = L.pid++; m.age = rng.int(23, 32); m.exp = m.age - 22; m.pot = Math.round(overall(m) + (m.age < 25 ? rng.range(0, 5) : 0)); m.years = 0; m.pay = P.MIN_PAY; return P.fresh(m);
+function journeyman(L, rng, pos) {
+  let m; do m = buildOne(rng, pos, rng.normal(67, 3.5)); while (overall(m) > 78); m.pid = L.pid++; m.age = rng.int(23, 32); m.exp = m.age - 22; m.pot = Math.round(overall(m) + (m.age < 25 ? rng.range(0, 5) : 0)); m.years = 0; m.pay = P.MIN_PAY; return P.fresh(m);
 }
 const buildOne = (rng, pos, level) => makePlayer(pos, clamp(level, 54, 90), rng, { nums: new Set(), names: new Set() });
 

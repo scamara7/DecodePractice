@@ -27,29 +27,39 @@ export function pairUp(A, B, cost) {
 export function blockRun(off, by, at, side) {
   const spot = new Map(), u = (e) => spot.get(e).u, d = (e) => spot.get(e).d; for (const s in by) { const q = at(by[s]); spot.set(by[s], { u: q.u, d: q.d }); }
   const L2R = (a, b) => u(a) - u(b), line = ['LT', 'LG', 'C', 'RG', 'RT'].map((s) => by[s]), front = Object.values(by).filter((e) => e.side === 'D');
-  const down = front.filter((e) => DOWN_LINE.has(e.slot) || d(e) < 1.6 && Math.abs(u(e)) < 8 && e.assign && e.assign.do === 'rush').sort(L2R);
-  const te = by.Y && Math.abs(u(by.Y)) < 6.2 ? by.Y : null, fb = by.H && by.H.pos === 'FB' ? by.H : null, scheme = off.scheme, hole = (off.hole ?? 1) * side;
+  const down = front.filter((e) => DOWN_LINE.has(e.slot) && d(e) < 2 || d(e) < 1.6 && Math.abs(u(e)) < 8 && e.assign && e.assign.do === 'rush').sort(L2R);
+  // tight ends next to the tackles block with the line; te is the one the play goes to
+  const tight = ['X', 'Y', 'Z', 'H'].map((s) => by[s]).filter((e) => e && e.side === 'O' && e.pos !== 'WR' && d(e) > -2.6 && Math.abs(u(e)) < 7.4), scheme = off.scheme, hole = (off.hole ?? 1) * side;
+  const te = tight.filter((e) => Math.sign(u(e)) === side).sort((a, b) => Math.abs(u(a)) - Math.abs(u(b)))[0] || null, back = tight.find((e) => Math.sign(u(e)) !== side) || null, fb = by.H && d(by.H) < -2.6 && Math.abs(u(by.H)) < 4 ? by.H : null;
   const box = front.filter((e) => !down.includes(e) && d(e) < 9 && Math.abs(u(e)) < 9.5).sort((a, b) => (Math.abs(u(a) - hole) + d(a) * 0.6) - (Math.abs(u(b) - hole) + d(b) * 0.6));
-  for (const e of [...line, te, fb].filter(Boolean)) e.ai.job = { man: undefined, help: undefined, until: 0, pull: null, lead: false, push: unit(side * 0.3, 1) };
-  const shift = scheme === 'outsideZone' ? 0.95 : scheme === 'insideZone' ? 0.45 : scheme === 'duo' ? 0.1 : 0;
-  let men = [...line, te].filter(Boolean).sort(L2R);
+  for (const e of [...line, ...tight, fb].filter(Boolean)) e.ai.job = { man: undefined, help: undefined, until: 0, pull: null, lead: false, push: unit(side * 0.3, 1) };
+  const shift = scheme === 'toss' ? 1.3 : scheme === 'outsideZone' ? 0.95 : scheme === 'insideZone' || scheme === 'split' ? 0.45 : scheme === 'duo' ? 0.1 : 0;
+  let men = [...line, ...tight].sort(L2R);
 
-  if (scheme === 'power') { // backside guard pulls, the fullback kicks out the end man, everyone else blocks down
-    const guard = by[side > 0 ? 'LG' : 'RG'], end = side > 0 ? down[down.length - 1] : down[0], outer = te && Math.sign(u(te)) === side ? te : null;
-    if (fb && end) { fb.ai.job = { man: end.id, pull: [{ u: u(end) - side * 1.3, d: -1.6 }], push: unit(side, 0.35), until: 0 }; }
-    guard.ai.job = { man: undefined, lead: true, until: 0, pull: [{ u: u(guard) + side * 1.2, d: -2.0 }, { u: hole - side * 0.1, d: -1.5 }, { u: hole, d: 1.0 }], push: unit(side * -0.2, 1) };
-    men = men.filter((e) => e !== guard); const rest = down.filter((e) => e !== end);
+  if (scheme === 'power' || scheme === 'counter') {
+    // down blocks to the near side, the end man on the line is left for somebody who comes from the other side: the fullback
+    // on power, with the guard leading through; the guard on counter, with the tight end leading through
+    const guard = by[side > 0 ? 'LG' : 'RG'], end = side > 0 ? down[down.length - 1] : down[0], outer = te, kick = scheme === 'power' ? fb : guard, lead = scheme === 'power' ? guard : back || fb;
+    if (kick && end) kick.ai.job = { man: end.id, pull: kick === fb ? [{ u: u(end) - side * 1.3, d: -1.6 }] : [{ u: u(kick) + side * 1.2, d: -2.2 }, { u: u(end) - side * 1.7, d: -1.4 }], push: unit(side, 0.35), until: 0 };
+    if (lead) lead.ai.job = { man: undefined, lead: true, until: 0, pull: lead === guard ? [{ u: u(guard) + side * 1.2, d: -2.0 }, { u: hole - side * 0.1, d: -1.5 }, { u: hole, d: 1.0 }] : [{ u: u(lead) + side * 1.5, d: -2.7 }, { u: hole - side * 1.6, d: -2.4 }, { u: hole, d: 0.8 }], push: unit(side * -0.2, 1) };
+    men = men.filter((e) => e !== kick && e !== lead); const rest = down.filter((e) => !kick || e !== end), far = tight.filter((e) => Math.sign(u(e)) === side && e !== outer);
     // down blocks: aim one man inside
-    assign(men.filter((e) => e !== outer), rest, (o, x) => Math.abs(u(o) - side * 1.0 - u(x)), unit(-side * 0.75, 0.65));
+    assign(men.filter((e) => e !== outer && !far.includes(e)), rest, (o, x) => Math.abs(u(o) - side * 1.0 - u(x)), unit(-side * 0.75, 0.65));
     if (outer) outer.ai.job = { man: linebacker(1), help: rest.length ? closest(outer, rest).id : undefined, until: 0.9, push: unit(-side * 0.7, 0.7), lead: false, pull: null };
-    climb(men.filter((e) => e !== outer)); return;
+    for (const e of far) e.ai.job = { man: linebacker(2), help: undefined, until: 0, push: unit(side * 0.4, 0.9), lead: false, pull: null };
+    climb(men.filter((e) => e !== outer && !far.includes(e))); return;
   }
-  const push = scheme === 'outsideZone' ? unit(side * 0.75, 0.6) : scheme === 'insideZone' ? unit(side * 0.35, 1) : unit(0, 1);
+  if (scheme === 'split' && te) { // the tight end comes back across behind the line and kicks out the man on the back side
+    const end = side > 0 ? down[0] : down[down.length - 1]; men = men.filter((e) => e !== te);
+    te.ai.job = { man: end.id, pull: [{ u: u(te) - side * 1.6, d: -2.3 }, { u: u(end) + side * 2.0, d: -1.9 }], push: unit(-side, 0.4), until: 0 }; const rest = down.filter((e) => e !== end);
+    assign(men, rest, (o, x) => Math.abs(u(o) + side * shift - u(x)), unit(side * 0.35, 1)); climb(men); return;
+  }
+  const push = scheme === 'toss' ? unit(side * 0.9, 0.45) : scheme === 'outsideZone' ? unit(side * 0.75, 0.6) : scheme === 'insideZone' ? unit(side * 0.35, 1) : unit(0, 1);
   assign(men, down, (o, x) => Math.abs(u(o) + side * shift - u(x)) + (DOWN_LINE.has(x.slot) ? 0 : 0.6), push);
   climb(men);
-  if (fb) fb.ai.job = { man: undefined, lead: true, until: 0, pull: [{ u: hole, d: -1.4 }], push: unit(side * 0.2, 1) };
+  if (fb) fb.ai.job = { man: undefined, lead: true, until: 0, pull: [{ u: hole, d: scheme === 'sneak' ? -2.4 : -1.4 }], push: unit(side * 0.2, 1) };
 
-  function assign(ours, theirs, cost, dir) { for (const [o, x] of pairUp(ours, theirs, cost)) { o.ai.job.man = x.id; const over = u(x) - (u(o) + side * 0.35); o.ai.job.push = Math.abs(over) > 0.5 && scheme !== 'outsideZone' && scheme !== 'power' ? unit(Math.sign(over) * 0.8, 0.7) : dir; } }
+  function assign(ours, theirs, cost, dir) { for (const [o, x] of pairUp(ours, theirs, cost)) { o.ai.job.man = x.id; const over = u(x) - (u(o) + side * 0.35); o.ai.job.push = Math.abs(over) > 0.5 && scheme !== 'outsideZone' && scheme !== 'toss' && scheme !== 'power' && scheme !== 'counter' ? unit(Math.sign(over) * 0.8, 0.7) : dir; } }
   function closest(o, list) { return [...list].sort((a, b) => Math.abs(u(a) - u(o)) - Math.abs(u(b) - u(o)))[0]; }
   function linebacker(i) { return box[i] ? box[i].id : box[0] ? box[0].id : undefined; }
   /** The free ones: hip to hip on the nearest down lineman first, then up to a linebacker. */
@@ -57,7 +67,7 @@ export function blockRun(off, by, at, side) {
     const free = ours.filter((o) => o.ai.job.man === undefined).sort(L2R), lbs = box.slice(0, Math.max(free.length, 1)).sort(L2R);
     for (const [o, x] of pairUp(free, lbs, (a, b) => 0.4 * Math.abs(u(a) + side * shift - u(b)))) o.ai.job.man = x.id;
     for (const o of free) {
-      const near = closest(o, down); if (near && Math.abs(u(near) - u(o)) < 2.3 && d(near) < 2) { o.ai.job.help = near.id; o.ai.job.until = scheme === 'duo' ? 0.95 : scheme === 'draw' ? 1.1 : 0.62; }
+      const near = closest(o, down); if (near && Math.abs(u(near) - u(o)) < 2.3 && d(near) < 2) { o.ai.job.help = near.id; o.ai.job.until = scheme === 'duo' ? 0.95 : scheme === 'draw' ? 1.1 : scheme === 'sneak' ? 2 : 0.62; }
       if (o.ai.job.man === undefined) o.ai.job.lead = true;
     }
   }

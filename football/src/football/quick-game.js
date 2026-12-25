@@ -8,9 +8,10 @@
 //   { score, line, team[2], players: Map 'team:num' -> row, drives, scoring, calls } with the field names of stats.js.
 import { Rng } from '../core/rng.js';
 import { clamp, sigmoid } from '../core/math.js';
-import { OFFENSE, DEFENSE } from './playbook/index.js';
+import { DEFENSE } from './playbook/index.js';
 import { lineup } from './roster.js';
-import { tendencyOf, BASE_DEF } from './tendencies.js';
+import { tendencyOf } from './tendencies.js';
+import { rankOffense, rankDefense } from './callsheet.js';
 import { coverFamily, playFamily, prepPoints } from './gameplan.js';
 
 // Air yards of a throw: [from, to, share, completed, intercepted, yards after the catch]
@@ -19,10 +20,10 @@ const AIR = [
   [16, 20, 0.083, 0.502, 0.042, 4.1], [21, 30, 0.063, 0.376, 0.050, 5.0], [31, 46, 0.038, 0.293, 0.068, 6.0],
 ];
 // How the kind of concept moves the throw up and down the field, one factor per row of AIR.
-const DEPTH = { quick: [1.5, 1.5, 0.95, 0.45, 0.3, 0.2, 0.1], cross: [0.85, 0.85, 1.15, 1.35, 1.1, 0.9, 0.8], deep: [0.6, 0.5, 0.8, 1.35, 2.1, 2.4, 2.9] };
+const DEPTH = { Screens: [6, 0.8, 0.1, 0.05, 0.02, 0, 0], 'Play action': [0.6, 0.7, 1.0, 1.5, 1.5, 1.6, 1.8], quick: [0.9, 1.6, 1.2, 0.6, 0.4, 0.35, 0.3], cross: [0.55, 0.8, 1.2, 1.5, 1.35, 1.25, 1.2], deep: [0.6, 0.5, 0.8, 1.35, 2.1, 2.4, 2.9] };
 const RUN = [[0, -7], [0.02, -4], [0.05, -2], [0.10, -0.2], [0.18, 0.3], [0.25, 1.2], [0.5, 3.1], [0.75, 6.1], [0.9, 10.2], [0.95, 14.2], [0.985, 24], [0.995, 42], [1, 75]];
 // What beats what: a bonus for the offense when the concept meets the coverage it was drawn up for.
-const EDGE = { 'Man beaters': { man: 0.24, pressure: 0.1, three: -0.06, two: -0.1 }, 'Zone beaters': { three: 0.16, two: 0.16, man: -0.12, pressure: -0.1 }, Quick: { pressure: 0.3, three: 0.05, two: -0.05, man: -0.05 }, Shots: { three: 0, two: -0.18, man: 0.12, pressure: 0.05 } };
+const EDGE = { 'Man beaters': { man: 0.24, pressure: 0.1, three: -0.06, two: -0.1 }, 'Zone beaters': { three: 0.16, two: 0.16, man: -0.12, pressure: -0.1 }, 'Play action': { three: 0.12, man: 0.05, two: -0.02, pressure: -0.05 }, Screens: { pressure: 0.35, man: 0.05, three: 0, two: -0.05 }, Quick: { pressure: 0.3, three: 0.05, two: -0.05, man: -0.05 }, Shots: { three: 0, two: -0.18, man: 0.12, pressure: 0.05 } };
 const RUN_EDGE = { three: -0.1, two: 0.22, man: 0, pressure: -0.05 };
 const FIELD_POS = ['QB', 'HB', 'WR', 'WR', 'WR', 'TE', 'T', 'T', 'G', 'G', 'C'], DEF_POS = ['DE', 'DE', 'DT', 'DT', 'OLB', 'MLB', 'CB', 'CB', 'CB', 'FS', 'SS'];
 
@@ -60,6 +61,7 @@ export function quickGame(o) {
   const R = (t, m) => { const k = t + ':' + m.num; let r = rows.get(k); if (!r) rows.set(k, (r = { team: t, num: m.num, man: m, pos: m.pos, ...row() })); return r; };
   // men who come off the bench for some of the snaps
   const pool = sides.map((s, t) => { const by = (p, n) => (s.roster.by[p] || []).filter((m) => !m.out).slice(0, n), st = S[t]; return { hb: by('HB', 3), wr: by('WR', 5), te: by('TE', 2), dl: [...by('DE', 4), ...by('DT', 4)], qb: st.o[0] }; });
+  const G = { sim: { settings: { quarterLen: ql }, teams: sides }, togo: 10, ytg: 70, toGoYards() { return this.togo; }, yardsToGoal() { return this.ytg; } };
   const D = (a, b) => (a - b) / 10, home = o.neutral ? 0 : 0.011;
 
   const addPoints = (t, n, note) => { g.score[t] += n; const q = g.q - 1; while (g.line[0].length <= q) { g.line[0].push(0); g.line[1].push(0); } g.line[t][q] += n; if (note) scoring.push({ team: t, q: g.q, clock: Math.max(0, Math.round(g.clock)), points: n, score: [...g.score], ...note }); };
@@ -120,8 +122,8 @@ export function quickGame(o) {
     const lng = g.togo; let pRun = g.down === 1 ? 0.5 : g.down === 2 ? (lng > 7 ? 0.35 : lng < 3 ? 0.6 : 0.45) : lng <= 1.5 ? 0.62 : lng < 4 ? 0.2 : 0.09;
     if (g.ytg <= 5) pRun += 0.1; if (chase) pRun *= 0.35; else if (late) pRun = clamp(pRun + (lead > 0 ? 0.24 : lead < -8 ? -0.25 : lead < 0 ? -0.12 : 0), 0.04, 0.92); else if (g.q >= 3) pRun = clamp(pRun + clamp(lead, -17, 17) * 0.007, 0.05, 0.9);
     pRun = clamp(pRun + T[t].run + (plan?.lean || 0) * 0.09 + D(A.rb + A.back - N.rb - N.back, A.mid + A.rec - N.mid - N.rec) * 0.02, 0.03, 0.95);
-    const isRun = rng.chance(pRun), list = isRun ? RUNS : PASSES, W = T[t].off, sit = (p) => (isRun ? 1 : (p.group === 'Shots' ? (lng > 7 ? 1.3 : 0.7) * (g.ytg < 15 ? 0.2 : 1) * (1 + (plan?.shots || 0) * 0.7) : p.group === 'Quick' ? (lng < 5 ? 1.5 : lng > 9 && g.down === 3 ? 0.4 : 1) : 1));
-    const off = rng.weighted(list, list.map((p) => (W[p.id] ?? 1) * sit(p))), def = rng.weighted(DEFENSE, DEFENSE.map((c) => (T[d].def[c.id] ?? 1) * (BASE_DEF[c.id] ?? 1))), fam = FAMILY[def.id], kind = playFamily(off);
+    G.possession = t; G.score = g.score; G.quarter = g.q; G.clock = g.clock; G.down = g.down; G.togo = g.togo; G.ytg = g.ytg; // the play itself comes from the same call sheet the played game uses
+    const isRun = rng.chance(pRun), list = rankOffense(G).filter((x) => (x.play.kind === 'run') === isRun), off = rng.weighted(list, list.map((x) => x.w * (x.play.group === 'Shots' ? 1 + (plan?.shots || 0) * 0.7 : 1))).play, book = rankDefense(G), def = rng.weighted(book, book.map((x) => x.w)).call, fam = FAMILY[def.id], kind = playFamily(off);
     const ready = (plan && plan.off === fam ? prepPoints(plan.work) : 0) / 10 - (dplan && dplan.def === kind ? prepPoints(dplan.work) : 0) / 10; // in units of ten rating points
     calls[t][off.id] = (calls[t][off.id] || 0) + 1; calls[d][def.id] = (calls[d][def.id] || 0) + 1;
     const X = team[t], Q = R(t, pool[t].qb), was = { down: g.down, togo: g.togo }, edge = home * (t === 0 ? 1 : -1); let y = 0, stop = false, turn = null, td = null, note = null;
@@ -142,12 +144,12 @@ export function quickGame(o) {
         y = Math.round(clamp(-1 + 8.4 * Math.pow(-Math.log(1 - rng.next()), 0.9) * (0.85 + D(A.legs, N.legs) * 0.12), -3, 70)); if (y >= g.ytg) { y = g.ytg; td = t; }
         X.rushes++; X.scrambles++; X.rushYds += y; Q.car++; Q.rushYds += y; Q.rushLong = Math.max(Q.rushLong, y); if (td !== null) { X.rushTD++; Q.rushTD++; note = { how: 'run', by: qb, yards: y }; } else { stop = rng.chance(0.38); const M = R(d, tackler(d, [1, 4, 2, 3])); M.tkl++; }
       } else {
-        const zone = fam === 'three' || fam === 'two', cover = zone ? D(B.zone, N.zone) : D(B.man, N.man), dp = DEPTH[kind];
+        const zone = fam === 'three' || fam === 'two', cover = zone ? D(B.zone, N.zone) : D(B.man, N.man), dp = DEPTH[off.group] || DEPTH[kind];
         const k = rng.weighted(IDX, AIR.map((a, i) => (a[0] > g.ytg + 8 ? 0 : a[2] * dp[i] * (g.down >= 3 && a[1] >= lng - 1 && a[0] < lng + 12 ? 1.75 : 1) * (chase && i > 2 ? 1.25 : 1)))), a = AIR[k];
         const men = pool[t], pickFrom = [], w = []; const add = (m, v) => { if (m) { pickFrom.push(m); w.push(v * Math.exp((catching(m) - (m.pos === 'HB' ? 68 : m.pos === 'TE' ? 78 : 84)) / 16)); } };
         men.wr.forEach((m, i) => add(m, [0.26, 0.21, 0.155, 0.035, 0.015][i] * (k > 3 ? 1.35 : k === 0 ? 0.7 : 1))); men.te.forEach((m, i) => add(m, [0.19, 0.05][i] * (k > 4 ? 0.55 : k === 0 ? 0.8 : 1.05))); men.hb.forEach((m, i) => add(m, [0.12, 0.05, 0.01][i] * (k === 0 ? 2.6 : k === 1 ? 0.9 : 0.08)));
         const m = rng.weighted(pickFrom, w), M = R(t, m), acc = k < 3 ? D(A.short, N.short) : k < 5 ? D(A.mid, N.mid) : D(A.deep, N.deep), z = acc * 0.62 + D(catching(m), m.pos === 'HB' ? N.rec - 14 : N.rec) * 0.34 - cover * 0.62 + (EDGE[off.group]?.[fam] ?? 0) - pass * 0.22 + ready * 0.28 + edge * 5 - wet * 0.12;
-        const pc = sigmoid(Math.log(a[3] / (1 - a[3])) + z - (g.ytg < 12 ? 0.42 : g.ytg < 20 ? 0.15 : 0) + 0.07), pi = clamp(a[4] * Math.exp(-0.75 * z - 0.3 * D(A.aware, N.aware)) * (late && lead < 0 ? 1.35 : 0.96), 0.001, 0.25), u = rng.next();
+        const pc = sigmoid(Math.log(a[3] / (1 - a[3])) + z - (g.ytg < 12 ? 0.42 : g.ytg < 20 ? 0.15 : 0) + 0.06), pi = clamp(a[4] * Math.exp(-0.75 * z - 0.3 * D(A.aware, N.aware)) * (late && lead < 0 ? 1.35 : 0.96), 0.001, 0.25), u = rng.next();
         X.passAtt++; Q.att++; M.tgt++;
         if (u < pi) { const by = k < 2 ? rng.pick([B.d[4], B.d[5], B.d[7], B.d[8], B.d[10]]) : rng.weighted(B.d.slice(5), [0.9, 1.5, 1.4, 1, 1.5, 1.1]), at = clamp(g.ytg - rng.range(a[0], a[1]), -6, 97); X.ints++; Q.int++; R(d, by).pick++; R(d, by).pd++; turn = { why: 'INT', by, at }; y = 0; }
         else if (u < pi + pc * (1 - a[4])) {
@@ -180,6 +182,6 @@ export function quickGame(o) {
   return { score: g.score, line: g.line, team, players: rows, drives, scoring, calls, overtime: g.ot };
 }
 
-const PASSES = OFFENSE.filter((p) => p.kind === 'pass'), RUNS = OFFENSE.filter((p) => p.kind === 'run'), IDX = AIR.map((_, i) => i);
+const IDX = AIR.map((_, i) => i);
 const FAMILY = Object.fromEntries(DEFENSE.map((d) => [d.id, coverFamily(d)]));
 function quantile(tab, u) { for (let i = 1; i < tab.length; i++) if (u <= tab[i][0]) { const [a, x] = tab[i - 1], [b, y] = tab[i]; return x + (y - x) * (u - a) / (b - a); } return tab[tab.length - 1][1]; }

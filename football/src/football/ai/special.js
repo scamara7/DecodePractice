@@ -180,7 +180,7 @@ function returner(sim, sp, e) {
   // a step behind the spot, so that he comes through the catch moving forward
   const early = sp.kind === 'punt' && !sp.fair ? clamp(left - 0.45, 0, 1) * 1.1 : isFreeKick(sp.kind) ? clamp(left - 0.4, 0, 1.2) * 2.6 : 0; seek(e, T.x, T.z + d * early, 99, { stop: left > 0.35, yaw: hypot2(T.x - e.p.x, T.z - e.p.z) < 5 ? facing(sim, e) : null });
 }
-export function fairCatch(sim, sp, e) { if (sp.fair || sim.ball.bounces > 0 || !sp.away) return false; sp.fair = true; startAct(e, 'fairCatch', 1.25); sim.emit('fairCatch', { by: e.id }); return true; }
+export function fairCatch(sim, sp, e) { if (sp.fair || isPlace(sp.kind) || sim.ball.bounces > 0 || !sp.away) return false; sp.fair = true; startAct(e, 'fairCatch', 1.25); sim.emit('fairCatch', { by: e.id }); return true; }
 function nearestTo(sim, q, e) { let m = 99; for (const o of sim.players) if (o.team !== e.team && o.state === 'up') m = Math.min(m, hypot2(o.p.x - q.x, o.p.z - q.z)); return m; }
 function nearestCover(sim, e) { let best = null, m = 9; for (const o of sim.players) if (o.team !== e.team && o.state === 'up' && !o.engaged) { const D = hypot2(o.p.x - e.p.x, o.p.z - e.p.z); if (D < m) { m = D; best = o; } } return best; }
 

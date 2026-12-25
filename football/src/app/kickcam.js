@@ -7,8 +7,10 @@ export function kickOf(sp) {
 /** Behind the kicker, or behind the returner when he is ours. True when the kick has chosen the shot. */
 export function kickShot(sim, d) {
   const g = sim.game, sp = sim.play.special, c = sim.carrier(), user = sim.settings.user, place = sp.kind === 'fieldgoal' || sp.kind === 'pat', recv = user !== null && user !== sim.play.offTeam;
-  if (g.phase === 'presnap') { const want = recv && !place ? 'field' : 'kick'; d.go(want, { cut: d.shot !== want }); return true; }
+  if (g.phase === 'presnap') { const want = !recv ? 'kick' : place ? 'defense' : 'field'; d.go(want, { cut: d.shot !== want }); return true; }
   if (g.phase !== 'live') return place || !(g.result?.by >= 0); // the pile and the man, as after any play
+  if (place && recv && !sp.away) return true; // he rushes from behind his own man, and the picture changes with the kick
+  if (place && recv && d.shot === 'defense') { d.go('kick', { cut: true }); return true; }
   if (sp.away && !place && user === sim.play.offTeam && (c ? c.team !== user : sp.kind === 'punt')) d.go('cover');
   else if (c && c.ai.runner && sp.away) d.go('run', { cut: d.shot === 'kickAir' && c.team !== sim.play.offTeam });
   else if (place && !sp.blocked) d.go('kick'); else if (recv) d.go('field'); else if (sp.away) d.go('kickAir');

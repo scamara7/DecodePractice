@@ -12,8 +12,6 @@ export const TENDENCY = {
   MEM: { run: 0.01, go: 0, tempo: 0, off: { flood: 2.5, drive: 1.9, mesh: 1.4, spacing: 1.2, ozr: 2.2, draw: 1.4, verts: 0.5 }, def: { c3buzz: 2.2, c2: 2, c4: 1.2, c3sky: 0.9, c1: 0.6, c2man: 0.8, blitz1: 0.6 } },
   SAC: { run: -0.09, go: 0.06, tempo: -4, off: { mesh: 2.6, verts: 1.5, stick: 1.7, smash: 1.6, drive: 1.3, draw: 1.8, izr: 1.4, duo: 0.4 }, def: { c2: 3.6, c2man: 1.2, c4: 1, c3buzz: 0.7, c3sky: 0.6, c1: 0.5, blitz1: 0.4 } },
 };
-/** How often a defense nobody has a book on calls each coverage. */
-export const BASE_DEF = { c1: 1.1, c3sky: 1.5, c3buzz: 1, c2: 0.9, c4: 1.2, c2man: 0.5, blitz1: 0.8 };
 const NONE = { run: 0, go: 0, tempo: 0, off: {}, def: {} };
 export const tendencyOf = (id) => TENDENCY[id] || NONE;
 

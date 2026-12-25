@@ -24,7 +24,7 @@ export const ovr = (m) => Math.round(overall(m));
 export function market(m) { const o = overall(m), old = Math.max(0, m.age - PEAK[m.pos][1]); return Math.max(MIN_PAY, round1(PRICE[m.pos] * (o > 90 ? 1 + Math.min(0.26, (o - 90) * 0.035) : Math.exp((o - 90) / 8.2)) * Math.max(0.35, 1 - old * 0.13))); }
 const round1 = (v) => Math.round(v * 10) / 10;
 /** What he asks to stay or to come: { pay, years }. Young men want years, old men take what there is. */
-export function ask(m, eager = 1) { const p = PEAK[m.pos]; return { pay: Math.max(MIN_PAY, round1(market(m) * eager)), years: m.age >= p[1] + 2 ? 1 : m.age >= p[1] - 1 ? 2 : m.age <= 26 ? 4 : 3 }; }
+export function ask(m, eager = 1) { const p = PEAK[m.pos]; return { pay: Math.max(MIN_PAY, round1(market(m) * eager)), years: m.age >= p[1] + 2 ? 1 : m.age >= p[1] - 1 ? 3 : m.age <= 26 ? 5 : 4 }; }
 export const money = (v) => `$${v.toFixed(1)}M`;
 
 /** Turn one of the 46 of roster.js into somebody with a birthday and a contract. */
@@ -32,7 +32,7 @@ export function settleIn(m, rng, pid) {
   const [a, b] = PEAK[m.pos], first = m.depth < STARTERS[m.pos];
   m.pid = pid; m.age = Math.round(clamp(rng.normal(first ? (a + b) / 2 : 25, first ? 2.8 : 2.4), 22, b + 5)); m.exp = Math.max(0, m.age - 22 - (rng.chance(0.3) ? 1 : 0));
   m.pot = clamp(Math.round(overall(m) + (m.age < a ? Math.abs(rng.normal(0, 4.5)) + (a - m.age) * 0.9 : 0)), 40, 99);
-  m.years = rng.weighted([1, 2, 3, 4], [3, 3, 2.4, 1.2]); m.pay = m.exp < 4 ? rookiePay(rng.int(0, 47)) : Math.max(MIN_PAY, round1(market(m) * rng.range(0.78, 1.06)));
+  m.years = rng.weighted([1, 2, 3, 4], [2.2, 2.6, 2.4, 1.8]); m.pay = m.exp < 4 ? rookiePay(rng.int(0, 47)) : Math.max(MIN_PAY, round1(market(m) * rng.range(0.78, 1.06)));
   return fresh(m);
 }
 /** The fields every season starts with. */

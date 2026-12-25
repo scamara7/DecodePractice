@@ -28,6 +28,7 @@ export class Session {
     s.step();
     const ev = s.takeEvents();
     this.pose(wasHeld && s.ball.state !== 'held');
+    if (g.phase === 'final' && s.play.finalOf === g.box && !this.over) { this.over = true; this.dressed++; } // the man of the match may have come on
     if (g.phase !== this.lastPhase) {
       if (this.lastPhase === 'dead') this.file();
       if (g.phase === 'presnap') { this.rec.clear(); this.facts.reset(); this.card = null; this.cut = !g.walkedUp; this.dressed++; if (this.cut) this.settle(); }

@@ -1,4 +1,4 @@
-// Defense: fronts, coverage calls and how each lines up against what the offense shows.
+// The defense's playbook: fronts, coverage calls and how each lines up against what the offense shows.
 // Zones are landmarks in yards; the brains decide how far to leave them.
 
 /** Zone landmarks: u is written for the offense's right half; 'side' -1 mirrors. w = how wide he patrols. */
@@ -6,8 +6,12 @@ export const ZONES = {
   deepMid:   { u: 0, d: 20, w: 9, deep: true },
   deepThird: { u: 17, d: 19, w: 8, deep: true },
   deepHalf:  { u: 13, d: 18, w: 13, deep: true },
+  pole:      { u: 0, d: 15, w: 5, deep: true },                 // Tampa 2: the linebacker who runs down the middle
   quarterIn: { u: 7, d: 15, w: 7, deep: true, match: true },
   quarterOut:{ u: 18, d: 14, w: 7, deep: true, match: true },
+  trap:      { u: 17, d: 9, w: 7, deep: true, match: true },    // the corner in Palms: reads the slot, not his own man
+  lastIn:    { u: 7, d: 24, w: 8, deep: true },                 // Prevent
+  lastOut:   { u: 18, d: 22, w: 8, deep: true },
   curlFlat:  { u: 13, d: 8, w: 7 },
   hook:      { u: 4.5, d: 8, w: 5 },
   flat:      { u: 18, d: 5, w: 7 },
@@ -16,101 +20,135 @@ export const ZONES = {
 };
 
 const z = (zone, side = 1) => ({ do: 'zone', zone, side });
-const m = (on) => ({ do: 'man', on });          // on: index counted from the outside, '1L' = widest to the offense's left
+const m = (on) => ({ do: 'man', on });          // on: '1L' = widest to the offense's left, 'slot', 'te', 'back'
 const rush = (gap) => ({ do: 'rush', gap });
 
 const FOUR = { DE1: rush(-4.6), DT1: rush(-1.0), DT2: rush(1.0), DE2: rush(4.6) };
-const C = (id, name, group, shell, assign, extra) => ({ id, name, group, personnel: 'nickel', shell, assign: { ...FOUR, ...assign }, ...extra });
+const THIRDS = { CB1: z('deepThird', -1), CB2: z('deepThird', 1), FS: z('deepMid') };
+const C = (id, name, group, shell, assign, extra) => ({ id, name, group, shell, assign: { ...FOUR, ...assign }, w: 1, ...extra });
 
-// Nickel 4-2-5 people: DE1 DT1 DT2 DE2 WLB MLB NB CB1 CB2 FS SS. 1 = offense's left, 2 = right.
+// Eleven slots: DE1 DT1 DT2 DE2 WLB MLB NB CB1 CB2 FS SS. 1 = offense's left, 2 = right. Who stands in a slot depends on
+// the people the offense sends out (personnelOf). Underneath zones are handed out from left to right by where men stand.
+//   mirror  'strong': written with three receivers on the right, 'nickel': written with the slot corner on the left
 export const DEFENSE = [
   C('c1', 'Cover 1 Robber', 'Man', 1, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), SS: m('te'), MLB: m('back'), WLB: z('robber'), FS: z('deepMid') },
-    { cushion: 5, tip: 'Everyone has a man, one robber in the hole, one safety in the post.' }),
-  C('c3sky', 'Cover 3 Sky', 'Zone', 1, { CB1: z('deepThird', -1), CB2: z('deepThird', 1), FS: z('deepMid'), SS: z('curlFlat', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('hook', 1) },
-    { tip: 'Three deep, four under. Weak at the seams and in the flats.' }),
-  C('c3buzz', 'Cover 3 Buzz', 'Zone', 2, { CB1: z('deepThird', -1), CB2: z('deepThird', 1), FS: z('deepMid'), SS: z('hook', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('curlFlat', 1) },
-    { tip: 'Shows two high, then the strong safety drops into the hook.' }),
-  C('c2', 'Cover 2', 'Zone', 2, { CB1: z('flat', -1), CB2: z('flat', 1), FS: z('deepHalf', -1), SS: z('deepHalf', 1), NB: z('hook', -1), WLB: z('middle'), MLB: z('hook', 1) },
-    { cushion: 5, tip: 'Corners squat in the flats. The holes are the deep middle and behind the corners.' }),
-  C('c4', 'Quarters', 'Match', 2, { CB1: z('quarterOut', -1), CB2: z('quarterOut', 1), FS: z('quarterIn', -1), SS: z('quarterIn', 1), NB: z('curlFlat', -1), WLB: z('middle'), MLB: z('curlFlat', 1) },
-    { tip: 'Safeties read number two. If he goes vertical they carry him, if not they help on number one.' }),
+    { cushion: 5, w: 1.6, tip: 'Everyone has a man, one robber in the hole, one safety in the post.' }),
   C('c2man', 'Two Man', 'Man', 2, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), MLB: m('te'), WLB: m('back'), FS: z('deepHalf', -1), SS: z('deepHalf', 1) },
-    { tip: 'Trail everyone underneath with two safeties on top. The quarterback can run.' }),
-  C('blitz1', 'Nickel Fire', 'Pressure', 1, { CB1: m('1L'), CB2: m('1R'), NB: rush(-7), SS: m('slot'), MLB: m('te'), WLB: m('back'), FS: z('deepMid') },
+    { w: 0.35, tip: 'Trail everyone underneath with two safeties on top. The quarterback can run.' }),
+  C('c3sky', 'Cover 3 Sky', 'Zone', 1, { ...THIRDS, SS: z('curlFlat', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('hook', 1) },
+    { w: 2, tip: 'Three deep, four under. Weak at the seams and in the flats.' }),
+  C('c3buzz', 'Cover 3 Buzz', 'Zone', 2, { ...THIRDS, SS: z('hook', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('curlFlat', 1) },
+    { w: 1.1, tip: 'Shows two high, then the strong safety drops into the hook.' }),
+  C('c2', 'Cover 2', 'Zone', 2, { CB1: z('flat', -1), CB2: z('flat', 1), FS: z('deepHalf', -1), SS: z('deepHalf', 1), NB: z('hook', -1), WLB: z('middle'), MLB: z('hook', 1) },
+    { cushion: 5, w: 0.9, tip: 'Corners squat in the flats. The holes are the deep middle and behind the corners.' }),
+  C('tampa2', 'Tampa 2', 'Zone', 2, { CB1: z('flat', -1), CB2: z('flat', 1), FS: z('deepHalf', -1), SS: z('deepHalf', 1), NB: z('hook', -1), WLB: z('hook', 1), MLB: z('pole') },
+    { cushion: 5, w: 0.5, tip: 'Cover 2, and the middle linebacker runs down the middle. The hole is now right in front of him.' }),
+  C('c4', 'Quarters', 'Match', 2, { CB1: z('quarterOut', -1), CB2: z('quarterOut', 1), FS: z('quarterIn', -1), SS: z('quarterIn', 1), NB: z('curlFlat', -1), WLB: z('middle'), MLB: z('curlFlat', 1) },
+    { w: 1.4, tip: 'Safeties read number two. If he goes vertical they carry him, if not they help on number one.' }),
+  C('c6', 'Cover 6', 'Match', 2, { CB1: z('flat', -1), CB2: z('quarterOut', 1), FS: z('deepHalf', -1), SS: z('quarterIn', 1), NB: z('hook', -1), WLB: z('middle'), MLB: z('curlFlat', 1) },
+    { mirror: 'strong', w: 0.9, tip: 'Quarters on the strong side, Cover 2 on the other. He has to find out which half is which.' }),
+  C('palms', 'Palms', 'Match', 2, { CB1: z('trap', -1), CB2: z('trap', 1), FS: z('quarterIn', -1), SS: z('quarterIn', 1), NB: z('curlFlat', -1), WLB: z('middle'), MLB: z('curlFlat', 1) },
+    { w: 0.5, tip: 'It looks like Quarters. If the slot runs to the flat, the corner leaves his man and jumps the throw.' }),
+  C('blitz1', 'Nickel Fire', 'Pressure', 1, { CB1: m('1L'), CB2: m('1R'), NB: rush(7), SS: m('slot'), MLB: m('te'), WLB: m('back'), FS: z('deepMid') },
     { cushion: 6, tip: 'The slot corner comes. Man behind it: get the ball out to the receiver he left.' }),
+  C('mike', 'Mike Blitz', 'Pressure', 1, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), SS: m('te'), MLB: rush(0.9), WLB: m('back'), FS: z('deepMid') },
+    { cushion: 5, w: 0.8, tip: 'The middle linebacker shoots the A gap. The shortest way to the quarterback is straight ahead.' }),
+  C('fire3', 'Fire Zone', 'Pressure', 1, { ...THIRDS, NB: rush(6.5), DE1: rush(-2.6), DT1: rush(-0.6), DT2: rush(1.6), WLB: rush(-1.2), DE2: z('curlFlat', 1), MLB: z('middle'), SS: z('curlFlat', -1) },
+    { mirror: 'nickel', w: 1.1, tip: 'Five rush, and the end on the other side drops into the throw he wants to make. Three deep behind it.' }),
+  C('creep', 'Creeper', 'Pressure', 2, { ...THIRDS, NB: rush(6.5), DE2: z('hook', 1), SS: z('curlFlat', 1), MLB: z('hook', -1), WLB: z('curlFlat', -1) },
+    { mirror: 'nickel', w: 0.8, tip: 'It looks like a blitz, but only four come, and not the four he counted.' }),
+  C('zero', 'Zero Blitz', 'Pressure', 0, { CB1: m('1L'), CB2: m('1R'), NB: m('slot'), SS: m('te'), FS: m('back'), MLB: rush(0.9), WLB: rush(-0.9) },
+    { mug: true, cushion: 6, w: 0.45, tip: 'Six men come and nobody is deep. In two seconds somebody is free, one way or the other.' }),
+  C('drop8', 'Drop Eight', 'Situations', 1, { ...THIRDS, DT1: rush(0.3), DT2: z('middle'), SS: z('curlFlat', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('hook', 1) },
+    { people: 'dime', w: 1, tip: 'Only three rush. Eight men stand in the windows. He has all day and nowhere to throw.' }),
+  C('prevent', 'Prevent', 'Situations', 2, { CB1: z('lastOut', -1), CB2: z('lastOut', 1), FS: z('lastIn', -1), SS: z('lastIn', 1), DT1: rush(0.3), DT2: z('hook', 1), NB: z('curlFlat', -1), WLB: z('hook', -1), MLB: z('curlFlat', 1) },
+    { people: 'dime', cushion: 11, w: 1, tip: 'Nobody gets behind you. Give up the short one, tackle, and let the clock run.' }),
+  C('goal', 'Goal Line', 'Situations', 0, { DE1: rush(-5.6), DT1: rush(-2.4), DT2: rush(2.4), DE2: rush(5.6), NB: rush(0.2), CB1: m('1L'), CB2: m('1R'), SS: m('te'), FS: m('slot'), MLB: m('back'), WLB: z('middle') },
+    { people: 'goal', cushion: 2.5, w: 1, tip: 'Five big men on the line and everyone within four yards. If they throw it, every man has one.' }),
 ];
 export const DEF = Object.fromEntries(DEFENSE.map((c) => [c.id, c]));
 
 const POS = { DE1: 'DE', DE2: 'DE', DT1: 'DT', DT2: 'DT', WLB: 'OLB', MLB: 'MLB', NB: 'CB', CB1: 'CB', CB2: 'CB', FS: 'FS', SS: 'SS' };
+/** What changes against the usual five defensive backs. */
+const PEOPLE = { nickel: {}, base: { NB: 'OLB' }, dime: { DT2: 'CB' }, goal: { NB: 'DT', FS: 'OLB' } };
+export const PEOPLE_NAME = { nickel: 'Nickel', base: 'Base', dime: 'Dime', goal: 'Goal line' };
+/** Two receivers or fewer bring a third linebacker onto the field, three or more a fifth defensive back. */
+export function personnelOf(call, off) { if (call.people) return call.people; let n = 0; for (const s in off) if (off[s].pos === 'WR') n++; return n >= 3 ? 'nickel' : 'base'; }
 
 /**
  * Receivers counted the way defenses count them: from each sideline toward the ball.
- * Returns { L: [slots outside in], R: [...], back }.
+ * Returns { L: [slots outside in], R: [...] }.
  */
 export function countReceivers(off) {
   const L = [], R = [];
-  for (const s of ['X', 'Z', 'H', 'Y', 'TE2', 'FB', 'RB']) {
-    const a = off[s]; if (!a) continue;
-    if (a.d < -3) continue;             // in the backfield
-    (a.u < 0 ? L : R).push(s);
-  }
+  for (const s of ['X', 'Z', 'H', 'Y', 'RB']) { const a = off[s]; if (!a || a.d < -3) continue; (a.u < 0 ? L : R).push(s); } // not the ones in the backfield
   L.sort((p, q) => off[p].u - off[q].u); R.sort((p, q) => off[q].u - off[p].u);
   return { L, R };
 }
 
+const SWAP = { CB1: 'CB2', CB2: 'CB1', DE1: 'DE2', DE2: 'DE1', DT1: 'DT2', DT2: 'DT1', FS: 'SS', SS: 'FS' }, SAME_BACKS = { ...SWAP, FS: 'FS', SS: 'SS' };
+function mirrored(assign, map) {
+  const out = {}; for (const s in assign) { const a = assign[s]; out[map[s] || s] = a.do === 'zone' ? { ...a, side: -(a.side || 1) } : a.do === 'rush' ? { ...a, gap: -a.gap } : { ...a, on: a.on === '1L' ? '1R' : a.on === '1R' ? '1L' : a.on }; } return out;
+}
+/** A man next to the tackle, close enough to block. */
+export const attached = (a) => !!a && a.pos !== 'WR' && a.d > -2.6 && Math.abs(a.u) < 7.4;
+
 /** Eleven defenders with spot, stance and a resolved assignment. */
 export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
-  const cnt = countReceivers(off), out = {}, taken = new Set();
-  const strong = cnt.R.length >= cnt.L.length ? 1 : -1;
-  const te = off.Y && Math.abs(off.Y.u) < 6 ? Math.sign(off.Y.u) : 0;
-  const put = (slot, u, d, stance) => { out[slot] = { u: Math.max(-roomL + 2, Math.min(roomR - 2, u)), d, pos: POS[slot], stance }; };
+  const cnt = countReceivers(off), out = {}, taken = new Set(), strong = cnt.R.length >= cnt.L.length ? 1 : -1, people = personnelOf(call, off), pos = { ...POS, ...PEOPLE[people] };
+  const slots = [...cnt.L.slice(1), ...cnt.R.slice(1)].filter((s) => s !== 'Y' || off.Y.pos === 'WR').sort((a, b) => Math.abs(off[b].u) - Math.abs(off[a].u)), nb = slots.length ? off[slots[0]] : null, tight = ['X', 'Y', 'Z', 'H'].filter((s) => attached(off[s])), teL = tight.some((s) => off[s].u < 0), teR = tight.some((s) => off[s].u > 0);
+  const nbSide = Math.sign(nb ? nb.u : people === 'base' && (teL !== teR) ? (teR ? 1 : -1) : -strong) || 1;
+  const plan = call.mirror === 'strong' && strong < 0 ? mirrored(call.assign, SWAP) : call.mirror === 'nickel' && nbSide > 0 ? mirrored(call.assign, SAME_BACKS) : call.assign;
+  const put = (slot, u, d, stance) => { out[slot] = { u: Math.max(-roomL + 2, Math.min(roomR - 2, u)), d, pos: pos[slot], stance }; };
 
-  put('DE1', te < 0 ? -5.6 : -4.4, 0.9, 'three'); put('DT1', strong > 0 ? -1.0 : -2.5, 0.9, 'three');
-  put('DT2', strong > 0 ? 2.5 : 1.0, 0.9, 'three'); put('DE2', te > 0 ? 5.6 : 4.4, 0.9, 'three');
+  // the front: tackles over the guards, the shade to the strong side; ends outside whoever stands last on the line
+  put('DE1', teL ? -5.7 : -4.4, 0.9, 'three'); put('DE2', teR ? 5.7 : 4.4, 0.9, 'three');
+  if (people === 'goal') { put('DT1', -2.5, 0.8, 'three'); put('DT2', 2.5, 0.8, 'three'); put('NB', 0.2, 0.75, 'three'); }
+  else if (people === 'dime') { put('DT1', 0.3, 0.85, 'three'); put('DT2', 0.4, 6.5, 'db'); }
+  else { put('DT1', strong > 0 ? -1.0 : -2.5, 0.9, 'three'); put('DT2', strong > 0 ? 2.5 : 1.0, 0.9, 'three'); }
 
   // who man defenders have
-  const wide = [...cnt.L.map((s) => [s, off[s]]), ...cnt.R.map((s) => [s, off[s]])];
+  const wide = [...cnt.L, ...cnt.R];
   const pick = (key) => {
     let s = null;
     if (key === '1L') s = cnt.L[0] || cnt.R[cnt.R.length - 1];
     else if (key === '1R') s = cnt.R[0] || cnt.L[cnt.L.length - 1];
-    else if (key === 'slot') s = [...cnt.L.slice(1), ...cnt.R.slice(1)].filter((q) => q !== 'Y' && !taken.has(q)).sort((a, b) => Math.abs(off[b].u) - Math.abs(off[a].u))[0];
+    else if (key === 'slot') s = slots.find((q) => !taken.has(q));
     else if (key === 'te') s = taken.has('Y') ? null : 'Y';
     else if (key === 'back') s = 'RB';
-    if (!s || taken.has(s)) s = [...wide.map((w) => w[0]), 'RB', 'H'].find((q) => off[q] && !taken.has(q)) || null;
+    if (!s || taken.has(s)) s = [...wide, 'RB', 'H'].find((q) => off[q] && !taken.has(q)) || null;
     if (s) taken.add(s);
     return s;
   };
-  const man = {};
-  for (const slot of ['CB1', 'CB2', 'NB', 'SS', 'MLB', 'WLB', 'FS']) if (call.assign[slot]?.do === 'man') man[slot] = pick(call.assign[slot].on);
+  const man = {}; for (const slot of ['CB1', 'CB2', 'NB', 'SS', 'MLB', 'WLB', 'FS']) if (plan[slot]?.do === 'man') man[slot] = pick(plan[slot].on);
 
-  const x = cnt.L[0] ? off[cnt.L[0]].u : -14, r = cnt.R[0] ? off[cnt.R[0]].u : 14;
-  const two = call.shell === 2, off7 = call.group === 'Zone' || call.group === 'Match';
-  const cd = call.cushion ?? (off7 ? 7 : 2.2); put('CB1', x + 0.6, cd, 'db'); put('CB2', r - 0.6, cd, 'db');
-  // the nickel plays over the widest slot
-  const slots = [...cnt.L.slice(1), ...cnt.R.slice(1)].filter((s) => s !== 'Y');
-  const nb = slots.length ? off[slots[0]] : null;
-  put('NB', nb ? nb.u - Math.sign(nb.u) * 0.8 : -strong * 6, nb ? 4.5 : 5, 'db');
+  const x = cnt.L[0] ? off[cnt.L[0]].u : -9, r = cnt.R[0] ? off[cnt.R[0]].u : 9, two = call.shell === 2, cd = call.cushion ?? (plan.CB1?.do === 'zone' ? 7 : 2.2);
+  const close = (u) => Math.abs(u) < 8 ? { u: Math.sign(u) * 7.6, d: Math.min(cd, 5.5) } : { u: u - Math.sign(u) * 0.6, d: cd }, c1 = close(x), c2 = close(r); // nobody wide: the corner is the edge of the box
+  put('CB1', c1.u, c1.d, 'db'); put('CB2', c2.u, c2.d, 'db');
+  // the nickel plays over the widest slot; a third linebacker walks up over the tight end
+  if (people !== 'goal') {
+    if (people !== 'base') put('NB', nb ? nb.u - Math.sign(nb.u) * 0.8 : -strong * 6, nb ? 4.5 : 5, 'db');
+    else if (nb && Math.abs(nb.u) > 7.4) put('NB', nb.u - Math.sign(nb.u) * 1.4, 4.5, 'lb'); else put('NB', (man.NB && attached(off[man.NB]) ? Math.sign(off[man.NB].u) : nbSide) * 7.0, 1.6, 'lb');
+  }
   put('MLB', 1.6 * strong, 4.8, 'lb'); put('WLB', -2.4 * strong, 4.8, 'lb');
-  if (two) { put('FS', -8, 12.5, 'safety'); put('SS', 8, 12.5, 'safety'); }
-  else { put('FS', 0, 13.5, 'safety'); put('SS', strong * 7.5, 7.5, 'safety'); }
-  for (const slot in man) if (man[slot]) {
+  if (people === 'base' || people === 'goal') { put('MLB', 0.6 * nbSide, 4.6, 'lb'); put('WLB', -3.4 * nbSide, 4.6, 'lb'); }
+  if (call.mug) { put('MLB', 0.95, 1.25, 'lb'); put('WLB', -0.95, 1.25, 'lb'); }
+  if (people === 'goal') { put('MLB', 1.6, 3.4, 'lb'); put('WLB', -1.8, 3.4, 'lb'); put('SS', 5.2 * (teR ? 1 : -1), 2.8, 'safety'); put('FS', -5.0 * (teR ? 1 : -1), 3.2, 'lb'); }
+  else if (two) { const dd = people === 'dime' ? 17 : 12.5; put('FS', -8, dd, 'safety'); put('SS', 8, dd, 'safety'); }
+  else { put('FS', call.shell === 0 ? -3.2 * strong : 0, call.shell === 0 ? 7.5 : 13.5, 'safety'); put('SS', strong * 7.5, 7.5, 'safety'); }
+  for (const slot in man) if (man[slot] && people !== 'goal') {
     const a = off[man[slot]];
-    if (slot === 'SS' && call.shell !== 2) put(slot, a.u + Math.sign(a.u || 1) * -0.5, 6, 'safety');
-    if (slot === 'MLB' && man[slot] !== 'RB') put(slot, a.u - Math.sign(a.u || 1) * 1.2, 4.6, 'lb');
+    if (slot === 'SS' && !two) put(slot, a.u + Math.sign(a.u || 1) * -0.5, 6, 'safety');
+    if (slot === 'MLB' && man[slot] !== 'RB' && a.d > -3) put(slot, a.u - Math.sign(a.u || 1) * 1.2, 4.6, 'lb');
   }
-  // the safety who comes down rolls away from the nickel, so that both sides have a curl and flat defender
-  const nbSide = Math.sign(out.NB.u) || 1;
-  if (!two && call.assign.SS && call.assign.SS.do === 'zone' && !call.assign.SS.zone.startsWith('deep')) put('SS', -nbSide * 6.8, 8.5, 'safety');
-  for (const slot in out) {
-    const a = call.assign[slot] || rush(0);
-    out[slot].assign = a.do === 'man' ? { do: 'man', on: man[slot] } : { ...a };
-  }
-  // underneath zones belong to whoever stands on that side; nobody crosses the field to find his
-  const held = new Set();
-  for (const slot of ['NB', 'SS', 'WLB', 'MLB', 'CB1', 'CB2']) {
-    const as = out[slot].assign; if (as.do !== 'zone' || ZONES[as.zone].deep || ZONES[as.zone].u < 2) continue;
-    let s = Math.abs(out[slot].u) > 0.4 ? Math.sign(out[slot].u) : as.side || 1; if (held.has(as.zone + s)) s = -s; held.add(as.zone + s); as.side = s;
-  }
+  // the safety who comes down rolls away from the nickel, so that both sides have a curl and flat defender. When the nickel
+  // rushes, he takes his place
+  if (!two && plan.SS?.do === 'zone' && !ZONES[plan.SS.zone].deep) put('SS', (plan.NB?.do === 'rush' ? nbSide * 8.2 : -nbSide * 6.8), 8.5, 'safety');
+  for (const slot in out) { const a = plan[slot] || rush(0); out[slot].assign = a.do === 'man' ? { do: 'man', on: man[slot] } : { ...a }; }
+  // men who come from behind the line rush on the side they stand on
+  for (const slot of ['NB', 'SS', 'FS']) { const a = out[slot].assign; if (a.do === 'rush' && Math.abs(a.gap) > 1.5) a.gap = Math.abs(a.gap) * (Math.sign(out[slot].u) || 1); }
+  // underneath zones go from left to right to whoever stands there; nobody crosses the field to find his
+  const at = (a) => ZONES[a.zone].u * (a.side || 1), from = (s) => out[s].u * (s[0] === 'D' ? 0.4 : 1), under = Object.keys(out).filter((s) => { const a = out[s].assign; return a.do === 'zone' && !ZONES[a.zone].deep && s !== 'CB1' && s !== 'CB2'; }).sort((p, q) => from(p) - from(q)), zones = under.map((s) => out[s].assign).sort((p, q) => at(p) - at(q));
+  under.forEach((s, i) => { out[s].assign = zones[i]; });
   return out;
 }

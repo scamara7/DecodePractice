@@ -10,7 +10,7 @@ import { playBall } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = { s0: 0.20, s1: -0.05, sm: 0.22 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -139,13 +139,17 @@ export function ballInAirDefense(sim, e) {
   const b = sim.ball, a = e.ai, man = e.assign && e.assign.do === 'man';
   if (a.seeBall === undefined) a.seeBall = sim.t + lerp(TU.s0, TU.s1, (e.rt.awareness ?? 70) / 100) + (man ? TU.sm : 0); // eyes on the passer: he has seen the arm go back
   if (sim.t < a.seeBall) { if (e.assign && e.assign.do !== 'rush') coverBrain(sim, e); return; }
-  const D = hypot2(b.target.x - e.p.x, b.target.z - e.p.z), left = Math.max(0.05, b.flight - b.t), deep = e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep;
+  const D = hypot2(b.target.x - e.p.x, b.target.z - e.p.z), left = Math.max(0.05, b.flight - b.t), deep = e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep, r = b.to >= 0 ? sim.players[b.to] : null, dir = sim.play.dir;
   // a corner may gamble on the ball; a man with nobody behind him goes for it only when he is sure to be there
-  if (timeToReach(e, b.target.x, b.target.z, 1.0) < left + (deep ? -0.05 : 0.18) || D < (deep ? 1.6 : 2.5)) { playBall(sim, e); return; }
-  // he cannot make the ball: be where the man will take it once he has it, on the side of the goal, under control if he stops there
-  const r = b.to >= 0 ? sim.players[b.to] : null; if (!r) { seek(e, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
-  const dir = sim.play.dir, run = clamp01((hypot2(r.v.x, r.v.z) - 2.5) / 3.5), above = (e.p.z - r.p.z) * dir > 0.8; _c.p.x = b.target.x; _c.p.z = b.target.z; _c.v.x = r.v.x; _c.v.z = r.v.z;
-  const still = 1 - clamp01((r.v.z * dir - 1.5) / 3.5), i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left, 0.45 * still), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
+  const rd = r ? hypot2(r.p.x - e.p.x, r.p.z - e.p.z) : 99, screened = rd < 2.6 && hypot2(b.target.x - r.p.x, b.target.z - r.p.z) + 0.35 < D && (b.target.x - e.p.x) * (r.p.x - e.p.x) + (b.target.z - e.p.z) * (r.p.z - e.p.z) > 0.7 * D * rd; // the receiver's back is between him and the ball
+  if (!screened && timeToReach(e, b.target.x, b.target.z, 1.0) < left + (deep ? -0.05 : TU.go) || !r && D < 2.5) { playBall(sim, e); return; }
+  if (!r) { seek(e, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
+  // he cannot make the ball, but he is close to the man: get to his body on the side of the goal, at his speed, and be
+  // touching him when the ball comes. Running through the place where the ball was going to be is how big plays start
+  if (rd < TU.near) { match(e, r.p.x + r.v.x * 0.06, r.p.z + r.v.z * 0.06 + dir * 0.42, r.v.x, r.v.z, 4.2, 99, b.p.x, b.p.z); return eyes(e, b.p.x, b.p.y, b.p.z); }
+  // too far for that too: be where the man will be once he has it and turns up the field, under control if he stops there
+  const run = clamp01((hypot2(r.v.x, r.v.z) - 2.5) / 3.5), above = (e.p.z - r.p.z) * dir > 0.8; _c.p.x = b.target.x; _c.p.z = b.target.z; _c.v.x = r.v.x; _c.v.z = r.v.z;
+  const still = 1 - clamp01((r.v.z * dir - 1.5) / 3.5), i = cutOff(e, _c, dir, _i, r.ph.vmax * 0.9, 0.1 - left, 0.45 * still, (e.p.x - b.target.x) * r.v.x > 0 ? TU.bend : TU.away), z = i.z + (above ? dir * (run < 0.5 ? 1.1 : 0.5) : 0), d = hypot2(i.x - e.p.x, z - e.p.z);
   // be there when he is, not before: a man who runs through the right place is out of the play
   seek(e, i.x, z, Math.min(99, 0.6 + 1.25 * d / Math.max(0.12, i.t + left))); eyes(e, b.p.x, b.p.y, b.p.z);
 }

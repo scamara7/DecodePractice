@@ -3,7 +3,8 @@ import { hypot2, clamp } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { runRoute } from './routes.js';
-import { LINEMEN, blockFor, passBlock } from './line.js';
+import { LINEMEN, blockFor, passBlock, stalk } from './line.js';
+import { lure } from './screens.js';
 import { timeToCover } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 import { predictBall } from '../../sim/ball.js';
@@ -13,7 +14,7 @@ const _b = { x: 0, y: 0, z: 0 };
 export function routeBrain(sim, e) {
   const qb = sim.players[sim.play.qb];
   if (!e.ai.legs) return hold(e, yawTo(e, qb.p.x, qb.p.z));
-  if (e.ai.wait && sim.play.t < (sim.play.faked ?? 0) + e.ai.wait) return passBlock(sim, e); // he blocks first
+  if (e.ai.wait && sim.play.t < (sim.play.faked ?? 0) + e.ai.wait) return e.ai.kind === 'screen' ? lure(sim, e) : passBlock(sim, e); // he blocks first, or acts as if
   if (!e.ai.route) e.ai.route = { leg: 0 };
   if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);
@@ -55,9 +56,11 @@ export function ballInAirOffense(sim, e) {
   const b = sim.ball, me = b.to === e.id;
   if (!me) { // everyone else turns into a blocker near the catch
     const r = b.to >= 0 ? sim.players[b.to] : null;
+    if (e.ai.stalk) return stalk(sim, e);
     if (r && (!LINEMEN.has(e.slot) || e.ai.convoy && sim.play.t > e.ai.convoy.at)) return blockFor(sim, e, r);
     return hold(e, yawTo(e, b.p.x, b.p.z));
   }
+  if (e.ai.kind === 'screen') { const d = hypot2(b.target.x - e.p.x, b.target.z - e.p.z), left = Math.max(0.1, b.flight - b.t); seek(e, b.target.x, b.target.z, Math.max(d / left, 1.2)); return eyes(e, b.p.x, b.p.y, b.p.z); } // it is thrown soft to a spot: be there when it comes, not before
   playBall(sim, e);
 }
 

@@ -13,6 +13,8 @@ export const FORMATIONS = {
     spots: { QB: [0, -5], RB: [-1.9, -5.3], X: [-15, -0.6], Y: [8.4, -0.7], H: [6.9, -1.9], Z: [10, -1.9] } },
   gunSpread: { name: 'Gun Spread', personnel: '10', gun: true,
     spots: { QB: [0, -5], RB: [-1.9, -5.3], X: [-17, -0.6], H: [-8.6, -1.6], Y: [8.6, -1.6], Z: [17, -0.6] }, pos: { Y: 'WR' } },
+  gunOpen: { name: 'Gun Trips Open', personnel: '10', gun: true,
+    spots: { QB: [0, -5], RB: [-1.9, -5.3], X: [-16, -0.6], Y: [6.9, -1.6], H: [11.8, -1.6], Z: [17.6, -0.6] }, pos: { Y: 'WR' } },
   gunEmpty: { name: 'Gun Empty', personnel: '11', gun: true,
     spots: { QB: [0, -5], RB: [-10, -1.6], X: [-18, -0.6], Y: [5, -0.9], H: [10, -1.6], Z: [18, -1.6] } },
   pistol: { name: 'Pistol Slot', personnel: '11', gun: true,

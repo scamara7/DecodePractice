@@ -135,7 +135,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base';
-    Object.assign(sim.play, { off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -244,6 +244,7 @@ export class Game {
   onEvent(e) {
     if (this.phase !== 'live') return;
     const sim = this.sim; noteEvent(this, e);
+    if (e.type === 'tackle') sim.play.tackler = e.by; else if (e.type === 'snap') sim.play.tackler = -1;
     if (e.type === 'tackle') { const c = sim.players[e.on], spot = e.spot ?? c.p.z; const p = sim.toPlay(c.p.x, spot, _q).d / YD; e.yards = p; if (c.team === sim.play.offTeam && c.slot === 'QB' && p < 0 && sim.play.off.kind === 'pass') sim.emit('sack', { by: e.by, on: c.id, yards: p }); this.whistle('down', spot, c, e); }
     else if (e.type === 'incomplete') this.whistle('incomplete', sim.play.losZ);
     else if (e.type === 'catch' || e.type === 'intercept') sim.play.caught = { by: e.by, z: sim.players[e.by].p.z, t: sim.play.t };
@@ -294,7 +295,7 @@ export class Game {
   punt() {
     const togoal = this.yardsToGoal(), net = clamp(this.sim.rng.game.normal(41, 7), 20, 62), spot = togoal - net, o = this.possession;
     this.sim.emit('punt', { by: -1 }); this.box.team[o].punts++; this.drive.result = 'PUNT'; this.possession = 1 - o;
-    this.kicked({ title: spot <= 0 ? 'Touchback' : `Punt, net ${Math.round(net)}`, detail: `${this.sim.teams[1 - o].name} ball`, tone: 'info', team: o }, spot <= 0 ? 20 : clamp(spot, 3, 90));
+    this.kicked({ title: spot <= 0 ? 'Touchback' : `Punt, net ${Math.round(net)}`, detail: `${this.sim.teams[1 - o].city} ball`, tone: 'info', team: o }, spot <= 0 ? 20 : clamp(spot, 3, 90));
   }
   spotText() { const y = yardLabel(this.los); return String(y); }
 }

@@ -5,6 +5,8 @@ import { YD, toMph, toLb } from '../core/units.js';
 import { speedOf } from '../sim/player.js';
 import { playCard, callCard } from './cards.js';
 import { routeTitle } from './hud.js';
+import { lineOf } from './airtime.js';
+import { rowOf } from '../football/stats.js';
 
 const groupsOf = (list) => { const m = new Map(); for (const p of list) { if (!m.has(p.group)) m.set(p.group, []); m.get(p.group).push(p); } return [...m].map(([name, plays]) => ({ name, plays })); };
 export const offenseGroups = () => groupsOf(OFFENSE).map((g) => ({ name: g.name, plays: g.plays.map(playCard) }));
@@ -76,7 +78,7 @@ export function resultCard(sim, facts) {
   if (r.kick) { title = r.kick.title; detail = r.kick.detail; tone = r.kick.tone === 'good' ? good(true) : r.kick.tone === 'bad' ? good(false) : 'info'; yd = undefined; if (r.kick.gauges) gauges.push(...r.kick.gauges); return { title, detail, tone, team: r.kick.team ?? off, gauges, coach: r.kick.coach || '' }; }
   if (r.why === 'touchdown') { title = 'Touchdown'; tone = 'big'; team = by ? by.team : off; detail = r.turnover ? `${nameOf(by)} takes it all the way back` : th ? `${nameOf(qb)} to ${nameOf(by)}, ${yards(y)}` : `${nameOf(by)}, ${yards(y)}`; }
   else if (r.why === 'safety') { title = 'Safety'; tone = 'big'; team = 1 - off; detail = `${nameOf(by)} goes down in his own end zone`; }
-  else if (r.turnover) { title = r.fumble ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].name}`; yd = undefined; }
+  else if (r.turnover) { title = r.fumble || !th ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].city}`; yd = undefined; }
   else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
   else if (facts.sack) { title = 'Sack'; detail = `${nameOf(sim.players[facts.sack.by])} brings down ${nameOf(qb)}`; tone = good(false); }
   else if (th) { title = r.first ? 'First down' : `Complete to ${nameOf(by)}`; detail = `${nameOf(qb)} to ${nameOf(by)} on the ${routeTitle(by?.ai.routeName).toLowerCase() || 'route'}`; tone = good(y > 0 && (r.first || y >= 4)); }
@@ -88,7 +90,8 @@ export function resultCard(sim, facts) {
   if (facts.hit > 120 && gauges.length < 3) G('Hit', Math.round(facts.hit), 'N·s', 0, 900);
   if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('Yards after contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
   coach = explain(sim, r, facts, to);
-  return { title, detail, tone, yards: yd, team, gauges, coach };
+  const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
+  return { title, detail, tone, yards: yd, team, gauges, coach, who: line ? { num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
 }
 
 /** One sentence: why it worked or did not. */

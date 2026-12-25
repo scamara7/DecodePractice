@@ -106,7 +106,7 @@ export class App {
     on('resume', () => { this.paused = false; this.ui?.show('game'); });
     on('quit', () => { this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); this.demo(); this.ui?.show('title'); });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
-    on('next', () => { this.replay = null; this.replayedAt = G().playNo; G().skip?.(); });
+    on('next', () => { this.show.skip(); G().skip?.(); }); on('replay', () => this.show.replay(true));
     on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
     on('audible', ({ id }) => G().audible(id)); on('hotRoute', ({ id, route }) => G().hotRoute(id, route));
     on('flipPlay', () => G().flipCall?.());
@@ -117,7 +117,7 @@ export class App {
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
     on('screen', ({ name }) => { this.menu = name; }); on('sound', ({ name }) => this.audio?.ui?.(name));
-    const wake = () => { this.audio?.unlock(); }; for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    const wake = () => { this.audio?.unlock(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if (this.replay && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); b.emit('next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
   setSetting(key, value) {
@@ -167,14 +167,13 @@ export class App {
   update(dt) {
     this.time += dt; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
     const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.mode) : null;
-    if (cmd && !busy && !this.paused) { cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
+    if (cmd && !busy && !this.paused) { if (this.replay && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
     this.show.update(dt);
     if (!this.paused && !this.film && !this.replay) {
       this.acc += dt * this.speed; let n = 0;
       while (this.acc >= TICK && n++ < 6) { this.acc -= TICK; this.tick(); }
       if (n >= 6) this.acc = 0;
     }
-    if (this.replay && this.replay.done) this.replay = null;
     const u = sim.settings.user !== null && this.screen === 'game' ? userPlayer(sim) : null; this.userId = u ? u.id : -1;
     if (sim.game.phase === 'final' && !this.finished) { this.finished = true; this.keepFilms(); }
     if (this.screen === 'title' && sim.game.phase === 'final') this.demo();
@@ -209,14 +208,14 @@ export class App {
   // ---------------------------------------------------------------- the picture
   render(dt) {
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
-    const W = film ? film.update(dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
+    const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
     for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
-    this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, true); });
+    this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall'; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx);
 
     const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
-    if (this.replay || (!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
+    if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {
       this.ground.group.visible = true;
       const L = film?.layers, pre = s && s.phase === 'presnap', art = mine && this.settings.art !== false && s.phase !== 'dead' ? Math.max(0, Math.min(1, 1.6 - (s.phase === 'live' ? s.t : 0))) : 0;

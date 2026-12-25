@@ -124,7 +124,13 @@ const SHOTS = {
     return out(Math.sin(a) * r * 0.8, 21 + Math.sin(s.t * 0.11) * 3, c.losZ * 0.3 + Math.cos(a) * r, 0, 3, c.losZ * 0.4, TALL(c) ? 58 : 40, 2);
   },
   huddle(c, s) { // between plays, drifting toward the line from behind the offense
-    return out(c.ballX + 9 * s.side * (1 - s.t * 0.03), 3.2 + s.t * 0.12, c.losZ - c.dir * (17 - s.t * 0.4), c.ballX, 1.3, c.losZ - c.dir * 3, TALL(c) ? 50 : 33, 2, 0, 0, 0.35);
+    const z = c.nextZ ?? c.losZ, x = c.nextX ?? c.ballX, k = Math.min(20, s.t), d = c.nextDir ?? c.dir, a = 0.5 * s.side + k * 0.012, r = (SHORT(c) ? 14 : 10.5) - k * 0.06;
+    return out(x + Math.sin(a) * r, 2.5 + k * 0.03, z - d * (7.5 + Math.cos(a) * r), x, 1.05, z - d * 6.6, TALL(c) ? 46 : 32, 2, 0, 0, 0.35);
+  },
+  // The whistle: same direction, higher, over the heads of everybody who walks back. Shows who is under there and who gets up.
+  pile(c, s) {
+    const tall = TALL(c), h = c.heroes[0] || c.ball, yaw = s.yaw0 ??= s.from ?? face(c.dir), k = Math.min(2.5, s.t) * 0.25;
+    return chase(h.x, h.z, yaw, (tall ? 7.6 : 9) - k, (tall ? 6.6 : 5.6) - k * 0.4, 0.4, 0.5, tall ? 56 : SHORT(c) ? 38 : 40, 3, 0, 0);
   },
   // One man, waist high, from the angle that was found free (s.look, see angles.js). Drifts a little, like a steady hand.
   hero(c, s) {
@@ -133,9 +139,9 @@ const SHOTS = {
   },
   // Replay: the same, but the angle is chosen for the whole clip and the camera pans with the action.
   replay(c, s) {
-    const h = c.heroes[0] || c.ball, L = s.look || HERO, g = c.heroes[1], x = g ? lerp(h.x, g.x, 0.4) : h.x, z = g ? lerp(h.z, g.z, 0.4) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
+    const h = c.heroes[0] || c.ball, L = s.look || HERO, V = c.heroV || ZERO, g = c.heroes[1], x = g ? lerp(h.x, g.x, 0.4) : h.x, z = g ? lerp(h.z, g.z, 0.4) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
     if (L.fixed) return out(L.x, L.h, L.z, x, 1.0, z, L.lens ? clamp(L.lens / Math.max(6, Math.hypot(L.x - x, L.z - z)), 8, 60) : L.fov, 7, 0, 0, 0.5, L.sx || 0, L.sy || 0);
-    return out(x + Math.sin(a) * L.r, L.h, z + Math.cos(a) * L.r, x, clamp((h.y || 1) * 0.6 + 0.45, 0.5, 1.6), z, L.fov, 7, 0, 0, 0.6, L.sx || 0, L.sy || 0);
+    return out(x + Math.sin(a) * L.r, L.h, z + Math.cos(a) * L.r, x, clamp((h.y || 1) * 0.6 + 0.45, 0.5, 1.6), z, L.fov, 7, V.x, V.z, L.r > 9 ? 0.15 : 0.5, L.sx || 0, L.sy || 0);
   },
   // replay angles that need no search, kept for the film room
   low(c, s) {
@@ -168,14 +174,14 @@ class Follow {
 
 export class Director {
   constructor(camera) {
-    this.cam = camera; this.shot = 'aerial'; this.s = { t: 0, dt: 0, fresh: true, side: 1, seed: 0, zoom: 1, look: null, path: null };
+    this.cam = camera; this.shot = 'aerial'; this.s = { t: 0, dt: 0, fresh: true, side: 1, seed: 0, zoom: 1, look: null, path: null, slideX: 0, slideY: 0 };
     this.p = v3(0, 20, -50); this.t = v3(); this.fov = 45; this.dof = 0; this.trauma = 0; this.shakeScale = 1; this.free = null; this.clock = 0; this.cuts = 0;
     this.f = { x: new Follow(), y: new Follow(), z: new Follow(), yaw: new Follow(), pitch: new Follow(-0.2), dist: new Follow(20), fov: new Follow(45), sx: new Follow(), sy: new Follow() };
   }
   /** Change shot. cut = jump there this frame, else glide. look = an angle from angles.js, path = a move for 'scene'. */
   go(shot, { cut = false, side = this.s.side, seed = 0, force = false, look = null, path = null } = {}) {
     if (this.shot === shot && !force) return;
-    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; if (shot !== 'pass') s.swing = undefined;
+    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
     if (cut) this.cuts++;
   }
   /** Impulse in newton seconds: a big tackle is around 400 to 900. */
@@ -184,7 +190,7 @@ export class Director {
   update(dt, ctx) {
     const s = this.s, f = this.f; s.t += dt; s.dt = dt; this.clock += dt;
     let W; if (this.free) { const q = this.free; W = out(q.p.x, q.p.y, q.p.z, q.t.x, q.t.y, q.t.z, q.fov, q.tau ? 1 / q.tau : 60); } else W = SHOTS[this.shot](ctx, s);
-    keepIn(W.p);
+    keepIn(W.p); W.sx += s.slideX; W.sy += s.slideY;
     const dx = W.t.x - W.p.x, dy = W.t.y - W.p.y, dz = W.t.z - W.p.z, flat = Math.hypot(dx, dz), dist = Math.hypot(flat, dy), yaw = Math.atan2(dx, dz), pitch = Math.atan2(dy, flat);
     if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(W.sx); f.sy.set(W.sy); s.fresh = false; } else if (dt > 0) {
       // a new shot takes hold gently: the crane has to get moving first
@@ -202,7 +208,7 @@ export class Director {
     const sx = f.sx.x, sy = f.sy.x;
     if (Math.abs(c.fov - this.fov) > 1e-3 || c.aspect !== ctx.aspect || this.lx !== sx || this.ly !== sy) { // the lens slides so that the man stands where the picture is free
       this.lx = sx; this.ly = sy; c.fov = this.fov; c.aspect = ctx.aspect;
-      if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000, 1000, -sx * 500, sy * 500, 1000, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix();
+      if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000 * ctx.aspect, 1000, -sx * 500 * ctx.aspect, sy * 500, 1000 * ctx.aspect, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix(); // (three sets the aspect from the offset, so it has to be a true one)
     }
     c.updateMatrixWorld();
   }

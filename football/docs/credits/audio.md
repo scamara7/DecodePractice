@@ -16,6 +16,9 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "Syracuse Dome Cheering." by jjhouse4, https://freesound.org/s/201203/ (CC BY 3.0)
 * "big clap." by kellieskitchen, https://freesound.org/s/209991/ (CC BY 3.0)
 * "08 Football - Kicks." by 14GPanskaValaChristoffer, https://freesound.org/s/420163/ (CC BY 4.0)
+* "Marching Hand Cymbal Pair Volume 17." by pjcohen, https://freesound.org/s/490148/ (CC BY 4.0)
+* "Marching Hand Cymbal Pair Volume 12." by pjcohen, https://freesound.org/s/490153/ (CC BY 4.0)
+* "Marching Hand Cymbal Pair Volume 25." by pjcohen, https://freesound.org/s/490159/ (CC BY 4.0)
 * "coach whistle 04 short." by kirkpatrick.live, https://freesound.org/s/495332/ (CC BY 3.0)
 * "coach whistle 01 hard." by kirkpatrick.live, https://freesound.org/s/495335/ (CC BY 3.0)
 * "coach whistle 08 long." by kirkpatrick.live, https://freesound.org/s/495336/ (CC BY 3.0)
@@ -40,6 +43,20 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "Football Practice Huddle, Pad Hits & Sack." by phillyfan972, https://freesound.org/s/322927/ 
 * "Football Practice Huddle & Drills." by phillyfan972, https://freesound.org/s/323412/ 
 * "College Football Game." by timmyg62, https://freesound.org/s/328623/ 
+* "Percussion - C#3 (cymbal-crash1 ff rr1." by Samulis, https://freesound.org/s/373422/ 
+* "Percussion - C#3 (cymbal-crash1 ff rr2." by Samulis, https://freesound.org/s/373423/ 
+* "Percussion - D2 (Snare2-HitSN v3 rr1 Sum." by Samulis, https://freesound.org/s/373474/ 
+* "Percussion - D2 (Snare2-HitSN v5 rr1 Sum." by Samulis, https://freesound.org/s/373476/ 
+* "Percussion - D2 (Snare2-HitSN v7 rr1 Sum." by Samulis, https://freesound.org/s/373478/ 
+* "Percussion - D2 (Snare2-HitSN v9 rr1 Sum." by Samulis, https://freesound.org/s/373480/ 
+* "Percussion - D2 (Snare2-HitSN v9 rr2 Sum." by Samulis, https://freesound.org/s/373481/ 
+* "timpsnare tenor (timpsnare tenor1." by Samulis, https://freesound.org/s/375150/ 
+* "timpsnare tenor (timpsnare tenor2." by Samulis, https://freesound.org/s/375151/ 
+* "timpsnare tenor (timpsnare tenor ff." by Samulis, https://freesound.org/s/375152/ 
+* "Bass drum (bdrum muted ff 1." by Samulis, https://freesound.org/s/375264/ 
+* "Snare (snare1 rimshot fff 1." by Samulis, https://freesound.org/s/375397/ 
+* "Snare (snare3 rimshot ff 1." by Samulis, https://freesound.org/s/375451/ 
+* "Cymbals (crash hit ff tight." by Samulis, https://freesound.org/s/375494/ 
 * "Fenway Ambience 1." by Douglas711, https://freesound.org/s/424295/ 
 * "Ball Catching ." by TOMPARSONS, https://freesound.org/s/425254/ 
 * "basketball catch." by toddcircle, https://freesound.org/s/451641/ 
@@ -71,5 +88,6 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 
 ## Band
 
-The brass, drums, timpani and cymbals are single notes from Versilian Studios Chamber Orchestra 2, Community Edition
-(CC0, https://vis.versilstudios.com/vsco-community.html). All music is original to this game.
+The brass, low strings and timpani are single notes from Versilian Studios Chamber Orchestra 2, Community Edition
+(CC0, https://vis.versilstudios.com/vsco-community.html). The drums and
+cymbals are in the lists above, the organ is calculated. Every tune was written for this game.

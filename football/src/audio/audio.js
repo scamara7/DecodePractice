@@ -2,16 +2,17 @@
 // unlock() is called from a tap, as phones require. What the crowd feels is worked out in stands.js, the music in band.js.
 import { prefetch, loadSprite } from './sprites.js';
 import { Stands } from './stands.js';
+import { Band } from './band.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
 const MAX_VOICES = 22;           // sounds at once, beds not counted: enough for a pile, few enough for a phone
 const BUSES = ['crowd', 'hits', 'field', 'voices', 'music', 'ui'];
-const TRIM = { crowd: 1.0, hits: 1.35, field: 0.85, voices: 0.8, music: 0.6, ui: 0.6 };   // balance at equal slider settings
-const FILES = ['field', 'crowd', 'beds'];
+const TRIM = { crowd: 1.0, hits: 1.35, field: 0.85, voices: 0.8, music: 1.05, ui: 0.6 };   // balance at equal slider settings
+const FILES = ['field', 'crowd', 'beds', 'theme', 'band'];
 
 /** options.context: a ready-made context, used by tests/pages/sound.html to render whole plays into a file. */
 export function createAudio(options = {}) {
-  let ctx = null, out, duck, grass, bus = {}, far, room, sprites = {}, beds = null, view = null, sim = null, quiet = 1, closed = false, loading = null;
+  let ctx = null, out, duck, grass, pa, lift, tune = null, bus = {}, far, room, sprites = {}, beds = null, view = null, sim = null, quiet = 1, closed = false, loading = null;
   const lvl = { master: 1, crowd: 0.8, hits: 1, field: 0.8, voices: 0.8, music: 0.7, ui: 1 }, live = [], last = {}, stands = new Stands(), steps = new Map();
   let lastPads = 0, padsIn = 0, lastPhase = '', sayAt = 0, nextNumber = 0, numberClip = 0, tick = 0, chantOn = null, talking = 0;
   const awake = () => ctx.state === 'running' || !!options.context;
@@ -26,10 +27,12 @@ export function createAudio(options = {}) {
     glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 2.2; glue.attack.value = 0.02; glue.release.value = 0.24; // evens out the stands only: a hit must not be turned down because the crowd is loud
     stop.threshold.value = -4; stop.knee.value = 0; stop.ratio.value = 20; stop.attack.value = 0.001; stop.release.value = 0.09;  // nothing leaves above full scale
     out.connect(stop); const trim = ctx.createGain(); trim.gain.value = 0.84; stop.connect(trim); trim.connect(ctx.destination);
-    grass = ctx.createGain(); grass.connect(out); duck = ctx.createGain(); glue.connect(duck); duck.connect(out);
+    grass = ctx.createGain(); grass.connect(out); lift = ctx.createGain(); lift.connect(grass); duck = ctx.createGain(); glue.connect(duck); duck.connect(out);
     room = ctx.createConvolver(); room.normalize = true; room.buffer = bowl(ctx, 1.5); const wet = ctx.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(grass);
-    for (const k of BUSES) { const g = bus[k] = ctx.createGain(); g.gain.value = (lvl[k] ?? 0.8) * TRIM[k]; g.connect(k === 'crowd' || k === 'music' ? glue : k === 'ui' ? out : grass); }
+    for (const k of BUSES) { const g = bus[k] = ctx.createGain(); g.gain.value = (lvl[k] ?? 0.8) * TRIM[k]; g.connect(k === 'crowd' || k === 'music' ? glue : k === 'ui' ? out : k === 'hits' || k === 'field' ? lift : grass); }
     for (const [k, v] of [['hits', 0.2], ['field', 0.34], ['voices', 0.42]]) { const s = ctx.createGain(); s.gain.value = v; bus[k].connect(s); s.connect(room); }
+    // the stadium loudspeakers: no real bass, no real top, and the bowl answers
+    pa = ctx.createBiquadFilter(); pa.type = 'highpass'; pa.frequency.value = 130; pa.Q.value = 0.5; const horn = ctx.createBiquadFilter(), ring = ctx.createGain(); horn.type = 'lowpass'; horn.frequency.value = 7200; horn.Q.value = 0.4; ring.gain.value = 0.3; pa.connect(horn); horn.connect(bus.music); horn.connect(ring); ring.connect(room);
     // far away the air takes the top off a sound: one shared filter for each bus instead of one for each voice
     far = {}; for (const k of ['hits', 'field', 'voices']) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3400; f.Q.value = 0.4; f.connect(bus[k]); far[k] = f; }
     loading = (async () => { for (const n of FILES) { try { sprites[n] = await loadSprite(ctx, n); if (n === 'beds') makeBeds(); } catch (e) { console.warn('sound', n, e && e.message); } } })();
@@ -54,7 +57,7 @@ export function createAudio(options = {}) {
     const rank = o.rank ?? 1; if (live.length >= MAX_VOICES) { let w = -1; for (let i = 0; i < live.length; i++) if (live[i].rank < rank && (w < 0 || live[i].rank < live[w].rank)) w = i; if (w < 0) return null; const v = live[w]; try { v.g.gain.setTargetAtTime(0, now, 0.008); v.n.stop(now + 0.04); } catch { /* already over */ } live.splice(w, 1); }
     let i = o.pick; if (i === undefined) { i = (Math.random() * list.length) | 0; if (list.length > 1 && i === last[clip]) i = (i + 1 + ((Math.random() * (list.length - 1)) | 0)) % list.length; last[clip] = i; } else i %= list.length;
     const [s, d] = list[i], rate = o.rate || 1, t = now + (o.wait || 0), n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = S.buffer; n.playbackRate.value = rate; g.gain.value = o.gain ?? 1;
-    const k = o.bus || 'field', dest = o.dist > 26 && far[k] ? far[k] : bus[k]; n.connect(g); g.connect(o.pan ? panner(o.pan, dest) : dest);
+    const k = o.bus || 'field', dest = k === 'pa' ? pa : o.dist > 26 && far[k] ? far[k] : bus[k]; n.connect(g); g.connect(o.pan ? panner(o.pan, dest) : dest);
     if (o.loop) { n.loop = true; n.loopStart = s; n.loopEnd = s + d; n.start(t, s); } else n.start(t, s, d);
     const v = { n, g, rank, until: o.loop ? Infinity : t + d / rate }; live.push(v); return v;
   }
@@ -72,6 +75,17 @@ export function createAudio(options = {}) {
   }
   /** Everything behind the field steps back for an instant, so a hit reads as big without being louder than full scale. */
   function dip(depth, hold = 0.1, back = 0.35) { const t = ctx.currentTime, g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.006); g.setTargetAtTime(talking > t ? 0.62 : 1, t + hold, back); }
+
+  // ---------------------------------------------------------------- music
+  const band = new Band((clip, p) => { const v = play('band', clip, { gain: p.gain, bus: 'pa', rank: 3, loop: p.loop }); return v && { seconds: v.until - ctx.currentTime, fade(sec) { const t = ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, sec / 3); try { v.n.stop(t + sec * 1.6); } catch { /* over */ } v.until = t + sec * 1.6; } }; });
+  /** The theme of the menus: four bars of waiting, eight of tune, again and again, each part laid over the end of the last. */
+  function theme(want) {
+    const S = sprites.theme, t = ctx.currentTime; if (!S) return;
+    if (!want) { if (tune) { tune.g.gain.cancelScheduledValues(t); tune.g.gain.setTargetAtTime(0, t, 0.35); const old = tune; tune = null; setTimeout(() => { for (const n of old.n) try { n.stop(); } catch { /* over */ } old.g.disconnect(); }, 2200); } return; }
+    if (!tune) { const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.6); g.connect(bus.music); tune = { g, n: [], next: t + 0.12, part: 0 }; }
+    if (t < tune.next - 1.2) return; if (tune.next < t) tune.next = t + 0.05; // the page was asleep
+    const [[s, d]] = S.clips[tune.part % 2 ? 'main' : 'intro'], n = ctx.createBufferSource(), g = ctx.createGain(), a = tune.next; n.buffer = S.buffer; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + 0.012); g.gain.setValueAtTime(1, a + d); g.gain.linearRampToValueAtTime(0, a + d + 0.03); n.connect(g); g.connect(tune.g); n.start(a, s, d + 0.05); tune.n.push(n); if (tune.n.length > 3) tune.n.shift(); tune.next = a + d; tune.part++;
+  }
 
   // ---------------------------------------------------------------- what the field does
   function grunt(p, gain, wait = 0) { play('field', 'grunt', { gain: gain * p.g, pan: p.pan, dist: p.d, rate: rnd(0.9, 1.08), bus: 'voices', wait, rank: 1 }); }
@@ -91,12 +105,12 @@ export function createAudio(options = {}) {
     tackle(e, P) { const q = P(e.on), p = place(q.x, 0.2, q.z, 16); play('field', 'fall', { gain: 0.7 * p.g, pan: p.pan, dist: p.d, rate: rnd(0.9, 1.1), wait: 0.07, bus: 'hits', rank: 2 }); grunt(p, 0.4, 0.09); },
     breakTackle(e, P) { const q = P(e.by), p = place(q.x, 1.2, q.z, 13); play('field', 'pads', { gain: 0.7 * p.g, pan: p.pan, rate: rnd(0.95, 1.2), bus: 'hits', rank: 1 }); grunt(p, 0.55, 0.02); },
     stiffarm(e, P) { const q = P(e.by), p = place(q.x, 1.4, q.z, 13); play('field', 'pads', { gain: 0.8 * p.g, pan: p.pan, rate: 0.85, bus: 'hits', rank: 2 }); grunt(p, 0.45); },
-    throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 0.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field' }); if (e.speed > 23) grunt(p, 0.25); },
+    throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field', rank: 2 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (e.speed > 21) grunt(p, 0.4); },
     catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 1.7 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
     handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); },
     breakup(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 20); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, rate: 1.25, rank: 2 }); },
     bounce(e) { const p = place(e.x, 0, e.z, 14); if (e.speed > 3) play('field', 'step', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: 1.2 }); },
-    kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); dip(0.35, 0.08, 0.3); },
+    kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
     whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown() { whistle('long', 0.12); }, twoMinute() { whistle('three'); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); }, flag(e) { if (e.dead) whistle('three'); },
@@ -107,6 +121,20 @@ export function createAudio(options = {}) {
   function whistle(kind, wait = 0.03) { const t = ctx.currentTime; if (t - whistleAt < 0.7) return; whistleAt = t; const clip = typeof kind === 'string' ? kind : 'whistle'; play('field', clip, { gain: 0.3, pan: rnd(-0.35, 0.35), rate: rnd(0.98, 1.02), wait: wait + rnd(0, 0.06), rank: 2 }); }
   /** Every quarterback keeps his own voice. */
   const voiceOf = (id) => 0.93 + ((id * 37 + (sim?.players[id]?.num || 0) * 13) % 17) / 100;
+
+  /** Replays and the film room have sound too: what is on the tape, slower and lower when the picture is. */
+  let reel = null, reelAt = 0;
+  function tape(f) {
+    if (!f || !f.playing) { reel = null; return; } if (reel !== f || f.t < reelAt || f.t - reelAt > 0.4) { reel = f; reelAt = f.t; return; }
+    const slow = clamp(0.5 + 0.5 * f.speed, 0.5, 1), b = f.ball.p;
+    for (const e of f.tape.events) {
+      if (e.at <= reelAt || e.at > f.t) continue;
+      if (e.type === 'hit') { const p = place(e.x, e.y, e.z, 17), big = e.impulse > 240, k = clamp((e.impulse - 60) / 520, 0, 1); play('field', big ? 'big' : 'hit', { gain: (0.4 + 0.8 * k) * Math.max(0.5, p.g), pan: p.pan * 0.6, rate: slow * rnd(0.96, 1.03), bus: 'hits', rank: 3 }); if (big) dip(0.6, 0.25 / slow, 0.5); }
+      else if (e.type === 'catch' || e.type === 'intercept' || e.type === 'kick' || e.type === 'throw') { const p = place(b.x, b.y, b.z, 22); play('field', e.type === 'intercept' ? 'catch' : e.type === 'throw' ? 'whoosh' : e.type, { gain: 1.2 * p.g, pan: p.pan, rate: slow, rank: 3 }); }
+      else if (e.type === 'tackle') play('field', 'fall', { gain: 0.5, rate: slow, bus: 'hits', rank: 2 });
+    }
+    reelAt = f.t;
+  }
 
   /** Before the snap: the quarterback calls numbers, the front talks. */
   function line(dt, s) {
@@ -135,7 +163,7 @@ export function createAudio(options = {}) {
     event(e, s) {
       if (s.sim) sim = s.sim; if (!ctx || closed || !awake() || !sim) return;
       if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 };
-      const P = (id) => sim.players[id]?.p || sim.ball.p; if (on[e.type]) on[e.type](e, P);
+      const P = (id) => sim.players[id]?.p || sim.ball.p; if (on[e.type]) on[e.type](e, P); band.event(e, sim);
       const c = stands.event(e, sim); if (c && ctx.currentTime - (last['at' + c.clip] || -9) > 0.5) { last['at' + c.clip] = ctx.currentTime; crowd(c.clip, c.gain, c.pick, c.wait + 0.05); }
     },
     ui(name) {
@@ -148,15 +176,15 @@ export function createAudio(options = {}) {
       const g = sim.game, title = s.screen === 'title', still = s.quiet;
       const b = stands.update(still ? 0 : dt, sim, s.excitement);
       if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { const c = stands.dead(sim); if (c && ctx.currentTime - (last['at' + c.clip] || -9) > 0.5) crowd(c.clip, c.gain, c.pick, c.wait); } lastPhase = g.phase; }
-      if (!still && !title) { line(dt, s); feet(); }
-      if ((tick = (tick + 1) % 5) || !beds) return; // ten or so times a second is enough for the slow things
-      const t = ctx.currentTime; quiet = s.paused ? 0 : still ? 0.3 : title ? 0.55 : 1; set(grass.gain, s.paused ? 0 : title ? 0.3 : 1, t); const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
+      if (!still && !title && !s.film) { line(dt, s); feet(); } tape(s.paused ? null : s.film);
+      band.update(dt, sim, still || title); if ((tick = (tick + 1) % 5)) return; theme(title && !s.paused); if (!beds) return; // ten or so times a second is enough for the slow things
+      const t = ctx.currentTime; quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1; set(grass.gain, s.paused ? 0 : title ? 0.3 : 1, t); set(lift.gain, 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1), t); const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
       set(beds.quiet.g.gain, b.quiet * quiet * wave, t); set(beds.charged.g.gain, b.charged * quiet * wave * 0.9, t); set(beds.roar.g.gain, b.roar * quiet * (2 - wave) * 1.9, t); set(beds.roar.f.frequency, 2600 + 9000 * b.bright, t); set(beds.charged.f.frequency, 3000 + 7000 * b.bright, t);
       const want = still || title ? 0 : b.chant;
       if (want > 0.05 && !chantOn && sprites.crowd) { const a = play('crowd', 'defense', { loop: true, gain: 0, pan: -0.6, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0, pan: 0.6, wait: 0.026, bus: 'crowd', rank: 3 }); if (a && c) chantOn = [a, c]; }
       if (chantOn) { for (const v of chantOn) v.g.gain.setTargetAtTime(want * 0.62, t, 0.25); if (want < 0.02) { for (const v of chantOn) { v.n.stop(t + 1); v.until = t + 1; } chantOn = null; } }
     },
-    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return live.length; }, get stands() { return stands; }, get loading() { return loading; }, get output() { return out; }, get levels() { return beds && { quiet: beds.quiet.g.gain.value, charged: beds.charged.g.gain.value, roar: beds.roar.g.gain.value }; },
+    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return live.length; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return loading; }, get output() { return out; }, get levels() { return beds && { quiet: beds.quiet.g.gain.value, charged: beds.charged.g.gain.value, roar: beds.roar.g.gain.value }; },
   };
   const set = (p, v, t) => p.setTargetAtTime(v, t, 0.12);
   return api;

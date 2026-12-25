@@ -63,7 +63,7 @@ export class Booth {
   onPhase(sim) {
     const g = sim.game;
     if (g.phase === 'live') { if (this.done && (!this.watch.snap || this.watch.snap.t < sim.t - 0.05)) this.watch.start(sim); this.done = false; this.drop(1); this.live.deep = this.live.open = this.live.gone = this.live.ret = false; }
-    else if (g.phase === 'coin' && !this.opened) this.open(sim); else if (g.phase === 'presnap') this.before(sim); else if (g.phase === 'final' && !this.closed) this.close(sim);
+    else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') this.before(sim); else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
     this.opened = true; const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));

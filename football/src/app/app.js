@@ -128,7 +128,7 @@ export class App {
     if (key === 'shake') this.director.shakeScale = value;
     this.volume(); this.resize();
   }
-  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices }); this.talk?.set(s.commentary, s.booth * s.master); }
+  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices, music: s.music }); this.talk?.set(s.commentary, s.booth * s.master); }
   card(x) { return x.assign ? callCard(x) : playCard(x); }
 
   /** Pre-snap menus: the coverage or the protection, one tap to change. */
@@ -229,7 +229,7 @@ export class App {
     this.fx.update(film ? 0 : dt); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
-    this.audio?.update(dt, { sim, excitement: ex, homeBias: home, phase: sim.game.phase, down: sim.game.down, screen: this.screen, quiet: !!this.film || this.paused, paused: this.paused, replay: !!this.replay, camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: director.yaw } });
+    this.audio?.update(dt, { sim, excitement: ex, homeBias: home, phase: sim.game.phase, down: sim.game.down, screen: this.screen, quiet: !!this.film || this.paused, paused: this.paused, replay: !!this.replay, film: this.film || this.replay, camera: { x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z, yaw: director.yaw } });
     this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice });
     const model = this.hud.update(session); model.screen = this.screen; model.scene = !!this.show.scene; if (model.scene) model.choice = null; this.ui?.update(model, dt);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });

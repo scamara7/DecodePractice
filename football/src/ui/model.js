@@ -62,7 +62,7 @@
 //   camera (ids in CAMERAS)   camHeight 0..1   shake 0..1
 //   throwAssist 0..1   readClock boolean   openness boolean   art boolean (routes on the field)   hints 'auto'|'on'|'off'
 //   autoSprint boolean   haptics boolean   leftHanded boolean
-//   master crowd hits field voices  0..1   commentary 'voice'|'captions'|'off'   booth 0..1 how loud the announcers are
+//   master crowd hits field voices music  0..1   commentary 'voice'|'captions'|'off'   booth 0..1 how loud the announcers are
 //   draw [+] { w, h, fps, tier }  read only: the pixels really being drawn this second
 //
 // BOX SCORE  model.stats
@@ -99,7 +99,7 @@ export const DEFAULT_SETTINGS = {
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
   throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false,
   haptics: true, leftHanded: false,
-  master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, commentary: 'voice', booth: 0.9,
+  master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,
   draw: null,
 };
 

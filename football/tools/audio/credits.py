@@ -2,10 +2,10 @@
 import json, os, re
 from sources import CACHE
 here = os.path.dirname(os.path.abspath(__file__)); used = {}
-for f in ('build_field.py', 'build_crowd.py', 'build_band.py'):
+for f in ('build_field.py', 'build_crowd.py', 'build_band.py', 'orchestra.py'):
     p = os.path.join(here, f)
     if os.path.exists(p):
-        for k in re.findall(r"'(\d{5,6})'", open(p).read()): used.setdefault(int(k), set()).add(f[6:-3])
+        for k in re.findall(r"(?<![\w.])'?(\d{5,6})'?(?![\w.])", open(p).read()): used.setdefault(int(k), set()).add(f[6:-3])
 info = json.load(open(f'{CACHE}/dl/dev_clips_info_FSD50K.json')); by, zero = [], []
 for k in sorted(used):
     p = f'{CACHE}/dl/fs/{k}.json'
@@ -31,7 +31,8 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 
 ## Band
 
-The brass, drums, timpani and cymbals are single notes from Versilian Studios Chamber Orchestra 2, Community Edition
-(CC0, https://vis.versilstudios.com/vsco-community.html). All music is original to this game.
+The brass, low strings and timpani are single notes from Versilian Studios Chamber Orchestra 2, Community Edition
+(CC0, https://vis.versilstudios.com/vsco-community.html). The drums and
+cymbals are in the lists above, the organ is calculated. Every tune was written for this game.
 """)
 print(len(by), 'CC BY', len(zero), 'CC0')

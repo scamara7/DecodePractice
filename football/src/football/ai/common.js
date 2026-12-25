@@ -77,10 +77,11 @@ export function seen(sim, c, lag) {
 
 /**
  * The angle: the first place on the runner's way where e can be as early as he is. The runner is expected to bend toward
- * the goal line he is after (up = +1 or -1 along z) and cannot leave the field.
+ * the goal line he is after (up = +1 or -1 along z) and cannot leave the field. wait = seconds until he gets going: a man
+ * who has to stop for the ball and turn round gives everybody that much time.
  */
-export function cutOff(e, c, up, out = {}, top = 0, early = 0) {
-  let s = Math.max(3.5, hypot2(c.v.x, c.v.z)), dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = 0; const h = 0.12;
+export function cutOff(e, c, up, out = {}, top = 0, early = 0, wait = 0) {
+  const s0 = hypot2(c.v.x, c.v.z); let s = Math.max(wait ? 1.6 : 3.5, s0), dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = wait; const h = 0.12;
   for (let i = 0; i < 40; i++) {
     if (top > s) s += (top - s) * 0.10; // a man in the open will not stay as slow as he is now
     const k = i * h < 1.2 ? 0.09 : 0.03; dx *= 1 - k; dz = dz * (1 - k) + up * k; const l = hypot2(dx, dz) || 1; x += dx / l * s * h; z += dz / l * s * h; t += h;

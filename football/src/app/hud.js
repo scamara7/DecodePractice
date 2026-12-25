@@ -44,7 +44,7 @@ export class Hud {
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
-    if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
+    if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
     this.passing(session, m); this.runner(sim, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
@@ -77,8 +77,8 @@ export class Hud {
     const g = sim.game, play = sim.play, c = sim.carrier();
     if (user === null || user === undefined) return 'watch';
     if (g.phase === 'playcall') return 'playcall';
-    if (play.special && play.special.meter && play.offTeam === user) return 'kick';
-    if (play.quick && !play.special) return 'watch';
+    if (play.special && play.special.meter && play.offTeam === user && (g.phase === 'presnap' || g.phase === 'live')) return 'kick';
+    if (g.choice || play.quick && !play.special) return 'watch';
     if (play.special) { if (g.phase !== 'live' || !play.special.away) return 'watch'; if (c) return c.team === user ? 'run' : 'def'; return play.offTeam === user ? (play.special.kind === 'fieldgoal' || play.special.kind === 'pat' ? 'watch' : 'def') : sim.ball.state === 'air' && sim.ball.bounces === 0 ? 'field' : 'def'; }
     if (g.phase === 'presnap') return play.offTeam === user ? 'offPre' : 'defPre';
     if (g.phase !== 'live') return 'watch';

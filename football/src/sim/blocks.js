@@ -37,9 +37,9 @@ function join(sim, o) {
   const mu = o.mass * d.mass / (o.mass + d.mass), J = mu * closing;
   o.v.x -= nx * J / o.mass; o.v.z -= nz * J / o.mass; d.v.x += nx * J / d.mass; d.v.z += nz * J / d.mass;
   if (J > 90) { sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
-  const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - 0.085 * across - 0.22 * (1 - face) + rng.normal(0, 0.12), 0, 1);
+  const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
   if (grip < 0.2) { d.ai.freeUntil = sim.t + 0.35; o.ai.beatUntil = sim.t + 0.55; return; } // he only got a piece of him
-  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, 0.07), next: rng.range(0.5, 0.85), burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
+  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.17), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
 }
 
 export function part(g) {
@@ -65,10 +65,10 @@ function fight(sim, g, dt) {
   const lat = ux * tx + uz * tz; if (!g.side || Math.abs(lat) > 0.25) g.side = Math.sign(lat || (rng.chance(0.5) ? 1 : -1));
   // hands
   if (g.next <= 0) {
-    const c = sim.carrier(), near = c && (g.pass ? true : hypot2(c.p.x - d.p.x, c.p.z - d.p.z) < 5.5 || g.t > 1.3);
+    const c = sim.carrier(), near = c && (g.pass || g.fresh ? true : hypot2(c.p.x - d.p.x, c.p.z - d.p.z) < 5.5 || g.t > 1.3), first = g.fresh ? -0.32 + (d.ai.shoot ? 0.6 : 0) : 0; g.fresh = false; // the first clash of hands on a run
     if (!near) g.next = 0.2;
     else {
-      g.next = rng.range(0.6, 0.95); const z = rng.normal((g.pass ? -1.45 : -1.05) + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.7) ? (g.side > 0 ? 'swimR' : 'swimL') : 'rip');
+      g.next = rng.range(0.6, 0.95); const z = rng.normal((g.pass ? -1.45 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.7) ? (g.side > 0 ? 'swimR' : 'swimL') : 'rip');
       if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : 0.55);
       if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; shove(o, (name === 'bull' ? -nx : tx * -g.side) * 95, (name === 'bull' ? -nz : tz * -g.side) * 95, 1.2); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
       else if (z > -0.7) { g.grip = Math.max(0.2, g.grip - 0.22); g.burst = 0.18; }
@@ -80,14 +80,14 @@ function fight(sim, g, dt) {
   if (g.pass) { if (front < 0.12) g.grip -= dt * 2.4; } else if (front < 0.35) g.grip -= dt * (0.42 + 0.45 * sd - 0.35 * so) * (1.2 - 0.75 * front) * (help ? 0.6 : 1);
   if (g.pass ? front < 0.02 : front < 0.25 && g.grip < 0.18 || g.grip <= 0.02) { d.ai.freeUntil = sim.t + (g.pass ? 0.8 : 0.5); o.ai.beatUntil = sim.t + 0.45; return part(g); }
   // legs
-  const lev = clamp((sd - so) * 0.28 + g.edge, -0.22, 0.22), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.16), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
+  const most = g.pass ? 0.22 : 0.36, lev = clamp((sd - so) * 0.28 + g.edge, -most, most), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.10), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
   let vx = g.vx, vz = g.vz, fx, fz;            // how the pair travels as one; working round each other is not part of it
   if (g.pass) { const vn = vx * nx + vz * nz, Fn = Fo * (vn > 0.25 ? 0 : 1); fx = nx * (Fn - Fd * Math.max(0, front)); fz = nz * (Fn - Fd * Math.max(0, front)); }
   else { const m = hypot2(o.block.x, o.block.z) || 1, bx = o.block.x / m, bz = o.block.z / m; // part of the push goes into keeping him from crossing the blocker's face
     const wall = 0.55 * g.grip + 0.15, fd = Fd * (0.55 + 0.4 * Math.max(0, front)); fx = (bx * 0.85 - ux * wall) * Fo + ux * fd; fz = (bz * 0.85 - uz * wall) * Fo + uz * fd; if (help) { const F = legs(help) * 0.8; fx += bx * F; fz += bz * F; } }
   const drag = Math.exp(-2.5 * dt); vx = (vx + fx / M * dt) * drag; vz = (vz + fz / M * dt) * drag; const s = hypot2(vx, vz), cap = g.pass ? 2.6 : 2.2; if (s > cap) { const k = 1 - Math.min(1, dt * 9) * (1 - cap / s); vx *= k; vz *= k; } g.vx = vx; g.vz = vz;
   // feet: he works round, the blocker mirrors him
-  const round = (g.pass ? 1 : 0.62) * g.side * (g.burst > 0 && g.won ? 1.35 : 1) * (0.45 + 1.55 * sd) * (1.05 - 0.9 * g.grip) + (g.burst > 0 ? g.side * 0.9 : 0), most = (0.35 + 1.45 * so) * (0.55 + 0.45 * g.grip) * (g.burst > 0 && g.won ? 0.45 : 1), mirror = clamp(round, -most, most) * (front > 0.97 ? 0.8 : 1);
+  const round = (g.pass ? 1 : 0.62) * g.side * (g.burst > 0 && g.won ? 1.35 : 1) * (0.45 + 1.55 * sd) * (1.05 - 0.9 * g.grip) + (g.burst > 0 ? g.side * 0.9 : 0), quick = (0.35 + 1.45 * so) * (0.55 + 0.45 * g.grip) * (g.burst > 0 && g.won ? 0.45 : 1), mirror = clamp(round, -quick, quick) * (front > 0.97 ? 0.8 : 1);
   d.p.x += tx * round * dt; d.p.z += tz * round * dt; o.p.x += tx * mirror * dt; o.p.z += tz * mirror * dt;
   o.p.x += vx * dt; o.p.z += vz * dt; d.p.x += vx * dt; d.p.z += vz * dt;
   o.v.x = vx + tx * mirror; o.v.z = vz + tz * mirror; d.v.x = vx + tx * round; d.v.z = vz + tz * round;

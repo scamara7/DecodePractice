@@ -311,7 +311,7 @@ export class Game {
     if (turnover) { facts.how = play.thrown && caught ? 'INT' : 'FUMBLE'; if (caught && a > 100) { const at = aOf(this, caught.z); if (at < 100) facts.held = at; } }
     const n = settle(before, facts), r = { why: n.score === 'SAFETY' ? 'safety' : why === 'touchdown' ? why : why === 'incomplete' ? why : why, yards: why === 'incomplete' ? 0 : gained, turnover, by: c ? c.id : -1, thrown: play.thrown, t: play.t, fumble: turnover && facts.how === 'FUMBLE' };
     if (this.trying !== null) { r.kick = { title: n.points[0] === 2 ? 'Two points' : 'No good', detail: n.points[0] === 2 ? 'The try is good' : 'The try fails', tone: n.points[0] === 2 ? 'good' : 'bad', team: n.points[0] === 2 ? o : 1 - o }; const T = this.box.team[o]; T.twoAtt++; if (n.points[0] === 2) T.twoMade++; }
-    this.result = r; r.first = n.first; if (this.trying === null) { creditPlay(this, r, ev); this.drive.plays++; if (!turnover) this.drive.yards += r.yards; if (n.first) sim.emit('firstDown', {}); if (n.score === 'SAFETY') sim.emit('safety', { team: 1 - o }); }
+    this.result = r; r.first = n.first; if (this.trying === null) { creditPlay(this, r, ev); const D = this.drive; if (D) { D.plays++; if (!turnover) D.yards += r.yards; } if (n.first) sim.emit('firstDown', {}); if (n.score === 'SAFETY') sim.emit('safety', { team: 1 - o }); }
     this.rule(n, c ? c.p.x : this.ballX, why === 'incomplete');
     sim.emit('whistle', { why });
   }

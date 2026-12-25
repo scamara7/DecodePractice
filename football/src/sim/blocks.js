@@ -39,13 +39,19 @@ function join(sim, o) {
   if (J > 90) { sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - 0.085 * across - 0.22 * (1 - face) + rng.normal(0, 0.12), 0, 1);
   if (grip < 0.2) { d.ai.freeUntil = sim.t + 0.35; o.ai.beatUntil = sim.t + 0.55; return; } // he only got a piece of him
-  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, 0.07), next: rng.range(0.5, 0.85), burst: 0, side: 0, help: null, lead: null };
+  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, 0.07), next: rng.range(0.5, 0.85), burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
 }
 
 export function part(g) {
   const { o, d, help } = g; if (o.engaged === g) o.engaged = null; if (d.engaged === g) d.engaged = null;
-  if (help && help.engaged && help.engaged.lead === g) { help.engaged = null; if (d.state === 'up' && !d.engaged && help.state === 'up' && help.block && help.block.on === d.id) help.engaged = d.engaged = { o: help, d, t: 0.3, pass: g.pass, grip: 0.45, edge: 0, next: 0.4, burst: 0, side: 0, help: null, lead: null }; }
+  if (help && help.engaged && help.engaged.lead === g) { help.engaged = null; if (d.state === 'up' && !d.engaged && help.state === 'up' && help.block && help.block.on === d.id) help.engaged = d.engaged = { o: help, d, t: 0.3, pass: g.pass, grip: 0.45, edge: 0, next: 0.4, burst: 0, side: 0, help: null, lead: null, vx: g.vx, vz: g.vz }; }
   o.hands.L.w = o.hands.R.w = d.hands.L.w = d.hands.R.w = 0;
+}
+
+/** Double team: the partner takes the man over, so that this one can climb to the next level. */
+export function handOver(g) {
+  const n = g.help; if (!n || n.state !== 'up') return false; g.help = null; g.o.engaged = null; g.o.hands.L.w = g.o.hands.R.w = 0;
+  g.o = n; n.engaged = g; g.grip = Math.min(g.grip, 0.62); g.side = 0; return true;
 }
 
 function fight(sim, g, dt) {
@@ -71,20 +77,20 @@ function fight(sim, g, dt) {
   }
   if (g.burst <= 0) g.grip = Math.min(0.85, g.grip + dt * 0.18 * so);
   // on a run the blocker has inside hands on him: going sideways does not free him, it only wears the grip down
-  if (g.pass) { if (front < 0.12) g.grip -= dt * 2.4; } else if (front < 0.35) g.grip -= dt * (0.55 + 0.5 * sd - 0.35 * so) * (1.35 - front) * (help ? 0.6 : 1);
+  if (g.pass) { if (front < 0.12) g.grip -= dt * 2.4; } else if (front < 0.35) g.grip -= dt * (0.42 + 0.45 * sd - 0.35 * so) * (1.2 - 0.75 * front) * (help ? 0.6 : 1);
   if (g.pass ? front < 0.02 : front < 0.25 && g.grip < 0.18 || g.grip <= 0.02) { d.ai.freeUntil = sim.t + (g.pass ? 0.8 : 0.5); o.ai.beatUntil = sim.t + 0.45; return part(g); }
   // legs
   const lev = clamp((sd - so) * 0.28 + g.edge, -0.22, 0.22), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.16), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
-  let vx = (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz = (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass), fx, fz;
+  let vx = g.vx, vz = g.vz, fx, fz;            // how the pair travels as one; working round each other is not part of it
   if (g.pass) { const vn = vx * nx + vz * nz, Fn = Fo * (vn > 0.25 ? 0 : 1); fx = nx * (Fn - Fd * Math.max(0, front)); fz = nz * (Fn - Fd * Math.max(0, front)); }
   else { const m = hypot2(o.block.x, o.block.z) || 1, bx = o.block.x / m, bz = o.block.z / m; // part of the push goes into keeping him from crossing the blocker's face
     const wall = 0.55 * g.grip + 0.15, fd = Fd * (0.55 + 0.4 * Math.max(0, front)); fx = (bx * 0.85 - ux * wall) * Fo + ux * fd; fz = (bz * 0.85 - uz * wall) * Fo + uz * fd; if (help) { const F = legs(help) * 0.8; fx += bx * F; fz += bz * F; } }
-  const drag = Math.exp(-2.5 * dt); vx = (vx + fx / M * dt) * drag; vz = (vz + fz / M * dt) * drag; const s = hypot2(vx, vz), cap = g.pass ? 2.6 : 2.2; if (s > cap) { const k = 1 - Math.min(1, dt * 9) * (1 - cap / s); vx *= k; vz *= k; }
+  const drag = Math.exp(-2.5 * dt); vx = (vx + fx / M * dt) * drag; vz = (vz + fz / M * dt) * drag; const s = hypot2(vx, vz), cap = g.pass ? 2.6 : 2.2; if (s > cap) { const k = 1 - Math.min(1, dt * 9) * (1 - cap / s); vx *= k; vz *= k; } g.vx = vx; g.vz = vz;
   // feet: he works round, the blocker mirrors him
   const round = (g.pass ? 1 : 0.62) * g.side * (g.burst > 0 && g.won ? 1.35 : 1) * (0.45 + 1.55 * sd) * (1.05 - 0.9 * g.grip) + (g.burst > 0 ? g.side * 0.9 : 0), most = (0.35 + 1.45 * so) * (0.55 + 0.45 * g.grip) * (g.burst > 0 && g.won ? 0.45 : 1), mirror = clamp(round, -most, most) * (front > 0.97 ? 0.8 : 1);
   d.p.x += tx * round * dt; d.p.z += tz * round * dt; o.p.x += tx * mirror * dt; o.p.z += tz * mirror * dt;
   o.p.x += vx * dt; o.p.z += vz * dt; d.p.x += vx * dt; d.p.z += vz * dt;
-  o.v.x = vx + tx * mirror * 0.5; o.v.z = vz + tz * mirror * 0.5; d.v.x = vx + tx * round * 0.5; d.v.z = vz + tz * round * 0.5; o.v.x -= tx * mirror * 0.5 * 0; // the drift around each other is not momentum of the pair
+  o.v.x = vx + tx * mirror; o.v.z = vz + tz * mirror; d.v.x = vx + tx * round; d.v.z = vz + tz * round;
   let mx = d.p.x - o.p.x, mz = d.p.z - o.p.z; const D = hypot2(mx, mz) || 1; mx /= D; mz /= D; const e = (D - GAP) * Math.min(1, dt * 14) * 0.5; o.p.x += mx * e; o.p.z += mz * e; d.p.x -= mx * e; d.p.z -= mz * e;
   turn(o, headingOf(mx, mz), 7 * dt); turn(d, headingOf(-mx * 0.7 + ux * 0.3, -mz * 0.7 + uz * 0.3), 7 * dt);
   o.padLevel = lerp(o.padLevel ?? 0.4, 0.55 + 0.2 * so, dt * 5); d.padLevel = lerp(d.padLevel ?? 0.4, 0.5 + 0.2 * sd, dt * 5); o.stamina = Math.max(0, o.stamina - dt * 0.006); d.stamina = Math.max(0, d.stamina - dt * 0.007);

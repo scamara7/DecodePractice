@@ -96,10 +96,13 @@ export function createAudio() {
     sack(e, P, home) { if (home < 0) { shout('cheer', 0.8); swellTo = 0.9; } else shout('groan', 0.6); },
     intercept(e, P, home) { if (home < 0) { shout('cheer', 0.9); swellTo = 1; } else shout('groan', 0.8); },
     touchdown(e, P, home) { whistle(true); if (home > 0) { horn(); shout('cheer', 1); swellTo = 1; } else shout('groan', 0.8); },
-    fieldgoal(e, P, home) { if (home > 0) { shout('cheer', 0.7); swellTo = 0.8; } },
+    fieldgoal(e, P, home) { if ((home > 0) === !!e.good) { shout('cheer', 0.7); swellTo = 0.8; } else shout('groan', 0.5); },
+    post(e) { const n = place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 40), c = chain(bus.field, Math.max(0.25, n.g), n.pan), t = ctx.currentTime; tone(c, t, { type: 'triangle', f0: 392, f1: 386, d: 0.7, gain: 0.8 }); tone(c, t, { f0: 1108, f1: 1096, d: 0.4, gain: 0.35 }); shout('ooh', 0.7); },
+    blocked(e, P) { const p = P(e.by), n = place(p.x, 2, p.z, 24), c = chain(bus.field, n.g, n.pan), t = ctx.currentTime; tone(c, t, { f0: 240, f1: 110, d: 0.09, gain: 0.9 }); hiss(c, t, { f0: 1300, f1: 500, q: 0.8, d: 0.05, gain: 0.7 }); shout('ooh', 0.9); swellTo = 0.9; },
+    muff() { shout('ooh', 0.8); swellTo = 0.7; }, flag(e, P, home) { if (e.dead) whistle(false); shout(home > 0 ? 'groan' : 'ooh', 0.25); }, twoMinute() { whistle(true); }, quarterEnd() { whistle(true); },
     firstDown(e, P, home) { if (home > 0) { shout('cheer', 0.4); swellTo = Math.max(swellTo, 0.5); } },
   };
-  on.punt = on.kickoff = on.kick;
+  on.punt = on.kickoff = on.kick; on.fielded = on.catch;
 
   return {
     unlock() { if (!ctx) start(); if (ctx && ctx.state !== 'running') ctx.resume?.(); },

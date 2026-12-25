@@ -112,7 +112,7 @@ export function judgement(g, before, facts, n, done) {
     const taken = x.id !== 'decline', m = { ...x.n }; if (!taken) { book(g, p, x, false); return done(m, null, false, `${F.name} declined`); }
     book(g, p, { paid: paid(g, before, p, m) }, true); const kept = p.when === 'after' || x.id === 'carry' || m.score || p.when === 'return' || p.when === 'kick' && m.team === 'B' || p.when === 'run' && p.by === 'B';
     if (m.next === 'scrimmage' && m.team === 'A' && !kept && m.clock === 'snap') m.clock = 'ready'; if (g.clock <= 0 && p.by === 'B' && m.next === 'scrimmage' && m.team === 'A') { m.untimed = true; m.clock = 'snap'; } // a half cannot end on their foul
-    done(m, { title: F.name, detail: `${manOf(g, p)}. ${inWords(g, m)}`, tone: p.by === 'A' ? 'bad' : 'good', team: p.team, gauges: [], coach: WHY[p.foul] || '' }, !kept, null);
+    done(m, { title: F.name, detail: `${manOf(g, p)}. ${inWords(g, m)}`, tone: 'flag', team: p.team, gauges: [], coach: WHY[p.foul] || '' }, !kept, null);
   };
   if (opts.length === 1 || !g.mine(hurt)) return finish(best);
   g.setPhase('dead'); g.clockRunning = false; g.result = null;
@@ -125,7 +125,7 @@ export function deadFoul(g, foul, who) {
   const before = { kind: g.trying !== null ? 'try' : sp ? sp.kind : 'scrimmage', down: g.down, spot, line: spot + g.toGoYards() }, n = { ...enforce(before, null, p)[0].n }, ran = g.clockRunning; sim.emit('flag', { foul, by: who, x: e.p.x, z: e.p.z, dead: true });
   if (before.kind === 'try') { n.kick = !!sp; } n.clock = ran ? 'ready' : 'snap'; g.lastFlag = p; play.dead = true; book(g, p, { paid: Math.max(1, Math.round(Math.abs(n.spot - spot))) }, true);
   if (ran && by === 'A' && (g.quarter === 2 || g.quarter >= 4) && g.clock < 120 * g.sim.settings.quarterLen / 900) g.clock = Math.max(0, g.clock - 10 * g.sim.settings.quarterLen / 900); // ten seconds come off
-  g.result = { why: 'penalty', yards: 0, by: who, t: 0, turnover: false, kick: { title: F.name, detail: `${manOf(g, p)}. ${inWords(g, n)}`, tone: by === 'A' ? 'bad' : 'good', team: e.team, gauges: [], coach: WHY[foul] || '' } };
+  g.result = { why: 'penalty', yards: 0, by: who, t: 0, turnover: false, kick: { title: F.name, detail: `${manOf(g, p)}. ${inWords(g, n)}`, tone: 'flag', team: e.team, gauges: [], coach: WHY[foul] || '' } };
   g.rule(n, g.ballX, true); sim.emit('whistle', { why: 'penalty' });
 }
 const WHY = {

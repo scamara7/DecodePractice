@@ -5,7 +5,7 @@ import { FIELD } from '../core/units.js';
 
 // One answer, filled again every frame (see out() in director.js): place, look-at point, lens, firmness of the rig.
 const P = { x: 0, y: 0, z: 0 }, T = { x: 0, y: 0, z: 0 }, O = { p: P, t: T, fov: 45, w: 6, vx: 0, vz: 0, dof: 0, sx: 0, sy: 0 };
-const shot = (px, py, pz, tx, ty, tz, fov, w, vx = 0, vz = 0) => { P.x = px; P.y = py; P.z = pz; T.x = tx; T.y = ty; T.z = tz; O.fov = fov; O.w = w; O.vx = vx; O.vz = vz; return O; };
+const shot = (px, py, pz, tx, ty, tz, fov, w, vx = 0, vz = 0) => { P.x = px; P.y = py; P.z = pz; T.x = tx; T.y = ty; T.z = tz; O.fov = fov; O.w = w; O.vx = vx; O.vz = vz; O.dof = O.sx = O.sy = 0; return O; };
 
 export const KICK_SHOTS = {
   // c.kick = { x, z: where the ball is kicked from, yaw: where it is aimed, place, away }

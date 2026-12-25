@@ -24,7 +24,7 @@ export function describe(sim) {
   }
   const qb = sim.players[play.qb];
   return {
-    phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
+    phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special && (g.phase === 'presnap' || g.phase === 'live') ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R,
   };

@@ -89,6 +89,7 @@ export function resultCard(sim, facts) {
   if (!th && facts.top > 4) G('Top speed', +facts.top.toFixed(1), 'mph', 0, 23);
   if (facts.hit > 120 && gauges.length < 3) G('Hit', Math.round(facts.hit), 'N·s', 0, 900);
   if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('Yards after contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
+  if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   return { title, detail, tone, yards: yd, team, gauges, coach };
 }

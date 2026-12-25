@@ -1,5 +1,5 @@
 // The rule book: what a dead ball means. Pure functions with no simulation in them, so every ruling can be checked
-// from a table (tests/game.test.mjs). Numbers in brackets are rule-section-article in the 2026 NFL rule book.
+// from a table (tests/rules.test.mjs). Numbers in brackets are rule-section-article in the 2026 NFL rule book.
 //
 // One ruler for the whole down: `a` is yards from the goal line of team A, the team that snapped or kicked the ball.
 // 0 is A's goal line, 100 is B's; below 0 and above 100 are the end zones. A spot is always the nose of the ball,

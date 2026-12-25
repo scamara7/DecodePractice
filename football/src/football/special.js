@@ -215,7 +215,7 @@ export function afterSpecial(g) {
   if (!c) return;
   if (Math.abs(c.p.x) > FIELD.HALF_W - 0.1) { sim.emit('outOfBounds', { by: c.id }); return g.specialDead('out', c.p.z, c); }
   const up = c.team === p.offTeam ? p.dir : -p.dir;
-  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || c.team !== p.offTeam)) { sim.emit('touchdown', { team: c.team, by: c.id }); return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
+  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || c.team !== p.offTeam)) { return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
   if (c.state === 'down') return g.specialDead('down', c.p.z, c);
   // nobody runs it out of the end zone with the touchback worth fifteen yards more than the average return
   if (sp.stage === 'ret' && c.id === sp.retBy && sp.retFrom >= 100 && !c.ai.steered && p.t - sp.retAt > 0.5 && 50 + c.p.z * p.dir / YD > 100) { startAct(c, 'hold', 1.4); return g.specialDead('touchback', c.p.z, c); }

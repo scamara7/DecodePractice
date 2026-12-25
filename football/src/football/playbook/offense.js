@@ -41,10 +41,10 @@ export const OFFENSE = [
     { drop: 'three', w: 0.8, tip: 'Nobody is in the backfield. The tight end goes in, out or sits: away from the man on him.' }),
   // ---- screens -----------------------------------------------------------------------------------------------------
   P('rbscreen', 'Back Screen', 'Screens', 'gunDoubles', { X: 'go', H: 'seam', Y: 'block', Z: 'go', RB: 'slip' }, ['RB'],
-    { drop: 'seven', screen: 'back', hole: -8, w: 1.3, tip: 'Let the rush come. Hold the ball until they are almost on you, then drop it over their heads.' }),
-  P('bubble', 'Bubble Screen', 'Screens', 'gunTrips', { X: 'slant', H: 'bubble', Y: 'stalk', Z: 'stalk', RB: 'block' }, ['H', 'X'],
+    { screen: 'back', hole: -8, w: 1.3, tip: 'Let the rush come. Hold the ball until they are almost on you, then drop it over their heads.' }),
+  P('bubble', 'Bubble Screen', 'Screens', 'gunOpen', { X: 'slant', Y: 'bubble', H: 'stalk', Z: 'stalk', RB: 'block' }, ['Y', 'X'],
     { drop: 'three', screen: 'bubble', hole: 15, w: 1.2, tip: 'Count: two blockers for two defenders out there means four free yards. Throw it at once.' }),
-  P('tunnel', 'Tunnel Screen', 'Screens', 'gunTrips', { X: 'go', H: 'stalk', Y: 'stalk', Z: 'tunnel', RB: 'block' }, ['Z'],
+  P('tunnel', 'Tunnel Screen', 'Screens', 'gunOpen', { X: 'go', H: 'stalk', Y: 'stalk', Z: 'tunnel', RB: 'block' }, ['Z'],
     { drop: 'three', screen: 'tunnel', hole: 10, tip: 'He comes back inside behind his linemen. Catch it, find the lane, straight up the field.' }),
   // ---- play action -------------------------------------------------------------------------------------------------
   P('paboot', 'Boot', 'Play action', 'singleback', { X: 'go', H: 'sail', Y: 'drag', Z: 'deepOver', RB: 'block' }, ['H', 'Y', 'Z', 'X'],

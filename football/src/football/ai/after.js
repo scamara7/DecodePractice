@@ -39,7 +39,7 @@ function loose(sim, e) { e.block = e.rush = e.tackle = null; if (e.engaged) part
 
 /** Phase 'playcall'. The picture has just been cut, so whoever is a long way off may simply be there. */
 export function huddleBrain(sim, e) {
-  const g = sim.game, key = g.box.drives.length * 1000 + g.playNo; place(sim, e, _p);
+  const g = sim.game, key = (g.quarter * 100 + g.box.drives.length) * 1000 + g.playNo; /* a new quarter: the other end of the field */ place(sim, e, _p);
   if (e.ai.huddle !== key) {
     loose(sim, e); if (e.holds) while (e.holds.length) letGo(sim, e.holds[0], false);
     if (e.body || e.state !== 'up' || e.act || hypot2(e.p.x - _p.x, e.p.z - _p.z) > 8) {

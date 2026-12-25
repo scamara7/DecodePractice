@@ -3,7 +3,7 @@ import { clamp, hypot2 } from '../../core/math.js';
 import { YD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes, intercept, skirt } from './common.js';
 import { handOver } from '../../sim/blocks.js';
-import { convoyBrain, claimed } from './screens.js';
+import { convoyBrain, claimed, marks } from './screens.js';
 
 const _o = {}, _q = {};
 export const LINEMEN = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
@@ -77,8 +77,10 @@ function nextMan(sim, e, c) {
 }
 /** Receivers on a run or a screen: get in the way of the nearest defensive back and stay there. */
 export function stalk(sim, e) {
-  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + (claimed(sim, e, q) ? 5 : 0); if (s < bd) { bd = s; best = q; } }
-  if (!best) return hold(e); const h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q), dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
+  let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; const mark = sim.play.off.screen ? marks(sim).on.get(e.id) : undefined;
+  if (!best && mark !== undefined) { const q = sim.players[mark]; if (q.state === 'up' && !q.engaged) { best = q; bd = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); } }
+  if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + (claimed(sim, e, q) ? 5 : 0); if (s < bd) { bd = s; best = q; } }
+  if (!best) return hold(e); const c = mark !== undefined ? sim.players[sim.play.reads[0]] : null, h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q); if (c) { h.x = c.p.x + c.v.x * 0.35 + (h.x - c.p.x) * 0.25; h.z = c.p.z + c.v.z * 0.35; } const dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
   e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }
 

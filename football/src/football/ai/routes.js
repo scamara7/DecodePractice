@@ -45,7 +45,7 @@ export function runRoute(e, legs, st, faceX, faceZ) {
     if (d < lead || (st.near !== undefined && d > st.near + 0.02 && d < 1.6)) { st.leg++; st.near = undefined; st.cutT = 0; return runRoute(e, legs, st, faceX, faceZ); }
     st.near = Math.min(st.near ?? 1e9, d);
   } else if (d < 0.6 + v * 0.1) st.leg++;
-  const s = Math.min(e.ph.vmax, limit);
+  const s = Math.min(e.ph.vmax, limit, L.how === 'ease' ? 4 : 99);
   e.cmd.x = dx / (d || 1) * s; e.cmd.z = dz / (d || 1) * s; e.cmd.yaw = null; e.cmd.sprint = 1;
   return 'run';
 }

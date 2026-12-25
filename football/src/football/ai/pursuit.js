@@ -44,5 +44,5 @@ export function pursueBrain(sim, e, c) {
   // running after him a step behind and not getting closer: before it is too late he throws himself at the legs
   const rx = c.v.x - e.v.x, rz = c.v.z - e.v.z, behind = s > 4 && dx * c.v.x + dz * c.v.z > 0.2 * D * s, closing = -(rx * dx + rz * dz) / D; e.ai.trail = behind && closing < 0.9 && D > 0.9 ? (e.ai.trail || 0) + 1 / 60 : 0;
   if (e.ai.trail > 0.22) { if (D < 1.55) e.tackle = { on: c.id, style: 'dive' }; return; }
-  if (D < 1.6) e.tackle = { on: c.id, style: 'wrap', now: closing < 1.6 && s > 2.5 && D < 1.4 }; // he is going by: now or never
+  if (D < 1.6) e.tackle = { on: c.id, style: 'wrap', now: closing < 1.6 && (s > 2.5 && D < 1.4 || s <= 2.5 && D < 1.3) }; // he is going by, or standing within an arm's length: now or never
 }

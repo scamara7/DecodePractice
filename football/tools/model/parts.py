@@ -237,6 +237,8 @@ def pants():
     m, tri = cut(np.hstack([v, loose]), tri, waist(v) + 0.012 - v[:, 1])
     v, loose = m[:, :3], m[:, 3:]
     u, seam = leg_coord(v)
+    # behind the knee the cloth is squeezed when he runs: folds that are there already would cross each other
+    loose = loose + (v - loose) * (np.exp(-((u - 0.455) / 0.075) ** 2) * pads.ramp(v[:, 2], 0.030, -0.020))[:, None]
     p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 850, 300), 'legs', hem=0.012)
     p.loose = loose
     return p
@@ -314,11 +316,12 @@ def socks():
     n = F.vertex_normals(BODY, BTRI)
     v = BODY + n * 0.0022
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    f = np.minimum(s - (HEM - 0.036), 0.424 - s)
+    # behind the knee it starts lower: there the pants fold up when the knee bends, and the sock must not look out
+    f = np.minimum(s - (HEM - 0.026 + 0.020 * pads.ramp(v[:, 2], -0.015, -0.050)), 0.424 - s)
     f = np.where((np.abs(v[:, 0]) < 0.05) | (v[:, 1] > 0.6), -1, f)
     v, tri = cut(v, BTRI, f)
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v = v - F.vertex_normals(v, tri) * (0.013 * pads.ramp(s, HEM + 0.012, HEM - 0.010))[:, None]     # its top disappears under the hem of the pants
+    v = v - F.vertex_normals(v, tri) * (0.011 * pads.ramp(s, HEM + 0.014, HEM - 0.004))[:, None]     # its top disappears under the hem of the pants
     for _ in range(2):
         tri, (v,) = cloth.finer(tri, v)
     A, rim = cloth.neighbours(tri, len(v)), cloth.boundary_vertices(tri, len(v))

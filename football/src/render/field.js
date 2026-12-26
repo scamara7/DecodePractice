@@ -129,7 +129,7 @@ const FRAGMENT = /* glsl */`
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
 uniform mat3 uShadeTo; uniform float uSunMap, uSlabSize; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
-uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
+uniform vec4 uEdge; uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -157,7 +157,7 @@ void main() {
   float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 deep = vec3(.104, .182, .052), pale = vec3(.196, .270, .080);
+  vec3 deep = vec3(.100, .182, .042), pale = vec3(.186, .270, .064);
   vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .60 + (fine - .5) * .22, 0., 1.)) * tone;
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
@@ -247,14 +247,14 @@ void main() {
   // ---- light ------------------------------------------------------------------------------------------------------
   vec3 at = uShadeTo * vec3(p, 1.), shade = vec3(1.); at.xy /= at.z; float open = 1.;           // open: no shoe, knee or ball resting here
   if (at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.495)))) { shade = texture(uShade, at.xy).rgb; open = 1. - touching(at.xy, uSlabSize * .5 / at.z); }
-  float key = mix(shade.b, getShadowMask(), uSunMap);
+  float key = mix(shade.b, getShadowMask(), uSunMap), lit = uEdge.w > 0. ? smoothstep(-uEdge.w, uEdge.w, dot(uEdge.xy, p) - uEdge.z + (fine - .5) * .3) : 1.; key = min(key, lit);
   float fall = 1. - .16 * smoothstep(10., 60., length(p * vec2(1.3, 1.)));                         // the banks aim at the middle
   // Blades stand upright: a low light finds their sides, so turf stays bright where a floor would go dark. And they let light
   // through: against the sun the whole field glows.
   vec2 way = V.xz / max(length(V.xz), 1e-3), sun = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float against = uSunMap * max(0., -dot(way, sun)) * (1. - V.y);
   float kd = .74 * max(0., dot(N, uKeyDir)) + .34 * length(uKeyDir.xz) * (1. + 1.1 * against), fd = .74 * max(0., dot(N, uFillDir)) + .34 * length(uFillDir.xz);
   vec3 light = ((uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g) * open;
-  col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.16, 1.06, .70), against * (1. - white));
+  col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.02, 1.12, .62), against * lit * (1. - white));
   // sheen: grass is a forest of tiny waxy mirrors
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);
   col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.006 + .016 * grazing) * (1. - white * .6) * (.4 + .6 * tone);

@@ -1,10 +1,11 @@
 // The stadium: everything around the field, assembled into one group with a small, fixed number of draw calls.
 import * as THREE from 'three';
 import { capacity } from './stadium-shape.js';
-import { bowlMaterial, buildBowl } from './stadium-bowl.js';
+import { HOMES, bowlMaterial, buildBowl, createFlags } from './stadium-bowl.js';
 import { sharedUniforms } from './stadium-shaders.js';
 import { createCrowd } from './crowd.js';
 import { createBoards } from './stadium-boards.js';
+import { createCity } from './stadium-city.js';
 
 const TIMES = {
   day: { dark: 0, sun: [3.35, 3.15, 2.75], sunDir: [-0.52, 0.72, -0.38], sky: [1.25, 1.55, 2.0], bounce: [0.75, 0.85, 0.6], spill: [0, 0, 0], house: [0.35, 0.3, 0.24] },
@@ -17,10 +18,11 @@ export async function createStadium({ renderer, scene, home, away, quality = 'hi
   const shared = sharedUniforms();
   const c = (hex) => new THREE.Color(hex);
   const colors = { primary: c(home.colors.primary), secondary: c(home.colors.secondary), accent: c(home.colors.accent), seat: c(home.colors.primary).lerp(c('#8a8f96'), 0.12), club: c(home.colors.dark).lerp(c('#555a62'), 0.25) };
-  const bowl = buildBowl({ quality, colors });
-  const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared)); mesh.frustumCulled = false; group.add(mesh);
+  const look = HOMES[home.id] || HOMES.POR, fine = quality === 'high' || quality === 'ultra'; shared.uRoof.value = look.roof === 'none' ? 0 : 1;
+  const bowl = buildBowl({ quality, colors, look });
+  const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared, { fine, skin: look.skin[1] })); mesh.frustumCulled = false; group.add(mesh);
   const crowd = await createCrowd({ renderer, shared, home, away, quality }); group.add(crowd.group);
-  const boards = await createBoards({ shared, home, away, quality, renderer }); group.add(boards.group);
+  const boards = await createBoards({ shared, home, away, quality, renderer, open: look.roof === 'none' }); group.add(boards.group); group.add(createFlags({ shared, colors, quality, look })); group.add(createCity({ shared, home, fine }));
   const api = {
     group, capacity: capacity(), shared, crowd, boards,
     setTime(t) {

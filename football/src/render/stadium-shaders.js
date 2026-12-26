@@ -37,6 +37,7 @@ export function sharedUniforms() {
   return {
     uTime: { value: 0 }, uPlan: { value: planTexture() },
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSun: v(), uSky: v(), uBounce: v(), uSpill: v(), uHouse: v(),
+    uRoof: { value: 1 },                                     // 0 where the bowl has no canopy
     uDark: { value: 0 },                                     // 0 full daylight .. 1 night: lamps, screens and windows follow it
   };
 }
@@ -44,14 +45,14 @@ export function sharedUniforms() {
 const f = (n) => n.toFixed(3);
 
 export const PLAN_GLSL = /* glsl */`
-uniform sampler2D uPlan;
+uniform sampler2D uPlan; uniform float uRoof;
 vec2 planAt(vec2 xz) { return textureLod(uPlan, xz / vec2(${f(HALF_X * 2)}, ${f(HALF_Z * 2)}) + .5, 0.).rg; }
 /** 1 where the sun reaches point p, 0 in the shadow of the roof, the decks or the building itself. */
 float sunReach(vec3 p, vec3 L) {
   if (L.y < .03) return 0.;
   vec2 k = L.xz / L.y;
   vec2 q = planAt(p.xz + k * (${f(ROOF.y0)} - p.y));
-  float v = max(smoothstep(.4, -.4, q.x - ${f(ROOF.d0)}), smoothstep(.4, -.4, q.y));
+  float v = max(smoothstep(.4, -.4, q.x - ${f(ROOF.d0)}), smoothstep(.4, -.4, q.y)); v = max(v, 1. - uRoof);
   if (p.y < ${f(FASCIA.upper.y0 - 0.02)}) { q = planAt(p.xz + k * (${f(FASCIA.upper.y0)} - p.y)); v *= max(smoothstep(.25, -.25, q.x - ${f(FASCIA.upper.d)}), smoothstep(.4, -.4, q.y)); }
   if (p.y < ${f(FASCIA.club.y0 - 0.02)}) { q = planAt(p.xz + k * (${f(FASCIA.club.y0)} - p.y)); v *= max(smoothstep(.2, -.2, q.x - ${f(FASCIA.club.d)}), smoothstep(.4, -.4, q.y)); }
   return v;

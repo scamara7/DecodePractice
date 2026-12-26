@@ -131,7 +131,7 @@ function fanMaterial(shared, uniforms, smooth) {
     uniforms, side: THREE.DoubleSide, defines: smooth ? { SMOOTH: 1 } : {}, alphaToCoverage: smooth,
     vertex: /* glsl */`${LIGHT_GLSL}${PLAN_GLSL}${FAN_GLSL}${SEAT_GLSL}${PEOPLE_GLSL}
       attribute float aSeat;
-      varying vec2 vUv; varying vec2 vOn; flat varying vec4 vEdge, vLamp; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
+      varying vec2 vUv; varying vec2 vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       /** Turn toward the ball, as far as a seat allows. */
       float gazeTurn(vec3 p, float yaw) { float g = atan(uHabit.z - p.x, uHabit.w - p.z) - yaw; g = mod(g + PI, PI2) - PI; return clamp(g, -.85, .85); }
       void main() {
@@ -163,7 +163,7 @@ function fanMaterial(shared, uniforms, smooth) {
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv, vOn; flat varying vec4 vEdge, vLamp; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
+      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv, vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       void main() {
         // how many centimetres of the stand one pixel shows: a lens focused on the players softens the rows behind them, the farther the more
         float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.5, 14., coarse);

@@ -5,7 +5,7 @@ import { FIELD, YD, FT } from '../core/units.js';
 import { BALL, Parts } from './sideline-props.js';
 import { createSidelinePeople } from './sideline-people.js';
 
-const HALF_PI = Math.PI / 2, X = FIELD.HALF_W;
+const HALF_PI = Math.PI / 2, TAU = Math.PI * 2, X = FIELD.HALF_W;
 const BENCH_X = X + 9.0, STAND_X = X + 4.4;                  // the line of benches; where the men on the sideline stand
 const CHAIN_X = X + FIELD.BORDER + 0.5, TEN = 10 * YD;
 
@@ -48,8 +48,22 @@ function bench(b, s, team) {
   }
   for (const [z, l] of [[-20.6, 1.5], [-22.6, 1.1], [20.8, 1.5], [22.9, 1.2]]) { b.box(dark, x + s * 0.5, 0.45, z, 0.75, 0.86, l); b.box(steel, x + s * 0.5, 0.88, z, 0.78, 0.05, l + 0.03); b.box(main, x + s * 0.115, 0.50, z, 0.012, 0.36, l * 0.5); }
   // the medical tent and the kicker's net
-  b.box('#16386f', x + s * 1.2, 0.95, 27.4, 2.3, 1.9, 3.3); b.box('#1c4686', x + s * 1.2, 1.95, 27.4, 1.62, 1.62, 3.34, 0, 0, HALF_PI / 2); b.box('#e9edf0', x + s * 0.04, 1.25, 27.4, 0.02, 0.62, 0.20); b.box('#e9edf0', x + s * 0.04, 1.25, 27.4, 0.021, 0.20, 0.62);
+tent(b, x + s * 1.15, 27.4, s);
   for (const e of [-1, 1]) { b.tube(steel, x - s * 1.0, 1.35, -27 + e * 0.95, 0.03, 2.7); } b.tube(steel, x - s * 1.0, 2.7, -27, 0.03, 1.9, 0, HALF_PI); b.box('#23272d', x - s * 0.85, 1.55, -27, 0.02, 1.7, 1.8, 0, 0);
+}
+
+/** The medical tent: a frame of poles, cloth walls hanging in folds, a roof that sags between its seams, one side tied open. s: which touchline. */
+function tent(b, x, z, s) {
+  const W = 1.25, L = 1.75, wall = 1.95, ridge = 2.72, blue = new THREE.Color('#2458a8'), c = new THREE.Color(), tint = (k) => c.copy(blue).multiplyScalar(k);
+  for (const e of [-1, 0, 1]) { for (const f of [-1, 1]) b.tube('#c4c9ce', x + f * W, wall / 2, z + e * L, 0.028, wall); b.rod('#c4c9ce', [x - W, wall, z + e * L], [x, ridge, z + e * L], 0.024); b.rod('#c4c9ce', [x + W, wall, z + e * L], [x, ridge, z + e * L], 0.024); }
+  for (const f of [-1, 1]) { // the two halves of the roof, with a scalloped edge hanging over the wall
+    b.sheet(24, 12, (u, v) => { const k = Math.min(1, v / 0.84), over = Math.max(0, v - 0.84) / 0.16, q = u * 2 - 1, bay = Math.abs(Math.sin(u * TAU)), sag = Math.sin(k * Math.PI) * bay * 0.085; return [x + f * (W + 0.05) * k + f * over * 0.03, ridge + 0.03 - (ridge - wall) * k - sag - over * (0.13 + 0.06 * Math.abs(Math.sin(u * Math.PI * 9))), z + f * q * (L + 0.06)]; }, (u, v) => tint((v > 0.84 ? 0.8 : 1) * (Math.abs(((u * 4) % 1) - 0.5) > 0.47 ? 0.62 : 1) * (0.94 + 0.06 * Math.sin(u * 40 + v * 9))));
+    const front = f === -s; // the wall toward the field is tied back at its middle
+    for (const [z0, z1] of front ? [[-L, -0.55], [0.55, L]] : [[-L, L]]) b.sheet(front ? 18 : 40, 8, (u, v) => { const tie = front ? Math.sin(Math.min(1, v * 1.25) * Math.PI) * 0.30 * (z0 < 0 ? u : 1 - u) : 0, q = z0 + (z1 - z0) * u - (z0 < 0 ? tie : -tie), low = 0.35 + 0.65 * v; return [x + f * (W + 0.022 * Math.sin(u * (front ? 26 : 58) + Math.sin(v * 3) * 0.7) * low + 0.03 * v * v), wall * (1 - v) + 0.02, z + (f > 0 ? -q : q)]; }, (u, v) => tint((0.80 + 0.20 * Math.cos(u * (front ? 26 : 58) + Math.sin(v * 3) * 0.7)) * (v > 0.95 ? 0.6 : 0.92)));
+    b.sheet(30, 10, (u, v) => { const top = wall + (ridge - wall) * (1 - Math.abs(u * 2 - 1)); return [x + f * (u * 2 - 1) * W, top * (1 - v) + 0.02, z + f * (L + 0.02 * Math.sin(u * 44) * (0.3 + v))]; }, (u, v) => tint((0.80 + 0.20 * Math.cos(u * 44)) * (Math.abs(u - 0.5) < 0.008 ? 0.55 : 0.95) * (v > 0.96 ? 0.6 : 1)));
+    for (const [w, h] of [[0.52, 0.16], [0.16, 0.52]]) b.box('#f0f3f5', x, 1.38, z + f * (L + 0.035), w, h, 0.012);
+  }
+  b.box('#0d1a30', x + s * 0.5, 0.95, z, 0.02, 1.7, 3.2); b.box('#d9dde0', x + s * 0.2, 0.62, z, 0.62, 0.09, 1.9); for (const e of [-0.8, 0.8]) b.box('#8d949c', x + s * 0.2, 0.30, z + e, 0.5, 0.6, 0.04); // the couch inside
 }
 
 /** A television camera on a low cart, and the padded one behind the goal. */

@@ -4,7 +4,7 @@
 // Which lane a ribbon shows changes like in a real building, and it all goes to one message when something happens.
 import * as THREE from 'three';
 import { FASCIA, NORTH, ROOF, SOUTH_BOARD, TERRACE, TUNNEL, WALL_TOP, arc, bayAtArc, plan } from './stadium-shape.js';
-import { ring } from './stadium-bowl.js';
+import { TOWERS, ring } from './stadium-bowl.js';
 import { FRAGMENT_END, stadiumMaterial } from './stadium-shaders.js';
 import { logoSVG } from '../football/logos.js';
 import { TEAMS } from '../football/teams.js';
@@ -64,7 +64,7 @@ function flat(q, b, d, y0, y1, half) {
   for (const s of [-0.62, 0.62]) q.add(at(s - 0.03, y0 - 9, -0.6), at(s + 0.03, y0 - 9, -0.6), at(s + 0.03, y0, -0.6), at(s - 0.03, y0, -0.6), [0, 0, 1, 1], [9, 0, 1]);
 }
 
-export async function createBoards({ shared, home, away, quality, renderer }) {
+export async function createBoards({ shared, home, away, quality, renderer, open = false }) {
   const group = new THREE.Group(), q = new Quads(), small = quality === 'low', fine = quality === 'high' || quality === 'ultra';
   const gap = TUNNEL.half / (arc(TUNNEL.bay + 0.5, 0) - arc(TUNNEL.bay - 0.5, 0)) + 0.01, cover = ring(NORTH.to, NORTH.from + 48, quality), wall = ring(TUNNEL.bay + gap, TUNNEL.bay - gap + 48, quality);
   strip(q, wall, -0.075, WALL_TOP.led0, WALL_TOP.led1, 1, 0); strip(q, wall, -0.175, 0.24, 1.10, 4, 0);
@@ -74,7 +74,8 @@ export async function createBoards({ shared, home, away, quality, renderer }) {
 
   // ---- floodlights: every bank is a frame of lamp heads, tilted toward the grass ----
   const lamps = new Quads();
-  for (let k = Math.ceil(NORTH.to) + 1; k < NORTH.from + 48; k += 2) {
+  if (open) for (const b of TOWERS) { const s = arc(b, 57.7), p = (o, t) => { plan(bayAtArc(s + o, 57.7, b), 57.7 - t, A); return [A.x, 0, A.z]; }; for (let r = 0; r < 3; r++) { const y = 78.6 + r * 3.05, at = (o, h) => { const v = p(o, h ? 0 : 0.7); v[1] = y + h * 2.6; return v; }; lamps.add(at(-7, 0), at(7, 0), at(7, 1), at(-7, 1), [0, 0, 10, 2], [0, 0, 0]); } }
+  else for (let k = Math.ceil(NORTH.to) + 1; k < NORTH.from + 48; k += 2) {
     const d = ROOF.d0 - 0.75, half = 5.6, s = arc(k, d); plan(bayAtArc(s - half, d, k), d, A); plan(bayAtArc(s + half, d, k), d, B);
     const y0 = ROOF.y0 - 2.0, y1 = ROOF.y0 + 0.5, t = 0.8;
     lamps.add([A.x + A.nx * t, y0, A.z + A.nz * t], [B.x + B.nx * t, y0, B.z + B.nz * t], [B.x, y1, B.z], [A.x, y1, A.z], [0, 0, 14, 3], [0, 0, 0]);
@@ -156,33 +157,33 @@ export async function createBoards({ shared, home, away, quality, renderer }) {
   const show = { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] };       // for wall, club and upper deck: lane now, lane next, how far it has rolled over
   const screens = new THREE.Mesh(q.build(), stadiumMaterial(shared, {
     side: THREE.DoubleSide, uniforms: { uCanvas: { value: texture }, uShow: show, uShout: { value: 0 }, uLive: { value: live?.texture || null }, uOn: { value: 0 } },
-    vertex: `attribute vec3 aKind; varying vec2 vUv; varying vec3 vPos; flat varying vec3 vKind; void main() { vUv = uv; vKind = aKind; vPos = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
+    vertex: `attribute vec3 aKind; varying vec2 vUv; varying vec3 vPos; varying vec3 vKind; void main() { vUv = uv; vKind = aKind; vPos = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-    fragment: `varying vec2 vUv; varying vec3 vPos; flat varying vec3 vKind; uniform sampler2D uCanvas, uLive; uniform float uTime, uDark, uShout, uOn; uniform vec4 uShow[3]; uniform vec3 uSky, uSpill;
+    fragment: `varying vec2 vUv; varying vec3 vPos; varying vec3 vKind; uniform sampler2D uCanvas, uLive; uniform float uTime, uDark, uShout, uOn; uniform vec4 uShow[3]; uniform vec3 uSky, uSpill;
       /** The dots a screen is made of, seen only from close by. */
-      float dots(vec2 metres, float pitch) { vec2 p = metres / pitch, w = fwidth(p); float k = 1. - clamp(max(w.x, w.y) * 1.8 - .25, 0., 1.); vec2 c = abs(fract(p) - .5); return mix(1., smoothstep(.62, .20, length(c)) * 1.5, k * .8); }
+      float dots(vec2 metres, vec2 wide, float pitch) { vec2 p = metres / pitch, w = wide / pitch; float k = 1. - clamp(max(w.x, w.y) * 1.8 - .25, 0., 1.); vec2 c = abs(fract(p) - .5); return mix(1., smoothstep(.62, .20, length(c)) * 1.5, k * .8); }
       void main() {
-        vec3 c; float kind = vKind.x;
+        vec3 c; float kind = floor(vKind.x + .5); vec2 ddx = dFdx(vUv), ddy = dFdy(vUv), wide = abs(ddx) + abs(ddy); float tall = fwidth(vPos.y);   // before any branch: some machines run them all otherwise
         if (kind > 8.) c = vec3(.012);
         else if (kind < .5) {
-          vec2 uv = vUv, flash = vec2(0.); vec3 t = textureGrad(uCanvas, vec2(uv.x, 1. - ${(BOARD / H).toFixed(4)} * (1. - uv.y)), dFdx(uv) * vec2(1., ${(BOARD / H).toFixed(4)}), dFdy(uv) * vec2(1., ${(BOARD / H).toFixed(4)})).rgb;
+          vec2 uv = vUv; vec3 t = textureGrad(uCanvas, vec2(uv.x, 1. - ${(BOARD / H).toFixed(4)} * (1. - uv.y)), ddx * vec2(1., ${(BOARD / H).toFixed(4)}), ddy * vec2(1., ${(BOARD / H).toFixed(4)})).rgb;
           vec2 v = (uv - vec2(${VIDEO[0]}, ${VIDEO[1]})) / vec2(${(VIDEO[2] - VIDEO[0]).toFixed(4)}, ${(VIDEO[3] - VIDEO[1]).toFixed(4)});
-          if (uOn > .5 && uShout < 1.5 && v.x > 0. && v.x < 1. && v.y > 0. && v.y < 1.) { t = texture(uLive, v).rgb; t = t / (1. + t * .35); }
-          c = t * 1.45 * dots(uv * vec2(40., 15.), .06) + .006;
+          if (uOn > .5 && uShout < 1.5 && v.x > 0. && v.x < 1. && v.y > 0. && v.y < 1.) { t = textureLod(uLive, v, 0.).rgb; t = t / (1. + t * .35); }
+          c = t * 1.45 * dots(uv * vec2(40., 15.), wide * vec2(40., 15.), .06) + .006;
         } else {
           bool print = kind > 3.5; int which = int(kind + .5) - 1; vec4 show = print ? vec4(${LANES.print}., 0., 0., 0.) : uShow[which]; float metres = ${METRES}. * vKind.z / (print ? .86 : kind > 1.5 ? 1.45 : .62), u = vUv.x / metres, y = vUv.y;
-          float block = hash1(floor(vUv.x / 2.) * 7.), roll = smoothstep(0., 1., clamp(show.z * 1.6 - block * .6, 0., 1.)), lane = show.x; y += roll; if (y > 1.) { lane = show.y; y -= 1.; }
-          vec2 grad = vec2(1. / metres, ${(LANE / H).toFixed(5)}), dx = dFdx(vUv) * grad, dy = dFdy(vUv) * grad;
+          float lane = show.x; y += smoothstep(0., 1., show.z); if (y > 1.) { lane = show.y; y -= 1.; }
+          vec2 grad = vec2(1. / metres, ${(LANE / H).toFixed(5)}), dx = ddx * grad, dy = ddy * grad;
           if (lane < 2.5) lane = mod(lane + floor(u), 3.);                                    // three different lanes of companies follow each other round the building
           if (!print) u += uTime * vKind.y * (lane > 4.5 && lane < 5.5 ? 9. : 1.) / metres;
           c = textureGrad(uCanvas, vec2(u, 1. - (${(BOARD / H).toFixed(4)} + ${(LANE / H).toFixed(5)} * (lane + 1. - clamp(y, .03, .97)))), dx, dy).rgb;
           if (print) c *= (uSky * .5 + uSpill * .62) * .3183 + .004;
-          else { c = c * mix(1.35, 1.0, uDark) * dots(vec2(vUv.x, vPos.y), kind > 1.5 ? .05 : .03) + .006; if (lane > 4.5 && lane < 5.5) c *= .75 + .45 * step(.5, fract(uTime * 2.5)); }
+          else { c = c * mix(1.35, 1.0, uDark) * dots(vec2(vUv.x, vPos.y), vec2(wide.x, tall), kind > 1.5 ? .05 : .03) + .006; if (lane > 4.5 && lane < 5.5) c *= .75 + .45 * step(.5, fract(uTime * 2.5)); }
         }
         gl_FragColor = vec4(c, 1.);
         ${FRAGMENT_END}
-      }`.replace('void main', 'float hash1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }\n      void main'),
+      }`,
   }));
   const lights = new THREE.Mesh(lamps.build(), stadiumMaterial(shared, {
     side: THREE.DoubleSide,
@@ -212,7 +213,7 @@ export async function createBoards({ shared, home, away, quality, renderer }) {
     group,
     update(dt, { clock = 0, score = [0, 0], game = null, scene = null, camera = null, focus = { x: 0, z: 0 } } = {}) {
       if (flash && (seconds -= dt) <= 0) { flash = null; shown = ''; } for (let i = 0; i < 3; i++) turn(i, dt);
-      const special = game?.sim?.play?.special, goal = game && game.yardsToGoal?.() <= 10 && Math.abs(game.first) >= 45.7, need = game ? Math.max(1, Math.round(Math.abs(game.first - game.los) / YD)) : 10, down = !game || special || !game.down ? `${home.nick} ${away.nick}`.toUpperCase() : `${nth(game.down)} & ${goal ? 'GOAL' : need}`;
+      const special = game?.sim?.play?.special, goal = game && game.yardsToGoal?.() <= 10 && Math.abs(game.first) >= 45.7, need = game ? Math.max(1, Math.round(Math.abs(game.first - game.los) / YD)) : 10, down = !game || special || !game.down ? (special === 'kickoff' ? 'KICKOFF' : special ? 'KICK' : home.nick.toUpperCase()) : `${nth(game.down)} & ${goal ? 'GOAL' : need}`;
       const s = { clock, score, down, quarter: game?.quarter || 1, ball: game ? game.possession : -1, timeouts: game?.timeouts || [3, 3], stats: stats(game?.box) };
       // a new set of downs, or a third down the crowd should hear about
       if (game && !special) { const k = `${game.possession} ${game.first?.toFixed?.(1)} ${game.quarter}`; if (chain !== null && k !== chain && k[0] === chain[0] && game.down === 1 && !flash) api.shout('FIRST DOWN', game.possession ? away : home, 3.2, false); chain = k; if (game.down === 3 && game.possession === 1 && said !== `${game.playNo}` && game.phase === 'presnap' && !flash) { said = `${game.playNo}`; api.shout('NOISE', home, 5, false); } }

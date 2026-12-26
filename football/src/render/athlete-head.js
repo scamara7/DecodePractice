@@ -4,15 +4,17 @@ import { SLOT, ARM } from './athlete-look.js';
 import { NAME, WORDS } from './athlete-atlas.js';
 import { f, OPEN, SHUT } from './athlete-parts.js';
 
+/** The left hand in the modelling pose: its joint and its axes (along the fingers, up from the back, toward the thumb). */
+export const HAND = 'const vec3 WRIST = vec3(0.55576, 1.09102, 0.08578); const mat3 HAND_AXES = mat3(0.59598, -0.71026, 0.37461, 0.76604, 0.64279, 0.0, -0.24079, 0.28697, 0.92718);\n';
+
 export const headPaint = (P, head) => /* glsl */`
 const int HEAD = ${head};                          // first texel of the head in the bone texture
 uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords, uArms, uInk;
 uniform vec3 uBall;
 const vec3 SHELL = vec3(0.0, 1.772, 0.027);       // centre of the helmet
 // Where a point of the (left) arm lies in arms.webp: arm_place() and hand_place() in tools/model/arms.py.
-const vec3 ELBOW = vec3(0.39605, 1.28136, -0.02), WRIST = vec3(0.55576, 1.09102, 0.08578), D0 = vec3(0.64279, -0.76604, 0.0), D1 = vec3(0.59142, -0.70483, 0.39171), E1 = vec3(-0.12849, 0.15312, 0.97982), E2 = vec3(-0.76604, -0.64279, 0.0);
-const mat3 HAND_AXES = mat3(0.59598, -0.71026, 0.37461, 0.76604, 0.64279, 0.0, -0.24079, 0.28697, 0.92718);
-struct Limb { vec2 at, dx, dy; float s, hand, palm; vec2 h, hx, hy; };      // place in the arm's cell and its steps from pixel to pixel; metres from the elbow; 1 on the hand; the same place and steps in the hand's cell
+const vec3 ELBOW = vec3(0.39605, 1.28136, -0.02), D0 = vec3(0.64279, -0.76604, 0.0), D1 = vec3(0.59142, -0.70483, 0.39171), E1 = vec3(-0.12849, 0.15312, 0.97982), E2 = vec3(-0.76604, -0.64279, 0.0);
+${HAND}struct Limb { vec2 at, dx, dy; float s, hand, palm; vec2 h, hx, hy; };      // place in the arm's cell and its steps from pixel to pixel; metres from the elbow; 1 on the hand; the same place and steps in the hand's cell
 Limb limb(vec3 q, vec3 n) {
   Limb l; vec3 e = q - ELBOW, gx = dFdx(q), gy = dFdy(q); float a = dot(e, D0), b = dot(e, D1), k = smoothstep(-0.08, 0.08, a + b); l.s = mix(a, b, k);
   vec3 d = mix(D0, D1, k), r = e - l.s * d; float c1 = dot(r, E1), c2 = dot(r, E2), k2 = 1.0 / (3.14159265 * max(c1 * c1 + c2 * c2, 1e-5)); vec3 around = (E2 * c1 - E1 * c2) * k2;

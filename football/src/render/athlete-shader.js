@@ -7,7 +7,7 @@ import { f, v3, WHERE } from './athlete-parts.js';
 import { clothPaint } from './athlete-cloth.js';
 import { foldPaint } from './athlete-folds.js';
 import { TEXELS } from './athlete-rig.js';
-import { headPaint } from './athlete-head.js';
+import { headPaint, HAND } from './athlete-head.js';
 
 
 /** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
@@ -67,6 +67,21 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     }
   }
 }
+${HAND}
+// The skeleton bends all fingers alike and in two places. A hand at rest closes from the little finger on, and every finger bends at its last joint too.
+void relax(inout vec3 p, inout vec3 n, int who) {
+  float side = p.x < 0.0 ? -1.0 : 1.0; vec3 h = (vec3(abs(p.x), p.yz) - WRIST) * HAND_AXES; float t = clamp((h.x - 0.09) / 0.08, 0.0, 1.0); if (h.x < 0.096 || h.z > 0.066) return;
+  float ring = step(mix(-0.021, -0.036, t), h.z), middle = step(mix(0.0005, -0.007, t), h.z), index = step(mix(0.0267, 0.0337, t), h.z);
+  vec4 a = mix(vec4(0.1023, 0.1161, -0.0190, -0.0250), mix(vec4(0.1238, 0.1440, -0.0180, -0.0260), mix(vec4(0.1333, 0.1578, -0.0215, -0.0310), vec4(0.1227, 0.1430, -0.0220, -0.0310), index), middle), ring);      // both joints: along and up
+  int hand = (side > 0.0 ? ${header.bones.indexOf('handL')} : ${header.bones.indexOf('handR')}) * 3, far = (side > 0.0 ? ${header.bones.indexOf('fingers2L')} : ${header.bones.indexOf('fingers2R')}) * 3; vec3 ax = HAND_AXES[0] * vec3(side, 1.0, 1.0), ay = HAND_AXES[1] * vec3(side, 1.0, 1.0); float closed = 0.0;
+  for (int i = 0; i < 3; i++) closed -= dot(texelFetch(uBones, ivec2(far + i, who), 0).xyz, ax) * dot(texelFetch(uBones, ivec2(hand + i, who), 0).xyz, ay);
+  float own = fract(texelFetch(uLook, ivec2(${SLOT.extra}, who), 0).y * 37.0 + side * 0.21), k = (0.50 - 0.13 * (ring + middle + index) + 0.16 * (own - 0.5)) * (1.0 - smoothstep(0.02, 0.45, closed));      // a hand around the ball needs no help
+  vec3 m = vec3(n.x * side, n.yz) * HAND_AXES;
+  for (int j = 1; j >= 0; j--) {
+    float w = (j == 1 ? 0.75 : 1.0) * k * smoothstep(-0.006, 0.006, h.x - a[j]), c = cos(w), s = sin(w); vec2 o = vec2(a[j], a[j + 2]), q = h.xy - o; h.xy = o + vec2(q.x * c + q.y * s, q.y * c - q.x * s); m.xy = vec2(m.x * c + m.y * s, m.y * c - m.x * s);
+  }
+  p = HAND_AXES * h + WRIST; p.x *= side; n = HAND_AXES * m; n.x *= side;
+}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
@@ -77,7 +92,7 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
-  athTurn = n;
+  athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];

@@ -78,9 +78,9 @@ test('a camera that looks straight down or into the sky still gets a usable shad
 });
 
 // ---- the turf ---------------------------------------------------------------------------------------------------
-test('the turf has bunches a hand wide but nothing large that would show the tile repeating', () => {
+test('the turf is quiet: light and dark change from blade to blade, hardly from hand to hand, and nothing large shows the tile repeating', () => {
   const n = 512, d = turfTile(n), left = (k) => { const w = n / k, v = []; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let s = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) s += d[((y * k + b) * n + x * k + a) * 4]; v.push(s / k / k); } const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) / m; };
-  assert.ok(left(16) > 0.10, `bunches of 5 cm: ${left(16)}`); assert.ok(left(128) < 0.05, `patches of 36 cm: ${left(128)}`);
+  assert.ok(left(2) > 0.18, `blades: ${left(2)}`); assert.ok(left(16) > 0.03 && left(16) < 0.09, `bunches of 5 cm: ${left(16)}`); assert.ok(left(64) < 0.03, `patches of 18 cm: ${left(64)}`);
   let x = 0, z = 0; for (let i = 0; i < d.length; i += 4) { x += d[i + 1]; z += d[i + 2]; } assert.ok(Math.abs(x / n / n - 127.5) < 4 && Math.abs(z / n / n - 127.5) < 4, 'the ground as a whole is level');
 });
 test('the field ages with the game clock, whatever the length of the quarters', () => {

@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, attrCell } from './dom.js';
+import { node, refs, classCell, attrCell, varCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -29,7 +29,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'wide'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -58,7 +58,7 @@ export function createUI(rootElement, bus) {
 
   const env = {
     layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
-    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, bugBottom: 100, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, /* where the picture is free below and above the score */ bugBottom: 100, bugTop: 844, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
       el.style.setProperty('--team', inkOn('#ffffff', team.colors));
@@ -75,7 +75,7 @@ export function createUI(rootElement, bus) {
   const screens = createScreens(r.screens, env, bus, { wipe });
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -135,8 +135,9 @@ export function createUI(rootElement, bus) {
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
     P.set('card', panels.key || post.key || air.key, panels.key ? panels.shown : post.key ? post.card : air.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
+    if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
     markers.update(m, dt);
-    callouts.update(m, dt, covered || !!m.playSheet || !!m.result, markers.boxes);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', markers.boxes); // a broadcast shows its numbers after the play, not on top of it
   }
 
   const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
@@ -148,7 +149,7 @@ export function createUI(rootElement, bus) {
     requestAnimationFrame(() => {
       const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
       env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
-      env.bugBottom = b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = `${env.bugBottom}px`; P.forget(); controls.relayout();
+      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }
@@ -181,6 +182,9 @@ export function createUI(rootElement, bus) {
   // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
   const onward = (e) => { if (still > 0.9 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
   addEventListener('pointerdown', onward, { passive: true });
+  // The mouse brings out what only a mouse needs, and takes it away again.
+  let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
+  addEventListener('pointermove', moved, { passive: true });
 
   const scope = () => {
     if (screens.open) return screens.el;
@@ -246,7 +250,7 @@ export function createUI(rootElement, bus) {
     get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
     get screen() { return screens.name; },
     ready, env, root,
-    dispose() { disposed = true; removeEventListener('pointerdown', onward); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
+    dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };
   return api;
 }

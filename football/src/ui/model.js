@@ -6,7 +6,7 @@
 //   screen: 'title' | 'game', paused, teams: [home, away] (entries of TEAMS), userTeam: 0 | 1 | null,
 //
 //   game: { phase, quarter, clock (s), playClock (s), clockRunning, score[2], timeouts[2], possession 0|1|null,
-//           down, toGo (yards), goalToGo, spot: { yard 0..50, half -1|1, text: 'POR 35' },
+//           down, toGo (yards), goalToGo, flag [+] one lies on the grass, spot: { yard 0..50, half -1|1, text: 'POR 35' },
 //           dir [+] +1|-1, the way the offense attacks, used to place the ball on the ruler when text cannot }
 //
 //   mode: 'offPre' | 'pass' | 'run' | 'air' | 'defPre' | 'def' | 'kick' | 'watch' | 'playcall'

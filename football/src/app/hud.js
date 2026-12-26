@@ -47,7 +47,7 @@ export class Hud {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
     const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
-    G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.spot = spotText(g, sim.teams); G.dir = g.dir;
+    G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
     if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.loose = m.live && sim.ball.state === 'loose' && !!sim.ball.live; m.alarm = user === null || !m.live || app.screen !== 'game' ? '' : m.loose ? 'Loose ball. Run onto it.' : m.mode === 'def' && play.offTeam === user && !play.special ? 'They have it. Bring him down.' : ''; m.at = this.moment(sim, user, m.mode);

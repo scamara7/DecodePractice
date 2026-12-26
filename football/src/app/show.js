@@ -14,6 +14,8 @@ const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 const AHEAD = [0.5, 1.1];
 /** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
 export const CARD = 1.25, FACE = 2.1;
+/** A television, not a phone on its side. */
+const big = (app) => app.width > app.height && app.height >= 520;
 export class Show {
   constructor(app) {
     this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
@@ -78,7 +80,8 @@ export class Show {
   }
   /** The down and the distance on the grass, on the reader's side of the ball, until the play is under way. */
   painted(g, play, words) {
-    const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' ? 0 : pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
+    const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' || big(app) ? 0 : // the score bar of a big screen says it already
+      pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
     const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, far = g.toGoYards(), goal = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05, mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
     if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
     words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${goal ? 'goal' : far < 0.5 ? 'inches' : Math.max(1, Math.round(far))}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);

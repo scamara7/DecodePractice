@@ -2,7 +2,7 @@
    The middle of the picture belongs to the game, so everything here keeps to an edge. */
 .hud { position: absolute; inset: 0; visibility: hidden; }
 .hud.show { visibility: visible; }
-.filming .bug { display: none; }
+.filming .bug, .bug-net { display: none; }
 .edge { position: absolute; visibility: hidden; width: 0; height: 0; padding: var(--st) var(--sr) var(--sb) var(--sl); }
 
 /* ---- scorebug ---- */
@@ -287,21 +287,7 @@
 [data-layout=short] .film-opts { grid-column: 2; grid-row: 2; grid-template-columns: 1fr; }
 [data-layout=short] .film-opts .seg:not(:first-child) { display: none; }
 
-/* ======== desktop ======== */
-[data-layout=wide] .bug { top: calc(var(--st) + 1.5rem); left: 1.5rem; right: auto; width: 25rem; }
-[data-layout=wide] .under { left: 1.5rem; right: auto; width: 25rem; }
-[data-layout=wide] .pause-b { top: 1.5rem; right: 1.5rem; }
-[data-layout=wide] .calling .pause-b { right: auto; left: 1.5rem; top: calc(var(--st) + 8.1rem); }
-[data-layout=wide] .result { left: 1.5rem; right: auto; bottom: 1.5rem; width: 29rem; }
-[data-layout=wide] .kickm { left: 50%; margin-left: -13.5rem; bottom: 5rem; width: 27rem; }
-[data-layout=wide] .moment b { font-size: min(calc(94vw / (var(--n) * .47)), 78vh); }
-[data-layout=wide] .film-h { top: 1.5rem; left: 1.5rem; right: auto; width: 27rem; }
-[data-layout=wide] .film-desk { left: 1.5rem; right: 1.5rem; bottom: 1.5rem; display: grid; grid-template-columns: 25rem 1fr; }
-[data-layout=wide] .film-note { min-height: 0; align-items: flex-start; font-size: 1.1rem; }
-[data-layout=wide] .film-rule { margin: 0 1.5rem; }
-[data-layout=wide] .film-opts { grid-template-columns: 12rem 1fr 18rem; gap: 1.5rem; padding: 0 1.5rem 0 1.5rem; align-items: center; background: #232427; }
-[data-layout=wide] .film-opts .seg button { background: #323439; }
-[data-layout=wide] .film-opts .seg button.on { background: var(--paper); }
+/* ======== portrait tablet ======== */
 .tablet .bug { right: auto; width: 26rem; }
 .tablet .result { right: auto; width: 28rem; }
 .tablet .pause-b { top: calc(var(--st) + .5rem); }

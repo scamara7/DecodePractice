@@ -122,7 +122,7 @@ function explain(sim, r, f, to) {
   if (th && !th.away) {
     const open = (play.reads || []).map((id) => ({ id, o: f.openAtThrow?.get(id) })).filter((x) => x.o).sort((a, b) => b.o.open - a.o.open), best = open[0], mine = th.to >= 0 ? f.openAtThrow?.get(th.to) : null;
     if (r.turnover) return f.stare > 1.3 ? `He looked at ${nameOf(to)} for ${f.stare.toFixed(1)} seconds before the throw. The defense read his eyes.` : `${call.name} had ${nameOf(to)} covered: ${th.sep !== undefined ? th.sep.toFixed(1) : 'under two'} yards of space when the ball left his hand.`;
-    if (mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}.`;
+    if (mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
     if (f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
     if (r.why !== 'incomplete') return zone ? `Good window in ${call.name}: ${off.tip}` : `${nameOf(to)} beat his man against ${call.name}.`;
     return th.sep !== undefined && th.sep < 1.5 ? `Only ${th.sep.toFixed(1)} yards of space against ${call.name}. ${off.tip}` : `The space was there against ${call.name}. The throw has to be on time.`;

@@ -4,10 +4,12 @@
 //   on a run        a yard tape sliding under a fixed pointer, like the altitude tape in a cockpit
 // Nothing ever stands on its numbers: tags and pointers keep to the row of the ticks.
 // White while the ball is dead, black while it is live.
+// On a big screen the same pieces are laid out as one slim bar and the ruler stays away (css/wide.css).
 
 import { node, refs, textCell, classCell, slideCell, scaleCell, attrCell, replay, clockText, quarterText, ordinal, fixed, clamp } from './dom.js';
 import { rulerSVG, rulerLabels } from './ruler.js';
 import { icon } from './icons.js';
+import { badge } from './wordmark.js';
 import { logoSVG } from '../football/logos.js';
 
 const KICKS = { kickoff: 'Kickoff', onside: 'Onside kick', safetykick: 'Free kick', punt: 'Punt', fieldgoal: 'Field goal', pat: 'Extra point' };
@@ -21,8 +23,9 @@ const teamHTML = (side) => `<div class="bug-team ${side}" data-ref="${side}">
   <span class="bug-ball" data-ref="${side}Ball">${icon('ball')}</span>
   <span class="bug-score n"><b data-ref="${side}Score">0</b></span></div>`;
 
-export function createScorebug() {
+export function createScorebug(env) {
   const el = node(`<div class="bug" data-ref="bug">
+    <div class="bug-net" aria-hidden="true">${badge()}</div>
     ${teamHTML('away')}
     <div class="bug-clock"><b class="n" data-ref="clock">0:00</b><span data-ref="quarter">1st</span></div>
     ${teamHTML('home')}
@@ -66,7 +69,7 @@ export function createScorebug() {
     clockHot: classCell(r.clock, 'hot'), live: classCell(el, 'live'), scale: attrCell(el, 'data-scale'),
     ptr: slideCell(r.ptrT), chainT: slideCell(r.chainT), chain: scaleCell(r.chain), now: slideCell(r.nowT), elapsed: scaleCell(r.elapsed),
     tape: slideCell(r.tapeT, 'X', 3), tapeLos: slideCell(r.tapeLosT), tapeGain: scaleCell(r.tapeGain), stick: slideCell(r.stickT), won: classCell(r.spot, 'won'),
-    noDown: classCell(r.downRow, 'none'),
+    noDown: classCell(r.downRow, 'none'), flag: classCell(el, 'flagged'),
   };
   const side = (s) => {
     const tos = [...r[`${s}Tos`].children].map((e) => classCell(e, 'used'));
@@ -76,7 +79,7 @@ export function createScorebug() {
     };
   };
   const sides = { away: side('away'), home: side('home') };
-  let kits = '', tagKey = '', tagEls = [], losPos = 0;
+  let kits = '', tagKey = '', tagEls = [], losPos = 0, downWas = '';
 
   function setTeams([home, away]) {
     const k = `${home.id}|${away.id}`;
@@ -131,9 +134,10 @@ export function createScorebug() {
     c.quarter(g.phase === 'final' ? 'Final' : g.phase === 'halftime' ? 'Half' : quarterText(g.quarter));
 
     const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !['kickoff', 'coin', 'final', 'halftime', 'pat'].includes(g.phase);
-    const yards = Math.max(1, Math.round(g.toGo));
-    c.down(scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}`
-      : kick || g.phase === 'pat' ? kick || 'Try' : g.phase === 'kickoff' ? 'Kickoff' : g.phase === 'halftime' ? 'Halftime' : g.phase === 'final' ? 'Final' : g.phase === 'coin' ? 'Coin toss' : '');
+    const yards = Math.max(1, Math.round(g.toGo)), flag = !!g.flag && env.layout.kind === 'wide';
+    const down = flag ? 'Flag' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}`
+      : kick || g.phase === 'pat' ? kick || 'Try' : g.phase === 'kickoff' ? 'Kickoff' : g.phase === 'halftime' ? 'Halftime' : g.phase === 'final' ? 'Final' : g.phase === 'coin' ? 'Coin toss' : '';
+    c.flag(flag); if (down !== downWas) { c.down(down); if (downWas) replay(r.downRow, 'new'); downWas = down; }
     // On a run the place he started from is no news any more: how far he has come is. It stands here, so that nothing lies on the numbers of the tape.
     const won = scale === 'tape' ? Math.round(m.runner.gained || 0) + 0 : 0; c.won(scale === 'tape');
     c.spot(scale === 'tape' ? `${won > 0 ? '+' : won < 0 ? '−' : ''}${Math.abs(won)} yd` : g.phase === 'coin' || g.phase === 'final' || g.phase === 'halftime' ? '' : g.spot?.text || '');

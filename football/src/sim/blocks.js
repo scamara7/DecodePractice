@@ -42,7 +42,7 @@ function join(sim, o) {
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
   // he only got a piece of him: all that weight goes past the man, and somebody who had thrown himself into it may well end up on his face
   if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }
-  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.17), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
+  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.30), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
 }
 
 /** A back in front of a man who is much heavier than he is throws himself at his thighs. */
@@ -101,7 +101,7 @@ function fight(sim, g, dt) {
   if (g.pass) { if (front < 0.12) g.grip -= dt * 2.4; } else if (front < 0.35) g.grip -= dt * (0.42 + 0.45 * sd - 0.35 * so) * (1.2 - 0.75 * front) * (help ? 0.6 : 1);
   if (g.pass ? front < 0.02 : front < 0.25 && g.grip < 0.18 || g.grip <= 0.02) { d.ai.freeUntil = sim.t + (g.pass ? 0.8 : 0.5); o.ai.beatUntil = sim.t + 0.45; return part(g); }
   // legs
-  const most = g.pass ? 0.22 : 0.36, lev = clamp((sd - so) * 0.28 + g.edge, -most, most), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.10), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
+  const most = g.pass ? 0.22 : 0.46, lev = clamp((sd - so) * 0.28 + g.edge, -most, most), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.22), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
   let vx = g.vx, vz = g.vz, fx, fz;            // how the pair travels as one; working round each other is not part of it
   if (g.pass) { const vn = vx * nx + vz * nz, Fn = Fo * (vn > 0.25 ? 0 : 1); fx = nx * (Fn - Fd * Math.max(0, front)); fz = nz * (Fn - Fd * Math.max(0, front)); }
   else { const m = hypot2(o.block.x, o.block.z) || 1, bx = o.block.x / m, bz = o.block.z / m; // part of the push goes into keeping him from crossing the blocker's face

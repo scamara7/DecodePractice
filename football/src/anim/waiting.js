@@ -20,7 +20,7 @@ const AHEAD = [0, 0], HABITS = {
   lb: H(1, 1.6, 0.030, [AHEAD, AHEAD, [30, 0], [-30, 0], [56, 0], [-56, 0]], { bounce: 1, arms: ['point', 'point', 'gloves', '', ''], stamp: 0.22 }),
   db: H(1, 1.9, 0.026, [AHEAD, AHEAD, [28, 0], [58, -2], [8, 4]], { bounce: 1, arms: ['gloves', '', 'point', ''], stamp: 0.14 }),
   safety: H(1, 1.8, 0.030, [AHEAD, [30, 0], [-30, 0], [54, 0], [-54, 0]], { arms: ['point', 'gloves', '', ''], stamp: 0.14 }),
-  knees: H(0, 2.6, 0.016, [AHEAD, AHEAD, [22, 2], [-22, 2]]), stand: H(0, 3.2, 0.020, [AHEAD, AHEAD, [30, 0], [-30, 0], [10, 14]]), handsOnHips: H(0, 3.4, 0.024, [AHEAD, [34, 0], [-34, 0], [0, 12]]), folded: H(0, 3.6, 0.020, [AHEAD, AHEAD, [30, 0], [-30, 0]]),
+  umpire: H(0, 2.4, 0.018, [AHEAD, AHEAD, [24, 0], [-24, 0], [40, 0], [-40, 0]]), knees: H(0, 2.6, 0.016, [AHEAD, AHEAD, [22, 2], [-22, 2]]), stand: H(0, 3.2, 0.020, [AHEAD, AHEAD, [30, 0], [-30, 0], [10, 14]]), handsOnHips: H(0, 3.4, 0.024, [AHEAD, [34, 0], [-34, 0], [0, 12]]), folded: H(0, 3.6, 0.020, [AHEAD, AHEAD, [30, 0], [-30, 0]]),
 };
 /** Seconds an arm business takes. */
 const BUSINESS = { clap: 0.75, point: 1.5, gloves: 2.1 };

@@ -18,8 +18,8 @@ const ARM = {
   tuckR: { hand: [-0.135, 1.385, 0.20], in: 'chest', elbow: [-0.45, -1, -0.45], fingers: [0.45, 0.75, 0.45], palm: [0.55, -0.2, -0.8], shrug: [2, 4] },
   tuckL: { hand: [0.135, 1.385, 0.20], in: 'chest', elbow: [0.45, -1, -0.45], fingers: [-0.45, 0.75, 0.45], palm: [-0.55, -0.2, -0.8], shrug: [2, 4] },
   coverL: { hand: [0.02, 1.33, 0.27], in: 'chest', elbow: [0.9, -0.7, 0.1], fingers: [-1, 0.25, 0.05], palm: [0, -0.1, -1], shrug: [0, 8] },
-  holdL: { hand: [0.085, 1.355, 0.235], in: 'chest', elbow: [0.75, -1, -0.15], fingers: [-0.32, 0.62, 0.72], palm: [-1, -0.25, -0.1], shrug: [0, 6] },
-  holdR: { hand: [-0.135, 1.37, 0.225], in: 'chest', elbow: [-0.75, -1, -0.2], fingers: [0.32, 0.62, 0.72], palm: [1, -0.25, -0.1], shrug: [0, 4] },
+  holdL: { hand: [0.065, 1.395, 0.235], in: 'chest', elbow: [0.75, -1, -0.15], fingers: [-0.32, 0.62, 0.72], palm: [-1, -0.25, -0.1], shrug: [0, 6] },
+  holdR: { hand: [-0.155, 1.41, 0.225], in: 'chest', elbow: [-0.75, -1, -0.2], fingers: [0.32, 0.62, 0.72], palm: [1, -0.25, -0.1], shrug: [0, 4] },
   swingL: { hand: [0.27, 1.22, 0.16], in: 'chest', elbow: [0.4, -0.7, -1], fingers: [-0.15, 0.2, 1], palm: [-1, 0, 0], shrug: [0, 0] },
   swingR: { hand: [-0.27, 1.22, 0.16], in: 'chest', elbow: [-0.4, -0.7, -1], fingers: [0.15, 0.2, 1], palm: [1, 0, 0], shrug: [0, 0] },
 };
@@ -478,11 +478,14 @@ def('celebrateG', [
 export const ACTIONS_AUTHORED = A;
 
 // ---------------------------------------------------------------- single poses the runtime lays over the gaits
+const EASY = { hips: [-0.045, 0.968, 0.01], turn: [3, 6, 3.5], spine: [6, -5, -5.5], look: [0.5, 1.5, 10], L: { hand: [0.29, 0.895, 0.115], elbow: [0.7, 0, -1], fingers: [-0.1, -1, 0.3], palm: [-0.95, 0, -0.25] }, R: { hand: [-0.285, 0.875, 0.05], elbow: [-0.6, 0, -1], fingers: [0.1, -1, 0.2], palm: [0.95, 0, -0.2] },
+  FL: { at: [0.19, 0.25], yaw: 22, knee: [0.22, 0, 1] }, FR: { at: [-0.115, 0.10], yaw: -10 }, curl: [0.4, 0.45] };
 export const POSES = {
-  ready: extend(READY, { hips: [0, 0.875, 0], turn: [22, 0, 0], spine: [13, 0, 0], L: { hand: [0.245, 1.16, 0.25], elbow: [0.9, -0.5, -0.8], fingers: [-0.1, 0.2, 1], palm: [-0.8, -0.5, 0.1] }, R: { hand: [-0.245, 1.16, 0.25], elbow: [-0.9, -0.5, -0.8], fingers: [0.1, 0.2, 1], palm: [0.8, -0.5, 0.1] } }),
-  stand: extend(STANCES.official, { turn: [3, 0, 0], spine: [5, 0, 0], L: { hand: [0.285, 0.88, 0.05] }, R: { hand: [-0.285, 0.88, 0.05] } }),
-  handsOnHips: extend(STANCES.official, { turn: [3, -4, 1], spine: [2, 3, -1], L: { hand: [0.235, 1.085, 0.015], elbow: [1, 0, -0.6], fingers: [-0.65, -0.45, 0.7], palm: [-0.8, 0, -0.55], shrug: [4, -4] }, R: { hand: [-0.235, 1.085, 0.015], elbow: [-1, 0, -0.6], fingers: [0.65, -0.45, 0.7], palm: [0.8, 0, -0.55], shrug: [4, -4] } }),
-  folded: extend(STANCES.official, { turn: [2, 3, -1], spine: [3, -3, 1], L: { hand: [-0.13, 1.32, 0.215], in: 'chest', elbow: [1, -0.8, 0.1], fingers: [-1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] }, R: { hand: [0.13, 1.28, 0.255], in: 'chest', elbow: [-1, -0.8, 0.1], fingers: [1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] } }),
+  ready: extend(READY, { hips: [0, 0.84, -0.02], turn: [27, 0, 0], spine: [12, 0, 0], FL: { at: [0.235, 0.23], yaw: 9, knee: [0.2, 0, 1] }, FR: { at: [-0.235, 0.03], yaw: -12, heel: 7, knee: [-0.21, 0, 1] }, L: { hand: [0.245, 1.16, 0.25], elbow: [0.9, -0.5, -0.8], fingers: [-0.1, 0.2, 1], palm: [-0.8, -0.5, 0.1] }, R: { hand: [-0.245, 1.16, 0.25], elbow: [-0.9, -0.5, -0.8], fingers: [0.1, 0.2, 1], palm: [0.8, -0.5, 0.1] } }),
+  // Standing about: never on both legs alike. The weight is on one, that hip out, the shoulders tilt the other way, the free foot is somewhere in front. B: on the other leg.
+  stand: extend(STANCES.official, EASY), standB: extend(mirror(extend(STANCES.official, EASY)), { spine: [6, 4, 3], L: { hand: [0.285, 0.875, 0.055] }, R: { hand: [-0.29, 0.90, 0.13], elbow: [-0.7, 0, -1] }, FR: { at: [-0.20, 0.20], yaw: -24 } }),
+  handsOnHips: extend(extend(STANCES.official, EASY), { turn: [3, -4, 1], spine: [2, 3, -1], L: { hand: [0.235, 1.085, 0.015], elbow: [1, 0, -0.6], fingers: [-0.65, -0.45, 0.7], palm: [-0.8, 0, -0.55], shrug: [4, -4] }, R: { hand: [-0.235, 1.085, 0.015], elbow: [-1, 0, -0.6], fingers: [0.65, -0.45, 0.7], palm: [0.8, 0, -0.55], shrug: [4, -4] } }),
+  folded: extend(extend(STANCES.official, EASY), { L: { hand: [-0.13, 1.32, 0.215], in: 'chest', elbow: [1, -0.8, 0.1], fingers: [-1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] }, R: { hand: [0.13, 1.28, 0.255], in: 'chest', elbow: [-1, -0.8, 0.1], fingers: [1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] } }),
   knees: extend(STANCES.official, { hips: [0, 0.90, -0.15], turn: [47, 0, 0], spine: [14, 0, 0], look: [0, 1.2, 6], curl: [0.3, 0.3], FL: { at: [0.19, 0.10], yaw: 10, knee: [0.15, 0, 1] }, FR: { at: [-0.19, 0.04], yaw: -10, knee: [-0.15, 0, 1] },
     L: { hand: [0.20, 0.625, 0.10], in: 'body', elbow: [1, 0.2, -0.3], fingers: [-0.15, -0.9, 0.5], palm: [-0.2, -0.5, -0.9], shrug: [6, 8] }, R: { hand: [-0.20, 0.625, 0.04], in: 'body', elbow: [-1, 0.2, -0.3], fingers: [0.15, -0.9, 0.5], palm: [0.2, -0.5, -0.9], shrug: [6, 8] } }),
   // Before the snap, arms only (waiting.js lays them over a stance): pointing at a man, pulling a glove tight, clapping for the ball. B is the other end of the movement.
@@ -500,12 +503,15 @@ export const POSES = {
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),
   // The trenches. Sitting on his man: hips sunk, chest up, hands inside. Driving him: hips under low pads, back flat. Beaten: stood up, back on his heels, elbows flying.
-  engage: extend(SET, { hips: [0, 0.765, 0], turn: [25, 0, 0], spine: [5, 0, 0], ...punch(0.38, 1.55, 0.115) }),
+  engage: extend(SET, { hips: [0, 0.73, -0.01], turn: [31, 0, 0], spine: [3, 0, 0], ...punch(0.38, 1.55, 0.115) }),
   push: extend(SET, { hips: [0, 0.775, 0.02], turn: [49, 0, 0], spine: [2, 0, 0], look: [0, 1.35, 8], ...punch(0.33, 1.58, 0.12) }),
   beaten: extend(SET, { hips: [0, 0.875, -0.03], turn: [1, 0, 0], spine: [-7, 0, 0], look: [0, 1.6, 6], curl: [0.1, 0.1],
     L: { hand: [0.27, 1.45, 0.31], in: 'chest', elbow: [1, -0.25, -0.35], fingers: [0.1, 1, 0.3], palm: [-0.25, -0.1, 1], shrug: [10, 4] }, R: { hand: [-0.27, 1.45, 0.31], in: 'chest', elbow: [-1, -0.25, -0.35], fingers: [-0.1, 1, 0.3], palm: [0.25, -0.1, 1], shrug: [10, 4] } }),
-  // A pass blocker waiting for his man: butt down, back straight, thumbs up in front of the numbers, ready to punch.
-  guard: extend(SET, { hips: [0, 0.795, 0], turn: [21, 0, 0], spine: [9, 0, 0], look: [0, 1.4, 7], ...punch(0.27, 1.38, 0.135) }),
+  // A pass blocker waiting for his man: butt down between his feet, back straight, head up, hands low and open, ready to punch. B: the outside arm out to feel for his man.
+  guard: extend(SET, { hips: [0, 0.695, -0.02], turn: [33, 0, 0], spine: [6, 0, 0], look: [0, 1.35, 7], curl: [0.25, 0.25],
+    L: { hand: [0.20, 0.93, 0.56], in: 'body', elbow: [0.9, -0.7, -0.5], fingers: [-0.1, 0.35, 1], palm: [-0.7, -0.3, 0.7], shrug: [0, 8] }, R: { hand: [-0.22, 0.90, 0.54], in: 'body', elbow: [-0.9, -0.7, -0.5], fingers: [0.1, 0.35, 1], palm: [0.7, -0.3, 0.7], shrug: [0, 8] } }),
+  guardB: extend(SET, { hips: [0, 0.675, -0.04], turn: [38, -5, 0], spine: [3, 3, 0], look: [0, 1.3, 7], curl: [0.25, 0.12],
+    L: { hand: [0.19, 0.75, 0.50], in: 'body', elbow: [1, -0.3, -0.6], fingers: [-0.1, -0.35, 1], palm: [-0.9, -0.2, 0.4], shrug: [0, 8] }, R: { hand: [-0.46, 1.02, 0.52], in: 'body', elbow: [-0.9, -0.9, -0.3], fingers: [-0.1, 0.8, 0.75], palm: [0.35, -0.3, 1], shrug: [2, 10] } }),
   // Closing in: hips sunk, back flat, hands apart in front of the hips, eyes up. Laid over the run the nearer he gets.
   crouch: extend(READY, { hips: [0, 0.77, 0], turn: [36, 0, 0], spine: [12, 0, 0], look: [0, 1.25, 7], curl: [0.15, 0.15],
     L: { hand: [0.29, 1.17, 0.31], elbow: [1, -0.3, -0.7], fingers: [-0.05, 0.1, 1], palm: [-0.75, 0.5, 0.2], shrug: [0, 6] }, R: { hand: [-0.29, 1.17, 0.31], elbow: [-1, -0.3, -0.7], fingers: [0.05, 0.1, 1], palm: [0.75, 0.5, 0.2], shrug: [0, 6] } }),

@@ -84,17 +84,17 @@ S.qbUnder = extend(null, {
 
 // Shotgun: soft knees, one foot up, hands open in front of the belt. B: taller, hands lower and further apart.
 S.qbGun = extend(null, {
-  hips: [0, 0.885, 0], turn: [16, 3, 0], spine: [12, -3, 0], look: [0, 1.4, 9], curl: [0.22, 0.22],
-  L: { hand: [0.125, 1.02, 0.41], in: 'body', elbow: [0.9, -0.9, -0.3], fingers: [-0.18, 0.25, 1], palm: [-0.75, 0.05, 0.75] },
-  R: { hand: [-0.13, 1.00, 0.39], in: 'body', elbow: [-0.9, -0.9, -0.3], fingers: [0.18, 0.25, 1], palm: [0.75, 0.05, 0.75] },
-  FL: { at: [0.24, 0.31], yaw: 10, heel: 0, knee: [0.18, 0, 1] },
-  FR: { at: [-0.26, -0.02], yaw: -18, heel: 8, knee: [-0.24, 0, 1] },
+  hips: [0, 0.862, -0.02], turn: [21, 3, 0], spine: [13, -3, 0], look: [0, 1.35, 9], curl: [0.18, 0.18],
+  L: { hand: [0.125, 1.04, 0.50], in: 'body', elbow: [0.9, -0.9, -0.3], fingers: [-0.18, 0.35, 1], palm: [-0.75, 0.05, 0.75] },
+  R: { hand: [-0.13, 1.02, 0.48], in: 'body', elbow: [-0.9, -0.9, -0.3], fingers: [0.18, 0.35, 1], palm: [0.75, 0.05, 0.75] },
+  FL: { at: [0.28, 0.36], yaw: 10, heel: 0, knee: [0.2, 0, 1] },
+  FR: { at: [-0.30, -0.06], yaw: -20, heel: 10, knee: [-0.26, 0, 1] },
 });
 S.qbGunB = extend(S.qbGun, {
-  hips: [0, 0.915, 0], turn: [11, 4, 0], spine: [10, -4, 0],
-  L: { hand: [0.24, 0.93, 0.32], elbow: [1, -0.7, -0.5], fingers: [-0.25, -0.35, 1], palm: [-1, 0, 0.3] },
-  R: { hand: [-0.25, 0.90, 0.28], elbow: [-1, -0.7, -0.5], fingers: [0.25, -0.35, 1], palm: [1, 0, 0.3] },
-  FL: { at: [0.22, 0.26] }, FR: { at: [-0.24, 0.02], heel: 3 },
+  hips: [0, 0.885, -0.01], turn: [16, 4, 0], spine: [11, -4, 0],
+  L: { hand: [0.25, 0.91, 0.37], elbow: [1, -0.7, -0.5], fingers: [-0.25, -0.35, 1], palm: [-1, 0, 0.3] },
+  R: { hand: [-0.26, 0.88, 0.33], elbow: [-1, -0.7, -0.5], fingers: [0.25, -0.35, 1], palm: [1, 0, 0.3] },
+  FL: { at: [0.27, 0.27] }, FR: { at: [-0.29, 0.0], heel: 4 },
 });
 
 // Running back: feet well outside the hips, straight arms down to the thighs just above the knee, back flat, head up.
@@ -211,6 +211,14 @@ S.official = extend(null, {
   L: { hand: [0.275, 0.865, 0.045], elbow: [0.5, 0, -1], fingers: [-0.02, -1, 0.15], palm: [-1, 0, 0.1] },
   R: { hand: [-0.275, 0.865, 0.045], elbow: [-0.5, 0, -1], fingers: [0.02, -1, 0.15], palm: [1, 0, 0.1] },
   FL: { at: [0.125, 0.14], yaw: 9 }, FR: { at: [-0.125, 0.14], yaw: -9 },
+});
+
+// The officials behind the play watch the snap with their hands on their thighs: legs wide and nearly straight, back at half past one.
+S.umpire = extend(S.official, {
+  hips: [0, 0.905, -0.19], turn: [43, 0, 0], spine: [12, 0, 0], look: [0, 1.25, 9], curl: [0.3, 0.3],
+  L: { hand: [0.235, 0.70, 0.09], in: 'body', elbow: [1, 0.1, -0.5], fingers: [-0.45, -0.75, 0.55], palm: [-0.2, -0.45, -0.9], shrug: [5, 8] },
+  R: { hand: [-0.235, 0.70, 0.03], in: 'body', elbow: [-1, 0.1, -0.5], fingers: [0.45, -0.75, 0.55], palm: [0.2, -0.45, -0.9], shrug: [5, 8] },
+  FL: { at: [0.30, 0.10], yaw: 14, knee: [0.2, 0, 1] }, FR: { at: [-0.30, 0.02], yaw: -14, knee: [-0.2, 0, 1] },
 });
 
 export const STANCES = S;

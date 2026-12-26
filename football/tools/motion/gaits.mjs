@@ -10,6 +10,7 @@ import { K, findCycles, averageCycles, symmetric, smoothCycle, mirrorOf } from '
 import { poseToFrame, alignSigns } from './frames.mjs';
 import { extend, keyed, solve, BALL_Y } from './rig.mjs';
 import { STANCES } from './author/stances.mjs';
+import { POSES } from './author/actions.mjs';
 
 const mod = (x) => x - Math.floor(x);
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -209,8 +210,8 @@ function shuffle({ speed, cadence, duty, hips, lift, width, pitch = 31, spine = 
   });
 }
 
-/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. */
-function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
+/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. behind: how far the outside (right) foot stays back. */
+function chop({ stance, hips, width, lift, speed, cadence, duty, sway, behind = 0 }) {
   const hand = (side) => ({ hand: [side * 0.155, 1.235, 0.335], in: 'chest', elbow: [side * 0.8, -1, -0.5], fingers: [-side * 0.1, 0.9, 0.75], palm: [-side * 0.35, -0.6, 1] });
   const base = extend(stance, { hips: [0, hips, 0], L: hand(1), R: hand(-1) }), turn = base.turn;
   return authoredCycle({
@@ -221,7 +222,26 @@ function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
       s.turn = [turn[0], 2 * Math.sin(2 * Math.PI * p), -2.5 * c]; s.spine = [base.spine[0], -2 * Math.sin(2 * Math.PI * p), 2.5 * c];
       return s;
     },
-    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a + side * behind / 2], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+  });
+}
+
+/**
+ * The passer, a right-hander. In the pocket (hitch) his left shoulder and left foot point up the field and his weight goes from foot to
+ * foot, never flat, never still. On the way back (drop) he runs sideways: the left leg crosses in front of the right one, the hips turn
+ * away with it and open again, while the shoulders stay level and half turned, the ball at his chest and his eyes on the defense.
+ */
+function passer({ speed, cadence, duty, hips, lift, dir, pelvis, swing, chest, L, R, shift, heel }) {
+  const base = extend(POSES.hold, { hips: [0, hips, 0], look: [0, 1.5, 9] }), T = 2 * Math.PI;
+  return authoredCycle({
+    speed, cadence, duty,
+    body: (p) => {
+      const s = extend(base, {}), on = Math.cos(T * (p - duty / 2)), turn = pelvis - swing * Math.cos(T * (p - 0.02)), bob = Math.cos(2 * T * (p - duty / 2));
+      s.hips = [0, hips - 0.011 * bob, shift * on]; s.turn = [7, turn, 0]; s.spine = [5, chest - turn - 0.25 * swing * Math.cos(T * p), 0];
+      for (const k of ['L', 'R']) s[k].hand[1] += 0.010 * bob;
+      return s;
+    },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.42, pull: 0.8 })(p), f = s ? R : L, off = smooth((p - D * 0.55) / 0.2) * (1 - smooth((p - D - 0.12) / 0.3)); return { at: [f[0], y, f[1] + a * dir], heel: 3 + heel * off, yaw: f[2], roll: 0, knee: [s ? -0.12 : 0.12, 0, 1] }; },
   });
 }
 
@@ -242,6 +262,10 @@ export function buildGaits(clips) {
   add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
   add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
   add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.06, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
+  // The pass set: sunk between feet that never come together, flat quick steps back, the outside foot behind the inside one.
+  add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.04, speed: 2.2, cadence: 4.6, duty: 0.6, sway: 0.03, behind: 0.24 }), 1, 0.3);
+  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.62, hips: 0.888, lift: 0.045, dir: 1, pelvis: -56, swing: 3, chest: -46, L: [0.11, 0.30, -32], R: [-0.13, -0.27, -82], shift: 0.035, heel: 14 }), 1, 0.3);
+  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.895, lift: 0.12, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
   return out;
 }
 export { OFFSET };

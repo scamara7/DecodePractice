@@ -1,20 +1,20 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7520697;
+export const TOTAL = 7541462;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 57525,
+ "src/anim/motion.js": 58640,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
- "src/anim/waiting.js": 6397,
+ "src/anim/waiting.js": 6477,
  "src/app/airtime.js": 4491,
  "src/app/app.js": 23143,
  "src/app/cards.js": 9961,
  "src/app/career.js": 11417,
  "src/app/coach.js": 23612,
- "src/app/extras.js": 6095,
+ "src/app/extras.js": 6393,
  "src/app/film.js": 4588,
  "src/app/highlights.js": 10150,
  "src/app/hud.js": 14840,
@@ -197,7 +197,7 @@ export const FILES = {
  "src/ui/wordmark.js": 578,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 384280,
+ "assets/anim/motion.json": 403552,
  "assets/audio/band.mp3": 615052,
  "assets/audio/beds.mp3": 367594,
  "assets/audio/crowd.mp3": 417749,

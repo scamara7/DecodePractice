@@ -150,7 +150,7 @@ export function createUI(rootElement, bus) {
     requestAnimationFrame(() => {
       const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
       env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
-      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; P.forget(); controls.relayout();
+      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); if (!low) r.under.append(reads.strip); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }
@@ -167,6 +167,7 @@ export function createUI(rootElement, bus) {
 
   // ---- buttons that belong to the interface itself ----
   function command(name) {
+    tips.did(name);
     if (name === 'pause') bus.emit('pause');
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });

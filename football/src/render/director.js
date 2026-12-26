@@ -29,9 +29,11 @@ const GLASS = {
   tall: { low: [-0.80, 0.80, -0.42, 0.46], high: [-0.94, 0.94, -0.42, 0.50], open: [-0.86, 0.86, -0.34, 0.46] },
   short: { low: [-0.44, 0.34, -0.86, 0.44], high: [-0.94, 0.94, -0.12, 0.47], open: [-0.80, 0.80, -0.30, 0.44] },
   left: { low: [-0.34, 0.44, -0.86, 0.44], high: [-0.94, 0.94, -0.12, 0.47], open: [-0.80, 0.80, -0.30, 0.44] },
-  wide: { low: [-0.60, 0.60, -0.80, 0.56], high: [-0.92, 0.92, -0.50, 0.70], open: [-0.80, 0.80, -0.60, 0.60] },
+  wide: { low: [-0.60, 0.60, -0.70, 0.62], high: [-0.92, 0.92, -0.66, 0.84], open: [-0.80, 0.80, -0.62, 0.72] }, // only the bar at the lower edge
+  passer: [-0.60, 0.60, -0.56, 0.56],                                                                              // and over it his reads
 };
 const glass = (c) => (TALL(c) ? GLASS.tall : c.thumbs ? (c.left ? GLASS.left : GLASS.short) : GLASS.wide);
+const BIG = (c) => !TALL(c) && !c.thumbs; // a television: low and close behind them, the far stand in the picture
 const F = new Framing();
 /** The closest camera for the men in F, looking along yaw and pitch. near, far: metres from the first of them. v: how fast he moves. */
 function hold(c, s, yaw, pitch, fov, near, far, w, v = ZERO, opt = {}) {
@@ -61,6 +63,10 @@ const SHOTS = {
   // Behind the quarterback: himself, the man he looks at, and as many of the others as the picture holds.
   pass(c, s) {
     const tall = TALL(c), G = glass(c), qb = c.qb || c.ball, d = c.dir, pre = !c.live, f = c.focus || c.receivers[0] || c.ball;
+    if (BIG(c)) { // as low as it can go while the routes still lie apart on the grass
+      const k = clamp((f.x - qb.x) * (pre ? 0.004 : 0.007), -0.12, 0.12); F.clear().man(qb, GLASS.passer).man(f, G.high); for (const r of c.receivers) F.man(r, G.high);
+      return hold(c, s, d > 0 ? k : Math.PI - k, -0.155, 46, pre ? 10.4 : 9.8, pre ? 11.6 : 11.2, 4.2, ZERO, { keep: 4, most: 13.6, hy: 1 });
+    }
     if (!tall) {
       const fov = lerp(47, 40, clamp01((c.aspect - 1.3) / 0.9)), k = clamp((f.x - qb.x) * (pre ? 0.006 : 0.011), -0.2, 0.2); F.clear().man(qb, G.low).man(f, G.high);
       for (const r of c.receivers) F.man(r, G.high); return hold(c, s, d > 0 ? k : Math.PI - k, pre ? -0.225 : -0.215, fov, pre ? 9.8 : 8.2, pre ? 17 : 12.5, 4.6, ZERO, { keep: 4, most: 19, hy: 0.85 });
@@ -80,31 +86,31 @@ const SHOTS = {
   // A called run before the runner has the ball: his eyes, the line, the gap he is heading for and who waits behind it.
   hand(c, s) {
     const tall = TALL(c), G = glass(c), q = c.qb || c.ball, r = c.back || c.user || q, d = c.dir, hole = c.ballX + (c.holeX ?? 0), turn = clamp((hole - r.x) * d * 0.02, -0.12, 0.12); _h.x = hole; _h.z = c.losZ + d * 1.5;
-    F.clear().man(r, G.low).man(q, G.low).man(_h, G.high); company(c, s, r, G.high); return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.40 : -0.26, tall ? 62 : 44, tall ? 7.2 : 7.2, tall ? 10.5 : 12.5, 4.2, ZERO, { keep: 4, most: 14, hy: tall ? 0.8 : 0.9 });
+    F.clear().man(r, G.low).man(q, G.low).man(_h, G.high); company(c, s, r, G.high); const big = BIG(c); return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.40 : big ? -0.19 : -0.26, tall ? 62 : big ? 46 : 44, big ? 8.2 : 7.2, tall ? 10.5 : big ? 10.8 : 12.5, 4.2, ZERO, { keep: 4, most: 14, hy: tall ? 0.8 : big ? 1 : 0.9 });
   },
   // The ball is in the air: the man who runs under it, where it comes down, who goes with him, and first of all the ball itself.
   air(c, s) {
     const tall = TALL(c), G = glass(c), L = c.landing || c.ball, d = c.dir, k = smooth(1 - (c.landing ? c.landing.left / Math.max(0.5, c.landing.flight) : 0)), who = c.target || c.user || L, q = c.qb || c.ball, v = c.targetV || ZERO;
     const turn = clamp(Math.atan2((L.x - q.x) * 1, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5); F.clear().man(who, tall ? G.low : AIR).man(L, tall ? G.low : AIR); company(c, s, who, G.high);
     const u = (1 - k) * (1 - k); F.add(lerp(L.x, c.ball.x, u), lerp(1.5, c.ball.y, u), lerp(L.z, c.ball.z, u), G.high);
-    return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.38 : -0.27, tall ? 60 : 42, lerp(tall ? 8.5 : 8, 6.4, k), lerp(tall ? 14 : 15, 10, k), 7, v, { hy: 0.4, keep: 2 });
+    const big = BIG(c); return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.38 : big ? -lerp(0.15, 0.19, k) : -0.27, tall ? 60 : big ? 44 : 42, lerp(tall ? 8.5 : big ? 11 : 8, big ? 7 : 6.4, k), lerp(tall ? 14 : big ? 19 : 15, big ? 10.5 : 10, k), big ? 5.4 : 7, v, { hy: big ? 0.75 : 0.4, keep: 2 }); // a deep ball: it stays back at first and closes in with the ball
   },
   // Behind the man with the ball: himself, low in the picture, and the first two who can stop him. It looks into the cut before it happens.
   run(c, s) {
     const tall = TALL(c), G = glass(c), r = c.carrier || c.ball, d = c.runDir || c.dir, v = c.carrierV || ZERO, sp = Math.hypot(v.x, v.z), open = openField(c, s, r, d), fast = clamp01((sp - 2) / 7);
     const turn = clamp(Math.atan2(v.x, Math.max(2.5, v.z * d + 2)) * (0.25 + 0.25 * open), -0.42, 0.42) * fast, yaw = d > 0 ? turn : Math.PI - turn, side = clamp((v.z * Math.sin(yaw) - v.x * Math.cos(yaw)) / 9, -1, 1); // how fast he runs to the right of the picture
     s.lean = s.fresh ? side : damp(s.lean || 0, side, 3, s.dt); F.clear().man(r, G.low); company(c, s, r, G.high);
-    return hold(c, s, yaw, -lerp(tall ? 0.40 : 0.27, tall ? 0.30 : 0.21, open * (0.4 + 0.6 * fast)), (tall ? 65 : 43) + fast * 6, (tall ? 6.6 : 6.4) + fast * 0.6, tall ? 13 : 12, 6, v, { hx: 0.5 + 0.5 * s.lean, hy: tall ? 0.8 : 0.92 });
+    const big = BIG(c); return hold(c, s, yaw, -lerp(tall ? 0.40 : big ? 0.26 : 0.27, tall ? 0.30 : big ? 0.15 : 0.21, open * (0.4 + 0.6 * fast)), (tall ? 65 : 43) + fast * 6, (tall ? 6.6 : 6.4) + fast * 0.6, tall ? 13 : big ? 10.4 : 12, big ? 5.2 : 6, v, { hx: 0.5 + 0.5 * s.lean, hy: tall ? 0.8 : big ? 1 : 0.92 });
   },
   // They took it from us and run at the camera: it goes back before them and never spins round. The runner, and the man who has to stop him.
   back(c, s) {
     const tall = TALL(c), G = glass(c), r = c.carrier || c.ball, u = c.user || r, v = c.carrierV || ZERO, home = face(c.dir), yaw = s.yaw0 = s.yaw0 === undefined ? (Math.abs(wrap((s.from ?? home) - home)) < 0.9 ? s.from ?? home : home) : s.yaw0 + wrap(home - s.yaw0) * (1 - Math.exp(-0.8 * (s.dt || 0)));
-    F.clear().man(u, G.low).man(r, tall ? G.high : OVER); company(c, s, u, G.high); return hold(c, s, yaw, tall ? -0.46 : -0.33, tall ? 56 : 42, tall ? 8.5 : 9, tall ? 24 : 22, 4.6, v, { keep: 4, hy: 0.5 });
+    F.clear().man(u, G.low).man(r, tall ? G.high : OVER); company(c, s, u, G.high); return hold(c, s, yaw, tall ? -0.46 : BIG(c) ? -0.24 : -0.33, tall ? 56 : 42, tall ? 8.5 : 9, tall ? 24 : 22, 4.6, v, { keep: 4, hy: 0.5 });
   },
   // Nobody has it. The ball in the middle, and everybody who is after it.
   loose(c, s) {
     const tall = TALL(c), G = glass(c), b = c.ball, u = c.user, yaw = s.yaw0 ??= s.from ?? face(c.dir); _h.x = b.x; _h.z = b.z; F.clear().man(_h, G.low); if (u) F.soft(_h, u, clamp01(9 / Math.max(1, Math.hypot(u.x - b.x, u.z - b.z))), G.high); company(c, s, _h, G.high);
-    return hold(c, s, yaw, tall ? -0.52 : -0.38, tall ? 54 : 40, tall ? 7 : 7.6, tall ? 13 : 13, 5, ZERO, { hy: 0.5 });
+    return hold(c, s, yaw, tall ? -0.52 : BIG(c) ? -0.27 : -0.38, tall ? 54 : 40, tall ? 7 : 7.6, tall ? 13 : 13, 5, ZERO, { hy: 0.5 });
   },
   // Behind the defender. What he has to read is the backfield, so the lens is long and stands further off: he does not get in the
   // way, and the men he looks at are nearly as large as he is. Whoever he has to cover pulls the picture his way.
@@ -115,13 +121,13 @@ const SHOTS = {
     let off = wrap(to - base); if (!c.live) off = clamp(off * 0.6, -0.5, 0.5); else if (Math.abs(off) < 0.9) off *= 0.8;
     const was = s.dyaw ?? off, k = s.fresh ? 1 : 1 - Math.exp(-(c.live ? 3.2 : 4) * clamp01((D - 1.6) / 4) * s.dt); s.dyaw = was + wrap(off - was) * k; const yaw = base + s.dyaw, far = clamp((D - 4) / 16, 0, 1);
     F.clear().man(u, G.low).man(b, G.high); if (duty) F.soft(u, duty, 0.8, G.high); company(c, s, u, G.high);
-    return hold(c, s, yaw, tall ? -0.42 : -0.27, tall ? 46 : 38, tall ? lerp(8.6, 12.5, far) : lerp(8, 10.5, far), 17, 5, v, { hy: tall ? 0.8 : 0.8 });
+    const big = BIG(c); return hold(c, s, yaw, tall ? -0.42 : big ? -0.165 : -0.27, tall ? 46 : big ? 40 : 38, tall ? lerp(8.6, 12.5, far) : lerp(8, big ? 9.6 : 10.5, far), big ? 14 : 17, big ? 4.6 : 5, v, { hy: big ? 1 : 0.8 });
   },
   ...KICK_SHOTS,
   // His men run down under a kick. He is at the lower edge, the man they are after at the upper one; the field stays the way round it was.
   cover(c, s) {
     const tall = TALL(c), G = glass(c), L = c.landing || c.ball, r = c.carrier || L, u = c.user || r, d = c.dir, v = c.userV || ZERO; F.clear().man(u, G.low).man(r, G.high); company(c, s, u, G.high);
-    const turn = clamp(Math.atan2(r.x - u.x, Math.max(6, (r.z - u.z) * d)), -0.5, 0.5) * 0.8; return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.36 : -0.24, tall ? 56 : 42, tall ? 8 : 8.4, 17 + clamp((u.z - r.z) * d + 4, 0, 12), 5, v, { keep: 4, hy: 0.6 });
+    const turn = clamp(Math.atan2(r.x - u.x, Math.max(6, (r.z - u.z) * d)), -0.5, 0.5) * 0.8; return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.36 : BIG(c) ? -0.18 : -0.24, tall ? 56 : 42, tall ? 8 : 8.4, 17 + clamp((u.z - r.z) * d + 4, 0, 12), 5, v, { keep: 4, hy: 0.6 });
   },
   // broadcast: high on the sideline, travelling with the ball and leading it
   sideline(c, s) {
@@ -145,7 +151,7 @@ const SHOTS = {
   // The whistle: same direction, over the heads of everybody who walks back, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
     const tall = TALL(c), G = glass(c), h = c.heroes[0] || c.ball, yaw = s.yaw0 ??= s.from ?? face(c.dir), k = Math.min(3, s.t) / 3; F.clear().man(h, G.open); if (c.heroes[1]) F.man(c.heroes[1], G.open);
-    return hold(c, s, yaw, tall ? -0.50 : -0.40, tall ? 46 : 36, lerp(tall ? 9.4 : 9.2, tall ? 7.8 : 7.4, k), 13, 4.4, ZERO, { hy: 0.5 });
+    return hold(c, s, yaw, tall ? -0.50 : BIG(c) ? -0.23 : -0.40, tall ? 46 : 36, lerp(tall ? 9.4 : 9.2, tall ? 7.8 : 7.4, k), 13, 4.4, ZERO, { hy: 0.5 });
   },
   // One man, waist high, from the angle that was found free (s.look, see angles.js). Drifts a little, like a steady hand.
   hero(c, s) {

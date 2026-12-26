@@ -163,7 +163,7 @@
 [data-hand=left] .cluster .rb > * { transform: scaleX(-1); }
 [data-hand=left] .stick { transform: translate3d(calc(var(--w) - var(--sr) - 5.6rem), calc(var(--h) - var(--sb) - 6.4rem), 0); }
 .legend { display: none; position: absolute; left: calc(var(--sl) + 1.5rem); bottom: calc(var(--sb) + 1.25rem); flex-wrap: wrap; gap: .35rem; max-width: calc(100% - 3rem); }
-.legend.show { display: flex; }
+.legend.show { display: flex; } .legend > div { display: contents; }
 .legend span { display: flex; align-items: center; gap: .3rem; padding: .3rem .65rem .3rem .3rem; background: var(--ink); font-size: .95rem; font-weight: 600; font-stretch: 92%; white-space: nowrap; }
 
 /* ---- the kicking meter ---- */

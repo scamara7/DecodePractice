@@ -48,7 +48,7 @@ export function qbBrain(sim, e, dt) {
   const T = play.t - start * 0.75 - (a.gun ? QT.snap : 0), planted = d < 0.5 && T > 0.75 || T > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0), aware = (e.rt.awareness ?? 70) / 100, near = clamp01((press.p - 0.15) / 0.45);
   if (a.nextLook === undefined) a.nextLook = play.t + (start ? 0.25 : QT.first);
   if (planted && play.t > a.nextLook) {
-    const L = a.look, down = sim.game?.down ?? 1, cur = L.find((x) => x.id === play.focus), r = sim.players[play.focus], open = r && cur ? openness(sim, e, r, a.off) : null;
+    const L = a.look = a.look.filter((x) => sim.players[x.id].ai.legs), down = sim.game?.down ?? 1, cur = L.find((x) => x.id === play.focus), r = cur && sim.players[play.focus], open = r ? openness(sim, e, r, a.off) : null;
     if (open && !open.ready) cur.t = play.t + Math.max(0.05, untilBreak(sim, r, 0, _u).t - lead(e));   // he sees how far along he is
     const want = lerp(ask(T, off.drop === 'three'), QT.a3, near);
     // a route he is meant to look at first and that has not come open yet: he does not throw the ball away under it
@@ -107,7 +107,7 @@ function lane(sim, e) {
   return best;
 }
 
-const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.2, a2: 5.8, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.42, hu1: 0.16, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.2, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46 };
+const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.6, a2: 6.3, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.3, hu1: 0.1, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.6, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46 };
 /**
  * What a completion that deep is worth to him, before he thinks about whether it can be completed: the yards he can expect
  * from it, those after the catch included. The ones past the tenth count less. On third down he knows where the sticks are.

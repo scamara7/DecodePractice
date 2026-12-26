@@ -3,7 +3,7 @@ import { hypot2, clamp } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { runRoute } from './routes.js';
-import { LINEMEN, blockFor, passBlock, stalk } from './line.js';
+import { LINEMEN, blockFor, passBlock, stalk, spare } from './line.js';
 import { lure, convoyBrain } from './screens.js';
 import { timeToCover } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
@@ -15,6 +15,8 @@ export function routeBrain(sim, e) {
   const qb = sim.players[sim.play.qb];
   if (!e.ai.legs) return hold(e, yawTo(e, qb.p.x, qb.p.z));
   if (e.ai.wait && sim.play.t < (sim.play.faked ?? 0) + e.ai.wait) return e.ai.kind === 'screen' ? lure(sim, e) : passBlock(sim, e); // he blocks first, or acts as if
+  // a back who checks the rush first and finds a man nobody has: he stays, and the passer has one receiver less
+  if (e.ai.wait && !e.ai.route && e.slot === 'RB' && e.ai.kind !== 'screen' && (e.engaged || spare(sim, e, qb, 7))) { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; return passBlock(sim, e); }
   if (!e.ai.route) e.ai.route = { leg: 0 };
   if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);
@@ -40,10 +42,10 @@ function choose(sim, e, qb) {
  */
 function settle(sim, e, qb) {
   const a = e.ai, legs = a.legs, i = legs.length - 1, L = legs[i]; if (L.how !== 'sit' || a.route.leg < i - 1 || sim.t < (a.settleAt ?? 0)) return;
-  const D = hypot2(L.x - e.p.x, L.z - e.p.z); if (a.route.leg < i && D > 3.5 * YD) return; a.settleAt = sim.t + 0.2; if (!a.home) a.home = { x: L.x, z: L.z };
+  const D = hypot2(L.x - e.p.x, L.z - e.p.z); if (a.route.leg < i && D > 3.5 * YD) return; a.settleAt = sim.t + 0.2; if (!a.sit) a.sit = { x: L.x, z: L.z };
   const read = 0.5 + 0.5 * ((e.rt.route ?? 75) / 100); let best = -1e9, bx = L.x;
   for (let k = -3; k <= 3; k++) {
-    const x = clamp(a.home.x + k * 0.9 * YD, -FIELD.HALF_W + 1.5, FIELD.HALF_W - 1.5), dx = x - qb.p.x, dz = L.z - qb.p.z, l = hypot2(dx, dz) || 1; let near = 4.2;
+    const x = clamp(a.sit.x + k * 0.9 * YD, -FIELD.HALF_W + 1.5, FIELD.HALF_W - 1.5), dx = x - qb.p.x, dz = L.z - qb.p.z, l = hypot2(dx, dz) || 1; let near = 4.2;
     for (const d of sim.defense()) {
       if (d.state !== 'up' || d.engaged) continue; const ox = d.p.x + d.v.x * 0.3 - qb.p.x, oz = d.p.z + d.v.z * 0.3 - qb.p.z, al = clamp((ox * dx + oz * dz) / l, l * 0.6, l), q = hypot2(ox - dx / l * al, oz - dz / l * al); if (q < near) near = q;
     }

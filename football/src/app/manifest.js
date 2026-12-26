@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7493454;
+export const TOTAL = 7495511;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
@@ -44,13 +44,13 @@ export const FILES = {
  "src/football/ai/between.js": 959,
  "src/football/ai/carrier.js": 9865,
  "src/football/ai/common.js": 6410,
- "src/football/ai/coverage.js": 19584,
+ "src/football/ai/coverage.js": 21253,
  "src/football/ai/fit.js": 8315,
  "src/football/ai/index.js": 4779,
- "src/football/ai/line.js": 8946,
+ "src/football/ai/line.js": 8964,
  "src/football/ai/pursuit.js": 4634,
- "src/football/ai/qb.js": 18234,
- "src/football/ai/receivers.js": 5923,
+ "src/football/ai/qb.js": 18282,
+ "src/football/ai/receivers.js": 6245,
  "src/football/ai/routes.js": 4843,
  "src/football/ai/rush.js": 511,
  "src/football/ai/screens.js": 5358,

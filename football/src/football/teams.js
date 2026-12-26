@@ -8,115 +8,123 @@
 //   name:   what the team calls it
 //   helmet: { shell, finish: 'gloss'|'satin'|'matte'|'metallic', stripes: [[color, width], ...] centre outward, mask },
 //           width 1 = 6 cm for the centre stripe, 3 cm for each of the outer pair; a wide pair makes a two-tone helmet
-//   jersey: { base, yoke (shoulder colour or null), number, outline, sleeve: [stripe colours top to bottom], collar },
-//   pants:  { base, stripe: [colours, outer to inner] },
+//   jersey: { base, yoke (shoulder colour or null), number, outline, sleeve: [stripe colours top to bottom], collar,
+//             cut, trim, shade (third colour of the numbers or null), weave },
+//   pants:  { base, stripe: [colours, outer to inner], cut },
 //   socks:  { base, bands: [colours] }, shoes, gloves, under (undershirt / arm sleeves)
 // }
-const kit = (name, [shell, finish, mask, ...stripes], [base, yoke, number, outline, collar, ...sleeve], [pants, ...stripe], [sock, ...bands], [shoes, gloves, under]) => ({
-  name, helmet: { shell, finish, stripes, mask }, jersey: { base, yoke, number, outline, sleeve, collar }, pants: { base: pants, stripe }, socks: { base: sock, bands }, shoes, gloves, under,
+// What a team looks like from sixty metres is one idea, cut into everything it wears:
+//   cut   the shoulders: 'bands' sleeve stripes, 'bolt' a lightning edge, 'blanket' a woven border, 'ridge' a mountain line,
+//         'wave' flowing sleeve stripes, 'plates' riveted sleeves, 'fan' a deco sunburst, 'western' a stitched pointed yoke,
+//         'check' a lumberjack's sleeves
+//   trim  the numbers: 'outline', 'double', 'shade' (a dropped second layer), 'inline' (a line inside the stroke), 'plain'
+//   weave what shows in the cloth from close up: 'grain', 'storm', 'blanket', 'contour', 'water', 'forged', 'deco', 'denim'
+//   pants the outer seam: 'stripe', 'bolt', 'blanket', 'wedge', 'wave', 'seam', 'pair', 'stitched'
+const kit = (name, [shell, finish, mask, ...stripes], [base, yoke, number, outline, collar, ...sleeve], [pants, ...stripe], [sock, ...bands], [shoes, gloves, under], { cut = 'bands', trim = 'outline', weave = 'none', pants: seam = 'stripe', shade = null }) => ({
+  name, helmet: { shell, finish, stripes, mask }, jersey: { base, yoke, number, outline, sleeve, collar, cut, trim, shade, weave }, pants: { base: pants, stripe, cut: seam }, socks: { base: sock, bands }, shoes, gloves, under,
 });
 
-// ---- Portland: the classic of the league. Three even stripes, cream, red, cream, on everything.
-const FIR = '#0E4A3B', CREAM = '#F2E8D0', DAWN = '#E4502E', NIGHT_FIR = '#07261F', MILK = '#F7F2E4';
+// ---- Portland: the classic of the league. Three even stripes, cream, red, cream, on everything; the third uniform is a lumber jacket.
+const FIR = '#0C4133', CREAM = '#F2E8D0', DAWN = '#D9482A', NIGHT_FIR = '#07261F', MILK = '#F4EFE0', FLANNEL = '#A92C1E', PINE = { cut: 'bands', trim: 'shade', weave: 'grain' };
 const POR = {
   id: 'POR', city: 'Portland', nick: 'Sawyers', abbr: 'POR', stadium: 'Sawmill Field',
   colors: { primary: FIR, secondary: CREAM, accent: DAWN, dark: NIGHT_FIR, onPrimary: CREAM },
   style: 'West Coast timing game, wide zone runs, quarters defense',
   uniforms: {
-    home: kit('Fir green', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [FIR, null, CREAM, DAWN, CREAM, CREAM, DAWN, CREAM], [CREAM, FIR, DAWN, FIR], [FIR, CREAM, DAWN], [MILK, CREAM, NIGHT_FIR]),
-    away: kit('Sawdust', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [MILK, null, FIR, DAWN, FIR, FIR, DAWN, FIR], [FIR, CREAM, DAWN, CREAM], [MILK, FIR, DAWN], [MILK, FIR, MILK]),
-    alt: kit('Red sun', [CREAM, 'satin', FIR, [DAWN, 0.42], [FIR, 0.62]], [DAWN, null, CREAM, NIGHT_FIR, CREAM, CREAM, NIGHT_FIR, CREAM], [CREAM, DAWN, NIGHT_FIR, DAWN], [NIGHT_FIR, CREAM, DAWN], [NIGHT_FIR, NIGHT_FIR, NIGHT_FIR]),
+    home: kit('Fir green', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [FIR, null, CREAM, DAWN, CREAM, CREAM, DAWN, CREAM], [CREAM, FIR, DAWN, FIR], [FIR, CREAM, DAWN], [NIGHT_FIR, CREAM, NIGHT_FIR], PINE),
+    away: kit('Sawdust', [FIR, 'gloss', CREAM, [DAWN, 0.42], [CREAM, 0.62]], [MILK, null, FIR, DAWN, FIR, FIR, DAWN, FIR], [FIR, CREAM, DAWN, CREAM], [MILK, FIR, DAWN], [NIGHT_FIR, FIR, MILK], PINE),
+    alt: kit('Flannel', [CREAM, 'satin', FIR, [FLANNEL, 0.42], [NIGHT_FIR, 0.62]], [FLANNEL, NIGHT_FIR, CREAM, NIGHT_FIR, NIGHT_FIR, NIGHT_FIR], [CREAM, NIGHT_FIR, FLANNEL, NIGHT_FIR], [NIGHT_FIR, FLANNEL, CREAM], [NIGHT_FIR, NIGHT_FIR, NIGHT_FIR], { ...PINE, cut: 'check' }),
   },
 };
 
-// ---- Orlando: one thin bolt on a two-tone shell. Nothing else, so that it looks fast.
-const STORM = '#4A2A8C', BOLT = '#D6F24A', DEEP = '#2A1656', INK = '#1D1038', CLOUD = '#F5F6FA', MIST = '#A9B4C6';
+// ---- Orlando: a storm. One lightning bolt breaks over the shoulders and runs down the leg, and nothing else moves.
+const STORM = '#43268A', BOLT = '#D6F24A', DEEP = '#241150', INK = '#150C2B', CLOUD = '#F2F3F8', MIST = '#A9B4C6', STRIKE = { cut: 'bolt', trim: 'outline', weave: 'storm', pants: 'bolt' };
 const ORL = {
-  id: 'ORL', city: 'Orlando', nick: 'Thunderheads', abbr: 'ORL', stadium: 'Stormfront Stadium', numerals: 'plain',
+  id: 'ORL', city: 'Orlando', nick: 'Thunderheads', abbr: 'ORL', stadium: 'Stormfront Stadium',
   colors: { primary: STORM, secondary: BOLT, accent: MIST, dark: INK, onPrimary: BOLT },
   style: 'Vertical passing, speed everywhere, man coverage and pressure',
   uniforms: {
-    home: kit('Storm front', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [STORM, DEEP, BOLT, INK, BOLT, BOLT], [DEEP, BOLT], [DEEP, BOLT], [BOLT, BOLT, INK]),
-    away: kit('Cloud', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [CLOUD, null, STORM, BOLT, STORM, STORM, BOLT], [CLOUD, STORM, BOLT], [STORM, CLOUD], [CLOUD, STORM, CLOUD]),
-    alt: kit('Lightning', [DEEP, 'metallic', INK, [BOLT, 0.7], [INK, 0.3]], [BOLT, null, DEEP, CLOUD, DEEP, DEEP], [DEEP, BOLT], [BOLT, DEEP], [INK, DEEP, INK]),
+    home: kit('Storm front', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [STORM, DEEP, CLOUD, BOLT, DEEP, BOLT], [DEEP, BOLT], [DEEP, BOLT], [CLOUD, BOLT, INK], STRIKE),
+    away: kit('Cloud', [DEEP, 'metallic', BOLT, [BOLT, 0.22], [STORM, 1.5]], [CLOUD, STORM, STORM, BOLT, STORM, BOLT], [CLOUD, STORM], [STORM, BOLT], [CLOUD, STORM, CLOUD], STRIKE),
+    alt: kit('Midnight strike', [INK, 'matte', BOLT, [BOLT, 0.3]], [INK, DEEP, BOLT, DEEP, INK, BOLT], [INK, BOLT], [INK, BOLT], [INK, BOLT, INK], { ...STRIKE, trim: 'plain' }),
   },
 };
 
-// ---- San Antonio: a wide blanket stripe, teal inside sand, like the edge of a saddle blanket.
-const HIDE = '#8C2F1B', SAND = '#E8CFA6', TEAL = '#1C9E97', SADDLE = '#3A120A', LINEN = '#FBF5E9';
+// ---- San Antonio: the border of a saddle blanket, stepped diamonds in teal and sand, around the sleeve and down the leg.
+const HIDE = '#7E2616', SAND = '#E3C795', TEAL = '#1A8F88', SADDLE = '#33110A', LINEN = '#F6EFE0', WOVEN = { cut: 'blanket', trim: 'outline', weave: 'blanket', pants: 'blanket' };
 const SAT = {
   id: 'SAT', city: 'San Antonio', nick: 'Drovers', abbr: 'SAT', stadium: 'The Stockyard',
   colors: { primary: HIDE, secondary: SAND, accent: TEAL, dark: SADDLE, onPrimary: SAND },
   style: 'Downhill power running, play action, a front that eats blocks',
   uniforms: {
-    home: kit('Red dirt', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [HIDE, null, LINEN, SADDLE, SAND, SAND, TEAL, SAND], [SADDLE, SAND, TEAL, SAND], [HIDE, SAND, TEAL], [SADDLE, SADDLE, SADDLE]),
-    away: kit('Linen', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [LINEN, null, HIDE, SAND, HIDE, HIDE, TEAL, HIDE], [HIDE, SAND, TEAL, SAND], [LINEN, HIDE, TEAL], [SADDLE, HIDE, LINEN]),
-    alt: kit('Turquoise', [SADDLE, 'satin', LINEN, [TEAL, 0.5], [SAND, 0.75]], [TEAL, null, LINEN, SADDLE, SADDLE, SADDLE, SAND, SADDLE], [LINEN, SADDLE, TEAL, SADDLE], [SADDLE, TEAL, SAND], [SADDLE, SADDLE, SADDLE]),
+    home: kit('Red dirt', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [HIDE, null, LINEN, SADDLE, SADDLE, SAND, TEAL, SADDLE], [SAND, HIDE, TEAL, SADDLE], [HIDE, SAND, TEAL], [SADDLE, SADDLE, SADDLE], WOVEN),
+    away: kit('Linen', [LINEN, 'satin', SADDLE, [TEAL, 0.5], [HIDE, 0.75]], [LINEN, null, HIDE, SADDLE, HIDE, HIDE, SAND, TEAL], [HIDE, SAND, TEAL, SADDLE], [LINEN, HIDE, TEAL], [SADDLE, HIDE, LINEN], WOVEN),
+    alt: kit('Turquoise', [SADDLE, 'satin', SAND, [TEAL, 0.5], [SAND, 0.75]], [TEAL, null, LINEN, SADDLE, SADDLE, SADDLE, SAND, HIDE], [LINEN, SADDLE, TEAL, SAND], [SADDLE, TEAL, SAND], [SADDLE, SADDLE, SADDLE], WOVEN),
   },
 };
 
-// ---- Salt Lake: the shoulders are a second colour, like the snow line on a range. One narrow stripe under it.
-const SLATE = '#2C3336', AURORA = '#7FE0BD', SALT = '#FFFFFF', PITCH = '#14181A';
+// ---- Salt Lake: a range across the shoulders, the sky above it in a second colour, the light catching the crest.
+const SLATE = '#2A3236', AURORA = '#79D9B8', SALT = '#F4F7F7', PITCH = '#12171A', ALPINE = { cut: 'ridge', trim: 'plain', weave: 'contour', pants: 'wedge' };
 const SLC = {
-  id: 'SLC', city: 'Salt Lake', nick: 'Ridgebacks', abbr: 'SLC', stadium: 'Granite Bowl', numerals: 'plain',
+  id: 'SLC', city: 'Salt Lake', nick: 'Ridgebacks', abbr: 'SLC', stadium: 'Granite Bowl',
   colors: { primary: SLATE, secondary: AURORA, accent: SALT, dark: PITCH, onPrimary: AURORA },
   style: 'Spread, tempo and RPO, two-high shells that rotate late',
   uniforms: {
-    home: kit('Granite', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SLATE, PITCH, AURORA, PITCH, AURORA, AURORA], [SLATE, AURORA, PITCH], [PITCH, AURORA], [SALT, AURORA, PITCH]),
-    away: kit('Snow line', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SALT, AURORA, SLATE, SALT, SLATE, SLATE], [SALT, SLATE, AURORA], [AURORA, SLATE], [SALT, SLATE, SALT]),
-    alt: kit('Glacier', [SALT, 'gloss', SLATE, [AURORA, 0.9], [SLATE, 0.35]], [AURORA, null, SLATE, SALT, SLATE, SLATE], [SLATE, AURORA], [SLATE, AURORA], [SALT, SLATE, SLATE]),
+    home: kit('Granite', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SLATE, PITCH, AURORA, PITCH, PITCH, AURORA], [SLATE, AURORA], [PITCH, AURORA], [SALT, AURORA, PITCH], ALPINE),
+    away: kit('Snow line', [SLATE, 'matte', PITCH, [PITCH, 0.9], [AURORA, 0.35]], [SALT, AURORA, SLATE, AURORA, SLATE, SLATE], [SLATE, AURORA], [SALT, AURORA], [SALT, SLATE, SALT], ALPINE),
+    alt: kit('Glacier', [SALT, 'gloss', SLATE, [AURORA, 0.9], [SLATE, 0.35]], [AURORA, SALT, SLATE, SALT, SLATE, SLATE], [SALT, SLATE], [SLATE, AURORA], [SALT, SLATE, SLATE], ALPINE),
   },
 };
 
-// ---- St. Louis: a white shell with a broad river down the middle and one amber line on each bank.
-const RIVER = '#155A7A', FOAM = '#DFE9ED', AMBER = '#DFA23C', DELTA = '#061E2D', SAIL = '#F6FAFB';
+// ---- St. Louis: two rivers that run side by side, a broad one and an amber one, in every stripe.
+const RIVER = '#12506F', FOAM = '#D8E5EA', AMBER = '#DD9A2E', DELTA = '#071C2A', SAIL = '#F3F7F8', CURRENT = { cut: 'wave', trim: 'outline', weave: 'water', pants: 'wave' };
 const STL = {
   id: 'STL', city: 'St. Louis', nick: 'Rivermen', abbr: 'STL', stadium: 'Confluence Park',
   colors: { primary: RIVER, secondary: FOAM, accent: AMBER, dark: DELTA, onPrimary: SAIL },
   style: 'Balanced and patient, option routes, Cover 3 with a heavy box',
   uniforms: {
-    home: kit('River blue', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [RIVER, null, SAIL, DELTA, FOAM, FOAM, AMBER], [FOAM, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, FOAM, DELTA]),
-    away: kit('Sail', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [SAIL, null, RIVER, AMBER, RIVER, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, RIVER, AMBER], [SAIL, RIVER, SAIL]),
-    alt: kit('Delta', [DELTA, 'metallic', FOAM, [RIVER, 1.1], [AMBER, 0.24]], [DELTA, RIVER, FOAM, RIVER, AMBER, AMBER, RIVER], [DELTA, AMBER, RIVER], [RIVER, AMBER], [DELTA, RIVER, DELTA]),
+    home: kit('River blue', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [RIVER, null, SAIL, AMBER, DELTA, FOAM, AMBER], [SAIL, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, SAIL, DELTA], CURRENT),
+    away: kit('Sail', [SAIL, 'gloss', RIVER, [RIVER, 1.1], [AMBER, 0.24]], [SAIL, null, RIVER, AMBER, RIVER, RIVER, AMBER], [RIVER, FOAM, AMBER], [SAIL, RIVER, AMBER], [SAIL, RIVER, SAIL], CURRENT),
+    alt: kit('Delta', [DELTA, 'metallic', FOAM, [RIVER, 1.1], [AMBER, 0.24]], [DELTA, null, AMBER, RIVER, RIVER, RIVER, AMBER], [DELTA, RIVER, AMBER], [DELTA, AMBER], [DELTA, RIVER, DELTA], CURRENT),
   },
 };
 
-// ---- Columbus: black iron, with the glow showing through one seam.
-const MOLTEN = '#E0421C', IRON = '#1E2124', STEEL = '#9BA5AD', ASH = '#F3F4F5';
+// ---- Columbus: iron plates for sleeves, riveted on, and the glow of the furnace through one seam of the leg.
+const MOLTEN = '#D63C17', IRON = '#1B1E21', STEEL = '#8E989F', ASH = '#EEF0F1', PLATED = { cut: 'plates', trim: 'outline', weave: 'forged', pants: 'seam' };
 const COL = {
-  id: 'COL', city: 'Columbus', nick: 'Ironclads', abbr: 'COL', stadium: 'Foundry Stadium', numerals: 'plain',
+  id: 'COL', city: 'Columbus', nick: 'Ironclads', abbr: 'COL', stadium: 'Foundry Stadium',
   colors: { primary: MOLTEN, secondary: IRON, accent: STEEL, dark: IRON, onPrimary: '#FFFFFF' },
   style: 'Heavy personnel, duo and counter, simulated pressures',
   uniforms: {
-    home: kit('Molten', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [MOLTEN, IRON, '#FFFFFF', IRON, IRON, IRON, STEEL], [IRON, MOLTEN], [IRON, MOLTEN], [IRON, IRON, IRON]),
-    away: kit('Ash', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [ASH, null, IRON, MOLTEN, IRON, IRON, MOLTEN], [IRON, ASH, MOLTEN], [ASH, IRON, MOLTEN], [IRON, IRON, ASH]),
-    alt: kit('Night shift', [IRON, 'matte', MOLTEN, [MOLTEN, 0.34], [STEEL, 0.34]], [IRON, null, MOLTEN, ASH, MOLTEN, MOLTEN], [IRON, MOLTEN], [MOLTEN, IRON], [IRON, MOLTEN, IRON]),
+    home: kit('Molten', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [MOLTEN, IRON, ASH, IRON, IRON, STEEL], [IRON, MOLTEN, STEEL], [IRON, MOLTEN], [IRON, IRON, IRON], PLATED),
+    away: kit('Ash', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [ASH, IRON, IRON, MOLTEN, IRON, STEEL], [STEEL, IRON, MOLTEN], [IRON, MOLTEN], [IRON, IRON, IRON], PLATED),
+    alt: kit('Night shift', [IRON, 'matte', MOLTEN, [MOLTEN, 0.34]], [IRON, IRON, MOLTEN, IRON, IRON, MOLTEN], [IRON, MOLTEN, STEEL], [IRON, MOLTEN], [IRON, MOLTEN, IRON], { ...PLATED, trim: 'inline' }),
   },
 };
 
-// ---- Memphis: rose piping on burgundy, always in pairs, like a tailored jacket.
-const VELVET = '#6A1036', ROSE = '#E9BBA6', PEARL = '#F7EDE8', WINE = '#2C0616', IVORY = '#FBF4F0';
+// ---- Memphis: an evening jacket. A sunburst of the thirties on the shoulders, rose piping always in pairs.
+const VELVET = '#5F0E31', ROSE = '#DDA88E', PEARL = '#F3E9E4', WINE = '#260513', IVORY = '#F7F0EC', TAILORED = { cut: 'fan', trim: 'outline', weave: 'deco', pants: 'pair' };
 const MEM = {
   id: 'MEM', city: 'Memphis', nick: 'Monarchs', abbr: 'MEM', stadium: 'Beale Coliseum',
   colors: { primary: VELVET, secondary: ROSE, accent: PEARL, dark: WINE, onPrimary: '#F2CDBB' },
   style: 'Movement passing, screens and motion, disguised zone',
   uniforms: {
-    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, null, PEARL, WINE, ROSE, ROSE, WINE, ROSE], [PEARL, ROSE, VELVET, ROSE], [VELVET, ROSE, PEARL], [PEARL, ROSE, WINE]),
-    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, null, VELVET, ROSE, VELVET, VELVET, ROSE, VELVET], [VELVET, ROSE, WINE, ROSE], [ROSE, VELVET], [PEARL, VELVET, IVORY]),
-    alt: kit('Rose', [PEARL, 'metallic', VELVET, [VELVET, 0.6], [ROSE, 0.3]], [ROSE, null, VELVET, PEARL, VELVET, VELVET, PEARL, VELVET], [VELVET, ROSE], [VELVET, ROSE], [WINE, VELVET, WINE]),
+    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, WINE, PEARL, ROSE, WINE, ROSE], [PEARL, VELVET], [VELVET, ROSE], [PEARL, WINE, WINE], TAILORED),
+    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, VELVET, VELVET, ROSE, VELVET, ROSE], [VELVET, ROSE], [VELVET, ROSE], [PEARL, VELVET, IVORY], TAILORED),
+    alt: kit('Black tie', [WINE, 'metallic', ROSE, [ROSE, 0.2], [VELVET, 0.5]], [WINE, VELVET, ROSE, WINE, ROSE, ROSE], [WINE, ROSE], [WINE, ROSE], [WINE, WINE, WINE], { ...TAILORED, trim: 'inline' }),
   },
 };
 
-// ---- Sacramento: denim and gold leaf. Hoops on the socks, a two-tone cap of gold over a denim shell.
-const GOLD = '#F2A01E', DENIM = '#24436B', COAL = '#13253D', PAPER = '#FFF4DF', COTTON = '#FFFBF2';
+// ---- Sacramento: work clothes. The pointed yoke of a denim jacket with a double row of gold stitching, under a shell of gold leaf.
+const GOLD = '#E99A1C', DENIM = '#23416A', COAL = '#13253D', PAPER = '#F8ECD4', COTTON = '#F8F3E8', STITCHED = { cut: 'western', trim: 'outline', weave: 'denim', pants: 'stitched' };
 const SAC = {
   id: 'SAC', city: 'Sacramento', nick: 'Prospectors', abbr: 'SAC', stadium: 'Goldfield Park',
   colors: { primary: GOLD, secondary: DENIM, accent: PAPER, dark: COAL, onPrimary: COAL },
   style: 'Air raid spacing, hurry-up, bend-but-do-not-break Tampa 2',
   uniforms: {
-    home: kit('Gold leaf', [DENIM, 'gloss', PAPER, [PAPER, 0.26], [GOLD, 1.3]], [GOLD, null, COAL, PAPER, DENIM, DENIM, PAPER, DENIM], [PAPER, DENIM, GOLD], [DENIM, GOLD, PAPER], [PAPER, DENIM, COAL]),
-    away: kit('Canvas', [DENIM, 'gloss', PAPER, [PAPER, 0.26], [GOLD, 1.3]], [COTTON, null, DENIM, GOLD, DENIM, GOLD, DENIM, GOLD], [DENIM, GOLD, PAPER], [DENIM, GOLD, PAPER], [PAPER, GOLD, COTTON]),
-    alt: kit('Denim', [PAPER, 'satin', DENIM, [DENIM, 0.26], [GOLD, 1.3]], [DENIM, null, GOLD, COAL, PAPER, PAPER, GOLD, PAPER], [PAPER, DENIM, GOLD], [GOLD, DENIM, PAPER], [PAPER, GOLD, COAL]),
+    home: kit('Gold leaf', [GOLD, 'metallic', DENIM, [DENIM, 0.6], [PAPER, 0.3]], [GOLD, DENIM, COAL, PAPER, DENIM, PAPER], [PAPER, DENIM, GOLD], [DENIM, GOLD, PAPER], [PAPER, DENIM, COAL], STITCHED),
+    away: kit('Canvas', [GOLD, 'metallic', DENIM, [DENIM, 0.6], [PAPER, 0.3]], [COTTON, DENIM, DENIM, GOLD, DENIM, GOLD], [GOLD, DENIM, PAPER], [DENIM, GOLD, PAPER], [PAPER, DENIM, COTTON], STITCHED),
+    alt: kit('Selvedge', [PAPER, 'satin', DENIM, [DENIM, 0.6], [GOLD, 0.3]], [DENIM, DENIM, PAPER, GOLD, COAL, GOLD], [DENIM, GOLD, COAL], [COAL, GOLD, PAPER], [PAPER, DENIM, COAL], STITCHED),
   },
 };
 

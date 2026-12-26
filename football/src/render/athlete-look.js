@@ -2,7 +2,7 @@
 // shader reads. The slot list below is the contract between this file and athlete-shader.js.
 import * as THREE from 'three';
 import { TEAMS } from '../football/teams.js';
-import { LOGO } from './athlete-atlas.js';
+import { LOGO, digitPlaces } from './athlete-atlas.js';
 
 /** Slot: rgb + one number. */
 export const SLOT = {
@@ -36,8 +36,18 @@ export const SLOT = {
   word: 32,      // colour of that word and of the number on the back of the helmet (-1 = none)
   head: 33,      // which of the men in faces.webp, cage (one bit), hair that falls out of the helmet, marks of hits on the shell 0..1
   mouth: 34,     // mouth guard, 1 = between his teeth
+  cut: 35,       // edge that repeats in all his stripes (EDGE), shoulders (CUT), cloth (WEAVE), outer seam of the pants (LEG)
+  place: 36,     // where the tens and the ones stand, in cell heights; how the numbers are trimmed (TRIM); stripes on the sleeve
+  shade: 37,     // third colour of the numbers, stars of the captain's patch (-1 = none)
+  sewn: 38,     // colour of the name, 1 = patch of the season
 };
-export const SLOTS = 35;
+export const SLOTS = 39;
+export const CUT = { bands: 0, bolt: 1, blanket: 2, ridge: 3, wave: 4, plates: 5, fan: 6, western: 7, check: 8 };
+export const TRIM = { plain: 0, outline: 1, double: 2, shade: 3, inline: 4 };
+export const WEAVE = { none: 0, grain: 1, storm: 2, blanket: 3, contour: 4, water: 5, forged: 6, deco: 7, denim: 8 };
+export const LEG = { stripe: 0, bolt: 1, blanket: 2, wedge: 3, wave: 4, seam: 5, pair: 6, stitched: 7 };
+export const EDGE = { straight: 0, saw: 1, bolt: 2, step: 3, ridge: 4, wave: 5 };
+const EDGE_OF = { bolt: 'bolt', blanket: 'step', ridge: 'ridge', wave: 'wave' };
 
 /** Men of tools/model/face.py by tone of skin, from light to dark, and which of them look right on a heavy body. */
 const MEN = [[6, 7, 8, 9, 10, 11], [8, 10, 5], [5, 4, 0], [0, 1, 2, 3, 4]], BROAD = [2, 3, 5, 7, 11];
@@ -78,6 +88,7 @@ export class LookTable {
     const seed = hash(key), rnd = (n) => hash(key * 0.37 + n * 5.13), hat = look.helmet === false;
     const H = u.helmet, J = u.jersey, [rough, metal] = FINISH[H.finish] || FINISH.gloss;
 
+    raw(SLOT.cut, 0, 0, 0, 0); raw(SLOT.place, 0, 0, 1, 0); put(SLOT.shade, H.shell, -1); put(SLOT.sewn, H.shell, 0);
     put(SLOT.shell, H.shell, rough);
     const s = H.stripes || [];
     put(SLOT.shellA, s[0]?.[0] || H.shell, (s[0]?.[1] || 0) * 0.030);
@@ -91,11 +102,16 @@ export class LookTable {
     raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
 
     if (kind === 0) {
-      put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, team.numerals === 'plain' ? 1 : 0); put(SLOT.collar, J.collar || J.base);
+      put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, Math.max(0, cell)); put(SLOT.collar, J.collar || J.base);
       const n = look.number == null ? -1 : Math.max(0, Math.min(99, look.number | 0));
       put(SLOT.number, J.number, n >= 10 ? Math.floor(n / 10) : -1); put(SLOT.outline, J.outline || J.number, n < 0 ? -1 : n % 10);
       const sl = J.sleeve || [];
       for (let k = 0; k < 3; k++) put(SLOT.sleeve0 + k, sl[k] || J.base, k ? 0 : Math.min(3, sl.length));
+      raw(SLOT.cut, EDGE[EDGE_OF[J.cut]] || 0, CUT[J.cut] || 0, WEAVE[J.weave] || 0, LEG[u.pants.cut] || 0);
+      raw(SLOT.place, ...digitPlaces(team.id, Math.max(0, n)), TRIM[J.trim] ?? TRIM.outline, 0);
+      put(SLOT.shade, J.shade || J.outline || J.number, look.captain ? Math.min(4, look.captain) : -1);
+      // the name in the colour of the number, unless the shoulders behind it swallow that
+      const behind = J.yoke && J.cut !== 'check' && J.cut !== 'plates' ? J.yoke : J.base; put(SLOT.sewn, [J.number, J.outline, bright(behind) > 0.25 ? '#101113' : '#F2F2EF'].find((c) => Math.abs(Math.cbrt(bright(c)) - Math.cbrt(bright(behind))) > 0.24), 1);
       const ps = u.pants.stripe || [];
       put(SLOT.pants, u.pants.base, Math.min(3, ps.length));
       for (let k = 0; k < 3; k++) put(SLOT.pants0 + k, ps[k] || u.pants.base);

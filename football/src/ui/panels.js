@@ -4,6 +4,11 @@
 import { node, refs, htmlCell, classCell, esc } from './dom.js';
 import { playArt, HOT_ROUTES, routeGlyph } from './playart.js';
 import { icon } from './icons.js';
+import { hint } from './prompts.js';
+import { playHTML } from './callsheet.js';
+
+/** Every answer has a thumb button, the likely one the lowest. */
+const thumbs = (list) => { const rest = ['X', 'Y', 'B'], one = list.findIndex((o) => o.primary || o.on); return list.map((o, i) => (i === Math.max(0, one) ? 'A' : rest.shift() || '')); };
 
 export function createPanels(env, bus) {
   const el = node(`<div class="panels">
@@ -69,11 +74,11 @@ export function createPanels(env, bus) {
     c.adj.show(!!a);
 
     const list = state.aud ? m.audibles || [] : [];
-    const uk = list.map((p) => p.id).join() + (m.play.flip ? 'f' : '');
+    const big = env.layout.kind === 'wide', uk = list.map((p) => p.id).join() + (m.play.flip ? 'f' : '') + (big ? 'w' : '');
     if (list.length && uk !== audKey) {
       audKey = uk;
       const off = m.mode === 'offPre';
-      c.aud.html(head('Audible', off ? 'Same formation, new idea.' : 'Same front, new coverage.') + `<div class="cards">${list.slice(0, 4).map((p) => `<button class="card" data-aud="${esc(p.id)}" data-focus>${off ? playArt(p, null, { flip: m.play.flip }) : playArt(null, p)}<b>${esc(p.name)}</b><span>${esc(p.note || '')}</span></button>`).join('')}</div>`);
+      c.aud.html(head('Audible', off ? 'Same formation, new idea.' : 'Same front, new coverage.') + `<div class="cards">${list.slice(0, 4).map((p, i) => big ? playHTML(p, off ? 'O' : 'D', i, { flip: m.play.flip, attr: 'data-aud' }) : `<button class="card" data-aud="${esc(p.id)}" data-focus>${off ? playArt(p, null, { flip: m.play.flip }) : playArt(null, p)}<b>${esc(p.name)}</b><span>${esc(p.note || '')}</span></button>`).join('')}</div>`);
     }
     c.aud.show(list.length > 0);
 
@@ -81,7 +86,7 @@ export function createPanels(env, bus) {
     const qk = q ? `${q.title}|${q.options.map((o) => o.id).join()}` : '';
     if (q && qk !== askKey) {
       askKey = qk;
-      c.ask.html(`<header><h2>${esc(q.title)}</h2>${q.detail ? `<p>${esc(q.detail)}</p>` : ''}</header><div class="opts">${q.options.map((o) => `<button data-ask="${esc(o.id)}" data-focus class="${o.primary ? 'on' : ''}" ${o.primary ? 'data-default' : ''}><b>${esc(o.label)}</b>${o.detail ? `<span>${esc(o.detail)}</span>` : ''}</button>`).join('')}</div>`);
+      c.ask.html(`<header><h2>${esc(q.title)}</h2>${q.detail ? `<p>${esc(q.detail)}</p>` : ''}</header><div class="opts">${q.options.map((o, i, all) => `<button data-ask="${esc(o.id)}" data-focus data-pad="${thumbs(all)[i]}" class="${o.primary ? 'on' : ''}" ${o.primary ? 'data-default' : ''}>${thumbs(all)[i] && hint(thumbs(all)[i])}<b>${esc(o.label)}</b>${o.detail ? `<span>${esc(o.detail)}</span>` : ''}</button>`).join('')}</div>`);
     }
     c.ask.show(!!q);
     const up = q ? 'ask' : list.length ? 'aud' : a ? 'adj' : pre && state.hot !== null ? 'hot' : ''; shown = up ? r[up] : null; cardKey = up && up + { ask: qk, aud: uk, adj: ak, hot: state.hot }[up];

@@ -29,7 +29,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'wide'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pads', 'wide'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -75,7 +75,7 @@ export function createUI(rootElement, bus) {
   const screens = createScreens(r.screens, env, bus, { wipe });
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -120,9 +120,9 @@ export function createUI(rootElement, bus) {
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     env.sheetOpen = !!m.playSheet && !covered;
     bug.update(m);
-    film.update(m, menu); filming(film.open); calling(env.sheetOpen);
+    film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered);
-    panels.update(m, covered || !!m.playSheet);
+    panels.update(m, covered || !!m.playSheet); asking(panels.open);
     post.update(m, dt, covered || !!m.playSheet || panels.modal);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
@@ -133,7 +133,7 @@ export function createUI(rootElement, bus) {
     const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
-    P.set('card', panels.key || post.key || air.key, panels.key ? panels.shown : post.key ? post.card : air.el); P.set('kick', kick.key, kick.el);
+    P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
     markers.update(m, dt);
@@ -200,7 +200,7 @@ export function createUI(rootElement, bus) {
   const offs = [
     bus.on('device', ({ kind, brand }) => {
       env.device = kind; if (brand) env.brand = brand;
-      if (root.dataset.device !== kind) root.dataset.device = kind;
+      if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
     bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }),
@@ -210,7 +210,10 @@ export function createUI(rootElement, bus) {
       if (name === 'look' && model?.mode === 'offPre' && !model.school) panels.openHot(id);
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')),
-    bus.on('nav', ({ dir }) => {
+    bus.on('nav', ({ dir, btn }) => {
+      // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
+      const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
+      if (sheet.open && sheet.nav(dir)) return;
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();
       else if (dir === 'tabL' || dir === 'tabR') { const d = dir === 'tabL' ? -1 : 1; if (screens.open) screens.step(d); else if (sheet.open) { sheet.step(d); focus.home(); } } else if (focus.move(dir)) bus.emit('sound', { name: 'move' });

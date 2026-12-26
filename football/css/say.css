@@ -3,6 +3,5 @@
 .say.on { opacity: 1; visibility: visible; transition: opacity .1s linear; }
 .say.cut { transition: none; }
 .say[data-who=B] { background: rgba(244, 241, 232, .9); color: #131314; }
-[data-layout=wide] .say { max-width: none; }
 .voice-slot { position: fixed; z-index: 60; right: calc(.9rem + env(safe-area-inset-right)); top: calc(1rem + env(safe-area-inset-top)); width: 44px; height: 44px; }
 .voice-slot[hidden] { display: none; }

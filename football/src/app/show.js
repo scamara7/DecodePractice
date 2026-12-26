@@ -29,7 +29,7 @@ export class Show {
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
     // On a desk the card and the call sheet stand at one side: the lens slides, so that the men stand beside them. On a phone they lie below, and the shots know it (GLASS in src/render/director.js).
-    const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > CARD - 0.4; d.s.slideX = !desk ? 0 : card ? 0.18 : g.phase === 'playcall' && play ? -0.35 : 0; d.s.slideY = app.width < app.height && g.phase === 'playcall' && play ? 0.42 : 0;
+    const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > CARD - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;

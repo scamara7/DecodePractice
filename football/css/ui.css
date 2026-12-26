@@ -76,12 +76,8 @@
 .slide-t s { position: absolute; left: -.55rem; top: .1rem; border: .55rem solid transparent; border-top: .8rem solid var(--flag); border-bottom: 0; }
 .slide > b { min-width: 3.6rem; font-size: 1.5rem; text-align: right; }
 
-/* ---- keys and pad buttons in prompts ---- */
-.kb { display: inline-flex; align-items: center; justify-content: center; min-width: 1.55rem; height: 1.55rem; padding: 0 .35rem; margin: 0 .1rem; vertical-align: baseline; background: var(--paper); color: var(--ink); font: 750 .875rem/1 Archivo, sans-serif; font-stretch: 80%; }
-.kb.face { border-radius: 50%; padding: 0; width: 1.55rem; }
-.kb svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.6; }
-.kb.stick-k { border-radius: 50%; }
-.kb.stick-k i { display: none; }
+/* ---- a key in a prompt; the buttons of a controller are in css/pads.css ---- */
+.kb { display: inline-flex; align-items: center; justify-content: center; min-width: 1.55rem; height: 1.55rem; padding: 0 .38rem; margin: 0 .1rem; border-radius: .28rem; vertical-align: baseline; background: var(--paper); color: var(--ink); box-shadow: inset 0 -.14rem 0 rgba(0, 0, 0, .2); font: 750 .875rem/1 Archivo, sans-serif; font-stretch: 80%; }
 
 /* ---- small notices, and the official's stripes that carry you from place to place ---- */
 .toasts { position: absolute; left: 50%; bottom: calc(var(--sb) + 5.5rem); transform: translateX(-50%); display: grid; gap: .4rem; justify-items: center; width: max-content; max-width: calc(100% - 2rem); }

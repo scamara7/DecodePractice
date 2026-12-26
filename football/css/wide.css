@@ -40,6 +40,11 @@
 [data-layout=wide] .call { padding: .3rem .9rem .34rem; background: rgba(9, 10, 12, .78); }
 [data-layout=wide] .call b { font-size: 1.05rem; } [data-layout=wide] .call span { font-size: .92rem; }
 [data-layout=wide] .lines { order: -1; display: grid; justify-items: center; }
+/* While a play is called the drive that ended is told in the upper corner, and while a question is open the call is known. */
+[data-layout=wide] .calling .under { bottom: auto; left: calc(var(--sl) + 1.6rem); top: calc(var(--st) + 1.5rem); width: auto; justify-items: start; transform: none; } [data-layout=wide] .asking .call { display: none; }
+/* The booth is heard; what it says is a plain subtitle, and it keeps quiet in writing while the ball is live or a play is chosen. */
+[data-layout=wide] .say, [data-layout=wide] .say[data-who=B] { background: none; color: #fff; font-size: 1.08rem; font-weight: 640; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); } [data-layout=wide] .say[data-who=B] { color: #ffe9a8; }
+[data-layout=wide] :is(.calling, .playing) .say { display: none; }
 [data-layout=wide] .note { padding: .34rem 1rem .38rem; font-size: 1.05rem; }
 [data-layout=wide] .hint { max-width: 44rem; padding: .4rem .95rem .44rem; background: rgba(9, 10, 12, .84); color: var(--paper); border-left: 0; border-bottom: .16rem solid var(--flag); font-size: 1.05rem; } [data-layout=wide] .hint .kb { background: var(--paper); color: var(--ink); }
 
@@ -83,7 +88,7 @@
 [data-layout=wide] .air[data-type=strip] { width: auto; } [data-layout=wide] .air[data-type=strip] .air-in { min-height: 0; } [data-layout=wide] .air[data-type=strip] .air-txt { display: flex; align-items: baseline; gap: .8rem; padding: .35rem 1rem .4rem .8rem; } [data-layout=wide] .air[data-type=strip] .air-txt h3 { font-size: 1.1rem; }
 
 /* The opening and the final: both teams, full width of the column. */
-[data-layout=wide] .air[data-type=title] { --bug-w: 62rem; } [data-layout=wide] .air[data-type=title] .air-in { box-shadow: var(--lift); }
+[data-layout=wide] .air[data-type=title] { left: calc(50% - 31rem); width: 62rem; } [data-layout=wide] .air[data-type=title] .air-in { box-shadow: var(--lift); }
 [data-layout=wide] .air-match { display: flex; } [data-layout=wide] .air-match > div { flex: 1; padding: 1.1rem 1.6rem; gap: 1.3rem; }
 [data-layout=wide] .air-match svg { width: 6rem; height: 6rem; } [data-layout=wide] .air-match h3 { font-size: 2.9rem; } [data-layout=wide] .air-match p { font-size: 1.35rem; } [data-layout=wide] .air-match i { font-size: 1.05rem; }
 [data-layout=wide] .air-place { padding: .6rem 1.6rem .65rem; font-size: 1.1rem; background: #0b0c0e; }
@@ -91,6 +96,42 @@
 /* A touchdown does not black out the picture: the bar itself shouts it. */
 [data-layout=wide] .moment { inset: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); height: 4.6rem; box-shadow: var(--lift); }
 [data-layout=wide] .moment b { font-size: 3.4rem; font-stretch: 116%; letter-spacing: -.01em; }
+
+/* ---- the call sheet: three cards, and the huddle above them ---- */
+[data-layout=wide] .sheet { left: calc(50% - 31.5rem); right: auto; bottom: var(--over); width: 63rem; max-height: none; padding: 0; background: none; color: var(--paper); grid-template: 'tabs tabs' auto 'grid grid' auto 'leaf tools' 2rem / minmax(0, 1fr) auto; gap: .5rem 1.5rem; }
+[data-layout=wide] .sheet-h { grid-area: tools; padding: 0; border: 0; gap: 1.2rem; } [data-layout=wide] .sheet-h h2 { display: none; }
+[data-layout=wide] .sheet .tool { min-height: 2rem; padding: 0; gap: .45rem; font-size: 1rem; font-weight: 700; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); } [data-layout=wide] .sheet .tool.on { background: none; color: var(--flag); }
+[data-layout=wide] .sheet .tool .tos s { width: .55rem; height: .2rem; } .ui[data-layout=wide]:not([data-device=touch]) .sheet .tool .ic { display: none; }
+[data-layout=wide] .sheet .tabs { grid-area: tabs; align-items: center; justify-content: center; gap: 1.3rem; border: 0; overflow: hidden; } [data-layout=wide] .sheet .tabs .pk:last-child { order: 9; }
+[data-layout=wide] .sheet .tabs button { min-height: 2rem; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, .72); font-size: 1.05rem; font-weight: 680; font-stretch: 88%; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); } [data-layout=wide] .sheet .tabs button.on { color: #fff; font-weight: 820; box-shadow: inset 0 -.17rem 0 var(--flag); }
+[data-layout=wide] .sheet .grid { grid-area: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; overflow: visible; }
+[data-layout=wide] .sheet .grid.in .play { animation: deal .22s cubic-bezier(.2, .8, .2, 1) backwards; } [data-layout=wide] .sheet .grid.in[data-from=l] { --deal: -2.5rem; } .play:nth-child(2) { animation-delay: .03s !important; } .play:nth-child(3) { animation-delay: .06s !important; }
+@keyframes deal { from { transform: translateX(var(--deal, 2.5rem)); opacity: 0; } }
+.play { --ink: #f4f5f6; --paper: #15171b; position: relative; display: flex; flex-direction: column; min-width: 0; background: linear-gradient(180deg, rgba(38, 41, 47, .93), rgba(13, 14, 17, .95) 58%); box-shadow: var(--edge), var(--lift); color: #fff; transition: transform .12s; }
+.play .art { --team: var(--flag); height: 9.3rem; margin-top: .5rem; padding: 0 .7rem; } .play .art .yl { opacity: .1; } .play .art .los { opacity: .55; } .play .art .hd:not(.main) { fill: #cfd3d8; } .play .art .rt:not(.main) { stroke: #cfd3d8; } .play .art .z-deep { fill-opacity: .16; } .play .art .z { fill: #9cc7ff; stroke: #9cc7ff; }
+.play .art .df { fill: #fff; stroke: #15171b; } .play .art .rush { stroke: var(--flag); } .play .art .rush-h, .play .art .df.rush { fill: var(--flag); } .play .art .mn { stroke: #ff9d94; } .play .art .g { opacity: .5; }
+.play > .pk { position: absolute; left: .7rem; top: .65rem; --gs: 1.95rem; z-index: 1; }
+.play > div { flex: 1; padding: .5rem .95rem .7rem; border-top: 1px solid rgba(255, 255, 255, .1); }
+.play b { font-size: 1.32rem; line-height: 1.1; font-weight: 820; font-stretch: 102%; } .play span { margin-left: .6rem; color: var(--dim); font-size: .95rem; font-weight: 600; font-stretch: 90%; white-space: nowrap; }
+.play p { margin-top: .22rem; height: 2.52em; overflow: hidden; color: #dcdee1; font-size: .98rem; line-height: 1.26; font-weight: 520; }
+.play::after { content: ''; position: absolute; inset: 0; border-top: .2rem solid transparent; pointer-events: none; }
+.ui[data-layout=wide]:not([data-device=touch]) .play[data-focus]:focus { outline: 0; } .ui:not([data-device=pad]):not([data-device=touch]) .play:focus, .play:hover, .play:active { transform: translateY(-.3rem); } .ui:not([data-device=pad]):not([data-device=touch]) .play:focus::after, .play:hover::after, .play:active::after { border-color: var(--flag); }
+[data-layout=wide] .leaf { grid-area: leaf; display: flex; align-items: center; gap: .4rem; } .leaf i { width: 1.5rem; height: .2rem; background: rgba(255, 255, 255, .35); } .leaf i.on { background: var(--flag); }
+[data-layout=wide] .turn { display: grid; place-items: center; position: absolute; top: 2.6rem; bottom: 2.6rem; width: 3rem; color: rgba(255, 255, 255, .8); } [data-layout=wide] .turn.l { right: 100%; } [data-layout=wide] .turn.r { left: 100%; } [data-layout=wide] .sheet:not(.many) .turn { visibility: hidden; } [data-layout=wide] .turn .ic { width: 1.8rem; height: 1.8rem; filter: drop-shadow(0 1px 3px #000); }
+
+/* ---- questions at the line and after the whistle: a dark strip on the bar, one cell an answer ---- */
+[data-layout=wide] .panel { left: var(--bug-x); right: auto; bottom: var(--over); width: var(--bug-w); background: none; color: var(--paper); --paper: #15171b; --ink: #f4f5f6; }
+[data-layout=wide] .panel.show { display: flex; align-items: stretch; box-shadow: var(--lift); }
+[data-layout=wide] .panel header { flex: 0 0 15rem; display: grid; align-content: center; padding: .55rem 1rem .6rem 1.1rem; border: 0; background: var(--slab); box-shadow: var(--edge); color: #fff; } [data-layout=wide] .panel h2 { font-size: 1.3rem; font-stretch: 102%; } [data-layout=wide] .panel header p { color: var(--dim); font-size: .95rem; }
+[data-layout=wide] .panel .x { display: none; } [data-layout=wide][data-device=touch] .panel .x { display: grid; }
+[data-layout=wide] .opts { flex: 1; display: flex; background: rgba(13, 14, 17, .93); } [data-layout=wide] .opts button { flex: 1 1 0; min-width: 0; min-height: 4.4rem; padding: .6rem 1rem .6rem 1.1rem; border: 0; border-left: 1px solid rgba(255, 255, 255, .13); color: #fff; }
+[data-layout=wide] .opts button:has(.pk) { padding-left: 3.6rem; } [data-layout=wide] .opts .pk { position: absolute; left: 1rem; top: calc(50% - .95rem); --gs: 1.9rem; } .ui[data-layout=wide]:not([data-device=pad]) .opts button { padding-left: 1.1rem; }
+[data-layout=wide] .opts b { font-size: 1.15rem; } [data-layout=wide] .opts span { color: var(--dim); font-size: .95rem; } [data-layout=wide] .opts .on { background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04)); box-shadow: inset 0 .2rem 0 var(--flag); } [data-layout=wide] .opts .on span { color: var(--dim); } [data-layout=wide] .opts > button > .ic { top: .6rem; right: .7rem; width: 1.1rem; height: 1.1rem; }
+.ui[data-layout=wide]:not([data-device=touch]) :is(.opts, .routes) button:hover { background: rgba(255, 255, 255, .14); }
+.ui[data-layout=wide]:not([data-device=touch]) .panel [data-focus]:focus { outline-color: var(--flag); outline-width: .18rem; outline-offset: -.18rem; }
+[data-layout=wide] .panel:is(.hot, .aud) { left: calc(50% - 31.5rem); width: 63rem; } [data-layout=wide] .panel.aud.show { display: block; box-shadow: none; } [data-layout=wide] .panel.aud header { display: flex; gap: .8rem; align-items: baseline; padding: 0 0 .5rem; background: none; box-shadow: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); }
+[data-layout=wide] .panel.aud .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; } [data-layout=wide] .panel.aud .play .art { height: 7.2rem; }
+[data-layout=wide] .routes { flex: 1; grid-template-columns: repeat(10, 1fr); background: rgba(13, 14, 17, .93); } [data-layout=wide] .routes button { min-height: 5.4rem; border: 0; border-left: 1px solid rgba(255, 255, 255, .1); color: #fff; } [data-layout=wide] .routes .art { width: 3rem; } [data-layout=wide] .routes button.on { background: rgba(255, 255, 255, .13); box-shadow: inset 0 .2rem 0 var(--flag); } [data-layout=wide] .routes button:focus { background: var(--flag); color: #0c0c0d; --ink: #0c0c0d; --paper: var(--flag); }
 
 /* ---- the film room ---- */
 [data-layout=wide] .film-h { top: 1.5rem; left: 1.5rem; right: auto; width: 27rem; }

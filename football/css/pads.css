@@ -1,0 +1,17 @@
+/* Buttons of a controller, drawn small: dark glass, a light rim, the mark in its own colour. --gs is how high one is. */
+.pg { display: inline-block; flex: none; width: calc(var(--gs, 1.7rem) * var(--gw, 1)); height: var(--gs, 1.7rem); vertical-align: calc(var(--gs, 1.7rem) * -.28); overflow: visible; }
+.pg .g-b { fill: #14161a; stroke: rgba(255, 255, 255, .62); stroke-width: 1.15; }
+.pg .g-in { fill: #2c2f36; stroke: rgba(255, 255, 255, .28); stroke-width: .8; }
+.pg path:not(.g-b):not(.g-tip), .pg circle:not(.g-b):not(.g-in) { fill: none; stroke: #fff; stroke-width: 2.1; stroke-linejoin: round; stroke-linecap: round; }
+.pg.xbox path:not(.g-b) { stroke-width: 2.3; stroke-linecap: butt; stroke-linejoin: miter; }
+.pg .g-tip { fill: #fff; stroke: none; }
+.pg text { fill: #fff; font: 800 10.4px/1 Archivo, sans-serif; font-stretch: 78%; text-anchor: middle; }
+.pg.ps.A path { stroke: #8fb2ff; } .pg.ps.B circle:not(.g-b) { stroke: #ff7a72; } .pg.ps.X path { stroke: #f2a0dc; } .pg.ps.Y path { stroke: #57dcb0; }
+.pg.xbox.A path { stroke: #86dd5e; } .pg.xbox.B path { stroke: #ff6d62; } .pg.xbox.X path { stroke: #64b0ff; } .pg.xbox.Y path { stroke: #ffd23e; }
+.pg.g-sm path { stroke-width: 1.7 !important; }
+
+/* Markup with all pictures in it: only the one of the device in hand is seen. */
+.pk { display: none; align-items: center; justify-content: center; flex: none; }
+.ui[data-device=pad] .pk, .ui[data-device=keys] .pk:has(.kb) { display: inline-flex; }
+.pk .kb { margin: 0; } .ui[data-device=pad] .pk .kb, .ui[data-device=keys] .pk .pg { display: none; }
+.ui[data-brand=ps] .pk .xb, .ui:not([data-brand=ps]) .pk .pg:not(.xb) { display: none; }

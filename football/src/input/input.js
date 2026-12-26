@@ -37,6 +37,8 @@ const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
 };
+const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
+const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -98,11 +100,11 @@ export function createInput(canvas, uiRoot, bus) {
   listen(window, 'keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey) return;
     if (menu) {
-      const dir = MENU_KEYS[e.code];
-      if (!dir) return;
+      const dir = MENU_KEYS[e.code], btn = MENU_DIGITS[e.code];
+      if (!dir && !btn) return;
       e.preventDefault();
-      if (e.repeat && (dir === 'ok' || dir === 'back')) return;
-      setDevice('keys'); bus.emit('nav', { dir });
+      if (e.repeat && (btn || dir === 'ok' || dir === 'back')) return;
+      setDevice('keys'); bus.emit('nav', btn ? { dir: '', btn } : { dir });
       return;
     }
     const mine = awake(mode, side).filter((c) => keys[c.id] === e.code);
@@ -291,7 +293,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (menu) {
       const dir = was[PAD.UP] ? 'up' : was[PAD.DOWN] ? 'down' : was[PAD.LEFT] ? 'left' : was[PAD.RIGHT] ? 'right' : Math.hypot(pad.lx, pad.ly) > 0.55 ? flickDir(pad.lx, pad.ly) : '', t = now();
       if (dir !== navDir) { navDir = dir; navAt = t + 380; if (dir) bus.emit('nav', { dir }); } else if (dir && t > navAt) { navAt = t + 110; bus.emit('nav', { dir }); }
-      for (const [b, d] of [['A', 'ok'], ['B', 'back'], ['START', 'back'], ['LB', 'tabL'], ['RB', 'tabR']]) if (pressed(b)) { bus.emit('nav', { dir: d }); break; }
+      for (const btn in MENU_PAD) if (pressed(btn)) { bus.emit('nav', { dir: MENU_PAD[btn], btn }); break; }
       armed = false;
       return;
     }

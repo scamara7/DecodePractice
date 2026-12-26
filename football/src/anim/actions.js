@@ -9,7 +9,10 @@ const SIDES = {
   jukeL: ['jukeL', false], jukeR: ['jukeL', true], spinL: ['spinL', false], spinR: ['spinL', true],
   stiffarmL: ['stiffarmL', false], stiffarmR: ['stiffarmL', true], swimL: ['swimL', false], swimR: ['swimL', true],
 };
-const CELEBRATIONS = ['celebrateA', 'celebrateB', 'celebrateC'];
+const CELEBRATIONS = ['celebrateA', 'celebrateB', 'celebrateC', 'celebrateD', 'celebrateE', 'celebrateF', 'celebrateG'];
+const joyOf = (id) => CELEBRATIONS[Math.abs(id * 5 + 1) % CELEBRATIONS.length];
+/** How long this man's own way of celebrating takes, in seconds. */
+export const celebrateTime = (id) => TIMES[joyOf(id)].dur;
 
 export const ACTIONS = { ...TIMES, celebrate: { ...TIMES.celebrateC } };
 for (const [name, [clip]] of Object.entries(SIDES)) ACTIONS[name] = { ...TIMES[clip] };
@@ -17,11 +20,12 @@ Object.freeze(ACTIONS);
 
 /** Fills out with { clip, mirrored } for an action the simulation asked for; clip is '' when there is none. */
 export function findClip(act, id, out) {
+  if (act.clip && TIMES[act.clip]) { out.clip = act.clip; out.mirrored = act.side === 'R'; return out; } // one of several ways to do it, chosen by the simulation
   const s = SIDES[act.name];
   out.mirrored = s ? s[1] : act.side === 'R';
   if (s) out.clip = s[0];
   else if (TIMES[act.name]) out.clip = act.name;
-  else if (act.name.startsWith('celebrate')) out.clip = CELEBRATIONS[Math.abs(id * 7 + 1) % 3];
+  else if (act.name.startsWith('celebrate')) out.clip = joyOf(id);
   else out.clip = '';
   return out;
 }

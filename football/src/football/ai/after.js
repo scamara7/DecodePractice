@@ -1,5 +1,6 @@
 // Between the whistle and the next play: men get off the pile, the one who made the play enjoys it, his team mates
 // come to him, everybody else jogs to the huddle. Nothing here decides anything about the game.
+import { celebrateTime } from '../../anim/actions.js';
 import { hold, seek, eyes, skirt } from './common.js';
 import { dressEntity, resetForPlay, setState, startAct } from '../../sim/player.js';
 import { part } from '../../sim/blocks.js';
@@ -8,7 +9,6 @@ import { headingOf, hypot2, clamp } from '../../core/math.js';
 import { FIELD } from '../../core/units.js';
 
 const _p = { x: 0, z: 0 };
-const CELEBRATE = [1.6, 1.5, 2.2]; // the three clips, in the order findClip picks them
 
 /** What there is to celebrate: { by, kind } or null. kind: 'td' 'turnover' 'sack' 'stop' 'first' 'big'. */
 export function honour(sim) {
@@ -24,8 +24,7 @@ export function honour(sim) {
   return p.honour = h;
 }
 
-const clipOf = (e) => Math.abs(e.id * 7 + 1) % 3;
-const cheer = (e) => { if (!e.act) startAct(e, 'celebrate', CELEBRATE[clipOf(e)]); e.ai.cheered = true; };
+const cheer = (e) => { if (!e.act) startAct(e, 'celebrate', celebrateTime(e.id)); e.ai.cheered = true; };
 
 /** Where a man stands in the huddle: a ring behind the ball for the offense, a looser one for the defense. */
 function place(sim, e, out) {

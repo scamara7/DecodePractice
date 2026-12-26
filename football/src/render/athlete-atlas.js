@@ -3,10 +3,23 @@ import * as THREE from 'three';
 import { TEAMS } from '../football/teams.js';
 import { logoSVG } from '../football/logos.js';
 
-export const DIGIT = { w: 64, h: 96, reach: 12, styles: 2 };   // cell size and reach of the distance field, texels
-export const NAME = { w: 256, h: 32, reach: 5 };
+export const DIGIT = { w: 96, h: 144, reach: 14, pad: 15, styles: 2 };   // cell size, reach of the distance field and margin around a numeral, texels
+export const NAME = { w: 288, h: 48, reach: 6 };
 export const LOGO = { size: 256, cols: 4, rows: 2 };
 const OVER = 2;                                                // supersampling of the drawings the fields are made from
+// Block numerals as they are cut from tackle twill: straight strokes a fifth of the height wide, corners taken off at 45 degrees. 60 x 100.
+const BLOCK = [
+  'M10 0H50L60 10V90L50 100H10L0 90V10ZM24 18L20 22V78L24 82H36L40 78V22L36 18Z',
+  'M22 0H41V82H55V100H7V82H21V27H7V13Z',
+  'M0 31V10L10 0H50L60 10V43L53 52L25 73L20 82H60V100H0V72L7 62L36 41L40 35V22L36 18H24L20 22V31Z',
+  'M0 29V10L10 0H50L60 10V42L52 50L60 58V90L50 100H10L0 90V71H20V78L24 82H36L40 78V63L36 59H21V41H36L40 37V22L36 18H24L20 22V29Z',
+  'M27 0H51V61H61V79H51V100H31V79H0V62ZM31 24L17 61H31Z',
+  'M3 0H57V18H22V38H50L60 48V90L50 100H10L0 90V70H20V78L24 82H36L40 78V60L36 56H3Z',
+  'M10 0H50L60 10V29H40V22L36 18H24L20 22V39H50L60 49V90L50 100H10L0 90V10ZM20 57V78L24 82H36L40 78V61L36 57Z',
+  'M0 0H60V21L35 100H13L38 18H20V29H0Z',
+  'M10 0H50L60 10V42L52 50L60 58V90L50 100H10L0 90V58L8 50L0 42V10ZM24 18L20 22V37L24 41H36L40 37V22L36 18ZM24 59L20 63V78L24 82H36L40 78V63L36 59Z',
+  'M50 100H10L0 90V71H20V78L24 82H36L40 78V61H10L0 51V10L10 0H50L60 10V90ZM40 43V22L36 18H24L20 22V39L24 43Z',
+];
 
 /** Distance to the nearest set cell, squared, in place along both axes (Felzenszwalb and Huttenlocher). */
 function transform(f, w, h) {
@@ -60,24 +73,22 @@ export class Atlas {
   }
 
   async load(base) {
-    const faces = [['PL Numerals', new URL('../look/fonts/numerals.woff2', base)], ['PL Archivo', new URL('../ui/archivo.woff2', base)]];
-    const ok = await Promise.all(faces.map(async ([name, url]) => {
-      try { const f = await new FontFace(name, `url(${url})`, name === 'PL Archivo' ? { weight: '100 900', stretch: '62% 125%' } : {}).load(); document.fonts.add(f); return true; } catch { return false; }
-    }));
-    this.fonts = [ok[0] ? '100px "PL Numerals"' : null, `900 100px ${ok[1] ? '"PL Archivo", ' : ''}"Arial Black", Arial, sans-serif`];
+    const font = new FontFace('PL Archivo', `url(${new URL('../ui/archivo.woff2', base)})`, { weight: '100 900', stretch: '62% 125%' });
+    const ok = await font.load().then((x) => document.fonts.add(x), () => null);
+    this.font = (ok ? '"PL Archivo", ' : '') + '"Arial Narrow", Arial, sans-serif';
     this.drawDigits();
     [this.face] = await Promise.all([new THREE.TextureLoader().loadAsync(new URL('face.webp', base).href), this.drawLogos()]);
     this.face.anisotropy = 4;
     return this;
   }
 
+  /** Style 0: block numerals. Style 1: the upright grotesque of teams that like it plain. */
   drawDigits() {
-    const { w, h, reach, styles } = DIGIT, ctx = board(w * OVER, h * OVER), data = this.digits.image.data, pad = 11;
+    const { w, h, reach, styles, pad } = DIGIT, ctx = board(w * OVER, h * OVER), data = this.digits.image.data, gw = w - pad * 2, gh = h - pad * 2; ctx.fillStyle = '#fff';
     for (let s = 0; s < styles; s++) for (let d = 0; d < 10; d++) {
       ctx.clearRect(0, 0, w * OVER, h * OVER);
-      const gw = (w - pad * 2) * (d === 1 ? 0.62 : 1), x = (w - gw) / 2;
-      ctx.fillStyle = '#fff';
-      stretch(ctx, String(d), this.fonts[s] || this.fonts[1], x * OVER, pad * OVER, gw * OVER, (h - pad * 2) * OVER);
+      if (s) { const n = d === 1 ? gw * 0.58 : gw; stretch(ctx, String(d), `900 100px ${this.font}`, (w - n) / 2 * OVER, pad * OVER, n * OVER, gh * OVER); }
+      else { ctx.save(); ctx.scale(OVER, OVER); ctx.translate(pad, pad); ctx.scale(gw / 60, gh / 100); ctx.fill(new Path2D(BLOCK[d]), 'evenodd'); ctx.restore(); }
       distanceField(ctx.getImageData(0, 0, w * OVER, h * OVER).data, w, h, reach, data, s * h * w * 10 + d * w, w * 10);
     }
     this.digits.needsUpdate = true;
@@ -89,7 +100,7 @@ export class Atlas {
     if (this.written[i]?.text === up) return this.written[i].width;
     const ctx = this.nameBoard ||= board(w * OVER, h * OVER), data = this.names.image.data;
     ctx.clearRect(0, 0, w * OVER, h * OVER); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = this.fonts[1].replace('900 100px', `800 ${h * OVER * 0.86}px`); if ('letterSpacing' in ctx) ctx.letterSpacing = `${OVER * 2.5}px`;
+    ctx.font = `condensed 800 ${h * OVER * 1.02}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = `${OVER * 4}px`;
     const full = ctx.measureText(up).width, fit = Math.min(1, (w * OVER * 0.95) / Math.max(1, full));
     ctx.save(); ctx.translate(w * OVER / 2, h * OVER * 0.54); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore();
     distanceField(ctx.getImageData(0, 0, w * OVER, h * OVER).data, w, h, reach, data, i * w * h, w);

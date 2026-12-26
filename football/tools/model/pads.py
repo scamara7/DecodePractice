@@ -23,16 +23,25 @@ def ramp(x, a, b):
     return t * t * (3 - 2 * t)
 
 
-def neck_ring(x, z):
-    """1 on the edge of the pads' neck hole, seen from above; smaller inside."""
+def _ring(x, z, side, front, back):
     zz = z + 0.004
-    return np.hypot(x / 0.094, zz / np.where(zz > 0, 0.106, 0.096))
+    return np.hypot(x / side, zz / np.where(zz > 0, front, back))
+
+
+def neck_ring(x, z):
+    """Around the neck, seen from above: his skin goes on to 1.22 of this, well under the pads."""
+    return _ring(x, z, 0.108, 0.118, 0.106)
+
+
+def hole(x, z):
+    """1 on the edge of the pads' neck hole, smaller inside."""
+    return _ring(x, z, 0.094, 0.106, 0.096)
 
 
 def collar(x, y, z):
-    """Metres to the edge of the jersey's collar, positive on the cloth: a ring beside and behind the neck, a small V in front."""
+    """Metres to the edge of the jersey's collar, positive on the cloth: close around the neck, a small V in front."""
     x = np.abs(x)
-    ring, vee = (neck_ring(x, z) - 1.0) * 0.095, (VEE + 1.16 * x - y) * 0.65
+    ring, vee = (_ring(x, z, 0.084, 0.100, 0.080) - 1.0) * 0.082, (VEE + 1.40 * x - y) * 0.58
     return ring + (vee - ring) * ramp(z, -0.010, 0.030)
 
 
@@ -54,7 +63,7 @@ def add_pads(grid, d, size=1.0):
     low_b = 1.302 + 0.26 * np.maximum(X - 0.130, 0)
     low = np.where(front, low_f, low_b)
     m = ramp(Y, low - 0.010, low + 0.012)
-    nk = neck_ring(X, Z)
+    nk = hole(X, Z)
     m *= np.maximum(ramp(nk, 0.97, 1.10), 1 - ramp(Y, np.where(front, 1.505, 1.44), np.where(front, 1.560, 1.52)))
     along = (p - SHO) @ ARM
     m *= 1 - ramp(along, 0.060, 0.095)

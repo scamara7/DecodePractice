@@ -2,7 +2,6 @@
 // see athlete-parts.js for the shape of a paint function and athlete-shader.js for what it may call.
 import { SLOT } from './athlete-look.js';
 import { NAME, DIGIT } from './athlete-atlas.js';
-import { FOLD } from './athlete-folds.js';
 import { f, v3, OPEN, SHUT } from './athlete-parts.js';
 
 export const clothPaint = (P, J) => /* glsl */`
@@ -24,15 +23,6 @@ vec2 number(vec2 q, float height, float tens, float ones, float style) {
 }
 
 
-// Folds: uv 0..1 inside one of the four pictures, metres per unit of uv, how its metres change from pixel to pixel.
-// Returns the hollow (-1) to crest (1) value and adds the slopes to o.
-float folds(inout Paint o, vec2 uv, float bottom, float mixture, float strength, vec2 du, vec2 dv) {
-  vec2 a = clamp(uv, 0.004, 0.996) * 0.5, gx = vec2(du.x, dv.x) * 0.7, gy = vec2(du.y, dv.y) * 0.7;     // the fold pictures are about 0.7 m across
-  vec3 A = textureGrad(uFolds, vec2(a.x, a.y + bottom), gx, gy).rgb, B = textureGrad(uFolds, vec2(a.x + 0.5, a.y + bottom), gx, gy).rgb;
-  vec3 t = mix(A, B, mixture) * 2.0 - 1.0;
-  o.slope += strength * ${f(FOLD.slope)} * (t.x * du + t.y * dv);
-  return t.z * strength;
-}
 void paintJersey(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 base = slot(${SLOT.jersey}), yoke = slot(${SLOT.yoke}), n0 = slot(${SLOT.number}), n1 = slot(${SLOT.outline}), collar = slot(${SLOT.collar}), s0 = slot(${SLOT.sleeve0});
@@ -67,11 +57,8 @@ void paintJersey(inout Paint o, inout Where w) {
   float hole = 1.0 - smoothstep(0.18, 0.34, length(fract(h) - 0.5));
   o.color *= 1.0 - 0.34 * hole * near * (1.0 - print); o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
   o.color *= 1.0 - 0.72 * vPaint.w;
-  // loose cloth hangs from the pads and gathers above the belt
-  float trunk = 1.0 - smoothstep(0.19, 0.25, ax - max(1.10 - p.y, 0.0)), rr = max(dot(p.xz, p.xz), 0.004); vec2 X = vec2(dFdx(p.x), dFdy(p.x)), Y = vec2(dFdx(p.y), dFdy(p.y)), Z = vec2(dFdx(p.z), dFdy(p.z));
-  float deep = folds(o, vec2(atan(p.x, p.z) / 6.2832 + 0.5, (p.y - ${f(FOLD.torso[0])}) / ${f(FOLD.torso[1])}), 0.0, smoothstep(-0.55, 0.55, vTwist), trunk * uDetail * (1.0 - 0.30 * print), (p.z * X - p.x * Z) / rr * 0.17, Y);
-  o.color *= 1.0 + 0.34 * min(deep, 0.0) + 0.05 * max(deep, 0.0);
-  o.height = uDetail * (noise3(vec3(p.x * 20.0, p.y * 34.0, p.z * 20.0) + 7.0) * (0.0028 + 0.0045 * (1.0 - trunk)) + c.y * 0.0006 - 0.00025 * hole * near * (1.0 - print));
+  jerseyFolds(o, p, uDetail);
+  o.height = uDetail * (c.y * 0.0006 - 0.00025 * hole * near * (1.0 - print));
   spot = max(smoothstep(0.02, 0.14, u) * smoothstep(0.17, 0.24, ax), smoothstep(0.35, 0.75, abs(bn.x)) * smoothstep(1.22, 1.10, p.y));
   soil = 0.45;
   ${SHUT}
@@ -90,11 +77,9 @@ void paintPants(inout Paint o, inout Where w) {
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;
   o.color *= 1.0 - 0.06 * near * step(0.5, fract((p.y + p.x * 0.5) * 800.0));
   float knee = exp(-pow((u - 0.45) / 0.09, 2.0)), hip = smoothstep(0.90, 1.0, p.y);
-  o.height = uDetail * noise3(p * vec3(18.0, 9.0, 18.0)) * 0.0035;
   soil = part == ${P.PANTS} ? 0.8 : 0.1;
   if (part == ${P.PANTS}) {
-    float deep = folds(o, vec2((v - ${f(FOLD.leg[0])}) / ${f(FOLD.leg[1])}, u / ${f(FOLD.leg[2])}), 0.5, 0.5, uDetail * (1.0 - smoothstep(0.93, 1.0, p.y)), vec2(dFdx(v), dFdy(v)), vec2(dFdx(u), dFdy(u)));
-    o.color *= 1.0 + 0.30 * min(deep, 0.0);
+    pantsFolds(o, p, uDetail);
     if (gear.z > 0.5) {   // a hinged brace: two bars beside the knee, straps around the leg, over the pants
       float a = abs(v - 0.10), d = u - 0.45, bars = (1.0 - above(abs(a - 0.080), 0.013)) * (1.0 - above(abs(d), 0.10)), hinge = 1.0 - above(length(vec2(a - 0.080, d)), 0.022);
       float strap = 1.0 - above(abs(abs(d) - 0.086), 0.024), all_ = gear.z > 1.5 ? 1.0 - above(abs(d), 0.105) : max(max(bars, hinge), strap);

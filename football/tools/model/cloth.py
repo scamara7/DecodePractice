@@ -231,15 +231,16 @@ FABRIC = dict(
     pants=dict(stretch=2e-7, compress=5e-7, wind=1.5, friction=0.25, gravity=0.5, thick=0.0022, bend=(6e-4, 1.5e-4), self_radius=(0.0052, 0.0028)))
 
 
-def hang(name, start, tri, rest, held, g, hard, goal=None, steps=(1200, 650)):
+def hang(name, start, tri, rest, held, g, hard, goal=None, bind=None, steps=(1200, 650)):
     """Drapes a garment, then again with four times the triangles. Returns both stages: start, tri, rest and the result v, and the
-    first stage as start0, tri0, rest0."""
+    first stage as start0, tri0, rest0, v0. bind: where the vertices were in the modelling pose, if start is another one."""
+    bind = start if bind is None else bind
     t = time.time()
     f = {**FABRIC[name], 'report': 0}
     bend, radius = f.pop('bend'), f.pop('self_radius')
-    v = drape(start, tri, rest, held(start, tri), g, hard, goal=goal, goal_steps=200 if goal is not None else 0, steps=steps[0], bend=bend[0], self_radius=radius[0], **f)
+    v = drape(start, tri, rest, held(bind, tri), g, hard, goal=goal, goal_steps=200 if goal is not None else 0, steps=steps[0], bend=bend[0], self_radius=radius[0], **f)
     first = dict(start0=start, tri0=tri, rest0=rest, v0=v)
-    tri, (v, start, rest) = finer(tri, v, start, rest)
-    v = drape(v, tri, rest, held(start, tri), g, hard, goal=v, steps=steps[1], bend=bend[1], self_radius=radius[1], **{**f, 'wind': f['wind'] / 4, 'gravity': f['gravity'] / 3})
+    tri, (v, start, rest, bind) = finer(tri, v, start, rest, bind)
+    v = drape(v, tri, rest, held(bind, tri), g, hard, goal=v, steps=steps[1], bend=bend[1], self_radius=radius[1], **{**f, 'wind': f['wind'] / 4, 'gravity': f['gravity'] / 3})
     print(name, len(v), 'verts, drape seconds', round(time.time() - t, 1), flush=True)
     return dict(start=start, tri=tri, rest=rest, v=v, **first)

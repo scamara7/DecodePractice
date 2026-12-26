@@ -125,7 +125,7 @@ void paintJersey(inout Paint o, inout Where w) {
     }
   }
   // what a real league sews on: its shield under the collar, the captain's C with his stars, the patch of the season, the maker's mark, the word of the team
-  if (n1.a > -0.5 && px < 0.006) {
+  if (n1.a > -0.5 && px < 0.006 && slot(${SLOT.shade}).a > -1.5) {
     const vec3 INK = vec3(0.012, 0.014, 0.022), CHALK = vec3(0.74); float stars = slot(${SLOT.shade}).a, a = 0.0; vec3 thread_ = slot(${SLOT.sewn}).rgb; if (dot(abs(n0.rgb - o.color), vec3(1.0)) > dot(abs(thread_ - o.color), vec3(1.0))) thread_ = n0.rgb;
     if (back < 0.5 && ax < 0.16 && p.y > 1.46) {
       vec2 q = vec2(p.x, p.y - 1.5115); a = mark(q, 0.0245, ${f(MARK.shield)}); o.color = mix(o.color, CHALK, a); o.color = mix(o.color, INK, mark(q, 0.0245, ${f(MARK.crest)})); print = max(print, a);

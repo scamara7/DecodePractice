@@ -2,6 +2,7 @@
 // shader reads. The slot list below is the contract between this file and athlete-shader.js.
 import * as THREE from 'three';
 import { TEAMS } from '../football/teams.js';
+import { practiceKit } from '../football/uniforms.js';
 import { LOGO, digitPlaces } from './athlete-atlas.js';
 
 /** Slot: rgb + one number. */
@@ -38,7 +39,7 @@ export const SLOT = {
   mouth: 34,     // mouth guard, 1 = between his teeth
   cut: 35,       // edge that repeats in all his stripes (EDGE), shoulders (CUT), cloth (WEAVE), outer seam of the pants (LEG)
   place: 36,     // where the tens and the ones stand, in cell heights; how the numbers are trimmed (TRIM); stripes on the sleeve
-  shade: 37,     // third colour of the numbers, stars of the captain's patch (-1 = none)
+  shade: 37,     // third colour of the numbers, stars of the captain's patch (-1 = none, -2 = a practice shirt without any patch)
   sewn: 38,     // colour of the name, 1 = patch of the season
 };
 export const SLOTS = 39;
@@ -83,7 +84,7 @@ export class LookTable {
     const d = this.data, row = i * SLOTS * 4;
     const put = (slot, color, a = 0) => { _c.set(color); const o = row + slot * 4; d[o] = _c.r; d[o + 1] = _c.g; d[o + 2] = _c.b; d[o + 3] = a; };
     const raw = (slot, x, y, z, w) => d.set([x, y, z, w], row + slot * 4);
-    const kind = KIND[look.kind] ?? 0, team = look.team || TEAMS[0], u = team.uniforms[look.kit] || team.uniforms.home;
+    const kind = KIND[look.kind] ?? 0, team = look.team || TEAMS[0], u = look.kit?.startsWith?.('practice') ? practiceKit(team, look.kit === 'practice1', look.pos) : team.uniforms[look.kit] || team.uniforms.home;
     let key = (look.number ?? i) * 1.7 + (kind ? i * 7.3 : 0); const who = String(look.name || ''); for (let k = 0; k < who.length; k++) key = (key * 1.31 + who.charCodeAt(k)) % 997;
     const seed = hash(key), rnd = (n) => hash(key * 0.37 + n * 5.13), hat = look.helmet === false;
     const H = u.helmet, J = u.jersey, [rough, metal] = FINISH[H.finish] || FINISH.gloss;
@@ -109,7 +110,7 @@ export class LookTable {
       for (let k = 0; k < 3; k++) put(SLOT.sleeve0 + k, sl[k] || J.base, k ? 0 : Math.min(3, sl.length));
       raw(SLOT.cut, EDGE[EDGE_OF[J.cut]] || 0, CUT[J.cut] || 0, WEAVE[J.weave] || 0, LEG[u.pants.cut] || 0);
       raw(SLOT.place, ...digitPlaces(team.id, Math.max(0, n)), TRIM[J.trim] ?? TRIM.outline, 0);
-      put(SLOT.shade, J.shade || J.outline || J.number, look.pos === 'QB' || rnd(30) < 0.09 ? 1 + Math.floor(rnd(31) * 3.99) : -1);
+      put(SLOT.shade, J.shade || J.outline || J.number, u.practice ? -2 : look.pos === 'QB' || rnd(30) < 0.09 ? 1 + Math.floor(rnd(31) * 3.99) : -1);
       // the name in the colour of the number, unless the shoulders behind it swallow that
       const behind = J.yoke && J.cut !== 'check' ? J.yoke : J.base; put(SLOT.sewn, [J.number, J.outline, bright(behind) > 0.25 ? '#101113' : '#F2F2EF'].find((c) => Math.abs(Math.cbrt(bright(c)) - Math.cbrt(bright(behind))) > 0.24), 1);
       const ps = u.pants.stripe || [];
@@ -152,7 +153,7 @@ export class LookTable {
 
     if (kind === 1 || cell < 0) raw(SLOT.logo, 0, 0, 0, 0);
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
-    const name = kind === 0 && look.name ? String(look.name) : '';
+    const name = kind === 0 && look.name && !u.practice ? String(look.name) : '';
     d[row + SLOT.collar * 4 + 3] = name ? this.atlas.drawName(i, name) : 0;
     raw(SLOT.extra, i, seed, kind === 0 && seed > 0.62 ? 1 : 0, typeof look.visor === 'number' ? look.visor : 1);
     this.texture.needsUpdate = true;

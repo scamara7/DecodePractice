@@ -1,10 +1,9 @@
-"""The jersey: cut from the offset surface of body plus pads, given spare cloth, draped, then finished with hems.
+"""The jersey: cut from the offset surface of body plus pads, given its real lengths, draped, then draped again as a finer
+cloth. Modern jerseys are stretch fabric worn a size too small: smooth over the pads and the lats, with pulling folds out of
+the armpits and a little spare length that gathers above the waistband.
 
-The rest lengths come from the same garment with the arms raised 30 degrees, which is how a jersey is really cut: with
-the arms down the spare cloth gathers in the armpit and fans out over chest and back, and the length between the pads
-and the belt blouses over the waist."""
+The rest lengths come from the same garment with the arms raised, which is how a jersey is really cut."""
 import os
-import time
 import numpy as np
 import field as F
 import cloth
@@ -14,9 +13,9 @@ import weights as wt
 from body import WORK
 from pads import ramp, SHO, ARM
 
-SLEEVE = 0.160   # sleeve length along the upper arm from the shoulder joint, metres: middle of the biceps
-BELT = 1.062     # height of the belt's middle
-TUCK = 1.030     # the jersey disappears into the pants here
+SLEEVE = 0.116   # sleeve length along the upper arm from the shoulder joint, metres: a tight cap that ends under the pad
+BELT = 1.036     # height of the waistband's middle
+TUCK = 1.012     # the jersey disappears into the pants here
 
 
 def side(v):
@@ -35,33 +34,33 @@ def toward_ribs(v):
 def outline(v):
     """Positive where the jersey exists, zero on its hems."""
     x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
-    f = y - 1.000
+    f = y - 0.985
     # the sleeve is what lies around the arm; the side of the chest is just as far 'down the arm' and must stay
-    arm = (x > 0.20) & (y < 1.60)
-    f = np.where(arm, np.minimum(f, SLEEVE - along(v) + 0.4 * ramp(toward_ribs(v), 0.080, 0.125)), f)
-    neck = (pads.neck_ring(x, z) - 1.03) * 0.095
-    f = np.where((y > 1.46) & (x < 0.16), np.minimum(f, neck), f)
-    return f
+    arm = (x > 0.19) & (y < 1.62)
+    f = np.where(arm, np.minimum(f, SLEEVE - along(v) + 0.4 * ramp(toward_ribs(v), 0.082, 0.120)), f)
+    return np.where((y > 1.46) & (x < 0.16), np.minimum(f, pads.collar(x, y, z)), f)
 
 
 def solids(step):
     g, body, pad = pads.build('athletic', 1.0, step)
-    # The belt and the bunched pants top hold the jersey off the body at the waist.
-    hard = np.minimum(F.blur(pad, 0.004, step), F.close(body, 0.012, step))
+    body, pad = np.maximum(body, g.Y - 1.648), np.maximum(pad, g.Y - 1.660)     # without his head: the collar lies on the pads, not on the jaw
+    # The waistband holds the jersey off the body.
+    hard = np.minimum(F.blur(pad, 0.003, step), F.close(body, 0.012, step))
     r = F.close(body, 0.03, step)
-    belt = F.smax(r - 0.006, np.abs(g.Y - BELT) - 0.022, 0.006)
-    hard = np.minimum(hard, np.where(np.abs(g.X) < 0.30, belt, 1.0))
+    band = F.smax(r - 0.005, np.abs(g.Y - BELT) - 0.018, 0.006)
+    hard = np.minimum(hard, np.where(np.abs(g.X) < 0.30, band, 1.0))
     return g, body, pad, hard
 
 
-def start_mesh(step=0.0055):
-    g, body, pad, hard = solids(step)
-    solid = F.blur(F.close(np.minimum(pad, hard), 0.022, step), 0.005, step)
-    lvl = solid - 0.005
+def start_mesh(step):
+    g, body, pad, hard = solids(0.005)
+    solid = F.blur(F.close(np.minimum(pad, hard), 0.026, g.step), 0.005, g.step)
+    lvl = solid - 0.004
 
     def project(p):
         return p - g.gradient(lvl, p) * g.sample(lvl, p)[:, None]
-    v, tri = g.mesh(lvl)
+    c = F.Grid(pads.LO, pads.HI, step)
+    v, tri = c.mesh(g.sample(lvl, c.points()).reshape(c.shape))
     v = cloth.even_out(v, tri, project, 8)
     v, tri = cloth.clip(v, tri, outline(v))
     v, tri = cloth.largest_piece(v, tri)
@@ -81,43 +80,35 @@ def raised(v, tri, degrees=30):
     return wt.skin(v, W, loc)
 
 
-def rest_shape(v, tri, slack=0.13, belly=-0.035, sleeve=0.80):
+def rest_shape(v, tri, slack=0.065, belly=-0.02, sleeve=0.86, lift=34):
     """Positions whose edge lengths are the garment's real lengths."""
-    r = v.copy()
     x, y = v[:, 0], v[:, 1]
     # The sleeve narrows to an elastic hem around the arm.
-    sg = np.sign(x)
-    axis = np.stack([SHO[0] + 0 * x, SHO[1] + 0 * x, SHO[2] + 0 * x], 1) + np.maximum(along(v), 0)[:, None] * ARM
-    axis[:, 0] *= sg
-    k = 1 - (1 - sleeve) * ramp(along(v), 0.05, SLEEVE - 0.012) * (np.abs(x) > 0.2)
-    r = axis + (r - axis) * k[:, None]
-    # Spare length between the pads and the belt (blousing) in a cloth that is snug around the belly.
-    hi = 1.34
-    lift = raised(r, tri)
-    lift[:, 1] += np.where(y < hi, -(hi - np.maximum(y, BELT)) * slack, 0)
+    axis = SHO + np.maximum(along(v), 0)[:, None] * ARM
+    axis[:, 0] *= np.sign(x)
+    k = 1 - (1 - sleeve) * ramp(along(v), 0.055, SLEEVE - 0.010) * (np.abs(x) > 0.19)
+    r = axis + (v - axis) * k[:, None]
+    # Spare length between the pads and the waistband in a cloth that is snug around the trunk.
+    hi = 1.33
+    r = raised(r, tri, lift)
+    r[:, 1] += np.where(y < hi, -(hi - np.maximum(y, BELT)) * slack, 0)
     w = 1 + ramp(y, 1.36, 1.24) * belly
-    lift[:, 0] *= w
-    lift[:, 2] *= w
-    return lift
+    r[:, 0] *= w
+    r[:, 2] *= w
+    return r
 
 
-def drape(step=0.0055, steps=1400, shape=None, **kw):
-    v, tri, g, hard = start_mesh(step)
-    n = len(v)
-    edge = cloth.boundary_vertices(tri, n)
-    held = (v[:, 1] < TUCK) | (edge & (v[:, 1] > 1.44))
-    goal = v.copy()
-    # Tuck: the hem goes inside the pants
-    low = v[:, 1] < TUCK
-    goal[low] -= g.gradient(hard, v[low]) * 0.004
-    t = time.time()
-    a = dict(bend=4e-3, stretch=2e-7, compress=6e-7, wind=4.0, self_radius=0.0042, friction=0.35, gravity=4.0)
-    a.update(kw)
-    out = cloth.drape(v, tri, rest_shape(v, tri, **(shape or {})), held, g, hard, goal=goal, goal_steps=200, steps=steps, **a)
-    print('jersey', n, 'verts', len(tri), 'tris', 'drape seconds', round(time.time() - t, 1), flush=True)
-    return v, tri, out
+def held(start, tri):
+    """Hems that do not move: the tucked end and the collar."""
+    return (start[:, 1] < TUCK) | (cloth.boundary_vertices(tri, len(start)) & (np.abs(start[:, 0]) < 0.15) & (start[:, 1] > 1.46))
+
+
+def drape(step=0.0076, shape=None):
+    start, tri, g, hard = start_mesh(step)
+    goal, low = start.copy(), start[:, 1] < TUCK
+    goal[low] -= g.gradient(hard, start[low]) * 0.004     # the end goes inside the pants
+    return cloth.hang('jersey', start, tri, rest_shape(start, tri, **(shape or {})), held, g, hard, goal=goal)
 
 
 if __name__ == '__main__':
-    v, tri, out = drape()
-    np.savez_compressed(os.path.join(WORK, 'jersey_sim.npz'), start=v, tri=tri, v=out)
+    np.savez_compressed(os.path.join(WORK, 'jersey_sim.npz'), **drape())

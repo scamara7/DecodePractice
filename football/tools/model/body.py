@@ -21,29 +21,28 @@ def shape(kind):
     """The three body types as MakeHuman slider settings."""
     h = mh.Human()
     race = {'african': 0.55, 'caucasian': 0.35, 'asian': 0.10}
-    if kind == 'athletic':
+    if kind == 'face':          # only his head is used: the face picture and the helmet are fitted to it
         h.macro(muscle=1.0, weight=0.60, height=0.6, proportions=0.6, race=race)
-        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.6)
-        h.both('arms/{s}-upperarm-muscle-incr', 0.6)
-        h.both('arms/{s}-lowerarm-muscle-incr', 0.6)
-        h.both('legs/{s}-upperleg-muscle-incr', 0.45)
-        h.both('legs/{s}-lowerleg-muscle-incr', 0.35)
-        h.add('torso/torso-muscle-pectoral-incr', 0.4).add('torso/torso-muscle-dorsi-incr', 0.4)
-        h.add('neck/measure-neck-circ-incr', 0.35).add('buttocks/buttocks-volume-incr', 0.35)
-    elif kind == 'heavy':
-        h.macro(muscle=0.92, weight=1.0, height=0.6, proportions=0.6, race=race)
-        h.add('stomach/stomach-pregnant-incr', 0.55).add('stomach/stomach-tone-decr', 0.5)
-        h.both('arms/{s}-upperarm-fat-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.7)
-        h.both('arms/{s}-lowerarm-muscle-incr', 0.8).both('arms/{s}-lowerarm-fat-incr', 0.3)
-        h.both('legs/{s}-upperleg-fat-incr', 0.5).both('legs/{s}-upperleg-muscle-incr', 0.6)
-        h.both('legs/{s}-lowerleg-muscle-incr', 0.8).both('legs/{s}-lowerleg-fat-incr', 0.3)
-        h.add('neck/measure-neck-circ-incr', 0.75).add('buttocks/buttocks-volume-incr', 0.7)
-        h.add('head/head-fat-incr', 0.5)
-    elif kind == 'lean':
-        h.macro(muscle=0.95, weight=0.36, height=0.6, proportions=0.6, race=race)
-        h.both('arms/{s}-upperarm-muscle-incr', 0.35).both('arms/{s}-lowerarm-muscle-incr', 0.3)
+        h.add('neck/measure-neck-circ-incr', 0.35)
+    elif kind == 'athletic':    # 109 kg: linebackers, tight ends, big backs
+        h.macro(muscle=1.0, weight=0.92, height=0.6, proportions=0.6, race=race)
+        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5)
         h.both('legs/{s}-upperleg-muscle-incr', 0.15)
-        h.add('neck/measure-neck-circ-incr', 0.1)
+        h.add('torso/measure-waist-circ-incr', 0.55).add('torso/measure-underbust-circ-incr', 0.35)
+        h.add('torso/measure-hips-circ-incr', 0.25).add('buttocks/buttocks-volume-incr', 0.4)
+    elif kind == 'heavy':       # 145 kg: linemen, strong first and round second
+        h.macro(muscle=0.90, weight=1.0, height=0.6, proportions=0.6, race=race)
+        h.add('stomach/stomach-pregnant-incr', 0.45).add('stomach/stomach-tone-decr', 0.4)
+        h.add('torso/measure-waist-circ-incr', 1.0).add('torso/measure-underbust-circ-incr', 0.9)
+        h.add('torso/measure-hips-circ-incr', 0.8).add('torso/torso-scale-depth-incr', 0.3)
+        h.both('arms/{s}-upperarm-fat-incr', 0.4).both('arms/{s}-upperarm-muscle-incr', 0.2).both('arms/{s}-lowerarm-fat-incr', 0.3)
+        h.both('legs/{s}-upperleg-fat-incr', 0.6).both('legs/{s}-upperleg-muscle-incr', 0.3).both('legs/{s}-lowerleg-fat-incr', 0.4)
+        h.add('neck/measure-neck-circ-incr', 0.5).add('buttocks/buttocks-volume-incr', 0.8).add('head/head-fat-incr', 0.5)
+    elif kind == 'lean':        # 85 kg: receivers and corners
+        h.macro(muscle=1.0, weight=0.70, height=0.6, proportions=0.6, race=race)
+        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.3)
+        h.both('legs/{s}-upperleg-muscle-incr', 0.2)
+        h.add('torso/measure-waist-circ-incr', 0.35).add('torso/measure-underbust-circ-incr', 0.25).add('buttocks/buttocks-volume-incr', 0.3)
     return h
 
 
@@ -169,9 +168,13 @@ def build():
     for k in w:  # soften the source weights so the blends between limbs have no creases
         for _ in range(6):
             w[k] = 0.5 * w[k] + 0.5 * (adj @ w[k])
-    out = {}
+    out, face = {}, warp(shape('face'), w, None)
     for kind in ('athletic', 'heavy', 'lean'):
         out[kind] = warp(shape(kind), w, None)
+    top = np.clip(w['head'] * 1.25 - 0.125, 0, 1)[:, None]
+    move = (face - out['athletic']) * top
+    for kind in out:            # everybody carries the same skull; what differs between the bodies stays as it is
+        out[kind] = out[kind] + move
     np.savez_compressed(os.path.join(WORK, 'body.npz'), faces=faces, fuv=fuv, uv=ref.uv,
                         groups=np.array(list(w)), gw=np.stack(list(w.values()), 1), **out)
     return out, faces

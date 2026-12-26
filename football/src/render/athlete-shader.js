@@ -26,20 +26,20 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   bool head = part == ${paint.SKIN} && aPaint.y < -5000.0, trunk = part == ${paint.JERSEY} || part == ${paint.PANTS} || part == ${paint.BELT} || part == ${paint.SHIRT} || part == ${paint.SLACKS} || part == ${paint.TOWEL};
   if (trunk) {
     float inside = 1.0 - smoothstep(0.215, 0.27, q.x - max(1.12 - q.y, 0.0) * 0.6), front = smoothstep(-0.10, 0.07, p.z), g = bellyAt(p.y) * inside * b.x;
-    vec2 d = normalize(vec2(p.x * 0.85, p.z + 0.045)); float far = mix(0.030, 0.092, front);
+    vec2 d = normalize(vec2(p.x * 0.85, p.z + 0.045)); float far = mix(0.010, 0.040, front);
     float e = (bellyAt(p.y + 0.02) - bellyAt(p.y - 0.02)) * 25.0 * inside * b.x * far;
     p.xz += d * g * far; n = normalize(n - vec3(0.0, e, 0.0) * length(n.xz));
     float hip = smoothstep(0.78, 0.92, p.y) * (1.0 - smoothstep(0.96, 1.06, p.y));
-    p.z -= hip * smoothstep(0.03, -0.08, p.z) * 0.014 * b.y; p.x += side * hip * smoothstep(0.08, 0.17, q.x) * 0.018 * b.y;
+    p.z -= hip * smoothstep(0.03, -0.08, p.z) * 0.010 * b.y; p.x += side * hip * smoothstep(0.08, 0.17, q.x) * 0.010 * b.y;
   }
   q = vec3(abs(p.x), p.yz);
   if (part == ${paint.PANTS} || part == ${paint.SLACKS} || part == ${paint.SOCK}) {
-    vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.17 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.17 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
+    vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.06 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.08 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
     p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.JERSEY} && q.x > 0.19) {
-    float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.13 * b.y * smoothstep(0.03, 0.13, along)); p = vec3(side * t.x, t.yz);
+    float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.05 * b.y * smoothstep(0.03, 0.11, along)); p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.SKIN} && !head) {
-    float fore = dot(q - A1, normalize(A2 - A1)); vec3 t = fore < 0.0 ? thicken(q, A0, A1, 0.17 * b.y) : thicken(q, A1, A2, 0.17 * b.y * (1.0 - smoothstep(0.05, 0.21, fore)));
+    float fore = dot(q - A1, normalize(A2 - A1)); vec3 t = fore < 0.0 ? thicken(q, A0, A1, 0.07 * b.y) : thicken(q, A1, A2, 0.08 * b.y * (1.0 - smoothstep(0.05, 0.21, fore)));
     p = vec3(side * t.x, t.yz);
   } else if (head) {
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0);
@@ -63,7 +63,8 @@ void athlete() {
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
   int part = int(aPaint.x + 0.5), on = int(figure.z + 0.5);
   bool hidden = ((part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP}) && (on & ${PARTS.helmet}) == 0)
-    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BULL} && (on & ${PARTS.bull | PARTS.helmet}) != ${PARTS.bull | PARTS.helmet});
+    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BULL} && (on & ${PARTS.bull | PARTS.helmet}) != ${PARTS.bull | PARTS.helmet})
+    || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5);
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);

@@ -98,6 +98,8 @@ class Binder:
             jaw = wt.ss(v[:, 2] - 0.55 * (1.66 - v[:, 1]), 0.045, 0.075)      # the chin belongs to the head
             t = np.maximum(t, jaw * wt.ss(v[:, 1], 1.60, 1.63))
             c = 1 - wt.ss(v[:, 1], 1.485, 1.565)
+            trap = wt.ss(np.hypot(v[:, 0], v[:, 2] + 0.012), 0.070, 0.098) * (1 - wt.ss(v[:, 1], 1.665, 1.700)) * (1 - jaw)      # the slope from the neck to the shoulder stays when he looks around
+            t, c = t * (1 - trap), np.maximum(c, trap)
             W[:, I['head']] = t
             W[:, I['chest']] = (1 - t) * c
             W[:, I['neck']] = (1 - t) * (1 - c)
@@ -120,7 +122,7 @@ class Binder:
             # Over the plates the cloth goes where the pads go: chest in the middle, half with the shoulder outside.
             x, y = np.abs(v[:, 0]), v[:, 1]
             along = PT.pads_along(v)
-            plate = ramp(y, 1.30, 1.40) * (1 - 0.80 * ramp(along, 0.07, 0.165))
+            plate = ramp(y, 1.30, 1.40) * (1 - 0.85 * ramp(along, 0.050, 0.120))
             side = ramp(x, 0.075, 0.165)
             P = np.zeros((n, NA))
             P[:, I['chest']] = 1 - side

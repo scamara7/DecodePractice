@@ -1,4 +1,7 @@
-"""Shoulder pads as a signed distance field around a body in the bind pose: what the jersey is stretched over."""
+"""Shoulder pads as a signed distance field around a body in the bind pose: what the jersey is stretched over.
+
+Modern pads sit high and level: beside the neck they reach the chin, they lose about six centimetres to the outer edge and
+drop off there in a cup over the deltoid. Under a tight jersey that box is what makes a man look like a football player."""
 import os
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -6,10 +9,12 @@ import field as F
 import rig
 from body import WORK
 
-LO, HI = (-0.50, 0.90, -0.30), (0.50, 1.70, 0.36)
+LO, HI = (-0.50, 0.90, -0.30), (0.50, 1.72, 0.36)
 SHO = rig.BIND_P[rig.B['upperArmL']]
 ELB = rig.BIND_P[rig.B['forearmL']]
 ARM = (ELB - SHO) / np.linalg.norm(ELB - SHO)
+UP = np.array([-ARM[1], ARM[0], 0.0])      # away from the arm, out and up
+VEE = 1.530                                # the point of the collar: twelve centimetres under the chin
 
 
 def ramp(x, a, b):
@@ -21,7 +26,14 @@ def ramp(x, a, b):
 def neck_ring(x, z):
     """1 on the edge of the pads' neck hole, seen from above; smaller inside."""
     zz = z + 0.004
-    return np.hypot(x / 0.090, zz / np.where(zz > 0, 0.106, 0.090))
+    return np.hypot(x / 0.094, zz / np.where(zz > 0, 0.106, 0.096))
+
+
+def collar(x, y, z):
+    """Metres to the edge of the jersey's collar, positive on the cloth: a ring beside and behind the neck, a small V in front."""
+    x = np.abs(x)
+    ring, vee = (neck_ring(x, z) - 1.0) * 0.095, (VEE + 1.16 * x - y) * 0.65
+    return ring + (vee - ring) * ramp(z, -0.010, 0.030)
 
 
 def torso_grid(step=0.005):
@@ -33,35 +45,33 @@ def body_sdf(grid, v, faces):
 
 
 def add_pads(grid, d, size=1.0):
-    """Union of the body field with front and back plates, epaulets and shoulder caps. size 1 = athletic, 1.2 = lineman."""
+    """Union of the body field with front and back plates, epaulets and shoulder cups. size 1 = athletic, 1.2 = lineman."""
     X, Y, Z = np.abs(grid.X), grid.Y, grid.Z
     p = np.stack([X, Y, Z], -1)
     # Plates: a thickness on top of the body, inside an outline drawn in (|x|, y), front and back separately.
     front = Z > 0.0
-    low_f = 1.345 + 0.30 * np.maximum(X - 0.135, 0) + 0.10 * np.maximum(0.035 - X, 0) / 0.035 * 0.6
-    low_b = 1.300 + 0.28 * np.maximum(X - 0.130, 0)
+    low_f = 1.352 + 0.22 * np.maximum(X - 0.125, 0) + 0.05 * np.maximum(0.040 - X, 0) / 0.040
+    low_b = 1.302 + 0.26 * np.maximum(X - 0.130, 0)
     low = np.where(front, low_f, low_b)
-    m = ramp(Y, low - 0.012, low + 0.016)
+    m = ramp(Y, low - 0.010, low + 0.012)
     nk = neck_ring(X, Z)
-    m *= np.maximum(ramp(nk, 0.97, 1.13), 1 - ramp(Y, 1.44, 1.52))
-    m *= 1 - ramp(Y, 1.600, 1.630)
+    m *= np.maximum(ramp(nk, 0.97, 1.10), 1 - ramp(Y, np.where(front, 1.505, 1.44), np.where(front, 1.560, 1.52)))
     along = (p - SHO) @ ARM
-    m *= 1 - ramp(along, 0.085, 0.115)
+    m *= 1 - ramp(along, 0.060, 0.095)
     # nothing in the armpit
     m *= ramp(Y - (1.515 - 1.15 * np.maximum(X - 0.10, 0)), -0.10, -0.02) * 0.55 + 0.45 * ramp(Y, 1.40, 1.46)
-    thick = 0.026 * size
     # Gaussian-smoothed body so the plates do not copy every muscle
     s = F.blur(d, 0.012, grid.step)
-    plate = s - thick * m
-    out = np.where(m > 1e-3, F.smin(d, plate, 0.006), d)
-    tilt = R.from_euler('z', -13, degrees=True)
-    ep = F.rbox(p, (0.196, 1.557, -0.018), (0.086 * size, 0.027, 0.096 * size), 0.026, tilt)
-    cap_rot = R.from_euler('z', -52, degrees=True)
-    cap_c = SHO + ARM * 0.052 + np.array([0.77, 0.64, 0]) * (0.060 + 0.012 * (size - 1) * 5)
-    cap = F.ellipsoid(p, cap_c, (0.098 * size, 0.036 * size, 0.088 * size), cap_rot)
-    out = F.smin(out, ep, 0.030)
-    out = F.smin(out, cap, 0.030)
-    return out
+    out = np.where(m > 1e-3, F.smin(d, s - 0.025 * size * m, 0.005), d)
+    # The arch from the neck to the outer edge, nearly level, and the cup over the deltoid.
+    arch = F.rbox(p, (0.172, 1.570, -0.012), (0.112 * size, 0.056, 0.112 * size), 0.052, R.from_euler('z', -8.0, degrees=True))
+    arch = F.smax(arch, (1.0 - nk) * 0.09, 0.010)
+    cup = F.ellipsoid(p, SHO + ARM * 0.026 + UP * 0.044, (0.084 * size, 0.048 * size, 0.096 * size), R.from_euler('z', -50, degrees=True))
+    out = F.smin(F.smin(out, arch, 0.030), cup, 0.030)
+    # What shows under a tight jersey is the pads with every hollow between their pieces bridged.
+    full = F.blur(F.close(out, 0.050, grid.step), 0.004, grid.step)
+    t = ramp(Y, 1.36, 1.43) * (1 - ramp(along, 0.050, 0.090)) * ramp(nk, 1.15, 1.50)
+    return out + (np.minimum(full, out) - out) * t
 
 
 def build(kind, size, step=0.005):
@@ -72,17 +82,5 @@ def build(kind, size, step=0.005):
 
 
 if __name__ == '__main__':
-    import sys
-    import view
     g, d, p = build('athletic', 1.0)
     np.savez_compressed(os.path.join(WORK, 'pads_athletic.npz'), body=d.astype(np.float32), pads=p.astype(np.float32))
-    c = F.close(p, 0.05, g.step)
-    v, f = g.mesh(F.blur(c, 0.004, g.step) - 0.007)
-    b = np.load(os.path.join(WORK, 'body.npz'))
-    view.reset()
-    view.mesh_object('b', b['athletic'], b['faces'], color=(0.35, 0.22, 0.15), rough=0.45)
-    vp, fp = g.mesh(p)
-    view.mesh_object('p', vp, fp, color=(0.5, 0.5, 0.52))
-    out = sys.argv[1]
-    for az in (0, 40, 90, 180):
-        view.shoot(f'{out}_{az}.png', target=(0, 1.35, 0), azim=az, samples=10, size=(520, 520), dist=3.2)

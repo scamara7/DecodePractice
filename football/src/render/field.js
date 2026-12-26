@@ -9,6 +9,7 @@ import { logoSVG } from '../football/logos.js';
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
 const TILE = 1.44;                                           // metres of turf in one tile of blades
+export const SOD = 0.018;                                    // the grass stands this high over the ground: shoes sink into it
 const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
 
 // ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
@@ -114,7 +115,7 @@ const FRAGMENT = /* glsl */`
 #include <shadowmask_pars_fragment>
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
-uniform vec4 uShadeBox; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
+uniform mat3 uShadeTo; uniform float uSunMap; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
 uniform float uWet, uSnow;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
@@ -136,10 +137,10 @@ void main() {
   // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
   float cell = p.y / ${f(5 * YD)}, edge = w.y / ${f(5 * YD)} * .7 + .045, tri = abs(fract((cell + (fine - .5) * .05) * .5) - .5) * 2.;
   float band = smoothstep(.5 - edge * .5, .5 + edge * .5, tri) * 2. - 1.;
-  float lean = band * V.z; float mow = band * .045 - lean * .125 * smoothstep(.95, .4, V.y);
+  float lean = band * V.z; float mow = band * .055 - lean * .062 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
-  vec3 deep = vec3(.050, .094, .024), pale = vec3(.122, .180, .052);
-  vec3 col = mix(deep, pale, clamp(.46 + mow * 2.4 + (blotch - .5) * .55 + (fine - .5) * .30, 0., 1.)) * tone;
+  vec3 deep = vec3(.078, .140, .040), pale = vec3(.150, .236, .086);
+  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .55 + (fine - .5) * .30, 0., 1.)) * tone;
   col = mix(col, col * vec3(1.28, 1.02, .70), smoothstep(.55, .80, fine) * .55);                    // drier tufts
 
   // ---- wear: between the hashes and where men have been digging in ----------------------------------------------
@@ -216,12 +217,12 @@ void main() {
   }
 
   // ---- light ------------------------------------------------------------------------------------------------------
-  vec2 q = (p - uShadeBox.xy) * uShadeBox.z; vec3 shade = max(abs(q.x), abs(q.y)) < .5 ? texture(uShade, vec2(q.x, -q.y) + .5).rgb : vec3(1.);
-  float key = mix(shade.b, getShadowMask(), uShadeBox.w);
+  vec3 at = uShadeTo * vec3(p, 1.); at.xy /= at.z; vec3 shade = at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.5))) ? texture(uShade, at.xy).rgb : vec3(1.);
+  float key = mix(shade.b, getShadowMask(), uSunMap);
   float fall = 1. - .16 * smoothstep(10., 60., length(p * vec2(1.3, 1.)));                         // the banks aim at the middle
   float kd = max(0., dot(N, uKeyDir)), fd = max(0., dot(N, uFillDir));
-  vec3 light = (uKey * kd * key + uFill * fd * mix(shade.r, 1., .12)) * fall + uAmbient * shade.g * mix(shade.r, 1., .2);
-  col *= light * RECIPROCAL_PI * mix(shade.g, 1., .35);
+  vec3 light = (uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g;
+  col *= light * RECIPROCAL_PI;
   // sheen: grass is a forest of tiny waxy mirrors, wet grass and standing water much more so
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.), gloss = mix(18., 90., uWet);
   float s1 = pow(max(0., dot(N, H1)), gloss) * key, s2 = pow(max(0., dot(N, H2)), gloss) * shade.r;
@@ -272,7 +273,7 @@ export async function createField(renderer, { home, config, light, group }) {
   const material = new THREE.ShaderMaterial({ lights: true, fog: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
   Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads
   const plane = new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2, 4, 6); plane.rotateX(-Math.PI / 2);
-  const mesh = new THREE.Mesh(plane, material); mesh.receiveShadow = true; mesh.name = 'field'; mesh.renderOrder = 10; group.add(mesh);
+  const mesh = new THREE.Mesh(plane, material); mesh.position.y = SOD; mesh.receiveShadow = true; mesh.name = 'field'; mesh.renderOrder = 10; group.add(mesh);
   return {
     mesh, stamp: (o) => wear.add(o), clean: () => wear.clear(),
     setWeather(weather) { own.uWet.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.15 : 0; own.uSnow.value = weather === 'snow' ? 1 : 0; },

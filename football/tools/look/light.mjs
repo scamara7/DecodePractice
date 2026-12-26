@@ -1,7 +1,7 @@
 // How bright is the field, how dark are the shadows, how white is white: measured in the final picture of one fixed play.
 //
 //   OUT=folder node tools/look/light.mjs [--tier low,medium,high] [--time night] [--weather clear] [--size 390x844]
-//                                        [--dpr 1] [--shots set,live,pile] [--teams POR,ORL] [--ui] [--film n]
+//                                        [--dpr 1] [--shots set,live,pile] [--teams POR,ORL] [--ui] [--film n] [--maps]
 //
 // Every shot is the real page at one exact tick of one exact seed, so two runs can be laid on top of each other. Each is
 // drawn three times: as it is, without shadows, and without men. The differences say which pixels are grass, shadow or
@@ -13,7 +13,7 @@ import os from 'node:os';
 
 const A = process.argv.slice(2), arg = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; };
 const OUT = process.env.OUT || `${os.tmpdir()}/pad-level`, size = arg('size', '390x844'), dpr = +arg('dpr', 1), tiers = arg('tier', 'low').split(','), time = arg('time', 'night'), skies = arg('weather', 'clear').split(',');
-const shots = arg('shots', 'set,live,pile').split(','), [home, away] = arg('teams', 'POR,ORL').split(','), ui = A.includes('--ui'), film = +arg('film', 0), name = arg('name', 'light');
+const shots = arg('shots', 'set,live,pile').split(','), [home, away] = arg('teams', 'POR,ORL').split(','), ui = A.includes('--ui'), maps = A.includes('--maps'), film = +arg('film', 0), name = arg('name', 'light');
 fs.mkdirSync(OUT, { recursive: true });
 
 // Play against call, seconds after the snap (below zero: still at the line), and where the camera stands: null is the
@@ -47,15 +47,21 @@ const PAGE = (() => {
   };
   /** One finished picture with things switched off, as rows from the bottom. */
   L.draw = ({ men = true, shadows = true, paint = false, dt = 0 } = {}) => {
-    const { camera, world, athletes, post, renderer } = app, F = world.lights.field, keep = [F.uShade.value, F.uShadeBox.value.w], ground = app.ground.group.visible, fx = app.fx.group.visible;
+    const { camera, world, athletes, post, renderer } = app, F = world.lights.field, keep = [F.uShade.value, F.uSunMap.value], ground = app.ground.group.visible, fx = app.fx.group.visible;
     if (L.cam) { camera.position.set(...L.cam.p); camera.fov = L.cam.fov; camera.lookAt(...L.cam.l); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); athletes.update(camera); }
     if (!men) { athletes.group.visible = false; app.ball.group.visible = false; } if (!paint) app.ground.group.visible = false; app.fx.group.visible = false;
     const f = app.session.sim.ball.p; renderer.info.reset(); renderer.info.autoReset = false; world.update(dt, { camera, focus: { x: f.x, z: f.z }, excitement: 0.3, homeBias: 0.5, clock: 134, score: [17, 14] });
-    if (!shadows) { F.uShade.value = L.blank(); F.uShadeBox.value.w = 0; }
+    if (!shadows) { F.uShade.value = L.blank(); F.uSunMap.value = 0; }
     post.render(dt, { focusDist: 10, dof: 0 }); L.calls = renderer.info.render.calls; L.tris = renderer.info.render.triangles; renderer.info.autoReset = true;
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    F.uShade.value = keep[0]; F.uShadeBox.value.w = keep[1]; athletes.group.visible = true; app.ball.group.visible = true; app.ground.group.visible = ground; app.fx.group.visible = fx;
+    F.uShade.value = keep[0]; F.uSunMap.value = keep[1]; athletes.group.visible = true; app.ball.group.visible = true; app.ground.group.visible = ground; app.fx.group.visible = fx;
     return { w, h, px };
+  };
+  /** The two shadow pictures behind the turf (what stands where, and what light is left) as one PNG. */
+  L.maps = () => {
+    const { shade } = app.world.lights, c = document.createElement('canvas'); let n = 0;
+    for (const k of ['slabs', 'shade']) { const t = shade.targets[k], w = t.width, d = new Uint8Array(w * w * 4), g = c.getContext('2d'); if (!n) { c.width = w * 2; c.height = w; } const b = new Uint8Array(w * w * 4); app.renderer.readRenderTargetPixels(t, 0, 0, w, w, b); const im = new ImageData(w, w); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, q = ((w - 1 - y) * w + x) * 4; for (let i = 0; i < 3; i++) im.data[q + i] = b[o + i]; im.data[q + 3] = 255; } g.putImageData(im, w * n++, 0); }
+    return c.toDataURL('image/png').split(',')[1];
   };
   const mid = (a, q = 0.5) => { if (!a.length) return NaN; a.sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * q))]; };
   const rgb = (list, q = 0.5) => [0, 1, 2].map((c) => Math.round(mid(list.map((v) => v[c]), q)));
@@ -63,7 +69,7 @@ const PAGE = (() => {
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const lab = (r, g, b) => { r = lin(r); g = lin(g); b = lin(b); const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
   L.measure = () => {
-    const P = L.draw(), S = L.draw({ shadows: false }), N = L.draw({ shadows: false, men: false }), { w, h } = P, cam = app.camera, e = cam.matrixWorld.elements, pr = cam.projectionMatrix.elements, sim = app.session.sim, W = app.session.view(1);
+    L.draw(); const P = L.draw(), S = L.draw({ shadows: false }), N = L.draw({ shadows: false, men: false }), { w, h } = P, cam = app.camera, e = cam.matrixWorld.elements, pr = cam.projectionMatrix.elements, sim = app.session.sim, W = app.session.view(1);
     const at = (x, y) => { const vx = ((x + 0.5) / w * 2 - 1) / pr[0], vy = ((y + 0.5) / h * 2 - 1) / pr[5], dx = e[0] * vx + e[4] * vy - e[8], dy = e[1] * vx + e[5] * vy - e[9], dz = e[2] * vx + e[6] * vy - e[10]; if (dy > -1e-4) return null; const k = -e[13] / dy; return [e[12] + dx * k, e[14] + dz * k, k * Math.hypot(dx, dy, dz)]; };
     const stripe = { near: [], mid: [], far: [] }, soft = [], shade = [], contact = [], white = [], all = [], bowl = [], black = [0, 0], men = [];
     const feet = []; sim.players.forEach((p, i) => { if (!p.onField) return; const q = W[i].p; for (const j of [16, 20]) feet.push({ i, x: q[j * 3], y: q[j * 3 + 1], z: q[j * 3 + 2], ratio: [], rgb: [] }); men.push({ i, x: q[0], z: q[2], y: q[1], team: p.team }); });
@@ -118,6 +124,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         say(`  grass   ${g('near', 'near')} | ${g('mid', 'mid')} | ${g('far', 'far')}     want 95..115,128..150,58..80, dark -12..20%, mown ${m.on}`);
         say(`  shadow  ${Math.round(m.soft.share * 100)}% (${Math.round(m.soft.low * 100)}..${Math.round(m.soft.high * 100)}) as ${c(m.soft.rgb)}     want 60..78%, green      contact ${Math.round(m.contact * 100)}%     want 30..45%`);
         say(`  white   ${m.white} as ${c(m.whiteRGB)}, middle ${m.whiteMid}     want 225..245     stands ${c(m.bowl)}     sunk ${m.sunk}% of the field below 24     apart home ${c(m.apart.home)} away ${c(m.apart.away)}`);
+        if (maps) fs.writeFileSync(file.replace('.png', '-maps.png'), Buffer.from(await ev('LOOK.maps()'), 'base64'));
         for (let i = 0; i < film; i++) { await ev(`(LOOK.cam ? (LOOK.cam.p[2] += 0.02 * LOOK.cam.step, LOOK.draw({}), 1) : (PL.app.update(1/60), PL.app.render(1/60), LOOK.draw({}), 1))`); await tab.screenshot({ path: file.replace('.png', `-f${i}.png`) }); }
         if (!ui) await hide(false);
       }

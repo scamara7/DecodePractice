@@ -10,7 +10,7 @@ import { createStadium } from './stadium.js';
 import { CONDITIONS, createWeather } from './weather.js';
 
 const LOOKS = {
-  night: { exposure: 1.0, glare: 0.95, vignette: 0.26, grain: 0.016, grade: { contrast: 1.10, saturation: 1.07, tint: [1.0, 1.0, 1.01], shadows: [-0.004, 0.0, 0.010], highlights: [1.0, 0.995, 0.98] } },
+  night: { exposure: 1.0, glare: 0.95, vignette: 0.26, grain: 0.016, grade: { contrast: 1.10, saturation: 1.07, tint: [1.0, 1.0, 1.0], shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.995, 0.98] } },
   dusk: { exposure: 1.30, glare: 1.0, vignette: 0.26, grain: 0.016, grade: { contrast: 1.10, saturation: 1.08, tint: [1.02, 1.0, 0.98], shadows: [0.002, 0.0, 0.012], highlights: [1.0, 0.985, 0.95] } },
   day: { exposure: 0.95, glare: 0.7, vignette: 0.20, grain: 0.011, grade: { contrast: 1.08, saturation: 1.06, tint: [1.0, 1.0, 1.0], shadows: [0.0, 0.002, 0.010], highlights: [1.0, 0.995, 0.975] } },
 };
@@ -39,7 +39,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
       now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear;
       Object.assign(conditions, { traction: c.traction, ballGrip: c.ballGrip }); Object.assign(conditions.wind, c.wind);     // same objects: the simulation may hold them
       stadium.setTime(t); if (w !== 'clear') { stadium.shared.uSun.value.multiplyScalar(w === 'cloudy' ? 0.28 : 0.1); stadium.shared.uSky.value.multiplyScalar(t === 'night' ? 1.6 : 1.35); }
-      stadium.crowd.setAir(w === 'rain' ? 1 : 0); lights.set(t, w); field.setWeather(w); air.set(t, w);
+      stadium.crowd.setAir(w === 'rain' ? 1 : 0); lights.set(t, w); field.mesh.receiveShadow = lights.field.uSunMap.value > 0; field.setWeather(w); air.set(t, w);
       const look = LOOKS[t] || LOOKS.night, k = BY_WEATHER[w] || {};
       scene.userData.look = { ...look, exposure: look.exposure * (t === 'night' ? Math.sqrt(k.exposure || 1) : k.exposure || 1), glare: look.glare * (k.glare || 1), grade: { ...look.grade, saturation: look.grade.saturation * (k.saturation || 1) }, version: ++version };
       await sky.set(t, w);

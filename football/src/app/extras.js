@@ -47,9 +47,9 @@ export class Extras {
       z = clamp(z, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6);
       const dead = sim.game.phase === 'dead' && (name === 'DJ' || name === 'LJ') && play.dir * side * b.x < 2; // the near man runs in to mark the spot
       if (dead) { x = b.x - Math.sign(b.x - x) * 2.2; z = b.z; }
-      const dx = x - m.p.x, dz = z - m.p.z, r = hypot2(dx, dz), v = r < 0.35 ? 0 : Math.min(6.4, r * 1.6);
+      const dx = x - m.p.x, dz = z - m.p.z, r = hypot2(dx, dz), v = r < 0.35 ? 0 : live && r < 5 && !dead ? Math.min(2.3, r * 0.9) : Math.min(6.4, r * 1.6); // near his place he drifts with the play and never turns his back on it
       m.cmd.x = r > 0.01 ? dx / r * v : 0; m.cmd.z = r > 0.01 ? dz / r * v : 0; m.cmd.yaw = v < 3.2 ? headingOf(b.x - m.p.x, b.z - m.p.z) : null;
-      m.look.x = b.x; m.look.y = 1; m.look.z = b.z;
+      m.look.x = b.x; m.look.y = 1; m.look.z = b.z; m.ai.calm = v < 3.2; m.stance = v === 0 && sim.game.phase === 'presnap' && (side === 0 || name === 'R' || name === 'U') ? 'umpire' : null; // hands on his thighs for the snap
       if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; if (m.act) { m.cmd.x = m.cmd.z = 0; } }
       m.stateT += dt; stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }

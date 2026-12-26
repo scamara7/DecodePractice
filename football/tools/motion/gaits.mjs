@@ -10,6 +10,7 @@ import { K, findCycles, averageCycles, symmetric, smoothCycle, mirrorOf } from '
 import { poseToFrame, alignSigns } from './frames.mjs';
 import { extend, keyed, solve, BALL_Y } from './rig.mjs';
 import { STANCES } from './author/stances.mjs';
+import { POSES } from './author/actions.mjs';
 
 const mod = (x) => x - Math.floor(x);
 const smooth = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -75,37 +76,45 @@ function loopCurve(keys) {
 }
 
 /**
- * Sprint legs from joint angles (degrees). Phase 0 is that foot's landing. Sources of the shape: published maximal
- * velocity kinematics (contact about 0.10 s, thigh from +30 at landing to -25 after toe-off to nearly +70 at the
- * top of the knee lift, heel tucked under the hip at 125 degrees of knee bend).
+ * A run written as joint angles in degrees over one cycle; phase 0 is that foot's landing. Capture rooms are too short for the speeds of
+ * this game, and what they hold looks like jogging. Shapes from published kinematics of acceleration and top speed: short contact, the
+ * hip driving the thigh far behind him, the heel folded up under the seat, the knee punched up in front, elbows near a right angle
+ * swinging from the pocket to the chin, shoulders against hips, and a trunk that leans ten to twenty degrees all the time.
  */
-const THIGH = loopCurve([[0, 31], [0.11, 6], [0.225, -21], [0.30, -26], [0.40, -9], [0.50, 17], [0.60, 44], [0.71, 68], [0.80, 66], [0.88, 53], [0.95, 39]]);
-const KNEE = loopCurve([[0, 22], [0.11, 36], [0.225, 24], [0.30, 44], [0.40, 95], [0.50, 124], [0.60, 121], [0.71, 92], [0.80, 62], [0.88, 34], [0.95, 20]]);
-const PITCH = loopCurve([[0, 3], [0.11, 8], [0.225, 58], [0.30, 84], [0.40, 104], [0.50, 96], [0.60, 66], [0.71, 26], [0.80, 2], [0.88, -8], [0.95, -4]]);
-function sprintCycle(base) {
-  const c = { poses: base.poses.map((p) => ({ root: Float32Array.from(p.root), q: Float32Array.from(p.q) })), speed: 9.4, stride: 4.15, time: 0.44, duty: 0.225 };
-  setLean(c, 9, 13);
-  amplify(c, [B.upperArmL, B.upperArmR], 1.22); amplify(c, [B.clavicleL, B.clavicleR], 1.3);
-  const W = makeWorldPose(), t = new Float64Array(8), v = [0, 0, 0];
+const RUNS = {
+  stride: { // six metres a second, still building speed
+    speed: 6.2, stride: 3.35, duty: 0.275, hips: 0.912, bounce: 0.020, back: 0.05, pelvis: 19, chest: 29, twist: 11, hip: 8, width: 0.075, arm: [-4, 44], elbow: [94, 17],
+    thigh: [[0, 34], [0.13, 8], [0.275, -25], [0.35, -30], [0.44, -14], [0.53, 12], [0.62, 38], [0.73, 62], [0.82, 63], [0.90, 53], [0.96, 42]],
+    knee: [[0, 26], [0.13, 40], [0.275, 21], [0.35, 38], [0.44, 86], [0.53, 114], [0.62, 114], [0.73, 90], [0.82, 63], [0.90, 38], [0.96, 26]],
+    foot: [[0, 2], [0.13, 10], [0.275, 72], [0.35, 90], [0.44, 104], [0.53, 98], [0.62, 72], [0.73, 32], [0.82, 6], [0.90, -6], [0.96, -3]],
+  },
+  sprint: { // flat out
+    speed: 9.4, stride: 4.2, duty: 0.225, hips: 0.925, bounce: 0.022, back: 0.05, pelvis: 15, chest: 24, twist: 12, hip: 9, width: 0.06, arm: [-6, 52], elbow: [92, 20],
+    thigh: [[0, 31], [0.11, 6], [0.225, -23], [0.30, -28], [0.40, -10], [0.50, 18], [0.60, 47], [0.71, 73], [0.80, 71], [0.88, 56], [0.95, 40]],
+    knee: [[0, 22], [0.11, 36], [0.225, 20], [0.30, 42], [0.40, 97], [0.50, 129], [0.60, 126], [0.71, 98], [0.80, 66], [0.88, 35], [0.95, 20]],
+    foot: [[0, 3], [0.11, 8], [0.225, 74], [0.30, 92], [0.40, 106], [0.50, 98], [0.60, 68], [0.71, 28], [0.80, 3], [0.88, -8], [0.95, -4]],
+  },
+};
+/** An arm in the frame of the chest: swung forward by f at the shoulder, bent by e at the elbow. */
+function swung(side, f, e) {
+  const F0 = f * DEG, E = e * DEG, out = 0.30 - 0.0014 * f, l = Math.hypot(1, out), U = [side * out / l, -Math.cos(F0) / l, Math.sin(F0) / l], inward = 0.34 + 0.0036 * f; // out to the side of the pads, the hand comes toward the middle in front
+  const D = [-side * inward * Math.sin(E), -Math.cos(F0) * Math.cos(E) + Math.sin(F0) * Math.sin(E), Math.sin(F0) * Math.cos(E) + Math.cos(F0) * Math.sin(E)], n = Math.hypot(...D), S = [side * 0.215, 1.515, 0], el = U.map((u, i) => S[i] + u * 0.305), hand = el.map((x, i) => x + D[i] / n * 0.27);
+  return { hand, in: 'chest', elbow: el.map((x, i) => (x - (S[i] + hand[i]) / 2) * 10), fingers: D, palm: [-side, -0.25, 0.1], shrug: [2, 0.13 * f] };
+}
+function runner(r) {
+  const T = 2 * Math.PI, poses = [], W = makeWorldPose(), [thigh, knee, foot] = [r.thigh, r.knee, r.foot].map(loopCurve);
   for (let k = 0; k < K; k++) {
-    const p = c.poses[k], ph = k / K;
-    // Lowest in mid-stance, highest in flight, twice a cycle.
-    p.root[1] = 0.925 - 0.026 * Math.cos(4 * Math.PI * (ph - 0.11)); p.root[2] = 0;
-    fk(p, 1, W);
-    for (let s = 0; s < 2; s++) {
-      const q = mod(ph + s * 0.5), hip = LEG[s].upper, th = THIGH(q) * DEG, sh = th - KNEE(q) * DEG, L1 = LEG[s].l1, L2 = LEG[s].l2;
-      // Feet track almost in line under the body at speed.
-      const x = (s ? -1 : 1) * 0.062, y = W.p[hip * 3 + 1] - L1 * Math.cos(th) - L2 * Math.cos(sh), z = W.p[hip * 3 + 2] + L1 * Math.sin(th) + L2 * Math.sin(sh);
-      solveLimb(W, LEG[s], x, y, z, 0, 0.2, 1, 1);
-      qAxis(t, 0, 1, 0, 0, PITCH(q) * DEG); qAxis(t, 4, 0, 1, 0, (s ? -1 : 1) * 4 * DEG);
-      const foot = LEG[s].end; qMul(W.q, foot * 4, t, 4, t, 0);
-      for (const b of [LEG[s].upper, LEG[s].lower, foot]) { const par = b === LEG[s].upper ? 0 : b - 1; qConj(t, 0, W.q, par * 4); qMul(p.q, b * 4, t, 0, W.q, b * 4); qNorm(p.q, b * 4); }
+    const p = k / K, f = Math.cos(T * (p - 0.25)), on = Math.cos(T * (p - r.duty / 2)), arm = (side, c) => swung(side, r.arm[0] + r.arm[1] * c, r.elbow[0] + r.elbow[1] * c - 10 * (1 - c * c)); // f = 1: left hand and right knee furthest ahead
+    const spec = extend(null, { hips: [0.012 * on, r.hips - r.bounce * Math.cos(2 * T * (p - r.duty / 2)), 0], turn: [r.pelvis, r.hip * f, 3 * on], spine: [r.chest - r.pelvis, -(r.twist + r.hip) * f, -3.6 * on], look: [0, 1.60, 12], L: arm(1, f), R: arm(-1, -f) });
+    solve(spec, makePose(), W); // where the hips are, for legs given as angles
+    for (const [key, s] of [['FL', 0], ['FR', 1]]) {
+      const q = mod(p + s * 0.5), L = LEG[s], h = L.upper * 3, th = thigh(q) * DEG, sh = th - knee(q) * DEG, side = s ? -1 : 1, pitch = foot(q), v = [0, 0, 0], t = new Float64Array(8), toe = (L.end + 1) * 3;
+      qAxis(t, 0, 1, 0, 0, pitch * DEG); qRot(v, 0, t, 0, OFFSET[toe], OFFSET[toe + 1], OFFSET[toe + 2]);
+      spec[key] = { at: [side * r.width + v[0], W.p[h + 1] - L.l1 * Math.cos(th) - L.l2 * Math.cos(sh) + v[1], W.p[h + 2] + L.l1 * Math.sin(th) + L.l2 * Math.sin(sh) + v[2] - r.back], heel: pitch, yaw: side * 4, roll: 0, knee: [0, 0.2, 1] };
     }
-    // The body sways under the planted foot far less than at a jog.
-    p.root[0] *= 0.5;
-    void v;
+    poses.push(solve(spec, makePose()));
   }
-  return c;
+  return { poses, speed: r.speed, stride: r.stride, duty: r.duty, time: r.stride / r.speed };
 }
 
 /**
@@ -209,8 +218,8 @@ function shuffle({ speed, cadence, duty, hips, lift, width, pitch = 31, spine = 
   });
 }
 
-/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. */
-function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
+/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. behind: how far the outside (right) foot stays back. */
+function chop({ stance, hips, width, lift, speed, cadence, duty, sway, behind = 0 }) {
   const hand = (side) => ({ hand: [side * 0.155, 1.235, 0.335], in: 'chest', elbow: [side * 0.8, -1, -0.5], fingers: [-side * 0.1, 0.9, 0.75], palm: [-side * 0.35, -0.6, 1] });
   const base = extend(stance, { hips: [0, hips, 0], L: hand(1), R: hand(-1) }), turn = base.turn;
   return authoredCycle({
@@ -221,7 +230,26 @@ function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
       s.turn = [turn[0], 2 * Math.sin(2 * Math.PI * p), -2.5 * c]; s.spine = [base.spine[0], -2 * Math.sin(2 * Math.PI * p), 2.5 * c];
       return s;
     },
-    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a + side * behind / 2], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+  });
+}
+
+/**
+ * The passer, a right-hander. In the pocket (hitch) his left shoulder and left foot point up the field and his weight goes from foot to
+ * foot, never flat, never still. On the way back (drop) he runs sideways: the left leg crosses in front of the right one, the hips turn
+ * away with it and open again, while the shoulders stay level and half turned, the ball at his chest and his eyes on the defense.
+ */
+function passer({ speed, cadence, duty, hips, lift, dir, pelvis, swing, chest, L, R, shift, heel }) {
+  const base = extend(POSES.hold, { hips: [0, hips, 0], look: [0, 1.5, 9] }), T = 2 * Math.PI;
+  return authoredCycle({
+    speed, cadence, duty,
+    body: (p) => {
+      const s = extend(base, {}), on = Math.cos(T * (p - duty / 2)), turn = pelvis - swing * Math.cos(T * (p - 0.02)), bob = Math.cos(2 * T * (p - duty / 2));
+      s.hips = [0, hips - 0.011 * bob, shift * on]; s.turn = [7, turn, 0]; s.spine = [5, chest - turn - 0.25 * swing * Math.cos(T * p), 0];
+      for (const k of ['L', 'R']) s[k].hand[1] += 0.010 * bob;
+      return s;
+    },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.42, pull: 0.8 })(p), f = s ? R : L, off = smooth((p - D * 0.55) / 0.2) * (1 - smooth((p - D - 0.12) / 0.3)); return { at: [f[0], y, f[1] + a * dir], heel: 3 + heel * off, yaw: f[2], roll: 0, knee: [s ? -0.12 : 0.12, 0, 1] }; },
   });
 }
 
@@ -232,16 +260,18 @@ export const GAIT_CLIPS = ['style:Neutral_FW', 'cmu:16_35', 'cmu:16_36', 'cmu:02
 export function buildGaits(clips) {
   const out = [], add = (name, family, c, dir, curl) => { const { data, neutral } = cycleFrames(c, dir, curl); out.push({ name, family, speed: c.speed, stride: c.stride, duty: c.duty, neutral, data, poses: c.poses }); };
   const walk = setLean(capturedCycle(clips, ['style:Neutral_FW'], 0.85, 1.1, 6), 3, 5);
-  const jog = setLean(capturedCycle(clips, ['cmu:16_35', 'cmu:16_36', 'cmu:02_03'], 2.5, 3.3), 6, 9);
-  const run = setLean(capturedCycle(clips, ['cmu:16_45', 'cmu:16_46', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11'], 3.4, 4.8), 7, 14);
-  const fast = setLean(capturedCycle(clips, ['cmu:104_48', 'cmu:102_10', 'cmu:102_05', 'cmu:127_08', 'cmu:127_07'], 4.3, 5.6), 10, 17);
-  const sprint = sprintCycle(fast);
-  add('walk', 'fwd', walk, 1, 0.35); add('jog', 'fwd', jog, 1); add('run', 'fwd', run, 1); add('fast', 'fwd', fast, 1); add('sprint', 'fwd', sprint, 1, 0.3);
+  const jog = setLean(capturedCycle(clips, ['cmu:16_35', 'cmu:16_36', 'cmu:02_03'], 2.5, 3.3), 9, 14);
+  const run = setLean(capturedCycle(clips, ['cmu:16_45', 'cmu:16_46', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11'], 3.4, 4.8), 13, 21);
+  add('walk', 'fwd', walk, 1, 0.45); add('jog', 'fwd', jog, 1, 0.55); add('run', 'fwd', run, 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55);
   add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.2, duty: 0.60, hips: 0.90, pitch: 17, spine: 13, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
   add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.835, pitch: 29, spine: 19, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
   add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
   add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
   add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.06, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
+  // The pass set: sunk between feet that never come together, flat quick steps back, the outside foot behind the inside one.
+  add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.04, speed: 2.2, cadence: 4.6, duty: 0.6, sway: 0.03, behind: 0.24 }), 1, 0.3);
+  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.62, hips: 0.888, lift: 0.045, dir: 1, pelvis: -56, swing: 3, chest: -46, L: [0.11, 0.30, -32], R: [-0.13, -0.27, -82], shift: 0.035, heel: 14 }), 1, 0.3);
+  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.895, lift: 0.12, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
   return out;
 }
 export { OFFSET };

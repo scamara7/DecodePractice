@@ -16,7 +16,7 @@ export class Session {
     this.motion = motion;
     this.sim = new Sim({ ...options, animate: motion });
     this.prev = Array.from({ length: MEN }, makeWorldPose); this.cur = Array.from({ length: MEN }, makeWorldPose); this.out = Array.from({ length: MEN }, makeWorldPose);
-    this.ballPrev = makeBallView(); this.ballCur = makeBallView(); this.ballOut = makeBallView(); this.slip = { x: 0, y: 0, z: 0 };
+    this.ballPrev = makeBallView(); this.ballCur = makeBallView(); this.ballOut = makeBallView(); this.slip = { x: 0, y: 0, z: 0 }; this.let = { x: 0, y: 0, z: 0 };
     this.rec = new Recorder(26); this.facts = new Facts(); this.card = null; this.films = []; this.keep = 10; this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0;
     this.pose(); this.settle();
   }
@@ -64,7 +64,7 @@ export class Session {
       const x = this.ballPrev.p.x, y = this.ballPrev.p.y, z = this.ballPrev.p.z, S = this.slip; this.inHands(s.players[b.holder], v);
       // a caught ball flies the last bit into the hands instead of being there at once
       if (caught) { S.x = x - v.p.x; S.y = y - v.p.y; S.z = z - v.p.z; if (Math.hypot(S.x, S.y, S.z) > 1.6) S.x = S.y = S.z = 0; }
-      S.x *= 0.62; S.y *= 0.62; S.z *= 0.62; v.p.x += S.x; v.p.y += S.y; v.p.z += S.z;
+      S.x *= 0.62; S.y *= 0.62; S.z *= 0.62; v.p.x += S.x; v.p.y += S.y; v.p.z += S.z; this.hike(v);
     } else {
       if (released) { this.slip.x = v.p.x - b.p.x; this.slip.y = v.p.y - b.p.y; this.slip.z = v.p.z - b.p.z; }
       // the drawn ball leaves the drawn hand, then joins the simulated flight within a few frames
@@ -72,6 +72,15 @@ export class Session {
       v.p.x = b.p.x + this.slip.x; v.p.y = b.p.y + this.slip.y; v.p.z = b.p.z + this.slip.z;
       v.axis.x = b.axis.x; v.axis.y = b.axis.y; v.axis.z = b.axis.z; v.roll = (v.roll + (b.spin || 0) / 60) % (Math.PI * 2);
     }
+  }
+  /** The snap. The rules give the passer the ball at once; the eye wants to see it leave the grass in the centre's hand and, in the gun, fly back nose over tail. */
+  hike(v) {
+    const s = this.sim, p = s.play, gun = s.players[p.qb].ai.gun, off = gun ? 0.10 : 0.13, end = gun ? 0.35 : 0.13, o = this.let; if (!p.snapped || p.special || p.t >= end || s.ball.holder !== p.qb) return;
+    let k = p.t / off; if (k <= 1) { // still in his hand
+      const c = s.players.find((e) => e.slot === 'C' && e.side === 'O'); tipWorld(this.cur[c.id], TIP.palmR, _a); const u = Math.min(1, k * 2.2), x = gun ? _a[0] : v.p.x, y = gun ? _a[1] : v.p.y, z = gun ? _a[2] : v.p.z, w = gun ? u : k;
+      o.x = p.ballX + (x - p.ballX) * w; o.y = 0.1 + (y - 0.1) * w; o.z = p.losZ + (z - p.losZ) * w; v.p.x = o.x; v.p.y = o.y; v.p.z = o.z;
+    } else { k = (p.t - off) / (end - off); v.p.x = o.x + (v.p.x - o.x) * k; v.p.y = o.y + (v.p.y - o.y) * k + 0.42 * k * (1 - k); v.p.z = o.z + (v.p.z - o.z) * k; }
+    const a = gun ? p.t / end * 2.1 : 0; v.axis.x = 0.12; v.axis.y = Math.sin(a); v.axis.z = Math.cos(a) * -p.dir;
   }
   /** Ball held: in the crook of the carrying arm, or between the passer's hands. Just caught: in the hands that caught it. */
   inHands(e, v) {

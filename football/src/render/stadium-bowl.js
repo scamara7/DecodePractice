@@ -248,9 +248,9 @@ export function bowlMaterial(shared, { crowd = 1 } = {}) {
     side: THREE.DoubleSide, uniforms: { uCrowd: { value: crowd } },
     vertex: /* glsl */`
       attribute vec4 aColor, aLight;
-      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec4 vLight; flat varying int vKind;
+      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec4 vLight; varying float vWhat;
       void main() {
-        vPos = position; vNor = normal; vColor = aColor.rgb * aColor.rgb; vUv = uv; vLight = aLight; vKind = int(aColor.a * 255. + .5);
+        vPos = position; vNor = normal; vColor = aColor.rgb * aColor.rgb; vUv = uv; vLight = aLight; vWhat = aColor.a * 255.;                // a whole number, the same at all corners; not "flat", see athlete-shader.js
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -258,9 +258,9 @@ export function bowlMaterial(shared, { crowd = 1 } = {}) {
     fragment: /* glsl */`
       ${LIGHT_GLSL}${PLAN_GLSL}${NOISE_GLSL}
       uniform float uCrowd;
-      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec4 vLight; flat varying int vKind;
+      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec4 vLight; varying float vWhat;
       void main() {
-        vec3 n = normalize(vNor) * (gl_FrontFacing ? 1. : -1.), col = vColor, glow = vec3(0);
+        int vKind = int(vWhat + .5); vec3 n = normalize(vNor) * (gl_FrontFacing ? 1. : -1.), col = vColor, glow = vec3(0);
         vec2 w = fwidth(vUv); float ao = 1., far = clamp(w.x * 1.5, 0., 1.);
         vec4 light = vLight;
         if (vKind == ${KIND.seat}) {

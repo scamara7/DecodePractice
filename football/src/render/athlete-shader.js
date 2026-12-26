@@ -94,15 +94,18 @@ void athlete() {
 const vertexVaryings = /* glsl */`
 varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;            // two painting coordinates, open sky 0..1, inside of the garment 0..1
-flat varying ivec2 vId;         // part, person
-flat varying vec4 vWork0, vWork1;     // how he stands, see stance() in athlete-folds.js
+// The same at all corners of a triangle, and still not "flat": with flat ones the browsers on Macs, iPhones and Windows take
+// every draw call apart (they rewrite the index list or add a geometry shader), which costs more than everything else here.
+varying vec2 vWho;              // part, person
+varying vec4 vWork0, vWork1;    // how he stands, see stance() in athlete-folds.js
 `;
 
 const fragmentHead = (P, J, head) => /* glsl */`
 varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;
-flat varying ivec2 vId;
-flat varying vec4 vWork0, vWork1;
+varying vec2 vWho;
+varying vec4 vWork0, vWork1;
+ivec2 vId;                      // part, person
 uniform highp sampler2D uLook, uBones;
 uniform sampler2D uDigits, uNames, uLogos;
 uniform highp sampler2DArray uFolds;
@@ -150,7 +153,7 @@ vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetc
 ${clothPaint(P, J)}
 ${headPaint(P, head)}
 void uniformPaint(inout Paint o) {
-  int part = vId.x;
+  vId = ivec2(vWho + 0.5); int part = vId.x;
   vec3 p = vBind, bn = normalize(vBindNormal);
   float u = vPaint.x, v = vPaint.y, side = sign(p.x), ax = abs(p.x), seed = slot(${SLOT.extra}).y;
   float near = clamp(1.25 - length(fwidth(p)) * 900.0, 0.0, 1.0) * uDetail;      // 1 when a millimetre covers a pixel
@@ -196,7 +199,7 @@ export function athleteMaterial(header, uniforms) {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = swap(s.vertexShader, {
       '#include <common>': '#include <common>\n' + vertexHead(P, header) + vertexVaryings, ...skinned,
-      '#include <project_vertex>': `#include <project_vertex>\n vBind = athBind; vBindNormal = athTurn; vPaint = vec4(aPaint.yz * 1e-4, athSky < 0.0 ? mod(aPaint.w, 256.0) / 255.0 : athSky, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5)); vWork0 = texelFetch(uBones, ivec2(${TEXELS}, vId.y), 0); vWork1 = texelFetch(uBones, ivec2(${TEXELS + 1}, vId.y), 0);`,
+      '#include <project_vertex>': `#include <project_vertex>\n vBind = athBind; vBindNormal = athTurn; vPaint = vec4(aPaint.yz * 1e-4, athSky < 0.0 ? mod(aPaint.w, 256.0) / 255.0 : athSky, floor(aPaint.w / 256.0) * 0.01); vWho = vec2(aPaint.x, aWho.x); vWork0 = texelFetch(uBones, ivec2(${TEXELS}, int(aWho.x + 0.5)), 0); vWork1 = texelFetch(uBones, ivec2(${TEXELS + 1}, int(aWho.x + 0.5)), 0);`,
     });
     s.fragmentShader = swap(s.fragmentShader, {
       '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints, header.bones.indexOf('head') * 3),

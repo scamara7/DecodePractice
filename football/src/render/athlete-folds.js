@@ -45,7 +45,7 @@ export function stance(W, out, o) {
   seen(q, O.thighR, O.shinR, 0, -1, 0, _v); out[o + 7] = part(Math.atan2(-_v[2], -_v[1]), 0.38, 1.62);
 }
 
-/** GLSL. Needs uFolds, ARM0.., LEG0.. and the flat varyings vWork0 (bend, turn, arms) and vWork1 (hips, knees). */
+/** GLSL. Needs uFolds, ARM0.., LEG0.. and the varyings vWork0 (bend, turn, arms) and vWork1 (hips, knees). */
 export const foldPaint = (J) => {
   const sub = (a, b) => a.map((x, i) => x - b[i]), len = (a) => Math.hypot(...a), norm = (a) => a.map((x) => x / len(a)), add = (a, b) => a.map((x, i) => x + b[i]), dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
   const arm = norm(sub(J.arm[1], J.arm[0])), d1 = norm(sub(J.leg[1], J.leg[0])), d2 = norm(sub(J.leg[2], J.leg[1])), n = norm(add(d1, d2)), m = norm(sub(d1, d2)), fore = len(sub(J.leg[1], J.leg[0]));

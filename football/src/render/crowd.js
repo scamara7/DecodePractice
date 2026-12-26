@@ -140,7 +140,7 @@ function fanMaterial(shared, uniforms, smooth) {
     uniforms, side: THREE.DoubleSide, defines: smooth ? { SMOOTH: 1 } : {}, alphaToCoverage: smooth,
     vertex: /* glsl */`${LIGHT_GLSL}${PLAN_GLSL}${FAN_GLSL}${SEAT_GLSL}${PEOPLE_GLSL}
       attribute float aSeat;
-      varying vec2 vUv; flat varying vec4 vEdge; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
+      varying vec2 vUv; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;         // all but vUv are the same on the whole card; not "flat", see athlete-shader.js
       /** Turn toward the ball, as far as a seat allows. */
       float gazeTurn(vec3 p, float yaw) { float g = atan(uHabit.z - p.x, uHabit.w - p.z) - yaw; g = mod(g + PI, PI2) - PI; return clamp(g, -.85, .85); }
       void main() {
@@ -160,7 +160,7 @@ function fanMaterial(shared, uniforms, smooth) {
         on.x += f.sway * (.012 + .030 * f.stand) * on.y;                                              // weight goes from foot to foot
         on.y += (f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45) + hop(r, uTime) * f.up * uWave.w * .24;
         vec3 W = p + right * on.x + up * on.y + to * .06;
-        vUv = mix(place.xy, place.zw, vec2(x, q.y)); vEdge = place;
+        vUv = mix(place.xy, place.zw, vec2(x, q.y));
         vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb;
         if (!staff && uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
         vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI;
@@ -169,7 +169,7 @@ function fanMaterial(shared, uniforms, smooth) {
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv; flat varying vec4 vEdge; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
+      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
       void main() {
         vec4 own = texture(uOwn, vUv), dye = texture(uDyeLight, vUv); float a = own.a;
         #ifdef SMOOTH

@@ -282,8 +282,8 @@ export function stepAnim(e, dt) {
   let sum = 0; for (let i = 0; i < KINDS; i++) sum += a.fam[i]; for (let i = 0; i < KINDS; i++) a.fam[i] /= sum;
   // Sides change only while the shuffle has no weight, or slowly enough to pass through zero speed.
   if (a.fam[2] < 0.05 || sp < 0.5) a.sideSign = a.dx >= 0 ? 1 : -1;
-  const open = kind === 0 ? clamp(rel, -72 * DEG, 72 * DEG) : kind === 1 ? clamp(rel - Math.sign(rel) * PI, -55 * DEG, 55 * DEG) : 0;
-  a.hip = jumped ? 0 : damp(a.hip, open * smoothstep(0.4, 2.2, sp), 9, dt); if (Math.abs(a.hip) < 1e-4) a.hip = 0;
+  const open = kind === 0 ? clamp(rel, -72 * DEG, 72 * DEG) : kind === 1 ? clamp(rel - Math.sign(rel) * PI, -55 * DEG, 55 * DEG) : kind > 4 ? clamp(wrap(a.ahead - yaw) * (kind === 6 ? 0.75 : 0.5), -60 * DEG, 60 * DEG) : 0; // (his eyes and shoulders follow the read, a passer's legs stay with the drop)
+  a.hip = jumped ? 0 : damp(a.hip, open * (kind > 4 ? 1 : smoothstep(0.4, 2.2, sp)), 9, dt); if (Math.abs(a.hip) < 1e-4) a.hip = 0;
 
   // ---- phase: distance covered over stride length, with a minimum rhythm for busy feet
   // Digging out of a start he already runs like a faster man, with short quick steps.
@@ -307,7 +307,7 @@ export function stepAnim(e, dt) {
   for (let s = 0; s < 2; s++) a.carry[s] = jumped ? +(side === s) : damp(a.carry[s], +(side === s), 12, dt);
   a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 9, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
-  a.leanX = damp(a.leanX, Math.atan(fx / G) * 0.62 * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? 0.30 : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
+  a.leanX = damp(a.leanX, Math.atan(fx / G) * 0.62 * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
   a.tipX = damp(a.tipX, clamp(wx * cy - wz * sy, -0.6, 0.6), 30, dt); a.tipZ = damp(a.tipZ, clamp(wx * sy + wz * cy, -0.6, 0.6), 30, dt);

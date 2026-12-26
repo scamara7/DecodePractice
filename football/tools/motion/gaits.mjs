@@ -283,8 +283,8 @@ export function buildGaits(clips) {
   add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.06, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
   // The pass set: sunk between feet that never come together, flat quick steps back, the outside foot behind the inside one.
   add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.04, speed: 2.2, cadence: 4.6, duty: 0.6, sway: 0.03, behind: 0.24 }), 1, 0.3);
-  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.62, hips: 0.888, lift: 0.045, dir: 1, pelvis: -56, swing: 3, chest: -46, L: [0.11, 0.30, -32], R: [-0.13, -0.27, -82], shift: 0.035, heel: 14 }), 1, 0.3);
-  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.895, lift: 0.12, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
+  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.62, hips: 0.850, lift: 0.05, dir: 1, pelvis: -58, swing: 4, chest: -48, L: [0.12, 0.37, -30], R: [-0.14, -0.33, -82], shift: 0.045, heel: 14 }), 1, 0.3);
+  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.875, lift: 0.075, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
   return out;
 }
 export { OFFSET };

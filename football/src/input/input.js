@@ -1,6 +1,6 @@
 // Thumbs, keys and pads in; one command for the simulation out.
 //
-//   createInput(canvas, uiRoot, bus) -> { poll(mode), lastDevice, rumble(strength 0..1, ms), dispose() }
+//   createInput(canvas, uiRoot, bus) -> { poll(mode), lastDevice, feel(event, sim, me), dispose() }
 //
 // poll(mode) is called once per drawn frame with the HUD mode ('offPre' 'pass' 'run' 'air' 'def' ...) and returns
 // the user command of docs/ARCHITECTURE.md. It is always the same object, and the simulation empties its
@@ -15,6 +15,7 @@
 
 import { PAD, awake, loadKeys, loadPads } from './bindings.js';
 import { loadSettings } from '../config.js';
+import { feelOf, TICK } from './feel.js';
 
 const DEAD = 0.16;               // of a stick's travel, under a thumb; a pad's own is a setting, for no two are worn alike
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
@@ -29,10 +30,11 @@ const BLOCKS = 'button, .result, .sheet, .panel, .screen, .film-desk, .film-h';
 const FLICKS = { // what a swipe on the open half of the screen does
   pass: { left: 'prevRead', right: 'nextRead' }, rpo: { left: 'prevRead', right: 'nextRead' },
   run: { left: 'jukeL', right: 'jukeR', up: 'truck', down: 'spin' },
-  def: { up: 'hitstick', down: 'dive', left: 'switch', right: 'switch' },
+  def: { up: 'hitstick', down: 'dive', left: 'switchL', right: 'switchR' },
   airO: { up: 'catchHigh', down: 'catchSecure', left: 'catchRun', right: 'catchRun' },
-  airD: { up: 'swat', down: 'pick', left: 'switch', right: 'switch' },
+  airD: { up: 'swat', down: 'pick', left: 'switchL', right: 'switchR' },
 };
+const PLAIN = { switchL: 'switch', switchR: 'switch' }; // the same thing, with a side
 const CLICK = { mesh: 'keep', run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
 const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
@@ -76,16 +78,16 @@ export function createInput(canvas, uiRoot, bus) {
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
-    else push(name === 'look' ? { look: id } : name);
+    else push(name === 'look' ? { look: id } : name); name = PLAIN[name] || name;
     again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
-    bus.emit('act', { name, id, device });
+    bus.emit('act', { name, id, device }); if (TICK[name]) rumble(0, 0.22, 25);
   }
   /** to: the man whose own button it is. Without one it goes to whomever the quarterback looks at when the button comes up. */
   function charge(on, who, to) {
     if (on) {
       if (!AIMS.has(mode) || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
       charging = who; if (to === undefined) { act('chargeStart'); return; }
-      push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device });
+      push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device }); rumble(0, 0.22, 25);
     } else if (charging === who) { charging = null; if (AIMS.has(mode)) act('chargeEnd'); }
   }
   /** The throw is off: he pulled it down, or the hand left the glass without letting go. */
@@ -375,17 +377,20 @@ export function createInput(canvas, uiRoot, bus) {
   }
   const stamps = [];
 
-  function rumble(strength = 0.5, ms = 100) {
-    if (!set.haptics || strength <= 0) return;
-    const s = clamp(strength, 0, 1);
+  let felt = 0, until = 0;
+  /** heavy, light: the two motors, 0..1. A new effect ends the one before it: a tick may not cut off a hit. */
+  function rumble(heavy, light, ms) {
+    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; until = t + ms;
     if (device === 'pad') {
       const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator);
-      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: s * 0.6 })?.catch?.(() => {});
-    } else if (device === 'touch') navigator.vibrate?.(Math.round(ms * s));
+      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {});
+    } else if (device === 'touch' && heavy > 0) navigator.vibrate?.(Math.round(ms * Math.min(1, 0.2 + heavy)));
   }
+  /** Something happened on the field: if it was the player's own man, he feels it. */
+  function feel(e, sim, me) { const f = feelOf(e, sim, me, sim.settings.user); if (f) rumble(...f); }
 
   return {
-    poll, rumble,
+    poll, feel,
     get lastDevice() { return device; },
     dispose() { release(); cancelAnimationFrame(raf); for (const f of offs) f(); offs.length = 0; },
   };

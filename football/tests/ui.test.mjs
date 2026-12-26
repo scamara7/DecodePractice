@@ -13,6 +13,7 @@ import { clockText, ordinal, quarterText } from '../src/ui/dom.js';
 import { TEAMS } from '../src/football/teams.js';
 import { inkOn, contrast } from '../src/ui/color.js';
 import { createInput, shape, flickDir } from '../src/input/input.js';
+import { feelOf } from '../src/input/feel.js';
 
 test('no two controls fire together on the default keys or on a pad', () => {
   const keys = defaultKeys();
@@ -194,4 +195,11 @@ test('a gamepad: edges once, the right trigger throws from the pocket and sprint
   assert.equal(r.input.lastDevice, 'pad'); assert.equal(r.heard.filter((x) => x[0] === 'device').pop()[1].brand, 'ps');
   r.bus.emit('menu', { open: true }); press('A'); r.frame(); r.frame();
   assert.deepEqual(r.heard.filter((x) => x[0] === 'nav').map((x) => x[1].dir), ['up', 'ok']);
+});
+
+test('the pad shakes for his own man only, and harder for a harder hit', () => {
+  const sim = { players: [{ id: 0, team: 0 }, { id: 1, team: 1 }, { id: 2, team: 0 }] };
+  assert.equal(feelOf({ type: 'hit', a: 1, b: 2, impulse: 600 }, sim, 0, 0), null);
+  const soft = feelOf({ type: 'hit', a: 1, b: 0, impulse: 120 }, sim, 0, 0), hard = feelOf({ type: 'hit', a: 1, b: 0, impulse: 600 }, sim, 0, 0); assert.ok(hard[0] > soft[0] && hard[2] > soft[2]);
+  assert.ok(feelOf({ type: 'juke', by: 0 }, sim, 0, 0)); assert.equal(feelOf({ type: 'juke', by: 1 }, sim, 0, 0), null); assert.ok(feelOf({ type: 'catch', by: 2 }, sim, 0, 0));
 });

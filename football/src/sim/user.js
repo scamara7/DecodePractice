@@ -36,6 +36,7 @@ export function userPlayer(sim) {
 }
 
 const PASSER = new Set(['nextRead', 'prevRead', 'look', 'chargeStart', 'chargeTo', 'chargeEnd', 'chargeCancel', 'pumpfake', 'throwAway', 'tuck']);
+const SWITCH = { switch: 2, switchL: -1, switchR: 1 };
 const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 
 export function applyUser(sim, cmd, dt) {
@@ -51,18 +52,19 @@ export function applyUser(sim, cmd, dt) {
       else if (name === 'switch') switchDefender(sim); else if (name === 'deepMan') { let d = null; for (const q of sim.defense()) if (!d || (q.p.z - d.p.z) * play.dir > 0) d = q; if (d) play.userDef = d.id; }
       continue;
     }
-    if (g.phase !== 'live') continue;
+    if (g.phase !== 'live') continue; if (SWITCH[name]) { if (!off) switchDefender(sim, SWITCH[name], cmd.camYaw || 0); continue; }
     if (off && inMesh(sim)) { // keep it, throw it, or do nothing and let him have it
       if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart' || name === 'chargeTo') { if (pull(sim, name === 'chargeTo' ? sim.players[a.chargeTo] : null)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
       continue;
     }
     const passer = off && e.id === play.qb && e.hasBall && !e.ai.runner && play.off.kind === 'pass';
     if (passer && PASSER.has(name)) pocket(sim, e, name, a);
-    else if (e.hasBall && (e.ai.runner || !off)) { if (name === 'skill') bestMove(sim, e); else runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); }
+    else if (e.hasBall && (e.ai.runner || !off)) { if (!move(sim, e, name)) play.wish = { name, by: e.id, till: sim.t + EARLY }; }
     else if (CATCH[name]) e.ai.catchMode = CATCH[name];
     else if (!off) defend(sim, e, name);
   }
   if (g.phase !== 'live') return;
+  const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name); }
   const c = play.charge; if (c) { c.t += dt; c.power = clamp(c.t / CHARGE, 0, 1); c.mph = toMph(lerp(14.5, 22.5 + 4.8 * (sim.players[play.qb].rt.throwPower ?? 80) / 100, c.power)); }
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
@@ -75,12 +77,15 @@ export function applyUser(sim, cmd, dt) {
   if (m > 0.12) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet
     const x = sx * my - cz * mx, z = cz * my + sx * mx;
-    const passer = e.id === play.qb && e.hasBall && !e.ai.runner, v = Math.min(1, m) * e.ph.vmax * (cmd.sprint ? 1 : carrying ? 0.86 : 0.92);
+    const passer = e.id === play.qb && e.hasBall && !e.ai.runner, v = Math.min(1, m) * e.ph.vmax * (cmd.sprint ? 1 : carrying ? 0.86 : passer ? lerp(0.5, 0.92, clamp((W.t - 0.25) / 0.35, 0, 1)) : 0.92); // in the pocket a short push is a step to the side with his eyes up, a long one is a run
     e.cmd.x = (x / m) * v; e.cmd.z = (z / m) * v; e.cmd.sprint = cmd.sprint || 0; e.ai.steered = true;
     if (passer) { const r = sim.players[play.focus]; e.cmd.yaw = r && v < 5.4 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null; if ((e.p.z - play.losZ) * play.dir > -0.2) e.ai.runner = true; } else e.cmd.yaw = null;
   } else if (carrying && e.ai.steered) { e.cmd.x *= 0.8; e.cmd.z *= 0.8; }           // he had the wheel and let go: slow down
 }
 
+/** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
+const EARLY = 0.16;
+function move(sim, e, name) { const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) sim.play.wish = null; return ok; }
 function pocket(sim, e, name, a) {
   const play = sim.play;
   if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1);
@@ -95,8 +100,7 @@ function pocket(sim, e, name, a) {
 }
 
 function defend(sim, e, name) {
-  if (name === 'switch') switchDefender(sim);
-  else if (name === 'skill' || name === 'tackle') e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true };
+  if (name === 'skill' || name === 'tackle') e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true };
   else if (name === 'dive' || name === 'hitstick' || name === 'strip') e.tackle = { on: sim.ball.holder, style: name === 'hitstick' ? 'hit' : name, asked: true };
   else if (name === 'swat' || name === 'pick') e.ai.ballMode = name;
 }
@@ -132,11 +136,20 @@ export function cycleRead(sim, step) {
   setFocus(sim, r[(i + step + r.length) % r.length]);
 }
 
-function switchDefender(sim) {
-  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, had = sim.settings.user === sim.play.offTeam, key = had ? 'userCover' : 'userDef', now = sim.play[key]; let list = (had ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
+/**
+ * Another man. Whoever could be at the ball first, one after the other when the button is pressed again. side -1, 1: the next one
+ * to the left or right of the picture.
+ */
+function switchDefender(sim, side = 2, camYaw = 0) {
+  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, h = sim.carrier(), had = sim.settings.user === sim.play.offTeam, key = had ? 'userCover' : 'userDef', now = sim.play[key]; let list = (had ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
   if (pre) { // walk across the back seven from left to right
     list = list.filter((d) => !d.assign || d.assign.do !== 'rush').sort((a, b) => (b.p.x - a.p.x) * sim.play.dir); if (!list.length) return; const i = list.findIndex((d) => d.id === now); sim.play.userDef = list[(i + 1) % list.length].id; return;
   }
-  let best = null, bd = 1e9; for (const d of list) { if (d.id === now) continue; const q = Math.hypot(d.p.x - c.x, d.p.z - c.z) + (d.engaged ? 4 : 0); if (q < bd) { bd = q; best = d; } }
+  const S = sim.play.swap && sim.t - sim.play.swap.at < 1.6 ? sim.play.swap : (sim.play.swap = { at: 0, seen: [] }), me = sim.players[now]; S.at = sim.t; if (now >= 0 && !S.seen.includes(now)) S.seen.push(now); if (side === 2 && list.every((d) => S.seen.includes(d.id))) S.seen = [now];
+  let best = null, bd = 1e9; for (const d of list) {
+    if (d.id === now || side === 2 && S.seen.includes(d.id)) continue; let t = 0.4; if (h) for (let i = 0; i < 2; i++) t = Math.min(4, Math.hypot(c.x + h.v.x * t - d.p.x, c.z + h.v.z * t - d.p.z) / d.ph.vmax); else t = Math.hypot(c.x - d.p.x, c.z - d.p.z) / d.ph.vmax;
+    let q = t + (d.engaged ? 0.8 : 0); if (side !== 2 && me) { const r = ((d.p.z - me.p.z) * Math.sin(camYaw) - (d.p.x - me.p.x) * Math.cos(camYaw)) * side; if (r < 0.7) continue; q = r / 7 + q * 0.6; }
+    if (q < bd) { bd = q; best = d; }
+  }
   if (best) sim.play[key] = best.id;
 }

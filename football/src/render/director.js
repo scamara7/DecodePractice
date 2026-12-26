@@ -122,7 +122,7 @@ const SHOTS = {
     let off = wrap(to - base); if (!c.live) off = clamp(off * 0.6, -0.5, 0.5); else if (Math.abs(off) < 0.9) off *= 0.8;
     const was = s.dyaw ?? off, k = s.fresh ? 1 : 1 - Math.exp(-(c.live ? 3.2 : 4) * clamp01((D - 1.6) / 4) * s.dt); s.dyaw = was + wrap(off - was) * k; const yaw = base + s.dyaw, far = clamp((D - 4) / 16, 0, 1);
     F.clear().man(u, G.low).man(b, G.high); if (duty) F.soft(u, duty, 0.8, G.high); company(c, s, u, G.high);
-    const big = BIG(c); return hold(c, s, yaw, tall ? -0.42 : big ? -0.165 : -0.27, tall ? 46 : big ? 40 : 38, tall ? lerp(8.6, 12.5, far) : lerp(8, big ? 9.6 : 10.5, far), big ? 14 : 17, big ? 4.6 : 5, v, { hy: big ? 1 : 0.8 });
+    const big = BIG(c); return hold(c, s, yaw, tall ? -0.42 : big ? -0.19 : -0.27, tall ? 46 : big ? 40 : 38, tall ? lerp(8.6, 12.5, far) : lerp(8, big ? 9.6 : 10.5, far), big ? 14 : 17, big ? 4.6 : 5, v, { hy: big ? 1 : 0.8 });
   },
   ...KICK_SHOTS,
   // His men run down under a kick. He is at the lower edge, the man they are after at the upper one; the field stays the way round it was.

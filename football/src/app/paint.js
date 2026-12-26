@@ -60,8 +60,8 @@ export class FieldPaint {
     this.eye = lerp(this.eye, eyes && s.eyes && (live || s.phase === 'presnap') ? 1 : 0, 1 - Math.exp(-dt * 12));
     if (this.eye > 0.02 && s.focus >= 0 && !(s.key >= 0)) {
       const f = where(s.focus), q = where(s.qb);
-      g.disc(f.x, f.z, 0.82, INK.eyes, 0.8 * this.eye); g.ring(f.x, f.z, 1.02, INK.eyes, 0.9 * this.eye, { width: 0.06 });
-      if (live) g.line(q.x, q.z, f.x, f.z, INK.eyes, 0.16 * this.eye, { width: 0.07, dash: 0.8, phase: -time * 3 });
+      g.disc(f.x, f.z, 0.82, INK.eyes, 0.34 * this.eye); g.ring(f.x, f.z, 1.02, INK.eyes, 0.9 * this.eye, { width: 0.06 });
+      const k = 1 + 2.4 / Math.max(3, Math.hypot(f.x - q.x, f.z - q.z)); if (live) g.cone(q.x, q.z, lerp(q.x, f.x, k), lerp(q.z, f.z, k), 4.2, INK.eyes, 0.2 * this.eye); // where his eyes are, the defence sees it too
     }
     if (s.key >= 0 && eyes) { const k = where(s.key), q = where(s.qb), beat = 0.5 + 0.5 * Math.sin(time * 9); g.ring(k.x, k.z, 0.95 + 0.12 * beat, INK.gain, 0.95, { width: 0.1 }); g.disc(k.x, k.z, 0.8, INK.gain, 0.28); if (live) g.line(q.x, q.z, k.x, k.z, INK.gain, 0.5, { width: 0.07, dash: 0.8, phase: -time * 3 }); }
     if (s.kick && user) { const k = s.kick; if (k.ring) { g.ring(k.x, k.z, 2.2, INK.ball, 0.95, { width: 0.16 }); g.disc(k.x, k.z, 0.45, INK.ball, 0.9); } g.line(k.x0, k.z0, k.x1, k.z1, INK.ball, 0.55, { width: 0.12, dash: 1.2 }); }

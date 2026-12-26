@@ -6,7 +6,7 @@ import { f, OPEN, SHUT } from './athlete-parts.js';
 
 export const headPaint = (P, head) => /* glsl */`
 const int HEAD = ${head};                          // first texel of the head in the bone texture
-uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords;
+uniform sampler2D uFaces, uHair, uRelief, uMarks;
 uniform vec3 uBall;
 const vec3 SHELL = vec3(0.0, 1.772, 0.027);       // centre of the helmet
 void paintSkin(inout Paint o, inout Where w) {
@@ -100,7 +100,8 @@ void paintShell(inout Paint o, inout Where w) {
   n = normalize(n + (vec3(0.0, 1.0, 0.0) - e * (n.y / e.x)) * g.x + (vec3(0.0, 0.0, 1.0) - e * (n.z / e.x)) * g.y); n.x *= side;
   o.turn = mix(bn, n, smoothstep(0.35, 0.75, dot(bn, n)));                  // on the cut edges the mesh knows better
   o.color = shell.rgb; o.rough = shell.a; o.metal = metal;
-  if (a.a > 0.0) { float out_ = above(ax, a.a + b.a), in_ = above(ax, a.a); o.color = mix(mix(a.rgb, b.rgb, in_), o.color, out_); o.metal *= out_; }
+  if (a.a > 0.0) {                                                         // the stripe carries the edge the team cuts into everything
+    float edge = slot(${SLOT.cut}).x, bend = edge > 0.5 ? edgeOf(atan(p.z, p.y - 1.772) * 0.140 + 0.03, edge) - 0.5 : 0.0, x = edge > 1.5 && edge < 2.5 ? abs(p.x - bend * 0.020) : ax + bend * 0.006, out_ = above(x, a.a + b.a), in_ = above(x, a.a); o.color = mix(mix(a.rgb, b.rgb, in_), o.color, out_); o.metal *= out_; }
   if (logo.z > 0.0 && ax > 0.055) {
     vec2 q = (p.zy - vec2(-0.022, 1.8060)) / 0.122 + 0.5;                 // the mark looks forward on both sides
     if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { vec4 t = texture2D(uLogos, logo.xy + vec2(q.x, 1.0 - q.y) * logo.zw); o.color = o.color * (1.0 - t.a) + t.rgb; o.metal *= 1.0 - t.a; }

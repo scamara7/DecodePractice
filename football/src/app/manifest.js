@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10766373;
+export const TOTAL = 10769276;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -92,7 +92,7 @@ export const FILES = {
  "src/football/snapshot.js": 2601,
  "src/football/special.js": 21421,
  "src/football/stats.js": 9799,
- "src/football/teams.js": 11955,
+ "src/football/teams.js": 11983,
  "src/football/tendencies.js": 4138,
  "src/football/uniforms.js": 2431,
  "src/football/whatif.js": 2939,
@@ -101,10 +101,10 @@ export const FILES = {
  "src/main.js": 2817,
  "src/render/angles.js": 4630,
  "src/render/athlete-atlas.js": 9790,
- "src/render/athlete-cloth.js": 21657,
+ "src/render/athlete-cloth.js": 24544,
  "src/render/athlete-folds.js": 8296,
- "src/render/athlete-head.js": 16901,
- "src/render/athlete-look.js": 14751,
+ "src/render/athlete-head.js": 17201,
+ "src/render/athlete-look.js": 14949,
  "src/render/athlete-mesh.js": 4039,
  "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,
@@ -209,7 +209,7 @@ export const FILES = {
  "assets/audio/crowd.mp3": 417749,
  "assets/audio/field.mp3": 383739,
  "assets/audio/theme.mp3": 267701,
- "assets/look/digits.webp": 164880,
+ "assets/look/digits.webp": 164370,
  "assets/look/fonts/COL.woff2": 2596,
  "assets/look/fonts/MEM.woff2": 2832,
  "assets/look/fonts/ORL.woff2": 2496,

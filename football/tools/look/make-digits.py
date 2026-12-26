@@ -38,7 +38,7 @@ TEAMS = [
     ('SAT', 'alfa-slab-one-400', 72, -1.0, 0),
     ('SLC', 'quantico-700', 70, 0.8, 0),
     ('STL', 'exo-2-900', 72, -0.6, 0),
-    ('COL', 'saira-stencil-one-400', 72, 0.6, 0),
+    ('COL', 'saira-stencil-one-400', 72, -0.7, 0),
     ('MEM', 'righteous-400', 72, 2.2, 0),
     ('SAC', 'anton-400', 66, -0.6, 0),
 ]
@@ -130,7 +130,7 @@ def marks():
     two = ['M53 7H92V93H69V52L53 29Z', 'M7 93V74L40 40H57V60H45L31 93Z']             # the two men at the line, see logos.js
     men = [[(48 + (x - 50) * 0.50, 44 + (y - 50) * 0.50) for x, y in polygons(d)[0]] for d in two]
     c = polygons('M14 0H46L60 14V34H41V24L36 18H24L19 24V76L24 82H36L41 76V66H60V86L46 100H14L0 86V14Z')
-    maker = [[(0, 34), (52, 0), (38, 24), (92, 24), (30, 60), (44, 34)]]                                 # a fold of cloth, thrown forward
+    maker = [[(0, 60), (30, 0), (52, 0), (22, 60)], [(34, 60), (52, 24), (92, 24), (81, 46), (63, 46), (56, 60)]]       # two cuts of cloth laid side by side
     disc = [[(48 + np.cos(t) * 40, 48 + np.sin(t) * 40) for t in np.linspace(0, 2 * np.pi, 72)[:-1]]]
     ring = lambda r: [(48 + np.cos(t) * r, 48 + np.sin(t) * r) for t in np.linspace(0, 2 * np.pi, 72)[:-1]]
     ball = [(48 + s * 27 * np.sin(t), 48 - 15.5 * np.cos(t) * (1 if s > 0 else -1)) for s in (1, -1) for t in np.linspace(0, np.pi, 24)]

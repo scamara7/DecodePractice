@@ -1,10 +1,11 @@
 // Paint for everything that is worn and woven, and the shoes: jersey, pants, socks, belt, towel, the staff's shirts. GLSL,
 // see athlete-parts.js for the shape of a paint function and athlete-shader.js for what it may call.
 import { SLOT, CUT, TRIM, WEAVE, LEG, EDGE } from './athlete-look.js';
-import { PLATE, DIGIT, MARK } from './athlete-atlas.js';
+import { PLATE, DIGIT, MARK, NAME, WORDS } from './athlete-atlas.js';
 import { f, v3, OPEN, SHUT } from './athlete-parts.js';
 
 export const clothPaint = (P, J) => /* glsl */`
+uniform sampler2D uWords;
 // Texels inside the edge of cell (column, row) of the picture with the numerals. q runs 0..1 over the cell, y downward.
 float cell(vec2 q, float column, float row) {
   if (column < -0.5 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return -${f(DIGIT.reach)};
@@ -15,6 +16,10 @@ float figures(vec2 q, float height, float tens, float ones, float style) {
   vec4 place = slot(${SLOT.place}); vec2 c = vec2(q.x / height, 0.5 - q.y / height); const float W = ${f(DIGIT.h / DIGIT.w)};
   float b = cell(vec2((c.x - (tens < -0.5 ? 0.0 : place.y)) * W + 0.5, c.y), ones, style);
   return tens < -0.5 ? b : max(b, cell(vec2((c.x - place.x) * W + 0.5, c.y), tens, style));
+}
+// One of the small marks, as coverage. size = metres of 96 texels, the width of its cell.
+float mark(vec2 q, float size, float which) {
+  float s = cell(vec2(q.x / size + 0.5, 0.5 - q.y / size * ${f(DIGIT.w / DIGIT.h)}), which, ${f(DIGIT.rows - 1)}), w = clamp(length(fwidth(q)) / size * 58.0, 0.35, 7.0); return smoothstep(-w, w, s);
 }
 float soft(vec2 q, float height) { return clamp(length(fwidth(q)) / height * ${f(DIGIT.h * 0.6)}, 0.35, 7.0); }
 // The same as coverage: x fill, y fill plus outline.
@@ -97,12 +102,13 @@ void paintJersey(inout Paint o, inout Where w) {
   float print = 0.0, thread = 0.0;
   if (n1.a > -0.5) {
     vec2 q = vec2(back > 0.5 ? -p.x : p.x, p.y); float size = 0.0;
-    if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.346 : 0.304; q.y -= back > 0.5 ? 1.318 : 1.343; }
+    if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.346 : 0.304; q.y -= back > 0.5 ? 1.313 : 1.343;
+      float drop = back > 0.5 ? p.z + 0.140 : 0.141 + 0.16 * (1.45 - p.y) - p.z; q.x += sign(q.x) * 0.42 * max(drop, 0.0); }                // rolled around the ribs, not projected onto them
     else if (bn.y > 0.45 && ax > 0.10 && hem > 0.030) { size = 0.120; q = vec2(-side * (p.z + 0.020), 0.182 - ax); }
     if (size > 0.0) {
       float s = figures(q, size, n0.a, n1.a, yoke.a), e = soft(q, size), rim = place.z > ${f(TRIM.plain + 0.5)} && place.z < ${f(TRIM.shade - 0.5)} ? 5.0 : 0.0;
       if (place.z > ${f(TRIM.shade - 0.5)} && place.z < ${f(TRIM.shade + 0.5)}) {
-        vec2 drop = vec2(-1.0, 1.0) * size * ${f(3.2 / DIGIT.h)}; float under = max(figures(q + drop, size, n0.a, n1.a, yoke.a), figures(q + drop * 2.0, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
+        vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0; for (float k = 1.0; k < 4.5; k += 1.0) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
       } else if (place.z > ${f(TRIM.double - 0.5)} && place.z < ${f(TRIM.double + 0.5)}) { print = smoothstep(-e, e, s + 9.0); o.color = mix(o.color, slot(${SLOT.shade}).rgb, print); }
       if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, n1.rgb, a); }
       float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, n0.rgb, fill);
@@ -117,6 +123,23 @@ void paintJersey(inout Paint o, inout Where w) {
       float a = smoothstep(-e, e, s); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a);
       vec2 m = vec2(abs(p.x) - collar.a * 0.5 - 0.012, abs(t.y - 0.5) * ${f(PLATE.h * PLATE.metre)} - ${f(PLATE.h * PLATE.metre / 2 - 0.001)}); float rim = max(m.x, m.y); thread = max(thread, near * (1.0 - smoothstep(0.0004, 0.0010, abs(rim))) * step(0.4, fract((p.x + p.y) * 330.0)));   // the strip of cloth it is sewn to
     }
+  }
+  // what a real league sews on: its shield under the collar, the captain's C with his stars, the patch of the season, the maker's mark, the word of the team
+  if (n1.a > -0.5 && px < 0.006) {
+    const vec3 INK = vec3(0.012, 0.014, 0.022), CHALK = vec3(0.74); float stars = slot(${SLOT.shade}).a, a = 0.0;
+    if (back < 0.5 && ax < 0.16 && p.y > 1.46) {
+      vec2 q = vec2(p.x, p.y - 1.5115); a = mark(q, 0.0245, ${f(MARK.shield)}); o.color = mix(o.color, CHALK, a); o.color = mix(o.color, INK, mark(q, 0.0245, ${f(MARK.crest)})); print = max(print, a);
+      q = vec2(p.x + 0.108, p.y - 1.5050); a = mark(q, 0.046, ${f(MARK.patch)}); o.color = mix(o.color, INK, a); o.color = mix(o.color, vec3(0.70, 0.48, 0.12), mark(q, 0.046, ${f(MARK.season)})); print = max(print, a);
+      if (stars > -0.5) {
+        q = vec2(p.x - 0.108, p.y - 1.5120); a = mark(q, 0.030, ${f(MARK.captain)}); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a);
+        q.y += 0.0265; float k = clamp(floor(q.x / 0.0105 + 2.0), 0.0, 3.0); a = mark(q - vec2((k - 1.5) * 0.0105, 0.0), 0.0112, ${f(MARK.star)}); o.color = mix(o.color, k < stars ? vec3(0.72, 0.50, 0.10) : CHALK, a); print = max(print, a);
+      }
+      if (shape == ${CUT.bands} || shape == ${CUT.blanket} || shape == ${CUT.wave} || shape == ${CUT.plates}) {
+        vec2 t = vec2(p.x / 0.118 + 0.5, 0.5 - (p.y - 1.4840) / 0.0197);
+        if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) { float e = clamp(fwidth(t.y) * 34.0, 0.4, 3.0); a = smoothstep(-e, e, (texture2D(uWords, vec2(t.x, (yoke.a + clamp(t.y, 0.03, 0.97)) / ${f(WORDS)})).r - 0.50196) * ${f(NAME.reach * 2)}); o.color = mix(o.color, n0.rgb, a); print = max(print, a); }
+      }
+    }
+    if (sleeve > 0.5 && hem > 0.05) { a = mark(vec2(side * (ring - 0.052), hem - 0.0865), 0.024, ${f(MARK.maker)}); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a); }
   }
   o.color *= 1.0 - 0.30 * thread;
   // open mesh on the body, tight knit on the shoulders, tackle twill for the numerals
@@ -151,6 +174,7 @@ void paintPants(inout Paint o, inout Where w) {
   else if (leg_ == ${LEG.pair}) { half_ = 0.017; o.color = mix(o.color, p0, band(abs(v), 0.0085, 0.0165)); }
   else { half_ = 0.021; float row = band(abs(abs(v) - 0.0265), -1.0, 0.0011) * mix(0.75, step(0.25, fract(u * 170.0)), near); o.color = mix(o.color, p0, band(v, -half_, half_)); o.color = mix(o.color, p1, max(row, band(v, -0.0085, 0.0085))); }
   if (cut.z > 0.5 && length(fwidth(p)) < 0.0035) o.color *= 1.0 + 0.045 * weaveOf(vec3(0.0, u, 0.0), v, cut.z) * smoothstep(0.0035, 0.0014, length(fwidth(p))) * uDetail;
+  if (part == ${P.PANTS} && p.x > 0.0 && abs(u - 0.095) < 0.02 && length(fwidth(p)) < 0.004) o.color = mix(o.color, p0, mark(vec2(0.070 - v, 0.095 - u), 0.024, ${f(MARK.maker)}));
   float stitch = smoothstep(0.0016, 0.0004, abs(abs(v) - half_ - 0.004)) + smoothstep(0.0016, 0.0004, abs(ax - 0.002)) * step(0.93, p.y) * step(0.0, bn.z);
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;
   o.color *= 1.0 - 0.06 * near * step(0.5, fract((p.y + p.x * 0.5) * 800.0));

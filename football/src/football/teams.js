@@ -109,8 +109,8 @@ const MEM = {
   colors: { primary: VELVET, secondary: ROSE, accent: PEARL, dark: WINE, onPrimary: '#F2CDBB' },
   style: 'Movement passing, screens and motion, disguised zone',
   uniforms: {
-    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, WINE, PEARL, ROSE, WINE, ROSE, '#3F0820'], [PEARL, VELVET], [VELVET, ROSE], [PEARL, WINE, WINE], TAILORED),
-    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, VELVET, VELVET, ROSE, VELVET, ROSE, '#46092A'], [VELVET, ROSE], [VELVET, ROSE], [PEARL, VELVET, IVORY], TAILORED),
+    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, WINE, PEARL, ROSE, WINE, ROSE, '#4E0B28'], [PEARL, VELVET], [VELVET, ROSE], [PEARL, WINE, WINE], TAILORED),
+    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, VELVET, VELVET, ROSE, VELVET, ROSE, '#3A0722'], [VELVET, ROSE], [VELVET, ROSE], [PEARL, VELVET, IVORY], TAILORED),
     alt: kit('Black tie', [WINE, 'metallic', ROSE, [ROSE, 0.2], [VELVET, 0.5]], [WINE, VELVET, ROSE, WINE, ROSE, ROSE, WINE], [WINE, ROSE], [WINE, ROSE], [WINE, WINE, WINE], { ...TAILORED, trim: 'inline' }),
   },
 };

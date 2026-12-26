@@ -97,7 +97,7 @@ const RUNS = {
   burst: { // the first steps out of a stance: hips low, feet under and behind him, one leg long, the other knee driving through low
     speed: 3.2, stride: 1.8, duty: 0.50, hips: 0.825, bounce: 0.008, back: 0.10, pelvis: 24, chest: 29, twist: 15, hip: 9, width: 0.12, arm: [6, 50], elbow: [92, 14],
     thigh: [[0, 50], [0.22, 24], [0.42, -10], [0.50, -20], [0.60, 4], [0.70, 42], [0.80, 68], [0.90, 66]],
-    knee: [[0, 72], [0.22, 58], [0.42, 24], [0.50, 22], [0.60, 66], [0.70, 98], [0.80, 100], [0.90, 86]],
+    knee: [[0, 72], [0.22, 58], [0.42, 24], [0.50, 22], [0.60, 80], [0.70, 106], [0.80, 102], [0.90, 86]],
     foot: [[0, 12], [0.22, 20], [0.42, 50], [0.50, 68], [0.60, 78], [0.70, 58], [0.80, 30], [0.90, 14]],
   },
   brake: { // stopping: sits down behind his feet, short hard steps with the heels ahead of him, chest up, hands out for balance
@@ -126,7 +126,7 @@ function runner(r) {
     }
     poses.push(solve(spec, makePose()));
   }
-  return { poses, speed: r.speed, stride: r.stride, duty: r.duty, time: r.stride / r.speed, edge: [0.055, 0.07] };
+  return { poses, speed: r.speed, stride: r.stride, duty: r.duty, time: r.stride / r.speed, edge: [0.055, 0.07], clear: 0.10 };
 }
 
 /**
@@ -154,7 +154,7 @@ function cycleFrames(c, dir, curl = 0.45) {
       const p = k / K, w = p < D ? 1 : Math.max(1 - smooth((p - D) / OFF), 1 - smooth((1 - p) / ON));
       const ideal = p < D ? a - S * (p - D / 2) : p - D < 1 - p ? a - S * (p - D / 2) : a - S * (p - 1 - D / 2);
       along[k] += (ideal - along[k]) * w; cross[k] += (x - cross[k]) * w;
-      high[k] = p < D ? BALL_Y : Math.max(BALL_Y + 0.004, high[k] - (floor - BALL_Y) * w);
+      high[k] = p < D ? BALL_Y : Math.max(BALL_Y + 0.004 + (c.clear || 0) * Math.sin(Math.PI * Math.pow((p - D) / (1 - D), 0.7)), high[k] - (floor - BALL_Y) * w);
       const o = ((k + off) % K) * FRAME + F.leg + s * F.legSize;
       data[o] = cross[k] - x; data[o + 1] = high[k]; data[o + 2] = along[k] - a;
     }

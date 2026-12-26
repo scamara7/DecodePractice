@@ -46,7 +46,7 @@ export function makeAnim(e) {
     phase: ((e.id * 0.618) % 1 + 1) % 1, time: (e.id * 1.37) % 7, landed: 0,
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
-    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
+    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
@@ -267,7 +267,9 @@ export function stepAnim(e, dt) {
   const grabs = !!e.hold && !e.body, pinned = !e.body && !!e.holds && e.holds.length > 0, busyFeet = engaged || grabs || pinned; // legs that push: short steps, never still
   // A passer faces up the field with his shoulder: he runs back sideways, crossing over, and bounces in the pocket. Only on the move he turns his chest to the field.
   const passes = holding && !busyFeet && !calm && !(e.ai.mesh > 0) && Math.cos(yaw - a.ahead) > 0.3 && !(ar < runTo && sp > 3);
-  const kind = sits && sp < 3.6 ? 4 : busyFeet && sp < 2.4 ? 3 : passes ? ar > 1.9 && sp > (a.ax * e.v.x + a.az * e.v.z < -2 * v ? 3.2 : 1.5) ? 6 : 5 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
+  // Turning on the spot is done with the feet, not on a turntable: small quick steps.
+  a.pivot = jumped || engaged || sp > 1.2 || e.state !== 'up' ? 0 : damp(a.pivot, smoothstep(1.2, 3.5, Math.abs(dy) / Math.max(dt, 1e-3)), 14, dt); const pivots = a.pivot > 0.2 && !busyFeet && !sits && !a.clip;
+  const kind = pivots ? 2 : sits && sp < 3.6 ? 4 : busyFeet && sp < 2.4 ? 3 : passes ? ar > 1.9 && sp > (a.ax * e.v.x + a.az * e.v.z < -2 * v ? 3.2 : 1.5) ? 6 : 5 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
   const pocket = e.act || calm || passes ? 0 : holding ? 0.55 * (1 - smoothstep(0.6, 1.8, sp)) : e.hasBall && e.ai.runner ? 0.7 * (1 - smoothstep(1.8, 3.6, sp)) * smoothstep(1.5, 4, Math.hypot(a.ax, a.az)) : 0; // a runner picking his way keeps his feet alive
   // Along his path: digging out of a start (dig) or slamming on the brakes (stop), both in m/s2. They have steps of their own.
   const along = onGround && !jumped ? (a.ax * e.v.x + a.az * e.v.z) / Math.max(v, 0.3) : 0, dig = clamp(along, 0, 9) * (1 - smoothstep(4, 7, sp)), free = !busyFeet && !passes && !sits;
@@ -290,8 +292,8 @@ export function stepAnim(e, dt) {
   // A hit can give him three metres a second in one tick; his legs need a few to catch up with it.
   const go = smoothstep(0.6, 2.6, sp); a.go = jumped ? go : a.go + clamp(go - a.go, -0.12, 0.12);
   const walk = LIB.fwd[0].speed, busy = a.fam[3] + a.fam[4] + a.fam[5], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;
-  let rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (busyFeet ? 2.1 + 0.5 * sp : sits ? 1.5 + 0.3 * sp : passes ? 1.45 + 0.35 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0);
-  const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (busyFeet || sits || passes ? 1 : 0.55))); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
+  let rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (busyFeet ? 2.1 + 0.5 * sp : sits ? 1.5 + 0.3 * sp : passes ? 1.45 + 0.35 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0, pivots ? 2.0 * a.pivot : 0);
+  const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (busyFeet || sits || passes ? 1 : 0.55), pivots ? 0.8 * a.pivot : 0)); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
   // The simulation counts his steps too: which foot is down decides how hard he can cut. The drawn feet keep step with it, so the plant he is
   // seen to make is the one that turns him; a.amp makes up for the difference in rhythm, no foot slides.
   const G0 = e.gait, runs = a.fam[0] + a.fam[7] + a.fam[8];
@@ -338,6 +340,7 @@ export function stepAnim(e, dt) {
   if (a.offT < a.offDur) {
     const k = 1 - smooth(a.offT / a.offDur);
     for (let j = 0; j < FRAME; j++) a.f[j] = a.raw[j] + a.off[j] * k;
+    for (let l = F.leg + 1; l < FRAME; l += F.legSize) if (a.off[l] < 0) a.f[l] = a.raw[l] + a.off[l] * k * k * k; // a foot that has to go somewhere comes off the turf first
     for (let i = 0; i < QUATS.length; i++) qNorm(a.f, QUATS[i]);
   } else a.f.set(a.raw);
 
@@ -509,15 +512,15 @@ function plant(e, a, sc, sy, cy, dt, active) {
     const l = F.leg + s * F.legSize, i = s * 3;
     const x = (a.f[l] - lx * (1 + (a.leanX > 0 === (s === 1) ? 0.6 : -0.45) * out) + a.over) * sc, z = (a.f[l + 2] - lz - a.back + a.feet) * sc, wx = e.p.x + x * cy + z * sy, wz = e.p.z + z * cy - x * sy;
     a.leg[i] = x; a.leg[i + 1] = a.f[l + 1] * sc; a.leg[i + 2] = z;
-    if (active && a.f[l + 10] > 0.5) {
+    if (active && (a.f[l + 10] > 0.5 || a.speed < 0.15 && a.f[l + 1] < BALL_Y + 0.02)) { // (coming to a stop, a foot near the turf is a foot on it)
       if (a.stepT[s] >= 0) { // a small corrective step: unhurried while standing, quick on the move
-        a.stepT[s] += dt; const u = Math.min(1, a.stepT[s] / (a.M < 0.35 ? 0.24 : 0.13)), k = 1 - smooth(u);
+        a.stepT[s] += dt; const u = Math.min(1, a.stepT[s] / (a.M < 0.35 && Math.hypot(a.stepC[s * 2], a.stepC[s * 2 + 1]) < 0.14 ? 0.24 : 0.14)), k = 1 - smooth(u);
         a.corr[i] = a.stepC[s * 2] * k; a.corr[i + 2] = a.stepC[s * 2 + 1] * k; a.corr[i + 1] = 0.055 * Math.sin(PI * u);
         if (u >= 1) { a.stepT[s] = -1; a.down[s] = 0; a.corr[i + 1] = 0; }
         continue;
       }
       if (!a.down[s]) { a.down[s] = 1; a.lock[s * 2] = wx + a.corr[i]; a.lock[s * 2 + 1] = wz + a.corr[i + 2]; }
-      let cx = a.lock[s * 2] - wx, cz = a.lock[s * 2 + 1] - wz; const d = Math.hypot(cx, cz), free = a.stepT[1 - s] < 0, lim = (free ? HOLD : HOLD * 1.8) * sc;
+      let cx = a.lock[s * 2] - wx, cz = a.lock[s * 2 + 1] - wz; const d = Math.hypot(cx, cz), free = a.stepT[1 - s] < 0, lim = (free ? HOLD : a.M < 0.35 ? HOLD * 2.6 : HOLD * 1.8) * sc;
       // Pulled too far, a foot is picked up and set down again; it only drags when the other one is in the air too.
       if (d > lim && free) { a.stepT[s] = 0; a.stepC[s * 2] = cx; a.stepC[s * 2 + 1] = cz; }
       else if (d > lim) { cx *= lim / d; cz *= lim / d; a.lock[s * 2] = wx + cx; a.lock[s * 2 + 1] = wz + cz; }

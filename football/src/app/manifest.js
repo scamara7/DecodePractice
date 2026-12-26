@@ -1,11 +1,11 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7409068;
+export const TOTAL = 7421943;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 52492,
+ "src/anim/motion.js": 54803,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
  "src/app/airtime.js": 4450,
@@ -40,8 +40,8 @@ export const FILES = {
  "src/core/math.js": 5274,
  "src/core/rng.js": 2680,
  "src/core/units.js": 2154,
- "src/football/ai/after.js": 9738,
- "src/football/ai/between.js": 951,
+ "src/football/ai/after.js": 19611,
+ "src/football/ai/between.js": 955,
  "src/football/ai/carrier.js": 9865,
  "src/football/ai/common.js": 6410,
  "src/football/ai/coverage.js": 18563,
@@ -138,7 +138,7 @@ export const FILES = {
  "src/sim/play-ball.js": 10081,
  "src/sim/player.js": 2382,
  "src/sim/sim.js": 4455,
- "src/sim/tackle.js": 31248,
+ "src/sim/tackle.js": 31523,
  "src/sim/user.js": 8435,
  "src/ui/book.js": 660,
  "src/ui/broadcast.js": 2767,
@@ -189,7 +189,7 @@ export const FILES = {
  "src/ui/wordmark.js": 578,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 374204,
+ "assets/anim/motion.json": 374616,
  "assets/audio/band.mp3": 615052,
  "assets/audio/beds.mp3": 367594,
  "assets/audio/crowd.mp3": 417749,

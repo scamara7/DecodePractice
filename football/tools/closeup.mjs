@@ -2,6 +2,7 @@
 //   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--az degrees] [--r metres] [--h metres]
 // kinds: tackle  the runner from just before the first contact until the pile has settled
 //        run     a blocker and his man at the point of attack, from the snap on       rush  a rusher and his blocker on a pass
+//        help    a man on his feet and the one he pulls up (--nth 1: the second pair)
 //        after   everybody round the ball from the whistle until the huddle           hand  the hand-off      throw  the passer
 //        catch   the man the ball is thrown to                                         turn  a return after a turnover (searches for one)
 //        move    a rusher who beats his blocker (--act swim, rip or bull)               act   anybody who does --act (jukeL, stiffarm, dive, spin ...)
@@ -13,7 +14,7 @@ import os from 'node:os';
 const OUT = process.env.OUT || `${os.tmpdir()}/pad-level`, A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; };
 const kind = A[0] || 'tackle', count = +(A[1] || 4), name = A[2] && !A[2].startsWith('--') ? A[2] : kind, seed0 = +opt('seed', 1), size = opt('size', '460x420');
 const RUNS = 'izr,ozr,split,duo,powero,counter,iso,stretch,toss,draw'.split(','), PASS = 'stick,slantflat,spacing,curlflat,levels,mesh,drive,texas,rbscreen,bubble,flood,dagger'.split(','), DEFS = 'c3sky,c1,c4,c2,fire3,c6,mike,c3buzz,tampa2,palms'.split(',');
-const MIX = kind === 'tackle' || kind === 'after' ? RUNS.flatMap((r, i) => [r, PASS[i]]) : kind === 'run' || kind === 'hand' ? RUNS : PASS, offs = opt('off', '') ? opt('off').split(',') : MIX, defs = opt('def', '') ? opt('def').split(',') : DEFS;
+const MIX = kind === 'tackle' || kind === 'after' || kind === 'help' ? RUNS.flatMap((r, i) => [r, PASS[i]]) : kind === 'run' || kind === 'hand' ? RUNS : PASS, offs = opt('off', '') ? opt('off').split(',') : MIX, defs = opt('def', '') ? opt('def').split(',') : DEFS;
 fs.mkdirSync(OUT, { recursive: true }); const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: false, dpr: +opt('dpr', 1), timeout: 200000 }), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1), ...a);
 try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 90000 });
@@ -47,7 +48,7 @@ try {
   say('ready'); let made = 0; const pick = opt('pick') ? opt('pick').split(',').map(Number) : null; // the same numbers as on the sheets
   for (let n = 0; made < (pick ? pick.length : count) && n < (pick ? pick.length : count * 12); n++) {
     const i = pick ? pick[n] : n;
-    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5, after: kind === 'after' ? 9 : 2.6, linger: kind === 'after' };
+    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5, after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
     const r = await tab.evaluate(({ o, kind, i, V }) => {
       const { play, paint } = CLOSE, T = play(o), F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
       const own = T.ev.find((e) => e.type === 'tackle'), turned = T.ev.find((e) => e.type === 'intercept' || e.type === 'recover'), man = (id) => (k) => { const q = T.rec.where(k / 60, id, {}); return { x: q.x, y: q.y, z: q.z }; }, soft = (f) => (k) => { let x = 0, y = 0, z = 0; for (let j = -6; j <= 6; j++) { const q = f(Math.max(0, Math.min(end, k + j * 2))); x += q.x; y += q.y; z += q.z; } return { x: x / 13, y: y / 13, z: z / 13 }; };
@@ -57,6 +58,10 @@ try {
         if (!own) return { skip: 'no tackle' }; if (kind === 'turn' && !turned) return { skip: 'no turnover' }; const id = own.on; let first = D; for (let k = D; k > 0 && k > D - 150; k--) if (F[k].men[id].holds || F[k].men[id].body) first = k; else if (first - k > 40) break; const h = T.ev.filter((e) => e.type === 'hit' && e.b === id && e.k < D && e.k > first - 30); if (h.length) first = Math.min(first, h[0].k);
         ks = kind === 'after' ? at([0, 0.4, 0.9, 1.4, 1.9, 2.5, 3.1, 3.8, 4.6, 5.6].map((t) => D + t * 60)) : at([first - 14, first - 5, first + 3, first + 10, first + 18, first + 28, first + 40, first + 56, Math.max(first + 72, D + 20), Math.max(first + 95, D + 75)]);
         who = soft(man(id)); if (kind === 'after') { const p = who(D + 30); who = () => p; view = { ...view, r: V.r ?? 7, h: V.h ?? 1.7, fov: 46 }; } view.skip = [id]; view.note = info(id); const gain = T.result ? T.result.yards.toFixed(1) : ''; view.tell = `${S(id)} gain ${gain} first ${((first) / 60).toFixed(2)} whistle ${(D / 60).toFixed(2)} by ${S(own.by)}`;
+      } else if (kind === 'help') { // one man pulls another up
+        const L = T.sim.play.lift?.[V.nth]; if (!L) return { skip: 'nobody helped' }; const A = man(L.on), B = man(L.by); let k0 = end; for (let k = D; k < end; k++) if (F[k].men[L.on].s === 'getup') { k0 = k; break; }
+        ks = at([-34, -14, 0, 9, 18, 30, 44, 58, 74, 104].map((t) => k0 + t)); who = soft((k) => { const p = A(k), q = B(Math.max(k, k0)); return { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2 }; }); const n = (k) => { const a = F[k].men[L.on], b = F[k].men[L.by]; return `${S(L.on)} ${a.body ? 'body' : a.s}  ${S(L.by)} ${b.s} ${Math.hypot(a.x - b.x, a.z - b.z).toFixed(2)}`; };
+        view = { ...view, r: V.r ?? 3.4, skip: [L.on, L.by], note: n, face: (k) => { const p = A(k), q = B(k); return Math.atan2(q.x - p.x, q.z - p.z); }, prefer: Math.PI / 2, fan: 2.5 }; view.tell = `${S(L.by)} helps ${S(L.on)} at ${(k0 / 60).toFixed(2)}`;
       } else if (kind === 'run' || kind === 'rush') {
         const pairs = new Map(); for (let k = 10; k < Math.min(D, 150); k++) F[k].men.forEach((m, id) => { if (m.eng >= 0 && id < m.eng) { const key = id + ':' + m.eng, e = pairs.get(key) || { a: id, b: m.eng, n: 0, k0: k, close: 9 }; e.n++; const c = F[k].c >= 0 ? F[k].men[F[k].c] : null; if (c) e.close = Math.min(e.close, Math.hypot(c.x - m.x, c.z - m.z)); pairs.set(key, e); } });
         const L = [...pairs.values()].filter((e) => e.n > (kind === 'run' ? 35 : 60)).sort((x, y) => (kind === 'run' ? x.close - y.close : y.n - x.n)); if (!L.length) return { skip: 'no block' }; const e = L[i % Math.min(L.length, kind === 'run' ? 2 : 4)]; ks = at([-8, 2, 8, 16, 26, 38, 52, 68, 86, 108].map((t) => e.k0 + t * (kind === 'run' ? 0.9 : 1.35)));
@@ -70,7 +75,7 @@ try {
         who = soft(man(id)); view.skip = [id, ev.to ?? -1]; view.note = (k) => `${S(id)} ${F[k].men[id].act} ${F[k].c >= 0 ? 'ball ' + S(F[k].c) : ''}`; view.tell = `${S(id)} event at ${(ev.k / 60).toFixed(2)}`;
       }
       if (V.at) ks = at(V.at); const P = paint(T, ks, who, view); return { ...P, tell: view.tell };
-    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null, act: opt('act', '') } });
+    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null, act: opt('act', ''), nth: +opt('nth', 0) } });
     if (r.skip) { say('seed', seed, o.off, o.def, r.skip); continue; }
     const f = `${OUT}/${name}-${String(pick ? i : made).padStart(2, '0')}.jpg`; made++; fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); say(f, `seed ${seed} ${o.off} v ${o.def}`, r.tell, `az ${r.az}`);
   }

@@ -469,6 +469,11 @@ export const POSES = {
   stand: extend(STANCES.official, { turn: [3, 0, 0], spine: [5, 0, 0], L: { hand: [0.285, 0.88, 0.05] }, R: { hand: [-0.285, 0.88, 0.05] } }),
   handsOnHips: extend(STANCES.official, { turn: [3, -4, 1], spine: [2, 3, -1], L: { hand: [0.235, 1.085, 0.015], elbow: [1, 0, -0.6], fingers: [-0.65, -0.45, 0.7], palm: [-0.8, 0, -0.55], shrug: [4, -4] }, R: { hand: [-0.235, 1.085, 0.015], elbow: [-1, 0, -0.6], fingers: [0.65, -0.45, 0.7], palm: [0.8, 0, -0.55], shrug: [4, -4] } }),
   folded: extend(STANCES.official, { turn: [2, 3, -1], spine: [3, -3, 1], L: { hand: [-0.13, 1.32, 0.215], in: 'chest', elbow: [1, -0.8, 0.1], fingers: [-1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] }, R: { hand: [0.13, 1.28, 0.255], in: 'chest', elbow: [-1, -0.8, 0.1], fingers: [1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] } }),
+  knees: extend(STANCES.official, { hips: [0, 0.90, -0.15], turn: [47, 0, 0], spine: [14, 0, 0], look: [0, 1.2, 6], curl: [0.3, 0.3], FL: { at: [0.19, 0.10], yaw: 10, knee: [0.15, 0, 1] }, FR: { at: [-0.19, 0.04], yaw: -10, knee: [-0.15, 0, 1] },
+    L: { hand: [0.20, 0.625, 0.10], in: 'body', elbow: [1, 0.2, -0.3], fingers: [-0.15, -0.9, 0.5], palm: [-0.2, -0.5, -0.9], shrug: [6, 8] }, R: { hand: [-0.20, 0.625, 0.04], in: 'body', elbow: [-1, 0.2, -0.3], fingers: [0.15, -0.9, 0.5], palm: [0.2, -0.5, -0.9], shrug: [6, 8] } }),
+  // Bending down to a man on the ground: one foot ahead, back flat, arms hanging down to him.
+  bend: extend(READY, { hips: [0, 0.79, -0.17], turn: [54, 0, 0], spine: [20, 0, 0], look: [0, 0.4, 1.6], curl: [0.25, 0.25], FL: { at: [0.18, 0.17], yaw: 8 }, FR: { at: [-0.18, -0.13], yaw: -14 },
+    L: { hand: [0.20, 0.60, 0.46], elbow: [1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [-0.9, 0, 0.2], shrug: [-6, 14] }, R: { hand: [-0.20, 0.60, 0.46], elbow: [-1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [0.9, 0, 0.2], shrug: [-6, 14] } }),
   air: extend(READY, { hips: [0, 0.95, 0], turn: [10, 0, 0], spine: [8, 0, 0], FL: { at: [0.13, 0.13, 0.12], heel: 40 }, FR: { at: [-0.13, 0.26, -0.18], heel: 62 } }),
   carryR: CARRY, carryL: mirror(CARRY),
   coverR: extend(CARRY, { L: ARM.coverL }),

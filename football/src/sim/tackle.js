@@ -307,7 +307,7 @@ function across(a, b) {
  * hangs over; nobody gets up as long as somebody lies on him.
  */
 function untangle(sim, dt) {
-  const t = sim.t - (sim.play.deadAt ??= sim.t); if (t < 0.3) return;
+  if ((sim.game?.sinceWhistle ?? 1) < 0.3) return;
   for (const b of active) { b.on = null; b.under = false; if (b.grips.length) b.grips.length = 0; }
   for (const b of active) for (const o of active) if (o !== b && b.com.y > o.com.y && across(b, o)) { b.on = o; o.under = true; }
   for (const b of active) {
@@ -330,6 +330,9 @@ function groundedCarrier(sim, e, b) {
 }
 /** Physics lets go: he gets up from exactly the way he lies. */
 function rise(sim, e, b) {
+  if (sim.play.dead) { // he comes up facing the way he lies: toward his feet from his back, ahead from his belly
+    const q = b.Q, o = PART.chest * 4, s = q[o + 1] * q[o + 2] < q[o] * q[o + 3] ? 1 : -1; e.ai.prone = s > 0; e.yaw = headingOf((b.X[3] - b.X[0]) * s, (b.X[5] - b.X[2]) * s);
+  }
   for (const o of sim.players) if (o.body) o.body.grips = o.body.grips.filter((g) => g.other !== b);
   e.body = null; e.p.y = 0; e.v.x = e.v.z = 0; clearBalance(e); e.hurry = 0; e.fellBy = -1; b.reset(); setState(e, 'getup'); e.act = null; if (e.hasBall) setState(e, 'down');
 }

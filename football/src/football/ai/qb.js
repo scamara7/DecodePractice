@@ -45,12 +45,12 @@ export function qbBrain(sim, e, dt) {
   }
   if (off.screen === 'bubble' && play.t < 0.1 && marks(sim).left > 1) play.other = true; // one man too many out there: he works the other side
   if (off.screen && !play.other) return screenBrain(sim, e, press, { beginThrow, throwAway });
-  const T = play.t - start * 0.75, planted = d < 0.5 || T > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0), aware = (e.rt.awareness ?? 70) / 100, near = clamp01((press.p - 0.15) / 0.45);
-  if (a.nextLook === undefined) a.nextLook = play.t + (start ? 0.25 : 0.45);
+  const T = play.t - start * 0.75 - (a.gun ? QT.snap : 0), planted = d < 0.5 && T > 0.75 || T > (off.drop === 'three' ? 1.2 : off.drop === 'five' ? 1.75 : 2.3) - (a.gun ? 0.45 : 0), aware = (e.rt.awareness ?? 70) / 100, near = clamp01((press.p - 0.15) / 0.45);
+  if (a.nextLook === undefined) a.nextLook = play.t + (start ? 0.25 : QT.first);
   if (planted && play.t > a.nextLook) {
     const L = a.look, down = sim.game?.down ?? 1, cur = L.find((x) => x.id === play.focus), r = sim.players[play.focus], open = r && cur ? openness(sim, e, r, a.off) : null;
     if (open && !open.ready) cur.t = play.t + Math.max(0.05, untilBreak(sim, r, 0, _u).t - lead(e));   // he sees how far along he is
-    const want = lerp(ask(T + (off.drop === 'three' ? QT.quick : 0)), QT.a3, near);
+    const want = lerp(ask(T, off.drop === 'three'), QT.a3, near);
     // a route he is meant to look at first and that has not come open yet: he does not throw the ball away under it
     let later = 0; if (cur) for (const x of L) if (x.o < cur.o && x.t > play.t + 0.1 && x.t < play.t + QT.far) later = Math.max(later, QT.hope * (0.8 + 0.3 * aware) * (0.85 - 0.018 * x.air) * worth(x.air, down, play.toGo));
     if (open && open.ready && open.value > Math.max(want, later * (1 - clamp01((T - 2.6) / 1.2)) * (1 - near))) return beginThrow(sim, e, r, open.power);
@@ -68,7 +68,7 @@ export function qbBrain(sim, e, dt) {
   // somebody is on him. He has no time to look at all of them: the man he is on, the next one, and the back he knows is there.
   // Get it to one of those, or get it away, or run. Sometimes he is too late for all three
   if (press.p > 0.52 && T > 1.0 || T > QT.late) {
-    if (a.hurry === undefined) a.hurry = play.t + Math.max(0, lerp(0.30, 0.10, aware) + sim.rng.ai.normal(0, 0.07));
+    if (a.hurry === undefined) a.hurry = play.t + Math.max(0, lerp(QT.hu0, QT.hu1, aware) + sim.rng.ai.normal(0, 0.07));
     if (play.t > a.hurry) {
       a.hurry = play.t + 0.26; let to = null, v = QT.dump, power = 0.75; const next = a.look.filter((x) => x.id !== play.focus && x.t < play.t + 0.2).sort((x, y) => (x.seen ?? 0) - (y.seen ?? 0))[0], back = sim.slot('RB');
       for (const id of [play.focus, next?.id, back?.ai.legs && sim.rng.ai.chance(0.35 + 0.5 * aware) ? back.id : undefined]) { const r = id === undefined ? null : sim.players[id]; if (!r || !r.ai.legs) continue; const o = openness(sim, e, r); if ((o.ready || o.gap > 2.5) && o.value > v) { v = o.value; to = r; power = o.power; } }
@@ -107,7 +107,7 @@ function lane(sim, e) {
   return best;
 }
 
-const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 7.5, a2: 5, a3: 1.6, quick: 0.5, late: 4.2, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.4, run: 0.5, look0: 0.6, look1: 0.4 };
+const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.2, a2: 5.8, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.42, hu1: 0.16, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.2, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46 };
 /**
  * What a completion that deep is worth to him, before he thinks about whether it can be completed: the yards he can expect
  * from it, those after the catch included. The ones past the tenth count less. On third down he knows where the sticks are.
@@ -117,7 +117,7 @@ function worth(air, down, toGo) {
   return down < 3 ? w : w * lerp(QT.short, 1.15, sigmoid((air + 2.5 - toGo) / 1.3));
 }
 /** What he settles for as the clock in his head runs: first the play that was called, then a completion, in the end anything that is not a sack. */
-const ask = (T) => (T < 2.6 ? lerp(QT.a0, QT.a1, clamp01((T - 1.8) / 0.8)) : lerp(QT.a1, QT.a2, clamp01((T - 2.6) / 0.8)));
+const ask = (T, quick) => (quick ? T < 1.9 ? lerp(QT.q0, QT.q1, clamp01((T - 1.1) / 0.8)) : lerp(QT.q1, QT.q2, clamp01((T - 1.9) / 0.8)) : T < 2.6 + QT.sh ? lerp(QT.a0, QT.a1, clamp01((T - 1.8 - QT.sh) / 0.8)) : lerp(QT.a1, QT.a2, clamp01((T - 2.6 - QT.sh) / 0.8)));
 /** How long before the break his arm can start: the better he reads, the earlier he trusts it. */
 const lead = (qb) => 0.24 + lerp(0.08, 0.34, clamp01(((qb.rt.awareness ?? 70) - 55) / 45));
 

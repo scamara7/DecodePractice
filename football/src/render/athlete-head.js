@@ -6,9 +6,23 @@ import { f, OPEN, SHUT } from './athlete-parts.js';
 
 export const headPaint = (P, head) => /* glsl */`
 const int HEAD = ${head};                          // first texel of the head in the bone texture
-uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords;
+uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords, uArms;
 uniform vec3 uBall;
 const vec3 SHELL = vec3(0.0, 1.772, 0.027);       // centre of the helmet
+// Where a point of the (left) arm lies in arms.webp: arm_place() and hand_place() in tools/model/arms.py.
+const vec3 ELBOW = vec3(0.39605, 1.28136, -0.02), WRIST = vec3(0.55576, 1.09102, 0.08578), D0 = vec3(0.64279, -0.76604, 0.0), D1 = vec3(0.59142, -0.70483, 0.39171), E1 = vec3(-0.12849, 0.15312, 0.97982), E2 = vec3(-0.76604, -0.64279, 0.0);
+const mat3 HAND_AXES = mat3(0.59598, -0.71026, 0.37461, 0.76604, 0.64279, 0.0, -0.24079, 0.28697, 0.92718);
+struct Limb { vec2 at, dx, dy; float s, hand, palm; vec2 h, hx, hy; };      // place in the arm's cell and its steps from pixel to pixel; metres from the elbow; 1 on the hand; the same place and steps in the hand's cell
+Limb limb(vec3 q, vec3 n) {
+  Limb l; vec3 e = q - ELBOW, gx = dFdx(q), gy = dFdy(q); float a = dot(e, D0), b = dot(e, D1), k = smoothstep(-0.08, 0.08, a + b); l.s = mix(a, b, k);
+  vec3 d = mix(D0, D1, k), r = e - l.s * d; float c1 = dot(r, E1), c2 = dot(r, E2), k2 = 1.0 / (3.14159265 * max(c1 * c1 + c2 * c2, 1e-5)); vec3 around = (E2 * c1 - E1 * c2) * k2;
+  l.at = vec2(atan(c2, c1) / 3.14159265, l.s); l.dx = vec2(dot(around, gx), dot(d, gx)); l.dy = vec2(dot(around, gy), dot(d, gy)); l.hand = smoothstep(0.238, 0.262, l.s);
+  vec3 h = (q - WRIST) * HAND_AXES; const vec2 size = vec2(0.220, 0.156); l.h = clamp((h.xz - vec2(-0.030, -0.058)) / size, 0.004, 0.996); l.hx = (gx * HAND_AXES).xz; l.hy = (gy * HAND_AXES).xz; l.palm = step(dot(n, HAND_AXES[1]), -0.06);
+  return l;
+}
+vec3 armCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw, at = vec2(0.5 + 0.484375 * l.at.x, clamp((l.at.y + 0.30) / 0.59, 0.004, 0.996)), k = vec2(0.484375, 1.0 / 0.59); return textureGrad(uArms, (box.xy + at * box.zw) * vec2(1.0, 0.5), l.dx * k * c, l.dy * k * c).rgb; }
+vec3 handCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw / vec2(0.220, 0.156); return textureGrad(uArms, (box.xy + l.h * box.zw) * vec2(1.0, 0.5), l.hx * c, l.hy * c).rgb; }
+
 void paintSkin(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 hair = slot(${SLOT.hair});
@@ -47,9 +61,17 @@ void paintSkin(inout Paint o, inout Where w) {
       o.color = mix(o.color, tee.rgb * (1.0 - 0.16 * rib), in_); o.rough = mix(o.rough, 0.7, in_); o.skin *= 1.0 - in_; o.height = mix(o.height, uDetail * (rib * 0.0012 + noise3(p * vec3(60.0, 90.0, 60.0)) * 0.003), in_);
     }
   } else {
-    u = armCoord(q0);
+    u = armCoord(q0); Limb l = limb(q0, vec3(bn.x * side, bn.yz)); vec4 figure = slot(${SLOT.figure});
     vec4 under = slot(${SLOT.under}), glove = slot(${SLOT.glove});
     int on = int((p.x > 0.0 ? gear.x : gear.y) + 0.5);
+    // muscles, veins and tendons as slopes; a lean man shows more of them than a big one
+    float cut_ = 0.74 + 0.34 * figure.x - 0.34 * figure.y, gloved = glove.a * smoothstep(0.225, 0.230, l.s); vec3 rel = armCell(l, vec4(0.0, 0.0, 0.5, 1.0)), tint = armCell(l, vec4(0.0, 1.0, 0.5, 0.5)); vec2 g2 = (rel.xy - 0.50196) * 2.8 * cut_;
+    vec2 rise = vec2(g2.x * 0.1414 * l.dx.x + g2.y * l.dx.y, g2.x * 0.1414 * l.dy.x + g2.y * l.dy.y); float hollow = mix(1.0, rel.z, cut_ * mix(1.0, 0.7, smoothstep(0.1, 0.4, skin.g)));
+    if (l.hand > 0.0) {
+      vec3 r = handCell(l, vec4(0.5, 0.5 * l.palm, 0.5, 0.5)), pale = handCell(l, vec4(0.0, 1.5 + 0.25 * l.palm, 0.25, 0.25)), dark = handCell(l, vec4(0.25, 1.5 + 0.25 * l.palm, 0.25, 0.25)); vec2 g = (r.xy - 0.50196) * 2.8 * mix(1.0, 0.4, gloved);
+      rise = mix(rise, vec2(dot(g, l.hx), dot(g, l.hy)), l.hand); hollow = mix(hollow, r.z, l.hand); tint = mix(tint, mix(pale, dark, smoothstep(0.30, 0.10, skin.g)), l.hand);
+    }
+    o.slope = rise; o.open = hollow; o.color = skin.rgb * 2.0 * tint * tint * mix(0.94, 1.06, mottle);
     if (wear.z > 0.0) {   // ink: dark shapes that wrap the arm, broken by bare skin
       vec3 s3 = vec3(p.x * 13.0 + seed * 50.0, u * 15.0, p.z * 13.0); float big = noise3(s3) + 0.18 * noise3(s3 * 3.1), line = abs(noise3(s3 * 2.0 + 5.0) - 0.5);
       float ink = max(smoothstep(0.60, 0.66, big) * (0.55 + 0.45 * noise3(s3 * 5.0)), 0.7 * smoothstep(0.045, 0.020, line) * smoothstep(0.42, 0.55, big)) * smoothstep(0.02, 0.06, u) * (1.0 - smoothstep(0.47, 0.51, u)) * step(p.x > 0.0 ? 0.0 : 0.75, wear.z);
@@ -64,12 +86,18 @@ void paintSkin(inout Paint o, inout Where w) {
     o.color = mix(o.color, cc * (0.93 + 0.07 * sin(u * 2600.0) * near) * (1.0 - 0.25 * hem), cloth); o.rough = mix(o.rough, 0.70, cloth); o.sheen = cloth * 0.35; o.skin *= 1.0 - cloth;
     if (on == ${ARM.elbow}) o.height += uDetail * cloth * 0.004 * smoothstep(0.045, 0.030, abs(u - 0.305));
     o.height += uDetail * cloth * noise3(vec3(p.x * 40.0, u * 95.0, p.z * 40.0)) * 0.0022 * smoothstep(0.10, 0.02, abs(u - 0.305));
+    o.slope *= 1.0 - 0.75 * cloth; o.open = mix(o.open, 1.0, 0.6 * cloth);
     float g = glove.a * above(u, 0.532);
-    float palm = smoothstep(0.15, 0.45, -bn.y - bn.z * 0.4) * step(0.590, u);
-    vec3 gc = mix(glove.rgb, glove.rgb * 0.30 + 0.035, palm);
-    gc = mix(gc, slot(${SLOT.number}).rgb, band(u, 0.532, 0.545) * 0.9);
-    gc *= 1.0 - 0.18 * near * smoothstep(0.6, 1.0, sin(p.x * 900.0) * sin(p.y * 900.0));
-    o.color = mix(o.color, gc, g); o.rough = mix(o.rough, mix(0.62, 0.42, palm), g); o.sheen = mix(o.sheen, 0.2, g); o.skin *= 1.0 - g;
+    if (g > 0.0) {   // seams, printed grip and panels of arms.webp; three makes of glove
+      vec3 sewn = l.hand > 0.0 ? handCell(l, vec4(0.5, 1.0 + 0.5 * l.palm, 0.5, 0.5)) : vec3(0.0, 0.0, 1.0); float make = fract(seed * 41.0), dim = dot(glove.rgb, vec3(0.3, 0.6, 0.1)); vec3 second = slot(${SLOT.number}).rgb, leather = mix(glove.rgb * 0.26 + 0.012, glove.rgb * 0.80, step(0.62, make));
+      second = distance(second, glove.rgb) < 0.15 ? slot(${SLOT.jersey}).rgb : second; vec3 gc = mix(glove.rgb, leather, l.palm);
+      gc = mix(gc, l.palm > 0.5 ? mix(second, glove.rgb, step(0.75, make) * step(0.1, distance(leather, glove.rgb))) : make < 0.40 ? glove.rgb * 0.55 + 0.02 : second, sewn.y * mix(step(0.2, make), 0.85, l.palm) * l.hand);
+      gc = mix(gc, dim < 0.10 ? gc + 0.035 : gc * 0.42, sewn.x * 0.8); gc = mix(gc, second, band(u, 0.532, 0.541) * 0.9);
+      float tab = band(u, 0.553, 0.573) * smoothstep(0.62, 0.60, abs(l.at.x - 0.55)); gc = mix(gc, mix(second, glove.rgb * 0.5, step(0.5, make)), tab);
+      float knit = noise3(vec3(l.at.x * 60.0, u * 700.0, seed)) * (1.0 - l.palm); gc *= (0.90 + 0.14 * knit * near) * mix(1.0, sewn.z, l.hand);
+      o.color = mix(o.color, gc, g); o.rough = mix(o.rough, mix(0.66, mix(0.50, 0.34, sewn.y), l.palm), g); o.sheen = mix(o.sheen, 0.25 * (1.0 - l.palm), g); o.skin *= 1.0 - g; o.open = mix(o.open, 1.0, 0.5 * g);
+      o.height -= uDetail * g * near * sewn.x * 0.0006; o.height += uDetail * g * 0.0011 * noise3(vec3(l.at.x * 9.0, u * 110.0, seed * 7.0)) * smoothstep(0.62, 0.58, u);
+    }
     soil = 0.5; spot = smoothstep(0.09, 0.02, abs(u - 0.305)) * smoothstep(0.1, -0.5, bn.y + bn.z);
   }
   ${SHUT}

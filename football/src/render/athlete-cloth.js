@@ -156,12 +156,13 @@ void paintCleat(inout Paint o, inout Where w) {
     float heel = above(-0.016 + 0.38 * (u - 0.02), v) * above(0.072, u);
     float stay = band(abs(x), throat, throat + 0.011) * band(v, 0.020, 0.118) * above(u, 0.045), quarter = band(lean, 0.0, 0.030) * above(u, 0.018) * above(abs(x), 0.019);
     float sewn = max(max(toe, heel), max(stay, quarter)), gap = (1.0 - above(abs(x), throat)) * band(v, 0.014, 0.112) * top;
-    o.color = shoe.rgb * (1.0 - 0.22 * near * smoothstep(0.2, 0.5, length(fract(vec2(x * 1.3 + u * 0.6, v) * 420.0) - 0.5))); o.rough = mix(0.72, 0.34, sewn);
-    o.color = mix(o.color, panel, max(quarter, heel)); o.color = mix(o.color, shoe.rgb * 0.86, max(toe * (1.0 - heel), stay));
+    o.color = shoe.rgb * (1.0 - 0.22 * near * smoothstep(0.2, 0.5, length(fract(vec2(x * 1.3 + u * 0.6, v) * 420.0) - 0.5))); o.rough = mix(0.82, 0.50, sewn);
+    o.color = mix(o.color, panel, max(quarter, heel)); o.color = mix(o.color, mix(shoe.rgb * 0.62, trim * 0.8, step(0.70, kind)), toe * (1.0 - heel)); o.color = mix(o.color, shoe.rgb * 0.72, stay);
+    float hem = max(abs(fract(v * 210.0 + x * x * 900.0) - 0.5) * 2.0 - 0.72, 0.0) * band(v, 0.112, 0.150) * (1.0 - toe); o.color *= 1.0 - 0.8 * hem; o.height -= uDetail * hem * 0.0012;      // where the forefoot bends
     o.color = mix(o.color, shoe.rgb * 0.30 + 0.008, gap);
     if (piece < 0.5) {
       float row = (v - 0.016) * 92.0 + abs(x) * 14.0, cord = smoothstep(0.24, 0.30, abs(fract(row) - 0.5)) * gap;
-      o.color = mix(o.color, lace, cord * uDetail); o.height = uDetail * 0.0016 * cord;
+      o.color = mix(o.color, lace, cord * uDetail); o.height += uDetail * 0.0016 * cord;
     }
     float lining = above(u, 0.098 + 0.30 * max(v - 0.02, 0.0)) * (1.0 - top); o.color *= 1.0 - 0.45 * lining;
     if (gear.w > 2.5 && !plain) { float wrap = band(v, -0.09, 0.085 + 0.02 * sin(v * 60.0 + u * 90.0)) * above(u, 0.030); o.color = mix(o.color, vec3(0.74) * (1.0 - 0.22 * smoothstep(0.8, 1.0, abs(sin(v * 200.0 + u * 120.0)))), wrap); o.rough = mix(o.rough, 0.7, wrap); o.height *= 1.0 - wrap; }

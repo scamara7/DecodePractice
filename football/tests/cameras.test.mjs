@@ -1,0 +1,47 @@
+// Where the camera stands. First the arithmetic (src/render/framing.js), then the cameras themselves over a stretch of real
+// football: whatever happens, the user's own man is on the glass, and so is the man he has to look at.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Framing } from '../src/render/framing.js';
+import { createView } from '../tools/eyes.mjs';
+
+const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+/** Where a point of the world lies on the glass of a camera at o, -1..1. */
+function glass(o, x, y, z, yaw, pitch, t, aspect) {
+  const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch), dx = x - o.x, dy = y - o.y, dz = z - o.z, c = dx * sy * cp + dy * sp + dz * cy * cp;
+  return { a: (dz * sy - dx * cy) / (c * t * aspect), b: (-dx * sy * sp + dy * cp - dz * cy * sp) / (c * t), c };
+}
+function dice(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+
+test('the solver: everybody lies in his window, and no closer place would do', () => {
+  const F = new Framing(), rnd = dice(1); let outside = 0, slack = 0;
+  for (let k = 0; k < 4000; k++) {
+    const yaw = rnd() * 6.28, pitch = -0.1 - rnd() * 0.5, t = 0.2 + rnd() * 0.5, aspect = rnd() < 0.5 ? 0.46 : 2.16, men = []; F.clear();
+    for (let i = 0, n = 1 + (rnd() * 5 | 0); i < n; i++) { const p = { x: rnd() * 20 - 10, z: rnd() * 20 - 10 }, w = [-0.9 + rnd() * 0.5, 0.4 + rnd() * 0.5, -0.9 + rnd() * 0.4, 0.2 + rnd() * 0.6]; men.push([p, w]); F.man(p, w); }
+    const o = F.solve(yaw, pitch, t, aspect, 3, 1e4, { low: -1e9 }); let worst = -1e9;
+    for (const [p, w] of men) for (const y of [0, 2]) { const g = glass(o, p.x, y, p.z, yaw, pitch, t, aspect); worst = Math.max(worst, w[0] - g.a, g.a - w[1], w[2] - g.b, g.b - w[3], g.c < 0.05 ? 9 : -9); }
+    if (worst > 1e-6) outside++; if (o.d > 3.0001 && worst < -1e-6) slack++;
+  }
+  assert.equal(outside, 0); assert.equal(slack, 0);
+});
+
+test('the solver: when there is no room for all, the first ones stay and the rest is shared evenly', () => {
+  const F = new Framing(), w = [-0.8, 0.8, -0.8, 0.8], me = { x: 0, z: 0 }; F.clear().man(me, w).man({ x: 9, z: 6 }, w).man({ x: -9, z: 6 }, w);
+  const o = F.solve(0, -0.35, 0.5, 0.46, 5, 9, { keep: 2 }), a = glass(o, 0, 0, 0, 0, -0.35, 0.5, 0.46), l = glass(o, 9, 0, 6, 0, -0.35, 0.5, 0.46), r = glass(o, -9, 0, 6, 0, -0.35, 0.5, 0.46);
+  assert.ok(!o.fits || near(o.d, 9)); assert.ok(near(o.d, 9), 'it goes back as far as it may'); assert.ok(Math.abs(a.a) < 0.8 && Math.abs(a.b) < 0.81, 'the first man is in the picture'); assert.ok(near(l.a, -r.a, 1e-3), 'the others are cut off alike');
+  F.clear().man(me, w).man({ x: 7, z: 4 }, w); const p = F.solve(0, -0.35, 0.5, 0.46, 5, 9, { keep: 4, most: 60 }), q = glass(p, 7, 0, 4, 0, -0.35, 0.5, 0.46); assert.ok(p.d > 9 && Math.abs(q.a) < 0.801, 'for one of the first it goes further back');
+});
+
+test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 120000 }, () => {
+  for (const size of ['390x844', '844x390']) {
+    const T = {}; for (const user of [0, 1]) {
+      const v = createView({ size, seed: 11 + user, user }), g = v.sim.game; let i = 0, plays = 0, was = '', since = 0, turned = 0;
+      while (plays < 9 && i++ < 60 * 600) {
+        const before = g.phase; v.step(); if (g.phase === 'live' && before !== 'live') plays++; if (g.phase !== 'live' && g.phase !== 'presnap' || v.sim.play.special) { since = 0; continue; }
+        const key = `${v.app.userId}`; if (key !== was) { was = key; since = 0; } since++; if (i % 6 || since < 40) continue; // two thirds of a second to turn to another man
+        const who = v.who(), t = T[v.app.hud.m.mode] ||= { n: 0, me: 0, ball: 0, balls: 0, tall: 0 }, me = who.me !== undefined ? v.see(who.me) : null; if (!me) continue; t.n++; if (me.on) t.me++; t.tall += me.h; if (who.ball !== undefined) { t.balls++; if (v.see(who.ball).on) t.ball++; }
+      }
+    }
+    for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
+  }
+});

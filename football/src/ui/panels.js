@@ -17,7 +17,8 @@ export function createPanels(env, bus) {
   for (const k of ['hot', 'adj', 'aud', 'ask']) c[k] = { html: htmlCell(r[k]), show: classCell(r[k], 'show') };
   const sc = { html: htmlCell(strip), show: classCell(strip, 'show') };
   const state = { hot: null, aud: false, adjWait: 0 };
-  let model = null, stripKey = '', adjKey = '', audKey = '', askKey = '';
+  let cardKey = '', shown = null; // which panel owns the lower edge
+  let model = null, stripKey = '', stripOn = false, adjKey = '', audKey = '', askKey = '';
 
   const close = () => { state.hot = null; state.aud = false; if (model?.adjust) bus.emit('adjust', { close: true }); };
   const head = (title, sub = '') => `<header><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}<button class="x" data-panel="close" aria-label="Close">${icon('close')}</button></header>`;
@@ -30,7 +31,7 @@ export function createPanels(env, bus) {
     if (state.hot === null) return;
     // "In" bends toward the ball: compare him with the quarterback, or with the middle of the screen.
     const mid = model.passing.qb?.x ?? env.layout.w / 2, sideOf = x.x >= mid ? 1 : -1;
-    c.hot.html(head(`${x.order ? `${x.order}. ` : ''}${x.last || x.slot}`, x.route ? `Running a ${x.route.toLowerCase()} now. Pick a new route.` : 'Pick a new route.') +
+    c.hot.html(head(`${x.order ? `${x.order}. ` : ''}${x.last || x.slot}`, x.route ? `${x.route} now. Pick another.` : 'Pick a route.') +
       `<div class="routes">${HOT_ROUTES.map((q) => `<button data-route="${q.id}" data-focus class="${(x.route || '').toLowerCase() === q.id ? 'on' : ''}">${routeGlyph(q, { side: sideOf })}<span>${q.label}</span></button>`).join('')}</div>`);
   }
   function openAudible() { state.aud = !state.aud && (model?.audibles || []).length > 0; state.hot = null; }
@@ -55,7 +56,7 @@ export function createPanels(env, bus) {
     const mine = m.mode === 'offPre' ? m.play.off : m.mode === 'defPre' ? m.play.def : null;
     const key = mine ? `${mine.id}|${m.play.flip}` : '';
     if (key !== stripKey) { stripKey = key; if (mine) sc.html(`<b>${esc(mine.name)}</b><span>${esc(mine.formation || mine.front || '')}</span>`); }
-    sc.show(pre && !!mine);
+    stripOn = pre && !!mine; sc.show(stripOn);
 
     c.hot.show(pre && state.hot !== null);
 
@@ -83,9 +84,10 @@ export function createPanels(env, bus) {
       c.ask.html(`<header><h2>${esc(q.title)}</h2>${q.detail ? `<p>${esc(q.detail)}</p>` : ''}</header><div class="opts">${q.options.map((o) => `<button data-ask="${esc(o.id)}" data-focus class="${o.primary ? 'on' : ''}" ${o.primary ? 'data-default' : ''}><b>${esc(o.label)}</b>${o.detail ? `<span>${esc(o.detail)}</span>` : ''}</button>`).join('')}</div>`);
     }
     c.ask.show(!!q);
+    const up = q ? 'ask' : list.length ? 'aud' : a ? 'adj' : pre && state.hot !== null ? 'hot' : ''; shown = up ? r[up] : null; cardKey = up && up + { ask: qk, aud: uk, adj: ak, hot: state.hot }[up];
   }
   return {
-    el, strip, update, openHot, openAudible, close,
+    el, strip, update, openHot, openAudible, close, get key() { return cardKey; }, get shown() { return shown; }, get stripKey() { return stripOn ? stripKey : ''; },
     /** True while a panel owns the bottom of the screen and the touch cluster should step aside. */
     get open() { return state.hot !== null || state.aud || !!(model?.adjust && (model.mode === 'offPre' || model.mode === 'defPre')) || !!model?.choice; },
     get modal() { return !!model?.choice; },

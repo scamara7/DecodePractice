@@ -2,6 +2,7 @@
 //   between plays   the field, in yards: where the ball is, how far to the sticks
 //   on a pass       the read clock, in seconds: when each receiver makes his cut, and where "now" is
 //   on a run        a yard tape sliding under a fixed pointer, like the altitude tape in a cockpit
+// Nothing ever stands on its numbers: tags and pointers keep to the row of the ticks.
 // White while the ball is dead, black while it is live.
 
 import { node, refs, textCell, classCell, slideCell, scaleCell, attrCell, replay, clockText, quarterText, ordinal, fixed, clamp } from './dom.js';
@@ -53,7 +54,7 @@ export function createScorebug() {
             ${rulerLabels({ from: 0, to: 100, major: 10, label: (v) => (v === 0 || v === 100 ? '' : v <= 50 ? v : 100 - v) })}
           </div>
         </div>
-        <div class="idx"><b class="n" data-ref="gain"></b></div>
+        <i class="idx"></i>
       </div>
     </div></div>`);
   const r = refs(el);
@@ -63,7 +64,7 @@ export function createScorebug() {
     readV: textCell(r.readV), readU: textCell(r.readU), readHot: classCell(r.readout, 'hot'),
     clockHot: classCell(r.clock, 'hot'), live: classCell(el, 'live'), scale: attrCell(el, 'data-scale'),
     ptr: slideCell(r.ptrT), chainT: slideCell(r.chainT), chain: scaleCell(r.chain), now: slideCell(r.nowT), elapsed: scaleCell(r.elapsed),
-    tape: slideCell(r.tapeT, 'X', 3), tapeLos: slideCell(r.tapeLosT), tapeGain: scaleCell(r.tapeGain), stick: slideCell(r.stickT), gain: textCell(r.gain),
+    tape: slideCell(r.tapeT, 'X', 3), tapeLos: slideCell(r.tapeLosT), tapeGain: scaleCell(r.tapeGain), stick: slideCell(r.stickT), won: classCell(r.spot, 'won'),
     noDown: classCell(r.downRow, 'none'),
   };
   const side = (s) => {
@@ -132,7 +133,9 @@ export function createScorebug() {
     const yards = Math.max(1, Math.round(g.toGo));
     c.down(scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}`
       : g.phase === 'pat' ? 'Try' : g.phase === 'kickoff' ? 'Kickoff' : g.phase === 'halftime' ? 'Halftime' : g.phase === 'final' ? 'Final' : g.phase === 'coin' ? 'Coin toss' : '');
-    c.spot(g.phase === 'coin' || g.phase === 'final' || g.phase === 'halftime' ? '' : g.spot?.text || '');
+    // On a run the place he started from is no news any more: how far he has come is. It stands here, so that nothing lies on the numbers of the tape.
+    const won = scale === 'tape' ? Math.round(m.runner.gained || 0) + 0 : 0; c.won(scale === 'tape');
+    c.spot(scale === 'tape' ? `${won > 0 ? '+' : won < 0 ? '−' : ''}${Math.abs(won)} yd` : g.phase === 'coin' || g.phase === 'final' || g.phase === 'halftime' ? '' : g.spot?.text || '');
 
     // The box on the right is whatever matters this second.
     if (scale === 'secs') { c.readV(fixed(m.passing.t, 1)); c.readU('s'); c.readHot(m.passing.pressure > 0.66); }
@@ -157,7 +160,6 @@ export function createScorebug() {
       const a = Math.min(losPos, now), b = Math.max(losPos, now);
       c.tapeLos(clamp(a, 0, 100) / 100); c.tapeGain((clamp(b, 0, 100) - clamp(a, 0, 100)) / 100);
       c.stick(clamp(losPos + to * g.toGo, 0, 100) / 100);
-      c.gain(`${gained >= 0.5 ? '+' : gained <= -0.5 ? '−' : ''}${Math.abs(Math.round(gained))}`);
     }
   }
   return { el, update };

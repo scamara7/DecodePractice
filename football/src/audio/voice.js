@@ -10,7 +10,7 @@ const LIKE = { A: ['Daniel', 'Alex', 'Aaron', 'Google UK English Male', 'Microso
 
 export function createTalk({ audio = null, parent = document.body, seed = 1 } = {}) {
   const booth = new Booth(seed), caption = createCaption(parent), synth = typeof window !== 'undefined' ? window.speechSynthesis || null : null;
-  let mode = 'voice', host = null, asked = false, woken = false, busy = 0, now = null, until = 0, token = 0, t = 0, rest = 0, held = false, level = 0.8, voices = null, keep = null, misses = 0, denied = false, drawn = false, heard = true, slotOn = false;
+  let mode = 'voice', host = null, asked = false, woken = false, busy = 0, now = null, gone = false, until = 0, token = 0, t = 0, rest = 0, held = false, level = 0.8, voices = null, keep = null, misses = 0, denied = false, drawn = false, heard = true, slotOn = false;
   const slot = document.createElement('div'); slot.className = 'voice-slot'; slot.hidden = true; parent.append(slot); // some phones draw their own sound button, and speak only once it is on
 
   const ask = async () => { // may take a minute to answer; until then the device speaks
@@ -28,7 +28,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
   const shut = () => { token++; busy = 0; now = null; keep = null; try { host?.stop?.(); } catch { /* gone */ } try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch { /* gone */ } audio?.speech?.(0); };
 
   function speak(it) {
-    const id = ++token, len = saying(it.text), fast = it.pri > 2; now = it; busy = it.pri; caption.show(it.text, it.who, len + 1.1); until = t + len; const loud = mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
+    const id = ++token, len = saying(it.text), fast = it.pri > 2; now = it; gone = false; busy = it.pri; caption.show(it.text, it.who, len + 1.1); until = t + len; const loud = mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
     if (loud && host) {
       const v = HOST[it.who]; until = t + len * 2 + 4; audio?.speech?.(len);
       try {
@@ -55,6 +55,8 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
     update(dt, { still = false, menu = false } = {}) {
       if (menu !== slotOn) button(menu); if (!asked && (t += dt) > 0.5) ask();
       if (still) { if (!held) { held = true; shut(); caption.hide(); booth.drop(3); } return; } held = false; if (mode === 'off') return;
+      // They line up for the next play: a sentence about the last one leaves the screen at once, and the voice ends with the snap at the latest.
+      if (now && now.past && !gone && booth.phase === 'presnap') { gone = true; caption.hide(true); } if (now && now.past && booth.phase === 'live') { shut(); caption.hide(); }
       t += dt; booth.clock(dt); if (busy && t > until) over(token); const it = booth.next(busy); if (it) speak(it); caption.update(dt);
     },
     quiet() { held = true; shut(); caption.hide(); booth.drop(3); },

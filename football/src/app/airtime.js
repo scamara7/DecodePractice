@@ -26,7 +26,7 @@ const END = { TD: 'Touchdown', 'DEF TD': 'Returned for a touchdown', FG: 'Field 
 /** The drive that just ended. */
 export function driveSummary(sim, d) {
   if (!d || !d.plays || !END[d.result]) return null; const t = sim.teams[d.team];
-  return { type: 'strip', team: d.team, title: END[d.result], line: `${t.city || t.name}: ${n(d.plays, 'play')}, ${n(R(d.yards), 'yard')}` };
+  return { type: 'strip', team: d.team, title: END[d.result], line: `${t.city || t.name}: ${n(d.plays, 'play')}, ${R(d.yards) < 0 ? `lost ${-R(d.yards)}` : n(R(d.yards), 'yard')}` };
 }
 const Q = ['', 'first quarter', 'first half', 'third quarter', 'fourth quarter'];
 export function quarterBreak(sim, q) {

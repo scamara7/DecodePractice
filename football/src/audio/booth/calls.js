@@ -288,6 +288,8 @@ export const CALLS = [
     `${c.K ? `${c.K} is there` : 'They fill the hole'}. ${cap(c.Y)} for ${c.R}.`,
     `Not much. ${c.R} gets ${num(c.y)}, ${down(c) || 'and they line up again'}.`,
     `${c.R} up the middle for ${num(c.y)}.`.replace('up the middle', c.wide > 6 ? 'to the outside' : 'up the middle'),
+    `${c.R} leans on it for ${c.Y}.`,
+    `A crowd at the line, and ${c.R} takes ${num(c.y)} out of it.`,
   ]],
   ['run.none', 56, (c) => c.run && c.y >= 0 && c.y < 2 && !c.turn, (c) => [
     `${c.K ? `${c.K} meets him in the hole` : 'Nowhere to go'}. ${c.y ? 'One yard' : 'No gain'}.`,
@@ -347,7 +349,7 @@ export const KICKS = [
   ['fg.wide', 86, (c, sp) => sp.kind === 'fieldgoal' && !sp.good, (c, sp, K) => [`Wide ${sp.missSide || 'of it'}. ${K} misses from ${sp.dist}.`, `No good. It slides ${sp.missSide || 'away'}, and ${c.O} gets nothing.`, `${K} pushed it wide ${sp.missSide || ''}.`.replace(' .', '.')]],
   ['pat.block', 94, (c, sp) => sp.kind === 'pat' && sp.blocked, (c, sp, K, B) => [`The extra point is blocked. ${B} got up there.`]],
   ['pat.miss', 90, (c, sp) => sp.kind === 'pat' && !sp.good, (c, sp, K) => [`He missed the extra point. ${c.score}.`, `The kick is no good. That point may matter.`]],
-  ['pat', 40, (c, sp) => sp.kind === 'pat', (c, sp, K) => [`The kick is good. ${c.score}.`, `${K} adds the point.`, `Extra point is good.`, `And the point after. ${c.score}.`]],
+  ['pat', 40, (c, sp) => sp.kind === 'pat', (c, sp, K) => [`The kick is good. ${c.score}.`, `${K} adds the point.`, `Extra point is good.`, `And the point after. ${c.score}.`, `Right down the middle from ${K}.`, `${K} tacks it on. ${c.score}.`]],
   ['punt.block', 95, (c, sp) => sp.kind === 'punt' && sp.blocked, (c, sp, K, B) => [`The punt is blocked. ${B} came right through.`, `Blocked. ${B} got there before the foot did.`]],
   ['punt.muff', 94, (c, sp) => sp.kind === 'punt' && sp.muff && c.nt === c.o, (c) => [`He drops the punt, and ${c.O} has the ball back.`, `Muffed. The ${c.On} fall on it.`]],
   ['punt.pin', 82, (c, sp) => sp.kind === 'punt' && c.nt === c.d && c.nspot <= 10, (c, sp, K) => [`${K} has them pinned at the ${num(Math.max(1, c.nspot))}.`, `A beauty from ${K}. ${c.D} starts at its own ${num(Math.max(1, c.nspot))}.`]],
@@ -362,7 +364,7 @@ export const KICKS = [
   ['onside', 90, (c, sp) => sp.kind === 'onside', (c) => [`${c.D} is on it. The onside kick fails.`, `No luck for ${c.O}. ${c.D} has the ball and the clock.`]],
   ['ko.tb', 20, (c) => c.kick && /Touchback/.test(c.kick.title), (c) => [`Touchback. ${c.D} starts at ${c.spot}.`, `Through the end zone. ${c.D} at ${c.spot}.`]],
   ['ko.foul', 60, (c) => c.kick && /bounds|short/.test(c.kick.title), (c) => [`That one is a gift. ${c.D} starts at ${c.spot}.`]],
-  ['ko', 25, () => true, (c, sp, K, B, back, R) => [`${R ? `${R} out to` : 'Down at'} ${c.spot}.`, `${c.D} will start at ${c.spot}.`, `Brought out to ${c.spot}. First and ten, ${c.D}.`]],
+  ['ko', 25, () => true, (c, sp, K, B, back, R) => [`${R ? `${R} out to` : 'Down at'} ${c.spot}.`, `${c.D} will start at ${c.spot}.`, `Brought out to ${c.spot}. First and ten, ${c.D}.`, `They cover the kick well enough. ${c.D} from ${c.spot}.`, `${R ? `${R} is wrapped up` : 'That one stops'} at ${c.spot}.`, `Here comes the ${c.Dn} offense, at ${c.spot}.`]],
 ];
 
 /** What the referee said. f = the foul, name = its name, who = the man, taken = the yards were walked off. */

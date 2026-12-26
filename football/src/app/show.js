@@ -12,21 +12,22 @@ import { honour } from '../football/ai/after.js';
 const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 
 const AHEAD = [0.5, 1.1];
+/** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
+export const CARD = 1.25, FACE = 2.1;
 export class Show {
   constructor(app) {
     this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
     // what the camera operator is told, one object for the whole evening
-    const c = this.ctx = { dir: 1, losZ: 0, ballX: 0, aspect: 1, t: 0, live: false, runPlay: false, holeX: 0, ball: null, qb: null, focus: null, carrier: null, carrierV: null, runDir: 1, receivers: [], landing: null, target: null, targetV: null, user: null, userV: null, duty: null, heroes: [null] };
-    this.box = { qb: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
+    const c = this.ctx = { dir: 1, losZ: 0, ballX: 0, aspect: 1, t: 0, live: false, runPlay: false, holeX: 0, ball: null, qb: null, focus: null, carrier: null, carrierV: null, runDir: 1, receivers: [], landing: null, target: null, targetV: null, user: null, userV: null, duty: null, heroes: [null], men: Array.from({ length: 22 }, P), rivals: [], thumbs: false, left: false };
+    this.box = { qb: P(), back: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
   open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.lastPhase = ''; this.blocked = 0; }
 
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
-    // while the result card is up the lens slides, so that the pile lies above it or beside it
-    const card = g.phase === 'dead' && app.screen === 'game' && !app.film && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > 0.25, tall = app.width < app.height, wide = app.width > 900 && !tall; d.s.slideX = card && !tall ? (wide ? 0.18 : -0.4) : 0; d.s.slideY = card && tall ? 0.42 : 0;
-    if (g.phase === 'playcall' && app.screen === 'game' && !app.film) { d.s.slideX = tall ? 0 : wide ? -0.35 : -0.58; d.s.slideY = tall ? 0.42 : wide ? 0 : -0.12; }
+    // On a desk the card and the call sheet stand at one side: the lens slides, so that the men stand beside them. On a phone they lie below, and the shots know it (GLASS in src/render/director.js).
+    const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > CARD - 0.4; d.s.slideX = !desk ? 0 : card ? 0.18 : g.phase === 'playcall' && play ? -0.35 : 0; d.s.slideY = app.width < app.height && g.phase === 'playcall' && play ? 0.42 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
     const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
@@ -54,8 +55,8 @@ export class Show {
   }
   /** The coin toss: the captains face to face, the lens walking slowly round them. The question sits on the other side of the picture. */
   captains() {
-    const tall = this.app.width < this.app.height;
-    this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const a = 0.35 + t * 0.045, r = tall ? 9.4 : 8.2; return out(Math.sin(a) * r, 2.5, Math.cos(a) * r, 0, 1.05, 0, tall ? 54 : 38, 3, 0, 0, 0.12, tall ? 0 : -0.3, tall ? 0.22 : 0.04); } });
+    const tall = this.app.width < this.app.height, desk = !tall && this.app.height >= 520;
+    this.app.director.go('scene', { cut: true, force: true, path: (t, c, out) => { const a = 0.35 + t * 0.045, r = tall ? 9.4 : 8.2; return out(Math.sin(a) * r, 2.5, Math.cos(a) * r, 0, 1.05, 0, tall ? 54 : 38, 3, 0, 0, 0.12, desk ? -0.3 : 0, tall ? 0.22 : desk ? 0.04 : 0.3); } });
   }
   opening(st = this.app.settings, note = '') {
     const { app } = this, s = app.session.sim, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
@@ -107,7 +108,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD;
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
@@ -115,8 +116,20 @@ export class Show {
     const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
     const u = id >= 0 ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
     c.duty = null; if (u && u.assign && u.side === 'D') { const a = u.assign, m = a.do === 'man' ? sim.slot(a.on) : null; if (m) c.duty = at(B.duty, m.id); else if (u.ai.zone) { sim.toWorld(u.ai.zone.u * YD, u.ai.zone.d * YD, B.duty); c.duty = B.duty; } }
-    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
+    for (let i = 0; i < 22; i++) this.put(c.men[i], i); c.thumbs = app.width > app.height && app.height < 520; c.left = !!app.settings.leftHanded; this.rivals(sim, who, c.rivals);
+    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; if (g.phase === 'dead' && play.tackler >= 0 && play.tackler !== h && h >= 0 && Math.hypot(c.men[play.tackler].x - c.men[h].x, c.men[play.tackler].z - c.men[h].z) < 3.5) c.heroes.push(c.men[play.tackler]); const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
     return c;
+  }
+
+  /** Who else is worth seeing: the two who can stop the runner first, who waits behind the hole, who goes for the same ball. Those who are in the picture have a small right to stay. */
+  rivals(sim, c, list) {
+    const { play, ball: b, game: g } = sim, user = sim.settings.user, had = this.had ||= []; had.length = 0; had.push(...list); list.length = 0; if (play.special && !c || g.phase !== 'live' && g.phase !== 'presnap') return;
+    const best = this.few ||= [], put = (e, q) => { q -= had.includes(e.id) ? 1.4 : 0; if (q < 90) best.push([q, e.id]); }; best.length = 0; let most = 2;
+    if (b.state === 'loose' && b.live) for (const e of sim.players) { if (e.onField && e.state === 'up') put(e, Math.hypot(e.p.x - b.p.x, e.p.z - b.p.z) * 12); }
+    else if (b.state === 'air' && b.kind === 'pass' && b.to >= 0) { const t = sim.players[b.to]; most = 1; for (const e of sim.players) if (e.onField && e.team !== t.team && e.state === 'up') put(e, Math.hypot(e.p.x - t.p.x, e.p.z - t.p.z) * 15); }
+    else if (c && c.ai.runner && (user === null || c.team === user)) { const d = c.team === play.offTeam ? play.dir : -play.dir; for (const e of sim.players) { const k = (e.p.z - c.p.z) * d, x = Math.abs(e.p.x - c.p.x); if (e.onField && e.team !== c.team && e.state === 'up' && k > -0.5 && k < 12 && x < 8) put(e, k + x + (e.engaged ? 3 : 0)); } }
+    else if (play.off?.kind === 'run' && user === play.offTeam) { const hx = play.ballX - play.dir * (play.holeU || 0) * YD; for (const e of sim.players) { const k = (e.p.z - play.losZ) * play.dir; if (e.onField && e.team !== play.offTeam && k > 2 && k < 9) put(e, k * 0.6 + Math.abs(e.p.x - hx)); } }
+    best.sort((p, q) => p[0] - q[0]); for (let i = 0; i < best.length && i < most; i++) list.push(best[i][1]);
   }
 
   /** Everybody who can stand in front of a lens: the 22, the officials, the men on the sideline. */
@@ -145,17 +158,18 @@ export class Show {
     if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base });
     if (g.phase === 'live') {
       if (fixed) return d.go(base);
-      const runs = c && c.ai.runner;
+      const runs = c && c.ai.runner; if (b.state === 'loose' && b.live) return d.go('loose');
       if (runs && c.team === user) return d.go('run');
       if (base === 'defense') return d.go('defense');
       if (c && c.team !== play.offTeam) return d.go('back');
       if (b.state === 'air' && b.kind === 'pass') return d.go('air');
-      if (runs || (b.state === 'loose' && (d.shot === 'run' || d.shot === 'air'))) return d.go('run');
+      if (runs) return d.go('run');
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.4 && g.phaseT <= 1.1 && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile') { this.hero = honour(sim)?.kind === 'td' ? g.result.by : c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
-    if (g.phase === 'dead' && g.phaseT > 1.1 && !this.wiping && !play.quick) return this.reaction(g, play);
+    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', face = td ? 1.1 : FACE; // he who scored is on his feet, and the picture of him is the point
+    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td) { this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+    if (g.phase === 'dead' && g.phaseT > face && !this.wiping && !play.quick) return this.reaction(g, play);
     return undefined;
   }
 
@@ -172,22 +186,25 @@ export class Show {
       // a man under a pile is not a picture: stay wide until he is on his feet
       const e = sim.players[this.hero]; if ((e.body || e.state !== 'up') && t < 4) { if (d.shot !== 'pile') d.go('pile', { cut: Math.hypot(d.t.x - e.p.x, d.t.z - e.p.z) > 14 }); return; }
     }
-    const look = this.portrait(this.hero, d.shot === 'hero' ? d.s.look?.az : null, H && (H.kind === 'td' || H.kind === 'turnover')); this.blocked = 0; this.heroCheck = t + 0.4;
+    const look = this.portrait(this.hero, d.shot === 'hero' ? d.s.look?.az : null, H && (H.kind === 'td' || H.kind === 'turnover'), H?.kind === 'td'); this.blocked = 0; this.heroCheck = t + 0.4;
     if (look) d.go('hero', { cut: true, force: true, look });
   }
   /** Where somebody will be in u seconds if he keeps going. */
   later(i, u, now) { const m = now[i], e = i < 22 ? this.app.session.sim.players[i] : this.app.extras.men[i - 22], v = e?.v; return { x: m.x + (v ? v.x * u : 0), y: m.y, z: m.z + (v ? v.z * u : 0), off: m.off }; }
   /** Where to stand for a picture of one man now, with room for the card. */
-  portrait(id, avoid = null, group = false) {
+  portrait(id, avoid = null, group = false, low = false) {
     const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, r = group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8];
     const now = this.bodies(), yaw = up ? facing(W) : null, moments = [{ h, yaw, men: now, w: 0.8 }]; for (const u of AHEAD) moments.push({ h: this.later(id, u, now), yaw: null, men: now.map((m, i) => this.later(i, u, now)), w: 0.4 });
-    const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, heights: group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); if (!L) return null;
+    const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, heights: low ? [0.85, 1.25, 1.9] : group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); // low: the crowd behind him, not the paint under him
+    if (!L) return null;
     this.frame(L, up, group); return L;
   }
   /** Keep him clear of the result card and the score: the lens slides instead of the camera turning away. */
   frame(L, up = true, group = false) {
-    const { app } = this, tall = app.width < app.height, wide = app.width > 900 && !tall; L.fov = lensFor(up ? (tall ? 0.4 : 0.86) : tall ? 0.6 : 1.1, L.r); if (group) L.fov = lensFor(tall ? 0.34 : 0.62, L.r);
-    if (tall) { L.sx = 0; L.sy = 0.36; } else if (wide) { L.sx = 0.22; L.sy = 0; } else { L.sx = -0.42; L.sy = -0.1; } return L;
+    const { app } = this, tall = app.width < app.height, desk = !tall && app.height >= 520;
+    if (tall) { L.fov = lensFor(group ? 0.38 : up ? 0.44 : 0.5, L.r); L.sx = 0; L.sy = up ? 0.25 : 0.12; } // between the words and the card
+    else if (desk) { L.fov = lensFor(group ? 0.62 : up ? 0.86 : 1.1, L.r); L.sx = 0.22; L.sy = 0; }
+    else { L.fov = lensFor(group ? 0.5 : up ? 0.72 : 0.62, L.r); L.sx = 0.16; L.sy = up ? (group ? 0.2 : 0.12) : 0.16; } return L; // sideways: from the belt up, over the card
   }
 
   /** Behind the menus the computer plays on, and the cameras go looking for good pictures. */

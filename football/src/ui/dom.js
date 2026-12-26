@@ -56,6 +56,15 @@ export function moveCell(el) {
   };
 }
 
+/** A thin upright box laid as a line from one point to another, both in pixels from where it stands. */
+export function lineCell(el) {
+  let last = '';
+  return (x0, y0, x1, y1) => {
+    const d = Math.hypot(x1 - x0, y1 - y0), v = d < 1 ? 'scaleY(0)' : `translate(${Math.round(x0)}px,${Math.round(y0)}px) rotate(${Math.atan2(x0 - x1, y1 - y0).toFixed(2)}rad) scaleY(${Math.round(d)})`;
+    if (v !== last) { last = v; el.style.transform = v; writes++; }
+  };
+}
+
 /** Slide an element by a fraction of its own width. A full-width "track" moved this way needs no layout. */
 export function slideCell(el, axis = 'X', digits = 2) {
   let last = NaN;

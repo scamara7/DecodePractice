@@ -8,6 +8,7 @@ import { YD } from '../core/units.js';
 import { setState, startAct } from './player.js';
 import { balanceOf, clearBalance, footing, offFeet, shove, stepBalance } from './balance.js';
 import { Body, PART, JOINT, stepBodies } from './body.js';
+import { giveWay } from './blocks.js';
 import { makeWorldPose, fk, makePose, B } from '../anim/skeleton.js';
 import { qAxis } from '../core/math.js';
 
@@ -241,6 +242,7 @@ function lean(W, e) {
 /** Lost his balance with nobody holding him. */
 function fall(sim, e) {
   if (e.hasBall && e.holds && e.holds.length) return drop(sim, e, 'balance');
+  if (e.engaged) giveWay(sim, e);
   makeBody(sim, e); setState(e, 'falling'); e.hurry = 0.9; brace(e.body, e);
 }
 
@@ -277,6 +279,11 @@ function wrapUp(b) { // the tackler hugs what he has and lets his legs trail
   b.bend(JOINT.kneeL, 0.45, 0.35); b.bend(JOINT.kneeR, 0.7, 0.35); b.aim(JOINT.hipL, -0.12, 0, 0.05, 0.99, 0.3); b.aim(JOINT.hipR, -0.22, 0, -0.05, 0.97, 0.3); b.aim(JOINT.neck, -0.12, 0, 0, 0.99, 0.8);
 }
 
+/** Nobody holds his arms up in the air when he has hit the ground: they drop where they are. The one with the ball stays closed. */
+function limpArms(b, e) {
+  for (const j of [JOINT.shoulderL, JOINT.shoulderR, JOINT.elbowL, JOINT.elbowR]) { const mine = e.hasBall && (j === JOINT.shoulderL || j === JOINT.elbowL) === (e.ai.ballArm === 'L'); if (!mine) b.want[j] = b.grips.length ? 0.22 : 0.05; }
+}
+
 const active = [];
 function bodies(sim, dt) {
   active.length = 0; for (const e of sim.players) if (e.body && e.onField) active.push(e.body);
@@ -284,7 +291,7 @@ function bodies(sim, dt) {
   stepBodies(active, dt, sim.env, (a, b, J) => { if (J > 150 && !sim.play.dead && a.e.team !== b.e.team && !(a.said > sim.t)) { a.said = b.said = sim.t + 0.5; } });
   for (const b of active) {
     const e = b.e; b.where(e.p); e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
-    if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); }                         // the ground took over
+    if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); limpArms(b, e); }          // the ground took over
     if (e.hasBall && !sim.play.dead) {
       const at = e.p.z * (e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir); if (e.best === undefined || at > e.best) e.best = at; e.stall = at < e.best - 0.15 ? (e.stall || 0) + dt : 0;
       // on the grass, or held up by so many men that nothing goes forward any more

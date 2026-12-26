@@ -455,7 +455,7 @@ function grip(e, a, sy, cy, dt) {
 
 const opponent = (e) => { const g0 = e.engaged, o = g0.o === e ? g0.d : g0.o; return o && o.p ? o : null; };
 /** In the middle of a swim or a rip: moves made with the arms, so the hands are off the other man and the feet under him. */
-const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip') && a.actT < a.clip.dur * 0.75;
+const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip' || a.clip.spin) && a.actT < a.clip.dur * 0.75;
 
 /** Hands on something in the world: what the simulation asks for, or the other man's chest in a block. */
 function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {

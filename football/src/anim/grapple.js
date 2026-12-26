@@ -27,7 +27,7 @@ export function stepBlockPose(e, a, dt, slips, rips) {
   let win = h.pass ? 0.9 * clamp(vn + 0.25, -1, 1) + 1.1 * (grip - 0.5) : 0.75 * vn + 1.1 * (grip - 0.42);
   if (h.burst > 0 && h.won) win -= 1.2;
   // no fight stands still: one gets an inch, then the other
-  const beat = h.t * 2.9 + h.o.id * 1.7; win += 0.20 * Math.sin(beat) + 0.13 * Math.sin(beat * 2.37 + 1);
+  const beat = (h.t ?? a.time) * 2.9 + h.o.id * 1.7; win += 0.20 * Math.sin(beat) + 0.13 * Math.sin(beat * 2.37 + 1);
   win = clamp(win, -1, 1) * (rusher ? -1 : 1);
   const back = clamp01((rusher ? vn : -vn) / 1.3);                                        // he is being walked backwards
   const lead = rusher ? -(h.side || 1) : a.wait.near < 0 ? -1 : 1; // the shoulder next to the blocker goes in first; a pass blocker keeps his inside foot up

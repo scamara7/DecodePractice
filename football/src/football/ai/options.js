@@ -51,7 +51,7 @@ export function ride(sim, rb, qb) {
   if (cpu && p.key >= 0) {
     const k = sim.players[p.key], iq = (qb.rt.awareness ?? 70) / 100; let comes = coming(sim, k); if (sim.rng.ai.chance(lerp(0.36, 0.05, iq))) comes = !comes; // some of them he reads wrong
     if (comes && p.off.option.keep) return keep(sim);
-    if (comes) for (const id of p.reads) { const r = sim.players[id], o = r.ai.legs ? openness(sim, qb, r, 0) : null; if (o && o.gap > -0.4 && o.value > 3 && (o.ready || o.gap > 1.5)) { pull(sim, r); beginThrow(sim, qb, r, 0.75); return true; } }
+    if (comes) for (const id of p.reads) { const r = sim.players[id], o = r.ai.legs ? openness(sim, qb, r, 0) : null; if (o && o.gap > -1.2 && o.value > 2.7 && (o.ready || o.gap > 1.5)) { pull(sim, r); beginThrow(sim, qb, r, 0.75); return true; } }
   }
   p.gave = p.t; return false;
 }

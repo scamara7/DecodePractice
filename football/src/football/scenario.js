@@ -12,7 +12,7 @@ import { YD, FIELD } from '../core/units.js';
 export function scenario({ seed = 1, off, def, flip = false, spot = 35, hash = 0, down = 1, toGo = 10, home, away, settings = {}, animate = null, sim = null, adjust = null }) {
   sim = sim || new Sim({ seed, home, away, animate, settings: { fast: true, auto: true, ...settings } });
   const g = sim.game;
-  g.possession = 0; g.attack = 1; g.quarter = 1; g.clock = sim.settings.quarterLen;
+  g.choice = null; g.possession = 0; g.attack = 1; g.quarter = 1; g.clock = sim.settings.quarterLen; // no coin toss is waiting for an answer
   g.los = -FIELD.GOAL_Z + spot * YD; g.ballX = hash; g.down = down; g.setSticks();
   if (toGo !== 10) g.first = Math.min(FIELD.GOAL_Z, g.los + toGo * YD);
   g.playCall(); g.callPlay('O', off, flip); g.callPlay('D', def); if (adjust) g.call.adjust = adjust;

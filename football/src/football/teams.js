@@ -98,7 +98,7 @@ const COL = {
   uniforms: {
     home: kit('Molten', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [MOLTEN, IRON, ASH, IRON, IRON, STEEL], [IRON, MOLTEN, STEEL], [IRON, MOLTEN], [IRON, IRON, IRON], PLATED),
     away: kit('Ash', [IRON, 'matte', IRON, [MOLTEN, 0.34], [STEEL, 0.34]], [ASH, IRON, IRON, MOLTEN, IRON, STEEL], [STEEL, IRON, MOLTEN], [IRON, MOLTEN], [IRON, IRON, IRON], PLATED),
-    alt: kit('Night shift', [IRON, 'matte', MOLTEN, [MOLTEN, 0.34]], [IRON, IRON, MOLTEN, IRON, IRON, MOLTEN], [IRON, MOLTEN, STEEL], [IRON, MOLTEN], [IRON, MOLTEN, IRON], { ...PLATED, trim: 'inline' }),
+    alt: kit('Night shift', [IRON, 'matte', MOLTEN, [MOLTEN, 0.34]], [IRON, IRON, '#F2571F', IRON, IRON, MOLTEN], [IRON, MOLTEN, STEEL], [IRON, MOLTEN], [IRON, MOLTEN, IRON], { ...PLATED, trim: 'inline' }),
   },
 };
 

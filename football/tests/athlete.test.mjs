@@ -17,7 +17,7 @@ const rig = new Rig(header.bind, header.bones);
 
 test('the file stays small and inside its triangle budgets', () => {
   assert.ok(bytes.length < 5e6, `${bytes.length} bytes`);
-  const cap = { player: [21000, 6500, 2200], staff: [14000, 5000, 1700] };
+  const cap = { player: [21000, 6500, 2200], staff: [14000, 5000, 1700], hair: [5000], locks: [8000, 700] };
   for (const [k, levels] of Object.entries(models)) levels.forEach((l, i) => assert.ok(l.triangles <= cap[k][i], `${k} ${i}: ${l.triangles}`));
 });
 

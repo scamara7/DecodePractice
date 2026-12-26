@@ -23,6 +23,12 @@ Limb limb(vec3 q, vec3 n) {
 vec3 armCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw, at = vec2(0.5 + 0.484375 * l.at.x, clamp((l.at.y + 0.30) / 0.59, 0.004, 0.996)), k = vec2(0.484375, 1.0 / 0.59); return textureGrad(uArms, (box.xy + at * box.zw) * vec2(1.0, 0.5), l.dx * k * c, l.dy * k * c).rgb; }
 vec3 handCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw / vec2(0.220, 0.156); return textureGrad(uArms, (box.xy + l.h * box.zw) * vec2(1.0, 0.5), l.hx * c, l.hy * c).rgb; }
 
+// The head unrolled around its middle: unroll() in tools/model/face.py. Place in a cell and its steps from pixel to pixel.
+void unroll(vec3 p, out vec2 at, out vec2 dx, out vec2 dy) {
+  vec2 r = vec2(p.x, p.z - 0.020); float t = atan(r.x, r.y) / 3.14159265, far = pow(1.0 - min(abs(t), 1.0), 1.7), k = 0.5 * 2.7 * far / (3.14159265 * max(dot(r, r), 1e-4)); vec3 gx = dFdx(p), gy = dFdy(p);
+  at = clamp(vec2(0.5 + 0.5 * sign(t) * (1.0 - far * (1.0 - abs(t))), (1.866 - p.y) / 0.256), 0.003, 0.997); dx = vec2((r.y * gx.x - r.x * gx.z) * k, -gx.y / 0.256); dy = vec2((r.y * gy.x - r.x * gy.z) * k, -gy.y / 0.256);
+}
+
 void paintSkin(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 hair = slot(${SLOT.hair});
@@ -31,9 +37,7 @@ void paintSkin(inout Paint o, inout Where w) {
   o.rough = mix(0.56, 0.36, hair.a) + (noise3(p * 300.0) - 0.5) * 0.12 * near; o.skin = 1.0;
   o.height = uDetail * noise3(p * 420.0) * 0.00012 * near;
   if (u < -0.5) {
-    // the head unrolled around its middle: unroll() in tools/model/face.py
-    vec2 r = vec2(p.x, p.z - 0.020); float t = atan(r.x, r.y) / 3.14159265, far = pow(1.0 - min(abs(t), 1.0), 1.7), k = 0.5 * 2.7 * far / (3.14159265 * max(dot(r, r), 1e-4)); vec3 gx = dFdx(p), gy = dFdy(p);
-    vec2 at = clamp(vec2(0.5 + 0.5 * sign(t) * (1.0 - far * (1.0 - abs(t))), (1.866 - p.y) / 0.256), 0.003, 0.997), dx = vec2((r.y * gx.x - r.x * gx.z) * k, -gx.y / 0.256), dy = vec2((r.y * gy.x - r.x * gy.z) * k, -gy.y / 0.256);
+    vec2 at, dx, dy; unroll(p, at, dx, dy);
     float man = slot(${SLOT.head}).x; vec2 four = vec2(0.25, 1.0 / 3.0), three = vec2(1.0 / 3.0, 1.0);
     vec3 feature = textureGrad(uFaces, (at + vec2(mod(man, 4.0), floor(man * 0.25))) * four, dx * four, dy * four).rgb * 2.0;
     vec3 beards = textureGrad(uHair, at * three, dx * three, dy * three).rgb, scalp = textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, dx * three, dy * three).rgb, bump = textureGrad(uHair, (at + vec2(2.0, 0.0)) * three, dx * three, dy * three).rgb - 0.5;
@@ -51,6 +55,10 @@ void paintSkin(inout Paint o, inout Where w) {
     // hair: strokes from hair.webp in the colour of the man's hair
     scalp = mix(scalp, vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
     float grain = noise3(p * vec3(700.0, 500.0, 700.0)), strands = 0.55 + 0.9 * grain;
+    if (hairKind == 6) {   // braided in rows from the brow to the nape
+      float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, weave = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
+      scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); strands *= 0.75 + 0.35 * weave; o.height += uDetail * scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * weave);
+    }
     float cut = hairKind == 0 ? scalp.r * 0.30 : hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b : scalp.r;
     float beard = beardKind == 0 ? 0.0 : beardKind == 1 ? beards.r * 0.75 : beardKind == 2 ? beards.g : beardKind == 3 ? beards.b : beards.b * step(1.698, p.y);
     float hairy = max(cut, beard); o.color = mix(o.color, hair.rgb * strands, hairy * 0.96); o.rough = mix(o.rough, 0.70, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
@@ -102,6 +110,34 @@ void paintSkin(inout Paint o, inout Where w) {
   }
   ${SHUT}
 }
+
+#ifdef HAIR_MESH
+// Hair on a bare head: layers over the scalp, each keeps fewer and shorter hairs than the one below. u: 0 at the skin, 1 at the tips.
+void paintHair(inout Paint o, inout Where w) {
+  ${OPEN}
+  vec4 hair = slot(${SLOT.hair}); vec2 at, dx, dy; unroll(p, at, dx, dy); vec2 three = vec2(1.0 / 3.0, 1.0);
+  vec3 scalp = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, dx * three, dy * three).rgb, vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
+  float grown = smoothstep(0.15, 0.75, hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b * 1.3 : scalp.r), curly = hairKind == 1 ? step(skin.g, 0.20) : 1.0;
+  // straight hair lies forward on the top and down at the sides, curls stand
+  vec3 comb = mix(vec3(0.0, -1.0, 0.25), vec3(side * 0.35, 0.0, 1.0), smoothstep(1.80, 1.85, p.y)); vec3 q = p - comb * u * 0.011 * (1.0 - curly);
+  float wide = length(fwidth(p)), up = smoothstep(1.815, 1.845, p.y), far = smoothstep(0.0009, 0.0020, wide);
+  vec3 lie = mix(vec3(1.0, 0.13, 1.0), vec3(1.0, 1.0, 0.13), up);                                       // single hairs are long one way
+  float clump = curly > 0.5 ? noise3(q * 330.0 + seed * 9.0) : noise3((q + 0.004 * noise3(q * 60.0)) * lie * 420.0 + seed * 9.0), fine = mix(curly > 0.5 ? noise3(q * 620.0) : noise3(q * lie * 1100.0), 0.5, far), n = clump * 0.5 + fine * 0.5;
+  if (u > grown * (0.72 + 0.55 * noise3(p * 95.0 + seed * 5.0)) || n < mix(0.34, 0.60, u)) discard;
+  o.color = hair.rgb * mix(0.40, 1.45, u) * (0.55 + 0.9 * fine); o.rough = mix(0.52, 0.78, curly); o.open = mix(0.45, 1.0, u); o.sheen = 0.15; soil = 0.0;
+  ${SHUT}
+}
+
+// u: 0..1 from root to tip, v: number of the lock
+void paintLocks(inout Paint o, inout Where w) {
+  ${OPEN}
+  vec3 c = slot(${SLOT.hair}).rgb; float one = fract(v * 61.8), dyed = step(0.70, fract(seed * 29.0)) * smoothstep(0.35, 0.65, u + 0.2 * one);
+  float felt = noise3(vec3(p.x * 330.0, p.y * 210.0, p.z * 330.0)), turns = sin(u * 95.0 + one * 40.0 + felt * 3.0);
+  o.color = mix(c * (1.1 + 1.6 * one), mix(vec3(0.30, 0.15, 0.05), vec3(0.16, 0.03, 0.02), step(0.86, fract(seed * 29.0))), dyed) * (0.55 + 0.75 * felt) * (1.0 + 0.18 * turns); o.rough = 0.72; o.sheen = 0.2;
+  o.height = uDetail * near * (felt * 0.0012 + turns * 0.0004); soil = 0.0;
+  ${SHUT}
+}
+#endif
 
 // Normal of the smooth shell under p: the gradient of _form() in tools/model/helmet.py. Worked out here and not taken from
 // the mesh, so that a lamp mirrored in the lacquer stays a clean dot at any size.
@@ -193,6 +229,14 @@ void paintEye(inout Paint o, inout Where w) {
   o.color = mix(vec3(0.40, 0.355, 0.33), iris, 1.0 - smoothstep(0.0055, 0.0061, r)); o.color *= 1.0 - 0.6 * smoothstep(0.0045, 0.0057, r) * (1.0 - smoothstep(0.0057, 0.0066, r)); o.color = mix(o.color, vec3(0.003), 1.0 - smoothstep(0.0020, 0.0025, r));
   o.color *= mix(1.0, 0.30, smoothstep(-0.0010, 0.0050, p.y - c.y)) * mix(1.0, 0.55, smoothstep(0.008, 0.015, abs(p.x - c.x)));      // shade of the lid and in the corners
   o.turn = normalize(d + g * 0.25 * (1.0 - smoothstep(0.0050, 0.0066, r))); o.rough = 0.05;
+  ${SHUT}
+}
+
+// u: 0 band and boom, 0.1 cup, 0.2 foam of the microphone
+void paintHeadset(inout Paint o, inout Where w) {
+  ${OPEN}
+  o.color = u > 0.15 ? vec3(0.010) : vec3(0.018); o.rough = u > 0.15 ? 0.95 : 0.38; o.height = u > 0.15 ? uDetail * near * noise3(p * 900.0) * 0.0010 : 0.0;
+  if (u > 0.05 && u < 0.15) { float r = length(p.yz - vec2(1.7640, 0.002)); o.color = r < 0.019 ? mix(vec3(0.018), slot(${SLOT.shell}).rgb, 0.85) : vec3(0.020); o.rough = r < 0.019 ? 0.30 : 0.6; }
   ${SHUT}
 }
 

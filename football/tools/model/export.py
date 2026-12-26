@@ -79,6 +79,10 @@ class Binder:
         if part.bind == 'rigid':
             W[:, I['head']] = 1
             return W
+        if part.bind == 'locks':          # the roots turn with the head, the tips lie on the shoulders
+            t = 0.72 * ramp(1.70 - v[:, 1], 0, 0.18)
+            W[:, I['head']], W[:, I['chest']] = 1 - t, t
+            return W
         if part.bind == 'towel':
             t = np.clip((1.055 - v[:, 1]) / 0.10, 0, 1)
             W[:, I['hips']], W[:, I['towel']] = 1 - t, t
@@ -280,7 +284,7 @@ def pack(g):
 
 def main():
     binder = Binder()
-    parts = PT.build(sorted(set(PT.PLAYER + PT.STAFF), key=(PT.PLAYER + PT.STAFF).index))
+    parts = PT.build(sorted(set(PT.PLAYER + PT.STAFF), key=(PT.PLAYER + PT.STAFF).index) + ['hair', 'locks'])
     for p in parts.values():
         p.n = F.vertex_normals(p.v, p.tri)
         p.tree = cKDTree(p.v)
@@ -291,10 +295,10 @@ def main():
                   joints=dict(arm=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('upperArmL', 'forearmL', 'handL')], leg=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('thighL', 'shinL', 'footL')],
                               footX=[round(float(x), 5) for x in rig.BIND_R[B['footL']].apply([1, 0, 0])]),
                   bind=[[float(f'{x:.6f}') for x in r.as_quat()] for r in rig.BIND_LOCAL], paint=dict((n, getattr(PT, n)) for n in
-                  'SKIN JERSEY PANTS SOCK SHOE SHELL MASK STRAP VISOR BELT EYE TOWEL CAP SHIRT SLACKS BULL'.split()), models={})
+                  'SKIN JERSEY PANTS SOCK SHOE SHELL MASK STRAP VISOR BELT EYE TOWEL CAP SHIRT SLACKS BULL HAIR LOCKS HEADSET'.split()), models={})
     blob, size = [], 0
-    for name, names in (('player', PT.PLAYER), ('staff', PT.STAFF)):
-        levels = [[(parts[k], level(parts[k], l, binder)) for k in names] for l in range(3)]
+    for name, names in (('player', PT.PLAYER), ('staff', PT.STAFF), ('hair', ['hair']), ('locks', ['locks'])):
+        levels = [[(parts[k], level(parts[k], l, binder)) for k in names] for l in range(dict(hair=1, locks=2).get(name, 3))]
         occ = [c for p, c in levels[0] if c is not None and p.paint not in (PT.VISOR, PT.TOWEL)]
         off = np.cumsum([0] + [len(c['v']) for c in occ])
         body = np.concatenate([c['v'] for c in occ]), np.concatenate([c['tri'] + o for c, o in zip(occ, off)])

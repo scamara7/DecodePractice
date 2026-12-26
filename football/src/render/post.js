@@ -145,7 +145,7 @@ void main() {
 // Blur size in pixels of the half-size picture; negative in front of the focus. A whole man is sharp, not a plane through him.
 const COC = /* glsl */`
 uniform vec4 uLens;                                               // sharp from x to y metres; largest blur in front of that and behind it
-float cocOf(float z) { return z > uLens.y ? uLens.w * (z - uLens.y) / z : -uLens.z * clamp((uLens.x - z) / z, 0., 1.); }
+float cocOf(float z) { return z > uLens.y ? uLens.w * (z - uLens.y) / z : -uLens.z * smoothstep(0., 1., (uLens.x - z) / z); }
 `;
 const LENS_FIRST = /* glsl */`${HEAD}${DEPTH}${COC}
 uniform sampler2D tMap; uniform vec2 uTexel;
@@ -218,8 +218,9 @@ void main() {
 #ifdef USE_NEAR
   vec4 front = texture(tNear, vUv);
 #endif
+  float wide = mix(1., 2.4, smoothstep(4., 14., abs(c.a)));         // the wider the blur, the further apart the samples were: lamps become round discs
   for (int i = 0; i < 8; i++) {
-    float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * uTexel; vec4 s = texture(tMap, uv);
+    float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * wide * uTexel; vec4 s = texture(tMap, uv);
     float k = min(s.a, 3.); sum += s.rgb * k; w += k;
 #ifdef USE_NEAR
     front += texture(tNear, uv);
@@ -382,7 +383,7 @@ export function createPost(renderer, scene, camera, quality) {
     speed: () => new Pass(SPEED, { ...lens, uProj: V4(), uNearFar: V2(), uBack: motion.back.value, uOpen: motion.open.value }),
     fastest: () => new Pass(FASTEST, { tMap: null, uStep: 1 }),
     move: () => new Pass(MOVE, { tMap: null, tSpeed: null, tFastest: null, uTexel: V2() }, { defines: { TAPS: q.config.motion } }),
-    far: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: 14 } }),
+    far: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: 22 } }),
     both: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: q.config.dofTaps, USE_NEAR: 1 } }),
     smoothFar: () => new Pass(SMOOTH, { tMap: null, uTexel: V2() }),
     smoothBoth: () => new Pass(SMOOTH, { tMap: null, tNear: null, uTexel: V2() }, { defines: { USE_NEAR: 1 } }),
@@ -436,8 +437,9 @@ export function createPost(renderer, scene, camera, quality) {
   }
   /** Sharp from .. to, and the largest blur before and behind, for a picture this high. dof 1 is a long lens wide open; without it only the stands go soft. */
   function lensFor(o, wholeHeight) {
-    const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), deep = 0.45 + 0.02 * focus, half = wholeHeight * 0.5, most = half * 0.026 * (o.dof || 0);
-    return [focus - deep, mix(Math.max(30, focus + 18), focus + deep, close), most, Math.max(q.config.motion ? half * 0.0042 : 0, most)];
+    const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), half = wholeHeight * 0.5, most = half * 0.024 * (o.dof || 0);
+    // the man in focus and whoever stands with him are sharp; what stands in front of them never dissolves as far as what lies behind
+    return [focus * 0.90 - 0.55, mix(Math.max(30, focus + 18), focus * 1.12 + 0.7, close), most * 0.42, Math.max(q.config.motion ? half * 0.0048 : 0, most)];
   }
   /** Motion blur and depth of field. Returns the pictures the last pass mixes in. */
   function drawLens(b, cam, o, l, moves) {

@@ -177,7 +177,7 @@ void main() {
   float across = smoothstep(.35, .65, abs(V.x) / (abs(V.x) + abs(V.z) + 1e-4));
   vec4 blades = mix(texture(uTurf, p / ${f(TILE)}), texture(uTurf, p.yx / ${f(TILE)} + .5), across), wide = texture(uTurf, TURN * p / 4.37 + .37, 2.);
 #ifdef BLADE
-  blades = vec4(.20 + .50 * vBlade.x, .2 + .6 * vBlade.w, .2 + .6 * vBlade.x, .5); across = 0.;
+  blades = vec4(.26 + .36 * vBlade.x, .2 + .6 * vBlade.w, .2 + .6 * vBlade.x, .5); across = 0.;
 #endif
   float blotch = texture(uTurf, p / 23.).a * .55 + texture(uTurf, p.yx / 71. + .2).a * .45, fine = wide.a;
   float close = smoothstep(.02, .003, px);                                     // the tile is only read as blades when it is near

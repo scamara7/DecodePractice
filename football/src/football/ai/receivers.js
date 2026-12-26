@@ -16,7 +16,7 @@ export function routeBrain(sim, e) {
   if (!e.ai.legs) return hold(e, yawTo(e, qb.p.x, qb.p.z));
   if (e.ai.wait && sim.play.t < (sim.play.faked ?? 0) + e.ai.wait) return e.ai.kind === 'screen' ? lure(sim, e) : passBlock(sim, e); // he blocks first, or acts as if
   // a back who checks the rush first and finds a man nobody has: he stays, and the passer has one receiver less
-  if (e.ai.wait && !e.ai.route && e.slot === 'RB' && e.ai.kind !== 'screen' && (e.engaged || spare(sim, e, qb, 7))) { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; return passBlock(sim, e); }
+  if (e.ai.wait && !e.ai.route && e.slot === 'RB' && e.ai.kind !== 'screen' && (e.engaged || spare(sim, e, qb, 7, true))) { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; return passBlock(sim, e); }
   if (!e.ai.route) e.ai.route = { leg: 0 };
   if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);

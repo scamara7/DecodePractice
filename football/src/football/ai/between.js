@@ -8,6 +8,6 @@ export function betweenBrain(sim, e, dt) {
   if (e.state !== 'up' || e.body) return;
   const h = e.ai.home; if (!h || sim.game.phase !== 'presnap') return hold(e);
   const d = hypot2(h.x - e.p.x, h.z - e.p.z);
-  if (d > 0.12) { e.stance = null; seek(e, h.x, h.z, d > 6 ? 7 : 4.2, { stop: true, yaw: d < 2 ? h.yaw : null }); eyes(e, h.x, 1.6, h.z, 0.3); return; }
+  if (d > 0.12) { e.stance = null; seek(e, h.x, h.z, h.v ?? (d > 6 ? 7 : 4.2), { stop: !h.run, yaw: d < 2 && !h.run ? h.yaw : null }); eyes(e, h.x, 1.6, h.z, 0.3); return; }
   hold(e, h.yaw); if (Math.abs(e.v.x) + Math.abs(e.v.z) < 0.35) e.stance = h.stance;
 }

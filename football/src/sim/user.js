@@ -47,7 +47,7 @@ export function applyUser(sim, cmd, dt) {
     if (sp && (kickInput(g, a) || name === 'fairCatch' && fairCatch(sim, sp, e))) continue;
     if (g.phase === 'presnap') {
       if (sp) continue;
-      if (off) { if (name === 'snap') g.snap(); else if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1); else if (name === 'look') setFocus(sim, a.look); }
+      if (off) { if (name === 'snap') g.snap(); else if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1); else if (name === 'look') setFocus(sim, a.look); else if (name === 'motionL' || name === 'motionR') g.move(name === 'motionR' ? 1 : -1); }
       else if (name === 'switch') switchDefender(sim);
       continue;
     }

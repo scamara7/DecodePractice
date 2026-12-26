@@ -15,7 +15,7 @@ const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x
 
 export function coverBrain(sim, e, dt) {
   const as = e.assign;
-  if (as.do === 'man') return manCover(sim, e, sim.slot(as.on));
+  if (as.do === 'man') return manCover(sim, e, sim.slot(as.on), as.style);
   if (ZONES[as.zone].match && matchRead(sim, e, as)) return;
   zone(sim, e, as);
 }
@@ -103,7 +103,8 @@ function matchRead(sim, e, as) {
   const trapped = ((play.trapped || 0) & (out > 0 ? 2 : 1)) !== 0;
   if (as.zone === 'quarterIn') {
     if (trapped && one && goes(one)) return take(one);
-    const key = two || other[2]; if (key && goes(key) && vert(see(key, _m2), 7.5) && Math.abs(_m2.u) < 17) return take(key);
+    if (as.poach && play.t > 0.7) for (const r of other) { const m = goes(r) && r.ai.legs ? see(r, _m1) : null; if (m && (m.vu * out > 3.4 && m.d > 4.5 && m.u * out > -7 && m.d < 19 || vert(m, 8) && Math.abs(m.u) < 9)) return take(r); } // whoever comes across to him
+    const key = two || other[2]; if (key && goes(key) && vert(see(key, _m2), two ? 7.5 : 4.6) && Math.abs(_m2.u) < 17) return take(key); // number three has farther to go to him: he leaves sooner
     if (one && goes(one) && (!two || play.t > 1.1) && vert(see(one, _m1), 12.5) && _m1.vu * out < -1.5) return take(one);      // the post, once number two is no threat
     return false;
   }

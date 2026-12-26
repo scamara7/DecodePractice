@@ -86,6 +86,23 @@ export function countReceivers(off) {
   return { L, R };
 }
 
+/** Three on one side, one alone on the other: { side: +1 when the three are on the right, lone: his slot }, else null. */
+export function tripsOf(off) { const c = countReceivers(off); return c.R.length >= 3 && c.L.length === 1 ? { side: 1, lone: c.L[0] } : c.L.length >= 3 && c.R.length === 1 ? { side: -1, lone: c.R[0] } : null; }
+/**
+ * Quarters has two men for the lone receiver and three for the three on the other side. What the safety on the lone side
+ * does with his free hands is the question, and there are three answers. Each takes something away and leaves something:
+ *   poach    he looks across: whoever of the three comes deep or crosses the middle is his. The lone man has one defender
+ *   bracket  the lone man gets both: the corner underneath, the safety over the top. The three have three
+ *   two      Cover 2 on that side: the corner sits in the flat, the safety has the deep half
+ */
+export function tripsCheck(B, A, id) {
+  const t = tripsOf(A); if (!t) return false; const weak = -t.side, s = Object.keys(B).find((k) => B[k].assign.zone === 'quarterIn' && B[k].assign.side === weak), c = Object.keys(B).find((k) => /^CB/.test(k) && Math.sign(B[k].u) === weak && B[k].assign.do === 'zone' && ZONES[B[k].assign.zone].match); if (!s || !c) return false;
+  if (id === 'poach') { B[s].assign = { ...B[s].assign, poach: true }; B[s].u = weak * 3.5; }
+  else if (id === 'bracket') { B[c].assign = { do: 'man', on: t.lone, style: 'under' }; B[c].d = 3.2; B[s].assign = { do: 'man', on: t.lone, style: 'over' }; B[s].u = A[t.lone].u - Math.sign(A[t.lone].u) * 3.5; B[s].d = 11.5; }
+  else if (id === 'two') { B[c].assign = z('flat', weak); B[c].d = 5; B[s].assign = z('deepHalf', weak); B[s].u = weak * 9; }
+  else return false; return true;
+}
+
 const SWAP = { CB1: 'CB2', CB2: 'CB1', DE1: 'DE2', DE2: 'DE1', DT1: 'DT2', DT2: 'DT1', FS: 'SS', SS: 'FS' }, SAME_BACKS = { ...SWAP, FS: 'FS', SS: 'SS' };
 function mirrored(assign, map) {
   const out = {}; for (const s in assign) { const a = assign[s]; out[map[s] || s] = a.do === 'zone' ? { ...a, side: -(a.side || 1) } : a.do === 'rush' ? { ...a, gap: -a.gap } : { ...a, on: a.on === '1L' ? '1R' : a.on === '1R' ? '1L' : a.on }; } return out;
@@ -136,6 +153,8 @@ export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
   if (people === 'goal') { put('MLB', 1.6, 3.4, 'lb'); put('WLB', -1.8, 3.4, 'lb'); put('SS', 5.2 * (teR ? 1 : -1), 2.8, 'safety'); put('FS', -5.0 * (teR ? 1 : -1), 3.2, 'lb'); }
   else if (two) { const dd = people === 'dime' ? 17 : 12.5; put('FS', -8, dd, 'safety'); put('SS', 8, dd, 'safety'); }
   else { put('FS', call.shell === 0 ? -3.2 * strong : 0, call.shell === 0 ? 7.5 : 13.5, 'safety'); put('SS', strong * 7.5, 7.5, 'safety'); }
+  // Quarters against three on one side: the safety on the lone side has number three when he comes up the field, so he stands where he can get to him
+  if (two && Math.min(cnt.L.length, cnt.R.length) === 1 && Math.max(cnt.L.length, cnt.R.length) >= 3) for (const s of ['FS', 'SS']) if (plan[s]?.zone === 'quarterIn' && Math.sign(out[s].u) !== strong) out[s].u = Math.sign(out[s].u) * 3.6;
   for (const slot in man) if (man[slot] && people !== 'goal') {
     const a = off[man[slot]];
     if (slot === 'SS' && !two) put(slot, a.u + Math.sign(a.u || 1) * -0.5, 6, 'safety');

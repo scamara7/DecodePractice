@@ -1,11 +1,11 @@
 // The game: downs, clock, score, and the flow from play call to whistle.
 import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
-import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
+import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, tripsOf, tripsCheck, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
 import { callOffense, callDefense } from './callsheet.js';
 import { convoy } from './ai/screens.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
-import { lineup } from './roster.js';
+import { lineup, overall } from './roster.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
 import { settle, lateGame, twoMinuteMark, overtimeDecided, isFree } from './rules.js';
 import { setKick, startKick, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
@@ -14,6 +14,7 @@ import * as Coach from './decide.js';
 import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
 import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
+import * as Motion from './motion.js';
 
 const _q = {};
 /** The formation for a knee or a spike: under center, everybody tight. */
@@ -32,7 +33,8 @@ export class Game {
     this.receiving2 = 1;
     this.result = null; this.playNo = 0; this.log = [];
     this.box = newBox();
-    this.call = { off: null, def: null, flip: false };
+    this.call = { off: null, def: null, flip: false, auto: false };
+    this.motion = null; this.planned = null;  // the receiver who runs across before the snap (motion.js), and the computer's wish to send one
     this.up = null;                        // the ruling on the last play: what happens next (rules.js)
     this.trying = null;                    // the team that is trying for the extra point or two
     this.choice = null; this.had = [false, false]; this.warned = {}; this.sinceWhistle = 0; this.fresh = true; this.lastFree = null; this.notice = null;
@@ -85,14 +87,14 @@ export class Game {
     this.playCall();
   }
   setSticks() { this.first = this.los + this.dir * 10 * YD; if ((this.goalZ - this.first) * this.dir <= 0) this.first = this.goalZ; }
-  playCall() { const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = false; this.setPhase('playcall'); }
+  playCall() { const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = this.call.auto = false; this.setPhase('playcall'); }
 
   callPlay(side, id, flip) {
     if (side === 'O' && (id === 'punt' || id === 'fg' || id === 'kneel' || id === 'spike')) { if (this.phase === 'playcall') this.kickCalled = id; return; }
     if (side === 'O') { this.call.off = OFF[id]; if (flip !== undefined) this.call.flip = flip; } else this.call.def = DEF[id];
   }
 
-  autoCall(side) { if (side === 'O') { this.call.off = callOffense(this); this.call.flip = this.sim.rng.game.chance(0.5); } else this.call.def = callDefense(this); }
+  autoCall(side) { if (side === 'O') { this.call.off = callOffense(this); this.call.flip = this.sim.rng.game.chance(0.5); this.call.auto = true; } else this.call.def = callDefense(this); }
   /** The kicks on offer on fourth down, best first, and what ends a half on any down. */
   kicks() {
     if (this.trying !== null) return []; if (this.down < 4) return this.endings();
@@ -125,8 +127,15 @@ export class Game {
 
   /** Pre-snap menus. kind: 'protection' or 'coverage'. */
   adjustments(kind) {
-    const on = kind === 'coverage' ? this.cov : this.prot, list = kind === 'coverage' ? COVERAGE : PROTECTION;
-    return { title: kind === 'coverage' ? 'How the backs play it' : 'Protection', options: list.map(([id, label, detail]) => ({ id, label, detail, on: id === on })) };
+    const on = kind === 'coverage' ? this.cov : this.prot, list = kind === 'coverage' ? this.tripsMenu() ? [COVERAGE[0], ...TRIPS, ...COVERAGE.slice(1, 3)] : COVERAGE : PROTECTION;
+    return { title: kind === 'coverage' ? this.tripsMenu() ? 'Three on one side' : 'How the backs play it' : 'Protection', options: list.map(([id, label, detail]) => ({ id, label, detail, on: id === on })) };
+  }
+  /** Three receivers on one side against Quarters: the call needs an answer. */
+  tripsMenu() { return !!this.align && ['c4', 'palms'].includes(this.call.def?.id) && !!tripsOf(this.align); }
+  /** The computer's answer: a star who stands alone gets two men, otherwise it depends on the day. */
+  tripsCall(A) {
+    const t = tripsOf(A); if (!t || !['c4', 'palms'].includes(this.call.def.id)) return 'base'; const r = this.sim.rng.game, best = (s) => { const e = this.sim.slot(s); return e && e.entry ? overall(e.entry) : 75; }, star = best(t.lone) - Math.max(...['X', 'Y', 'Z', 'H'].filter((s) => s !== t.lone).map(best));
+    return r.weighted(['base', 'poach', 'bracket', 'two'], [4, 2.4, star > 5 ? 4 : star > 0 ? 1.6 : 0.5, 1.2]);
   }
   adjust(kind, id) {
     if (this.phase !== 'presnap') return false;
@@ -136,7 +145,7 @@ export class Game {
   /** Everybody jogs to where the new call wants him. */
   shift() {
     const sim = this.sim, { off, def, flip } = this.call, dir = this.dir, L = right0(this.ballX, dir, -1), R = right0(this.ballX, dir, 1);
-    const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R }); this.align = A; this.leverage(B, A);
+    const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R }); this.align = A; this.leverage(B, A); this.motion = null; // whoever was on his way goes home
     for (const e of sim.players) {
       const s = (e.side === 'O' ? A : B)[e.slot]; if (!s) continue; const w = sim.toWorld(s.u * YD, s.d * YD, _q), f = e.side === 'O' ? dir : -dir;
       e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; if (e.side === 'D') e.assign = s.assign;
@@ -145,6 +154,7 @@ export class Game {
   }
   /** Press or give ground: moves the corners and the nickel before the snap. */
   leverage(B, A) {
+    if (TRIPS.some((t) => t[0] === this.cov)) { if (!tripsCheck(B, A, this.cov)) this.cov = 'base'; return; }
     if (this.cov !== 'press' && this.cov !== 'off') return;
     for (const s of ['CB1', 'CB2', 'NB']) { const b = B[s]; if (!b || b.assign.do === 'rush') continue; b.d = this.cov === 'press' ? 1.5 : s === 'NB' ? 6.5 : 8; }
   }
@@ -153,7 +163,7 @@ export class Game {
     const back = e.slot === 'RB', name = back ? BACK_ROUTE[route] || route : route === 'flat' ? 'arrow' : route;
     if (route === 'block') { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const p = this.sim.play; p.reads = p.reads.filter((i) => i !== id); if (p.focus === id) p.focus = p.reads[0] ?? -1; }
     else if (!ROUTES[name]) return false;
-    else { e.ai.pickup = false; this.giveRoute(e, name); if (!this.sim.play.reads.includes(id)) this.sim.play.reads.push(id); }
+    else { e.ai.pickup = false; e.ai.hot = name; this.giveRoute(e, name); if (!this.sim.play.reads.includes(id)) this.sim.play.reads.push(id); }
     this.sim.emit('hotRoute', { by: id, route: name }); return true;
   }
   timeout(team) {
@@ -171,7 +181,7 @@ export class Game {
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base'; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false;
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
-    this.place(o, A, dir); this.place(1 - o, B, -dir);
+    this.place(o, A, dir); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
     p.qb = by.QB.id; p.cov = this.cov; p.pump = null;
@@ -183,11 +193,14 @@ export class Game {
     const b = sim.ball; b.state = 'dead'; b.holder = -1; b.p.x = this.ballX; b.p.y = 0.1; b.p.z = this.los; b.v.x = b.v.y = b.v.z = 0;
     this.result = null; this.setPhase('presnap');
     sim.emit('playCalled', { off: off.id, def: def.id });
+    this.motion = null; this.planned = this.call.auto ? Motion.plan(this) : null; if (this.planned && sim.settings.fast) { if (this.move(this.planned.side, this.planned.kind)) Motion.atOnce(this); this.planned = null; }
   }
+  /** Sends a receiver in motion: side 1 = to the offense's right. */
+  move(side, kind) { return this.phase === 'presnap' && Motion.send(this, side, kind); }
   /** Routes, reads and blocking for the play that is called, from where everybody stands now. */
   assignOffense() {
     const sim = this.sim, off = this.call.off, p = sim.play, by = {};
-    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.manId = undefined; e.ai.pickup = e.ai.stalk = e.ai.convoy = false; e.ai.wait = 0; } }
+    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.hot = undefined; e.ai.manId = undefined; e.ai.pickup = e.ai.stalk = e.ai.convoy = false; e.ai.wait = 0; } }
     p.off = off; p.holeU = (off.hole ?? 0) * (this.call.flip ? -1 : 1);
     for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
@@ -230,7 +243,7 @@ export class Game {
     if (this.phase !== 'presnap' || atSnap(this)) return;
     const sim = this.sim, qb = sim.players[sim.play.qb]; this.notice = null;
     if (sim.play.special) { this.snapClock = this.clock; this.clockRunning = !isFree(sim.play.special.kind) && this.trying === null; startKick(this); this.setPhase('live'); this.playNo++; for (const e of sim.players) if (!['hold', 'kick', 'punt', 'cover', 'wall', 'return', 'hands'].includes(e.assign.role)) e.stance = null; if (sim.play.special.center >= 0) sim.emit('snap', { by: sim.play.special.center }); return; }
-    sim.play.snapped = true; sim.play.t = 0; this.snapClock = this.clock; this.clockRunning = this.trying === null;
+    Motion.snap(this); sim.play.snapped = true; sim.play.t = 0; this.snapClock = this.clock; this.clockRunning = this.trying === null;
     sim.giveBall(qb); this.setPhase('live'); this.playNo++;
     for (const e of sim.players) e.stance = null;
     sim.emit('snap', { by: qb.id });
@@ -252,8 +265,8 @@ export class Game {
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
       if (this.playClock <= 0 && this.mine(this.possession) && !s.practice && !sim.play.quick && !(sim.play.special && isFree(sim.play.special.kind))) return deadFoul(this, 'delay', sim.play.qb);
-      const cpu = user !== this.possession || s.auto, sp = sim.play.special;
-      if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
+      const cpu = user !== this.possession || s.auto, sp = sim.play.special, moving = Motion.step(this, dt) || !!this.planned; if (this.planned && this.phaseT > 0.9) { this.move(this.planned.side, this.planned.kind); this.planned = null; }
+      if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) && !(moving && this.playClock > 2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
     } else if (this.phase === 'live') {
       sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this); else if (sim.play.quick) this.quick(); if (this.phase === 'live') officials(this, dt);
     } else if (this.phase === 'halftime') { if (this.phaseT > (s.fast ? 0 : 7)) this.secondHalf(); }
@@ -409,6 +422,9 @@ export class Game {
 const PROTECTION = [
   ['base', 'Man for man', 'Five on their four. The back checks, then leaves.'], ['left', 'Slide left', 'The line shifts left. The back has the right edge.'], ['right', 'Slide right', 'The line shifts right. The back has the left edge.'],
   ['back', 'Keep the back in', 'Six blockers, four routes.'], ['max', 'Max protect', 'Back and tight end stay. Three routes, plenty of time.'], ['free', 'Empty it', 'Everybody out. Throw hot if they bring more.'],
+];
+const TRIPS = [
+  ['poach', 'Poach the crosser', 'The far safety takes whoever comes across. Their lone man is one on one.'], ['bracket', 'Double the lone man', 'Corner under him, safety over him. Three against three on the other side.'], ['two', 'Cover 2 on the lone side', 'Corner in the flat, safety deep. Good against the quick throw.'],
 ];
 const COVERAGE = [
   ['base', 'As called', 'Depth and leverage from the call.'], ['press', 'Press', 'Hands on them at the line. Beaten early means beaten deep.'], ['off', 'Play off', 'Eight yards of cushion. Gives up the quick game.'],

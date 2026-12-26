@@ -24,10 +24,10 @@ export function passBlock(sim, e) {
 }
 const past = (e, r, qb) => hypot2(e.p.x - qb.p.x, e.p.z - qb.p.z) > hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z) + 0.8;
 /** A rusher nobody has a hand on, whose way to the passer leads past this man. */
-export function spare(sim, e, qb, far = 5) {
+export function spare(sim, e, qb, far = 5, alone = false) {
   let best = null, bd = far;
   for (const d of sim.defense()) {
-    if (d.state !== 'up' || d.engaged || !d.assign || d.assign.do !== 'rush' || d.ai.left || past(e, d, qb)) continue;
+    if (d.state !== 'up' || d.engaged || !d.assign || d.assign.do !== 'rush' || d.ai.left || past(e, d, qb) || alone && claimed(sim, e, d)) continue;
     const s = hypot2(d.p.x - e.p.x, d.p.z - e.p.z) + (claimed(sim, e, d) ? 2.2 : 0); if (s < bd) { bd = s; best = d; }
   }
   return best;

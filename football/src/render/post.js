@@ -22,7 +22,7 @@ export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.38 
   if (x <= 0) return 0;
   const l0 = ((1 - from) * length) / slope, s0 = from + l0, s1 = from + slope * l0, k = slope / (1 - s1);
   const low = 1 - smooth(0, from, x), high = x > s0 ? 1 : 0;
-  return from * Math.pow(x / from, toe) * low + (from + slope * (x - from)) * (1 - low - high) + (1 - (1 - s1) * Math.exp(-k * (x - s0))) * high;
+  return from * Math.pow(x / from, toe) * low + (from + slope * (x - from)) * (1 - low - high) + (1 - (1 - s1) / (1 + k * (x - s0))) * high;
 }
 
 /** Scene light (linear, 1 = card white) to display colour (sRGB encoded, 0..1) for a grade. */

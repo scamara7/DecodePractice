@@ -15,7 +15,7 @@ const rgb = (r, g, b) => new THREE.Color(r, g, b);
 const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
-const RING = [[238, 43, 1], [58, 39, 1], [148, 37, 1], [328, 37, 1]];
+const RING = [[238, 43, 1.25], [58, 39, 0.8], [148, 37, 0.95], [328, 37, 0.95]];
 
 // Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
 // below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
@@ -29,8 +29,8 @@ const RING = [[238, 43, 1], [58, 39, 1], [148, 37, 1], [328, 37, 1]];
 const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 3.0 }, fill: { dir: toward(...RING[1]), color: COOL, power: 2.2 }, flood: true, star: 1, turf: [0.86, 0.92], ambient: rgb(0.98, 1.0, 0.92),
-    hemi: { sky: rgb(0.96, 0.98, 1.0), ground: rgb(0.34, 0.52, 0.12), power: 0.62 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.9, flood: true, star: 1, turf: [0.88, 1.35], ambient: rgb(0.98, 1.0, 0.90),
+    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.36, 0.56, 0.12), power: 0.46 }, envPower: 0.62, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
     env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.105, 0.180, 0.036), lamps: 36, sun: 0 },
     look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
@@ -93,6 +93,9 @@ void main() {
 
 export function createLights(renderer, scene, { config, group, colors }) {
   const key = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), target = new THREE.Object3D();
+  // Wherever the camera stands, a bank of lamps (or the bright sky) is behind the men: it draws the edge of light on helmets
+  // and shoulders that lifts them off the field. High and ultra give it a light of its own.
+  const rim = config.ao > 0 ? new THREE.DirectionalLight() : null; if (rim) { rim.target = target; group.add(rim); }
   key.target = fill.target = target; group.add(key, fill, hemi, target);
   const mapped = config.shadow > 0;
   if (mapped) {
@@ -122,7 +125,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
     key, fill, hemi, field, shade,
     set(time, weather) {
       const h = situation(time, weather), k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
-      key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k;
+      key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k; if (rim) { rim.color.copy(h.rimColor || h.fill.color); rim.intensity = (h.rim || 0) * k; }
       field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = sunMap ? 1 : 0;
       field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]); field.uAmbient.value.copy(h.ambient).multiplyScalar(k);
       field.uMirror.value.copy(h.mirror); field.uGlow.value.copy(LAMP).multiplyScalar(h.glow);
@@ -136,9 +139,10 @@ export function createLights(renderer, scene, { config, group, colors }) {
       const m = camera.matrixWorld.elements, l = Math.hypot(m[8], m[10]) || 1, x = Math.max(-14, Math.min(14, focus.x * 0.8)) - (m[8] / l) * 5, z = focus.z - (m[10] / l) * 5;
       const step = 50 / 1024, sx = Math.round(x / step) * step, sz = Math.round(z / step) * step;
       target.position.set(sx, 0, sz); key.position.copy(field.uKeyDir.value).multiplyScalar(75).add(target.position); fill.position.copy(field.uFillDir.value).multiplyScalar(75).add(target.position);
+      if (rim) { const side = (m[8] * field.uKeyDir.value.z - m[10] * field.uKeyDir.value.x) / l > 0 ? 1 : -1; rim.position.set((-m[8] + m[10] * side * 0.45) / l * 60, 46, (-m[10] - m[8] * side * 0.45) / l * 60).add(target.position); }
       shade.draw(camera, focus, casters);
     },
-    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); },
+    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); },
   };
   return api;
 }

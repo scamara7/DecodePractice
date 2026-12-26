@@ -170,7 +170,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base'; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false;
-    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -222,7 +222,7 @@ export class Game {
       const left = rushers.some((r) => !pairs.find((p) => p[1] === r)), stay = (e) => { if (!e || !e.ai.legs) return; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const P = this.sim.play; P.reads = P.reads.filter((i) => i !== e.id); if (P.focus === e.id) P.focus = P.reads[0] ?? -1; };
       if (left && this.prot !== 'free' && !off.screen && !off.pa && Math.abs(this.align.RB.u) < 6) by.RB.ai.pickup = true;
       if (this.prot === 'max') { stay(by.RB); if (by.Y && Math.abs(this.align.Y?.u ?? 9) < 7) stay(by.Y); } else if (this.prot === 'back') stay(by.RB);
-    } else blockRun(off, by, (e) => { const h = e.ai.home || e.p, q = this.sim.toPlay(h.x, h.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1);
+    } else { const k = blockRun(off, by, (e) => { const h = e.ai.home || e.p, q = this.sim.toPlay(h.x, h.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1); this.sim.play.key = k ? k.id : -1; }
   }
   uOf(e) { const h = e.ai.home || e.p; return this.sim.toPlay(h.x, h.z, _q).u; }
 

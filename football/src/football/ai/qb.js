@@ -8,6 +8,7 @@ import { startAct, speedOf } from '../../sim/player.js';
 import { throwBall } from '../../sim/play-ball.js';
 import { screenBrain, marks } from './screens.js';
 import { flightTime } from '../../sim/ball.js';
+import { optionPasser } from './options.js';
 
 const _q = {};
 
@@ -18,7 +19,7 @@ export function qbBrain(sim, e, dt) {
   const play = sim.play, a = e.ai, off = play.off;
   if (!e.hasBall) return hold(e);
   if (play.throwing) return releasing(sim, e);
-  if (off.kind === 'run' && !a.runner) return giveIt(sim, e, off);
+  if (off.kind === 'run' && !a.runner) return off.option ? optionPasser(sim, e) : giveIt(sim, e, off);
   const user = sim.settings.user === e.team;
   const depth = (a.gun ? 5 * YD + DROP[off.drop] : UNDER[off.drop]);
   if (!a.set) { a.set = { x: play.ballX, z: play.losZ - play.dir * depth }; if (off.boot) { const w = sim.toWorld(off.boot[0] * (play.flip ? -1 : 1) * YD, off.boot[1] * YD, _q); a.set.x = clamp(w.x, -FIELD.HALF_W + 2.5, FIELD.HALF_W - 2.5); a.set.z = w.z; } }

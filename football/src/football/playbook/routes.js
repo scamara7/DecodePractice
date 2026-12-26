@@ -16,6 +16,7 @@ export const ROUTES = {
   sluggo:   { legs: [[0, 3.4, 'cut'], [3.2, 6.4, 'cut'], [2.2, 14, 'run'], [1, 48, 'run']], open: 1, kind: 'deep' },
   slotWheel:{ legs: [[-4, 2.4, 'run'], [-7.5, 7, 'run'], [-8, 48, 'run']], open: 1, kind: 'deep' },
   slant:    { legs: [[0, 3.2, 'cut'], [9, 7.8, 'run'], [24, 14, 'run']], open: 0, kind: 'quick' },
+  glance:   { legs: [[0, 5.2, 'cut'], [5.4, 13, 'run'], [13, 30, 'run']], open: 0, kind: 'quick' },
   hitch:    { legs: [[0, 6.8, 'cut'], [0.6, 5.6, 'sit']], open: 0, kind: 'quick' },
   stick:    { legs: [[0, 6.2, 'cut'], [-1.8, 5.7, 'sit']], open: 0, kind: 'quick' },
   choice:   { legs: [[0, 6.2, 'cut'], [0.4, 5.7, 'sit']], open: 0, kind: 'quick', option: true },

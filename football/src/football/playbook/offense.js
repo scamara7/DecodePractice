@@ -5,6 +5,7 @@
 //   pa      { scheme, hole }  the run he shows first; linebackers believe it for a moment
 //   boot    [u, d]            where he ends up after the fake, away from the run
 //   screen  'back' | 'bubble' | 'tunnel': the line lets the rush go and gets in front of the ball
+//   option  { key: 'end' | 'backer' | 'slot', keep: true }  on a run: the quarterback reads that man and gives, keeps or throws
 //   w       how often it is called compared with the others of its group (1 = normal)
 import { alignOffense, routePoints, routeSpec, FORMATIONS } from './formations.js';
 export { alignOffense, routePoints, routeSpec, FORMATIONS };
@@ -24,6 +25,10 @@ export const OFFENSE = [
   R('stretch', 'Stretch', 'Runs', 'gunTrips', 'outsideZone', 5.0, { w: 0.9, tip: 'Three receivers pull the box apart. Get to the edge, or cut up inside the man who chases.' }),
   R('toss', 'Toss', 'Runs', 'pistol', 'toss', 8.5, { w: 0.7, tip: 'Out in space at once. Beat the first man to the corner and turn it up.' }),
   R('draw', 'Draw', 'Runs', 'gunSpread', 'draw', 0.8, { w: 0.6, tip: 'Show pass, let the rush run past you.' }),
+  // ---- options: he decides after the snap (ai/options.js). key = the man nobody blocks ---------------------------------
+  R('zread', 'Zone Read', 'Options', 'gunDoubles', 'insideZone', 1.0, { option: { key: 'end', keep: true }, w: 0.9, tip: 'Nobody blocks the end on the back side. He chases the back: keep it. He waits for you: let it go.' }),
+  R('rpoglance', 'Glance RPO', 'Options', 'gunDoubles', 'insideZone', 1.0, { option: { key: 'backer' }, routes: { X: 'glance' }, reads: ['X'], w: 0.8, tip: 'Watch the linebacker on the back side. He steps up for the run: throw it right behind him. He stays: hand it off.' }),
+  R('rpobubble', 'Bubble RPO', 'Options', 'gunOpen', 'insideZone', 1.0, { option: { key: 'slot' }, routes: { Y: 'bubble', X: 'hitch' }, reads: ['Y', 'X'], w: 0.8, tip: 'The man across from the slot cannot play the run and the bubble. Whatever he picks, take the other one.' }),
   // ---- quick game --------------------------------------------------------------------------------------------------
   P('stick', 'Stick', 'Quick', 'gunTrips', { X: 'hitch', Y: 'stick', H: 'speedOut', Z: 'go', RB: 'flat' }, ['Y', 'H', 'X', 'RB', 'Z'],
     { drop: 'three', w: 1.4, tip: 'Read the flat defender: if he widens with the out, the stick is open inside him.' }),

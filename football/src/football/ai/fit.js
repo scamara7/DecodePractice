@@ -80,7 +80,8 @@ export function fitBrain(sim, e, c) {
     // the last man on his side: nothing gets round him. A step or two outside of where the ball is going, and up to meet it
     const s = Math.sign(F.u) || 1, go = (bu + vbu * 0.55) * s;
     if (go > 1.5) { u = s * Math.max(go + 2.2, Math.min(mu * s, go + 5)); d = lerp(Math.min(md, 6), Math.max(1.6, bd + 3.2), sure); v = lerp(4.2, 99, sure); }
-    else { u = lerp(mu, s * (go + 5), 0.35 + 0.4 * sure); d = lerp(Math.min(md, 6), 4, sure); v = lerp(3.8, 6.8, sure); }
+    else if (Math.abs(F.u) > 8.5 && play.t < (e.ai.bcr ??= 1.45 + sim.rng.ai.range(-0.25, 0.25)) && bd < 0) { u = mu - s * 0.4; d = Math.max(4.5, Math.min(md, 8)); v = 2.4; } // away from him: first the boot, the cutback and the reverse, he is the only one left on that side
+    else { u = lerp(mu, s * (go + 5), 0.35 + 0.4 * sure); d = Math.abs(F.u) > 8.5 ? Math.max(Math.min(md, 9), lerp(6, 8.5, sure)) : lerp(Math.min(md, 6), 4, sure); v = lerp(3.8, 6.8, sure); }
   } else { const run = clamp01((wideU - FT.out) / FT.over); u = lerp(mu, bu + vbu * 0.6 * run, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(12.5, 10.2, sure)); v = lerp(1.8, 4.2 + 2.6 * run, sure); }
   const w = sim.toWorld(u * YD, d * YD, _w); _o.x = w.x; _o.z = w.z; if (F.role !== 'line') skirt(sim, e, _o, c.id);
   seek(e, _o.x, _o.z, v, { stop: v < 99, yaw: F.role === 'line' ? null : yawTo(e, c.p.x, c.p.z) }); eyes(e, c.p.x, 1.1, c.p.z);

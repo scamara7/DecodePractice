@@ -8,7 +8,7 @@ import { convoyBrain, claimed, marks } from './screens.js';
 const _o = {}, _q = {};
 export const LINEMEN = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 
-export function lineBrain(sim, e, dt) { return sim.play.off.kind === 'run' ? runBlock(sim, e) : passBlock(sim, e); }
+export function lineBrain(sim, e, dt) { return sim.play.off.kind === 'run' || sim.play.off.option && e.ai.job ? runBlock(sim, e) : passBlock(sim, e); } // on a run-pass option they never learn that it was a pass
 
 export function passBlock(sim, e) {
   if (e.ai.convoy && convoyBrain(sim, e)) return;
@@ -91,13 +91,20 @@ function nextMan(sim, e, c) {
   }
   return best;
 }
+/** What a receiver on a run stands in front of: the hole, or on the back side of an option the way the quarterback would come, and then the man with the ball himself. */
+function shield(sim, e, h) {
+  const p = sim.play, s = Math.sign(p.holeU) || 1, r = sim.carrier(), o = p.off.option; if (o && o.keep && p.gave === undefined && sim.toPlay(e.p.x, e.p.z, _o).u * s < 0) sim.toWorld(-s * 5 * YD, 1.5 * YD, h);
+  if (!r || !r.ai.runner || r.team !== e.team || (r.p.z - p.losZ) * p.dir < -3.2) return; h.x = r.p.x + r.v.x * 0.45; h.z = r.p.z + r.v.z * 0.45 + p.dir * 0.8;
+}
 /** Receivers on a run or a screen: get in the way of the nearest defensive back and stay there. */
 export function stalk(sim, e) {
   let best = e.engaged ? e.engaged.d : null, bd = best ? 0.8 : 14; const mark = sim.play.off.screen ? marks(sim).on.get(e.id) : undefined;
   if (!best && mark !== undefined) { const q = sim.players[mark]; if (q.state === 'up' && !q.engaged) { best = q; bd = hypot2(q.p.x - e.p.x, q.p.z - e.p.z); } }
   if (!best) for (const q of sim.defense()) { if (q.state !== 'up' || q.engaged || (q.p.z - sim.play.losZ) * sim.play.dir < 1.5) continue; const s = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + (claimed(sim, e, q) ? 5 : 0); if (s < bd) { bd = s; best = q; } }
-  if (!best) return hold(e); const c = mark !== undefined ? sim.players[sim.play.reads[0]] : null, h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q); if (c) { h.x = c.p.x + c.v.x * 0.35 + (h.x - c.p.x) * 0.25; h.z = c.p.z + c.v.z * 0.35; } const dx = h.x - best.p.x, dz = h.z - best.p.z, m = hypot2(dx, dz) || 1;
-  e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, best.p.x + dx / m * g, best.p.z + dz / m * g, bd > 5 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
+  if (!best) return hold(e); const c = mark !== undefined ? sim.players[sim.play.reads[0]] : null, h = sim.toWorld(sim.play.holeU * YD, 5 * YD, _q); if (c) { h.x = c.p.x + c.v.x * 0.35 + (h.x - c.p.x) * 0.25; h.z = c.p.z + c.v.z * 0.35; } else shield(sim, e, h);
+  // to where the man will be: one who has already left for the ball is not blocked by running after him
+  const go = hypot2(best.v.x, best.v.z), lead = e.engaged ? 0 : clamp(bd / 8, 0, 0.8), bx = best.p.x + best.v.x * lead, bz = best.p.z + best.v.z * lead, dx = h.x - bx, dz = h.z - bz, m = hypot2(dx, dz) || 1;
+  e.block = { on: best.id, kind: 'drive', x: -dx / m, z: -dz / m }; const g = Math.min(1.1, bd * 0.4); seek(e, bx + dx / m * g, bz + dz / m * g, bd > 5 || go > 2.6 && bd > 1.3 ? 99 : 4.5, { yaw: yawTo(e, best.p.x, best.p.z) }); eyes(e, best.p.x, 1.4, best.p.z);
 }
 
 export function blockFor(sim, e, c) {

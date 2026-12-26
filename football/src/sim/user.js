@@ -1,6 +1,7 @@
 // Turns the user's stick and buttons into the controlled player's intentions. Same limits as everyone else: the user steers
 // a man, the man obeys physics. A stick that is not touched leaves the man to his own football sense, so nobody ever stands
 // around waiting for a thumb.
+import { inMesh, keep, pull } from '../football/ai/options.js';
 import { clamp, headingOf, hypot2, lerp } from '../core/math.js';
 import { toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
@@ -24,7 +25,7 @@ const NONE = { x: 0, z: 0 };
 export function userPlayer(sim) {
   const team = sim.settings.user; if (team === null || team === undefined) return null;
   const c = sim.carrier(), play = sim.play;
-  if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && !play.quick && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
+  if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && !play.quick && c.id === play.qb && !c.ai.runner && !play.off.option ? sim.slot('RB') || c : c;
   if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away && (play.special.blocked || !isPlace(play.special.kind)) ? play.userCover : play.qb] || null;
   if (play.offTeam === team) {
     if (turned(sim)) return sim.players[play.userCover] || chaser(sim, sim.offense()) || sim.players[play.qb];
@@ -51,6 +52,10 @@ export function applyUser(sim, cmd, dt) {
       continue;
     }
     if (g.phase !== 'live') continue;
+    if (off && inMesh(sim)) { // keep it, throw it, or do nothing and let him have it
+      if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart') { if (pull(sim)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
+      continue;
+    }
     const passer = off && e.id === play.qb && e.hasBall && !e.ai.runner && play.off.kind === 'pass';
     if (passer && PASSER.has(name)) pocket(sim, e, name, a);
     else if (e.hasBall && (e.ai.runner || !off)) { if (name === 'skill') bestMove(sim, e); else runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); }
@@ -60,6 +65,7 @@ export function applyUser(sim, cmd, dt) {
   if (g.phase !== 'live') return;
   const c = play.charge; if (c) { c.t += dt; c.power = clamp(c.t / CHARGE, 0, 1); c.mph = toMph(lerp(14.5, 22.5 + 4.8 * (sim.players[play.qb].rt.throwPower ?? 80) / 100, c.power)); }
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
+  if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
   const m = hypot2(cmd.moveX || 0, cmd.moveY || 0), carrying = e.hasBall && e.ai.runner;
   if (m > 0.12) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet

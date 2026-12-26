@@ -39,6 +39,7 @@ export function rankOffense(g) {
   const s = situation(g), T = tendencyOf(g.sim.teams[g.possession].id), kind = kindOf(s), share = PASS[kind], big = s.goal <= 3 || s.toGo <= 1.2, out = [];
   let run = clamp(runShare(s) + T.run + (s.milk ? 0.28 : 0) - (s.hurry ? 0.42 : 0) - (s.lead < -9 && s.quarter >= 3 ? 0.14 : 0) + (s.lead > 9 && s.quarter >= 3 ? 0.10 : 0), 0.02, 0.92);
   const sum = {}; for (const p of OFFENSE) sum[p.group] = (sum[p.group] || 0) + p.w * (T.off[p.id] ?? 1);
+  sum.Runs += sum.Options || 0; // options are runs until the quarterback says otherwise
   const total = Object.values(share).reduce((a, b) => a + b, 0), goalLine = big ? (s.goal <= 3 ? 0.5 : 0.42) : 0;
   for (const p of OFFENSE) {
     const own = p.w * (T.off[p.id] ?? 1); let w;

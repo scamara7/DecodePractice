@@ -11,6 +11,7 @@ import { convoyBrain } from './screens.js';
 import { coverBrain, ballInAirDefense } from './coverage.js';
 import { pursueBrain, runRecognised, escort } from './pursuit.js';
 import { fitBrain, readStep, runFits, bites } from './fit.js';
+import { keyBrain, fooled, decoy, keepPath } from './options.js';
 import { betweenBrain } from './between.js';
 import { runSpecial, runQuick } from './special.js';
 
@@ -21,7 +22,7 @@ export function runBrains(sim, dt) {
   if (phase !== 'live') { for (const e of sim.players) if (e.onField) betweenBrain(sim, e, dt); return; }
   if (sim.play.special) return runSpecial(sim, dt); // kicks
   if (sim.play.quick) return runQuick(sim); // a knee or a spike
-  const o = sim.play.offTeam; remember(sim); if (sim.play.off.kind !== 'run') rememberRoutes(sim);
+  const o = sim.play.offTeam; remember(sim); if (sim.play.off.kind !== 'run' || sim.play.off.option) rememberRoutes(sim);
   for (const e of sim.players) {
     e.block = e.rush = e.tackle = null;
     if (!e.onField || e.state !== 'up') continue;
@@ -34,15 +35,16 @@ function offense(sim, e, dt) {
   const play = sim.play, c = sim.carrier(), ball = sim.ball;
   if (c && c.team !== e.team) return chase(e, c);                       // it was intercepted or lost
   if (ball.state === 'loose' && ball.live) return chase(e, ball);
-  if (e.hasBall && (e.slot !== 'QB' || e.ai.runner)) return carrierBrain(sim, e, dt);
+  if (e.hasBall && (e.slot !== 'QB' || e.ai.runner)) return e.slot === 'QB' && play.kept !== undefined && keepPath(sim, e) ? undefined : carrierBrain(sim, e, dt);
   if (e.slot === 'QB') return qbBrain(sim, e, dt);
   if (ball.state === 'air' && ball.kind === 'pitch') { if (ball.to === e.id) return handoffBrain(sim, e, dt); return LINEMEN.has(e.slot) ? lineBrain(sim, e, dt) : runBlock(sim, e, dt); }
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
   // on a run everybody keeps the man he was given until the back is well past the line: that is what holds the lanes open
-  const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' || (c.p.z - play.losZ) * play.dir > 5.5);
+  if (e.slot === 'RB' && e.ai.decoy !== undefined && decoy(sim, e)) return;
+  const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' && (play.kept === undefined || (c.p.z - play.losZ) * play.dir > 1.5) || (c.p.z - play.losZ) * play.dir > 5.5);
   if (through) return e.ai.convoy && (c.p.z - play.losZ) * play.dir < 5 && convoyBrain(sim, e) ? undefined : blockFor(sim, e, c, dt);
   if (LINEMEN.has(e.slot)) return lineBrain(sim, e, dt);
-  if (play.off.kind === 'run') return e.slot === 'RB' ? handoffBrain(sim, e, dt) : runBlock(sim, e, dt);
+  if (play.off.kind === 'run') return e.slot === 'RB' && play.kept === undefined ? handoffBrain(sim, e, dt) : e.ai.legs && play.gave === undefined && play.kept === undefined ? routeBrain(sim, e, dt) : runBlock(sim, e, dt); // a man with a route on a run waits for the ball until the back has it
   if (play.off.pa && e.slot === 'RB' && fakeBrain(sim, e)) return;
   if (e.ai.stalk) return stalk(sim, e);
   if (e.ai.pickup) return passBlock(sim, e, dt);
@@ -55,6 +57,7 @@ function defense(sim, e, dt) {
   if (ball.state === 'loose' && ball.live) return chase(e, ball);
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirDefense(sim, e, dt);
   const deep = c ? (c.p.z - play.losZ) * play.dir : -9, past = deep > 0.3;
+  if (play.off.option && c && deep < 1) { if (keyBrain(sim, e, dt)) return; if (fooled(sim, e)) { fitBrain(sim, e, sim.slot('RB')); if (e.tackle && !sim.slot('RB').hasBall) e.tackle = null; return; } }
   if (ball.state === 'air' && ball.kind === 'pitch') return fitBrain(sim, e, sim.slot('RB'));
   if (play.off.kind === 'run' && c && deep < 0.6 && (c.slot !== 'QB' || !c.ai.runner)) { // the ball is behind the line on a run: gaps first
     if (runRecognised(sim, e)) return fitBrain(sim, e, c);

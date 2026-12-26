@@ -9,6 +9,7 @@ import { seek, hold, eyes } from './common.js';
 import { startAct, speedOf } from '../../sim/player.js';
 import { timeToCover } from '../../sim/move.js';
 import { runnerMove, canMove, carryOf } from '../../sim/moves.js';
+import { ride } from './options.js';
 
 const _q = {}, _l = { r: 0, by: null, blocked: false };
 const FAN = [0, 0.18, -0.18, 0.38, -0.38, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1, 1.38, -1.38];
@@ -21,14 +22,15 @@ function mesh(sim, e, qb, look, hole) {
   if (play.t < wait) { if (scheme === 'counter' && play.t > 0.08) seek(e, e.p.x - s, e.p.z + play.dir * 0.25, 2.6); else hold(e, play.dir > 0 ? 0 : Math.PI); return 9; }
   // from the gun he crosses in front of the quarterback, from under centre he comes past him on the side of the run
   const gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : 0.42 * s, z = gun ? 0.42 : 0.1; if (!gun) e.ai.deep = true;
-  const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : 5.4);
+  const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : look.option ? 5.2 : 5.4);
   eyes(e, qb.p.x + s * 3, 1.3, qb.p.z + play.dir * 6); return d;
 }
 export function handoffBrain(sim, e) {
   const qb = sim.players[sim.play.qb], play = sim.play;
   if (play.off.scheme === 'toss') { const w = sim.toWorld((Math.sign(play.holeU) * 6.6) * YD, (sim.toPlay(0, play.losZ - play.dir * 5.4 * YD, _q).d), _q); seek(e, w.x, w.z, 99); eyes(e, qb.p.x, 1.5, qb.p.z); return; }
-  const d = mesh(sim, e, qb, play.off, play.holeU);
+  const d = play.ride === undefined ? mesh(sim, e, qb, play.off, play.holeU) : 0;
   if (d < 0.85 && qb.hasBall) {
+    if (play.off.option && ride(sim, e, qb)) return;
     sim.giveBall(e); take(e, play.holeU);
     startAct(e, 'takeHandoff', 0.4); startAct(qb, 'handoff', 0.5);
     sim.emit('handoff', { by: qb.id, to: e.id });

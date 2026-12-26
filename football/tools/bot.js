@@ -53,11 +53,14 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
     const cy = app.director.yaw, sx = Math.sin(cy), cz = Math.cos(cy), up = x * sx + z * cz, right = -x * cz + z * sx, L = app.ui.env.layout, r = 3.1 * L.rem, m = Math.hypot(up, right) || 1;
     const bx = (app.settings.leftHanded ? 0.8 : 0.2) * L.w, by = L.h - 7 * L.rem; if (stick === null) { stick = press(app.canvas, bx, by); stickFor = was; } slide(stick, bx + right / m * r, by - up / m * r);
   }
+  /** A tap on the field itself, where nothing stands. */
+  const grass = () => { const L = app.ui.env.layout, id = press(app.canvas, L.w * 0.5, L.h * 0.45); R.taps++; later(0.06, () => lift(id)); };
   const letGo = () => { if (stick !== null) { lift(stick); stick = null; } };
   function decide(dt) {
     const m = app.hud.m, sim = window.PL.sim, g = sim.game, key = `${app.replay ? 'replay' : app.film ? 'film' : app.show.scene ? 'scene' : g.choice ? 'choice' : m.result ? 'card' : m.mode}|${g.playNo}`; if (key !== was) { was = key; since = 0; plan = null; if (stickFor.split('|')[0] !== key.split('|')[0]) letGo(); } since += dt; const at = key.split('|')[0], P = (plan ||= { a: rnd(), b: rnd(), c: rnd(), done: 0 });
     for (let i = todo.length - 1; i >= 0; i--) if (todo[i].at <= clock.now) todo.splice(i, 1)[0].f();
     const once = (n, t, f) => { if (P.done === n && since > t) { P.done = n + 1; f(); return true; } return false; };
+    if (think < 0.5 && g.phase === 'dead' && at !== 'card' && at !== 'scene' && at !== 'replay' && at !== 'choice' && g.phaseT > 1 && A.went !== g.playNo) { A.went = g.playNo; letGo(); grass(); } // in a hurry: he does not wait for the card
     if (at === 'scene') once(0, 1.4, () => press(app.canvas, 200, 200) && down.clear());
     else if (at === 'replay') once(0, P.a < 0.4 ? 9 : 1.2, () => press(app.canvas, 200, 200) && down.clear());
     else if (at === 'film') once(0, 1.6 * think, () => finger($('[data-film=exit]')));
@@ -77,7 +80,7 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
     } else if (at === 'run') { const c = sim.carrier(), d = c && c.team !== sim.play.offTeam ? -sim.play.dir : sim.play.dir; steer(Math.sin(since * 1.7) * 0.7, d * 1.4); if (since > 0.9 * (P.done + 1)) { P.done++; const b = $('.rb.main'); if (rnd() < 0.5) finger(b, 0.05); else finger(b, 0.08, [[0, -60], [60, 0], [-60, 0], [0, 60]][Math.floor(rnd() * 4)]); } }
     else if (at === 'air' || at === 'def' || at === 'field' || at === 'watch') {
       const e = app.userId >= 0 ? sim.players[app.userId] : null, c = sim.carrier() || sim.ball; if (e && g.phase === 'live' && at !== 'watch') { const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, D = Math.hypot(dx, dz); steer(dx + (c.v?.x || 0) * 0.3, dz + (c.v?.z || 0) * 0.3); if (since > 0.5 * (P.done + 1) && D < 3.4) { P.done++; finger($(at === 'air' && rnd() < 0.4 ? '.rb.s1' : '.rb.main'), 0.05, rnd() < 0.3 && at === 'def' ? [0, -60] : null); } else if (D > 12 && since > 1.4 * (P.done + 1)) { P.done++; finger($('.rb.s1')); } } else letGo();
-    } else if (at === 'card') { letGo(); const w = 0.9 + P.a * 1.8; if (P.b < 0.12) once(0, w, () => finger($('[data-ui=replay]'))); else if (P.b > 0.95) once(0, w, () => finger($('[data-ui=film]'))); else once(0, w, () => finger($('.result [data-ui=next]'))); if (since > 4.5) { since = 3.9; finger($('.result [data-ui=next]')); } } else letGo();
+    } else if (at === 'card') { letGo(); const w = (0.9 + P.a * 1.8) * think, more = $('.result [data-ui=again]'); if (P.b < 0.12) once(0, w, () => finger($('[data-ui=replay]'))); else if (P.b > 0.95) once(0, w, () => finger($('[data-ui=film]'))); else if (P.c < 0.35) once(0, w, grass); else if (P.c < 0.6 && shown(more)) once(0, w, () => finger(more)); else once(0, w, () => finger($('.result [data-ui=next]'))); if (since > 4.5) { since = 3.9; finger($('.result [data-ui=next]')); } } else letGo();
   }
 
   // ---------------------------------------------------------------- the inspector

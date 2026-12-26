@@ -10,10 +10,10 @@ export function createPostplay(env) {
   const el = node(`<div class="post"><div class="moment" data-ref="moment" aria-hidden="true"><div class="bars">${'<i></i>'.repeat(12)}</div><b data-ref="momentT"></b></div>
     <section class="result" data-ref="result" aria-live="polite">
       <div class="res-head" data-ref="head"></div><div class="res-who" data-ref="who"></div><div class="res-rows" data-ref="rows"></div><div class="res-gauges" data-ref="gauges"></div><p class="res-coach" data-ref="coach"></p>
-      <div class="res-act" data-ref="act"><button class="btn ink" data-ui="replay" data-focus>${icon('replay')}Replay</button><button class="btn ink" data-ui="film" data-focus>${icon('film')}Film</button><button class="btn flag" data-ui="next" data-ref="next" data-focus data-default>Next play</button></div>
+      <div class="res-act" data-ref="act"><button class="btn ink" data-ui="replay" data-focus>${icon('replay')}Replay</button><button class="btn ink" data-ui="film" data-focus>${icon('film')}Film</button><button class="btn ink again" data-ui="again" data-ref="again" data-focus></button><button class="btn flag" data-ui="next" data-ref="next" data-focus data-default>Next play</button></div>
     </section></div>`);
   const r = refs(el);
-  const c = { show: classCell(r.result, 'show'), head: htmlCell(r.head), gauges: htmlCell(r.gauges), who: htmlCell(r.who), rows: htmlCell(r.rows), next: textCell(r.next), only: classCell(r.act, 'only'), hasW: classCell(r.who, 'has'), coach: textCell(r.coach), tone: attrCell(r.result, 'data-tone'), hasG: classCell(r.gauges, 'has'), hasC: classCell(r.coach, 'has') };
+  const c = { show: classCell(r.result, 'show'), head: htmlCell(r.head), gauges: htmlCell(r.gauges), who: htmlCell(r.who), rows: htmlCell(r.rows), next: textCell(r.next), only: classCell(r.act, 'only'), again: textCell(r.again), four: classCell(r.act, 'four'), hasW: classCell(r.who, 'has'), coach: textCell(r.coach), tone: attrCell(r.result, 'data-tone'), hasG: classCell(r.gauges, 'has'), hasC: classCell(r.coach, 'has') };
   let shown = null, timer = 0, key = '', n = 0;
 
   function moment(m, res) {
@@ -44,7 +44,7 @@ export function createPostplay(env) {
         c.gauges(g.map((x) => gaugeHTML(x)).join('')); c.hasG(g.length > 0);
         c.who(res.who ? `<b class="n" style="background:${m.teams[res.who.team ?? 0].colors.primary};color:${m.teams[res.who.team ?? 0].colors.onPrimary}">${res.who.num}</b><span>${esc(res.who.name)} <i>${esc(res.who.line)}</i></span>` : ''); c.hasW(!!res.who);
         c.rows((res.rows || []).length ? `<div class="rr hd">${[1, 0].map((i) => `<b style="background:${m.teams[i].colors.primary};color:${m.teams[i].colors.onPrimary}">${esc(m.teams[i].abbr)}</b>`).join('<span></span>')}</div>` + res.rows.map(([label, a, b]) => `<div class="rr"><b class="n">${a}</b><span>${esc(label)}</span><b class="n">${b}</b></div>`).join('') : '');
-        c.next(res.next || 'Next play'); c.only(!!res.next);
+        c.next(res.next || 'Next play'); c.only(!!res.next); c.again(res.again?.label || ''); c.four(!!res.again);
         c.coach(res.coach || ''); c.hasC(!!res.coach); n++;
       }
       shown = res;

@@ -148,6 +148,7 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
 ${foldPaint(J)}
 // From the modelling pose to the camera's view, for things that sit on the head.
 vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
+void bareLeg(inout Paint o, vec3 q, vec4 skin, float k);
 ${clothPaint(P, J)}
 ${headPaint(P, head)}
 void uniformPaint(inout Paint o) {

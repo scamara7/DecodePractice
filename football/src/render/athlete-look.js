@@ -64,7 +64,7 @@ const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return
 
 export class LookTable {
   constructor(people, atlas) {
-    this.data = new Float32Array(people * SLOTS * 4); this.atlas = atlas; this.hair = new Uint8Array(people);      // hair: 1 = stands on a bare head, 2 = locks
+    this.data = new Float32Array(people * SLOTS * 4); this.atlas = atlas; this.hair = new Uint8Array(people); this.marks = new Float32Array(people);      // hair: 1 = stands on a bare head, 2 = locks
     this.texture = new THREE.DataTexture(this.data, SLOTS, people, THREE.RGBAFormat, THREE.FloatType);
     this.texture.needsUpdate = true;
   }
@@ -88,7 +88,7 @@ export class LookTable {
     put(SLOT.plate, base, Math.max(0, cell));
     put(SLOT.word, [H.mask, s[0]?.[0], s[1]?.[0], light ? '#101113' : '#F2F2EF'].filter(Boolean).sort((x, y) => Math.abs(bright(y) - bright(base)) - Math.abs(bright(x) - bright(base)))[0], look.number == null ? -1 : 0);
     const men = MEN[Math.min(3, Math.floor(Math.max(0, Math.min(0.999, look.skin ?? seed)) * 4))], broad = men.filter((m) => BROAD.includes(m)), few = look.bulk > 0.62 && broad.length > 1 ? broad : men;
-    raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
+    raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, this.marks[i] = 0.06 + 0.30 * rnd(22) + (look.bulk > 0.62 ? 0.12 : 0));
 
     if (kind === 0) {
       put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, team.numerals === 'plain' ? 1 : 0); put(SLOT.collar, J.collar || J.base);
@@ -164,8 +164,8 @@ export class LookTable {
     return hair;
   }
 
-  /** Stains of one man, 0..1 each. */
-  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; this.texture.needsUpdate = true; }
+  /** Stains of one man, 0..1 each; his helmet collects marks with them. */
+  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); this.texture.needsUpdate = true; }
 
   dispose() { this.texture.dispose(); }
 }

@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 11382464;
+export const TOTAL = 11429984;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -101,14 +101,14 @@ export const FILES = {
  "src/main.js": 2817,
  "src/render/angles.js": 4630,
  "src/render/athlete-atlas.js": 9408,
- "src/render/athlete-cloth.js": 11655,
+ "src/render/athlete-cloth.js": 11552,
  "src/render/athlete-folds.js": 8296,
- "src/render/athlete-head.js": 24536,
+ "src/render/athlete-head.js": 25808,
  "src/render/athlete-look.js": 13445,
  "src/render/athlete-mesh.js": 2371,
  "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,
- "src/render/athlete-shader.js": 19432,
+ "src/render/athlete-shader.js": 19489,
  "src/render/athlete.js": 10947,
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 2644,
@@ -227,7 +227,7 @@ export const FILES = {
  "assets/look/sky/overcast-2048.webp": 32786,
  "assets/look/sky/overcast-4096.webp": 75508,
  "assets/look/sky/skies.json": 1072,
- "assets/models/arms.webp": 199018,
+ "assets/models/arms.webp": 245312,
  "assets/models/athlete.json": 2029260,
  "assets/models/faces.webp": 449744,
  "assets/models/folds.jpg": 934064,

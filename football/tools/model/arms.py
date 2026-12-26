@@ -2,7 +2,7 @@
 
     python tools/model/arms.py assets/models
 
-Writes ink.webp (512 x 1024, see ink(); only this one with 'ink' as second argument) and arms.webp (1024 x 2048), made from the skins of the MakeHuman community (CC0, docs/credits/athlete.md) and from drawn
+Writes ink.webp (512 x 1024, see ink(); only this one with 'ink' as second argument) and arms.webp (1024 x 2560), made from the skins of the MakeHuman community (CC0, docs/credits/athlete.md) and from drawn
 veins, creases and seams. Left arm; the right one is its mirror image. Every pixel of the shader finds its place in it from
 where it sits on the body in the bind pose (arm_place, hand_place; the same numbers are in athlete-head.js), so the mesh
 needs no texture coordinates and every level of detail shows the same arm.
@@ -15,6 +15,7 @@ needs no texture coordinates and every level of detail shows the same arm.
   0    1536  256 x 256   the same for the back of a light hand, right of it a dark one, below them the palms
   512  1024  512 x 512   glove, back: seams, panels in the second colour, sky
   512  1536  512 x 512   glove, palm: seams, printed grip, sky
+  0    2048  512 x 512   the lower leg unrolled, knee at the top: slopes and sky as for the arm; right of it its skin, 512 x 512
 """
 import os
 import sys
@@ -36,7 +37,14 @@ E1 = np.array([0, 0, 1.0]) - (D0 + D1) * (D0 + D1)[2] / ((D0 + D1) @ (D0 + D1))
 E1 /= np.linalg.norm(E1)
 E2 = np.cross(D0 + D1, E1)
 E2 /= np.linalg.norm(E2)
-FROM, TO, SLOPE = -0.30, 0.29, 1.4                # what the arm's cell shows, metres from the elbow; the slope at full scale
+ARM = FROM, TO = -0.30, 0.29
+SLOPE = 1.4                # what the arm's cell shows, metres from the elbow; the slope at full scale
+KNEE, D2 = BIND_P[B['shinL']], BIND_P[B['footL']] - BIND_P[B['shinL']]
+D2 = D2 / np.linalg.norm(D2)
+L1 = np.array([0, 0, 1.0]) - D2 * D2[2]
+L1 /= np.linalg.norm(L1)
+L2 = np.cross(D2, L1)
+LEG = (-0.06, 0.36)                               # what the leg's cell shows, metres from the knee
 HAND = BIND_R[B['handL']].as_matrix()
 HAND_BOX = (-0.030, 0.190, -0.058, 0.098)         # metres in the hand's frame: along the fingers, toward the thumb
 
@@ -51,18 +59,26 @@ def arm_place(p):
     return np.arctan2(r @ E2, r @ E1) / np.pi, s
 
 
+def leg_place(p):
+    q = p - KNEE
+    s = q @ D2
+    r = q - s[..., None] * D2
+    return np.arctan2(r @ L2, r @ L1) / np.pi, s
+
+
 def hand_place(p):
     q = (p - WRIST) @ HAND
     return (q[..., 0] - HAND_BOX[0]) / (HAND_BOX[1] - HAND_BOX[0]), (q[..., 2] - HAND_BOX[2]) / (HAND_BOX[3] - HAND_BOX[2]), q[..., 1]
 
 
 class Skin:
-    """The left arm of the reference body, every quad cut in sixteen, with its place in the skin pictures and what the relief picture says."""
+    """A left limb of the reference body, every quad cut in sixteen, with its place in the skin pictures and what the relief picture says."""
 
-    def __init__(self):
+    def __init__(self, leg=False):
         q, fq = PT.QUADS, PT._body['fuv']
-        limb = sum(PT.gw(g + 'L') for g in ('acro', 'uarm', 'farm1', 'farm2', 'hand'))
-        ok = (limb[q] > 0.3).all(1) & (PT.arm_coord(PT.BODY)[q] > -0.02).all(1) & (PT.BODY[q][:, :, 0] > 0.13).all(1)
+        limb = sum(PT.gw(g + 'L') for g in (('thigh', 'shin', 'foot') if leg else ('acro', 'uarm', 'farm1', 'farm2', 'hand')))
+        along = PT.shin_along(PT.BODY) + 0.10 if leg else np.where(PT.BODY[:, 0] > 0.13, PT.arm_coord(PT.BODY) + 0.02, -1)
+        ok = (limb[q] > 0.3).all(1) & (along[q] > 0).all(1) & (PT.BODY[q][:, :, 0] > 0).all(1)
         q, fq = q[ok], fq[ok]
         n = PT.F.vertex_normals(PT.BODY, PT.BTRI)
         P, T, N = PT.BODY[q], PT._body['uv'][fq], n[q]
@@ -183,6 +199,7 @@ VEINS = [([(0.30, -0.24), (0.26, -0.17), (0.20, -0.09), (0.24, -0.03), (0.20, 0.
          ([(0.20, 0.03), (0.08, 0.07), (0.02, 0.13), (0.06, 0.20), (0.02, 0.27)], 0.8), ([(0.24, -0.03), (0.06, 0.00), (-0.05, 0.05), (-0.14, 0.12), (-0.12, 0.20)], 0.8),
          ([(0.30, 0.09), (0.46, 0.11), (0.58, 0.17), (0.56, 0.25)], 0.7), ([(0.02, 0.13), (0.14, 0.16), (0.22, 0.22), (0.20, 0.28)], 0.6),
          ([(-0.14, 0.12), (-0.28, 0.15), (-0.36, 0.21)], 0.5), ([(0.58, 0.17), (0.72, 0.19), (0.78, 0.26)], 0.5), ([(0.26, -0.17), (0.36, -0.13), (0.42, -0.07)], 0.5)]
+LEG_VEINS = [([(0.62, 0.05), (0.66, 0.11), (0.60, 0.17), (0.66, 0.24), (0.60, 0.33)], 0.8), ([(0.66, 0.11), (0.78, 0.15), (0.80, 0.22)], 0.6), ([(-0.70, 0.08), (-0.62, 0.15), (-0.66, 0.24)], 0.6)]
 # middle lines of the fingers in the hand's cell, from the knuckle to the tip, little finger first, thumb last
 FINGERS = [((272, 96), (372, 38)), ((305, 146), (452, 106)), ((316, 238), (494, 228)), ((302, 318), (450, 374)), ((186, 372), (264, 478))]
 
@@ -195,9 +212,10 @@ def across(k, t, reach):
     return [tuple(c - n * reach), tuple(c + d * 2.5), tuple(c + n * reach)]
 
 
-def arm(skin, pictures):
-    W, H = 496, 1024
-    a, s = arm_place(skin.p)
+def unrolled(skin, pictures, leg=False):
+    """Relief and skin of the arm or of the lower leg."""
+    W, H, FROM, TO, veins, radius = (496, 512, *LEG, LEG_VEINS, 0.055) if leg else (496, 1024, *ARM, VEINS, 0.045)
+    a, s = (leg_place if leg else arm_place)(skin.p)
     x, y = (a * 0.5 + 0.5) * W, (s - FROM) / (TO - FROM) * H
     near = np.zeros(len(a))
     img, hit = skin.raster(x, y, near, (W, H), np.c_[skin.g, skin.p, skin.t], wrap=True)
@@ -205,23 +223,24 @@ def arm(skin, pictures):
     h = slopes(small(img[..., :6]), small(hit[..., None].astype(float))[..., 0] > 0.99, True)
     h = np.stack([np.interp(np.arange(H), np.arange(0.5, H, 2), c) for c in h.T], 1)
     h = np.stack([np.interp(np.arange(W), np.arange(-0.5, W + 1, 2), np.r_[c[-1], c, c[0]][:W // 2 + 1]) for c in h], 0)
-    h -= gaussian_filter(h, (170, 90), mode=('nearest', 'wrap'))
-    vein = lines((W, H), [([((p[0] * 0.5 + 0.5) * W, (p[1] - FROM) / (TO - FROM) * H) for p in v], 7 * w) for v, w in VEINS])
+    h -= gaussian_filter(h, (H // 6, 90), mode=('nearest', 'wrap'))
+    vein = lines((W, H), [([((p[0] * 0.5 + 0.5) * W, (p[1] - FROM) / (TO - FROM) * H) for p in v], 7 * w) for v, w in veins])
     yy, xx = np.mgrid[0:H, 0:W]
     away = np.minimum(xx, W - xx) / W * 2                           # 0 at the back of the arm, where the elbow is
     back = np.exp(-(away / 0.26) ** 2) * np.exp(-((yy / H * (TO - FROM) + FROM - 0.005) / 0.035) ** 2)
     wob = gaussian_filter(np.random.default_rng(4).normal(0, 1, (H, W)), (3, 14), mode=('nearest', 'wrap'))
+    back *= not leg
     crease = np.sin(yy * 0.55 + wob / wob.std() * 1.3) * back
     fine = [look(p, img[..., 6:8], hit, 4.0) for p in pictures]
     detail = sum(q.mean(-1) / gaussian_filter(q.mean(-1), 6, mode=('nearest', 'wrap')) - 1 for q in fine) / len(fine)
     h = h * 1.35 + 0.00065 * gaussian_filter(vein, 2.2, mode=('nearest', 'wrap')) + 0.00016 * crease + 0.0006 * gaussian_filter(np.clip(detail, -0.3, 0.3), 1.0)
-    ground = (TO - FROM) / H, 0.045 * 2 * np.pi / W
+    ground = (TO - FROM) / H, radius * 2 * np.pi / W
     gx, gy = np.gradient(np.pad(h, ((0, 0), (1, 1)), 'wrap'), axis=1)[:, 1:-1] / ground[1], np.gradient(h, axis=0) / ground[0]
     rel = np.stack([0.5 + 0.5 * np.clip(gx / SLOPE, -1, 1), 0.5 + 0.5 * np.clip(gy / SLOPE, -1, 1), sky(h, (5, 14, 30), 5000, ('nearest', 'wrap'))], -1)
     tone = sum(ratio(skin, q, hit, True) for q in fine) / len(fine)
     tone *= (1 - 0.30 * back * (1 + 0.5 * crease))[..., None] * [1, 0.94, 0.92]
     tone *= 1 - gaussian_filter(vein, 2.0)[..., None] * [0.10, 0.04, 0.0]
-    return rel, tone.reshape(H // 2, 2, W, 3).mean(1), h
+    return rel, tone if leg else tone.reshape(H // 2, 2, W, 3).mean(1)
 
 
 def hand(skin, pictures, palm):
@@ -410,11 +429,13 @@ def main(folder):
     skin = Skin()
     load = lambda f: (np.asarray(Image.open(os.path.join(SKINS, f)).convert('RGB').resize((2048, 2048)), float) / 255) ** 2.2
     light, dark = load(S2 + 'middleage_caucasian_male/middleage_lightskinned_male_diffuse.png'), load(S1 + 'mindfront_skin_male_african_middleage/skin_male_african_middleage.png')
-    out = np.zeros((2048, 1024, 3))
-    rel, tone, _ = arm(skin, [light, dark])
+    out = np.zeros((2560, 1024, 3))
+    rel, tone = unrolled(skin, [light, dark])
     round_ = lambda q: np.concatenate([q[:, -8:], q, q[:, :8]], 1)      # the picture goes on past the seam at the back of the arm
     out[:1024, :512] = round_(rel)
     out[1024:1536, :512] = round_(np.sqrt(np.clip(tone / 2, 0, 1)))
+    rel, tone = unrolled(Skin(True), [light, dark], True)
+    out[2048:, :512], out[2048:, 512:] = round_(rel), round_(np.sqrt(np.clip(tone / 2, 0, 1)))
     for k, palm in enumerate((False, True)):
         rel, tones, hit = hand(skin, [light, dark], palm)
         out[512 * k:512 * k + 512, 512:] = rel

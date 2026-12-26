@@ -20,13 +20,22 @@ Limb limb(vec3 q, vec3 n) {
   vec3 h = (q - WRIST) * HAND_AXES; const vec2 size = vec2(0.220, 0.156); l.h = clamp((h.xz - vec2(-0.030, -0.058)) / size, 0.004, 0.996); l.hx = (gx * HAND_AXES).xz; l.hy = (gy * HAND_AXES).xz; l.palm = step(dot(n, HAND_AXES[1]), -0.06);
   return l;
 }
-vec3 armCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw, at = vec2(0.5 + 0.484375 * l.at.x, clamp((l.at.y + 0.30) / 0.59, 0.004, 0.996)), k = vec2(0.484375, 1.0 / 0.59); return textureGrad(uArms, (box.xy + at * box.zw) * vec2(1.0, 0.5), l.dx * k * c, l.dy * k * c).rgb; }
-vec3 handCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.5) * box.zw / vec2(0.220, 0.156); return textureGrad(uArms, (box.xy + l.h * box.zw) * vec2(1.0, 0.5), l.hx * c, l.hy * c).rgb; }
+vec3 armCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.4) * box.zw, at = vec2(0.5 + 0.484375 * l.at.x, clamp((l.at.y + 0.30) / 0.59, 0.004, 0.996)), k = vec2(0.484375, 1.0 / 0.59); return textureGrad(uArms, (box.xy + at * box.zw) * vec2(1.0, 0.4), l.dx * k * c, l.dy * k * c).rgb; }
+vec3 handCell(Limb l, vec4 box) { vec2 c = vec2(1.0, 0.4) * box.zw / vec2(0.220, 0.156); return textureGrad(uArms, (box.xy + l.h * box.zw) * vec2(1.0, 0.4), l.hx * c, l.hy * c).rgb; }
 
 // The head unrolled around its middle: unroll() in tools/model/face.py. Place in a cell and its steps from pixel to pixel.
 void unroll(vec3 p, out vec2 at, out vec2 dx, out vec2 dy) {
   vec2 r = vec2(p.x, p.z - 0.020); float t = atan(r.x, r.y) / 3.14159265, far = pow(1.0 - min(abs(t), 1.0), 1.7), k = 0.5 * 2.7 * far / (3.14159265 * max(dot(r, r), 1e-4)); vec3 gx = dFdx(p), gy = dFdy(p);
   at = clamp(vec2(0.5 + 0.5 * sign(t) * (1.0 - far * (1.0 - abs(t))), (1.866 - p.y) / 0.256), 0.003, 0.997); dx = vec2((r.y * gx.x - r.x * gx.z) * k, -gx.y / 0.256); dy = vec2((r.y * gy.x - r.x * gy.z) * k, -gy.y / 0.256);
+}
+
+// A bare lower leg where the sock ends early, k = share of skin.
+void bareLeg(inout Paint o, vec3 q, vec4 skin, float k) {
+  const vec3 KNEE = vec3(0.16514, 0.53491, 0.11292), D = vec3(0.15186, -0.95878, -0.24015), L1 = vec3(0.03757, -0.23719, 0.97074), L2 = vec3(-0.98769, -0.15643, 0.00000); vec4 figure = slot(${SLOT.figure}); float cut_ = 0.8 + 0.3 * figure.x - 0.4 * figure.y;
+  vec3 e = q - KNEE, gx = dFdx(q), gy = dFdy(q); float s = dot(e, D); vec3 r = e - s * D; float c1 = dot(r, L1), c2 = dot(r, L2); vec3 around = (L2 * c1 - L1 * c2) / (3.14159265 * max(c1 * c1 + c2 * c2, 1e-5));
+  vec2 dx = vec2(dot(around, gx), dot(D, gx)), dy = vec2(dot(around, gy), dot(D, gy)), at = vec2((0.5 + 0.484375 * atan(c2, c1) / 3.14159265) * 0.5, 0.8 + 0.2 * clamp((s + 0.06) / 0.42, 0.01, 0.99)), k2 = vec2(0.2421875, 0.2 / 0.42);
+  vec3 rel = textureGrad(uArms, at, dx * k2, dy * k2).rgb, tint = textureGrad(uArms, at + vec2(0.5, 0.0), dx * k2, dy * k2).rgb; vec2 g = (rel.xy - 0.50196) * 2.8 * cut_ * vec2(0.1728, 1.0);
+  o.color = mix(o.color, skin.rgb * mix(vec3(1.0), 2.0 * tint * tint, 0.65), k); o.slope = mix(o.slope, vec2(dot(g, dx), dot(g, dy)), k); o.open = mix(o.open, mix(1.0, rel.z, 0.65 * cut_), k); o.rough = mix(o.rough, 0.48, k); o.sheen *= 1.0 - k; o.height *= 1.0 - k; o.skin = k;
 }
 
 void paintSkin(inout Paint o, inout Where w) {

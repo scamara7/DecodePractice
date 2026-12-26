@@ -300,7 +300,7 @@ export function stepAnim(e, dt) {
   const passive = a.clip ? a.clip.still[1] * a.clip.move[1] : 0;
   const side = e.hasBall && !holding ? (e.ai.ballArm === 'L' ? 0 : 1) : -1;
   for (let s = 0; s < 2; s++) a.carry[s] = jumped ? +(side === s) : damp(a.carry[s], +(side === s), 12, dt);
-  a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 9, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
+  a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 8, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
   a.leanX = damp(a.leanX, Math.atan(fx / G) * 0.62 * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? 0.30 : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.

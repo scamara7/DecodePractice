@@ -2,18 +2,23 @@
 //
 //   OUT=folder node tools/look/light.mjs [--tier low,medium,high] [--time night] [--weather clear] [--size 390x844]
 //                                        [--dpr 1] [--shots set,live,pile] [--teams POR,ORL] [--ui] [--film n] [--maps]
+//                                        [--crawl] [--age 0..1]
 //
 // Every shot is the real page at one exact tick of one exact seed, so two runs can be laid on top of each other. Each is
 // drawn three times: as it is, without shadows, and without men. The differences say which pixels are grass, shadow or
 // man, so nothing has to be guessed from colours. All numbers are sRGB 0..255 of the finished picture, shadows are shares
 // of the same grass without a shadow. The targets for a clear night stand at the end of every line.
+//
+// --crawl moves the camera like a slow chase for eight frames and follows fixed spots of grass through them: how much a
+// spot changes from one frame to the next, against how much neighbouring spots differ. Above about half the turf boils.
+// --age shows the turf as it looks after that share of a game.
 import { open } from '../shoot.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 
 const A = process.argv.slice(2), arg = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; };
 const OUT = process.env.OUT || `${os.tmpdir()}/pad-level`, size = arg('size', '390x844'), dpr = +arg('dpr', 1), tiers = arg('tier', 'low').split(','), time = arg('time', 'night'), skies = arg('weather', 'clear').split(',');
-const shots = arg('shots', 'set,live,pile').split(','), [home, away] = arg('teams', 'POR,ORL').split(','), ui = A.includes('--ui'), maps = A.includes('--maps'), film = +arg('film', 0), name = arg('name', 'light');
+const shots = arg('shots', 'set,live,pile').split(','), [home, away] = arg('teams', 'POR,ORL').split(','), ui = A.includes('--ui'), maps = A.includes('--maps'), film = +arg('film', 0), crawl = A.includes('--crawl'), age = arg('age', 'null'), name = arg('name', 'light');
 fs.mkdirSync(OUT, { recursive: true });
 
 // Play against call, seconds after the snap (below zero: still at the line), and where the camera stands: null is the
@@ -68,6 +73,20 @@ const PAGE = (() => {
   const lum = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const lab = (r, g, b) => { r = lin(r); g = lin(g); b = lin(b); const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
+  L.crawl = () => {
+    const frames = [], base = L.cam || (() => { const c = app.camera, d = new c.position.constructor(0, 0, -1).applyQuaternion(c.quaternion), k = -c.position.y / Math.min(-0.05, d.y); return { p: c.position.toArray(), l: [c.position.x + d.x * k, 0, c.position.z + d.z * k], fov: c.fov }; })(), keep = L.cam, spots = { near: [], mid: [], far: [] };
+    const cam = app.camera, project = (x, z) => { const v = cam.matrixWorldInverse.elements, pr = cam.projectionMatrix.elements, y = 0.018, vx = v[0] * x + v[4] * y + v[8] * z + v[12], vy = v[1] * x + v[5] * y + v[9] * z + v[13], vz = v[2] * x + v[6] * y + v[10] * z + v[14]; return vz > -0.3 ? null : [(pr[0] * vx / -vz + 1) / 2, (pr[5] * vy / -vz + 1) / 2, -vz]; };
+    for (let i = 0; i < 8; i++) {
+      const s = Math.sign(base.l[2] - base.p[2]) || 1; L.cam = { ...base, p: [base.p[0] + 0.013 * i, base.p[1] - 0.004 * i, base.p[2] + s * 0.045 * i], l: [base.l[0] + 0.011 * i, base.l[1], base.l[2] + s * 0.045 * i] };
+      const f = L.draw({ men: false, shadows: false }); if (!i) for (let u = 0.03; u < 1; u += 0.013) for (let v = 0.02; v < 0.62; v += 0.0061) {     // spots spread evenly over the picture, not over the field
+        const e = cam.matrixWorld.elements, pr = cam.projectionMatrix.elements, vx = (u * 2 - 1) / pr[0], vy = (v * 2 - 1) / pr[5], dx = e[0] * vx + e[4] * vy - e[8], dy = e[1] * vx + e[5] * vy - e[9], dz = e[2] * vx + e[6] * vy - e[10]; if (dy > -1e-3) continue; const k = (0.018 - e[13]) / dy, x = e[12] + dx * k, z = e[14] + dz * k, d = k * Math.hypot(dx, dy, dz);
+        const cell = z / (5 * YD), line = Math.abs(cell - Math.round(cell)) * 5 * YD; if (Math.abs(x) > 24 || Math.abs(z) > 45 || line < 0.4 || Math.abs(Math.abs(x) - 3) < 0.7 || (Math.abs(x) > 10.4 && Math.abs(x) < 13.6) || Math.hypot(x, z) < 6.5) continue; spots[d < 9 ? 'near' : d < 24 ? 'mid' : 'far'].push({ x, z, y: [] });
+      }
+      const { w, h, px } = f; for (const k in spots) for (const s of spots[k]) { const q = project(s.x, s.z); if (!q) { s.y.push(NaN); continue; } const X = q[0] * w - 0.5, Y = q[1] * h - 0.5, x = Math.floor(X), y = Math.floor(Y), a = X - x, b = Y - y; if (x < 0 || y < 0 || x > w - 2 || y > h - 2) { s.y.push(NaN); continue; } const g = (i, j) => { const o = ((y + j) * w + x + i) * 4; return lum(px[o], px[o + 1], px[o + 2]); }; s.y.push((g(0, 0) * (1 - a) + g(1, 0) * a) * (1 - b) + (g(0, 1) * (1 - a) + g(1, 1) * a) * b); }
+    }
+    L.cam = keep; const out = {}; for (const k in spots) { const s = spots[k].filter((v) => v.y.every(Number.isFinite)); if (s.length < 60) continue; let move = 0, n = 0; for (const v of s) for (let i = 1; i < 8; i++) { move += (v.y[i] - v.y[i - 1]) ** 2; n++; } const m = s.reduce((a, v) => a + v.y[0], 0) / s.length; let grain = 0, c = 0; for (let i = 1; i < s.length; i++) if (Math.hypot(s[i].x - s[i - 1].x, s[i].z - s[i - 1].z) < 1.5) { grain += (s[i].y[0] - s[i - 1].y[0]) ** 2 / 2; c++; } out[k] = { change: +(Math.sqrt(move / n) / m * 100).toFixed(1), grain: +(Math.sqrt(grain / Math.max(1, c)) / m * 100).toFixed(1), n: s.length }; }
+    return out;
+  };
   L.measure = () => {
     L.draw(); const P = L.draw(), S = L.draw({ shadows: false }), N = L.draw({ shadows: false, men: false }), { w, h } = P, cam = app.camera, e = cam.matrixWorld.elements, pr = cam.projectionMatrix.elements, sim = app.session.sim, W = app.session.view(1);
     const at = (x, y) => { const vx = ((x + 0.5) / w * 2 - 1) / pr[0], vy = ((y + 0.5) / h * 2 - 1) / pr[5], dx = e[0] * vx + e[4] * vy - e[8], dy = e[1] * vx + e[5] * vy - e[9], dz = e[2] * vx + e[6] * vy - e[10]; if (dy > -1e-4) return null; const k = -e[13] / dy; return [e[12] + dx * k, e[14] + dz * k, k * Math.hypot(dx, dy, dz)]; };
@@ -114,7 +133,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await ev(`(PL.app.manual = true, PL.app.quality.set({ dynamic: false }), 1)`); await ev(`(${PAGE})()`);
     await ev(`(async()=>{ const T = await import('three'); LOOK.blank = () => (LOOK.t1 ||= (() => { const t = new T.DataTexture(new Uint8Array([255,255,255,255]), 1, 1); t.needsUpdate = true; return t; })()); return 1; })()`);
     for (const tier of tiers) for (const weather of skies) {
-      await ev(`(async()=>{ const a = PL.app; a.stage.open(null); a.settings.tier='${tier}'; a.quality.setTier('${tier}'); a.settings.time='${time}'; a.settings.weather='${weather}'; a.match({ home:'${home}', away:'${away}', userTeam: 0, time:'${time}', weather:'${weather}' }); if (a.world) { a.world.dispose(); a.world = null; } await a.buildWorld(); a.resize(); return 1; })()`);
+      await ev(`(async()=>{ const a = PL.app; a.stage.open(null); a.settings.tier='${tier}'; a.quality.setTier('${tier}'); a.settings.time='${time}'; a.settings.weather='${weather}'; a.match({ home:'${home}', away:'${away}', userTeam: 0, time:'${time}', weather:'${weather}' }); if (a.world) { a.world.dispose(); a.world = null; } await a.buildWorld(); a.world.age = ${+age || +age === 0 && age !== 'null' ? +age : 'null'}; a.resize(); return 1; })()`);
       for (const s of shots) {
         const spec = SHOTS[s]; await ev(`LOOK.play(${JSON.stringify(spec)}, 7)`);
         const m = await ev('LOOK.measure()'), file = `${OUT}/${name}-${s}-${time}-${weather}-${tier}.png`;
@@ -124,6 +143,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         say(`  grass   ${g('near', 'near')} | ${g('mid', 'mid')} | ${g('far', 'far')}     want 95..115,128..150,58..80, dark -12..20%, mown ${m.on}`);
         say(`  shadow  ${Math.round(m.soft.share * 100)}% (${Math.round(m.soft.low * 100)}..${Math.round(m.soft.high * 100)}) as ${c(m.soft.rgb)}     want 60..78%, green      contact ${Math.round(m.contact * 100)}%     want 30..45%`);
         say(`  white   ${m.white} as ${c(m.whiteRGB)}, middle ${m.whiteMid}     want 225..245     stands ${c(m.bowl)}     sunk ${m.sunk}% of the field below 24     apart home ${c(m.apart.home)} away ${c(m.apart.away)}`);
+        if (crawl) { const k = await ev('LOOK.crawl()'); say(`  crawl   ${Object.entries(k).map(([b, v]) => `${b} ${v.change}% from frame to frame, ${v.grain}% from spot to spot`).join(' | ')}     want the first well below the second`); }
         if (maps) fs.writeFileSync(file.replace('.png', '-maps.png'), Buffer.from(await ev('LOOK.maps()'), 'base64'));
         for (let i = 0; i < film; i++) { await ev(`(LOOK.cam ? (LOOK.cam.p[2] += 0.02 * LOOK.cam.step, LOOK.draw({}), 1) : (PL.app.update(1/60), PL.app.render(1/60), LOOK.draw({}), 1))`); await tab.screenshot({ path: file.replace('.png', `-f${i}.png`) }); }
         if (!ui) await hide(false);

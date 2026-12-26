@@ -59,9 +59,10 @@ export class Particles {
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** Effects by event. weather: 'clear' | 'rain' | 'snow'. amount scales the count per quality tier. */
 export class Effects {
-  constructor({ max = 900, amount = 1 } = {}) { this.parts = new Particles(max); this.group = this.parts.mesh; this.amount = amount; this.weather = 'clear'; this.trail = []; }
-  /** A foot plants hard, or a body slides: strength 0..1. */
+  constructor({ max = 900, amount = 1 } = {}) { this.parts = new Particles(max); this.group = this.parts.mesh; this.group.userData.marks = []; this.amount = amount; this.weather = 'clear'; this.trail = []; }
+  /** A foot plants hard, or a body slides: strength 0..1. The turf keeps the mark: world.js collects them. */
   scuff(x, z, vx, vz, strength) {
+    this.group.userData.marks.push(strength < 0.3 ? { x, z, r: 0.17, kind: 'scuff', strength: 0.10 + strength } : { x, z, r: 0.45 + 0.3 * strength, kind: 'slide', strength: 0.22 + 0.25 * strength });
     const n = Math.round((3 + 14 * strength) * this.amount), wet = this.weather === 'rain', snow = this.weather === 'snow';
     for (let i = 0; i < n; i++) {
       const s = rnd(0.4, 1.6) * (0.6 + strength), a = rnd(0, 6.28);

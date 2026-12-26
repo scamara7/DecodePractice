@@ -13,15 +13,25 @@ export const SOD = 0.018;                                    // the grass stands
 const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
 
 // ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
+const TUFTS = 15;                                            // bunches of grass along one side of the tile: a hand wide each
 /** RGBA: brightness of the blades, slope x, slope z, and slow blotches for large-scale variation. */
 export function turfTile(size, seed = 7) {
-  const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.16); let k = seed;
-  const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE;
+  const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.13); let k = seed;
+  const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE, cell = size / TUFTS;
+  // grass grows in bunches: each has its own tone, leans its own way and stands highest in its middle. A bunch is set
+  // against its neighbours, so no large pattern is left that would show the tile repeating from far away.
+  const tufts = Array.from({ length: TUFTS * TUFTS }, (_, i) => ({ x: (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.8) * cell, y: (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.8) * cell, t: rnd() - 0.5, lx: rnd() - 0.5, ly: rnd() - 0.5 }));
+  const around = (i, j) => tufts[((j + TUFTS) % TUFTS) * TUFTS + (i + TUFTS) % TUFTS], wrap = (d) => d - Math.round(d / size) * size;
+  const tones = tufts.map((t, i) => { let m = 0; for (let q = 0; q < 9; q++) if (q !== 4) m += around(i % TUFTS + q % 3 - 1, Math.floor(i / TUFTS) + Math.floor(q / 3) - 1).t / 8; return t.t - m; }); tufts.forEach((t, i) => { t.t = tones[i]; });
+  /** The bunch a spot belongs to, how far out it is (1 = half way to the next one) and the way from its middle. */
+  const own = { t: null, r: 0, x: 0, y: 0 };
+  const bunch = (x, y) => { const i = Math.floor(x / cell), j = Math.floor(y / cell); let d0 = 1e9, d1 = 1e9; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const t = around(i + u, j + v), dx = wrap(x - t.x), dy = wrap(y - t.y), d = dx * dx + dy * dy; if (d < d0) { d1 = d0; d0 = d; own.t = t; own.x = dx; own.y = dy; } else if (d < d1) d1 = d; } own.r = Math.min(1.2, 2 * Math.sqrt(d0) / (Math.sqrt(d0) + Math.sqrt(d1))); return own; };
   const count = Math.round(16500 * TILE * TILE);
   for (let i = 0; i < count; i++) {
-    // blades lie mostly along the mowing direction (z), older ones first and darker
-    const x = rnd() * size, y = rnd() * size, a = Math.PI / 2 + (rnd() + rnd() + rnd() - 1.5) * 1.5, len = (0.018 + rnd() * 0.026) * px, w = Math.max(0.7, (0.0014 + rnd() * 0.0014) * px), age = i / count;
-    const tone = (0.30 + 0.45 * age) * (0.72 + 0.56 * rnd()), c = Math.cos(a), s = Math.sin(a) * (rnd() < 0.5 ? -1 : 1), bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    // blades lie mostly along the mowing direction (z) and fan out of their bunch, older ones first and darker
+    const x = rnd() * size, y = rnd() * size, b = bunch(x, y), len = (0.018 + rnd() * 0.026) * px, w = Math.max(0.7, (0.0014 + rnd() * 0.0014) * px), age = i / count;
+    const vx = b.x / cell * 1.5 + b.t.lx * 0.9 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.5 ? -0.75 : 0.75) + b.y / cell * 1.5 + b.t.ly * 0.9 + (rnd() + rnd() - 1) * 0.5, l = Math.hypot(vx, vy) || 1;
+    const tone = (0.28 + 0.47 * age) * (0.72 + 0.56 * rnd()) * (1 + 0.62 * b.t.t) * (1.12 - 0.34 * b.r * b.r), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
     for (let j = 0; j < steps; j++) {
       const t = j / steps, r = w * (1 - 0.75 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
       for (let q = -n; q <= n; q++) {
@@ -31,12 +41,14 @@ export function turfTile(size, seed = 7) {
       }
     }
   }
+  // the slope of the bunches themselves, on a coarse grid: it is what still catches the light ten yards away
+  const G = Math.min(size, 256), slope = new Float32Array(G * G * 2); for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { const b = bunch((x + 0.5) * size / G, (y + 0.5) * size / G), o = (y * G + x) * 2, e = Math.min(1, b.r); slope[o] = b.x / cell * (1.15 - 0.5 * e) + b.t.lx * 0.22; slope[o + 1] = b.y / cell * (1.15 - 0.5 * e) + b.t.ly * 0.22; }
   // value noise that repeats with the tile, in three octaves
   const lattice = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (u, v) => { const x = u * n, y = v * n, i = x | 0, j = y | 0, f = x - i, e = y - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), at = (p, q) => g[(q % n) * n + (p % n)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
-  const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length;
+  const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length, byte = (v) => Math.max(0, Math.min(255, v));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size;
-    out[o * 4] = Math.min(255, (shade[o] / mean) * 110); out[o * 4 + 1] = Math.max(0, Math.min(255, 128 - dx * 150)); out[o * 4 + 2] = Math.max(0, Math.min(255, 128 - dy * 150));
+    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, g = ((y * G / size | 0) * G + (x * G / size | 0)) * 2;
+    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + slope[g] * 98); out[o * 4 + 2] = byte(128 - dy * 110 + slope[g + 1] * 98);
     out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
   }
   return out;
@@ -116,7 +128,7 @@ const FRAGMENT = /* glsl */`
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
 uniform mat3 uShadeTo; uniform float uSunMap; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
-uniform float uWet, uSnow;
+uniform float uWet, uSnow, uAge;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -127,11 +139,14 @@ void main() {
   float px = max(w.x, w.y);
 
   // ---- grass -------------------------------------------------------------------------------------------------
-  vec4 blades = texture(uTurf, p / ${f(TILE)}), wide = texture(uTurf, p.yx / 9.7 + .37);
+  // the tile once as blades, and once more turned, three times as large and without its blades: bunches of bunches
+  const mat2 TURN = mat2(.857, .515, -.515, .857);
+  vec4 blades = texture(uTurf, p / ${f(TILE)}), wide = texture(uTurf, TURN * p / 4.37 + .37, 2.);
   float blotch = texture(uTurf, p / 23.).a * .55 + texture(uTurf, p.yx / 71. + .2).a * .45, fine = wide.a;
   float close = smoothstep(.02, .003, px);                                     // the tile is only read as blades when it is near
-  float tone = mix(1., blades.r * 2.32, mix(.40, .92, close)) * mix(1., wide.r * 2.32, .22);
-  vec3 N = normalize(vec3((blades.g - .5) * 1.3, 1., (blades.b - .5) * 1.3));
+  float tone = mix(1., blades.r * 2.32, mix(.62, .96, close)) * mix(1., wide.r * 2.32, .32);
+  vec2 lie = (blades.gb - .5) * 1.3 + ((wide.gb - .5) * TURN) * .8;            // blades, their bunches, and the uneven ground under them
+  vec3 N = normalize(vec3(lie.x, 1., lie.y));
 
   bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
   // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
@@ -141,17 +156,22 @@ void main() {
   if (!field) mow = -.05;
   vec3 deep = vec3(.078, .140, .040), pale = vec3(.150, .236, .086);
   vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .55 + (fine - .5) * .30, 0., 1.)) * tone;
+  col *= mix(vec3(.84, .98, 1.16), vec3(1.14, 1.02, .86), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
   col = mix(col, col * vec3(1.28, 1.02, .70), smoothstep(.55, .80, fine) * .55);                    // drier tufts
 
-  // ---- wear: between the hashes and where men have been digging in ----------------------------------------------
+  // ---- wear: between the hashes and where men have been digging in, a little at kickoff, plenty at the end -------
   vec4 marks = texture(uWear, p / vec2(${f(WEAR.x * 2)}, ${f(WEAR.z * 2)}) + .5);
-  float used = smoothstep(7.5, 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 28., a.y) * .30 + smoothstep(8., 2., a.x) * smoothstep(4.5, .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * .16;
-  float worn = clamp(smoothstep(.36, .92, used + (fine - .5) * .8 + (blotch - .5) * .5) * .55 + marks.r * smoothstep(.10, .55, marks.r + (blades.a + blades.r * .5 - .62) * .8), 0., .9);
-  vec3 soil = vec3(.115, .098, .052) * (.55 + .9 * blades.r * 1.6);
-  col = mix(col, soil, worn * .72);
+  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.17, .50, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .28, uAge);
+  float rough = (fine - .5) * 1.1 + (blotch - .5) * .6 + (wide.r - .43) * .5, torn = marks.r * smoothstep(.06, .50, marks.r + (blades.a + blades.r * .5 - .62) * .8);
+  float straw = smoothstep(.16, .62, used + rough + marks.r * .35) * step(.001, used + marks.r), worn = clamp(smoothstep(.42, .95, used + rough + marks.r * .25) * .75 + torn, 0., .92);
+  float litter = .45 + 1.25 * blades.r;                                        // dry blades and crumbs of soil keep the light and dark of the tile
+  col = mix(col, vec3(.198, .206, .080) * litter, straw * .52);
+  col = mix(col, vec3(.112, .094, .050) * litter, worn * .72);
+  tone = mix(tone, mix(1., tone, .6), straw); N = normalize(mix(N, vec3(0., 1., 0.), worn * .5));
 
   // ---- paint ---------------------------------------------------------------------------------------------------
-  vec3 ink = vec3(.80, .81, .78); float white = 0.; vec4 color = vec4(0.);
+  // it is sprayed on the blades, so its edge is as ragged as they are; from far away that is a clean edge again
+  vec3 ink = vec3(.82, .83, .80); float white = 0.; vec4 color = vec4(0.); p += (blades.gb - .5) * .042 * close; a = abs(p);
   if (field) {
     float yard = p.y / ${f(YD)}, line = abs(fract(yard / 5. + .5) - .5) * ${f(5 * YD)};
     if (a.y < ${f(FIELD.GOAL_Z + 0.2)}) {
@@ -201,10 +221,9 @@ void main() {
   vec2 in0 = clamp((a - vec2(${f(FIELD.HALF_W)}, ${f(FIELD.END_Z)})) / w + .5, 0., 1.), out0 = 1. - clamp((a - vec2(${f(FIELD.HALF_W + FIELD.BORDER)}, ${f(FIELD.END_Z + FIELD.BORDER)})) / w + .5, 0., 1.);
   white = max(white, max(in0.x, in0.y) * out0.x * out0.y);
   // paint sits on the blades: the gaps between them stay green, and cleats wear it off
-  float gaps = mix(1., smoothstep(.12, .42, blades.r + .10), close), keep = (1. - worn * .75) * mix(.94, 1., fine);
-  float ground = tone * .30 + .70;
-  col = mix(col, color.rgb / max(color.a, 1e-3) * ground * mix(1., .86, 1. - fine), color.a * keep * mix(.70, .95, gaps));
-  col = mix(col, ink * ground, white * keep * mix(.52, .97, gaps));
+  float gaps = mix(.86, smoothstep(.10, .52, blades.r + (wide.r - .43) * .4), close), keep = (1. - worn * .85) * (1. - straw * .16) * mix(.92, 1., fine), ground = tone * .42 + .58;
+  col = mix(col, color.rgb / max(color.a, 1e-3) * ground * mix(1., .86, 1. - fine), color.a * keep * mix(.42, .96, gaps));
+  col = mix(col, ink * ground, white * keep * mix(.36, .98, gaps));
 
   // ---- weather ---------------------------------------------------------------------------------------------------
   col *= mix(1., .66, uWet * (1. - white * .55));
@@ -269,7 +288,7 @@ const paintOf = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); 
 export async function createField(renderer, { home, config, light, group }) {
   const size = config.turf, tile = new THREE.DataTexture(turfTile(size), size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.generateMipmaps = true; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy()); tile.needsUpdate = true;
   const [letters, logo] = await Promise.all([lettering(home, config), midfield(renderer, home, config.logo)]), wear = wearMap(renderer, config.stamp);
-  const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 } };
+  const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 }, uAge: { value: 0 } };
   const material = new THREE.ShaderMaterial({ lights: true, fog: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
   Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads
   const plane = new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2, 4, 6); plane.rotateX(-Math.PI / 2);
@@ -277,6 +296,8 @@ export async function createField(renderer, { home, config, light, group }) {
   return {
     mesh, stamp: (o) => wear.add(o), clean: () => wear.clear(),
     setWeather(weather) { own.uWet.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.15 : 0; own.uSnow.value = weather === 'snow' ? 1 : 0; },
+    /** How far the game has come, 0 to 1: the middle of the field is used up with it. */
+    setAge(share) { own.uAge.value = share; },
     update() { wear.flush(); },
     dispose() { for (const t of [tile, letters, logo]) t.dispose(); wear.dispose(); plane.dispose(); material.dispose(); },
   };

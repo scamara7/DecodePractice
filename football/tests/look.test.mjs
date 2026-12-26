@@ -17,6 +17,7 @@ const { CONDITIONS } = await import('../src/render/weather.js');
 const { insideWall } = await import('../src/render/stadium-shape.js');
 const THREE = await import('three');
 const { fitStrip, stripMatrices } = await import('../src/render/shade.js');
+const { shareOfGame } = await import('../src/render/world.js');
 
 test('the film curve rises steadily and never leaves the display range', () => {
   let last = -1; for (let x = 0; x < 20; x += 0.01) { const y = filmCurve(x); assert.ok(y >= last - 1e-9 && y <= 1, `at ${x}`); last = y; }
@@ -74,4 +75,18 @@ test('the soft shadow picture holds every piece of grass the camera sees, finest
 test('a camera that looks straight down or into the sky still gets a usable shadow picture', () => {
   const down = lens(50, 1, [3, 40, 2], [3, 0, 2.001]), above = mapOf(down); for (const [x, z] of [[3, 2], [10, 12], [-8, -9]]) { const [u, v] = above.at(x, z); assert.ok(u > 0 && u < 1 && v > 0 && v < 1); }
   const sky = mapOf(lens(50, 1, [0, 2, 0], [0, 30, 10]), { x: 4, z: 12 }), [u, v] = sky.at(4, 12); assert.ok(u > 0.2 && u < 0.8 && v > 0.1 && v < 0.9); assert.ok(Object.values(sky.s).every(Number.isFinite));
+});
+
+// ---- the turf ---------------------------------------------------------------------------------------------------
+test('the turf has bunches a hand wide but nothing large that would show the tile repeating', () => {
+  const n = 512, d = turfTile(n), left = (k) => { const w = n / k, v = []; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let s = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) s += d[((y * k + b) * n + x * k + a) * 4]; v.push(s / k / k); } const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) / m; };
+  assert.ok(left(16) > 0.10, `bunches of 5 cm: ${left(16)}`); assert.ok(left(128) < 0.05, `patches of 36 cm: ${left(128)}`);
+  let x = 0, z = 0; for (let i = 0; i < d.length; i += 4) { x += d[i + 1]; z += d[i + 2]; } assert.ok(Math.abs(x / n / n - 127.5) < 4 && Math.abs(z / n / n - 127.5) < 4, 'the ground as a whole is level');
+});
+test('the field ages with the game clock, whatever the length of the quarters', () => {
+  for (const length of [180, 900]) {
+    const played = shareOfGame(); let was = -1; for (let q = 0; q < 4; q++) for (let c = length; c >= 0; c -= 7) { const now = played(c); assert.ok(now >= was - 1e-9 && now <= 1, `${length} s, quarter ${q + 1}, ${c}: ${now} after ${was}`); was = now; }
+    assert.ok(was > 0.97); assert.ok(played(600) <= 1, 'overtime');
+  }
+  const practice = shareOfGame(); for (let i = 0; i < 50; i++) assert.equal(practice(900), 0);
 });

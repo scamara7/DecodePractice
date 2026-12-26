@@ -225,6 +225,9 @@ export function athleteMaterial(header, uniforms, hair = false) {
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;
         reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vec3(0.16, 0.04, 0.02) * pt.skin;
+        #ifdef HAIR_MESH
+        reflectedLight.directSpecular *= 0.30; reflectedLight.indirectSpecular *= 0.40;      // hairs shade each other
+        #endif
         #if NUM_DIR_LIGHTS > 0
         if (pt.skin > 0.0) for (int i = 0; i < NUM_DIR_LIGHTS; i++) {      // light wanders through skin: past the edge of the shadow it is still there, and red
           float l = dot(normal, directionalLights[i].direction); vec3 far = vec3(0.25, 0.11, 0.07);

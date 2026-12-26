@@ -70,7 +70,7 @@ void paintSkin(inout Paint o, inout Where w) {
     }
     float cut = hairKind == 0 ? scalp.r * 0.30 : hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b : scalp.r;
     float beard = beardKind == 0 ? 0.0 : beardKind == 1 ? beards.r * 0.75 : beardKind == 2 ? beards.g : beardKind == 3 ? beards.b : beards.b * step(1.698, p.y);
-    float hairy = max(cut, beard); o.color = mix(o.color, hair.rgb * strands, hairy * 0.96); o.rough = mix(o.rough, 0.70, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
+    float hairy = max(cut, beard); o.color = mix(o.color, hair.rgb * strands, hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
     // a guard between the teeth
     vec4 guard = slot(${SLOT.mouth}); if (guard.a > 0.5) { vec2 g = vec2(p.x / 0.0205, (p.y - 1.6950 - 8.0 * p.x * p.x) / 0.0058); float in_ = (1.0 - smoothstep(0.86, 1.0, dot(g, g))) * front; o.color = mix(o.color, guard.rgb * (0.72 + 0.28 * smoothstep(0.0, 0.0014, abs(p.y - 1.6950))), in_); o.rough = mix(o.rough, 0.18, in_); o.skin *= 1.0 - in_; }
     if (bits >= 64) {   // a tight shirt under the pads closes the neck of the jersey
@@ -130,10 +130,13 @@ void paintHair(inout Paint o, inout Where w) {
   // straight hair lies forward on the top and down at the sides, curls stand
   vec3 comb = mix(vec3(0.0, -1.0, 0.25), vec3(side * 0.35, 0.0, 1.0), smoothstep(1.80, 1.85, p.y)); vec3 q = p - comb * u * 0.011 * (1.0 - curly);
   float wide = length(fwidth(p)), up = smoothstep(1.815, 1.845, p.y), far = smoothstep(0.0009, 0.0020, wide);
-  vec3 lie = mix(vec3(1.0, 0.13, 1.0), vec3(1.0, 1.0, 0.13), up);                                       // single hairs are long one way
-  float clump = curly > 0.5 ? noise3(q * 330.0 + seed * 9.0) : noise3((q + 0.004 * noise3(q * 60.0)) * lie * 420.0 + seed * 9.0), fine = mix(curly > 0.5 ? noise3(q * 620.0) : noise3(q * lie * 1100.0), 0.5, far), n = clump * 0.5 + fine * 0.5;
+  // single hairs are long one way: down at the sides, forward on the top
+  float clump, fine; vec3 bend = q + 0.004 * noise3(q * 60.0);
+  if (curly > 0.5) { clump = noise3(q * 330.0 + seed * 9.0); fine = noise3(q * 620.0); }
+  else { const vec3 A = vec3(1.0, 0.13, 1.0), B = vec3(1.0, 1.0, 0.13); clump = mix(noise3(bend * A * 420.0 + seed * 9.0), noise3(bend * B * 420.0 + seed * 9.0), up); fine = mix(noise3(q * A * 1100.0), noise3(q * B * 1100.0), up); }
+  fine = mix(fine, 0.5, far); float n = clump * 0.5 + fine * 0.5;
   if (u > grown * (0.72 + 0.55 * noise3(p * 95.0 + seed * 5.0)) || n < mix(0.34, 0.60, u)) discard;
-  o.color = hair.rgb * mix(0.40, 1.45, u) * (0.55 + 0.9 * fine); o.rough = mix(0.52, 0.78, curly); o.open = mix(0.45, 1.0, u); o.sheen = 0.15; soil = 0.0;
+  o.color = hair.rgb * mix(0.40, 1.45, u) * (0.55 + 0.9 * fine); o.rough = mix(0.58, 0.80, curly); o.open = mix(0.30, 0.85, u); o.sheen = 0.10; o.height = uDetail * n * 0.0035 * (1.0 - far); soil = 0.0;
   ${SHUT}
 }
 

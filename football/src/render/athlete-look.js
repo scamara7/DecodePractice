@@ -53,7 +53,7 @@ const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4, locks: 5, rows: 6
 /** Switches for whole parts, packed into figure.z as bits. */
 export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, headset: 16 };
 
-const SKIN = ['#E8C2A8', '#D4A585', '#BA8C6A', '#97704F', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
+const SKIN = ['#DDB195', '#C99A78', '#B08260', '#93694A', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
 const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
 const KIND = { player: 0, official: 1, coach: 2 };
 

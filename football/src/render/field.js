@@ -267,18 +267,18 @@ void main() {
 
   // ---- weather ---------------------------------------------------------------------------------------------------
   float pool = 0., snow = 0.;
-  if (uWet > .5) { pool = smoothstep(.52, .76, blotch * .62 + fine * .40 + worn * .16) * (1. - white * .5); col *= mix(.68, .46, pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
+  if (uWet > .5) { pool = smoothstep(.46, .86, blotch * .62 + fine * .34 + chip * .10 + worn * .10) * (1. - white * .5); col *= mix(.68, .46, pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
   if (uSnow > 0.) {
     // the crew blows the lines and the numbers free; what they push aside lies in a ridge along the edge
     float ragged = (fine - .5) * .34 + (wide.r - .43) * .22 + (blades.r - .43) * .10 * close, line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)} + ragged;
     vec2 q = abs(a - vec2(${f(FIELD.NUM_BOTTOM - FIELD.NUM_H / 2)}, clamp(floor(a.y / ${f(10 * YD)} + .5), 0., 4.) * ${f(10 * YD)})) - vec2(1.10, 2.05); float box = max(q.x, q.y) + ragged, rim = min(abs(a.x - ${f(FIELD.HALF_W)}), abs(a.y - ${f(FIELD.GOAL_Z)})) + ragged;
     float gap = field ? min(min(line - .46, box), rim - .50) : (max(in0.x, in0.y) * out0.x * out0.y > .01 ? -.3 : 1.);
-    float swept = smoothstep(.10, -.06, gap), ridge = smoothstep(-.02, .10, gap) * smoothstep(.42, .14, gap);
+    float swept = smoothstep(.30, -.24, gap + (heap - .5) * .5), ridge = smoothstep(-.02, .10, gap) * smoothstep(.42, .14, gap);
     // it fills the grass from below: the tips stay out until it lies deep, and least is left where men have run
-    float deep = .80 + .22 * smoothstep(5., 22., a.x) + (blotch - .5) * .55 + (fine - .5) * .60 + ridge * .5 - used * .50 - marks.r * .75 - marks.g * .35 - swept * 1.4 + (field ? 0. : .2);
-    float tips = .16 + blades.r * .62 + (wide.r - .43) * .75, soft = mix(.34, .12, close);
+    float deep = .80 + .22 * smoothstep(5., 22., a.x) + (blotch - .5) * .55 + (fine - .5) * .60 + ridge * .5 - used * .50 - marks.r * .75 - marks.g * .35 - swept * (1.02 + .5 * heap) + (chip - .5) * .5 + (field ? 0. : .2);
+    float tips = .10 + blades.r * .80 + (wide.r - .43) * .75, soft = mix(.46, .30, close);
     snow = smoothstep(-soft, soft, deep - tips) * uSnow;
-    col = mix(col, vec3(.462, .486, .522) * (.72 + .30 * wide.r + .34 * blades.r + .10 * ridge), snow * .97); N = normalize(mix(N, vec3(0., 1., 0.), snow * .35));
+    col = mix(col, vec3(.545, .570, .605) * (.74 + .30 * wide.r + .30 * blades.r + .10 * ridge + .22 * (chip - .5) + .16 * (heap - .5)), snow * .97); N = normalize(mix(N, vec3(0., 1., 0.), snow * .35));
   }
 
   // ---- light ------------------------------------------------------------------------------------------------------
@@ -302,7 +302,10 @@ void main() {
     vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(-way.x * .777, .629, -way.y * .777) + V);
     float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
     float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
-    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
+#ifdef BLADE
+    g *= .16;                                                                       // an upright blade shows the lamps only along its edge
+#endif
+    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
   }
 #ifdef BLADE
   col *= mix(.55, 1.22, vBlade.y);                                                 // dark at the root, light comes through the tip

@@ -20,3 +20,7 @@ reason. The owner's copy has removed them all. So, in everything you write or ha
   runs every branch for every pixel. Take the derivative before the `if` and use `textureGrad` / `textureLod`.
 - no triangle fans, line loops or byte-sized index buffers.
 Please repair your own files before your next commit (crowd.js, stadium-boards.js and stadium-bowl.js in the stadium copy still have them).
+
+- **Tools now really show the tier you ask for (since 34c98de).** Until now `setSetting('tier', ...)` changed only the buffers of the picture, the world for Portland against Orlando stayed the one that had been built for the guessed tier (here: low, no shadow map, small turf and crowd). Now the whole world is rebuilt and the call returns a promise; the tools wait for it. So pictures at medium/high/ultra change: judge light and shadows again after taking the newest `wt-merge`.
+- `index.html` started by a person now times the machine and warms up all shaders first; `tools/shoot.mjs open()` leaves that out with `?quick`.
+- `git merge wt-merge` into your copy when you are at a good place (small conflicts are yours to solve, keep the flat-free lines).

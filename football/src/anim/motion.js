@@ -307,12 +307,12 @@ export function stepAnim(e, dt) {
   for (let s = 0; s < 2; s++) a.carry[s] = jumped ? +(side === s) : damp(a.carry[s], +(side === s), 12, dt);
   a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 9, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
-  a.leanX = damp(a.leanX, Math.atan(fx / G) * 0.62 * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
+  a.leanX = damp(a.leanX, Math.atan(fx / G) * (0.62 + 0.16 * a.cut) * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
   a.tipX = damp(a.tipX, clamp(wx * cy - wz * sy, -0.6, 0.6), 30, dt); a.tipZ = damp(a.tipZ, clamp(wx * sy + wz * cy, -0.6, 0.6), 30, dt);
   // Sit into a stop, drop into a hard cut.
-  a.drop = damp(a.drop, up * (0.017 * Math.max(0, -fz) + 0.016 * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
+  a.drop = damp(a.drop, up * (0.017 * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? clinch(e, a, dt) : 0; if (!grabs) a.haul = damp(a.haul, 0, 8, dt);

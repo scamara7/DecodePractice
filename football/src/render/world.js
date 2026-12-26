@@ -59,7 +59,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0] }) {
       stadium.update(dt, { camera, focus, excitement, homeBias, clock, score }); sideline.update(dt); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
       const casters = []; for (const o of scene.children) if (o !== group && !o.isLight) { casters.push(o); const marks = o.userData.marks; if (marks?.length) { for (const m of marks) field.stamp(m); marks.length = 0; } }   // the effects leave their marks on the turf
-      casters.push(sideline.props, sideline.chains); field.setAge(api.age ?? played(clock)); field.update();
+      casters.push(sideline.props, sideline.chains); field.setAge(api.age ?? played(clock)); field.update(camera, renderer.domElement.height);
       lights.update(focus, camera, casters);
     },
     dispose() { scene.remove(group); for (const part of [lights, field, sky, stadium, sideline, air]) part.dispose(); delete scene.userData.look; },

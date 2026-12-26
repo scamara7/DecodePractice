@@ -157,7 +157,7 @@ void main() {
   float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 deep = vec3(.134, .238, .050), pale = vec3(.250, .356, .080);
+  vec3 deep = vec3(.104, .182, .052), pale = vec3(.196, .270, .080);
   vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .60 + (fine - .5) * .22, 0., 1.)) * tone;
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 

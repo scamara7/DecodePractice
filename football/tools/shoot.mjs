@@ -31,7 +31,10 @@ export async function open({ page = 'index.html', query = '', size = '1280x720',
   const free = await takeSlot('browser', 3); // the machine is shared: three browsers at a time, the rest wait their turn
   const { server, port } = await serve(0);
   const [width, height] = size.split('x').map(Number);
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+  // Where this container has it, Mesa's software renderer paints the same picture in a quarter of the time (PAD_RENDERER=swiftshader-llvm-fast
+  // goes back). Two threads each, so that three browsers share four cores; a film that has the machine to itself takes PAD_THREADS=4.
+  const env = { ...process.env, CHROMIUM_WEBGL_RENDERER: process.env.PAD_RENDERER || 'lavapipe-patched', CHROMIUM_LAVAPIPE_THREADS: process.env.PAD_THREADS || '2', SWIFTSHADER_THREADS: process.env.PAD_THREADS || '2' };
+  const browser = await chromium.launch({ env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: Number(dpr), hasTouch: touch, isMobile: touch });
   if (init) await ctx.addInitScript(init); // what a host page would put there before ours runs
   const tab = await ctx.newPage();

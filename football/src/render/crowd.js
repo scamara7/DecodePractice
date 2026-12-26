@@ -83,12 +83,14 @@ function seatTable({ home, away, people }) {
     }
     close();
   }
-  return { seats, blocks };
+  // the colour of each side seen from afar: its clothes, and what of a crowd is skin, hair and shadow
+  const mean = [0, 1].map((side) => { const c = [0, 0, 0]; let n = 0; for (const s of seats) if (s.passion && +s.visitor === side) { n++; for (let i = 0; i < 3; i++) c[i] += s.shirt[i]; } return new THREE.Vector3(...[0.150, 0.098, 0.070].map((v, i) => v + 0.52 * c[i] / Math.max(1, n))); });
+  return { seats, blocks, mean };
 }
 /** The visitors get one lower corner and a wedge of the upper deck above it. */
 function awayBay(t, bay) { return t === LOWER ? bay >= 17 && bay <= 19 : t === UPPER ? bay >= 17 && bay <= 18 : false; }
 
-function pack({ seats, blocks }) {
+function pack({ seats, blocks, mean }) {
   const h = Math.ceil(seats.length / TABLE), n = TABLE * h;
   const place = new Float32Array(n * 4), light = new Uint8Array(n * 4), shirt = new Uint8Array(n * 4), extra = new Uint8Array(n * 4);
   const enc = (v) => Math.round(Math.sqrt(clamp01(v)) * 255);
@@ -103,13 +105,14 @@ function pack({ seats, blocks }) {
   const taken = [];
   for (const b of blocks) { b.s0 = taken.length; for (let i = b.from; i < b.to; i++) if (seats[i].passion) taken.push(i); b.s1 = taken.length; }
   return { blocks, taken: new Float32Array(taken), count: taken.length,
-    uniforms: { uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
+    uniforms: { uCrowdHome: { value: mean[0] }, uCrowdAway: { value: mean[1] }, uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
 }
 
 // ---- the card ------------------------------------------------------------------------------------------------------
 const SEAT_GLSL = /* glsl */`
 uniform sampler2D uSeats, uSeatLight, uShirt, uExtra;
 uniform vec3 uAir;           // rain 0..1
+uniform vec3 uCrowdHome, uCrowdAway;      // what each side of the building looks like from so far away that nobody can be told apart
 ivec2 texelOf(float seat) { int i = int(seat + .5); return ivec2(i % ${TABLE}, i / ${TABLE}); }
 /** The photograph that shows what a fan is doing. Slots as in tools/stadium/crowd.py. */
 int slotOf(Fan f, vec4 r) {
@@ -128,7 +131,7 @@ function fanMaterial(shared, uniforms, smooth) {
     uniforms, side: THREE.DoubleSide, defines: smooth ? { SMOOTH: 1 } : {}, alphaToCoverage: smooth,
     vertex: /* glsl */`${LIGHT_GLSL}${PLAN_GLSL}${FAN_GLSL}${SEAT_GLSL}${PEOPLE_GLSL}
       attribute float aSeat;
-      varying vec2 vUv; flat varying vec4 vEdge; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
+      varying vec2 vUv; varying vec2 vOn; flat varying vec4 vEdge, vLamp; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       /** Turn toward the ball, as far as a seat allows. */
       float gazeTurn(vec3 p, float yaw) { float g = atan(uHabit.z - p.x, uHabit.w - p.z) - yaw; g = mod(g + PI, PI2) - PI; return clamp(g, -.85, .85); }
       void main() {
@@ -149,25 +152,32 @@ function fanMaterial(shared, uniforms, smooth) {
         on.y += (f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45) + hop(r, uTime) * f.up * uWave.w * .24;
         vec3 W = p + right * on.x + up * on.y + to * .06;
         vUv = mix(place.xy, place.zw, vec2(x, q.y)); vEdge = place;
-        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb;
+        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vOn = on; vMean = mix(uCrowdHome, uCrowdAway, away);
+        // after dark: a telephone held up here and there, more when something happens, and the flash of a camera
+        float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
+        vLamp = vec4(0.); if (uDark > .5) { if (own < .012 + .05 * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0006 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
         if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
-        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI;
+        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI * (1. + uDark * vec3(1.12, .96, .78));      // a lens open for a night game finds them bright and warm
         vSunny = uSun.x > 0. ? uSun * sunReach(p + vec3(0., 1., 0.), uSunDir) * RECIPROCAL_PI : vec3(0.); vToSun = vec3(dot(uSunDir, right) * (flip ? -1. : 1.), uSunDir.y, dot(uSunDir, to));
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv; flat varying vec4 vEdge; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
+      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv, vOn; flat varying vec4 vEdge, vLamp; flat varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       void main() {
-        vec4 own = texture(uOwn, vUv), dye = texture(uDyeLight, vUv); float a = own.a;
+        // how many centimetres of the stand one pixel shows: a lens focused on the players softens the rows behind them, the farther the more
+        float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.5, 14., coarse);
+        vec4 own = texture(uOwn, vUv, soft * 1.1), dye = texture(uDyeLight, vUv, soft * 1.1); float a = own.a;
         #ifdef SMOOTH
-          a = clamp((a - .5) / max(fwidth(a), .08) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
+          a = clamp((a - .5) / max(fwidth(a), .08 + .5 * soft) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
         #else
           if (a < .5) discard;
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
+        color = mix(color, vMean, .16 + .44 * smoothstep(2., 26., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .30) * 1.1;   // far rows melt together, white never burns
         color *= vAround + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));
+        if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}
       }`,
@@ -259,7 +269,7 @@ export async function createCrowd({ renderer, shared, home, away, quality }) {
     setAir(rain) { U.uAir.value.x = rain; },
     atlas: pictures.target,
     stats: () => ({ drawn: card.instanceCount, atlas: [pictures.width, pictures.height] }),
-    dispose() { card.dispose(); mesh.material.dispose(); pictures.dispose(); for (const k in table.uniforms) table.uniforms[k].value.dispose(); },
+    dispose() { card.dispose(); mesh.material.dispose(); pictures.dispose(); for (const k in table.uniforms) table.uniforms[k].value.dispose?.(); },
   };
   return api;
 }

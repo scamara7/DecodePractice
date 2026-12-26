@@ -18,7 +18,7 @@ import { open } from './shoot.mjs';
 
 const mode = process.argv[2], arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, list = (k) => (arg(k, '') ? arg(k, '').split(',') : []);
 const FPS = +arg('fps', 60), size = arg('size', '1920x1080'), tier = arg('tier', 'ultra'), secs = +arg('seconds', 70), seeds = arg('seeds', arg('seed', '1')).split(',').flatMap((x) => { const [a, b] = x.split('-').map(Number); return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
-const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), fps: FPS };
+const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), fps: FPS, diary: process.argv.includes('--diary') };
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7), ...a);
 
 const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: true, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
@@ -29,16 +29,18 @@ try {
   await tab.evaluate(async (o) => {
     const { createPilot } = await import('/tools/play/pilot.js'), app = window.PL.app, P = window.PLAY; app.manual = true; let blind = true;
     const post = app.post.render.bind(app.post), draw = app.renderer.render.bind(app.renderer); app.post.render = (...a) => { if (!blind) post(...a); }; app.renderer.render = (...a) => { if (!blind) draw(...a); };
-    const FILM = window.FILM = { sound: [], pilot: null, plays: [] }, DT = 1 / o.fps;
+    const FILM = window.FILM = { sound: [], pilot: null, plays: [], n: 0 }, DT = 1 / o.fps, plain = (x) => JSON.parse(JSON.stringify(x ?? null, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)));
+    const TELL = new Set(['throw', 'catch', 'drop', 'breakup', 'intercept', 'incomplete', 'breakTackle', 'miss', 'juke', 'spin', 'hurdle', 'stiffarm', 'fumble', 'sack', 'hit', 'touchdown']), ear = app.audio && app.audio.event;
+    if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
     FILM.begin = async (seed) => {
       app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await new Promise((r) => setTimeout(r, 400));
-      P.take(); P.plug(); FILM.pilot = createPilot(app, P, { seed: seed * 7 + 1, calls: o.calls, defense: o.defense, show: o.show }); FILM.plays.length = 0; FILM.n = 0; FILM.last = -1;
+      P.take(); P.plug(); FILM.pilot = createPilot(app, P, { seed: seed * 7 + 1, calls: o.calls, defense: o.defense, show: o.show, diary: o.diary }); FILM.plays.length = 0; FILM.n = 0; FILM.last = -1;
       if (o.start !== 'kickoff') { // straight to the first snap of a drive: the coin and the kick are played by the rules, only faster
         const want = o.start === 'offense'; let guard = 0; while (guard++ < 60000) { const g = window.PL.sim.game; if (g.phase === 'playcall' && (g.possession === o.user) === want && !app.show.scene && !window.PL.sim.play.special?.kind) break; FILM.frame(true); if (FILM.where && false) break; }
       }
       FILM.n = 0; FILM.pilot.log.length = 0;
     };
-    FILM.frame = (hidden) => { blind = !!hidden; P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
+    FILM.frame = (hidden) => { blind = !!hidden; P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
     FILM.run = (n, hidden) => { for (let i = 0; i < n; i++) FILM.frame(hidden); return FILM.n; };
   }, setup);
   say('ready');

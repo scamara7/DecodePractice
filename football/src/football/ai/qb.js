@@ -151,11 +151,12 @@ function ground(e, t, v0) { if (t <= 0) return 0; const vm = topSpeed(e), tau = 
 /**
  * Can this throw be made now? Plays the pass in his head: where the receiver will be, the ball's way there, and how far
  * from it every defender still is when it comes. gap = yards the nearest one is short of the catch (below zero: he is there
- * first), way = the same for anybody who could step into the ball's path. wrong = yards he misjudges it by.
+ * first), way = the same for anybody who could step into the ball's path. wrong = yards he misjudges it by, wait = seconds
+ * until the ball leaves his hand.
  */
-export function openness(sim, qb, r, wrong = 0) {
+export function openness(sim, qb, r, wrong = 0, wait = 0.26) {
   const route = r.ai.route, legs = r.ai.legs, kind = r.ai.kind || 'mid';
-  const P = _plan; aimFor(sim, qb, r, null, 0.26, P); const T = P.T + 0.26, at = { x: P.x, z: P.z };
+  const P = _plan; aimFor(sim, qb, r, null, wait, P); const T = P.T + wait, at = { x: P.x, z: P.z };
   // he has to be coming out of his break: the best throw it just before, the rest wait to see it
   const legNow = route ? route.leg : 0, brk = legs ? Math.min(r.ai.open ?? 0, legs.length - 1) : 0; let ready = legNow > brk;
   if (!ready && legs) { const g = predictMan(sim, r, lead(qb), {}), L = legs[brk]; ready = hypot2(g.x - L.x, g.z - L.z) < 1.2 || kind === 'deep' && sim.play.t > QT.early; }
@@ -164,7 +165,7 @@ export function openness(sim, qb, r, wrong = 0) {
     if (d.state !== 'up' || d.engaged) continue; const see = 0.22 + (d.assign && d.assign.do === 'man' ? 0.15 : 0), x0 = d.p.x + d.v.x * see, z0 = d.p.z + d.v.z * see;
     for (let k = 2; k <= 6; k++) {
       const q = k / 6; if (k < 6 && 1.95 - 0.4 * q + up * q * (1 - q) > 2.75) continue; // over his head there
-      const ex = qb.p.x + dx * q - x0, ez = qb.p.z + dz * q - z0, D = hypot2(ex, ez), g = (D - ground(d, 0.26 + P.T * q - see, (d.v.x * ex + d.v.z * ez) / (D || 1))) / YD;
+      const ex = qb.p.x + dx * q - x0, ez = qb.p.z + dz * q - z0, D = hypot2(ex, ez), g = (D - ground(d, wait + P.T * q - see, (d.v.x * ex + d.v.z * ez) / (D || 1))) / YD;
       if (k === 6) { if (g < gap) { gap = g; by = d.id; } } else if (g < way) way = g;
     }
   }

@@ -10,7 +10,7 @@ import { clamp, clamp01, hypot2 } from '../../src/core/math.js';
 
 const REACT = 0.2;
 
-export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], show = [] } = {}) {
+export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], show = [], diary = false } = {}) {
   const pad = PLAY.pad, root = app.ui.root, $ = (s) => root.querySelector(s); let s0 = seed >>> 0, t = 0;
   const rnd = () => { s0 = (s0 + 0x6d2b79f5) >>> 0; let x = Math.imul(s0 ^ (s0 >>> 15), s0 | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 
@@ -74,26 +74,31 @@ export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], sho
   function kick(sim) { const K = app.hud.m.kick; if (!K) return; if (K.stage === 'aim') { if (since > 0.9 && P.n === 0) { P.n = 1; press('A'); } } else if (K.stage === 'power') { if (P.n === 1 && K.power > Math.min(0.96, (K.need || 0.75) + 0.1)) { P.n = 2; press('A', 0.05); } } else if (K.stage === 'accuracy' && P.n === 2 && Math.abs(K.accuracy ?? K.swing ?? 0) < 0.12) { P.n = 3; press('A', 0.05); } }
 
   // ---------------------------------------------------------------- the quarterback
+  /** How long the trigger has to be held for a throw of that length, and what the throw will look like when it leaves the hand. */
+  function plan(sim, qb, r) {
+    const D0 = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z), max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, firm = (D) => (D > 30 || r.ai.kind === 'deep' ? clamp(17 + D * 0.24, 19, max) : clamp(15.5 + D * 0.42, 15, max * 0.98)), hold = (v) => clamp((v - 14.5) / (max - 14.5), 0.05, 1) * 0.55;
+    let h = hold(firm(D0)), o = null; for (let i = 0; i < 2; i++) { o = openness(sim, qb, r, 0, h + 0.30); const D = hypot2(o.at.x - qb.p.x, o.at.z - qb.p.z); h = hold(firm(D)); } o.hold = h; o.good = o.ready && o.gap > -0.9 && o.way > -0.7; return o;
+  }
   function pocket(sim, dt) {
-    const play = sim.play, qb = sim.players[play.qb], T = play.t, list = play.reads.map((id) => sim.players[id]).filter((r) => r.ai.legs), press0 = pressure(sim, qb); pull.RT = P.hold > t ? 1 : 0;
-    if (P.hold !== undefined) { if (P.lead) { thumb[0].gx = P.lead; } return; } if (play.throwing) return;
-    P.see = (P.see ?? 0.4) - dt; if (play.off.pa && play.faked === undefined || P.see > 0) return;
-    const f = sim.players[play.focus], o = f && f.ai.legs ? openness(sim, qb, f) : null, hot = clamp01((press0.p - 0.25) / 0.4), need = 7.2 - 1.6 * clamp01((T - 2) / 1.2) - 2.6 * hot;
-    const long = show.includes('deep') && f && (f.ai.kind === 'deep'); // he has something to prove
-    if (o && o.ready && (o.value > need || long && o.gap > -0.4 && T > 1.9) && o.gap > -0.6 && play.focusT > REACT) return release(qb, f, o);
+    const play = sim.play, qb = sim.players[play.qb], T = play.t, list = play.reads.map((id) => sim.players[id]).filter((r) => r.ai.legs), press0 = pressure(sim, qb), hot = clamp01((press0.p - 0.25) / 0.4); pull.RT = P.hold > t ? 1 : 0;
+    if (P.hold !== undefined || play.throwing) return; if (press0.p > 0.35 && press0.from) steer(qb.p.x - press0.from.p.x, (qb.p.z - press0.from.p.z) * 0.3 + play.dir * 1.2, 0.8); else if (press0.p < 0.2) rest(); // slide away, step up
+    P.see = (P.see ?? 0.35) - dt; if (play.off.pa && play.faked === undefined || P.see > 0) return;
+    const f = sim.players[play.focus], o = f && f.ai.legs ? plan(sim, qb, f) : null, quick = play.off.drop === 'three', need = (quick ? 5.4 - 1.2 * clamp01((T - 1.2) / 1.2) : 6.7 - 1.9 * clamp01((T - 1.6) / 1.2)) - 2.6 * hot;
+    if (diary && (P.dt = (P.dt ?? 0) - dt) <= 0) { P.dt = 0.25; note('read', { T: +T.toFixed(2), on: f?.slot, ft: +play.focusT.toFixed(2), v: o && +o.value.toFixed(1), gap: o && +o.gap.toFixed(1), ready: o?.ready, press: +press0.p.toFixed(2), all: list.map((r) => { const q = plan(sim, qb, r); return `${r.slot}:${q.ready ? '' : '~'}${q.value.toFixed(1)}/${q.gap.toFixed(1)}`; }).join(' ') }); }
+    const long = show.includes('deep') && f && f.ai.kind === 'deep'; // he has something to prove
+    if (o && o.good && play.focusT > REACT && (o.value > need || long && o.gap > 0.2 && T > 1.7)) return release(f, o);
     // the next man: the one who will be open soonest, with the stick or with the shoulder button
-    if (play.focusT > 0.34 + 0.2 * P.r[2] && (!o || o.ready || T > 1.6)) {
-      let best = null, bv = -1; for (const r of list) { if (r === f) continue; const q = openness(sim, qb, r), v = q.value + (q.ready ? 1.5 : 0); if (v > bv) { bv = v; best = r; } }
-      if (best && (bv > (o?.value ?? 0) + 0.4 || o?.ready)) { P.see = 0.2; const n = play.reads.length, i = play.reads.indexOf(play.focus), j = play.reads.indexOf(best.id), step = (j - i + n) % n; if (step === 1 && P.r[3] < 0.75 || step > 0 && P.r[3] < 0.35) press('LB', 0.08); else if (step === n - 1 && P.r[3] < 0.75) press('RB', 0.08); else lookAt(best.id); }
+    if (play.focusT > 0.24 + 0.12 * P.r[2]) {
+      let best = null, bv = -1; for (const r of list) { if (r === f) continue; const q = plan(sim, qb, r), v = q.value + (q.ready ? 1.2 : 0); if (v > bv) { bv = v; best = r; } }
+      const mine = o ? o.value + (o.ready ? 1.2 : 0.6) : -9; if (best && (bv > mine + 0.9 || o?.ready && bv > mine)) { P.see = 0.18; const n = play.reads.length, i = play.reads.indexOf(play.focus), j = play.reads.indexOf(best.id), step = (j - i + n) % n; if (step === 1 && P.r[3] < 0.75 || step > 0 && P.r[3] < 0.35) press('LB', 0.08); else if (step === n - 1 && P.r[3] < 0.75) press('RB', 0.08); else lookAt(best.id); return; }
     }
-    if (T > 3.6 || hot > 0.85) { const best = list.map((r) => ({ r, q: openness(sim, qb, r) })).filter((x) => x.q.gap > -0.5).sort((a, b) => b.q.value - a.q.value)[0]; if (best && best.r === f) return release(qb, f, best.q); if (best && T < 4.6) { P.see = 0.12; lookAt(best.r.id); return; } if (!P.off) { P.off = true; press(rnd() < 0.5 ? 'A' : 'B'); } }
-    if (press0.p > 0.4 && press0.from) steer(qb.p.x - press0.from.p.x, (qb.p.z - press0.from.p.z) * 0.3 + play.dir * 1.2, 0.8); else if (press0.p < 0.2) rest(); // slide away, step up
+    if (T > 3.6 || hot > 0.75) { // out of time: the best there is, or away with it
+      P.heat = (P.heat || 0) + dt; const best = list.map((r) => ({ r, q: plan(sim, qb, r) })).filter((x) => (x.q.ready || x.q.gap > 2) && x.q.value > 2.4 && x.q.gap > -1.2).sort((a, b) => b.q.value - a.q.value)[0]; if (best && best.r === f) return release(f, best.q); if (best) { P.see = 0.08; lookAt(best.r.id); return; }
+      if (!P.off && (P.heat > 0.35 || T > 4.6)) { P.off = true; press(P.r[1] < 0.4 && qb.rt.speed > 72 ? 'A' : 'B'); }
+    } else P.heat = 0;
   }
   function lookAt(id) { const m = app.hud.m.passing?.receivers || [], a = m.find((r) => r.id === app.session.sim.play.focus), b = m.find((r) => r.id === id); if (!b) return; const dx = b.x - (a?.x ?? app.width / 2), dy = b.y - (a?.y ?? app.height / 2), d = Math.hypot(dx, dy) || 1; flick(dx / d, dy / d, 0.14); }
-  function release(qb, r, o) {
-    const D = hypot2(o.at.x - qb.p.x, o.at.z - qb.p.z), max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, v = D > 30 || r.ai.kind === 'deep' ? clamp(17 + D * 0.24, 19, max) : clamp(15.5 + D * 0.42, 15, max * 0.98);
-    P.hold = t + clamp((v - 14.5) / (max - 14.5), 0.05, 1) * 0.55 + 0.02; note('throw', { to: r.last, air: +o.air.toFixed(1), gap: +o.gap.toFixed(1) });
-  }
+  function release(r, o) { P.hold = t + o.hold + 0.015; note('throw', { to: `${r.slot} ${r.last} ${o.air.toFixed(0)}yd gap ${o.gap.toFixed(1)} way ${o.way.toFixed(1)} hold ${o.hold.toFixed(2)}` }); }
   function air(sim) {
     const u = app.userId >= 0 ? sim.players[app.userId] : null, b = sim.ball; if (!u || !b.target) return; const dx = b.target.x - u.p.x, dz = b.target.z - u.p.z; if (sim.play.offTeam !== u.team) { steer(dx, dz); if (!P.n && Math.hypot(dx, dz) < 3) { P.n = 1; press(P.r[0] < 0.7 ? 'Y' : 'RB'); } return; }
     if (!P.n && since > REACT + 0.1) { P.n = 1; let near = 9; for (const d of sim.players) if (d.team !== u.team && d.state === 'up') near = Math.min(near, hypot2(d.p.x - b.target.x, d.p.z - b.target.z)); press(near < 2.4 ? (b.flight > 1.5 ? 'Y' : 'A') : 'X'); }

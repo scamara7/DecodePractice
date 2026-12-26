@@ -32,7 +32,7 @@ export function createPadView(env, bus) {
     </svg></div>`);
   const r = refs(el), keys = Object.fromEntries([...el.querySelectorAll('[data-b]')].map((g) => [g.dataset.b, g]));
   const was = new Float32Array(17), sticks = [[r.lk, r.ld, NaN, NaN, false], [r.rk, r.rd, NaN, NaN, false]], word = { l: { el: r.wl, until: -1, held: '', text: '' }, r: { el: r.wr, until: -1, held: '', text: '' } };
-  let t = 0, mode = '', side = 'O', brand = '', shown = false, steered = '';
+  let t = 0, mode = '', side = 'O', brand = '', shown = false, steered = '', place = '';
 
   function say(btn, text, held = false) {
     const w = LEFT.has(btn) || btn === 'LSTICK' ? word.l : word.r, html = `${padGlyph(btn, brand)}<b>${text}</b>`;
@@ -57,7 +57,7 @@ export function createPadView(env, bus) {
     update(m, dt, want, menu) {
       const gp = want ? [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10) : null, see = !!gp;
       if (see !== shown) { shown = see; el.hidden = !see; } if (!see) return;
-      t += dt; if (env.brand !== brand) look(env.brand); mode = menu ? 'menu' : m.mode; if (mode === 'def' || mode === 'defPre') side = 'D'; else if (mode === 'pass' || mode === 'offPre') side = 'O';
+      t += dt; if (env.brand !== brand) look(env.brand); mode = menu ? 'menu' : m.mode; const at = mode === 'playcall' ? 'sheet' : ''; if (at !== place) el.dataset.at = place = at; if (mode === 'def' || mode === 'defPre') side = 'D'; else if (mode === 'pass' || mode === 'offPre') side = 'O';
       const list = menu ? null : awake(mode, side); fresh = false;
       for (const k in PAD) {
         const i = PAD[k], b = gp.buttons[i]; if (!b) continue; const v = b.value || (b.pressed ? 1 : 0), on = v > 0.3; if (on !== was[i] > 0.3) keys[k]?.classList.toggle('on', on);

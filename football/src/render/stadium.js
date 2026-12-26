@@ -19,7 +19,7 @@ export async function createStadium({ renderer, scene, home, away, quality = 'hi
   const colors = { primary: c(home.colors.primary), secondary: c(home.colors.secondary), accent: c(home.colors.accent), seat: c(home.colors.primary).lerp(c('#8a8f96'), 0.12), club: c(home.colors.dark).lerp(c('#555a62'), 0.25) };
   const bowl = buildBowl({ quality, colors });
   const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared)); mesh.frustumCulled = false; group.add(mesh);
-  const crowd = createCrowd({ renderer, shared, home, away, quality, extras: people }); group.add(crowd.group);
+  const crowd = await createCrowd({ renderer, shared, home, away, quality, extras: people }); group.add(crowd.group);
   const boards = await createBoards({ shared, home, away, quality, renderer }); group.add(boards.group);
   const api = {
     group, capacity: capacity(), shared, crowd, boards,

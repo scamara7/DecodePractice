@@ -4,6 +4,7 @@
 //        run     a blocker and his man at the point of attack, from the snap on       rush  a rusher and his blocker on a pass
 //        after   everybody round the ball from the whistle until the huddle           hand  the hand-off      throw  the passer
 //        catch   the man the ball is thrown to                                         turn  a return after a turnover (searches for one)
+//        move    a rusher who beats his blocker (--act swim, rip or bull)               act   anybody who does --act (jukeL, stiffarm, dive, spin ...)
 // The play runs first, tick by tick, and is recorded; then the moments that matter are painted from the best free angle. The same
 // seed is the same play in Node (tools/bodycheck.mjs), so a number that looks wrong there can be looked at here.
 import { open } from './shoot.mjs';
@@ -60,12 +61,16 @@ try {
         const pairs = new Map(); for (let k = 10; k < Math.min(D, 150); k++) F[k].men.forEach((m, id) => { if (m.eng >= 0 && id < m.eng) { const key = id + ':' + m.eng, e = pairs.get(key) || { a: id, b: m.eng, n: 0, k0: k, close: 9 }; e.n++; const c = F[k].c >= 0 ? F[k].men[F[k].c] : null; if (c) e.close = Math.min(e.close, Math.hypot(c.x - m.x, c.z - m.z)); pairs.set(key, e); } });
         const L = [...pairs.values()].filter((e) => e.n > (kind === 'run' ? 35 : 60)).sort((x, y) => (kind === 'run' ? x.close - y.close : y.n - x.n)); if (!L.length) return { skip: 'no block' }; const e = L[i % Math.min(L.length, kind === 'run' ? 2 : 4)]; ks = at([-8, 2, 8, 16, 26, 38, 52, 68, 86, 108].map((t) => e.k0 + t * (kind === 'run' ? 0.9 : 1.35)));
         const A = man(e.a), B = man(e.b); who = soft((k) => { const p = A(k), q = B(k); return { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2 }; }); view = { ...view, r: V.r ?? 3.7, face: (k) => { const p = A(k), q = B(k); return Math.atan2(q.x - p.x, q.z - p.z); }, prefer: Math.PI / 2, fan: 2.5, skip: [e.a, e.b], note: (k) => `${S(e.a)}/${S(e.b)} ${F[k].men[e.a].eng === e.b ? 'locked' : 'free'} ${F[k].men[e.b].act}` }; view.tell = `${S(e.a)} on ${S(e.b)} from ${(e.k0 / 60).toFixed(2)} for ${(e.n / 60).toFixed(2)} s`;
+      } else if (kind === 'move' || kind === 'act') {
+        let ev = kind === 'move' ? T.ev.find((e) => e.type === 'beat' && e.move.startsWith(V.act)) : null; if (kind === 'act') for (let k = 1; k < end && !ev; k++) F[k].men.forEach((m, id) => { if (!ev && m.act.startsWith(V.act) && F[k - 1].men[id].act !== m.act) ev = { by: id, on: id, k }; });
+        if (!ev) return { skip: 'no ' + V.act }; const A = man(ev.on), B = man(ev.by), mid = (k) => { const p = A(k), q = B(k); return { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2 }; }; ks = at((kind === 'move' ? [-14, -5, 2, 6, 10, 14, 19, 25, 33, 46] : [-12, -5, 1, 5, 9, 14, 20, 28, 40, 55]).map((t) => ev.k + t));
+        who = soft(mid); view = { ...view, r: V.r ?? 3.5, skip: [ev.on, ev.by], note: (k) => `${S(ev.by)} ${F[k].men[ev.by].act}` }; if (kind === 'move') Object.assign(view, { face: (k) => { const p = A(k), q = B(k); return Math.atan2(q.x - p.x, q.z - p.z); }, prefer: Math.PI / 2, fan: 2.5 }); view.tell = `${S(ev.by)} ${F[ev.k + 1]?.men[ev.by].act} at ${(ev.k / 60).toFixed(2)}`;
       } else {
         const ev = T.ev.find((e) => e.type === (kind === 'hand' ? 'handoff' : kind === 'throw' ? 'throw' : 'catch')); if (!ev) return { skip: 'no ' + kind }; const id = kind === 'hand' || kind === 'throw' ? T.qb : ev.by; ks = at((kind === 'throw' ? [-90, -60, -36, -20, -10, -4, 0, 5, 12, 24] : kind === 'hand' ? [-34, -20, -10, -4, 0, 4, 9, 16, 26, 40] : [-34, -20, -10, -4, 0, 4, 9, 16, 26, 40]).map((t) => ev.k + t));
         who = soft(man(id)); view.skip = [id, ev.to ?? -1]; view.note = (k) => `${S(id)} ${F[k].men[id].act} ${F[k].c >= 0 ? 'ball ' + S(F[k].c) : ''}`; view.tell = `${S(id)} event at ${(ev.k / 60).toFixed(2)}`;
       }
       if (V.at) ks = at(V.at); const P = paint(T, ks, who, view); return { ...P, tell: view.tell };
-    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null } });
+    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null, act: opt('act', '') } });
     if (r.skip) { say('seed', seed, o.off, o.def, r.skip); continue; }
     const f = `${OUT}/${name}-${String(pick ? i : made).padStart(2, '0')}.jpg`; made++; fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); say(f, `seed ${seed} ${o.off} v ${o.def}`, r.tell, `az ${r.az}`);
   }

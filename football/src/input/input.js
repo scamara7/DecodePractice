@@ -185,7 +185,8 @@ export function createInput(canvas, uiRoot, bus) {
       else if (d.hold === 'charge') { p.hold = true; p.early = now() - modeAt < 450; charge(true, p.id); } else if (!(d.up || d.down || d.left || d.right)) { act(d.act); p.done = true; } else p.act = d.act;
     } else {
       const left = (e.clientX < innerWidth / 2) !== set.leftHanded, free = ![...pointers.values()].some((q) => q.kind === 'stick');
-      if (left && free && STICKY.has(mode)) { p.kind = 'stick'; drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else p.map = FLICKS[moment()] || {};
+      // A finger high up on the left half, or on a man, may only want to point at him: the stick comes to it when it moves.
+      if (left && free && STICKY.has(mode)) { p.kind = 'stick'; p.shy = !!mk || e.clientY < innerHeight * (innerHeight > innerWidth ? 0.6 : 0.42); if (!p.shy) drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else p.map = FLICKS[moment()] || {};
     }
     pointers.set(p.id, p);
   });
@@ -199,8 +200,8 @@ export function createInput(canvas, uiRoot, bus) {
     if (p.kind === 'stick') {
       // The base follows a thumb that wanders off, so turning back never has to cross dead travel.
       if (m > p.R * 1.3) { const k = 1 - p.R * 1.3 / m; p.x0 += dx * k; p.y0 += dy * k; }
-      const f = Math.min(1, m / p.R); p.full = f > (p.full ? 0.8 : 0.93);
-      drawStick(p);
+      const f = Math.min(1, m / p.R); p.full = f > (p.full ? 0.8 : 0.93); if (p.shy && m > 0.5 * remPx()) p.shy = false;
+      if (!p.shy) drawStick(p);
     } else if (mode === 'kick' && p.kind === 'swipe') {
       aim = clamp(aim + (e.clientX - (p.px ?? p.x0)) / (innerWidth * 0.3), -1, 1); p.px = e.clientX; p.done = true; push({ kickAim: aim });
     } else if (p.hold) { // up fakes at once; down and to the side are only offered, and count when the thumb lets go there

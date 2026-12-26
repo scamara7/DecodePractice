@@ -29,7 +29,11 @@ export function spotText(g, teams) {
 }
 
 export class Hud {
-  constructor(app) { this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; }
+  constructor(app) {
+    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0;
+    // The same call again, straight from the card. On offense nobody huddles, and the clock loses only what a hurry costs.
+    app.bus?.on('again', ({ id, flip, side }) => { app.bus.emit('next', {}); const g = app.session.sim.game; if (g.phase !== 'playcall') return; g.callPlay(side, id, flip); if (side === 'O') g.rush = true; });
+  }
 
   /** Screen position in CSS pixels of a world point. */
   project(x, y, z, out) {
@@ -50,7 +54,7 @@ export class Hud {
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
-    if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
+    G.kick = play.special && (g.phase === 'presnap' || g.phase === 'live' || g.phase === 'dead') ? play.special.kind : ''; if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
     this.passing(session, m); app.school.quiet(m); this.runner(sim, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;

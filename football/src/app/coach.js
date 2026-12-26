@@ -97,16 +97,22 @@ export function resultCard(sim, facts) {
   else if (facts.sack) { title = 'Sack'; detail = `${nameOf(sim.players[facts.sack.by])} brings down ${nameOf(qb)}`; tone = good(false); }
   else if (th) { title = r.first ? 'First down' : `Complete to ${nameOf(by)}`; detail = `${nameOf(qb)} to ${nameOf(by)} on the ${routeTitle(by?.ai.routeName).toLowerCase() || 'route'}`; tone = good(y > 0 && (r.first || y >= 4)); }
   else { title = r.first ? 'First down' : y < 0.5 ? 'Stopped' : `${nameOf(by)} for ${Math.round(y)}`; detail = `${play.off.name}${facts.tackle !== undefined && facts.tackle >= 0 ? `, tackled by ${nameOf(sim.players[facts.tackle])}` : ''}`; tone = good(r.first || y >= 4); }
-  if (th && !th.away && th.sep !== undefined) G('Separation at the throw', +th.sep.toFixed(1), 'yd', 0, 6);
+  if (th && !th.away && th.sep !== undefined) G('Separation', +th.sep.toFixed(1), 'yd', 0, 6);
   if (th && !th.away && facts.mph) G('Ball speed', Math.round(facts.mph), 'mph', 0, 65);
   if (th && !th.away) G('Time to throw', +th.t.toFixed(1), 's', 0, 5);
   if (!th && facts.top > 4) G('Top speed', +facts.top.toFixed(1), 'mph', 0, 23);
-  if (facts.hit > 120 && gauges.length < 3) G('Hit', Math.round(facts.hit), 'N·s', 0, 900);
-  if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('Yards after contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
+  if (facts.hit > 120 && gauges.length < 3) G('Hit force', Math.round(facts.force).toLocaleString('en-US'), 'lb', 0, 2400);
+  if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('After contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, tone, yards: yd, team, gauges, coach, who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  return { title, detail, tone, yards: yd, team, gauges, coach, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+}
+
+/** The same call once more, when the same men line up again: on offense that is a no-huddle, on defense it saves a look at the sheet. */
+function again(sim) {
+  const g = sim.game, n = g.up, P = sim.play, user = sim.settings.user; if (!n || user === null || sim.settings.practice || n.next !== 'scrimmage' || n.t !== P.offTeam || n.fresh || n.down > 3 || g.clock <= 0 || g.trying !== null || P.special || P.quick || !P.off || !P.def) return null;
+  return user === P.offTeam ? { id: P.off.id, flip: !!P.flip, label: 'No huddle', side: 'O' } : { id: P.def.id, flip: false, label: 'Same call', side: 'D' };
 }
 
 /** One sentence: why it worked or did not. */
@@ -144,7 +150,7 @@ export function filmNotes(sim, facts) {
 /** Collects what the cards and the film notes need while a play runs. */
 export class Facts {
   constructor() { this.reset(); }
-  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; }
+  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; }
   tick(sim, openness) {
     const g = sim.game, play = sim.play; if (g.phase !== 'live') return;
     const c = sim.carrier(); if (c && c.ai.runner) { const v = toMph(speedOf(c)); if (v > this.top) this.top = v; const B = g.box.best; if (!B.speed || v > B.speed.v) B.speed = { v, who: c.last, team: c.team }; }
@@ -156,7 +162,7 @@ export class Facts {
     const play = sim.play;
     if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
     else if (e.type === 'drop') this.drop = true; else if (e.type === 'breakup') this.breakup = e.by; else if (e.type === 'sack') this.sack = e; else if (e.type === 'tackle') this.tackle = e.by;
-    else if (e.type === 'hit') { const c = sim.carrier(); if (c && c.ai.runner && (e.a === c.id || e.b === c.id) && this.contactAt === undefined) this.contactAt = (c.p.z - play.losZ) * play.dir / YD; if (e.impulse > this.hit) { this.hit = e.impulse; this.hitT = play.t; this.hitBy = e.a; } }
+    else if (e.type === 'hit') { const c = sim.carrier(); if (c && c.ai.runner && (e.a === c.id || e.b === c.id) && this.contactAt === undefined) this.contactAt = (c.p.z - play.losZ) * play.dir / YD; if (e.impulse > this.hit) { this.hit = e.impulse; this.force = e.force || e.impulse / 0.085 / 4.448; this.hitT = play.t; this.hitBy = e.a; } }
     else if (e.type === 'breakTackle') { this.broken++; this.breakT.push({ t: play.t, by: e.by, from: e.from }); }
   }
 }

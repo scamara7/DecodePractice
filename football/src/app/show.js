@@ -168,7 +168,8 @@ export class Show {
       return d.go(base);
     }
     const td = g.phase === 'dead' && honour(sim)?.kind === 'td', face = td ? 1.1 : FACE; // he who scored is on his feet, and the picture of him is the point
-    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td) { this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+    if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
+      this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
     if (g.phase === 'dead' && g.phaseT > face && !this.wiping && !play.quick) return this.reaction(g, play);
     return undefined;
   }

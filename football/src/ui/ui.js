@@ -95,7 +95,7 @@ export function createUI(rootElement, bus) {
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.
     if (api.menuOpen !== menuWas) { menuWas = api.menuOpen; bus.emit('menu', { open: menuWas }); }
   }
-  let menuWas = null, scopeWas = null, alarm = '';
+  let menuWas = null, scopeWas = null, alarm = '', still = 0;
   function draw(m, dt) {
     model = m;
     const k = m.teams[0].id + m.teams[1].id;
@@ -128,6 +128,7 @@ export function createUI(rootElement, bus) {
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
+    still = m.game.phase === 'dead' && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
     const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
@@ -173,8 +174,13 @@ export function createUI(rootElement, bus) {
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
     else if (name === 'next') bus.emit('next', {});
+    else if (name === 'again') { const a = model?.result?.again; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-ui]'); if (b) command(b.dataset.ui); });
+
+  // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
+  const onward = (e) => { if (still > 0.9 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
+  addEventListener('pointerdown', onward, { passive: true });
 
   const scope = () => {
     if (screens.open) return screens.el;
@@ -240,7 +246,7 @@ export function createUI(rootElement, bus) {
     get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
     get screen() { return screens.name; },
     ready, env, root,
-    dispose() { disposed = true; stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
+    dispose() { disposed = true; removeEventListener('pointerdown', onward); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };
   return api;
 }

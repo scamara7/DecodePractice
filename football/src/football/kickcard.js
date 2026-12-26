@@ -36,6 +36,6 @@ export function kickCard(g, sp, n, r, ev) {
   G('Hang time', +sp.hang.toFixed(1), 's', 0, 5);
   if (n.team === 'A') return card('Kicking team has it', `${kick} ball ${at}`, 'big', o);
   if (n.touchback) return card('Touchback', `${recv} ball ${at}`, 'info', 1 - o);
-  if (sp.changed) { G('Return', Math.round(back), 'yd', 0, 100); return card(back >= 32 ? `${R.last} for ${Math.round(back)}` : `Return, ${yd(back)}`, `${R.last}${tackler ? `, stopped by ${tackler}` : ''}. ${recv} ball ${at}`, back >= 32 ? 'bad' : 'info', 1 - o); }
+  if (sp.changed) { if (back > 0.5) G('Return', Math.round(back), 'yd', 0, 100); return card(back >= 32 ? `${R.last} for ${Math.round(back)}` : back > 0.5 ? `Return, ${yd(back)}` : 'No return', `${R.last}${tackler ? `, stopped by ${tackler}` : ''}. ${recv} ball ${at}`, back >= 32 ? 'bad' : 'info', 1 - o); }
   void hypot2; return card('Kickoff', `${recv} ball ${at}`, 'info', 1 - o);
 }

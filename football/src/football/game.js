@@ -169,7 +169,7 @@ export class Game {
     const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir;
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
-    this.cov = 'base'; this.prot = 'base'; this.runoff();
+    this.cov = 'base'; this.prot = 'base'; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false;
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};

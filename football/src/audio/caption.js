@@ -8,7 +8,10 @@ export function lines(text, n) {
     const next = line ? `${line} ${w}` : w;
     if (line && (next.length > n || /[.,:]$/.test(line) && line.length > (/\.$/.test(line) ? 0.42 : 0.62) * n && text.length > n)) { out.push(line); line = w; } else line = next;
   }
-  if (line) out.push(line); if (out.length > 1 && out[out.length - 1].length < 9) { const l = out.pop(); if (out[out.length - 1].length + l.length < n + 1) out[out.length - 1] += ` ${l}`; else out.push(l); }
+  if (line) out.push(line);
+  if (out.length > 1 && out[out.length - 1].length < 0.3 * n) { // no word stands alone: the last two lines share what they have
+    const all = out.splice(-2).join(' '), w = all.split(' '); let a = ''; if (all.length > n) while (w.length > 1 && a.length < all.length * 0.52) a += (a ? ' ' : '') + w.shift(); out.push(...(a ? [a, w.join(' ')] : [all]));
+  }
   if (LAST.size > 60) LAST.clear(); LAST.set(key, out); return out;
 }
 export function createCaption(parent) {

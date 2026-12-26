@@ -37,7 +37,7 @@ export function createMarkers(env) {
   const cr = refs(charge);
   const cc = { show: attrCell(charge, 'hidden'), dock: classCell(charge, 'dock'), move: moveCell(charge), fill: scaleCell(cr.fill, 'Y'), ptr: slideCell(cr.ptr, 'Y', 1), mph: textCell(cr.mph) };
 
-  const slots = [], blocks = [], boxes = [];
+  const slots = [], blocks = [], boxes = [], aside = box(0, 0, 0, 0);
   function update(m, dt) {
     const p = m.passing, pre = m.mode === 'offPre', active = p && (pre || m.mode === 'pass' || m.mode === 'air') && !m.playSheet && !m.film && !m.result;
     const { w, h, rem } = env.layout, thumbs = env.device === 'touch' && env.layout.kind !== 'wide', jaw = JAW * rem / 16, I = env.inside;
@@ -52,6 +52,8 @@ export function createMarkers(env) {
     env.places.put('charge', show && thumbs ? (m.settings?.leftHanded ? 'L' : 'R') : '', () => { const b = env.places.measure(charge.firstElementChild), r = 5 * rem; return m.settings?.leftHanded ? box(b.x0, b.y0, b.x1 + r, b.y1 + 0.9 * rem) : box(b.x0 - r, b.y0, b.x1, b.y1 + 0.9 * rem); }); // with the words beside it
 
     slots.length = boxes.length = 0;
+    // Who is out of the picture gets his marker at its edge, above the thumbs: not somewhere between the buttons.
+    aside.x0 = I.x0; aside.x1 = I.x1; aside.y0 = I.y0; aside.y1 = thumbs ? h - (h > w ? 13.6 : 11.4) * rem - (env.safe?.b || 0) : I.y1;
     if (active) for (const x of p.receivers) if ((x.order || x.id === p.focusId) && (m.mode !== 'air' || x.id === p.focusId)) slots.push(x);
     if (slots.length > POOL) slots.length = POOL;
     slots.sort((a, b) => (b.id === p.focusId) - (a.id === p.focusId) || a.order - b.order); // the man he looks at chooses his place first
@@ -66,16 +68,16 @@ export function createMarkers(env) {
       c.name(`Read ${x.order}${x.last ? `, ${x.last}` : ''}${x.route ? `, ${x.route}` : ''}`);
 
       // Where it would like to stand: over his helmet. A man out of the picture gets it at the edge, with an arrow.
-      const label = pre ? x.route || x.slot : '', hw = pre ? (1.1 + label.length * 0.23) * rem : 1.9 * rem, up = (pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0;
+      const label = pre ? x.route || x.slot : '', hw = pre ? (1.1 + label.length * 0.23) * rem : 1.9 * rem, up = (pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0, J = off ? aside : I;
       if (c.fresh) c.was.x = c.was.y = 0;
-      const lx = clamp(x.x, I.x0 + hw + side, I.x1 - hw - side), s = nearest(lx - hw, x.y - up, 2 * hw, up + down, blocks, I, { air: 3, down: 1.5, was: c.was }) || { x: lx - hw, y: x.y - up };
+      const lx = clamp(x.x, I.x0 + hw + side, I.x1 - hw - side), s = nearest(lx - hw, x.y - up, 2 * hw, up + down, blocks, J, { air: 3, down: 1.5, was: c.was }) || { x: lx - hw, y: x.y - up };
       const px = s.x + hw, py = s.y + up; c.was.x = px - lx; c.was.y = py - x.y;
       const out = off || Math.abs(lx - x.x) > hw; c.off(!out ? null : x.x > px + 2 ? 'r' : x.x < px - 2 ? 'l' : py > x.y ? 'u' : 'd');
       // The shift glides, the man under it does not: it always follows him at once.
       const k = c.fresh ? 1 : Math.min(1, dt * 14); c.fresh = false; c.dx += (c.was.x - c.dx) * k; c.dy += (c.was.y - c.dy) * k; if (Math.abs(c.was.x - c.dx) < 0.5) c.dx = c.was.x; if (Math.abs(c.was.y - c.dy) < 0.5) c.dy = c.was.y;
       // On the way there it may not cross anything either: rather a jump than one on top of another.
       if (!free(lx + c.dx - hw, x.y + c.dy - up, 2 * hw, up + down, blocks, 1)) { c.dx = c.was.x; c.dy = c.was.y; }
-      const mx = lx + c.dx, my = x.y + c.dy; c.move(mx, my); boxes.push(box(mx - hw, my - up, mx + hw, my + down));
+      const mx = clamp(lx + c.dx, I.x0 + hw, I.x1 - hw), my = clamp(x.y + c.dy, I.y0 + up, I.y1 - down); c.move(mx, my); boxes.push(box(mx - hw, my - up, mx + hw, my + down));
       blocks.push(box(mx - hw, my - up - (pre ? 1.05 : on ? 0.2 : 0.7) * rem, mx + hw, my + down + (pre ? 0.95 : 0.2) * rem)); // and round it the room a thumb needs
       // And a line down to him when it could not stay.
       const ex = x.x - mx, ey = x.y - my, sx = clamp(ex, -hw, hw), sy = clamp(ey, -up, down); if (!out && Math.hypot(ex - sx, ey - sy) > 0.6 * rem) c.stem(sx, sy, ex, ey); else c.stem(0, 0, 0, 0);

@@ -10,6 +10,7 @@ import { rulerSVG, rulerLabels } from './ruler.js';
 import { icon } from './icons.js';
 import { logoSVG } from '../football/logos.js';
 
+const KICKS = { kickoff: 'Kickoff', onside: 'Onside kick', safetykick: 'Free kick', punt: 'Punt', fieldgoal: 'Field goal', pat: 'Extra point' };
 const CLOCK_MAX = 4.5;       // seconds shown on the read clock
 const TAPE = 34;             // yards visible on the run tape
 const TAPE_W = 120 / TAPE;   // tape width in bug widths, end zones included
@@ -129,10 +130,10 @@ export function createScorebug() {
     c.clock(clockText(g.clock)); c.clockHot((g.quarter === 2 || g.quarter >= 4) && g.clock <= 120 && g.phase !== 'halftime');
     c.quarter(g.phase === 'final' ? 'Final' : g.phase === 'halftime' ? 'Half' : quarterText(g.quarter));
 
-    const scrimmage = g.down >= 1 && g.down <= 4 && !['kickoff', 'coin', 'final', 'halftime', 'pat'].includes(g.phase);
+    const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !['kickoff', 'coin', 'final', 'halftime', 'pat'].includes(g.phase);
     const yards = Math.max(1, Math.round(g.toGo));
     c.down(scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}`
-      : g.phase === 'pat' ? 'Try' : g.phase === 'kickoff' ? 'Kickoff' : g.phase === 'halftime' ? 'Halftime' : g.phase === 'final' ? 'Final' : g.phase === 'coin' ? 'Coin toss' : '');
+      : kick || g.phase === 'pat' ? kick || 'Try' : g.phase === 'kickoff' ? 'Kickoff' : g.phase === 'halftime' ? 'Halftime' : g.phase === 'final' ? 'Final' : g.phase === 'coin' ? 'Coin toss' : '');
     // On a run the place he started from is no news any more: how far he has come is. It stands here, so that nothing lies on the numbers of the tape.
     const won = scale === 'tape' ? Math.round(m.runner.gained || 0) + 0 : 0; c.won(scale === 'tape');
     c.spot(scale === 'tape' ? `${won > 0 ? '+' : won < 0 ? '−' : ''}${Math.abs(won)} yd` : g.phase === 'coin' || g.phase === 'final' || g.phase === 'halftime' ? '' : g.spot?.text || '');

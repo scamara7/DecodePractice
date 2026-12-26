@@ -38,7 +38,7 @@ float edgeOf(float t, float kind) {
 // Tone woven into the cloth, about -1..1: only close up, at a distance it is one colour.
 float weaveOf(vec3 p, float around, float kind) {
   vec2 q = vec2(around, p.y);
-  if (kind < ${f(WEAVE.grain + 0.5)}) { float r = noise3(vec3(q.x * 26.0, q.y * 3.2, 1.0)) * 6.0 + q.x * 60.0; return smoothstep(0.25, 0.75, abs(fract(r) - 0.5) * 2.0) * 2.0 - 1.0; }
+  if (kind < ${f(WEAVE.grain + 0.5)}) { float r = noise3(vec3(q.x * 11.0, q.y * 2.6, 1.0)) * 13.0 + noise3(vec3(q.x * 60.0, q.y * 6.0, 3.0)) * 0.9 + q.x * 14.0; return smoothstep(0.15, 0.85, fract(r)) * smoothstep(1.0, 0.90, fract(r)) * 3.6 - 1.8; }
   if (kind < ${f(WEAVE.storm + 0.5)}) { float r = (q.x + q.y * 0.45) * 70.0 + noise3(vec3(q * 9.0, 2.0)) * 1.6; return smoothstep(0.30, 0.42, abs(fract(r) - 0.5)) * 2.0 - 1.0; }
   if (kind < ${f(WEAVE.blanket + 0.5)}) { vec2 c = abs(fract(q / vec2(0.036, 0.042)) - 0.5); return step(0.5, fract(floor((c.x + c.y) * 6.0) * 0.5)) * 2.0 - 1.0; }
   if (kind < ${f(WEAVE.contour + 0.5)}) { float r = noise3(vec3(q * 7.5, 4.0)) * 9.0; return smoothstep(0.16, 0.06, abs(fract(r) - 0.5)) * 2.0 - 0.4; }
@@ -108,7 +108,7 @@ void paintJersey(inout Paint o, inout Where w) {
     if (size > 0.0 && abs(q.x) < size * 0.62 && abs(q.y) < size * 0.5) {
       float s = figures(q, size, n0.a, n1.a, yoke.a), e = soft(q, size), rim = place.z > ${f(TRIM.plain + 0.5)} && place.z < ${f(TRIM.shade - 0.5)} ? 5.0 : 0.0;
       if (place.z > ${f(TRIM.shade - 0.5)} && place.z < ${f(TRIM.shade + 0.5)}) {
-        vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0, leap = px > 0.0025 ? 2.0 : 1.0; for (float k = leap; k < 4.5; k += leap) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
+        vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0, leap = px > 0.0025 ? 2.0 : px > 0.0020 ? 1.0 : 0.5; for (float k = leap; k < 4.5; k += leap) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
       } else if (place.z > ${f(TRIM.double - 0.5)} && place.z < ${f(TRIM.double + 0.5)}) { print = smoothstep(-e, e, s + 9.0); o.color = mix(o.color, slot(${SLOT.shade}).rgb, print); }
       if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, size < 0.2 && dot(abs(n1.rgb - slot(${SLOT.sewn}).rgb), vec3(1.0)) < 0.2 ? o.color : n1.rgb, a); }
       float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, size < 0.2 ? slot(${SLOT.sewn}).rgb : n0.rgb, fill);
@@ -128,10 +128,10 @@ void paintJersey(inout Paint o, inout Where w) {
   if (n1.a > -0.5 && px < 0.006 && slot(${SLOT.shade}).a > -1.5) {
     const vec3 INK = vec3(0.012, 0.014, 0.022), CHALK = vec3(0.74); float stars = slot(${SLOT.shade}).a, a = 0.0; vec3 thread_ = slot(${SLOT.sewn}).rgb; if (dot(abs(n0.rgb - o.color), vec3(1.0)) > dot(abs(thread_ - o.color), vec3(1.0))) thread_ = n0.rgb;
     if (back < 0.5 && ax < 0.16 && p.y > 1.46) {
-      vec2 q = vec2(p.x, p.y - 1.5115); a = mark(q, 0.0245, ${f(MARK.shield)}); o.color = mix(o.color, CHALK, a); o.color = mix(o.color, INK, mark(q, 0.0245, ${f(MARK.crest)})); print = max(print, a);
-      q = vec2(p.x + 0.108, p.y - 1.5050); a = mark(q, 0.046, ${f(MARK.patch)}); o.color = mix(o.color, INK, a); o.color = mix(o.color, vec3(0.70, 0.48, 0.12), mark(q, 0.046, ${f(MARK.season)})); print = max(print, a);
+      float up = base.a * 0.012; vec2 q = vec2(p.x, p.y - 1.5115); a = mark(q, 0.0245, ${f(MARK.shield)}); o.color = mix(o.color, CHALK, a); o.color = mix(o.color, INK, mark(q, 0.0245, ${f(MARK.crest)})); print = max(print, a);
+      q = vec2(p.x + 0.108, p.y - 1.5050 - up); a = mark(q, 0.046, ${f(MARK.patch)}); o.color = mix(o.color, INK, a); o.color = mix(o.color, vec3(0.70, 0.48, 0.12), mark(q, 0.046, ${f(MARK.season)})); print = max(print, a);
       if (stars > -0.5) {
-        q = vec2(p.x - 0.108, p.y - 1.5120); a = mark(q, 0.030, ${f(MARK.captain)}); o.color = mix(o.color, thread_, a); print = max(print, a);
+        q = vec2(p.x - 0.108, p.y - 1.5120 - up); a = mark(q, 0.030, ${f(MARK.captain)}); o.color = mix(o.color, thread_, a); print = max(print, a);
         q.y += 0.0265; float k = clamp(floor(q.x / 0.0105 + 2.0), 0.0, 3.0); a = mark(q - vec2((k - 1.5) * 0.0105, 0.0), 0.0112, ${f(MARK.star)}); o.color = mix(o.color, k < stars ? vec3(0.72, 0.50, 0.10) : CHALK, a); print = max(print, a);
       }
       if (shape == ${CUT.bands} || shape == ${CUT.blanket} || shape == ${CUT.wave} || shape == ${CUT.plates}) {

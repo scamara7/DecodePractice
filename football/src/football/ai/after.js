@@ -72,21 +72,28 @@ function pairs(sim, g) {
 }
 const still = (e) => { e.hands.L.w = e.hands.R.w = 0; e.ai.bend = 0; };
 const grasp = (h, x, y, z, w) => { h.x = x; h.y = y; h.z = z; h.w = w; };
+const _q = { x: 0, z: 0 };
+/** Where a helper stands on side S of a man (0 before him, 1 and -1 at his left and right shoulder) who is s seconds into getting up. */
+function stand(o, S, s) {
+  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), prone = o.ai.prone, a = S ? lerp(prone ? 0.42 : 0.16, 0.14, clamp01(s)) : prone ? lerp(1.32, 0.95, smoothstep(0.25, 0.8, s)) : lerp(1.0, 0.88, clamp01(s)), b = 0.76 * S;
+  _q.x = o.p.x + fx * a + fz * b; _q.z = o.p.z + fz * a - fx * b;
+}
+/** The best of the three: near, free of other men on the ground, and rather before him than beside him. */
+function spot(sim, e, o) {
+  let best = 0, least = 1e9; for (const S of [0, 1, -1]) { stand(o, S, 0); let c = hypot2(_q.x - e.p.x, _q.z - e.p.z) + (S ? 1.1 : 0); for (const p of sim.players) if (p !== o && p !== e && p.onField && lies(p)) c += 4 * Math.max(0, 0.95 - hypot2(_q.x - p.p.x, _q.z - p.p.z)); if (c < least) { least = c; best = S; } } return best;
+}
 /** One man helps another up: he goes and stands before him, bends down, takes his hand (or his pads, when he is on his belly), leans back and pulls. */
 function help(sim, e, o, q, t, dt) {
   const up = !lies(o), s = o.state === 'getup' ? o.stateT : 0, D = away(e, o), face = headingOf(o.p.x - e.p.x, o.p.z - e.p.z), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); e.ai.calm = 1; eyes(e, o.p.x, up ? 1.6 : 0.5, o.p.z);
   if (up || t > 4.6) { q.done += dt; e.hands.L.w = o.hands.R.w = o.hands.L.w = 0; e.ai.bend = 0; // up he is: a slap on the shoulder, and off
     if (q.done > 0.6 || own(e, sim.game, 8) < 0.4 || D > 1.4) { still(e); q.done = 9; return; } grasp(e.hands.R, o.p.x, 1.40, o.p.z, 1); hold(e, unhurried(e, face)); return; }
-  // Where he stands: at the feet of a man on his back when he comes from there, otherwise beside his shoulder.
+  // Where he stands: before him, where he can give him his hand, or beside his shoulder when that is much nearer or somebody lies there.
   let x, z; if (o.body) { const l = D || 1, r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
-  else {
-    if (q.side === undefined) { const ahead = (e.p.x - o.p.x) * fx + (e.p.z - o.p.z) * fz, across = (e.p.x - o.p.x) * fz - (e.p.z - o.p.z) * fx; q.side = !o.ai.prone && ahead > 0.3 && Math.abs(across) < ahead * 1.3 ? 0 : across > 0 ? 1 : -1; }
-    const a = q.side ? lerp(o.ai.prone ? 0.42 : 0.16, 0.14, clamp01(s)) : lerp(1.0, 0.88, clamp01(s)), b = 0.76 * q.side; x = o.p.x + fx * a + fz * b; z = o.p.z + fz * a - fx * b;
-  }
+  else { if (q.side === undefined) q.side = spot(sim, e, o); stand(o, q.side, s); x = _q.x; z = _q.z; }
   const d = hypot2(x - e.p.x, z - e.p.z); if (d > 0.14) { _p.x = x; _p.z = z; if (d > 1.6) skirt(sim, e, _p, o.id); stroll(e, _p.x, _p.z, 2.7, d < 1.6 ? face : null); } else hold(e, unhurried(e, face, 0.1));
-  const near = !o.body && D < 1.4 && d < 0.6 ? 1 : 0, w = near * (1 - smoothstep(0.85, 1.1, s)), S = q.side; e.ai.bend = near * (1 - 0.85 * smoothstep(0.35, 1, s));
-  if (!S) { // face to face: his left hand in the helper's right one (the other way round when the ball is in it)
-    const k = lerp(0.5, 0.45, clamp01(s)), y = lerp(0.62, 1.08, smoothstep(0.15, 0.9, s)), hx = lerp(o.p.x, e.p.x, k), hz = lerp(o.p.z, e.p.z, k), L = !(o.hasBall && o.ai.ballArm === 'L'), [a, b, c, f] = L ? [e.hands.R, o.hands.L, e.hands.L, o.hands.R] : [e.hands.L, o.hands.R, e.hands.R, o.hands.L]; grasp(a, hx, y, hz, w); grasp(b, hx, y, hz, w); c.w = f.w = 0; return;
+  const near = !o.body && D < 1.5 && d < 0.6 ? 1 : 0, w = near * (1 - smoothstep(0.85, 1.1, s)), S = q.side; e.ai.bend = near * (1 - 0.85 * smoothstep(0.35, 1, s));
+  if (!S) { // face to face: his left hand in the helper's right one (the other way round when the ball is in it). From his belly he first pushes himself up to a knee; the hand is already held out to him.
+    const prone = o.ai.prone, k = lerp(0.5, 0.45, clamp01(s)), y = prone ? lerp(0.70, 1.10, smoothstep(0.5, 0.95, s)) : lerp(0.62, 1.08, smoothstep(0.15, 0.9, s)), hx = lerp(o.p.x, e.p.x, k), hz = lerp(o.p.z, e.p.z, k), L = !(o.hasBall && o.ai.ballArm === 'L'), [a, b, c, f] = L ? [e.hands.R, o.hands.L, e.hands.L, o.hands.R] : [e.hands.L, o.hands.R, e.hands.R, o.hands.L]; grasp(a, hx, y, hz, w); grasp(b, hx, y, hz, w * (prone ? smoothstep(0.4, 0.55, s) : 1)); c.w = f.w = 0; return;
   }
   // beside him: one hand on the back of his pads, the other under his arm, or round his wrist when he sits up
   const A = S > 0 ? e.hands.L : e.hands.R, B = S > 0 ? e.hands.R : e.hands.L, set = (h, a, b, y, v) => grasp(h, o.p.x + fx * a + fz * b, y, o.p.z + fz * a - fx * b, v), rise = smoothstep(0.1, 0.95, s); o.hands.L.w = o.hands.R.w = 0;

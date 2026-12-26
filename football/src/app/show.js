@@ -131,7 +131,7 @@ export class Show {
     if (b.state === 'loose' && b.live) for (const e of sim.players) { if (e.onField && e.state === 'up') put(e, Math.hypot(e.p.x - b.p.x, e.p.z - b.p.z) * 12); }
     else if (b.state === 'air' && b.kind === 'pass' && b.to >= 0) { const t = sim.players[b.to]; most = 1; for (const e of sim.players) if (e.onField && e.team !== t.team && e.state === 'up') put(e, Math.hypot(e.p.x - t.p.x, e.p.z - t.p.z) * 15); }
     else if (c && c.ai.runner && (user === null || c.team === user)) { const d = c.team === play.offTeam ? play.dir : -play.dir; for (const e of sim.players) { const k = (e.p.z - c.p.z) * d, x = Math.abs(e.p.x - c.p.x); if (e.onField && e.team !== c.team && e.state === 'up' && k > -0.5 && k < 12 && x < 8) put(e, k + x + (e.engaged ? 3 : 0)); } }
-    else if (play.off?.kind === 'run' && user === play.offTeam) { const hx = play.ballX - play.dir * (play.holeU || 0) * YD; for (const e of sim.players) { const k = (e.p.z - play.losZ) * play.dir; if (e.onField && e.team !== play.offTeam && k > 2 && k < 9) put(e, k * 0.6 + Math.abs(e.p.x - hx)); } }
+    else if (play.off?.kind === 'run' && user === play.offTeam) { const hx = play.ballX - play.dir * (play.holeU || 0) * YD; for (const e of sim.players) { const k = (e.p.z - play.losZ) * play.dir; if (e.id === play.key) put(e, -9); else if (e.onField && e.team !== play.offTeam && k > 2 && k < 9) put(e, k * 0.6 + Math.abs(e.p.x - hx)); } }
     best.sort((p, q) => p[0] - q[0]); for (let i = 0; i < best.length && i < most; i++) list.push(best[i][1]);
   }
 

@@ -191,7 +191,7 @@ function held(sim, c, dt) {
 }
 /** Tackler's hands reach around the runner at the height he has him. */
 function hands(d, c, H) {
-  const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, y = clamp(H.h, 0.45, 1.3), out = lerp(0.20, 0.26, clamp01((y - 0.7) / 0.5)), deep = 0.09, k = clamp01(H.t / 0.12); // round him, not through him
+  const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, y = clamp(H.h, 0.45, 1.3), out = lerp(0.22, 0.29, clamp01((y - 0.7) / 0.5)), deep = 0.02, k = clamp01(H.t / 0.12); // round him, not through him
   // his left hand goes round the runner's side that is on his own left: left of facing n is (nz, -nx)
   d.hands.L.x = c.p.x + nz * out + nx * deep + c.tip.x * y; d.hands.L.z = c.p.z - nx * out + nz * deep + c.tip.z * y; d.hands.L.y = y; d.hands.L.w = k;
   d.hands.R.x = c.p.x - nz * out + nx * deep + c.tip.x * y; d.hands.R.z = c.p.z + nx * out + nz * deep + c.tip.z * y; d.hands.R.y = y - 0.05; d.hands.R.w = k;

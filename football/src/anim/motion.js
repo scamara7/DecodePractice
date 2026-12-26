@@ -47,7 +47,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0,
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0,
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
@@ -253,7 +253,7 @@ export function stepAnim(e, dt) {
   const walk = LIB.fwd[0].speed, busy = a.fam[3], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;
   const rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (busyFeet ? 2.1 + 0.5 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0);
   a.amp = rate > 0 ? sp / (rate * S) : 0; const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (busyFeet ? 1 : 0.55))); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
-  const old = a.phase; a.phase = (a.phase + rate * dt) % 1;
+  const old = a.phase; a.phase = (a.phase + rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 1.1) * dt) % 1;
   if (onGround && a.M > 0.4 && legs < 0.5) { if (a.phase < old) a.landed |= 1; if (old < 0.5 && a.phase >= 0.5) a.landed |= 2; }
 
   // ---- slow drivers
@@ -273,7 +273,7 @@ export function stepAnim(e, dt) {
   let sit = 0; if (engaged) { const o = opponent(e); if (o) sit = clamp((1.12 - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z)) * 0.5, 0, 0.2); }
   if (grabs) grip(e, a, sy, cy, dt); else a.haul = damp(a.haul, 0, 8, dt);
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, engaged || grabs || pinned && e.hasBall ? 0 : up * (e.crouch || 0), (e.crouch || 0) > a.crouch ? 9 : 4, dt);
-  a.back = damp(a.back, grabs ? 0.12 + 0.10 * a.haul : sit, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : sit * 0.45, 8, dt);
+  a.back = damp(a.back, grabs ? 0.23 + 0.10 * a.haul : sit, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : sit * 0.45, 8, dt);
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
@@ -432,6 +432,7 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
 /** Final foot targets in his frame (metres for his size): lean, then hold every planted foot where it landed. */
 const HOLD = 0.17; // how far the body may pull away from a planted foot before the foot has to move
 function plant(e, a, sc, sy, cy, dt, active) {
+  a.strain = 0;                                                  // how far the worst foot is from where it would like to be: the next step comes sooner
   const lx = Math.sin(a.leanX) * 0.9 * 0.62, lz = Math.sin(a.leanZ) * 0.9 * 0.62;
   for (let s = 0; s < 2; s++) {
     const l = F.leg + s * F.legSize, i = s * 3;
@@ -449,10 +450,10 @@ function plant(e, a, sc, sy, cy, dt, active) {
       // Pulled too far, a foot is picked up and set down again; it only drags when the other one is in the air too.
       if (d > lim && free) { a.stepT[s] = 0; a.stepC[s * 2] = cx; a.stepC[s * 2 + 1] = cz; }
       else if (d > lim) { cx *= lim / d; cz *= lim / d; a.lock[s * 2] = wx + cx; a.lock[s * 2 + 1] = wz + cz; }
-      a.corr[i] = cx; a.corr[i + 2] = cz;
+      a.corr[i] = cx; a.corr[i + 2] = cz; if (d > a.strain) a.strain = d;
       if (a.M < 0.35 && d > 0.06 * sc && a.stepT[s] < 0 && free && a.offT >= a.offDur * 0.4) { a.stepT[s] = 0; a.stepC[s * 2] = cx; a.stepC[s * 2 + 1] = cz; }
     } else {
-      a.down[s] = 0; a.stepT[s] = -1; const k = Math.exp(-13 * dt); a.corr[i] *= k; a.corr[i + 1] *= k; a.corr[i + 2] *= k;
+      a.down[s] = 0; a.stepT[s] = -1; const k = Math.exp(-(1.5 + 17 * smoothstep(0.006, 0.035, a.f[l + 1] - BALL_Y)) * dt); a.corr[i] *= k; a.corr[i + 1] *= k; a.corr[i + 2] *= k;
     }
   }
 }

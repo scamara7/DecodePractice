@@ -1,11 +1,11 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7404493;
+export const TOTAL = 7404993;
 export const FILES = {
  "src/anim/action-times.js": 2337,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 48625,
+ "src/anim/motion.js": 49125,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
  "src/app/airtime.js": 4450,

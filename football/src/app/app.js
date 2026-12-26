@@ -180,7 +180,7 @@ export class App {
 
   update(dt) {
     this.time += dt; if (this.stage.on) return; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
-    const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.mode) : null;
+    const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.hands || this.hud.m.mode) : null;
     if (cmd && !busy && !this.paused) { if ((this.replay || this.show.scene) && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
     if (!still && !this.paused && !this.film && !this.replay && !(this.show.scene && !['playcall', 'coin', 'final'].includes(sim.game.phase))) {

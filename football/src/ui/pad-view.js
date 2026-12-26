@@ -9,7 +9,7 @@ import { padGlyph } from './prompts.js';
 
 const FACE = { A: [0, 25], B: [25, 0], X: [-25, 0], Y: [0, -25] };
 const MARK = { A: 'M-6-6 6 6M6-6-6 6', B: 'M7 0A7 7 0 1 1-7 0 7 7 0 1 1 7 0', X: 'M-6-6H6V6H-6z', Y: 'M0-7.5 7.5 5.5H-7.5z' };
-const SHORT = { charge: 'Throw', sprint: 'Sprint', snap: 'Snap', nextRead: 'Next read', prevRead: 'Last read', preEyes: 'First read', adjust: 'Adjust', flip: 'Flip', kick: 'Kick', throwAway: 'Throw away', tuck: 'Run', preSwitch: 'Switch', switch: 'Switch', catchSecure: 'Secure', truck: 'Lower pads' };
+const SHORT = { charge: 'Throw', sprint: 'Sprint', snap: 'Snap', nextRead: 'Next read', prevRead: 'Last read', preEyes: 'First read', adjust: 'Adjust', flip: 'Flip', kick: 'Kick', throwAway: 'Throw away', tuck: 'Run', keep: 'Keep', preSwitch: 'Switch', switch: 'Switch', catchSecure: 'Secure', truck: 'Lower pads' };
 const FLICK = { look: 'Look', nextRead: 'Next read', prevRead: 'Last read', jukeL: 'Juke left', jukeR: 'Juke right', truck: 'Truck', spin: 'Spin', hitstick: 'Big hit', dive: 'Dive', switch: 'Switch', catchHigh: 'High point', catchSecure: 'Secure', catchRun: 'On the run', swat: 'Swat', pick: 'Play the ball' };
 const LEFT = new Set(['LB', 'LT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'BACK', 'LS']);
 const HOLD = 0.95;            // seconds a word stays after the button is let go
@@ -57,13 +57,13 @@ export function createPadView(env, bus) {
     update(m, dt, want, menu) {
       const gp = want ? [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10) : null, see = !!gp;
       if (see !== shown) { shown = see; el.hidden = !see; } if (!see) return;
-      t += dt; if (env.brand !== brand) look(env.brand); mode = menu ? 'menu' : m.mode; const at = mode === 'playcall' ? 'sheet' : ''; if (at !== place) el.dataset.at = place = at; if (mode === 'def' || mode === 'defPre') side = 'D'; else if (mode === 'pass' || mode === 'offPre') side = 'O';
+      t += dt; if (env.brand !== brand) look(env.brand); mode = menu ? 'menu' : m.hands || m.mode; const at = mode === 'playcall' ? 'sheet' : ''; if (at !== place) el.dataset.at = place = at; if (mode === 'def' || mode === 'defPre') side = 'D'; else if (['pass', 'offPre', 'mesh', 'rpo'].includes(mode)) side = 'O';
       const list = menu ? null : awake(mode, side); fresh = false;
       for (const k in PAD) {
         const i = PAD[k], b = gp.buttons[i]; if (!b) continue; const v = b.value || (b.pressed ? 1 : 0), on = v > 0.3; if (on !== was[i] > 0.3) keys[k]?.classList.toggle('on', on);
         if (k === 'LT' || k === 'RT') { if (Math.abs(v - was[i]) > 0.004 || v === 0 && was[i]) r[k === 'LT' ? 'lt' : 'rt'].style.transform = `translateY(${(1 - v) * 38}px)`; }
         if (on && was[i] <= 0.3) {
-          const c = list && (k === 'RT' ? list.find((q) => q.id === (mode === 'pass' ? 'charge' : 'sprint')) : list.find((q) => q.pad === k)); fresh = true;
+          const c = list && (k === 'RT' ? list.find((q) => q.id === (mode === 'pass' || mode === 'rpo' ? 'charge' : 'sprint')) : list.find((q) => q.pad === k)); fresh = true;
           if (menu) { if (k === 'A' || k === 'B') say(k, k === 'A' ? 'Select' : 'Back'); } else if (c) say(k, SHORT[c.id] || c.label, c.hold);
         } else if (!on && was[i] > 0.3) for (const w of [word.l, word.r]) if (w.held === k) { w.held = ''; w.until = t + HOLD; }
         was[i] = v;

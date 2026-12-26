@@ -151,6 +151,7 @@
 .rb.s1 { right: 6.5rem; bottom: 1.03rem; }
 .rb.s2 { right: 4.98rem; bottom: 4.98rem; }
 .rb.s3 { right: 1.03rem; bottom: 6.5rem; }
+.rb.s4 { right: 5.35rem; bottom: 9.1rem; }
 /* passing: both reads in reach of the thumb that throws, none higher than the quarterback's shoes */
 .touch .cluster[data-mode=pass] .s2 { right: 4.98rem; bottom: 4.98rem; }
 .rb.down { background: var(--paper); color: var(--ink); }

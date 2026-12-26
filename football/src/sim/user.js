@@ -53,7 +53,7 @@ export function applyUser(sim, cmd, dt) {
     }
     if (g.phase !== 'live') continue;
     if (off && inMesh(sim)) { // keep it, throw it, or do nothing and let him have it
-      if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart') { if (pull(sim)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
+      if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart' || name === 'chargeTo') { if (pull(sim, name === 'chargeTo' ? sim.players[a.chargeTo] : null)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
       continue;
     }
     const passer = off && e.id === play.qb && e.hasBall && !e.ai.runner && play.off.kind === 'pass';

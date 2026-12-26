@@ -22,17 +22,18 @@ const TAP_MS = 280, HOLD_MS = 170;
 const REACH = { tackle: 320, hitstick: 320, dive: 320, strip: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
 const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
-const STICKY = new Set(['pass', 'run', 'air', 'def', 'defPre']);
+const AIMS = new Set(['pass', 'rpo']);        // the moments in which a ball can be thrown
+const STICKY = new Set(['pass', 'mesh', 'rpo', 'run', 'air', 'def', 'defPre']);
 const SCROLLS = '.grid, .tabs, .fields, .film-list, .box-b, .how-text, .panel, .slide-r';
 const BLOCKS = 'button, .result, .sheet, .panel, .screen, .film-desk, .film-h';
 const FLICKS = { // what a swipe on the open half of the screen does
-  pass: { left: 'prevRead', right: 'nextRead' },
+  pass: { left: 'prevRead', right: 'nextRead' }, rpo: { left: 'prevRead', right: 'nextRead' },
   run: { left: 'jukeL', right: 'jukeR', up: 'truck', down: 'spin' },
   def: { up: 'hitstick', down: 'dive', left: 'switch', right: 'switch' },
   airO: { up: 'catchHigh', down: 'catchSecure', left: 'catchRun', right: 'catchRun' },
   airD: { up: 'swat', down: 'pick', left: 'switch', right: 'switch' },
 };
-const CLICK = { run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
+const CLICK = { mesh: 'keep', run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
 const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
@@ -82,10 +83,10 @@ export function createInput(canvas, uiRoot, bus) {
   /** to: the man whose own button it is. Without one it goes to whomever the quarterback looks at when the button comes up. */
   function charge(on, who, to) {
     if (on) {
-      if (mode !== 'pass' || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
+      if (!AIMS.has(mode) || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
       charging = who; if (to === undefined) { act('chargeStart'); return; }
       push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device });
-    } else if (charging === who) { charging = null; if (mode === 'pass') act('chargeEnd'); }
+    } else if (charging === who) { charging = null; if (AIMS.has(mode)) act('chargeEnd'); }
   }
   /** The throw is off: he pulled it down, or the hand left the glass without letting go. */
   function uncharge() { if (charging !== null) { charging = null; push('chargeCancel'); } }
@@ -133,7 +134,7 @@ export function createInput(canvas, uiRoot, bus) {
   }
   /** A tap on the man himself counts as much as one on his marker: he stands just below it. */
   function lookAt(x, y) {
-    if (mode !== 'pass' && mode !== 'offPre') return false;
+    if (!AIMS.has(mode) && mode !== 'offPre') return false;
     const rem = remPx();
     let best = null, cost = 3.4 * rem;
     for (const r of receivers()) { const dy = y - r.y, d = Math.hypot(x - r.x, dy > 0 ? Math.max(0, dy - 2.4 * rem) : dy); if (d < cost) { cost = d; best = r; } }
@@ -266,7 +267,7 @@ export function createInput(canvas, uiRoot, bus) {
     const mk = e.target.closest('[data-look]');
     if (menu || (!mk && e.target.closest(BLOCKS))) return;
     if (mk) act('look', +mk.dataset.look);
-    if (mode === 'pass') charge(true, 'mouse'); else if (!mk && CLICK[moment()]) act(CLICK[moment()]);
+    if (AIMS.has(mode)) charge(true, 'mouse'); else if (!mk && CLICK[moment()]) act(CLICK[moment()]);
   }
   let over = null;
   function mouseMove(e) {
@@ -307,11 +308,11 @@ export function createInput(canvas, uiRoot, bus) {
     navDir = '';
     for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && pressed(b)) control(c, `pad:${PAD[b]}`); }
     // The right trigger throws from the pocket and sprints everywhere else.
-    pad.sprint = mode === 'pass' ? 0 : pad.rt;
+    pad.sprint = AIMS.has(mode) ? 0 : pad.rt;
     if (looked < 0.35) armed = true;
     else if (armed && looked > 0.7) {
       armed = false;
-      if (mode === 'pass' || mode === 'offPre') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
+      if (AIMS.has(mode) || mode === 'offPre') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
     }
   }
   // Menus need the pad when nobody is polling: it is read once a frame for as long as one is plugged in.
@@ -336,8 +337,8 @@ export function createInput(canvas, uiRoot, bus) {
     last = t;
     if (m !== mode && m !== 'menu') {
       mode = m; modeAt = t; steered = false;
-      if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass') side = 'O';
-      if (m !== 'pass') uncharge();
+      if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass' || m === 'mesh' || m === 'rpo') side = 'O';
+      if (!AIMS.has(m)) uncharge();
       if (m === 'kick') aim = 0;
       // A thumb that was already swiping keeps its finger but answers to the new moment.
       for (const p of pointers.values()) if (p.kind === 'swipe') p.map = FLICKS[moment()] || {};

@@ -8,6 +8,7 @@ import { YD, FIELD } from '../core/units.js';
 import { clamp01, lerp } from '../core/math.js';
 import { carry } from '../sim/kick.js';
 import { placeOf } from '../football/ai/qb.js';
+import { inMesh } from '../football/ai/options.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
 const _w = {}, QUIET = new Set(['playcall', 'coin', 'halftime', 'try', 'final']);
@@ -26,6 +27,7 @@ export function describe(sim) {
   const qb = sim.players[play.qb], c = play.charge, to = c && sim.players[c.to >= 0 ? c.to : play.focus];
   return {
     phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special && (g.phase === 'presnap' || g.phase === 'live') ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
+    key: play.off?.option && play.key >= 0 && (g.phase === 'presnap' || inMesh(sim)) ? play.key : -1, // a read option: the man whom nobody blocks
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     aim: to && to.ai.legs ? placeOf(sim, qb, to, c.power, c.lead) : null, // where it would come down if he let go now
     ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R,
@@ -56,11 +58,12 @@ export class FieldPaint {
     if (openness) for (const o of openness) { const p = where(o.id); g.ring(p.x, p.z, 0.95, o.open > 0.62 ? '#46e08a' : o.open > 0.32 ? INK.gain : INK.man, 0.95, { width: 0.1, part: Math.max(0.06, o.open) }); }
     if (extra) extra(g, where, time);
     this.eye = lerp(this.eye, eyes && s.eyes && (live || s.phase === 'presnap') ? 1 : 0, 1 - Math.exp(-dt * 12));
-    if (this.eye > 0.02 && s.focus >= 0) {
+    if (this.eye > 0.02 && s.focus >= 0 && !(s.key >= 0)) {
       const f = where(s.focus), q = where(s.qb);
       g.disc(f.x, f.z, 0.82, INK.eyes, 0.8 * this.eye); g.ring(f.x, f.z, 1.02, INK.eyes, 0.9 * this.eye, { width: 0.06 });
       if (live) g.line(q.x, q.z, f.x, f.z, INK.eyes, 0.16 * this.eye, { width: 0.07, dash: 0.8, phase: -time * 3 });
     }
+    if (s.key >= 0 && eyes) { const k = where(s.key), q = where(s.qb), beat = 0.5 + 0.5 * Math.sin(time * 9); g.ring(k.x, k.z, 0.95 + 0.12 * beat, INK.gain, 0.95, { width: 0.1 }); g.disc(k.x, k.z, 0.8, INK.gain, 0.28); if (live) g.line(q.x, q.z, k.x, k.z, INK.gain, 0.5, { width: 0.07, dash: 0.8, phase: -time * 3 }); }
     if (s.kick && user) { const k = s.kick; if (k.ring) { g.ring(k.x, k.z, 2.2, INK.ball, 0.95, { width: 0.16 }); g.disc(k.x, k.z, 0.45, INK.ball, 0.9); } g.line(k.x0, k.z0, k.x1, k.z1, INK.ball, 0.55, { width: 0.12, dash: 1.2 }); }
     if (s.aim) { g.ring(s.aim.x, s.aim.z, 0.62, INK.ball, 0.95, { width: 0.06 }); g.disc(s.aim.x, s.aim.z, 0.16, INK.ball, 0.95); }
     if (s.ball) {

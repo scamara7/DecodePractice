@@ -291,9 +291,34 @@ function bodies(sim, dt) {
       if (b.down) groundedCarrier(sim, e, b); else if (e.fellBy >= 0 && (b.t > PILE.up || e.stall > PILE.stall)) groundedCarrier(sim, e, b);
     }
     if (b.t > 0.5 && b.tone > 0.35) b.tone = Math.max(0.35, b.tone - dt * 0.8);
-    const settled = b.asleep || b.still > 0.12 || b.t > 2.6; if (settled && (sim.play.dead ? b.t > 0.9 : b.t > (e.hurry || 0.8))) rise(sim, e, b);
+    const settled = b.asleep || b.still > 0.12 || b.t > 2.6; if (!sim.play.dead ? settled && b.t > (e.hurry || 0.8) : b.t > 0.8 && !b.on && !b.under && (settled || b.t > 1.4) || b.t > 6) rise(sim, e, b);
   }
-  fences(sim);
+  fences(sim); if (sim.play.dead) untangle(sim, dt);
+}
+const LIES = [PART.pelvis, PART.chest, PART.head, PART.thighL, PART.thighR];
+/** a lies across b: some of his trunk is right above some of the other's. */
+function across(a, b) {
+  if (Math.abs(a.com.x - b.com.x) > 1.5 || Math.abs(a.com.z - b.com.z) > 1.5) return false;
+  for (const i of LIES) for (const j of LIES) { const x = a.X[i * 3] - b.X[j * 3], z = a.X[i * 3 + 2] - b.X[j * 3 + 2], y = a.X[i * 3 + 1] - b.X[j * 3 + 1]; if (y > 0.07 && y < 0.55 && x * x + z * z < 0.075) return true; }
+  return false;
+}
+/**
+ * The ball is dead: hands off, and the pile comes apart from the top. A man who lies on others rolls off to the side he already
+ * hangs over; nobody gets up as long as somebody lies on him.
+ */
+function untangle(sim, dt) {
+  const t = sim.t - (sim.play.deadAt ??= sim.t); if (t < 0.3) return;
+  for (const b of active) { b.on = null; b.under = false; if (b.grips.length) b.grips.length = 0; }
+  for (const b of active) for (const o of active) if (o !== b && b.com.y > o.com.y && across(b, o)) { b.on = o; o.under = true; }
+  for (const b of active) {
+    if (!b.on || b.under) { if (!b.on) b.away = null; continue; }                      // first the ones on top
+    const o = b.on; if (!b.away) { let x = b.com.x - o.com.x, z = b.com.z - o.com.z; const l = hypot2(x, z); if (l < 0.12) { const ax = o.X[3] - o.X[0], az = o.X[5] - o.X[2], s = (b.e.id % 2 ? 1 : -1) / (hypot2(ax, az) || 1); x = az * s; z = -ax * s; } else { x /= l; z /= l; } b.away = { x, z }; b.asleep = false; b.relax(0.5); }
+    // elbows and knees: he pushes himself off, and turns over the side of the man under him as he goes
+    const A = b.away, bx = b.X[3] - b.X[0], bz = b.X[5] - b.X[2], l = hypot2(bx, bz) || 1, side = (A.x * bz - A.z * bx) / l, k = Math.min(1, dt * 7);
+    for (const i of LIES) { const i3 = i * 3; b.V[i3] += (A.x * 1.15 - b.V[i3]) * k; b.V[i3 + 2] += (A.z * 1.15 - b.V[i3 + 2]) * k; b.V[i3 + 1] += 4 * dt; }
+    for (const i of [PART.pelvis, PART.chest]) { const w = 2.6 * side; b.O[i * 3] += (bx / l * w - b.O[i * 3]) * k * 0.6; b.O[i * 3 + 2] += (bz / l * w - b.O[i * 3 + 2]) * k * 0.6; }
+    b.still = 0;
+  }
 }
 /** Knee, elbow, back or helmet on the grass with the ball in his hands. */
 function groundedCarrier(sim, e, b) {
@@ -314,8 +339,8 @@ function fences(sim) {
     if (e.body || !e.onField || e.state === 'down' || e.p.y > 0.35) continue; const dx0 = e.p.x - b.com.x, dz0 = e.p.z - b.com.z; if (dx0 * dx0 + dz0 * dz0 > 2.2) continue;
     for (const i of [PART.pelvis, PART.chest, PART.head, PART.thighL, PART.thighR]) {
       const dx = e.p.x - b.X[i * 3], dz = e.p.z - b.X[i * 3 + 2], d = Math.sqrt(dx * dx + dz * dz), r = 0.36; if (d >= r || d < 1e-4) continue;
-      const nx = dx / d, nz = dz / d, vn = (b.V[i * 3] - e.v.x) * nx + (b.V[i * 3 + 2] - e.v.z) * nz, m = Math.min(30, b.m[i] * 2); e.p.x += nx * (r - d) * 0.35; e.p.z += nz * (r - d) * 0.35;
-      if (vn > 0.4) { const j = Math.min(90, vn * m * 0.6); shove(e, nx * j, nz * j, clamp(b.X[i * 3 + 1], 0.1, 1.2)); b.V[i * 3] -= nx * j / b.m[i] * 0.5; b.V[i * 3 + 2] -= nz * j / b.m[i] * 0.5; }
+      const nx = dx / d, nz = dz / d, vn = (b.V[i * 3] - e.v.x) * nx + (b.V[i * 3 + 2] - e.v.z) * nz, m = Math.min(30, b.m[i] * 2), k = (r - d) * (e.state === 'getup' ? 0.06 : 0.35); e.p.x += nx * k; e.p.z += nz * k;
+      if (vn > 0.4 && e.state !== 'getup') { const j = Math.min(90, vn * m * 0.6); shove(e, nx * j, nz * j, clamp(b.X[i * 3 + 1], 0.1, 1.2)); b.V[i * 3] -= nx * j / b.m[i] * 0.5; b.V[i * 3 + 2] -= nz * j / b.m[i] * 0.5; }
     }
   }
 }

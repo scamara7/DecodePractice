@@ -45,7 +45,7 @@ export function makeAnim(e) {
     phase: ((e.id * 0.618) % 1 + 1) % 1, time: (e.id * 1.37) % 7, landed: 0,
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
-    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
+    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0,
     lookYaw: 0, lookPitch: 0, lookW: 0,
@@ -591,7 +591,7 @@ function copyWorld(out, W) { out.p.set(W.p); out.q.set(W.q); out.scale = W.scale
 const LET_GO = 0.5; // seconds in which the pose physics left him in melts into the animation, joint by joint
 /** Remembers, joint by joint, how far the animation is from the body physics let go of. */
 function goLimp(e, a) {
-  const W = a.bodyW, A = build(e, V), D = a.limp; a.free = 0;
+  const W = a.bodyW, A = build(e, V), D = a.limp; a.free = 0; let deep = 0; for (let b = 0; b < N; b++) deep = Math.max(deep, -W.p[b * 3 + 1]); a.settle = Math.max(1, 8 / (1 + 40 * deep)); // the deeper he lay in it, the gentler he comes out
   for (let k = 0; k < 3; k++) a.limpHip[k] = W.p[k] - A.p[k];
   for (let b = 0; b < N; b++) {
     if (b) { localOf(W, b, tq, 8); localOf(A, b, tq, 4); } else { qCopy(tq, 8, W.q, 0); qCopy(tq, 4, A.q, 0); }
@@ -614,11 +614,33 @@ function settle(a, W) {
 }
 const animated = new Float64Array(N * 4);
 
+// what would sink into the turf first: bone, point at rest seen from it, radius
+const SOLID = [[B.hips, -0.075, 0, 0, 0.13], [B.hips, 0.075, 0, 0, 0.13], [B.chest, -0.15, 1.42 - REST[B.chest * 3 + 1], -0.01, 0.14], [B.chest, 0.15, 1.42 - REST[B.chest * 3 + 1], -0.01, 0.14], [B.head, 0, 1.76 - REST[B.head * 3 + 1], 0.02 - REST[B.head * 3 + 2], 0.145]].map((p) => [p[0], p[1] - (p[0] === B.chest ? REST[B.chest * 3] : 0), p[2], p[3], p[4]]);
+/** Turns bone b and the n - 1 after it (and the fingers) about b's own joint, up only, until joint k is y above the turf. */
+function lift(W, b, n, fingers, k, y, ease) {
+  const P = W.p, Q = W.q, o = b * 3, c = k * 3, d = y - P[c + 1]; if (d <= 0) return;
+  const ox = P[o] - P[0], oz = P[o + 2] - P[2], ol = 0.12 / (Math.hypot(ox, oz) || 1), x = P[c] - P[o] + ox * ol, rise = P[c + 1] - P[o + 1], z = P[c + 2] - P[o + 2] + oz * ol, h = Math.hypot(x, z) || 1e-6, l = Math.hypot(P[c] - P[o], rise, P[c + 2] - P[o + 2]) || 1; // away from the body, also when it points straight down
+  const a = Math.min(1.2, Math.asin(clamp((rise + d) / l, -1, 1)) - Math.asin(clamp(rise / l, -1, 1))) * ease; if (a < 1e-3) return; qAxis(tq, 0, -z / h, 0, x / h, a);
+  for (let j = 0; j < n + (fingers ? 3 : 0); j++) { const t = j < n ? b + j : fingers + j - n; qMul(tq, 4, tq, 0, Q, t * 4); qCopy(Q, t * 4, tq, 4); if (j) place(W, t, W.scale); }
+}
+/** A man on the ground, or on his way up from it, lies on the grass and not in it: the trunk is lifted onto it, then elbows and hands, knees and feet. */
+function onTurf(e, W) {
+  const a = e.anim, P = W.p, s = W.scale; if (a.free >= 1 && e.state !== 'getup' && e.state !== 'down' && e.state !== 'falling') return W;
+  const ease = smooth(clamp01(a.free * a.settle)); if (ease === 0) return W;                 // the first moment is still exactly what physics left
+  let up = 0; for (const [b, x, y, z, r] of SOLID) { qRot(tv, 0, W.q, b * 4, x * s, y * s, z * s); up = Math.max(up, r * s - P[b * 3 + 1] - tv[1]); }
+  up *= ease; if (up > 0) for (let i = 1; i < P.length; i += 3) P[i] += up;
+  for (let i = 0; i < 2; i++) {
+    const L = LEG[i], H = ARM[i], c = i ? B.fingersR : B.fingersL; lift(W, L.upper, 4, 0, L.lower, 0.07 * s, ease); lift(W, L.lower, 3, 0, L.end, 0.05 * s, ease); lift(W, L.end, 2, 0, L.end + 1, BALL_Y * s, ease);
+    lift(W, H.upper, 3, c, H.lower, 0.055 * s, ease); lift(W, H.lower, 2, c, H.end, 0.05 * s, ease); lift(W, H.end, 1, c, c + 1, 0.03 * s, ease);
+  }
+  return W;
+}
+
 /** The animated pose: world hips, local rotations. Ignores p.body, so physics can use it as the target of the muscles. */
-export function evalPose(e, pose) { return poseFromWorld(settle(e.anim, build(e, V)), pose); }
+export function evalPose(e, pose) { return poseFromWorld(onTurf(e, settle(e.anim, build(e, V))), pose); }
 
 /** What to draw: every joint in the world. */
 export function poseWorld(e, W) {
   if (e.body && e.body.W) { copyWorld(W, e.body.W); return W; }
-  return settle(e.anim, build(e, W));
+  return onTurf(e, settle(e.anim, build(e, W)));
 }

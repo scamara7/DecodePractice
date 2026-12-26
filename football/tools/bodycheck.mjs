@@ -9,12 +9,12 @@ await motion.loadMotion(new URL('../assets/anim/motion.bin', import.meta.url).hr
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; }, N = +(A[0] && !A[0].startsWith('--') ? A[0] : 40), seed0 = +opt('seed', 1), only = opt('only', ''), after = +opt('after', 3), COST = A.includes('--cost');
 const RUNS = 'izr,ozr,split,duo,powero,counter,iso,stretch,toss,draw'.split(','), PASS = 'stick,slantflat,spacing,curlflat,levels,mesh,drive,texas,rbscreen,bubble,flood,dagger'.split(','), DEFS = 'c3sky,c1,c4,c2,fire3,c6,mike,c3buzz,tampa2,palms'.split(',');
 const offs = only === 'run' ? RUNS : only === 'pass' ? PASS : RUNS.flatMap((r, i) => [r, PASS[i]]);
-// one capsule per part: bone, two ends at rest, radius (the same shapes src/sim/body.js collides with, a little slimmer: cloth gives)
+// one capsule per part: bone, two ends at rest, radius (the same shapes src/sim/body.js collides with, a little slimmer: cloth gives; a foot ends at the ball, toes bend)
 const CAP = [
   [B.hips, [-0.075, 1.0, 0], [0.075, 1.0, 0], 0.135], [B.chest, [-0.15, 1.42, -0.01], [0.15, 1.42, -0.01], 0.145], [B.head, [0, 1.745, 0.02], [0, 1.775, 0.02], 0.15],
   [B.upperArmL, [0.23, 1.515, -0.02], [0.49, 1.515, -0.02], 0.062], [B.forearmL, [0.52, 1.515, -0.02], [0.84, 1.51, -0.012], 0.05], [B.upperArmR, [-0.23, 1.515, -0.02], [-0.49, 1.515, -0.02], 0.062], [B.forearmR, [-0.52, 1.515, -0.02], [-0.84, 1.51, -0.012], 0.05],
-  [B.thighL, [0.095, 0.92, 0], [0.097, 0.53, 0.01], 0.085], [B.shinL, [0.097, 0.5, 0.012], [0.097, 0.11, -0.02], 0.062], [B.footL, [0.098, 0.047, -0.055], [0.1, 0.032, 0.185], 0.036],
-  [B.thighR, [-0.095, 0.92, 0], [-0.097, 0.53, 0.01], 0.085], [B.shinR, [-0.097, 0.5, 0.012], [-0.097, 0.11, -0.02], 0.062], [B.footR, [-0.098, 0.047, -0.055], [-0.1, 0.032, 0.185], 0.036],
+  [B.thighL, [0.095, 0.92, 0], [0.097, 0.53, 0.01], 0.085], [B.shinL, [0.097, 0.5, 0.012], [0.097, 0.11, -0.02], 0.062], [B.footL, [0.098, 0.047, -0.055], [0.1, 0.034, 0.125], 0.034],
+  [B.thighR, [-0.095, 0.92, 0], [-0.097, 0.53, 0.01], 0.085], [B.shinR, [-0.097, 0.5, 0.012], [-0.097, 0.11, -0.02], 0.062], [B.footR, [-0.098, 0.047, -0.055], [-0.1, 0.034, 0.125], 0.034],
 ], NAMES = ['pelvis', 'chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'], NC = CAP.length;
 const ends = () => new Float64Array(NC * 6), W = Array.from({ length: 22 }, makeWorldPose), E = Array.from({ length: 22 }, ends);
 function capsules(w, out) {
@@ -28,7 +28,7 @@ function gap(P, i, Q, j) { // distance between two segments
 }
 const pitchOf = (w) => { const q = w.q, o = B.chest * 4, x = q[o], y = q[o + 1], z = q[o + 2], v = q[o + 3], uy = 1 - 2 * (x * x + z * z); return Math.acos(Math.max(-1, Math.min(1, uy))) * 57.3; }, knee = (w, t, s, f) => { const p = w.p, a = [0, 1, 2].map((k) => p[t * 3 + k] - p[s * 3 + k]), b = [0, 1, 2].map((k) => p[f * 3 + k] - p[s * 3 + k]), d = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)); return 180 - Math.acos(Math.max(-1, Math.min(1, d))) * 57.3; };
 const S = {}, add = (k, v) => (S[k] ||= []).push(v), rows = [], avg = (v) => (v && v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN), q = (v, p) => { if (!v || !v.length) return NaN; const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; }, share = (v, t) => (v && v.length ? 100 * v.filter((x) => x > t).length / v.length : NaN);
-const deep = {}; let cost = 0, ticks = 0, costPose = 0; const bodiesCost = {};
+const deep = {}, under = {}; let cost = 0, ticks = 0, costPose = 0; const bodiesCost = {};
 for (let n = 0; n < N; n++) {
   const i = n, seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: DEFS[(i * 3 + (i / 10 | 0)) % DEFS.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5 };
   const sim = scenario({ ...o, animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }), g = sim.game; for (let k = 0; k < 40; k++) sim.step(); g.snap(); sim.takeEvents();
@@ -41,7 +41,7 @@ for (let n = 0; n < N; n++) {
     for (let m = 0; m < 22; m++) if (ps[m].onField) capsules(W[m], E[m]);
     for (let m = 0; m < 22; m++) { // the ground, the feet, the posture
       const e = ps[m]; if (!e.onField) continue; const w = W[m], s = w.scale || 1, state = e.body ? 'body' : e.state === 'getup' || e.state === 'down' ? 'ground' : e.engaged ? 'block' : e.hold ? 'hold' : e.holds && e.holds.length ? 'held' : !live ? 'after' : 'free'; let low = 0;
-      for (let j = 0; j < NC; j++) for (let u = 0; u < 2; u++) low = Math.min(low, E[m][j * 6 + u * 3 + 1] - CAP[j][3] * s); add('sink.' + state, -low); if (-low > R.sink) R.sink = -low;
+      let part = 0; for (let j = 0; j < NC; j++) for (let u = 0; u < 2; u++) { const y = E[m][j * 6 + u * 3 + 1] - CAP[j][3] * s; if (y < low) { low = y; part = j; } } add('sink.' + state, -low); if (low < -0.03) { const D = under[state] ||= {}; D[NAMES[part]] = (D[NAMES[part]] || 0) + 1; } if (-low > R.sink) R.sink = -low;
       if (state === 'block') { const L = e.engaged.o === e || e.engaged.help === e ? 'blocker' : 'rusher', kind = e.engaged.pass ? 'pass' : 'run'; if ((e.engaged.t ?? 1) > 0.25) { add(`hip.${kind}.${L}`, w.p[1] / s); add(`pitch.${kind}.${L}`, pitchOf(w)); add(`knee.${kind}.${L}`, (knee(w, B.thighL, B.shinL, B.footL) + knee(w, B.thighR, B.shinR, B.footR)) / 2); } }
       if (state === 'hold') { add('hip.hold', w.p[1] / s); add('pitch.hold', pitchOf(w)); }
       for (let f = 0; f < 2; f++) { const toe = f ? B.toeR : B.toeL, x = w.p[toe * 3], y = w.p[toe * 3 + 1], z = w.p[toe * 3 + 2], F = foot[m * 2 + f], down = y < REST[B.toeL * 3 + 1] * s + 0.012 && !e.body && state !== 'ground'; if (!down) { if (F && F.n > 4) add('slide.' + F.state, F.far); foot[m * 2 + f] = null; } else if (!F || F.state !== state) foot[m * 2 + f] = { x, z, far: 0, n: 1, state }; else { F.n++; F.far = Math.max(F.far, Math.hypot(x - F.x, z - F.z)); if (F.far > R.slide && state !== 'free') R.slide = F.far; } }
@@ -63,7 +63,7 @@ console.log(`falling until the whistle  mean ${F(avg(C('fall')), 5, 2)} s   defe
 const T = (title, pre, f) => { console.log(title); for (const k of Object.keys(S).filter((k) => k.startsWith(pre)).sort()) console.log('  ', k.slice(pre.length).padEnd(18), f(S[k], k.slice(pre.length))); };
 T('deepest overlap of two men who are close (cm)', 'deep.', (v, k) => `mean ${F(avg(v) * 100)}  p90 ${F(q(v, 0.9) * 100)}  max ${F(Math.max(...v) * 100)}   over 8 cm ${F(share(v, 0.08))} %   ${Object.entries(deep[k] || {}).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([a, b]) => a + ' ' + b).join(', ')}`);
 T('feet on the ground: how far one step slides (cm)', 'slide.', (v) => `mean ${F(avg(v) * 100)}  p90 ${F(q(v, 0.9) * 100)}  p99 ${F(q(v, 0.99) * 100)}   over 5 cm ${F(share(v, 0.05))} %  of ${v.length}`);
-T('deepest part below the turf (cm)', 'sink.', (v) => `mean ${F(avg(v) * 100)}  p99 ${F(q(v, 0.99) * 100)}  max ${F(v.reduce((a, b) => Math.max(a, b), 0) * 100)}   over 3 cm ${F(share(v, 0.03))} %`);
+T('deepest part below the turf (cm)', 'sink.', (v, k) => `mean ${F(avg(v) * 100)}  p99 ${F(q(v, 0.99) * 100)}  max ${F(v.reduce((a, b) => Math.max(a, b), 0) * 100)}   over 3 cm ${F(share(v, 0.03))} %   ${Object.entries(under[k] || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([p, n]) => p + ' ' + n).join(', ')}`);
 T('hips above the ground (m, man of 1.88)', 'hip.', (v) => `mean ${F(avg(v), 5, 2)}  p10 ${F(q(v, 0.1), 5, 2)}  p90 ${F(q(v, 0.9), 5, 2)}`); T('trunk away from upright (degrees)', 'pitch.', (v) => `mean ${F(avg(v), 5, 0)}  p10 ${F(q(v, 0.1), 5, 0)}  p90 ${F(q(v, 0.9), 5, 0)}`); T('knees bent (degrees)', 'knee.', (v) => `mean ${F(avg(v), 5, 0)}  p10 ${F(q(v, 0.1), 5, 0)}  p90 ${F(q(v, 0.9), 5, 0)}`);
 const worst = +opt('worst', 0); if (worst) for (const [nm, k] of [['longest scrum', 'longest'], ['deepest overlap', 'deep'], ['longest held by two', 'held2']]) console.log(nm, [...rows].sort((a, b) => b[k] - a[k]).slice(0, worst).map((r) => `seed ${r.seed} ${r.off}/${r.def} ${r[k].toFixed(2)}${k === 'deep' ? ' at ' + r.deepAt : ''}`).join(' | '));
 if (opt('json', '')) writeFileSync(opt('json'), JSON.stringify({ rows, S }));

@@ -39,6 +39,7 @@ export function stepBlockPose(e, a, dt, slips, rips) {
   if (slips) { T[2] *= rips ? 0.4 : 0; T[1] *= 0.3; T[0] = 1 - T[1] - T[2] - T[3] - T[4]; }
   const k = fresh ? 60 : slips ? 14 : 6.5; let ahead = 0, feet = 0, split = 0;
   for (let i = 0; i < 5; i++) { b.w[i] = damp(b.w[i], T[i], k, dt); ahead += b.w[i] * AHEAD[i]; feet += b.w[i] * FEET[i]; split += b.w[i] * SPLIT[i]; }
+  const run = clamp01(1.7 - Math.hypot(e.v.x, e.v.z) / 4); feet *= run; split *= run; // carried along at a run his feet stay under him
   b.win = damp(b.win, win, fresh ? 60 : 5, dt); b.ahead = ahead; b.feet = damp(b.feet, feet, 7, dt); b.split = damp(b.split, split, 6, dt); b.wide = damp(b.wide, h.pass ? 0 : 0.055, 6, dt);
   b.outer = damp(b.outer, rusher ? smoothstep(-0.2, 0.35, -b.win) : smoothstep(0.1, -0.5, b.win), k, dt);
   // the shoulders work: turned against each other, dipping with every push

@@ -436,7 +436,7 @@ function absorb(a, dur) {
 /** Eyes and head, relative to the way the body faces. */
 function look(e, a, yaw, dt, jumped) {
   const L = e.look, x = L.x - e.p.x, z = L.z - e.p.z, d = Math.hypot(x, z);
-  let w = clamp01(L.w); if (d < 0.4 || a.clip && a.clip.ends === 'down' || e.state === 'down' || e.state === 'getup') w = 0;
+  let w = clamp01(L.w); if (d < 0.4 || a.clip && a.clip.ends === 'down' && a.clip.name !== 'diveCatch' || e.state === 'down' || e.state === 'getup') w = 0;
   if (w > 0) {
     let y = wrap(headingOf(x, z) - yaw); const p = clamp(-Math.atan2(L.y - e.p.y - 1.68 * (e.ph.scale || 1), d), -0.9, 0.7);
     if (Math.abs(y) > 2.2) { w *= clamp01((PI - Math.abs(y)) / 0.94); } y = clamp(y, -1.25, 1.25);
@@ -476,9 +476,9 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
     }
     if (w > 0.01) {
       if (a.handW[s] < 0.03 || jumped) { H[s * 3] = x; H[s * 3 + 1] = y; H[s * 3 + 2] = z; }
-      else { const k = 1 - Math.exp(-26 * dt); H[s * 3] += mx; H[s * 3 + 2] += mz; H[s * 3] += (x - H[s * 3]) * k; H[s * 3 + 1] += (y - H[s * 3 + 1]) * k; H[s * 3 + 2] += (z - H[s * 3 + 2]) * k; }
+      else { const k = 1 - Math.exp(-22 * dt); H[s * 3] += mx; H[s * 3 + 2] += mz; H[s * 3] += (x - H[s * 3]) * k; H[s * 3 + 1] += (y - H[s * 3 + 1]) * k; H[s * 3 + 2] += (z - H[s * 3 + 2]) * k; }
     } else { H[s * 3] += mx; H[s * 3 + 2] += mz; }
-    a.handW[s] = damp(a.handW[s], w, free ? 28 : 13, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
+    a.handW[s] = damp(a.handW[s], w, free ? 28 : 12, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
   }
 }
 

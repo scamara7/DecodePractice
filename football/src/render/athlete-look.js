@@ -32,8 +32,14 @@ export const SLOT = {
   face: 28,      // jaw, nose, chin, cheeks: -1..1, moved in the vertex shader
   gear: 29,      // left arm, right arm (ARM below), knees (0 none 1 brace 2 sleeve), socks (0 as designed 1 white below 2 worn low 3 taped shoes)
   wear: 30,      // grass 0..1, mud 0..1, ink on the arms 0..1, beard + 8 * hair + 64 * shirt under the pads
+  plate: 31,     // bumpers of the helmet, row of the team's word
+  word: 32,      // colour of that word and of the number on the back of the helmet (-1 = none)
+  head: 33,      // face, cage (one bit), hair that falls out of the helmet, marks of hits on the shell 0..1
 };
-export const SLOTS = 31;
+export const SLOTS = 34;
+
+/** Face masks by position, as bits: 1 two bars and an open view, 2 three bars, 4 a closed mouth, 8 full cage. */
+const CAGE = { QB: 1, K: 1, P: 1, WR: 2, CB: 2, FS: 2, SS: 4, HB: 4, FB: 4, TE: 4, OLB: 4, MLB: 4, LS: 4, T: 8, G: 8, C: 8, DT: 8, DE: 8 };
 
 /** What a man wears on an arm. */
 export const ARM = { bare: 0, sleeve: 1, elbow: 2, wrist: 3, fore: 4, biceps: 5, tape: 6, card: 7 };
@@ -41,7 +47,7 @@ export const ARM = { bare: 0, sleeve: 1, elbow: 2, wrist: 3, fore: 4, biceps: 5,
 const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3 };
 
 /** Switches for whole parts, packed into figure.z as bits. */
-export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, bull: 16 };
+export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8 };
 
 const SKIN = ['#EBC4A8', '#D6A583', '#B5825D', '#8C5F42', '#66432F', '#472D21', '#311E17'].map((c) => new THREE.Color(c));
 const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
@@ -73,6 +79,11 @@ export class LookTable {
     put(SLOT.shellA, s[0]?.[0] || H.shell, (s[0]?.[1] || 0) * 0.030);
     put(SLOT.shellB, s[1]?.[0] || H.shell, (s[1]?.[1] || 0) * 0.030);
     put(SLOT.mask, H.mask, metal);
+    // bumpers in the colour of the shell or, on some teams, of the mask; the word stands out against them
+    const bright = (c) => { _c.set(c); return 0.3 * _c.r + 0.6 * _c.g + 0.1 * _c.b; }, cell = TEAMS.findIndex((t) => t.id === team.id), base = cell % 3 === 1 ? H.mask : H.shell, light = bright(base) > 0.25;
+    put(SLOT.plate, base, Math.max(0, cell));
+    put(SLOT.word, [H.mask, s[0]?.[0], s[1]?.[0], light ? '#101113' : '#F2F2EF'].filter(Boolean).sort((x, y) => Math.abs(bright(y) - bright(base)) - Math.abs(bright(x) - bright(base)))[0], look.number == null ? -1 : 0);
+    raw(SLOT.head, 0, CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
 
     if (kind === 0) {
       put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, team.numerals === 'plain' ? 1 : 0); put(SLOT.collar, J.collar || J.base);
@@ -109,11 +120,10 @@ export class LookTable {
 
     // bulk 0 lean, 0.4 athletic, 1 lineman: the mesh is the athletic man plus a share of one of two differences
     const bulk = Math.max(0, Math.min(1, look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
-    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0) | (bulk > 0.62 ? PARTS.bull : 0);
+    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0);
     raw(SLOT.figure, lean, heavy, parts, kind);
     this.style(raw, look, { kind, bulk, sleeves, rnd, tone: tone / (SKIN.length - 1) });
 
-    const cell = TEAMS.findIndex((t) => t.id === team.id);
     if (kind === 1 || cell < 0) raw(SLOT.logo, 0, 0, 0, 0);
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
     const name = kind === 0 && look.name ? String(look.name) : '';

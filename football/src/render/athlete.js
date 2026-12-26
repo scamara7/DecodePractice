@@ -56,7 +56,7 @@ export class AthleteRenderer {
     this.bones = new Float32Array(PEOPLE * TEXELS * 4);
     this.boneTexture = new THREE.DataTexture(this.bones, TEXELS, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
-      uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, uLogos: { value: assets.atlas.logos }, uFace: { value: assets.atlas.face },
+      uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
       uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 },
     };
     this.material = athleteMaterial(assets.header, this.uniforms);

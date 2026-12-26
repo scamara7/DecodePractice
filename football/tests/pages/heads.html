@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Heads and hands</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Close pictures under the lamps of the game, without the stadium: PL.shot({ men: [look, ...], pose, aim: 'head'|'hand'|'arm', az, el, dist, fov, time, gap }) -->
+<script type="importmap">{ "imports": { "three": "../../vendor/three/three.module.min.js", "three/addons/": "../../vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas><script type="module">
+import * as THREE from 'three';
+import { loadAthletes, AthleteRenderer } from '../../src/render/athlete.js';
+import { createLights } from '../../src/render/lights.js';
+import { createPost } from '../../src/render/post.js';
+import { TIERS } from '../../src/render/quality.js';
+import { TEAM } from '../../src/football/teams.js';
+import { makePose, makeWorldPose, fk, B } from '../../src/anim/skeleton.js';
+import { solve, extend } from '../../tools/motion/rig.mjs';
+import { STANCES } from '../../tools/motion/author/stances.mjs';
+
+const Q = new URLSearchParams(location.search), tier = Q.get('tier') || 'ultra', canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, innerWidth / innerHeight, 0.1, 400), group = new THREE.Group();
+scene.add(group);
+const lights = createLights(renderer, scene, { config: TIERS[tier], group, colors: TEAM.POR.colors }), post = createPost(renderer, scene, camera, tier);
+const LOOK = { night: { exposure: 1.0, glare: 0.95, vignette: 0.1, grain: 0.01, grade: { contrast: 1.10, saturation: 1.07 } }, day: { exposure: 0.95, glare: 0.7, vignette: 0.1, grain: 0.01, grade: { contrast: 1.08, saturation: 1.06 } } };
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#4d7a2c', roughness: 1, envMapIntensity: 0.4 })); group.add(grass);
+const crowd = new THREE.Mesh(new THREE.CylinderGeometry(60, 60, 60, 64, 1, true), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 d; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } void main(){ vec2 p = vec2(atan(d.x, d.z) * 40., d.y * .7), i = floor(p), f = smoothstep(0., 1., fract(p)); float a = mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); gl_FragColor = vec4(mix(vec3(.05, .045, .04), vec3(.26, .20, .16), a), 1.); }' })); group.add(crowd);
+const people = new AthleteRenderer(await loadAthletes(renderer, new URL('../../assets/models/', location.href)), { max: 48, quality: tier });
+scene.add(people.group);
+
+const S = { ...STANCES, stand: extend(STANCES.official, {}) };
+S.sprint = extend(null, { hips: [0, 0.94, 0], turn: [14, 8, 0], spine: [10, -16, 0], look: [0, 1.6, 9], curl: [0.6, 0.6],
+  L: { hand: [0.10, 1.38, 0.42], in: 'body', elbow: [0.6, -1, -0.4], fingers: [-0.3, 0.8, 0.6], palm: [-1, 0, 0] }, R: { hand: [-0.34, 0.98, -0.22], in: 'body', elbow: [-0.4, 0.2, -1], fingers: [0.1, -0.9, 0.5], palm: [1, 0, 0] },
+  FL: { at: [0.10, -0.62, 0.42], heel: 74, yaw: 0, knee: [0, -0.3, 1] }, FR: { at: [-0.09, 0.36, 0.18], heel: 0, yaw: 0, knee: [0, 0.3, 1] } });
+S.show = extend(STANCES.official, { curl: [0.05, 0.05], L: { hand: [0.30, 1.25, 0.42], elbow: [1, -1, 0], fingers: [0, 0.6, 0.8], palm: [0, -0.8, 0.6] }, R: { hand: [-0.30, 1.25, 0.42], elbow: [-1, -1, 0], fingers: [0, 0.6, 0.8], palm: [0, 0.8, -0.6] } });
+const poses = {}, world = (name, x, height) => { const p = poses[name] ||= solve(S[name], makePose()) && (() => { const q = makePose(); solve(S[name], q); return q; })(), k = makePose(), s = height / 1.88; k.q.set(p.q); k.root[0] = x + p.root[0] * s; k.root[1] = p.root[1] * s; k.root[2] = p.root[2] * s; return fk(k, s, makeWorldPose()); };
+let hour = '';
+function shot({ men = [{}], pose = 'stand', aim = 'head', az = 25, el = 4, dist = 3, fov = 8, time = 'night', gap = 0.5, up = 0, right = 0, dof = 0, focus = 0 } = {}) {
+  if (hour !== time) { hour = time; lights.set(time, 'clear'); scene.userData.look = { ...(LOOK[time] || LOOK.night), version: time }; }
+  for (let i = 0; i < 48; i++) people.setVisible(i, false);
+  const at = new THREE.Vector3(); men.forEach((m, i) => {
+    const { team = 'POR', x = (i - (men.length - 1) / 2) * gap, ...rest } = m, W = world(m.pose || pose, x, m.height || 1.88);
+    people.setLook(i, { kind: 'player', team: TEAM[team], kit: 'home', number: 10 + i, name: 'Man', skin: 0.5, bulk: 0.35, ...rest }); people.setPose(i, W); people.setVisible(i, true);
+    if (i === focus) { const b = { head: B.head, hand: B.handL, handR: B.handR, arm: B.forearmL, armR: B.forearmR }[aim]; at.fromArray(W.p, b * 3); if (aim === 'head') at.y += 0.10, at.z += 0.02; }
+  });
+  if (men.length > 1 && aim === 'head') at.x = 0; const a = az * Math.PI / 180, e = el * Math.PI / 180; at.x += right; at.y += up;
+  camera.fov = fov; camera.aspect = innerWidth / innerHeight; camera.position.set(at.x + Math.sin(a) * Math.cos(e) * dist, at.y + Math.sin(e) * dist, at.z + Math.cos(a) * Math.cos(e) * dist); camera.lookAt(at); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  people.update(camera, { x: at.x + 2, y: 1.2, z: at.z + 9 }); lights.update(at, camera, [people.group]); post.setSize(innerWidth, innerHeight, 1); post.render(1 / 60, { focusDist: dist, dof }); renderer.getContext().finish();
+  return { ...people.stats };
+}
+window.PL = { shot, people, renderer, camera, scene }; window.READY = true;
+</script></body></html>

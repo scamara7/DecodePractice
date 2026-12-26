@@ -63,7 +63,8 @@ void athlete() {
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
   int part = int(aPaint.x + 0.5), on = int(figure.z + 0.5);
   bool hidden = ((part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP}) && (on & ${PARTS.helmet}) == 0)
-    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BULL} && (on & ${PARTS.bull | PARTS.helmet}) != ${PARTS.bull | PARTS.helmet});
+    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0)
+    || (part == ${paint.MASK} && (int(aPaint.y * 0.01 + 0.5) & int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).y + 0.5)) == 0);      // wires of other cages
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
@@ -88,15 +89,16 @@ flat varying ivec2 vId;         // part, person
 varying float vTwist;
 `;
 
-const fragmentHead = (P, J) => /* glsl */`
+const fragmentHead = (P, J, head) => /* glsl */`
 varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;
 flat varying ivec2 vId;
 varying float vTwist;
-uniform highp sampler2D uLook;
+uniform highp sampler2D uLook, uBones;
 uniform sampler2D uDigits, uNames, uLogos, uFace, uFolds;
 uniform float uPeople, uDetail, uWet;
-struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; };   // slope: change of height from pixel to pixel, for folds that come as slopes
+// slope: change of height from pixel to pixel, for folds that come as slopes; turn: a normal of the head in the modelling pose instead of the mesh's own, or 0; coat: clear lacquer on top
+struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; vec3 turn; float coat; };
 
 vec4 slot(int k) { return texelFetch(uLook, ivec2(k, vId.y), 0); }
 float hash31(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
@@ -132,6 +134,8 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
   float det = dot(sx, r1); vec2 dh = vec2(dFdx(h), dFdy(h)) + extra;
   return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
 }
+// From the modelling pose to the camera's view, for things that sit on the head.
+vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
 ${clothPaint(P, J)}
 ${headPaint(P)}
 void uniformPaint(inout Paint o) {
@@ -147,7 +151,7 @@ void uniformPaint(inout Paint o) {
   Where w = Where(p, bn, q0, u, v, side, ax, seed, near, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
   if (part == ${P.SKIN}) paintSkin(o, w); else if (part == ${P.JERSEY}) paintJersey(o, w); else if (part == ${P.PANTS} || part == ${P.SLACKS}) paintPants(o, w);
   else if (part == ${P.SOCK}) paintSock(o, w); else if (part == ${P.SHOE}) paintShoe(o, w); else if (part == ${P.SHELL}) paintShell(o, w);
-  else if (part == ${P.MASK} || part == ${P.BULL}) paintMask(o, w); else if (part == ${P.STRAP}) paintStrap(o, w); else if (part == ${P.VISOR}) paintVisor(o, w);
+  else if (part == ${P.MASK}) paintMask(o, w); else if (part == ${P.STRAP}) paintStrap(o, w); else if (part == ${P.VISOR}) paintVisor(o, w);
   else if (part == ${P.BELT}) paintBelt(o, w); else if (part == ${P.EYE}) paintEye(o, w); else if (part == ${P.TOWEL}) paintTowel(o, w);
   else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w);
   float soil = w.soil, spot = w.spot;
@@ -184,19 +188,21 @@ export function athleteMaterial(header, uniforms) {
       '#include <project_vertex>': '#include <project_vertex>\n vBind = athBind; vBindNormal = normal; vTwist = aWho.y; vPaint = vec4(aPaint.yz * 1e-4, mod(aPaint.w, 256.0) / 255.0, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5));',
     });
     s.fragmentShader = swap(s.fragmentShader, {
-      '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints),
-      '#include <color_fragment>': 'Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0)); uniformPaint(pt); diffuseColor.rgb = pt.color;',
+      '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints, header.bones.indexOf('head') * 3),
+      '#include <color_fragment>': 'Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), vec3(0.0), 0.0); uniformPaint(pt); diffuseColor.rgb = pt.color;',
       '#include <roughnessmap_fragment>': 'float roughnessFactor = clamp(pt.rough, 0.04, 1.0);',
       '#include <metalnessmap_fragment>': 'float metalnessFactor = pt.metal;',
       // A side counts as the inside only when the smooth normal says so too: thinned meshes have a few folded slivers.
       '#include <normal_fragment_begin>': `vec3 normal = normalize(vNormal);
         bool inner = !gl_FrontFacing && dot(normal, normalize(vViewPosition)) < -0.12;
-        if (inner) { normal = -normal; diffuseColor.rgb *= 0.35; }
+        if (inner) { normal = -normal; diffuseColor.rgb *= 0.35; } else if (dot(pt.turn, pt.turn) > 0.1) normal = withHead(pt.turn);
         vec3 nonPerturbedNormal = normal;`,
       '#include <normal_fragment_maps>': 'if (!inner) normal = tilt(normal, -vViewPosition, pt.height, pt.slope);',
       '#include <lights_fragment_end>': `#include <lights_fragment_end>
         float sky = vPaint.z;
         reflectedLight.indirectDiffuse *= mix(sky, 1.0, 0.10); reflectedLight.indirectSpecular *= sky * sky; reflectedLight.directDiffuse *= mix(1.0, sky, 0.45); reflectedLight.directSpecular *= mix(1.0, sky, 0.6);
+        // lacquer over metal flakes: a second, sharp reflection of the lamps and the bowl
+        if (pt.coat > 0.0) { vec3 smooth_ = normalize(mix(normalize(vNormal), normal, 0.35)); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, smooth_, 0.05) * (0.04 + 0.96 * pow(1.0 - saturate(dot(smooth_, geometryViewDir)), 5.0)) * pt.coat * sky; }
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;

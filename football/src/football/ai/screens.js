@@ -16,10 +16,10 @@ export function marks(sim) {
 /** What the passer does on a screen. The user throws it himself; this is the computer's version. */
 export function screenBrain(sim, e, press, { beginThrow, throwAway }) {
   const play = sim.play, off = play.off, r = sim.players[play.reads[0]]; if (!r) return throwAway(sim, e);
-  if (off.screen !== 'back') { play.focus = r.id; if (play.t > (off.screen === 'bubble' ? 0.2 : 0.72)) beginThrow(sim, e, r, 0.6); return; }
+  if (off.screen !== 'back') { play.focus = r.id; if (play.t > (off.screen === 'bubble' ? 0.7 : 1.15)) beginThrow(sim, e, r, 0.6); return; }
   // he looks deep first, so that everybody underneath runs away from the back
   const far = sim.slot('Z'); if (play.t < 1.2 && far) { play.focus = far.id; eyes(e, far.p.x, 1.5, far.p.z); play.focusT = 0; return; }
-  play.focus = r.id; const w = r.ai.route, late = play.t > 2.9 || press.p > 0.85; if (!(w && w.leg >= 1 && play.t > 1.6) && !late) return;
+  play.focus = r.id; const w = r.ai.route, late = play.t > 2.9 || press.p > 0.85; if (!(w && w.leg >= 1 && play.t > 1.95) && !late) return;
   // somebody stands where the ball would come down: give the blocker a moment to get to him, then put it in the ground
   const T = 0.9, x = r.p.x + r.v.x * T, z = r.p.z + r.v.z * T; let shut = false; for (const d of sim.defense()) if (d.state === 'up' && !d.engaged && hypot2(d.p.x + d.v.x * 0.5 - x, d.p.z + d.v.z * 0.5 - z) < 1.7) shut = true;
   if (shut && !late) return; if (shut || !w) return throwAway(sim, e);

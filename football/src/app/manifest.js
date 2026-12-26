@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7439882;
+export const TOTAL = 7443507;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
@@ -44,16 +44,16 @@ export const FILES = {
  "src/football/ai/between.js": 959,
  "src/football/ai/carrier.js": 9865,
  "src/football/ai/common.js": 6410,
- "src/football/ai/coverage.js": 18563,
+ "src/football/ai/coverage.js": 19584,
  "src/football/ai/fit.js": 8315,
  "src/football/ai/index.js": 4779,
  "src/football/ai/line.js": 8946,
  "src/football/ai/pursuit.js": 4634,
- "src/football/ai/qb.js": 16361,
+ "src/football/ai/qb.js": 18234,
  "src/football/ai/receivers.js": 5923,
- "src/football/ai/routes.js": 4144,
+ "src/football/ai/routes.js": 4843,
  "src/football/ai/rush.js": 511,
- "src/football/ai/screens.js": 5357,
+ "src/football/ai/screens.js": 5358,
  "src/football/ai/special.js": 18695,
  "src/football/callsheet.js": 6749,
  "src/football/climate.js": 2411,
@@ -74,8 +74,8 @@ export const FILES = {
  "src/football/playbook/defense.js": 14279,
  "src/football/playbook/formations.js": 4494,
  "src/football/playbook/index.js": 292,
- "src/football/playbook/offense.js": 12949,
- "src/football/playbook/routes.js": 4671,
+ "src/football/playbook/offense.js": 12966,
+ "src/football/playbook/routes.js": 4685,
  "src/football/playbook/special.js": 7181,
  "src/football/quick-game.js": 22864,
  "src/football/ratings.js": 7577,

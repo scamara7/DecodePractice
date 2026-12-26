@@ -10,6 +10,8 @@ const { YD } = await import(ROOT + 'src/core/units.js');
 const { RNG } = await import(ROOT + 'src/core/rng.js').catch(() => ({}));
 const lcg = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul(s ^ (s >>> 13), 3266489917)) >>> 0) / 4294967296;
 
+// every team has its own favourite calls: all of them take turns on both sides
+const IDS = ['POR', 'ORL', 'SAT', 'SLC', 'STL', 'COL', 'MEM', 'SAC'];
 // how often each situation comes up on a normal drive (nflverse 2024, plays from scrimmage, first three quarters roughly)
 const SIT = [ [1, 10, 41], [2, 10, 9], [2, 8, 8], [2, 6, 7], [2, 4, 5], [2, 2, 4], [3, 1, 3], [3, 3, 4], [3, 5, 4], [3, 7, 4], [3, 10, 5], [3, 14, 2], [1, 15, 1], [2, 15, 2] ];
 function work({ n, seed, only, off, def }) {
@@ -18,7 +20,7 @@ function work({ n, seed, only, off, def }) {
   while (rows.length < n) {
     let r = rnd() * total, sit = SIT[0]; for (const x of SIT) { r -= x[2]; if (r <= 0) { sit = x; break; } }
     const spot = Math.round(12 + rnd() * 76), togo = Math.min(sit[1], 100 - spot), flip = rnd() < 0.5;
-    if (!sim || k % 8 === 0) sim = scenario({ seed: seed * 101 + k, off: 'stick', def: 'c1', spot, toGo: togo, down: sit[0], flip }); k++;
+    if (!sim || k % 8 === 0) sim = scenario({ seed: seed * 101 + k, off: 'stick', def: 'c1', spot, toGo: togo, down: sit[0], flip, home: IDS[(k / 8 + seed) % 8], away: IDS[(k / 8 + seed + 1 + (k / 64 | 0) % 7) % 8] }); k++;
     const g = sim.game; g.possession = sim.play.offTeam; let o, d;
     // the call sheet looks at the game: give it this situation
     g.down = sit[0]; g.los = g.first = undefined; g.box && (g.box.plays.length = 0);

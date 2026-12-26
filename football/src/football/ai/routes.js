@@ -53,13 +53,15 @@ export function runRoute(e, legs, st, faceX, faceZ) {
 const ghost = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, a: { x: 0, z: 0 }, yaw: 0, yawRate: 0, cmd: { x: 0, z: 0, yaw: null, sprint: 1 }, stamina: 1, hasBall: false, state: 'up', ph: null, rt: null };
 const gst = { leg: 0 };
 
-/** Where e will be in T seconds if nobody touches him. out {x, z, vx, vz}. */
-export function predictMan(sim, e, T, out = {}) {
+function shadow(e) {
   const g = ghost;
   g.p.x = e.p.x; g.p.y = 0; g.p.z = e.p.z; g.v.x = e.v.x; g.v.y = 0; g.v.z = e.v.z; g.yaw = e.yaw; g.ph = e.ph; g.rt = e.rt; g.stamina = e.stamina; copyMotion(g, e);
-  const legs = e.ai.legs;
-  gst.leg = e.ai.route ? e.ai.route.leg : 0; gst.near = undefined;
-  const h = 1 / 20; let t = 0;
+  gst.leg = e.ai.route ? e.ai.route.leg : 0; gst.near = undefined; return g;
+}
+
+/** Where e will be in T seconds if nobody touches him. out {x, z, vx, vz}. */
+export function predictMan(sim, e, T, out = {}) {
+  const g = shadow(e), legs = e.ai.legs, h = 1 / 20; let t = 0;
   while (t < T - 1e-6) {
     const dt = Math.min(h, T - t);
     if (legs && e.ai.route) runRoute(g, legs, gst, e.p.x, sim.play.losZ);
@@ -68,4 +70,14 @@ export function predictMan(sim, e, T, out = {}) {
   }
   out.x = g.p.x; out.z = g.p.z; out.vx = g.v.x; out.vz = g.v.z;
   return out;
+}
+
+/**
+ * How long until he comes out of his break (0 when he already has), and where he is `more` seconds after that. This is what
+ * passer and receiver have practised together: the same route, the same legs, nobody in the way.
+ */
+export function untilBreak(sim, e, more = 0, out = {}) {
+  const g = shadow(e), legs = e.ai.legs, last = Math.min(e.ai.open ?? 0, legs.length - 1), h = 1 / 20; let t = 0, at = -1;
+  while (t < 5) { if (at < 0 && gst.leg > last) at = t; if (at >= 0 && t >= at + more) break; runRoute(g, legs, gst, e.p.x, sim.play.losZ); stepMove(g, h, sim.env); t += h; }
+  out.t = at < 0 ? 5 : at; out.x = g.p.x; out.z = g.p.z; return out;
 }

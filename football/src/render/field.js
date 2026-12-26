@@ -192,7 +192,7 @@ void main() {
   float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 deep = vec3(.094, .172, .036), pale = vec3(.150, .236, .050);
+  vec3 deep = vec3(.094, .166, .042), pale = vec3(.150, .228, .060);
   vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .50 + (fine - .5) * .16, 0., 1.)) * tone;
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
@@ -289,9 +289,9 @@ void main() {
   // Blades stand upright: a low light finds their sides, so turf stays bright where a floor would go dark. And they let light
   // through: against the sun the whole field glows.
   vec2 way = V.xz / max(length(V.xz), 1e-3), sun = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float against = uSunMap * max(0., -dot(way, sun)) * (1. - V.y);
-  float kd = .74 * max(0., dot(N, uKeyDir)) + .34 * length(uKeyDir.xz) * (1. + 1.1 * against), fd = .74 * max(0., dot(N, uFillDir)) + .34 * length(uFillDir.xz);
+  float kd = .74 * max(0., dot(N, uKeyDir)) + .34 * length(uKeyDir.xz) * (1. + .8 * against), fd = .74 * max(0., dot(N, uFillDir)) + .34 * length(uFillDir.xz);
   vec3 light = ((uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g) * open;
-  col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.02, 1.12, .62), against * lit * (1. - white));
+  col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.02, 1.10, .80), against * lit * (1. - white));
   // sheen: grass is a forest of tiny waxy mirrors
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);
   col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.006 + .016 * grazing) * (1. - white * .6) * (.4 + .6 * tone);

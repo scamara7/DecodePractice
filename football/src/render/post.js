@@ -190,7 +190,7 @@ const BLUR = /* glsl */`${HEAD}
 uniform sampler2D tMap, tColor; uniform vec2 uTexel; uniform float uLargest; layout(location = 1) out vec4 outNear;
 void main() {
   outNear = vec4(0);
-  vec4 c = texture(tMap, vUv); float own = max(c.a, 0.), total = 1., turn = ign(gl_FragCoord.xy) * 6.2831853; vec3 sum = texture(tColor, vUv).rgb;
+  vec4 c = texture(tMap, vUv); float own = max(c.a, 0.), total = 1.; vec3 sum = texture(tColor, vUv).rgb;
 #ifdef USE_NEAR
   float widest = uLargest; vec4 front = vec4(0);
 #else
@@ -198,7 +198,7 @@ void main() {
   if (own < .3) { outColor = vec4(sum, own); return; }
 #endif
   for (int i = 0; i < TAPS; i++) {
-    float r = sqrt((float(i) + .5) / float(TAPS)) * widest, a = turn + float(i) * 2.39996323; vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
+    float r = sqrt((float(i) + .5) / float(TAPS)) * widest, a = float(i) * 2.39996323; vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
     float s = texture(tMap, uv).a, k = smoothstep(r - 1., r + 1., min(s, own * 2.)); vec3 it = texture(tColor, uv).rgb;
     sum += it * k; total += k;
 #ifdef USE_NEAR
@@ -210,7 +210,8 @@ void main() {
   if (front.a > 0.) outNear = vec4(front.rgb / front.a, 1.) * min(front.a, 1.);
 #endif
 }`;
-// Every pixel gathers in its own direction, which shows as hatching: neighbours together have looked everywhere.
+// Every pixel has gathered from the same few directions, which would show a lamp as a flower of dots: a second, small blur as
+// wide as the gaps between them makes it a round disc.
 const SMOOTH = /* glsl */`${HEAD}
 uniform sampler2D tMap, tNear; uniform vec2 uTexel; layout(location = 1) out vec4 outNear;
 void main() {
@@ -218,7 +219,7 @@ void main() {
 #ifdef USE_NEAR
   vec4 front = texture(tNear, vUv);
 #endif
-  float wide = mix(1., 2.4, smoothstep(4., 14., abs(c.a)));         // the wider the blur, the further apart the samples were: lamps become round discs
+  float wide = max(1., abs(c.a) * .12);
   for (int i = 0; i < 8; i++) {
     float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * wide * uTexel; vec4 s = texture(tMap, uv);
     float k = min(s.a, 3.); sum += s.rgb * k; w += k;

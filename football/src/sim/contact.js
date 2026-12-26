@@ -3,6 +3,7 @@ import { stepBlocks } from './blocks.js';
 import { stepTackles } from './tackle.js';
 
 export function stepContact(sim, dt) {
+  for (const e of sim.players) e.crouch = 0;                    // how low he gets for what is coming, 0..1: only the animator reads it
   if (sim.play.snapped) stepBlocks(sim, dt);
   separate(sim, dt);
   stepTackles(sim, dt);

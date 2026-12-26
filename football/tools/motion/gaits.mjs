@@ -154,7 +154,7 @@ function stride(D, S, lift, { pull = 0.55, peak = 0.45 } = {}) {
     const T = 1 - D, u = (p - D) / T, m0 = -S * T, m1 = -S * T * pull;
     const z = (2 * u ** 3 - 3 * u * u + 1) * -h + (u ** 3 - 2 * u * u + u) * m0 + (3 * u * u - 2 * u ** 3) * h + (u ** 3 - u * u) * m1;
     const w = u < peak ? u / peak : (1 - u) / (1 - peak);
-    return [z, BALL_Y + lift * smooth(w)];
+    return [z, BALL_Y + lift * w * (2 - w)]; // up before it travels, down where it lands: a foot that drifts low over the grass looks like skating
   };
 }
 
@@ -179,7 +179,7 @@ function backpedal({ speed, cadence, duty, hips, pitch, spine, lift, swing, widt
   return authoredCycle({
     speed, cadence, duty,
     body: (p) => { const s = upper.at(p); s.hips = [0.018 * Math.cos(2 * Math.PI * (p - duty / 2)), hips - 0.012 * Math.cos(4 * Math.PI * (p - duty / 2)), 0]; s.look = [0, 1.35, 9]; return s; },
-    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.4 })(p); return { at: [(s ? -1 : 1) * width, y, 0.10 - a], heel: heel(p), yaw: (s ? -1 : 1) * 4, roll: 0, knee: [(s ? -1 : 1) * 0.12, 0, 1] }; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.4, pull: 0.8 })(p); return { at: [(s ? -1 : 1) * width, y, 0.10 - a], heel: heel(p), yaw: (s ? -1 : 1) * 4, roll: 0, knee: [(s ? -1 : 1) * 0.12, 0, 1] }; },
   });
 }
 
@@ -201,7 +201,7 @@ function shuffle({ speed, cadence, duty, hips, lift, width, pitch = 31, spine = 
     speed, cadence, duty,
     body: (p) => { const s = upper.at(p); s.hips = [0.02 * Math.sin(2 * Math.PI * (p - 0.05)), hips - 0.012 * Math.cos(4 * Math.PI * (p - duty / 2)), 0]; s.look = [0, 1.3, 9]; return s; },
     foot: (p, s, S, D) => {
-      const [a, y] = stride(D, S, lift, { peak: 0.4, pull: 0.3 })(p), side = s ? -1 : 1;
+      const [a, y] = stride(D, S, lift, { peak: 0.4, pull: 0.7 })(p), side = s ? -1 : 1;
       // Travelling to +x: he lands on the inside edge of the pushing foot and rolls onto its toes as he leaves.
       const heel = p < D ? 4 + 16 * smooth((p / D - 0.55) / 0.45) * (s ? 1 : 0.5) : 20 * (1 - (p - D) / (1 - D)) + 4;
       return { at: [side * width + a, y, 0.13 + side * 0.03], heel, yaw: side * 9, roll: s ? -5 * smooth(1 - Math.abs(p / D - 0.7) / 0.5) : 4 * smooth(1 - Math.abs(p / D - 0.3) / 0.5), knee: [side * 0.24, 0, 1] };
@@ -221,7 +221,7 @@ function chop({ stance, hips, width, lift, speed, cadence, duty, sway }) {
       s.turn = [turn[0], 2 * Math.sin(2 * Math.PI * p), -2.5 * c]; s.spine = [base.spine[0], -2 * Math.sin(2 * Math.PI * p), 2.5 * c];
       return s;
     },
-    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift)(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
   });
 }
 
@@ -241,7 +241,7 @@ export function buildGaits(clips) {
   add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.835, pitch: 29, spine: 19, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
   add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
   add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
-  add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.05, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
+  add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.06, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
   return out;
 }
 export { OFFSET };

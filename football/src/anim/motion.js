@@ -15,7 +15,7 @@ import { B, N, PARENT, OFFSET, REST, TIP, makeWorldPose, poseFromWorld } from '.
 import { LEG, ARM, solveLimb, bulge, frameQuat } from './ik.js';
 import { F, FRAME, QUATS, readLibrary, mirrorFrames } from './library.js';
 import { findClip } from './actions.js';
-import { clamp, clamp01, damp, headingOf, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
+import { clamp, clamp01, damp, headingOf, lerp, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
 
 const G = 9.81, BALL_Y = REST[B.toeL * 3 + 1];
 let LIB = null;
@@ -45,14 +45,14 @@ export function makeAnim(e) {
     phase: ((e.id * 0.618) % 1 + 1) % 1, time: (e.id * 1.37) % 7, landed: 0,
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
-    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
+    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0,
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
     leg: new Float64Array(6), corr: new Float64Array(6), lock: new Float64Array(4), down: Uint8Array.of(0, 0), stepT: Float64Array.of(-1, -1), stepC: new Float64Array(4),
-    arm: new Float64Array(32), arm0: new Float64Array(32), leg0: new Float64Array(32), held: Uint8Array.of(0, 0), curl: new Float64Array(2), bodyW: makeWorldPose(), hadBody: false,
+    arm: new Float64Array(32), arm0: new Float64Array(32), leg0: new Float64Array(32), curl: new Float64Array(2), bodyW: makeWorldPose(), hadBody: false,
     idle: IDLES[Math.abs(Math.floor(e.id * 2.7)) % 4],
   };
   e.anim = a;
@@ -89,7 +89,8 @@ function mixLayer(out, src, o, w, k, kl) {
   if (w[3] * k > 0) mixQuat(out, src, o, F.head, w[3] * k);
   if (w[6] * k * kl > 0) { mixLeg(out, src, o, 0, w[6] * k * kl); mixLeg(out, src, o, 1, w[6] * k * kl); }
 }
-const POSE_ALL = Float64Array.of(1, 1, 1, 1, 1, 1, 1), POSE_BLOCK = Float64Array.of(0.8, 0.8, 0.9, 0.5, 1, 1, 0), POSE_HOLD = Float64Array.of(0.4, 0.5, 0.6, 0, 1, 1, 0);
+const POSE_ALL = Float64Array.of(1, 1, 1, 1, 1, 1, 1), POSE_BLOCK = Float64Array.of(0.9, 0.85, 0.95, 0.5, 1, 1, 0), POSE_HOLD = Float64Array.of(0.4, 0.5, 0.6, 0, 1, 1, 0);
+const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0);
 
 const g = new Float32Array(FRAME), row = new Float32Array(FRAME), w7 = new Float64Array(7), found = { clip: '', mirrored: false }, tq = new Float64Array(16), tv = new Float64Array(6), nb = new Float64Array(4);
 
@@ -147,10 +148,23 @@ function composeBase(a, out) {
     // Even in the slowest walk the stride decides which foot is down.
     if (a.M > 0.12) for (let l = F.leg + 10; l < FRAME; l += F.legSize) out[l] = g[l];
   }
-  if (a.engage > 0.001) { const p = L.poses.engage * FRAME; mixLayer(out, L.data, p, POSE_BLOCK, a.engage, 0); mixArm(out, L.data, p, 0, a.engage); mixArm(out, L.data, p, 1, a.engage); }
+  const idle = a.ease * a.M * (1 - a.fam[0]); if (idle > 0.001) { const p = L.poses.stand * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, idle, 0); for (let s = 0; s < 2; s++) mixArm(out, L.data, p, s, idle * 0.8); } // with time on his hands he goes upright, sideways and backwards too
+  if (a.rest > 0.001) for (let s = 0; s < 2; s++) mixArm(out, L.data, L.poses.handsOnHips * FRAME, s, a.rest); // walks with his hands on his hips
+  if (a.bend > 0.001) { const p = L.poses.bend * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, a.bend, 1 - a.M); mixArm(out, L.data, p, 0, a.bend); mixArm(out, L.data, p, 1, a.bend); }
+  // Closing in on a man: the faster he still runs, the less of it, but he always comes down to him.
+  if (a.crouch > 0.001) { const p = L.poses.crouch * FRAME, k = a.crouch * (1 - 0.45 * a.go); mixLayer(out, L.data, p, POSE_CROUCH, k, 0); mixArm(out, L.data, p, 0, k * (1 - 0.4 * a.go)); mixArm(out, L.data, p, 1, k * (1 - 0.4 * a.go)); }
+  if (a.guard > 0.001) { const p = L.poses.guard * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, a.guard, 0); mixArm(out, L.data, p, 0, a.guard); mixArm(out, L.data, p, 1, a.guard); }
+  if (a.engage > 0.001) {
+    for (let j = 0; j < 3; j++) { const k = j === 0 ? a.engage : a.engage * (j === 1 ? a.lean : a.tall), p = (j === 0 ? L.poses.engage : j === 1 ? L.poses.push : L.poses.beaten) * FRAME; if (k < 0.001) continue; mixLayer(out, L.data, p, POSE_BLOCK, k, 0); mixArm(out, L.data, p, 0, k); mixArm(out, L.data, p, 1, k); }
+    const heel = a.engage * a.lean * 0.38; if (heel > 0.004) { qAxis(tq, 0, 1, 0, 0, heel); for (let l = F.leg + 3; l < FRAME; l += F.legSize) { qMul(tq, 4, tq, 0, out, l); qCopy(out, l, tq, 4); } } // he pushes off his toes
+  }
   if (a.qb > 0.001) { const p = L.poses.hold * FRAME; mixLayer(out, L.data, p, POSE_HOLD, a.qb, 0); mixArm(out, L.data, p, 0, a.qb * 0.97); mixArm(out, L.data, p, 1, a.qb * 0.97); }
   if (a.air > 0.001) { const p = L.poses.air * FRAME; mixLayer(out, L.data, p, POSE_ALL, a.air, 1); }
   for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93);
+  if (a.pinned > 0.001) { const p = (a.carry[0] > a.carry[1] ? L.poses.fightL : L.poses.fightR) * FRAME; mixLayer(out, L.data, p, POSE_FIGHT, a.pinned, 0); mixArm(out, L.data, p, 0, a.pinned); mixArm(out, L.data, p, 1, a.pinned); }
+  if (a.grab > 0.001) for (let j = 0; j < 2; j++) { // hanging on: high round the waist or low round the thighs
+    const k = j ? a.grab * a.grabLow : a.grab, p = (j ? L.poses.clinchLow : L.poses.clinch) * FRAME; if (k < 0.001) continue; mixLayer(out, L.data, p, POSE_GRAB, k, 0); mixArm(out, L.data, p, 0, k); mixArm(out, L.data, p, 1, k);
+  }
 }
 
 /** The current action over the base. */
@@ -196,7 +210,7 @@ export function stepAnim(e, dt) {
   a.px = e.p.x; a.pz = e.p.z;
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
-  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = 0; }
+  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.feet = a.lost = 0; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
     const k = 1 - Math.exp(-20 * dt), lim = 11;
@@ -216,7 +230,7 @@ export function stepAnim(e, dt) {
   // ---- speed and direction in his own frame
   const v = Math.hypot(e.v.x, e.v.z), sp = v * inv, onGround = e.p.y < 0.03 && e.state !== 'air';
   const wasStill = a.speed < 0.12; a.speed = sp;
-  const k14 = 1 - Math.exp(-14 * dt), engaged = !!e.engaged && !e.body, holding = e.hasBall && e.slot === 'QB' && !e.ai.runner;
+  const calm = !!e.ai && !!e.ai.calm, k14 = 1 - Math.exp(-14 * dt), engaged = !!e.engaged && !e.body, holding = e.hasBall && e.slot === 'QB' && !e.ai.runner;
   if (sp > 0.12) {
     const ux = e.v.x / v, uz = e.v.z / v, lx = ux * cy - uz * sy, lz = ux * sy + uz * cy, f = wasStill || jumped ? 1 : k14;
     a.dx += (lx - a.dx) * f; a.dz += (lz - a.dz) * f; const l = Math.hypot(a.dx, a.dz) || 1; if (l < 0.05) { a.dx = lx; a.dz = lz; } else { a.dx /= l; a.dz /= l; }
@@ -226,9 +240,10 @@ export function stepAnim(e, dt) {
   const rel = Math.atan2(a.dx, a.dz), ar = Math.abs(rel), quick = smoothstep(2.5, 5, sp);
   // Up to where he can still run with opened hips; from where he backs up; in between he shuffles.
   const runTo = (62 + 40 * quick) * DEG, backFrom = (118 + 6 * quick) * DEG;
-  const kind = engaged && sp < 2.4 ? 3 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
-  const pocket = e.act ? 0 : holding ? 0.55 * (1 - smoothstep(0.6, 1.8, sp)) : e.hasBall && e.ai.runner ? 0.7 * (1 - smoothstep(1.8, 3.6, sp)) * smoothstep(1.5, 4, Math.hypot(a.ax, a.az)) : 0; // a runner picking his way keeps his feet alive
-  for (let i = 0; i < 4; i++) { const t = (i === kind ? 1 - (i === 3 ? 0 : pocket) : 0) + (i === 3 && kind !== 3 ? pocket : 0); a.fam[i] = jumped ? t : damp(a.fam[i], t, 10, dt); if (a.fam[i] < 0.002) a.fam[i] = 0; }
+  const grabs = !!e.hold && !e.body, pinned = !e.body && !!e.holds && e.holds.length > 0, busyFeet = engaged || grabs || pinned; // legs that push: short steps, never still
+  const kind = busyFeet && sp < 2.4 ? 3 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
+  const pocket = e.act || calm ? 0 : holding ? 0.55 * (1 - smoothstep(0.6, 1.8, sp)) : e.hasBall && e.ai.runner ? 0.7 * (1 - smoothstep(1.8, 3.6, sp)) * smoothstep(1.5, 4, Math.hypot(a.ax, a.az)) : 0; // a runner picking his way keeps his feet alive
+  for (let i = 0; i < 4; i++) { const t = (i === kind ? 1 - (i === 3 ? 0 : pocket) : 0) + (i === 3 && kind !== 3 ? pocket : 0); a.fam[i] = jumped ? t : damp(a.fam[i], t, kind === 3 && busyFeet ? 7 : 10, dt); if (a.fam[i] < 0.002) a.fam[i] = 0; }
   const sum = a.fam[0] + a.fam[1] + a.fam[2] + a.fam[3]; for (let i = 0; i < 4; i++) a.fam[i] /= sum;
   // Sides change only while the shuffle has no weight, or slowly enough to pass through zero speed.
   if (a.fam[2] < 0.05 || sp < 0.5) a.sideSign = a.dx >= 0 ? 1 : -1;
@@ -243,9 +258,9 @@ export function stepAnim(e, dt) {
   // A hit can give him three metres a second in one tick; his legs need a few to catch up with it.
   const go = smoothstep(0.6, 2.6, sp); a.go = jumped ? go : a.go + clamp(go - a.go, -0.12, 0.12);
   const walk = LIB.fwd[0].speed, busy = a.fam[3], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;
-  const rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (engaged ? 2.1 + 0.5 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0);
-  a.amp = rate > 0 ? sp / (rate * S) : 0; const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (engaged ? 1 : 0.55))); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
-  const old = a.phase; a.phase = (a.phase + rate * dt) % 1;
+  const rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (busyFeet ? 2.1 + 0.5 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0);
+  a.amp = rate > 0 ? sp / (rate * S) : 0; const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (busyFeet ? 1 : 0.55))); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
+  const old = a.phase; a.phase = (a.phase + rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 1.1) * dt) % 1;
   if (onGround && a.M > 0.4 && legs < 0.5) { if (a.phase < old) a.landed |= 1; if (old < 0.5 && a.phase >= 0.5) a.landed |= 2; }
 
   // ---- slow drivers
@@ -262,13 +277,17 @@ export function stepAnim(e, dt) {
   a.drop = damp(a.drop, up * (0.017 * Math.max(0, -fz) + 0.013 * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
-  let sit = 0; if (engaged) { const o = opponent(e); if (o) sit = clamp((1.12 - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z)) * 0.5, 0, 0.2); }
-  a.back = damp(a.back, sit, 8, dt);
+  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? clinch(e, a, dt) : 0; if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
+  const set = !engaged && !e.body && e.state === 'up' && !!e.block && e.block.kind === 'pass'; a.guard = damp(a.guard, set ? 1 : 0, 9, dt); a.feet = damp(a.feet, engaged ? 0.17 * a.tall - 0.42 * a.lean : 0, 7, dt);
+  a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); if (engaged) a.lost = a.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
+  const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
+  a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
   // ---- the standing pose under it all
-  const still = e.stance && LIB.poses[e.stance] !== undefined ? e.stance : !e.side ? (e.kind === 'official' ? 'stand' : a.idle) : 'ready';
+  a.ease = damp(a.ease, +calm, 5, dt); a.rest = damp(a.rest, calm && e.ai.idle === 'handsOnHips' && !e.act && sp < 1.9 && !e.hasBall ? 1 : 0, 5, dt); // after the whistle nobody stands ready
+  const still = e.stance && LIB.poses[e.stance] !== undefined ? e.stance : !e.side ? (e.kind === 'official' ? 'stand' : a.idle) : calm ? e.ai.idle || a.idle : 'ready';
   let changed = a.actKey !== before, released = false;
   if (still !== a.still) { if (a.M < 0.98) changed = true; if (!jumped) a.low = COILED[a.still] || 0; a.still = still; }
   a.low = damp(a.low, 0, 2.6, dt);
@@ -290,14 +309,13 @@ export function stepAnim(e, dt) {
 }
 
 const MAX_ARM = 21 * DEG, MAX_LEG = 24 * DEG; // the most a joint may turn in one tick
-/** Moves quaternion o of want back toward last until the step is no larger than max. Returns true when it had to. */
+/** Moves quaternion o of want back toward last until the step is no larger than max. True when it had to. */
 function hold(want, o, last, lo, max) {
   const d = want[o] * last[lo] + want[o + 1] * last[lo + 1] + want[o + 2] * last[lo + 2] + want[o + 3] * last[lo + 3], c = Math.abs(d);
   if (c > 0.99) return false; // under 16 degrees
   const h = Math.acos(Math.min(1, c)); if (2 * h <= max) return false;
   const t = max / (2 * h), sh = Math.sin(h), p = Math.sin((1 - t) * h) / sh, n = Math.sin(t * h) / sh * (d < 0 ? -1 : 1);
-  for (let k = 0; k < 4; k++) want[o + k] = last[lo + k] * p + want[o + k] * n;
-  return true;
+  for (let k = 0; k < 4; k++) want[o + k] = last[lo + k] * p + want[o + k] * n; return true;
 }
 const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, o, tq, 0, W.q, b * 4); qNorm(out, o); };
 
@@ -307,22 +325,27 @@ const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, 
  */
 function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
-  a.held[0] = a.held[1] = 0; build(e, V, jumped ? -1 : dt);
+  build(e, V, jumped ? -1 : dt);
+  if (e.engaged) { const c = B.chest, P = a.plate, s = V.scale, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2]; qRot(P, 0, V.q, c * 4, 0, (1.28 - cy) * s, (0.165 - cz) * s); qRot(P, 3, V.q, c * 4, s, 0, 0); qRot(P, 6, V.q, c * 4, 0, (1.50 - cy) * s, (0.12 - cz) * s); for (let k = 0; k < 3; k++) { P[k] += V.p[c * 3 + k]; P[6 + k] += V.p[c * 3 + k]; } } // where the other man's hands go: his breastplate, his left, the front of his shoulder pads
   const yaw = e.yaw + a.turn;
   for (let i = 0; i < 2; i++) {
-    if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw)); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
+    if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw), a.ease > 0.3 && !e.engaged && a.hand[i * 3 + 1] < 1.25); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
     for (let j = 0; j < 4; j++) localOf(V, LEG[i].upper + j, wantLeg, i * 16 + j * 4);
     a.curl[i] = jumped ? a.f[F.curl + i] : a.curl[i] + clamp(a.f[F.curl + i] - a.curl[i], -0.14, 0.14);
   }
   const leg = a.clip && (a.clip.name === 'kick' || a.clip.name === 'punt') ? MAX_LEG * 1.5 : MAX_LEG; // nothing a man does is as fast as a kick
-  if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, MAX_ARM); if (hold(wantLeg, o, a.leg0, o, leg)) a.held[o >> 4] = 1; }
+  let late = 0; if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, MAX_ARM); if (hold(wantLeg, o, a.leg0, o, leg)) late |= o < 16 ? 1 : 2; }
+  if (late && !e.body) for (let i = 0; i < 2; i++) if (late & 1 << i) { // a leg that cannot follow in time goes over the turf, not the short way through it
+    const L = LEG[i]; for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(V.q, b * 4, V.q, PARENT[b] * 4, wantLeg, i * 16 + j * 4); place(V, b, V.scale); }
+    lift(V, L.upper, 4, 0, L.end + 1, BALL_Y * V.scale * 0.8, 1, 0.08); localOf(V, L.upper, wantLeg, i * 16);
+  }
   a.arm.set(want); a.arm0.set(want); a.leg0.set(wantLeg);
 }
 
 /** Works out a.clip, a.actT and whether it is mirrored. a.actKey names the current choice, so a change can be noticed. */
 function chooseAction(e, a, dt) {
   const lies = e.state === 'down' || e.state === 'falling', rises = e.state === 'getup';
-  if (e.act && !(lies && !e.act.name.startsWith('getup') && a.lying)) {
+  if (e.act && !(lies && !e.act.name.startsWith('getup') && a.lying) && !(e.act.name === 'bull' && !e.engaged && a.act === e.act)) { // (nobody bull rushes the air)
     findClip(e.act, e.id, found);
     if (found.clip) {
       const c = LIB.clips[found.clip], fresh = a.act !== e.act;
@@ -344,7 +367,7 @@ function chooseAction(e, a, dt) {
       if (lies) { const f = e.v.x * Math.sin(e.yaw) + e.v.z * Math.cos(e.yaw); a.clip = LIB.clips[f > -0.6 ? 'fallFront' : 'fallBack']; a.lying = f > -0.6 ? 'front' : 'back'; }
       else { const front = a.hadBody ? faceDown(a.bodyW) : a.lying !== 'back'; a.clip = LIB.clips[front ? 'getupFront' : 'getupBack']; face(a, e, front); a.lying = ''; }
       a.act = want; a.mirrored = false; a.actT = 0; a.actKey = want;
-    } else a.actT = Math.min(a.clip.dur, a.actT + dt);
+    } else a.actT = Math.min(a.clip.dur, a.actT + dt * (1 - (e.ai && e.ai.lazy || 0)));
     return;
   }
   if (a.clip) { a.clip = null; a.act = null; a.actKey = ''; a.turnRate = 10; }
@@ -385,41 +408,65 @@ function look(e, a, yaw, dt, jumped) {
   a.lookW = jumped ? w : damp(a.lookW, w, 8, dt);
 }
 
+/** Holding on to a runner: how low he has him, whether he is being dragged along, and on which side of him his head is. */
+function grip(e, a, sy, cy, dt) {
+  const H = e.hold, c = H.c, along = c.v.x * sy + c.v.z * cy, across = c.v.x * cy - c.v.z * sy;
+  if (a.grab < 0.05) a.head = Math.abs(across) > 0.8 ? Math.sign(across) : e.id % 2 ? 1 : -1;
+  a.grabLow = damp(a.grabLow, clamp01((1.08 - H.h) / 0.42), a.grab < 0.05 ? 60 : 7, dt); a.haul = damp(a.haul, clamp(along / 3, -0.6, 1), 7, dt);
+  return 0.23 + 0.10 * a.haul;
+}
+
 const opponent = (e) => { const g0 = e.engaged, o = g0.o === e ? g0.d : g0.o; return o && o.p ? o : null; };
+/** In the middle of a swim or a rip: moves made with the arms, so the hands are off the other man and the feet under him. */
+const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip') && a.actT < a.clip.dur * 0.75;
+/** How far his chest is ahead of his hips in a block. */
+const reachOf = (a) => 0.235 + 0.15 * a.lean - 0.27 * a.tall;
+/**
+ * A man in a block: how much of it he is winning, -1 to 1, read from what the fight does (who gives ground, how good the grip
+ * is, a move that has just worked), and what that makes of him. The winner gets under his man with a flat back, feet behind him
+ * and his hands inside; the loser is stood up and walked back on his heels. Returns how far he has to sit back for the pads to meet.
+ */
+function clinch(e, a, dt) {
+  const g0 = e.engaged, h = g0.lead || g0, o = opponent(e); if (!o || !h.d || !h.o) return 0; const rusher = g0.d === e, dx = h.d.p.x - h.o.p.x, dz = h.d.p.z - h.o.p.z, l = Math.hypot(dx, dz) || 1, vn = ((h.vx || 0) * dx + (h.vz || 0) * dz) / l, grip = h.grip ?? 0.5;
+  let win = h.pass ? vn / 0.85 + 0.42 + 1.1 * (grip - 0.55) : vn / 1.1 + 1.1 * (grip - 0.45); if (h.burst > 0 && h.won) win -= 1.3; win = clamp(win + 0.16 * Math.sin(a.time * 2.6), -1, 1) * (rusher ? -1 : 1);
+  const lean = clamp01((h.pass && !rusher ? 0.10 : 0.62) + (h.pass && !rusher ? 0.25 : 0.45) * a.win) * (slips(a) ? a.clip.name === 'rip' ? 0.4 : 0 : 1), tall = clamp01(-1.1 * a.win - 0.22), k = a.engage < 0.05 ? 60 : slips(a) ? 14 : 6;
+  a.win = damp(a.win, win, a.engage < 0.05 ? 60 : 5, dt); a.lean = damp(a.lean, lean, k, dt); a.tall = damp(a.tall, tall, k, dt); a.outer = damp(a.outer, rusher ? smoothstep(-0.3, 0.2, -a.win) : smoothstep(0.2, -0.3, a.win), k, dt);
+  const his = o.anim && o.engaged ? reachOf(o.anim) : 0.2; return clamp(((h.pass ? 0.47 : 0.41) + 0.10 * (1 - grip) - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) + reachOf(a) + his) * 0.5, -0.04, 0.27);
+}
 
 /** Hands on something in the world: what the simulation asks for, or the other man's chest in a block. */
 function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
-  const H = a.hand;
+  const H = a.hand, free = engaged && slips(a), f = a.f, p = F.pelvis, up = 0.45 * sc, sh = f[1] * sc + up * (1 - 2 * (f[p] * f[p] + f[p + 2] * f[p + 2])), fore = f[2] * sc + up * 2 * (f[p + 1] * f[p + 2] + f[p + 3] * f[p]); // where his shoulders are: he may be bent or sit on the ground
   for (let s = 0; s < 2; s++) {
     const t = s ? e.hands.R : e.hands.L, sign = s ? -1 : 1; let w = clamp01(t.w), x = t.x, y = t.y, z = t.z;
-    if (engaged && w < 0.05) {
-      const g0 = e.engaged, o = opponent(e);
-      if (o) {
-        const dx = o.p.x - e.p.x, dz = o.p.z - e.p.z, l = Math.hypot(dx, dz) || 1, nx = dx / l, nz = dz / l, h = o.height || 1.88, inside = g0.o === e ? 0.12 : 0.17;
-        // Palms on the breastplate, the blocker's hands inside the rusher's; left is (nz, -nx) as seen by him.
-        const front = 0.38 - a.back; x = o.p.x - nx * front + nz * sign * inside; z = o.p.z - nz * front - nx * sign * inside; y = o.p.y + h * (g0.o === e ? 0.625 : 0.65); w = l < 1.25 ? 0.9 : 0;
+    if (engaged && w < 0.05 && !free) {
+      const o = opponent(e), oa = o && o.anim;
+      if (oa) { // palms on his breastplate; whoever is losing gets no further inside than the shoulder pads
+        // (each stands half a man to his own left, so it is the left hand that comes to his middle)
+        const P = oa.plate, u = a.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 : 0;
       }
     }
     if (w > 0.01) {
       // Arms do not reach through the back or across the field: what is out of range is let go.
-      const rx = x - e.p.x, rz = z - e.p.z, ahead = rx * sy + rz * cy, far = Math.hypot(rx, rz, y - e.p.y - 1.4 * sc);
+      const rx = x - e.p.x, rz = z - e.p.z, ahead = rx * sy + rz * cy, far = Math.hypot(rx - fore * sy, rz - fore * cy, y - e.p.y - sh);
       w *= smoothstep(-0.12, 0.2, ahead) * (1 - smoothstep(0.95, 1.3, far / sc));
     }
     if (w > 0.01) {
       if (a.handW[s] < 0.03 || jumped) { H[s * 3] = x; H[s * 3 + 1] = y; H[s * 3 + 2] = z; }
       else { const k = 1 - Math.exp(-26 * dt); H[s * 3] += mx; H[s * 3 + 2] += mz; H[s * 3] += (x - H[s * 3]) * k; H[s * 3 + 1] += (y - H[s * 3 + 1]) * k; H[s * 3 + 2] += (z - H[s * 3 + 2]) * k; }
     } else { H[s * 3] += mx; H[s * 3 + 2] += mz; }
-    a.handW[s] = damp(a.handW[s], w, 13, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
+    a.handW[s] = damp(a.handW[s], w, free ? 28 : 13, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
   }
 }
 
 /** Final foot targets in his frame (metres for his size): lean, then hold every planted foot where it landed. */
 const HOLD = 0.17; // how far the body may pull away from a planted foot before the foot has to move
 function plant(e, a, sc, sy, cy, dt, active) {
+  a.strain = 0;                                                  // how far the worst foot is from where it would like to be: the next step comes sooner
   const lx = Math.sin(a.leanX) * 0.9 * 0.62, lz = Math.sin(a.leanZ) * 0.9 * 0.62;
   for (let s = 0; s < 2; s++) {
     const l = F.leg + s * F.legSize, i = s * 3;
-    const x = (a.f[l] - lx + a.back * 0.45) * sc, z = (a.f[l + 2] - lz - a.back) * sc, wx = e.p.x + x * cy + z * sy, wz = e.p.z + z * cy - x * sy;
+    const x = (a.f[l] - lx + a.over) * sc, z = (a.f[l + 2] - lz - a.back + a.feet) * sc, wx = e.p.x + x * cy + z * sy, wz = e.p.z + z * cy - x * sy;
     a.leg[i] = x; a.leg[i + 1] = a.f[l + 1] * sc; a.leg[i + 2] = z;
     if (active && a.f[l + 10] > 0.5) {
       if (a.stepT[s] >= 0) { // a small corrective step: unhurried while standing, quick on the move
@@ -433,10 +480,10 @@ function plant(e, a, sc, sy, cy, dt, active) {
       // Pulled too far, a foot is picked up and set down again; it only drags when the other one is in the air too.
       if (d > lim && free) { a.stepT[s] = 0; a.stepC[s * 2] = cx; a.stepC[s * 2 + 1] = cz; }
       else if (d > lim) { cx *= lim / d; cz *= lim / d; a.lock[s * 2] = wx + cx; a.lock[s * 2 + 1] = wz + cz; }
-      a.corr[i] = cx; a.corr[i + 2] = cz;
+      a.corr[i] = cx; a.corr[i + 2] = cz; if (d > a.strain) a.strain = d;
       if (a.M < 0.35 && d > 0.06 * sc && a.stepT[s] < 0 && free && a.offT >= a.offDur * 0.4) { a.stepT[s] = 0; a.stepC[s * 2] = cx; a.stepC[s * 2 + 1] = cz; }
     } else {
-      a.down[s] = 0; a.stepT[s] = -1; const k = Math.exp(-13 * dt); a.corr[i] *= k; a.corr[i + 1] *= k; a.corr[i + 2] *= k;
+      a.down[s] = 0; a.stepT[s] = -1; const k = Math.exp(-(1.5 + 17 * smoothstep(0.006, 0.035, a.f[l + 1] - BALL_Y)) * dt); a.corr[i] *= k; a.corr[i + 1] *= k; a.corr[i + 2] *= k;
     }
   }
 }
@@ -451,8 +498,8 @@ function place(W, i, s) { const p = PARENT[i] * 3, i3 = i * 3; qRot(W.p, i3, W.q
 function part(out, o, r, ro, t) { out[o] = r[ro] * t; out[o + 1] = r[ro + 1] * t; out[o + 2] = r[ro + 2] * t; out[o + 3] = 1 - t + r[ro + 3] * t; qNorm(out, o); }
 
 /**
- * The animated body in world space. dt: 0 only draws; a tick moves the few things that have a speed of their own along, a negative
- * one sets them at once.
+ * The animated body in world space. dt: 0 only draws, with the legs finish() settled on; a tick moves the few things that have a
+ * speed of their own along, a negative one sets them at once. A tick needs no head, no fingers and only the arms that reach.
  */
 function build(e, W, dt = 0) {
   const a = e.anim, f = a.f, s = e.ph.scale || 1, yaw = e.yaw + a.turn, sy = Math.sin(yaw), cy = Math.cos(yaw), P = W.p, Q = W.q;
@@ -460,7 +507,7 @@ function build(e, W, dt = 0) {
   const calm = (1 - a.M) * (a.clip ? 0.3 : 1), breath = Math.sin(a.time * (1.5 + 1.6 * (1 - e.stamina)));
   // q0: heading, q4: lean as a small rotation in his own frame
   qAxis(q, 0, 0, 1, 0, yaw);
-  const coil = a.low * a.M * a.fam[0], run = a.go * (1 - (a.clip ? 0.7 : 0)) * a.fam[0], pitch = a.leanZ + coil * 0.5 + a.tipZ + a.post * run, roll = a.leanX + a.tipX + a.roll * Math.cos(TAU * (a.phase - 0.15)) * run;
+  const coil = a.low * a.M * a.fam[0], run = a.go * (1 - (a.clip ? 0.7 : 0)) * a.fam[0], pitch = a.leanZ + coil * 0.5 + a.tipZ + a.post * run + a.haul * a.grab * 0.22, roll = a.leanX + a.tipX + a.roll * Math.cos(TAU * (a.phase - 0.15)) * run;
   q[4] = pitch * 0.5; q[5] = 0; q[6] = -roll * 0.5; q[7] = 1; qNorm(q, 4); part(q, 8, q, 4, 0.72); part(q, 12, q, 4, 0.3);
   // pelvis
   qMul(q, 16, q, 0, q, 8); qMul(Q, 0, q, 16, f, F.pelvis); qNorm(Q, 0);
@@ -477,12 +524,12 @@ function build(e, W, dt = 0) {
 
   // hips over his ground point
   const sinX = Math.sin(a.leanX), sinZ = Math.sin(a.leanZ);
-  const rx = (f[0] + sinX * 0.34 + a.tipX * 0.86 + a.back * 0.45) * s, rz = (f[2] + sinZ * 0.34 + a.tipZ * 0.86 - a.back) * s;
+  const rx = (f[0] + sinX * 0.34 + a.tipX * 0.86 + a.over) * s, rz = (f[2] + sinZ * 0.34 + a.tipZ * 0.86 - a.back) * s;
   let ry = (f[1] - a.drop - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 - coil * 0.13 + breath * 0.004 * calm) * s;
   P[0] = e.p.x + rx * cy + rz * sy; P[2] = e.p.z + rz * cy - rx * sy;
   // A planted leg is never longer than it is: sink until both reach.
   let sink = 0;
-  for (let i = 0; i < 2; i++) {
+  if (dt !== 0) for (let i = 0; i < 2; i++) {
     const L = LEG[i], foot = L.end, l = F.leg + i * F.legSize, o = i * 3, fx = a.leg[o], fz = a.leg[o + 2];
     qMul(Q, foot * 4, q, 0, f, l + 3); qNorm(Q, foot * 4);
     const tx = e.p.x + fx * cy + fz * sy + a.corr[o], tz = e.p.z + fz * cy - fx * sy + a.corr[o + 2], ty = e.p.y + Math.max(BALL_Y * s, a.leg[o + 1] + a.corr[o + 1]);
@@ -505,19 +552,19 @@ function build(e, W, dt = 0) {
   qConj(q, 36, q, 20); qMul(q, 40, q, 36, q, 32); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k];
   const bend = 2 * Math.acos(Math.min(1, q[43])); if (bend > 1.35) { part(q, 44, q, 40, 1.35 / bend); qCopy(q, 40, q, 44); }
   if (dt === 0) qCopy(q, 40, a.neck, 0); else { if (dt > 0) hold(q, 40, a.neck, 0, 0.3); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k]; qCopy(a.neck, 0, q, 40); }
-  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); place(W, B.neck, s); place(W, B.head, s);
+  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); if (dt === 0) { place(W, B.neck, s); place(W, B.head, s); }
 
   // arms
   for (let i = 0; i < 2; i++) {
-    const first = i ? B.clavicleR : B.clavicleL;
+    if (dt !== 0 && a.handW[i] <= 0) continue; const first = i ? B.clavicleR : B.clavicleL;
     for (let j = 0; j < 4; j++) { const b = first + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.arm, i * 16 + j * 4); qNorm(Q, b * 4); place(W, b, s); }
-    fingers(W, i, a.curl[i], s);
+    if (dt === 0) fingers(W, i, a.curl[i], s);
   }
   // legs
   for (let i = 0; i < 2; i++) {
     const L = LEG[i], foot = L.end, l = F.leg + i * F.legSize, kx = f[l + 7], kz = f[l + 9];
     place(W, L.upper, s);
-    if (a.held[i]) { for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.leg0, i * 16 + j * 4); place(W, b, s); } continue; }
+    if (dt === 0) { for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.leg0, i * 16 + j * 4); place(W, b, s); } continue; }
     const fx = P[foot * 3], fy = P[foot * 3 + 1], fz = P[foot * 3 + 2];
     solveLimb(W, L, fx, fy, fz, kx * cy + kz * sy, f[l + 8], kz * cy - kx * sy);
     // toes stay flat while the heel comes up
@@ -529,16 +576,19 @@ function build(e, W, dt = 0) {
 }
 
 /** Arm by inverse kinematics to a world point for the palm, laid over the animated arm by weight. */
-function reachArm(W, a, i, s, sy, cy) {
+function reachArm(W, a, i, s, sy, cy, calm) {
   const L = ARM[i], P = W.p, Q = W.q, w = Math.min(1, a.handW[i]), u = L.upper, sign = i ? -1 : 1, tx = a.hand[i * 3], ty = a.hand[i * 3 + 1], tz = a.hand[i * 3 + 2];
   for (let j = 0; j < 12; j++) fkArm[j] = Q[u * 4 + j];
   let dx = tx - P[u * 3], dy = ty - P[u * 3 + 1], dz = tz - P[u * 3 + 2]; const d = Math.hypot(dx, dy, dz) || 1; dx /= d; dy /= d; dz /= d;
   // Open palm toward the target, fingers up and over; blended with how the animation holds the hand.
-  const fx = dx * 0.35, fy = 1 + dy * 0.2, fz = dz * 0.35, fl = Math.hypot(fx, fy, fz);
-  frameQuat(q, 48, fx / fl, fy / fl, fz / fl, dx, dy, dz); qMul(q, 52, q, 48, armRest[i], 0); qNlerp(q, 56, fkArm, 8, q, 52, 0.7);
+  if (a.grab > 0.5) { // round him: fingers across his back, palm toward the man who holds
+    const fx = -sign * 0.9 * cy + 0.3 * sy, fz = sign * 0.9 * sy + 0.3 * cy, px = -sign * 0.35 * cy - 0.9 * sy, pz = sign * 0.35 * sy - 0.9 * cy; frameQuat(q, 48, fx, 0, fz, px, 0, pz);
+  } else if (calm) { frameQuat(q, 48, dx, dy, dz, -sign * cy, 0, sign * sy); // a hand held out: fingers toward the other hand, palm in
+  } else { const fx = dx * 0.35, fy = 1 + dy * 0.2, fz = dz * 0.35, fl = Math.hypot(fx, fy, fz); frameQuat(q, 48, fx / fl, fy / fl, fz / fl, dx, dy, dz); }
+  qMul(q, 52, q, 48, armRest[i], 0); qNlerp(q, 56, fkArm, 8, q, 52, 0.7);
   qRot(tv, 0, q, 56, PALM[i][0] * s, PALM[i][1] * s, PALM[i][2] * s);
   // Elbow out and down, further out the higher the hand goes.
-  const high = clamp01(dy + 0.2), ox = sign * (0.55 + 0.6 * high), oy = -0.9 + 0.8 * high, oz = -0.35 + 0.35 * high;
+  const high = clamp01(dy + 0.2), k = a.grab, n = a.engage, wide = lerp(0.55 + 0.6 * high, 0.6 + 0.6 * a.outer, n), ox = sign * (wide * (1 - k) + 1.2 * k), oy = lerp(-0.9 + 0.8 * high, -1 + 1.1 * a.outer, n) * (1 - k) - 0.2 * k, oz = (-0.35 + 0.35 * high) * (1 - k);
   solveLimb(W, L, tx - tv[0], ty - tv[1], tz - tv[2], ox * cy + oz * sy, oy, oz * cy - ox * sy);
   qCopy(Q, L.end * 4, q, 56);
   if (w < 0.999) for (let j = 0; j < 3; j++) qNlerp(Q, (u + j) * 4, fkArm, j * 4, Q, (u + j) * 4, w);
@@ -573,7 +623,7 @@ function copyWorld(out, W) { out.p.set(W.p); out.q.set(W.q); out.scale = W.scale
 const LET_GO = 0.5; // seconds in which the pose physics left him in melts into the animation, joint by joint
 /** Remembers, joint by joint, how far the animation is from the body physics let go of. */
 function goLimp(e, a) {
-  const W = a.bodyW, A = build(e, V), D = a.limp; a.free = 0;
+  const W = a.bodyW, A = build(e, V), D = a.limp; a.free = 0; let deep = 0; for (let b = 0; b < N; b++) deep = Math.max(deep, -W.p[b * 3 + 1]); a.settle = Math.max(1, 8 / (1 + 40 * deep)); // the deeper he lay in it, the gentler he comes out
   for (let k = 0; k < 3; k++) a.limpHip[k] = W.p[k] - A.p[k];
   for (let b = 0; b < N; b++) {
     if (b) { localOf(W, b, tq, 8); localOf(A, b, tq, 4); } else { qCopy(tq, 8, W.q, 0); qCopy(tq, 4, A.q, 0); }
@@ -596,11 +646,33 @@ function settle(a, W) {
 }
 const animated = new Float64Array(N * 4);
 
+// what would sink into the turf first: bone, point at rest seen from it, radius
+const SOLID = [[B.hips, -0.075, 0, 0, 0.13], [B.hips, 0.075, 0, 0, 0.13], [B.chest, -0.15, 1.42 - REST[B.chest * 3 + 1], -0.01, 0.14], [B.chest, 0.15, 1.42 - REST[B.chest * 3 + 1], -0.01, 0.14], [B.head, 0, 1.76 - REST[B.head * 3 + 1], 0.02 - REST[B.head * 3 + 2], 0.145]].map((p) => [p[0], p[1] - (p[0] === B.chest ? REST[B.chest * 3] : 0), p[2], p[3], p[4]]);
+/** Turns bone b and the n - 1 after it (and the fingers) about b's own joint, up only, until joint k is y above the turf. */
+function lift(W, b, n, fingers, k, y, ease, most = 1.2) {
+  const P = W.p, Q = W.q, o = b * 3, c = k * 3, d = y - P[c + 1]; if (d <= 0) return;
+  const ox = P[o] - P[0], oz = P[o + 2] - P[2], ol = 0.12 / (Math.hypot(ox, oz) || 1), x = P[c] - P[o] + ox * ol, rise = P[c + 1] - P[o + 1], z = P[c + 2] - P[o + 2] + oz * ol, h = Math.hypot(x, z) || 1e-6, l = Math.hypot(P[c] - P[o], rise, P[c + 2] - P[o + 2]) || 1; // away from the body, also when it points straight down
+  const a = Math.min(most, Math.asin(clamp((rise + d) / l, -1, 1)) - Math.asin(clamp(rise / l, -1, 1))) * ease; if (a < 1e-3) return; qAxis(tq, 0, -z / h, 0, x / h, a);
+  for (let j = 0; j < n + (fingers ? 3 : 0); j++) { const t = j < n ? b + j : fingers + j - n; qMul(tq, 4, tq, 0, Q, t * 4); qCopy(Q, t * 4, tq, 4); if (j) place(W, t, W.scale); }
+}
+/** A man on the ground, or on his way up from it, lies on the grass and not in it: the trunk is lifted onto it, then elbows and hands, knees and feet. */
+function onTurf(e, W) {
+  const a = e.anim, P = W.p, s = W.scale; if (a.free >= 1 && e.state !== 'getup' && e.state !== 'down' && e.state !== 'falling') return W;
+  const ease = smooth(clamp01(a.free * a.settle)); if (ease === 0) return W;                 // the first moment is still exactly what physics left
+  let up = 0; for (const [b, x, y, z, r] of SOLID) { qRot(tv, 0, W.q, b * 4, x * s, y * s, z * s); up = Math.max(up, r * s - P[b * 3 + 1] - tv[1]); }
+  up *= ease; if (up > 0) for (let i = 1; i < P.length; i += 3) P[i] += up;
+  for (let i = 0; i < 2; i++) {
+    const L = LEG[i], H = ARM[i], c = i ? B.fingersR : B.fingersL; lift(W, L.upper, 4, 0, L.lower, 0.07 * s, ease); lift(W, L.lower, 3, 0, L.end, 0.05 * s, ease); lift(W, L.end, 2, 0, L.end + 1, BALL_Y * s, ease);
+    lift(W, H.upper, 3, c, H.lower, 0.055 * s, ease); lift(W, H.lower, 2, c, H.end, 0.05 * s, ease); lift(W, H.end, 1, c, c + 1, 0.03 * s, ease);
+  }
+  return W;
+}
+
 /** The animated pose: world hips, local rotations. Ignores p.body, so physics can use it as the target of the muscles. */
-export function evalPose(e, pose) { return poseFromWorld(settle(e.anim, build(e, V)), pose); }
+export function evalPose(e, pose) { return poseFromWorld(onTurf(e, settle(e.anim, build(e, V))), pose); }
 
 /** What to draw: every joint in the world. */
 export function poseWorld(e, W) {
   if (e.body && e.body.W) { copyWorld(W, e.body.W); return W; }
-  return settle(e.anim, build(e, W));
+  return onTurf(e, settle(e.anim, build(e, W)));
 }

@@ -27,7 +27,7 @@ export function stepBlocks(sim, dt) {
 function join(sim, o) {
   if (o.state !== 'up' || o.body || (o.ai.beatUntil ?? 0) > sim.t) return;
   const d = sim.players[o.block.on]; if (!d || d.state !== 'up' || d.body || d.lunge || d.hold || !d.onField) return;
-  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist > 1.0) return;
+  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist < 2.4) { const k = clamp01((2.4 - dist) / 1.2); o.crouch = k; if (!d.engaged) d.crouch = Math.max(d.crouch, 0.8 * k); } if (dist > 1.0) return;
   const nx = dx / dist, nz = dz / dist, face = Math.sin(o.yaw) * nx + Math.cos(o.yaw) * nz, back = Math.sin(d.yaw) * nx + Math.cos(d.yaw) * nz;
   if (face < 0.1 || back > 0.55) return;         // not in front of him, or it would be a block in the back
   const pass = o.block.kind === 'pass';
@@ -69,7 +69,7 @@ function fight(sim, g, dt) {
     if (!near) g.next = 0.2;
     else {
       g.next = rng.range(0.6, 0.95); const z = rng.normal((g.pass ? -1.45 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.7) ? (g.side > 0 ? 'swimR' : 'swimL') : 'rip');
-      if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : 0.55);
+      if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
       if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; shove(o, (name === 'bull' ? -nx : tx * -g.side) * 95, (name === 'bull' ? -nz : tz * -g.side) * 95, 1.2); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
       else if (z > -0.7) { g.grip = Math.max(0.2, g.grip - 0.22); g.burst = 0.18; }
       else if (z < -2.3) { g.grip = Math.min(1, g.grip + 0.25); shove(d, nx * 80, nz * 80, 1.25); }

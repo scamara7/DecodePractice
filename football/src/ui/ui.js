@@ -95,7 +95,7 @@ export function createUI(rootElement, bus) {
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.
     if (api.menuOpen !== menuWas) { menuWas = api.menuOpen; bus.emit('menu', { open: menuWas }); }
   }
-  let menuWas = null, scopeWas = null;
+  let menuWas = null, scopeWas = null, alarm = '';
   function draw(m, dt) {
     model = m;
     const k = m.teams[0].id + m.teams[1].id;
@@ -127,6 +127,7 @@ export function createUI(rootElement, bus) {
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
+    if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; if (alarm) talk.alarm(alarm); }
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
     const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).

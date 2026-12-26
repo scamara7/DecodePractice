@@ -19,6 +19,7 @@ import { loadSettings } from '../config.js';
 const DEAD = 0.16;               // of a stick's travel, both devices
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
 const TAP_MS = 280, HOLD_MS = 170;
+const REACH = { tackle: 320, hitstick: 320, dive: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
 const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
 const STICKY = new Set(['pass', 'run', 'air', 'def', 'defPre']);
@@ -53,7 +54,7 @@ export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
   let modeAt = 0, keys = loadKeys(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
   let aim = 0, charging = null;                       // who is holding the throw: 'key' 'mouse' 'pad' or a pointer id
-  let steered = false;
+  let steered = false, again = null;
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, camYaw: 0, actions: [] };
 
@@ -72,6 +73,7 @@ export function createInput(canvas, uiRoot, bus) {
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
     else push(name === 'look' ? { look: id } : name);
+    again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
     bus.emit('act', { name, id, device });
   }
   function charge(on, who) {
@@ -352,6 +354,7 @@ export function createInput(canvas, uiRoot, bus) {
     cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint;
     cmd.lookX = idle || !pad.on ? 0 : pad.rx; cmd.lookY = idle || !pad.on ? 0 : -pad.ry;
 
+    if (again) { if (mode !== 'def' || t > again.until) again = null; else if (!queue.length && !cmd.actions.length) push(again.name); }
     if (queue.length) { for (const q of queue) { cmd.actions.push(q.action); stamps.push(q.at); } queue.length = 0; }
     if (!cmd.actions.length) stamps.length = 0;
     // Nobody has run a tick for a while (a replay, a pause): what was pressed then does not count now.

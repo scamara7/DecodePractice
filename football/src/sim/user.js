@@ -10,6 +10,16 @@ import { fairCatch } from '../football/ai/special.js';
 
 export const CHARGE = 0.55;       // seconds of holding from the softest throw to the hardest
 
+/** The ball has changed hands, or lies there for anybody: from now on the offense is the side that tackles, its user too. */
+export const turned = (sim) => { const c = sim.carrier(), b = sim.ball; return !sim.play.special && (c ? c.team !== sim.play.offTeam : b.state === 'loose' && !!b.live); };
+/** Of the men on their feet the one who gets to the ball first: where the runner will be counts, not where he is. */
+function chaser(sim, list) {
+  const c = sim.carrier(), p = c ? c.p : sim.ball.p, v = c ? c.v : NONE; let best = null, bt = 1e9;
+  for (const e of list) { if (!e.onField || e.state !== 'up' || e.body) continue; let t = 0.5; for (let i = 0; i < 3; i++) t = Math.min(4, hypot2(p.x + v.x * t - e.p.x, p.z + v.z * t - e.p.z) / e.ph.vmax); if (e.engaged) t += 0.8; if (t < bt) { bt = t; best = e; } }
+  return best;
+}
+const NONE = { x: 0, z: 0 };
+
 /** Which entity the user controls right now. */
 export function userPlayer(sim) {
   const team = sim.settings.user; if (team === null || team === undefined) return null;
@@ -17,6 +27,7 @@ export function userPlayer(sim) {
   if (c && c.team === team) return play.offTeam === team && play.off?.kind === 'run' && !play.quick && c.id === play.qb && !c.ai.runner ? sim.slot('RB') || c : c;
   if (play.special) return play.offTeam !== team ? sim.players[play.userDef] || null : sim.players[play.special.away && (play.special.blocked || !isPlace(play.special.kind)) ? play.userCover : play.qb] || null;
   if (play.offTeam === team) {
+    if (turned(sim)) return sim.players[play.userCover] || chaser(sim, sim.offense()) || sim.players[play.qb];
     if (sim.ball.state === 'air' && sim.ball.to >= 0) return sim.players[sim.ball.to];
     return sim.players[play.qb] || null;
   }
@@ -28,7 +39,8 @@ const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 
 export function applyUser(sim, cmd, dt) {
   const e = userPlayer(sim); if (!e || sim.play.quick && sim.game.phase === 'live') return;
-  const g = sim.game, play = sim.play, sp = play.special, off = play.offTeam === e.team && !(sp && sp.away);
+  const g = sim.game, play = sim.play, sp = play.special, lost = play.offTeam === e.team && turned(sim), off = play.offTeam === e.team && !(sp && sp.away) && !lost;
+  if (!sp) { if (g.phase === 'presnap') play.userCover = -1; else if (lost && !(play.userCover >= 0)) play.userCover = e.id; } // he keeps the man he was given when the ball was lost
   for (const a of cmd.actions || []) {
     const name = typeof a === 'string' ? a : Object.keys(a)[0];
     if (sp && (kickInput(g, a) || name === 'fairCatch' && fairCatch(sim, sp, e))) continue;
@@ -106,7 +118,7 @@ export function cycleRead(sim, step) {
 }
 
 function switchDefender(sim) {
-  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, key = sim.play.special && sim.settings.user === sim.play.offTeam ? 'userCover' : 'userDef', now = sim.play[key]; let list = (sim.play.special && sim.settings.user === sim.play.offTeam ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
+  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, had = sim.settings.user === sim.play.offTeam, key = had ? 'userCover' : 'userDef', now = sim.play[key]; let list = (had ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
   if (pre) { // walk across the back seven from left to right
     list = list.filter((d) => !d.assign || d.assign.do !== 'rush').sort((a, b) => (b.p.x - a.p.x) * sim.play.dir); if (!list.length) return; const i = list.findIndex((d) => d.id === now); sim.play.userDef = list[(i + 1) % list.length].id; return;
   }

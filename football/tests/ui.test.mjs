@@ -157,13 +157,21 @@ test('the big button: a tap is the plain action, a flick the other one, a slide 
   r.input.poll('def');
   r.touch('pointerdown', 1, 330, 760, tackle); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('def'), ['tackle']);
   r.touch('pointerdown', 1, 330, 760, tackle); r.touch('pointermove', 1, 332, 720); r.touch('pointerup', 1, 332, 720); assert.deepEqual(r.take('def'), ['hitstick']);
-  r.touch('pointerdown', 1, 330, 760, tackle); r.take('def'); r.wait(200); assert.deepEqual(r.take('def'), ['tackle'], 'held still'); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('def'), []);
+  r.touch('pointerdown', 1, 330, 760, tackle); r.take('def'); r.wait(200); assert.deepEqual(r.take('def'), ['tackle'], 'held still'); r.wait(400); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('def'), [], 'letting go is not a second tackle');
   r.input.poll('pass');
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel'], 'the second half of a double tap on Snap is not a throw');
   r.wait(500);
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeEnd']);
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointermove', 1, 330, 800); r.touch('pointermove', 1, 330, 762); r.touch('pointerup', 1, 330, 762); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel', 'chargeStart', 'chargeEnd'], 'sliding back takes the offer back');
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointermove', 1, 330, 800); r.touch('pointerup', 1, 330, 800); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel', 'throwAway']);
+});
+
+test('a tackle asked for a step too early is still wanted a moment later, and not a moment longer', () => {
+  const r = rig(), tackle = new El({ act: 'tackle', up: 'hitstick' }), sw = new El({ act: 'switch' }), tap = (e) => { r.touch('pointerdown', 1, 330, 760, e); r.touch('pointerup', 1, 330, 760); };
+  r.input.poll('def'); tap(tackle); assert.deepEqual(r.take('def'), ['tackle']); r.wait(120); assert.deepEqual(r.take('def'), ['tackle'], 'he has not reached him yet'); r.wait(250); assert.deepEqual(r.take('def'), [], 'too late now');
+  tap(tackle); r.take('def'); assert.deepEqual(r.take('run'), [], 'the ball has changed hands'); r.input.poll('def'); assert.deepEqual(r.take('def'), []);
+  tap(tackle); r.take('def'); tap(sw); assert.deepEqual(r.take('def'), ['switch']); assert.deepEqual(r.take('def'), [], 'another man, another decision');
+  assert.equal(r.heard.filter((x) => x[0] === 'act' && x[1].name === 'tackle').length, 3, 'told once each');
 });
 
 test('menus take the keys, and what was pressed in them never reaches the field', () => {

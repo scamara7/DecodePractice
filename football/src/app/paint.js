@@ -38,7 +38,7 @@ function aimMark(sp) {
 }
 
 export class FieldPaint {
-  constructor(ground) { this.g = ground; this.eye = 0; }
+  constructor(ground) { this.g = ground; this.eye = 0; this.mine = -1; this.call = 0; }
 
   /** where(id) gives the position used for rendering, so rings never trail their man. */
   draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null }) {
@@ -65,7 +65,8 @@ export class FieldPaint {
       if (ballAt) g.glow(ballAt.x, ballAt.z, 0.5 + ballAt.y * 0.05, '#000000', 0.45);
     }
     if (user) {
-      const u = where(user.id);
+      const u = where(user.id); if (user.id !== this.mine) { this.mine = user.id; this.call = live ? 1 : 0; } // another man is his now: a wide ring closes round him, so that the eye finds him
+      if (this.call > 0) { this.call = Math.max(0, this.call - dt * 2.6); g.ring(u.x, u.z, 0.72 + 3.4 * this.call * this.call, INK.user, 1 - 0.5 * this.call, { width: 0.12 }); }
       g.ring(u.x, u.z, 0.72, INK.user, 1, { width: 0.09, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 });
       g.arrow(u.x + Math.sin(user.yaw) * 1.02, u.z + Math.cos(user.yaw) * 1.02, user.yaw, 0.17, INK.user, 0.95);
     }

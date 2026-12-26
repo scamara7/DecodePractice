@@ -10,6 +10,7 @@ import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { overall } from '../football/roster.js';
 import { meterModel } from '../football/special.js';
+import { turned } from '../sim/user.js';
 
 const _v = new THREE.Vector3(), _q = {};
 const TITLE = {
@@ -44,7 +45,7 @@ export class Hud {
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
-    if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.at = this.moment(sim, user, m.mode);
+    if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.loose = m.live && sim.ball.state === 'loose' && !!sim.ball.live; m.alarm = user === null || !m.live || app.screen !== 'game' ? '' : m.loose ? 'Loose ball. Run onto it.' : m.mode === 'def' && play.offTeam === user && !play.special ? 'They have it. Bring him down.' : ''; m.at = this.moment(sim, user, m.mode);
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
@@ -96,7 +97,7 @@ export class Hud {
     if (g.phase !== 'live') return 'watch';
     if (c && c.team === user) return play.offTeam === user && c.id === play.qb && !c.ai.runner && play.off.kind !== 'run' ? 'pass' : 'run';
     if (sim.ball.state === 'air' && sim.ball.kind === 'pass') return 'air';
-    return play.offTeam === user ? 'watch' : 'def';
+    return play.offTeam === user && !turned(sim) ? 'watch' : 'def'; // he who loses the ball is a tackler from that moment on
   }
 
   /** What the player is about to need: a tip can only be read while nothing moves (src/ui/learned.js). */

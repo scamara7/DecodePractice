@@ -15,6 +15,7 @@ import { B, N, PARENT, OFFSET, REST, TIP, makeWorldPose, poseFromWorld } from '.
 import { LEG, ARM, solveLimb, bulge, frameQuat } from './ik.js';
 import { F, FRAME, QUATS, readLibrary, mirrorFrames } from './library.js';
 import { ACTIONS, findClip } from './actions.js';
+import { HOLDS, makeGrapple, stepBlockPose, restBlockPose, handHolds } from './grapple.js';
 import { makeWait, takeStance, stepWait, lifted } from './waiting.js';
 import { clamp, clamp01, damp, headingOf, lerp, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
 
@@ -48,8 +49,9 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
+    grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
     leg: new Float64Array(6), corr: new Float64Array(6), lock: new Float64Array(4), down: Uint8Array.of(0, 0), stepT: Float64Array.of(-1, -1), stepC: new Float64Array(4),
@@ -157,8 +159,14 @@ function composeBase(a, out) {
   if (a.crouch > 0.001) { const p = L.poses.crouch * FRAME, k = a.crouch * (1 - 0.45 * a.go); mixLayer(out, L.data, p, POSE_CROUCH, k, 0); mixArm(out, L.data, p, 0, k * (1 - 0.4 * a.go)); mixArm(out, L.data, p, 1, k * (1 - 0.4 * a.go)); }
   if (a.guard > 0.001) for (let j = 0; j < 2; j++) { const p = (j ? L.poses.guardB : L.poses.guard) * FRAME, src = w.near < 0 ? L.flip : L.data, k = a.guard * (j ? w.mix : 1); mixLayer(out, src, p, POSE_CROUCH, k, 0); mixArm(out, src, p, 0, k); mixArm(out, src, p, 1, k); }
   if (a.engage > 0.001) {
-    for (let j = 0; j < 3; j++) { const k = j === 0 ? a.engage : a.engage * (j === 1 ? a.lean : a.tall), p = (j === 0 ? L.poses.engage : j === 1 ? L.poses.push : L.poses.beaten) * FRAME; if (k < 0.001) continue; mixLayer(out, L.data, p, POSE_BLOCK, k, 0); mixArm(out, L.data, p, 0, k); mixArm(out, L.data, p, 1, k); }
-    const heel = a.engage * a.lean * 0.38; if (heel > 0.004) { qAxis(tq, 0, 1, 0, 0, heel); for (let l = F.leg + 3; l < FRAME; l += F.legSize) { qMul(tq, 4, tq, 0, out, l); qCopy(out, l, tq, 4); } } // he pushes off his toes
+    const b = a.grapple; let over = 0;                         // one pose after the other, each over what is left of the ones before it
+    for (let j = 0; j < HOLDS.length; j++) {
+      const wj = b.w[j]; over += wj; if (wj < 0.004) continue; const k = a.engage * wj / over, src = j === 1 && b.side < 0 ? L.flip : L.data, p = L.poses[HOLDS[j]] * FRAME; mixLayer(out, src, p, POSE_BLOCK, k, 0); mixArm(out, src, p, 0, k); mixArm(out, src, p, 1, k);
+    }
+    qAxis(tq, 0, 0, 1, 0, b.yaw * a.engage); qAxis(tq, 4, 1, 0, 0, b.pitch * a.engage); qAxis(tq, 8, 0, 0, 1, b.roll * a.engage); qMul(tq, 12, tq, 0, tq, 4); qMul(tq, 0, tq, 12, tq, 8); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4);
+    for (let i = 0; i < 2; i++) { // he pushes off his toes, the back foot most
+      const l = F.leg + i * F.legSize, heel = a.engage * clamp01(b.w[2] * 0.42 + b.w[1] * 0.25 + ((i === 0) === (b.side > 0) ? -0.1 : 0.22) * (b.w[1] + b.w[2])); if (heel > 0.004) { qAxis(tq, 0, 1, 0, 0, heel); qMul(tq, 4, tq, 0, out, l + 3); qCopy(out, l + 3, tq, 4); }
+    }
   }
   if (a.qb > 0.001) { const p = L.poses.hold * FRAME; mixLayer(out, L.data, p, POSE_HOLD, a.qb * (1 - a.fam[5] - a.fam[6]), 0); mixArm(out, L.data, p, 0, a.qb * 0.97); mixArm(out, L.data, p, 1, a.qb * 0.97); }
   if (a.mesh > 0.001) { // the ball is about to change hands: he reaches out with it, or opens a pocket on the side it comes from
@@ -232,7 +240,7 @@ export function stepAnim(e, dt) {
   a.px = e.p.x; a.pz = e.p.z;
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
-  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.feet = a.lost = 0; }
+  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.lost = 0; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
     const k = 1 - Math.exp(-20 * dt), lim = 11;
@@ -302,11 +310,11 @@ export function stepAnim(e, dt) {
   a.drop = damp(a.drop, up * (0.017 * Math.max(0, -fz) + 0.013 * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
-  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? clinch(e, a, dt) : 0; if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
-  a.guard = damp(a.guard, set ? 1 : 0, 9, dt); a.feet = damp(a.feet, engaged ? 0.17 * a.tall - 0.42 * a.lean : 0, 7, dt);
-  a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); if (engaged) a.lost = a.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
+  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (!engaged) restBlockPose(a, dt); if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
+  a.guard = damp(a.guard, set ? 1 : 0, 9, dt);
+  a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
   const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
-  a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.win) : 0, 8, dt);
+  a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
@@ -448,20 +456,6 @@ function grip(e, a, sy, cy, dt) {
 const opponent = (e) => { const g0 = e.engaged, o = g0.o === e ? g0.d : g0.o; return o && o.p ? o : null; };
 /** In the middle of a swim or a rip: moves made with the arms, so the hands are off the other man and the feet under him. */
 const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip') && a.actT < a.clip.dur * 0.75;
-/** How far his chest is ahead of his hips in a block. */
-const reachOf = (a) => 0.235 + 0.15 * a.lean - 0.27 * a.tall;
-/**
- * A man in a block: how much of it he is winning, -1 to 1, read from what the fight does (who gives ground, how good the grip
- * is, a move that has just worked), and what that makes of him. The winner gets under his man with a flat back, feet behind him
- * and his hands inside; the loser is stood up and walked back on his heels. Returns how far he has to sit back for the pads to meet.
- */
-function clinch(e, a, dt) {
-  const g0 = e.engaged, h = g0.lead || g0, o = opponent(e); if (!o || !h.d || !h.o) return 0; const rusher = g0.d === e, dx = h.d.p.x - h.o.p.x, dz = h.d.p.z - h.o.p.z, l = Math.hypot(dx, dz) || 1, vn = ((h.vx || 0) * dx + (h.vz || 0) * dz) / l, grip = h.grip ?? 0.5;
-  let win = h.pass ? vn / 0.85 + 0.42 + 1.1 * (grip - 0.55) : vn / 1.1 + 1.1 * (grip - 0.45); if (h.burst > 0 && h.won) win -= 1.3; win = clamp(win + 0.16 * Math.sin(a.time * 2.6), -1, 1) * (rusher ? -1 : 1);
-  const lean = clamp01((h.pass && !rusher ? 0.10 : 0.62) + (h.pass && !rusher ? 0.25 : 0.45) * a.win) * (slips(a) ? a.clip.name === 'rip' ? 0.4 : 0 : 1), tall = clamp01(-1.1 * a.win - 0.22), k = a.engage < 0.05 ? 60 : slips(a) ? 14 : 6;
-  a.win = damp(a.win, win, a.engage < 0.05 ? 60 : 5, dt); a.lean = damp(a.lean, lean, k, dt); a.tall = damp(a.tall, tall, k, dt); a.outer = damp(a.outer, rusher ? smoothstep(-0.3, 0.2, -a.win) : smoothstep(0.2, -0.3, a.win), k, dt);
-  const his = o.anim && o.engaged ? reachOf(o.anim) : 0.2; return clamp(((h.pass ? 0.47 : 0.41) + 0.10 * (1 - grip) - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) + reachOf(a) + his) * 0.5, -0.04, 0.27);
-}
 
 /** Hands on something in the world: what the simulation asks for, or the other man's chest in a block. */
 function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
@@ -472,7 +466,7 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
       const o = opponent(e), oa = o && o.anim;
       if (oa) { // palms on his breastplate; whoever is losing gets no further inside than the shoulder pads
         // (each stands half a man to his own left, so it is the left hand that comes to his middle)
-        const P = oa.plate, u = a.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 : 0;
+        const P = oa.plate, u = a.grapple.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 * handHolds(a, s) : 0;
       }
     }
     if (w > 0.01) {
@@ -495,7 +489,7 @@ function plant(e, a, sc, sy, cy, dt, active) {
   const lx = Math.sin(a.leanX) * 0.9 * 0.62, lz = Math.sin(a.leanZ) * 0.9 * 0.62;
   for (let s = 0; s < 2; s++) {
     const l = F.leg + s * F.legSize, i = s * 3;
-    const x = (a.f[l] - lx + a.over) * sc, z = (a.f[l + 2] - lz - a.back + a.feet) * sc, wx = e.p.x + x * cy + z * sy, wz = e.p.z + z * cy - x * sy;
+    const x = (a.f[l] - lx + a.over + (s ? -a.grapple.wide : a.grapple.wide)) * sc, z = (a.f[l + 2] - lz - a.back + a.grapple.feet + ((s === 0) === (a.grapple.side > 0) ? a.grapple.split : -a.grapple.split)) * sc, wx = e.p.x + x * cy + z * sy, wz = e.p.z + z * cy - x * sy;
     a.leg[i] = x; a.leg[i + 1] = a.f[l + 1] * sc; a.leg[i + 2] = z;
     if (active && a.f[l + 10] > 0.5) {
       if (a.stepT[s] >= 0) { // a small corrective step: unhurried while standing, quick on the move
@@ -617,7 +611,7 @@ function reachArm(W, a, i, s, sy, cy, calm) {
   qMul(q, 52, q, 48, armRest[i], 0); qNlerp(q, 56, fkArm, 8, q, 52, 0.7);
   qRot(tv, 0, q, 56, PALM[i][0] * s, PALM[i][1] * s, PALM[i][2] * s);
   // Elbow out and down, further out the higher the hand goes.
-  const high = clamp01(dy + 0.2), k = a.grab, n = a.engage, wide = lerp(0.55 + 0.6 * high, 0.6 + 0.6 * a.outer, n), ox = sign * (wide * (1 - k) + 1.2 * k), oy = lerp(-0.9 + 0.8 * high, -1 + 1.1 * a.outer, n) * (1 - k) - 0.2 * k, oz = (-0.35 + 0.35 * high) * (1 - k);
+  const high = clamp01(dy + 0.2), k = a.grab, n = a.engage, wide = lerp(0.55 + 0.6 * high, 0.6 + 0.6 * a.grapple.outer, n), ox = sign * (wide * (1 - k) + 1.2 * k), oy = lerp(-0.9 + 0.8 * high, -1 + 1.1 * a.grapple.outer, n) * (1 - k) - 0.2 * k, oz = (-0.35 + 0.35 * high) * (1 - k);
   solveLimb(W, L, tx - tv[0], ty - tv[1], tz - tv[2], ox * cy + oz * sy, oy, oz * cy - ox * sy);
   qCopy(Q, L.end * 4, q, 56);
   if (w < 0.999) for (let j = 0; j < 3; j++) qNlerp(Q, (u + j) * 4, fkArm, j * 4, Q, (u + j) * 4, w);

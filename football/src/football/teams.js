@@ -90,7 +90,7 @@ const STL = {
 };
 
 // ---- Columbus: iron plates for sleeves, riveted on, and the glow of the furnace through one seam of the leg.
-const MOLTEN = '#D63C17', IRON = '#1B1E21', STEEL = '#8E989F', ASH = '#EEF0F1', PLATED = { cut: 'plates', trim: 'outline', weave: 'forged', pants: 'seam' };
+const MOLTEN = '#D63C17', IRON = '#1B1E21', STEEL = '#A2ABB1', ASH = '#EEF0F1', PLATED = { cut: 'plates', trim: 'outline', weave: 'forged', pants: 'seam' };
 const COL = {
   id: 'COL', city: 'Columbus', nick: 'Ironclads', abbr: 'COL', stadium: 'Foundry Stadium',
   colors: { primary: MOLTEN, secondary: IRON, accent: STEEL, dark: IRON, onPrimary: '#FFFFFF' },
@@ -109,9 +109,9 @@ const MEM = {
   colors: { primary: VELVET, secondary: ROSE, accent: PEARL, dark: WINE, onPrimary: '#F2CDBB' },
   style: 'Movement passing, screens and motion, disguised zone',
   uniforms: {
-    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, WINE, PEARL, ROSE, WINE, ROSE], [PEARL, VELVET], [VELVET, ROSE], [PEARL, WINE, WINE], TAILORED),
-    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, VELVET, VELVET, ROSE, VELVET, ROSE], [VELVET, ROSE], [VELVET, ROSE], [PEARL, VELVET, IVORY], TAILORED),
-    alt: kit('Black tie', [WINE, 'metallic', ROSE, [ROSE, 0.2], [VELVET, 0.5]], [WINE, VELVET, ROSE, WINE, ROSE, ROSE], [WINE, ROSE], [WINE, ROSE], [WINE, WINE, WINE], { ...TAILORED, trim: 'inline' }),
+    home: kit('Velvet', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [VELVET, WINE, PEARL, ROSE, WINE, ROSE, '#3F0820'], [PEARL, VELVET], [VELVET, ROSE], [PEARL, WINE, WINE], TAILORED),
+    away: kit('Pearl', [VELVET, 'metallic', ROSE, [WINE, 0.6], [ROSE, 0.3]], [IVORY, VELVET, VELVET, ROSE, VELVET, ROSE, '#46092A'], [VELVET, ROSE], [VELVET, ROSE], [PEARL, VELVET, IVORY], TAILORED),
+    alt: kit('Black tie', [WINE, 'metallic', ROSE, [ROSE, 0.2], [VELVET, 0.5]], [WINE, VELVET, ROSE, WINE, ROSE, ROSE, WINE], [WINE, ROSE], [WINE, ROSE], [WINE, WINE, WINE], { ...TAILORED, trim: 'inline' }),
   },
 };
 

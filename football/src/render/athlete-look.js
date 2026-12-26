@@ -111,7 +111,7 @@ export class LookTable {
       raw(SLOT.place, ...digitPlaces(team.id, Math.max(0, n)), TRIM[J.trim] ?? TRIM.outline, 0);
       put(SLOT.shade, J.shade || J.outline || J.number, look.captain ? Math.min(4, look.captain) : -1);
       // the name in the colour of the number, unless the shoulders behind it swallow that
-      const behind = J.yoke && J.cut !== 'check' && J.cut !== 'plates' ? J.yoke : J.base; put(SLOT.sewn, [J.number, J.outline, bright(behind) > 0.25 ? '#101113' : '#F2F2EF'].find((c) => Math.abs(Math.cbrt(bright(c)) - Math.cbrt(bright(behind))) > 0.24), 1);
+      const behind = J.yoke && J.cut !== 'check' ? J.yoke : J.base; put(SLOT.sewn, [J.number, J.outline, bright(behind) > 0.25 ? '#101113' : '#F2F2EF'].find((c) => Math.abs(Math.cbrt(bright(c)) - Math.cbrt(bright(behind))) > 0.24), 1);
       const ps = u.pants.stripe || [];
       put(SLOT.pants, u.pants.base, Math.min(3, ps.length));
       for (let k = 0; k < 3; k++) put(SLOT.pants0 + k, ps[k] || u.pants.base);

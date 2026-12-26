@@ -57,26 +57,26 @@ void paintJersey(inout Paint o, inout Where w) {
   o.color = base.rgb; o.rough = 0.74; o.sheen = 0.45;
   // metres around the opening of the sleeve, 0 on top; metres over the shoulder, 0 on its ridge, forward and down the chest positive
   float ring = atan(p.z + 0.050, p.y - 1.445) * 0.085, over = p.z + 0.035 + sign(p.z + 0.035) * max(1.600 - p.y, 0.0), line = 0.0, d;
-  float sleeve = smoothstep(1.375, 1.385, p.y) * step(0.15, ax), rivet = 0.0;
+  float sleeve = smoothstep(1.375, 1.385, p.y) * step(0.15, ax), rivet = 0.0; const float NAPE = 1.464;      // on the back every second colour ends in a level line between the name and the number
   if (shape == ${CUT.bolt}) {
-    float t = ax + 0.010, y = 1.572 - 0.60 * ax + 0.062 * (edgeOf(t, ${f(EDGE.bolt)}) - 0.5); if (back > 0.5) y = min(y, 1.486);
-    d = (p.y - y) * 0.80; o.color = mix(o.color, yoke.rgb, above(d, 0.0)); line = band(d, -0.0075, 0.0075) * step(0.035, ax + back);
+    float t = ax + 0.030, y = 1.590 - 0.62 * ax + 0.105 * (edgeOf(t, ${f(EDGE.bolt)}) - 0.5); if (back > 0.5) y = min(y, NAPE);
+    d = (p.y - y) * mix(0.62, 0.9, back); o.color = mix(o.color, yoke.rgb, above(d, 0.0)); line = band(d, -0.0125 + 0.006 * back, 0.0060 * (1.0 - 0.4 * back));
   } else if (shape == ${CUT.ridge}) {
-    float y = 1.462 + 0.060 * edgeOf(p.x, ${f(EDGE.ridge)}); if (back > 0.5) y = 1.470 + 0.020 * edgeOf(p.x, ${f(EDGE.ridge)}); d = p.y - y;
+    float y = 1.462 + 0.060 * edgeOf(p.x, ${f(EDGE.ridge)}); if (back > 0.5) y = NAPE - 0.004; d = p.y - y;
     o.color = mix(o.color, yoke.rgb, above(d, 0.0)); line = band(d, -0.0085, 0.0);
   } else if (shape == ${CUT.plates} || shape == ${CUT.check}) {
-    d = dot(vec2(ax, p.y) - vec2(0.196, 1.385), vec2(0.875, 0.484));                              // a seam from the collar to the armpit
+    d = dot(vec2(ax, p.y) - vec2(0.196, 1.385), vec2(0.875, 0.484)); if (back > 0.5 && shape == ${CUT.plates}) d = max(d, p.y - NAPE);                              // a seam from the collar to the armpit
     float on_ = above(d, 0.0) * smoothstep(1.375, 1.385, p.y + max(ax - 0.21, 0.0));
     if (shape == ${CUT.check}) { vec2 c = vec2(hem, over) / 0.054, e = fwidth(c) + 1e-4, k = smoothstep(vec2(0.25) - e, vec2(0.25) + e, abs(fract(c) - 0.5)); o.color = mix(o.color, mix(base.rgb, yoke.rgb, (k.x + k.y) * 0.5), on_); }
     else o.color = mix(o.color, yoke.rgb, on_);
     line = band(d, -0.0035, 0.0035) * smoothstep(1.375, 1.385, p.y);
     if (shape == ${CUT.plates}) { float a = dot(vec2(ax, p.y), vec2(-0.484, 0.875)); rivet = (1.0 - smoothstep(0.0032, 0.0046, length(vec2(d - 0.0135, (fract(a / 0.026) - 0.5) * 0.026)))) * on_ * clamp(1.6 - px * 500.0, 0.0, 1.0); }
   } else if (shape == ${CUT.fan}) {
-    vec2 g = vec2(ax - 0.050, over); float r = length(g), t = atan(g.y, g.x) / 0.21, w_ = 0.5 * fwidth(t) + 1e-4, on_ = 1.0 - above(r, 0.200 - 0.055 * back);
-    float ray = smoothstep(-w_, w_, abs(fract(t) - 0.5) - 0.25) * on_ * above(r, 0.030); o.color = mix(o.color, yoke.rgb, ray);
-    line = max(band(r, 0.200 - 0.055 * back, 0.2055 - 0.055 * back), band(r, 0.2110 - 0.055 * back, 0.2165 - 0.055 * back)) * step(0.0, over + 0.25);
+    vec2 g = vec2(ax - 0.050, over); float r = length(g), t = atan(g.y, g.x) / 0.21, w_ = 0.5 * fwidth(t) + 1e-4; d = back > 0.5 ? p.y - NAPE - 0.012 : (0.196 - r) * step(0.0, over);
+    float in_ = above(d, 0.0), ray = smoothstep(-w_, w_, abs(fract(t) - 0.5) - 0.25) * in_ * above(r, 0.026) * (1.0 - back * step(over, -0.05)); o.color = mix(o.color, yoke.rgb, in_); o.color = mix(o.color, s1, ray);
+    line = max(band(d, -0.0060, 0.0), band(d, -0.0165, -0.0105));
   } else if (shape == ${CUT.western}) {
-    float y = back > 0.5 ? 1.484 + 0.10 * max(ax - 0.12, 0.0) : 1.476 + 0.44 * abs(ax - 0.112); d = (p.y - y) * mix(0.90, 1.0, back); o.color = mix(o.color, yoke.rgb, above(d, 0.0));
+    float y = back > 0.5 ? NAPE : 1.476 + 0.44 * abs(ax - 0.112); d = (p.y - y) * mix(0.90, 1.0, back); o.color = mix(o.color, yoke.rgb, above(d, 0.0));
     float dash = step(0.22, fract(ax * 170.0)); line = max(band(d, 0.0045, 0.0062), band(d, 0.0095, 0.0112)) * mix(0.8, dash, near); 
   } 
   o.color = mix(o.color, s0.rgb, line * (shape == ${CUT.check} ? 0.0 : 1.0));
@@ -97,7 +97,7 @@ void paintJersey(inout Paint o, inout Where w) {
   float print = 0.0, thread = 0.0;
   if (n1.a > -0.5) {
     vec2 q = vec2(back > 0.5 ? -p.x : p.x, p.y); float size = 0.0;
-    if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.360 : 0.304; q.y -= back > 0.5 ? 1.330 : 1.343; }
+    if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.346 : 0.304; q.y -= back > 0.5 ? 1.318 : 1.343; }
     else if (bn.y > 0.45 && ax > 0.10 && hem > 0.030) { size = 0.120; q = vec2(-side * (p.z + 0.020), 0.182 - ax); }
     if (size > 0.0) {
       float s = figures(q, size, n0.a, n1.a, yoke.a), e = soft(q, size), rim = place.z > ${f(TRIM.plain + 0.5)} && place.z < ${f(TRIM.shade - 0.5)} ? 5.0 : 0.0;
@@ -106,12 +106,12 @@ void paintJersey(inout Paint o, inout Where w) {
       } else if (place.z > ${f(TRIM.double - 0.5)} && place.z < ${f(TRIM.double + 0.5)}) { print = smoothstep(-e, e, s + 9.0); o.color = mix(o.color, slot(${SLOT.shade}).rgb, print); }
       if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, n1.rgb, a); }
       float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, n0.rgb, fill);
-      if (place.z > ${f(TRIM.inline - 0.5)}) o.color = mix(o.color, n1.rgb, smoothstep(-e, e, s - 4.0) * (1.0 - smoothstep(-e, e, s - 6.8)));
+      if (place.z > ${f(TRIM.inline - 0.5)}) o.color = mix(o.color, n1.rgb, smoothstep(-e, e, s - 4.6) * (1.0 - smoothstep(-e, e, s - 6.4)) * (1.0 - smoothstep(0.9, 2.2, e)));
       thread = near * fill * (1.0 - smoothstep(0.5, 1.0, abs(s - 1.7))) * step(0.35, fract((q.x + q.y) * 420.0));        // the zigzag that holds it
     }
   }
-  if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.525) < 0.040) {
-    vec2 t = vec2(-p.x / ${f(PLATE.w * PLATE.metre)} + 0.5, 0.5 - (p.y - 1.520 + 0.26 * p.x * p.x) / ${f(PLATE.h * PLATE.metre)});
+  if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.525) < 0.045) {
+    vec2 t = vec2(-p.x / ${f(PLATE.w * PLATE.metre)} + 0.5, 0.5 - (p.y - 1.527 + 0.30 * p.x * p.x) / ${f(PLATE.h * PLATE.metre)});
     if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) {
       float row = slot(${SLOT.extra}).x, e = clamp(fwidth(t.y) * ${f(PLATE.h * 0.7)}, 0.4, 3.0), s = (texture2D(uNames, vec2(t.x, (row + clamp(t.y, 0.03, 0.97)) / uPeople)).r - 0.50196) * ${f(PLATE.reach * 2)};
       float a = smoothstep(-e, e, s); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a);

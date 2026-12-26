@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7500113;
+export const TOTAL = 7502916;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
@@ -98,11 +98,14 @@ export const FILES = {
  "src/main.js": 2817,
  "src/render/angles.js": 4630,
  "src/render/athlete-atlas.js": 6918,
+ "src/render/athlete-cloth.js": 13457,
  "src/render/athlete-folds.js": 8307,
+ "src/render/athlete-head.js": 9045,
  "src/render/athlete-look.js": 10892,
  "src/render/athlete-mesh.js": 2372,
+ "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,
- "src/render/athlete-shader.js": 36697,
+ "src/render/athlete-shader.js": 15883,
  "src/render/athlete.js": 10742,
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 15737,

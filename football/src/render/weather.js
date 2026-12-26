@@ -41,7 +41,10 @@ void main() {
 }`;
 const SPLASH_FRAGMENT = /* glsl */`
 varying vec2 vQ; varying float vAge, vFade; uniform vec3 uColor;
-void main() { float rim = abs(vQ.x) - (.25 + .6 * vQ.y), a = smoothstep(.34, .0, abs(rim)) * smoothstep(0., .15, vQ.y) * smoothstep(1., .5, vQ.y) + .5 * smoothstep(.5, 0., length(vQ * vec2(1., 2.6))); a *= (1. - vAge) * vFade * .55; if (a < .01) discard; gl_FragColor = vec4(uColor, a); }`;
+void main() {
+  float ring = length(vec2(vQ.x, (vQ.y - .28) * 2.6)), drop = length(vec2(vQ.x * 3.2 + .3, (vQ.y - .25 - .6 * vAge) * 3.2));
+  float a = (.55 * smoothstep(.30, .0, abs(ring - .20 - .55 * vAge)) + .7 * smoothstep(1., .2, drop)) * (1. - vAge) * vFade * .55; if (a < .01) discard; gl_FragColor = vec4(uColor, a);
+}`;
 
 export function createWeather({ config, group }) {
   const n = Math.round(11000 * config.particles), seed = new Float32Array(n * 4); let k = 5; for (let i = 0; i < seed.length; i++) { k = (k * 48271) % 2147483647; seed[i] = k / 2147483647; }

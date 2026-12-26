@@ -11,6 +11,8 @@ const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
 const TILE = 1.44;                                           // metres of turf in one tile of blades
 export const SOD = 0.018;                                    // the grass stands this high over the ground: shoes sink into it
+/** Homes that play on artificial turf: olive fibres of plastic, all of one length, filled with black rubber. */
+const PLASTIC = new Set(['SLC', 'STL', 'COL']);
 const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
 
 // ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
@@ -123,7 +125,7 @@ void main() {
 // shoes and lie flat where somebody stands or lies. aRoot: place in the patch, lean and length; aPatch: middle of the patch, turn, tone.
 const BLADE_VERTEX = /* glsl */`
 attribute vec4 aRoot; attribute vec4 aPatch; attribute float aTone; varying vec3 vWorld; varying vec3 vToEye; varying vec4 vBlade;
-uniform mat3 uShadeTo; uniform float uSlabSize, uPixel, uFar, uSnow, uWet; uniform sampler2D uWear;
+uniform mat3 uShadeTo; uniform float uSlabSize, uPixel, uFar, uSnow, uWet, uPlastic; uniform sampler2D uWear;
 #include <common>
 #include <fog_pars_vertex>
 #include <shadowmap_pars_vertex>
@@ -132,7 +134,7 @@ void main() {
   float c = cos(aPatch.z), s = sin(aPatch.z); vec2 root = aPatch.xy + mat2(c, -s, s, c) * aRoot.xy, lean = mat2(c, -s, s, c) * vec2(cos(aRoot.z), sin(aRoot.z));
   vec3 eye = cameraPosition - vec3(root.x, ${SOD.toFixed(3)}, root.y); float far = length(eye), pixel = far * uPixel; vec3 at = uShadeTo * vec3(root, 1.); at.xy /= at.z;
   float press = at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.495))) ? touching(at.xy, uSlabSize * .5 / at.z) : 0.; vec4 marks = textureLod(uWear, root / vec2(${(WEAR.x * 2).toFixed(1)}, ${(WEAR.z * 2).toFixed(1)}) + .5, 0.);
-  float tall = aRoot.w * smoothstep(uFar, uFar * .55, far) * (1. - .72 * press * press) * (1. - .55 * marks.g) * (1. - .65 * uSnow) * (abs(root.x) < 41. ? 1. : 0.), t = position.y;
+  float tall = mix(aRoot.w, .021, .75 * uPlastic) * smoothstep(uFar, uFar * .55, far) * (1. - .72 * press * press) * (1. - .55 * marks.g) * (1. - .65 * uSnow) * (abs(root.x) < 41. ? 1. : 0.), t = position.y;
   vec2 side = normalize(vec2(eye.z, -eye.x)), bend = lean * (.45 + 1.3 * press + .25 * uWet) * tall * t * t; float wide = max(${(0.0012).toFixed(4)}, pixel * .55) * (1. - .75 * t * t);
   vec4 worldPosition = vec4(root.x + bend.x + side.x * position.x * wide, ${(SOD - 0.004).toFixed(3)} + tall * t * (1. - .25 * t), root.y + bend.y + side.y * position.x * wide, 1.), mvPosition = viewMatrix * worldPosition;
   vec3 transformedNormal = normalMatrix * vec3(0., 1., 0.);
@@ -154,7 +156,7 @@ varying vec4 vBlade;                                                            
 #endif
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
 uniform mat3 uShadeTo; uniform float uSunMap, uSlabSize; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
-uniform vec4 uEdge; uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
+uniform vec4 uEdge; uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge, uPlastic;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -189,11 +191,14 @@ void main() {
   // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
   float cell = p.y / ${f(5 * YD)}, edge = w.y / ${f(5 * YD)} * .7 + .045, tri = abs(fract((cell + (fine - .5) * .05) * .5) - .5) * 2.;
   float band = smoothstep(.5 - edge * .5, .5 + edge * .5, tri) * 2. - 1.;
-  float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
+  float lean = band * V.z; float mow = (band * .050 - lean * .075 * smoothstep(.95, .4, V.y)) * (1. - .55 * uPlastic);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 deep = vec3(.094, .166, .042), pale = vec3(.150, .228, .060);
+  vec3 deep = mix(vec3(.094, .166, .042), vec3(.077, .095, .030), uPlastic), pale = mix(vec3(.150, .228, .060), vec3(.122, .144, .049), uPlastic);
   vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .62 + (fine - .5) * .30, 0., 1.)) * tone;
+#ifndef BLADE
+  float rubber = uPlastic * close * smoothstep(.40, .16, blades.r); col = mix(col, vec3(.020, .021, .021), rubber * .75);        // black crumbs between the fibres
+#endif
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in, a little at kickoff, plenty at the end -------
@@ -205,6 +210,7 @@ void main() {
   float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, single = (blades.g * 1.6 + blades.b * 1.2 - .9);     // single: another number for every blade
   float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-.20, .20, thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
   float torn = marks.r * smoothstep(.16, .60, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .10, chip * .6 + heap * .4 + used * .30 - .87 + (blades.r - .43) * .22) * step(.05, used) + torn, 0., 1.);
+  float flat_ = uPlastic * clamp(used * .8 + marks.g * .3, 0., 1.); straw *= 1. - uPlastic; worn *= 1. - uPlastic; col = mix(col, vec3(.145, .165, .085) * (.4 + 1.3 * blades.r), flat_ * .45);
   col = mix(col, vec3(.300, .262, .092) * (.25 + 1.6 * blades.r), straw * mix(.34, .60, close));
   col = mix(col, vec3(.200, .128, .058) * (.30 + 1.6 * blades.r), worn * (1. - .45 * step(.52, blades.r) * close) * .72);
   N = normalize(mix(N, vec3(0., 1., 0.), worn * .4));
@@ -294,7 +300,7 @@ void main() {
   col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.02, 1.10, .80), against * lit * (1. - white));
   // sheen: grass is a forest of tiny waxy mirrors
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);
-  col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.006 + .016 * grazing) * (1. - white * .6) * (.4 + .6 * tone);
+  col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.006 + .016 * grazing) * (1. + 1.6 * uPlastic) * (1. - white * .6) * (.4 + .6 * tone);
   if (uWet > .5) {
     // a wet field shines toward the lamps. They stand in banks all round, so there is always one straight ahead: the
     // blades draw each bank out into a long soft streak, standing water shows it hard. Far away the field mirrors the stands.
@@ -386,14 +392,14 @@ const paintOf = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); 
 export async function createField(renderer, { home, config, light, group }) {
   const size = config.turf, tile = new THREE.DataTexture(turfTile(size), size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.generateMipmaps = true; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy()); tile.needsUpdate = true;
   const [letters, logo] = await Promise.all([lettering(home, config), midfield(renderer, home, config.logo)]), wear = wearMap(renderer, config.stamp);
-  const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 }, uAge: { value: 0 } };
+  const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 }, uAge: { value: 0 }, uPlastic: { value: PLASTIC.has(home.id) ? 1 : 0 } };
   const material = new THREE.ShaderMaterial({ lights: true, fog: true, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
   Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads
   const plane = new THREE.PlaneGeometry(HALF_X * 2, HALF_Z * 2, 4, 6); plane.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(plane, material); mesh.position.y = SOD; mesh.receiveShadow = true; mesh.name = 'field'; mesh.renderOrder = 10; group.add(mesh);
   Object.assign(material.uniforms, { uPixel: { value: 0.001 }, uFar: { value: 1 } }); const blades = config.blades ? createBlades(material.uniforms, config.blades) : null; if (blades) group.add(blades.group);
   return {
-    mesh, stamp: (o) => wear.add(o), clean: () => wear.clear(),
+    mesh, plastic: PLASTIC.has(home.id), stamp: (o) => wear.add(o), clean: () => wear.clear(),
     setWeather(weather) { own.uWet.value = weather === 'rain' ? 1 : weather === 'snow' ? 0.15 : 0; own.uSnow.value = weather === 'snow' ? 1 : 0; },
     /** How far the game has come, 0 to 1: the middle of the field is used up with it. */
     setAge(share) { own.uAge.value = share; },

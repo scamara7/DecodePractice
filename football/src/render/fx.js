@@ -63,13 +63,18 @@ export class Effects {
   /** A foot plants hard, or a body slides: strength 0..1. The turf keeps the mark: world.js collects them. */
   scuff(x, z, vx, vz, strength) {
     this.group.userData.marks.push(strength < 0.3 ? { x, z, r: 0.17, kind: 'scuff', strength: 0.10 + strength } : { x, z, r: 0.45 + 0.3 * strength, kind: 'slide', strength: 0.22 + 0.25 * strength });
-    const n = Math.round((3 + 14 * strength) * this.amount), wet = this.weather === 'rain', snow = this.weather === 'snow';
+    const n = Math.round((3 + 14 * strength) * this.amount), wet = this.weather === 'rain', snow = this.weather === 'snow', plastic = this.group.userData.plastic, line = Math.abs(((z / 4.572) % 1 + 1.5) % 1 - 0.5) * 4.572 < 0.12;
     for (let i = 0; i < n; i++) {
       const s = rnd(0.4, 1.6) * (0.6 + strength), a = rnd(0, 6.28);
       if (snow) this.parts.spawn(x + rnd(-0.1, 0.1), 0.03, z + rnd(-0.1, 0.1), vx * 0.25 + Math.cos(a) * s * 0.7, rnd(0.5, 2) * (0.5 + strength), vz * 0.25 + Math.sin(a) * s * 0.7, { life: rnd(0.4, 0.9), size: rnd(0.015, 0.05), grow: 0.06, gravity: 5, drag: 1.6, color: [0.9, 0.94, 1], alpha: 0.85, shape: 0 });
       else if (wet) this.parts.spawn(x + rnd(-0.1, 0.1), 0.02, z + rnd(-0.1, 0.1), vx * 0.3 + Math.cos(a) * s, rnd(0.8, 2.6) * (0.5 + strength), vz * 0.3 + Math.sin(a) * s, { life: rnd(0.25, 0.5), size: rnd(0.006, 0.016), color: [0.75, 0.82, 0.88], alpha: 0.6, shape: 2, stretch: 1.6 });
-      if (!snow && i % 2 === 0) { const g = Math.random() < 0.6; this.parts.spawn(x + rnd(-0.08, 0.08), 0.03, z + rnd(-0.08, 0.08), vx * 0.3 + Math.cos(a) * s * 0.8, rnd(0.8, 2.4) * (0.4 + strength), vz * 0.3 + Math.sin(a) * s * 0.8, { life: rnd(0.45, 0.9), size: rnd(0.008, 0.02), color: g ? [0.12, 0.22, 0.06] : [0.09, 0.07, 0.05], spin: rnd(-14, 14), stretch: g ? 1.9 : 1, drag: 1 }); }
+      if (!snow) { // what cleats tear out: loose blades that turn in the air, crumbs of soil, or the black rubber of artificial turf that hops
+        const g = !plastic && Math.random() < 0.65, c = rnd(0.7, 1.3);
+        this.parts.spawn(x + rnd(-0.08, 0.08), 0.03, z + rnd(-0.08, 0.08), vx * 0.3 + Math.cos(a) * s * 0.8, rnd(0.8, 2.6) * (0.4 + strength), vz * 0.3 + Math.sin(a) * s * 0.8, { life: rnd(0.45, 0.95), size: plastic ? rnd(0.003, 0.007) : rnd(0.005, 0.013), color: g ? [0.11 * c, 0.19 * c, 0.045 * c] : plastic ? [0.015, 0.015, 0.016] : [0.10 * c, 0.068 * c, 0.038 * c], spin: rnd(-14, 14), stretch: g ? rnd(1.6, 3.4) : 1, drag: 1 });
+      }
     }
+    if (!snow && !plastic && strength > 0.5) for (let i = 0; i < 4 * this.amount; i++) { const a = rnd(0, 6.28), c = rnd(0.8, 1.2), g = i % 2; this.parts.spawn(x, 0.04, z, vx * 0.35 + Math.cos(a) * 0.9, rnd(1.4, 2.8), vz * 0.35 + Math.sin(a) * 0.9, { life: rnd(0.7, 1.1), size: rnd(0.014, 0.030), color: g ? [0.10 * c, 0.15 * c, 0.04 * c] : [0.11 * c, 0.075 * c, 0.042 * c], spin: rnd(-9, 9), stretch: rnd(0.6, 1.5), drag: 0.5 }); }   // a divot
+    if (line && !wet && !snow) for (let i = 0; i < 1 + 4 * strength * this.amount; i++) this.parts.spawn(x + rnd(-0.1, 0.1), 0.04, z + rnd(-0.05, 0.05), vx * 0.12 + rnd(-0.3, 0.3), rnd(0.15, 0.5), vz * 0.12 + rnd(-0.3, 0.3), { life: rnd(0.5, 0.9), size: 0.03, grow: 0.28, gravity: 0.2, drag: 2.4, color: [0.80, 0.82, 0.76], alpha: 0.16, shape: 0 });   // chalk
   }
   /** Two men collide at a point. impulse in newton seconds. */
   impact(x, y, z, impulse) {

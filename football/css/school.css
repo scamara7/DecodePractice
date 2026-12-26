@@ -78,3 +78,15 @@
 [data-layout=short] .les { min-height: 4.6rem; }
 [data-layout=short] .sc-cue { max-width: calc(var(--w) - 25rem - var(--sl) - var(--sr)); }
 .tg[data-tone=pick] button { min-width: 84px; }
+
+/* ---- thumbs in the pocket: nothing stands on the quarterback, who is just left of the thumb ---- */
+.cluster[data-mode=pass] .s1 { right: 1.03rem; bottom: 6.7rem; }
+.cluster[data-mode=pass] .s2 { right: 1.03rem; bottom: 11.1rem; }
+.cluster[data-mode=pass]:has(.main.down) .rb:not(.main) { visibility: hidden; }
+.charge.dock { left: auto; top: auto; right: calc(var(--sr) + 2.2rem); bottom: calc(var(--sb) + 8.6rem); }
+.charge.dock .charge-in { width: 1.9rem; height: 10.5rem; }
+.charge.dock .charge-l span, .charge.dock .charge-p b { left: auto; right: 2.2rem; }
+[data-layout=short] .charge.dock { bottom: calc(var(--sb) + 7.6rem); }
+[data-hand=left] .charge.dock { right: auto; left: calc(var(--sl) + 2.2rem); }
+[data-hand=left] .charge.dock .charge-l span, [data-hand=left] .charge.dock .charge-p b { right: auto; left: 2.2rem; }
+[data-layout=short] .cluster[data-mode=pass] .s2 { right: 5.2rem; bottom: 5.6rem; }

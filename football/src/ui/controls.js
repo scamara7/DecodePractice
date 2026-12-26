@@ -4,7 +4,8 @@
 //
 // The buttons only carry data attributes. src/input/input.js listens for them:
 //   data-act="snap"        sends the action the moment it is touched, or on release if it can also be flicked
-//   data-hold="charge"     sends chargeStart on touch and chargeEnd on release
+//   data-hold="charge"     sends chargeStart on touch and chargeEnd on release; slid down or left it offers another action,
+//                         names it on the button and does it on release, so sliding back takes it back
 //   data-up / -down / -left / -right="tuck"    the action a flick in that direction sends
 //   data-ui="audible"      handled by the interface itself
 
@@ -20,7 +21,7 @@ const chev = (dirs) => dirs.map((d) => `<i class="cv ${d}">${icon({ u: 'up', d: 
 const CLUSTERS = {
   offPre: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"'),
   pass: main('Throw', 'data-hold="charge" data-up="pumpfake" data-left="tuck" data-down="throwAway"', chev(['u', 'l', 'd'])) + side(1, 'Next read', 'data-act="nextRead"') + side(2, 'Last read', 'data-act="prevRead"'),
-  run: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Hurdle', 'data-act="hurdle"') + side(2, 'Dive', 'data-act="dive"') + side(3, 'Stiff arm', 'data-act="stiffarm"'),
+  run: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
   airO: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
   airD: main('Play it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
   defPre: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}${side(2, 'Coverage', 'data-ui="coverage"')}${side(3, 'Audible', 'data-ui="audible"')}`,

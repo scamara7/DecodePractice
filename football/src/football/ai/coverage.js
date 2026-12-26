@@ -10,7 +10,7 @@ import { playBall } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7, cross: 0.6, round: 1, ahead: 0.35, sink: 0, mind: 0, lev: 0, third: 4 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7, cross: 0.6, round: 1, ahead: 0.35, sink: 0, mind: 0, lev: 0, third: 4, rv: 4.5, ant: 0.15, rob: 0.3, out: 1.6 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -22,6 +22,15 @@ export function coverBrain(sim, e, dt) {
 
 /** Move with a moving point: its velocity plus a pull toward it. Faces the ball while he can, turns and runs when he must. */
 function match(e, x, z, vx, vz, pull, top, faceX, faceZ) {
+  if (TU.rv) {
+    // Meeting a man is not the same as running into the place where he will be: whoever arrives there at full speed from the
+    // other side has him for one step and then watches him go. So he keeps him on the same bearing, closes only as fast as he
+    // can still turn and run with him, and looks a little ahead, because legs answer late
+    const m = Math.min(top, e.ph.vmax), h = TU.ant, dx = x + vx * h - e.p.x - e.v.x * h, dz = z + vz * h - e.p.z - e.v.z * h, D = hypot2(dx, dz) || 1e-6, ux = dx / D, uz = dz / D, al = vx * ux + vz * uz, sx = vx - al * ux, sz = vz - al * uz, side = hypot2(sx, sz);
+    let cx, cz; if (side >= m) { cx = sx * m / side; cz = sz * m / side; } else { const w = Math.min(pull * D, Math.sqrt(2 * TU.rv * D), Math.sqrt(m * m - side * side) - al); cx = sx + ux * (al + w); cz = sz + uz * (al + w); }
+    const s = hypot2(cx, cz); if (s > m) { cx *= m / s; cz *= m / s; }
+    e.cmd.x = cx; e.cmd.z = cz; e.cmd.sprint = 1; e.cmd.yaw = Math.min(s, m) < 5.4 ? headingOf(faceX - e.p.x, faceZ - e.p.z) : null; return;
+  }
   const dx = x - e.p.x, dz = z - e.p.z, m = Math.min(top, e.ph.vmax); let cx = vx + dx * pull, cz = vz + dz * pull; const s = hypot2(cx, cz);
   if (s > m) { // too far away to do both: run to where they will meet, not to where the other one is now
     const q = m * 0.86, A = q * q - vx * vx - vz * vz, B = dx * vx + dz * vz, C = dx * dx + dz * dz, t = A > 1 ? (B + Math.sqrt(B * B + A * C)) / A : 1.5, k = Math.min(t, 1.6); cx = dx + vx * k; cz = dz + vz * k; const l = hypot2(cx, cz) || 1; cx *= m / l; cz *= m / l;
@@ -29,7 +38,12 @@ function match(e, x, z, vx, vz, pull, top, faceX, faceZ) {
   e.cmd.x = cx; e.cmd.z = cz; e.cmd.sprint = 1; e.cmd.yaw = Math.min(s, m) < 5.4 ? headingOf(faceX - e.p.x, faceZ - e.p.z) : null;
 }
 
-const play_t = (sim) => sim.play.t;
+/**
+ * Which side of him to stand on. With a safety in the middle of the field a man who lines up close to the ball is played from
+ * the outside: whatever he does inside, somebody is waiting there. Near the sideline the line itself is the help.
+ */
+function helped(sim, e, r) { const d = sim.play.def, a = e.ai; if (a.from === undefined) a.from = r.p.x; return !!d && d.shell === 1 && Math.abs(a.from - sim.play.ballX) < 13 * YD && Math.abs(a.from) < FIELD.HALF_W - 9 * YD; }
+
 function manCover(sim, e, r, style = null) {
   if (!r) return hold(e);
   const a = e.ai, skill = (e.rt.manCover ?? 70) / 100, qb = sim.players[sim.play.qb], dir = sim.play.dir;
@@ -41,7 +55,7 @@ function manCover(sim, e, r, style = null) {
   }
   // with nobody deep behind him he stays on top and lets the short one be caught in front of him; with two safeties over
   // the top he trails and takes away everything underneath. The user can shade him either way
-  const cov = style || sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
+  const cov = style || sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1) * (TU.out && helped(sim, e, r) ? -TU.out : 1), dist = hypot2(x - e.p.x, z - e.p.z);
   const q0 = (Math.max(0, k - 7) % 24) * 4, gain = clamp((vz - H[q0 + 3]) * dir / 0.117, -9, 7), soon = clamp(down + (gain > 0 ? gain * 0.5 : gain * 0.2), 0, r.ph.vmax * 0.96); // he will be faster in a moment, or slower
   const safe = (cov === 'over' ? 3 : trail ? 1.0 : 1.7) + 0.9 * (1 - skill);
   // he has broken across the field, or is on his way across it: there is nothing left to give ground to. Drive on his front hip
@@ -116,7 +130,7 @@ function shareOut(sim) {
         if (_D.some((x) => x.ai.has === r.id)) continue; const p = sim.toPlay(r.p.x, r.p.z, _q), u = p.u / YD, dd = p.d / YD, vu = -r.v.x * play.dir / YD, vd = r.v.z * play.dir / YD;
         // seconds until he could be with him: a man running toward him is his, one running away from him belongs to the next
         const ex = u - mu, ez = dd + 1 - md, A = 42 - vu * vu - vd * vd, B = ex * vu + ez * vd, C = ex * ex + ez * ez, t = A > 2 ? (B + Math.sqrt(B * B + A * C)) / A : B < 0 ? C / (-2 * B + 1) : 3, au = u + vu * Math.min(t, 1);
-        const c = t + Math.max(0, Math.abs(au - u0) - Z.w) * 0.08 + Math.max(0, 1 - dd) * 0.10 + Math.max(0, 7 - dd) * TU.sink + Math.max(0, dd - TU.deep) * 0.2 - (d.ai.had === r.id ? 0.2 : 0); if (c < best) { best = c; bd = d; br = r; }
+        const c = t + Math.max(0, Math.abs(au - u0) - Z.w) * 0.08 + Math.max(0, 1 - dd) * 0.10 + Math.max(0, 7 - dd) * TU.sink + Math.max(0, dd - TU.deep) * 0.2 - (d.ai.had === r.id ? 0.2 : 0) + (d.assign.zone === 'robber' ? TU.rob * Math.max(0, Z.d - 2.5 - dd) : 0); if (c < best) { best = c; bd = d; br = r; }
       }
     }
     if (!bd) break; bd.ai.has = br.id;

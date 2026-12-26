@@ -18,9 +18,9 @@ export function situation(g) {
 
 // How the kinds of plays share the work in each kind of situation. Rows: groups of the playbook.
 const PASS = {
-  first:  { Quick: 26, Screens: 10, 'Play action': 34, 'Man beaters': 9, 'Zone beaters': 15, Shots: 6 },
-  second: { Quick: 30, Screens: 13, 'Play action': 18, 'Man beaters': 14, 'Zone beaters': 20, Shots: 5 },
-  long:   { Quick: 24, Screens: 16, 'Play action': 9, 'Man beaters': 17, 'Zone beaters': 26, Shots: 8 },
+  first:  { Quick: 22, Screens: 9, 'Play action': 43, 'Man beaters': 7, 'Zone beaters': 13, Shots: 6 },
+  second: { Quick: 27, Screens: 12, 'Play action': 26, 'Man beaters': 12, 'Zone beaters': 18, Shots: 5 },
+  long:   { Quick: 23, Screens: 14, 'Play action': 15, 'Man beaters': 16, 'Zone beaters': 24, Shots: 8 },
   medium: { Quick: 34, Screens: 6, 'Play action': 4, 'Man beaters': 30, 'Zone beaters': 21, Shots: 5 },
   third:  { Quick: 13, Screens: 13, 'Play action': 1, 'Man beaters': 25, 'Zone beaters': 30, Shots: 18 },
   short:  { Quick: 45, Screens: 3, 'Play action': 16, 'Man beaters': 28, 'Zone beaters': 7, Shots: 1 },

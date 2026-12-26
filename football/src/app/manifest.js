@@ -1,14 +1,14 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10585664;
+export const TOTAL = 10602727;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 58717,
+ "src/anim/motion.js": 62594,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
- "src/anim/waiting.js": 6477,
+ "src/anim/waiting.js": 6807,
  "src/app/airtime.js": 4491,
  "src/app/app.js": 23143,
  "src/app/cards.js": 9961,
@@ -203,7 +203,7 @@ export const FILES = {
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 403548,
+ "assets/anim/motion.json": 416404,
  "assets/audio/band.mp3": 615052,
  "assets/audio/beds.mp3": 367594,
  "assets/audio/crowd.mp3": 417749,

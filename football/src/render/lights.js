@@ -17,41 +17,60 @@ const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
 const RING = [[238, 43, 1], [58, 39, 1], [148, 37, 1], [328, 37, 1]];
 
-// Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets (men are modelled by a
-// little less than the whole ring of lamps). hemi: light from above and below. ambient: what level turf gets from
+// Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
+// below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
 // everywhere else. flood: the lamps carry the picture, so shadows are stars; without it the key is the sun. star: how
 // much of the lamps' light throws shadows of its own. env: what helmets, wet cloth and the shaded side of a jersey see:
 // sky, horizon, stands, turf, lamps, sun. mirror: what a wet field shows far away, glow: how strongly it shows the lamps.
-const LAMP = rgb(1.00, 0.99, 0.96), COOL = rgb(0.97, 0.985, 1.0);
+// look: how the camera sees it all (post.js).
+//
+// Measured on photos of games, white cloth, card white = 1: at night 0.95 in front, 1.4 on the shoulders, 0.3 under the
+// chest; by day 1.3 in the sun and 0.25 in the shade. The distance between those numbers is what reads as light.
+const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 2.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.75 }, flood: true, star: 1, turf: [1.0, 1.15], ambient: rgb(0.98, 1.0, 0.92),
-    hemi: { sky: rgb(0.86, 0.92, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 0.30 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
-    env: { zenith: rgb(0.012, 0.018, 0.030), horizon: rgb(0.035, 0.045, 0.070), stands: rgb(0.17, 0.155, 0.145), turf: rgb(0.120, 0.170, 0.080), lamps: 34, sun: 0 },
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.0 }, fill: { dir: toward(...RING[1]), color: COOL, power: 2.2 }, flood: true, star: 1, turf: [0.86, 0.92], ambient: rgb(0.98, 1.0, 0.92),
+    hemi: { sky: rgb(0.96, 0.98, 1.0), ground: rgb(0.34, 0.52, 0.12), power: 0.62 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
+    env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.105, 0.180, 0.036), lamps: 36, sun: 0 },
+    look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
-  dusk: { // the last sun comes in low over the rim, warm and with long shadows, and the lamps are already on
-    key: { dir: toward(233.8, 17.9), color: rgb(1.0, 0.68, 0.42), power: 3.3 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.0 }, star: 0.7, turf: [1.75, 1.25], ambient: rgb(1.02, 0.90, 1.02),
-    hemi: { sky: rgb(0.74, 0.78, 1.0), ground: rgb(0.62, 0.62, 0.40), power: 0.62 }, envPower: 0.8, mirror: rgb(0.30, 0.22, 0.20), glow: 1.8,
-    env: { zenith: rgb(0.13, 0.19, 0.36), horizon: rgb(0.75, 0.44, 0.30), stands: rgb(0.17, 0.15, 0.15), turf: rgb(0.130, 0.155, 0.070), lamps: 20, sun: 14 },
+  dusk: { // the last sun comes in low through the open end: long shadows down the field, a burning edge on everybody, and the lamps are already on
+    key: { dir: toward(-14, 14.5), color: rgb(1.0, 0.63, 0.33), power: 4.4 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.62 }, star: 0.5, turf: [1.0, 1.0], ambient: rgb(0.44, 0.50, 0.66),
+    hemi: { sky: rgb(0.70, 0.80, 1.0), ground: rgb(0.40, 0.44, 0.12), power: 0.50 }, envPower: 0.75, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
+    env: { zenith: rgb(0.13, 0.20, 0.40), horizon: rgb(0.80, 0.46, 0.28), stands: rgb(0.15, 0.125, 0.115), turf: rgb(0.105, 0.125, 0.034), lamps: 9, sun: 26 },
+    look: { exposure: 1.30, glare: 1.2, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.08, tint: [1.01, 1.0, 0.99], shadows: [0.0, 0.0, 0.003], highlights: [1.0, 0.985, 0.95] } },
   },
   day: {
-    key: { dir: toward(233.8, 48.2), color: rgb(1.0, 0.96, 0.86), power: 3.5 }, fill: { dir: toward(47.7, 38.9), color: rgb(0.84, 0.92, 1.0), power: 0.35 }, star: 0, turf: [1.25, 1], ambient: rgb(1.24, 1.34, 1.42),
-    hemi: { sky: rgb(0.74, 0.85, 1.0), ground: rgb(0.62, 0.72, 0.44), power: 0.85 }, envPower: 1, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
-    env: { zenith: rgb(0.28, 0.46, 0.86), horizon: rgb(0.70, 0.80, 0.95), stands: rgb(0.24, 0.22, 0.20), turf: rgb(0.150, 0.215, 0.095), lamps: 0, sun: 40 },
+    key: { dir: toward(-104, 42), color: rgb(1.0, 0.95, 0.85), power: 4.7 }, fill: { dir: toward(60, 35), color: rgb(0.92, 0.96, 1.0), power: 0.28 }, star: 0, turf: [1.0, 1], ambient: rgb(0.62, 0.74, 0.92),
+    hemi: { sky: rgb(0.66, 0.80, 1.0), ground: rgb(0.42, 0.62, 0.15), power: 0.52 }, envPower: 0.62, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
+    env: { zenith: rgb(0.24, 0.42, 0.86), horizon: rgb(0.62, 0.74, 0.92), stands: rgb(0.20, 0.18, 0.165), turf: rgb(0.140, 0.225, 0.050), lamps: 0, sun: 70 },
+    look: { exposure: 0.95, glare: 0.7, vignette: 0.18, grain: 0.009, grade: { contrast: 1.13, saturation: 1.07, shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.995, 0.975] } },
   },
   greydusk: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.55 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.05 }, flood: true, star: 0.9, turf: [1.0, 1.1], ambient: rgb(0.62, 0.65, 0.70),
-    hemi: { sky: rgb(0.86, 0.91, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 0.50 }, envPower: 0.8, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
-    env: { zenith: rgb(0.16, 0.17, 0.20), horizon: rgb(0.22, 0.22, 0.25), stands: rgb(0.16, 0.15, 0.145), turf: rgb(0.095, 0.140, 0.065), lamps: 20, sun: 0 },
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.9 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.35 }, flood: true, star: 0.9, turf: [0.86, 0.9], ambient: rgb(0.62, 0.65, 0.70),
+    hemi: { sky: rgb(0.88, 0.93, 1.0), ground: rgb(0.34, 0.50, 0.14), power: 0.60 }, envPower: 0.8, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
+    env: { zenith: rgb(0.16, 0.17, 0.20), horizon: rgb(0.22, 0.22, 0.25), stands: rgb(0.16, 0.15, 0.145), turf: rgb(0.080, 0.130, 0.034), lamps: 20, sun: 0 },
+    look: { exposure: 1.30, glare: 1.0, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.05, tint: [1.0, 1.0, 1.0], shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.99, 0.97] } },
   },
   greyday: { // no sun: a white sky all round, and the lamps switched on to give the men some shape
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.45 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, flood: true, star: 0.8, turf: [1.0, 1.0], ambient: rgb(1.42, 1.48, 1.44),
-    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 1.05 }, envPower: 0.9, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
-    env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.46, 0.48, 0.52), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.120, 0.170, 0.080), lamps: 14, sun: 0 },
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, flood: true, star: 0.8, turf: [1.0, 1.0], ambient: rgb(1.36, 1.42, 1.44),
+    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.36, 0.52, 0.16), power: 1.05 }, envPower: 0.8, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
+    env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.44, 0.46, 0.50), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.105, 0.165, 0.045), lamps: 14, sun: 0 },
+    look: { exposure: 0.95, glare: 0.7, vignette: 0.20, grain: 0.009, grade: { contrast: 1.12, saturation: 1.04, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.998, 0.99] } },
   },
 };
 // How much of all that light a weather lets through.
 const SKIES = { clear: 1, cloudy: 1, rain: 0.94, snow: 0.94 };
+const situation = (time, weather) => HOURS[weather !== 'clear' && time !== 'night' ? `grey${time}` : time] || HOURS.night;
+/** Where the sun stands, or null when lamps light the game: the sky and the stands have to agree with the shadows. */
+export const sunOf = (time) => (time === 'day' || time === 'dusk' ? HOURS[time].key.dir : null);
+// what the camera does about the weather: opens up when the sun is gone, and loses a little colour
+const BY_WEATHER = { clear: {}, cloudy: { exposure: 1.18, saturation: 1 }, rain: { exposure: 1.22, saturation: 0.97, glare: 1.25 }, snow: { exposure: 1.12, saturation: 0.95, glare: 1.2 } };
+/** How the camera sees an hour and a weather: exposure, glare and grade for post.js. */
+export function lookFor(time, weather, version = 0) {
+  const { look } = situation(time, weather), k = BY_WEATHER[weather] || {};
+  return { ...look, exposure: look.exposure * (time === 'night' ? 1 : k.exposure || 1), glare: look.glare * (k.glare || 1), grade: { ...look.grade, saturation: look.grade.saturation * (k.saturation || 1) }, version };
+}
 
 const ENV_FRAGMENT = /* glsl */`
 varying vec3 vDir; uniform vec3 uZenith, uHorizon, uStands, uTurfLight, uBand, uSunDir, uSunColor; uniform float uLamps, uSun;
@@ -102,7 +121,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
   const api = {
     key, fill, hemi, field, shade,
     set(time, weather) {
-      const h = HOURS[weather !== 'clear' && time !== 'night' ? `grey${time}` : time] || HOURS.night, k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
+      const h = situation(time, weather), k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
       key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k;
       field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = sunMap ? 1 : 0;
       field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]); field.uAmbient.value.copy(h.ambient).multiplyScalar(k);

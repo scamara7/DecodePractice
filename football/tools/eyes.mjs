@@ -8,9 +8,9 @@ const at = (p) => new URL(p, import.meta.url).href;
 const THREE = await import('three'), motion = await import(at('../src/anim/motion.js')); await motion.loadMotion(at('../assets/anim/motion.bin'));
 const { Session } = await import(at('../src/app/session.js')), { Extras } = await import(at('../src/app/extras.js')), { Show } = await import(at('../src/app/show.js')), { Hud } = await import(at('../src/app/hud.js')), { Director } = await import(at('../src/render/director.js')), { userPlayer } = await import(at('../src/sim/user.js')), { loadSettings } = await import(at('../src/config.js'));
 
-/** The part of the glass that belongs to the players, 0..1 across and down: under the score, clear of both thumbs. */
+/** The part of the glass that belongs to the players, 0..1 across and down: under the score, clear of both thumbs; on a television over the score. */
 export function free(x, y, w, h) {
-  if (x < 0.01 || x > 0.99 || y > 0.985) return false; if (h > w) return y > 0.225 && (y < 0.735 || x > 0.40 && x < 0.52);
+  if (x < 0.01 || x > 0.99 || y > 0.985) return false; if (w > h && h >= 520) return y < 0.865 || x < 0.21 || x > 0.79; if (h > w) return y > 0.225 && (y < 0.735 || x > 0.40 && x < 0.52);
   return y > 0.24 && (y < 0.46 || x > 0.27 && x < 0.67 || x >= 0.67 && y < 0.62 && x < 0.71 || x <= 0.27 && y < 0.52);
 }
 /** A game that is filmed for the user of team `user`, played by the computer. */

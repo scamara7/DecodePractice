@@ -33,18 +33,16 @@
 .air-match p { font-size: 1.1rem; font-weight: 650; line-height: 1.2; }
 .air-place { background: var(--ink); color: var(--paper); padding: .6rem .9rem; font-weight: 650; }
 [data-layout=short] .air { right: auto; min-width: 22rem; max-width: 30rem; left: calc(var(--sl) + 1rem); }
-[data-layout=short] .air[data-type=strip], [data-layout=wide] .air[data-type=strip] { min-width: 0; }
+[data-layout=short] .air[data-type=strip] { min-width: 0; }
 [data-layout=short] .air-match { display: flex; } [data-layout=short] .air-match > div { flex: 1; } [data-layout=short] .air-match h3 { font-size: 1.5rem; }
 [data-layout=short] .air[data-type=title] { right: calc(var(--sr) + 1rem); max-width: none; }
-[data-layout=wide] .air { left: 1.5rem; right: auto; bottom: 1.5rem; min-width: 26rem; max-width: 40rem; }
-[data-layout=wide] .air[data-type=title] { min-width: 34rem; }
 .res-who { display: none; align-items: center; gap: .6rem; margin: 0 .9rem; padding: .55rem 0; border-top: 1px solid var(--line); }
 .res-who.has { display: flex; }
 .res-who b { background: var(--team); color: var(--on-team); min-width: 2.1rem; text-align: center; font-size: 1.35rem; line-height: 1.7rem; padding: 0 .3rem; }
 .res-who span { font-weight: 650; line-height: 1.2; } .res-who i { color: var(--dim); font-weight: 500; }
 [data-layout=short] .res-who, [data-layout=tall]:not(.tablet) .res-who { display: none; }
 .air-gauge { display: none; position: absolute; left: calc(100% + .4rem); bottom: 0; width: 9.5rem; padding: .45rem .7rem; background: var(--ink); }
-[data-layout=short] .gauged .air-gauge, [data-layout=wide] .gauged .air-gauge { display: block; }
+[data-layout=short] .gauged .air-gauge { display: block; }
 .air-pts { margin-left: auto; font-size: 3.6rem; line-height: 1; }
 .res-rows { margin: 0 .9rem; } .res-rows:empty { display: none; }
 .rr { display: grid; grid-template-columns: 4rem 1fr 4rem; align-items: center; text-align: center; padding: .28rem 0; border-top: 1px solid var(--line); } .rr b { font-size: 1.35rem; line-height: 1.25; } .rr span { color: var(--dim); font-weight: 600; }

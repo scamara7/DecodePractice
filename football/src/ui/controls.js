@@ -9,7 +9,8 @@
 //   data-up / -down / -left / -right="tuck"    the action a flick in that direction sends
 //   data-ui="audible"      handled by the interface itself
 
-import { node, refs, classCell, textCell, htmlCell, attrCell } from './dom.js';
+import { node, refs, classCell, textCell, htmlCell, attrCell, esc } from './dom.js';
+import { CONTROL } from '../input/bindings.js';
 import { icon } from './icons.js';
 import { glyph } from './prompts.js';
 
@@ -31,19 +32,24 @@ const CLUSTERS = {
 };
 const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre', 'field', 'loose']);
 
-// What the prompt list shows, most useful first.
+// What the prompt list shows, most useful first. While the ball is live the one that matters now stands beside the man himself
+// (src/ui/reads.js), so the list is for the line, and for what a quarterback has never tried.
 const PROMPTS = {
-  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['adjust', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
-  pass: [['charge', 'Hold to throw'], ['nextRead', 'Next read'], ['pumpfake', 'Pump fake'], ['tuck', 'Tuck and run'], ['throwAway', 'Throw away']],
+  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['hot', 'Hot route'], ['motion', 'Motion'], ['protect', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
+  pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
   run: [['sprint', 'Sprint'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
   airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']],
   airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
-  defPre: [['preSwitch', 'Switch'], ['adjust', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout']],
-  def: [['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['switch', 'Switch'], ['swat', 'Swat'], ['pick', 'Play the ball'], ['defDive', 'Dive']],
+  defPre: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible']],
+  def: [['switch', 'Switch'], ['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['strip', 'Go for the ball'], ['defDive', 'Dive']],
   loose: [['sprint', 'Run to the ball'], ['switch', 'Switch']],
   kick: [['kick', 'Start, set, strike']],
   field: [['fairCatch', 'Fair catch']],
 };
+
+const LIVE = new Set(['run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
+/** How often he has done it: the action a control sends, or the panel it opens. */
+const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
 
 export function createControls(env) {
   const el = node(`<div class="controls">
@@ -70,18 +76,20 @@ export function createControls(env) {
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
     }
     const how = m.settings?.hints || 'auto';
-    c.leg(has && !touch && how !== 'off');
-    if (has && !touch) {
-      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}`;
+    const big = env.layout.kind === 'wide', call = big && !touch && !blocked ? (m.mode === 'offPre' ? m.play.off : m.mode === 'defPre' ? m.play.def : null) : null; // the play and its buttons are one thing
+    let list = has && !touch && how !== 'off' ? PROMPTS[key] || [] : []; if (how === 'auto' && big) list = LIVE.has(key) ? [] : list.filter(([id]) => done(env, id) < KNOWN || id === 'kick' || id === 'fairCatch');
+    c.leg(list.length > 0 || !!call);
+    if (list.length || call) {
+      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}|${call?.name}|${list.map((x) => x[0])}`;
       if (k !== legendKey) {
         legendKey = k;
-        c.legend((PROMPTS[key] || []).map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand)}${label}</span>`).join(''));
+        c.legend((call ? `<header><b>${esc(call.name)}</b><i>${esc(call.formation || call.front || '')}</i></header>` : '') + `<div>${list.map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand, env.pads)}${label}</span>`).join('')}</div>`);
       }
     }
     // Whose place the lower corners are: the thumbs', as round as the buttons are.
     const hand = m.settings?.leftHanded ? 'L' : 'R', on = has && touch ? `${key}${hand}${m.school ? 's' : ''}` : ''; let i = 0;
     if (on !== taken) { taken = on; for (const b of r.cluster.querySelectorAll('.rb')) env.places.round(`b${i++}`, on, b); for (; i < 4; i++) env.places.round(`b${i}`, ''); }
-    env.places.round('stick', stick ? hand : '', r.stick); env.places.set('legend', has && !touch && how !== 'off' ? legendKey : '', r.legend);
+    env.places.round('stick', stick ? hand : '', r.stick); env.places.set('legend', list.length || call ? legendKey : '', r.legend);
   }
   return { el, update, /** Another size of screen: measure the buttons again. */ relayout() { taken = null; } };
 }

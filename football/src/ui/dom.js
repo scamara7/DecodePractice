@@ -45,6 +45,12 @@ export function attrCell(el, name) {
   };
 }
 
+/** A length or a number that the style sheet works with. */
+export function varCell(el, name) {
+  let last;
+  return (v) => { if (v !== last) { last = v; el.style.setProperty(name, v); writes++; } };
+}
+
 /** Position in CSS pixels. Rounded to half a pixel so a still camera costs no writes. */
 export function moveCell(el) {
   let lx = NaN, ly = NaN, ls = NaN;

@@ -26,13 +26,18 @@ function place(g, side, slot) {
 }
 
 /** side: 1 = to the offense's right. Sends the nearest man from the other side, or turns the one around who is on his way. */
-export function send(g, side, kind = 'across') {
+export function send(g, side, kind = 'across', who = null) {
   const m = g.motion, sim = g.sim; if (m && !m.set) { if (m.side === side) return false; const e = sim.players[m.id]; m.side = side; m.to = m.was; m.was = g.align[m.slot].u; m.told = m.told && 'back'; go(g, e); return true; }
-  const e = movers(g).filter((x) => g.align[x.slot].u * side < 0).sort((a, b) => Math.abs(g.align[a.slot].u) - Math.abs(g.align[b.slot].u))[0]; if (!e) return false;
+  const e = who || movers(g).filter((x) => g.align[x.slot].u * side < 0).sort((a, b) => Math.abs(g.align[a.slot].u) - Math.abs(g.align[b.slot].u))[0]; if (!e) return false;
   const to = place(g, side, e.slot); if (to === null) return false; const A = g.align[e.slot];
   const chaser = sim.defense().find((d) => d.assign && d.assign.do === 'man' && d.assign.on === e.slot);
   g.motion = { id: e.id, slot: e.slot, side, kind, to, was: A.u, d: A.d, t: 0, told: false, chaser: chaser ? chaser.id : -1, set: false, still: 0 };
   sim.emit('motion', { by: e.id, side }); go(g, e); return true;
+}
+/** One button: the man he looks at if he may go, else the first who may. A second time he comes back. */
+export function toggle(g, id) {
+  const m = g.motion; if (m) return send(g, -m.side, 'across', m.set ? g.sim.players[m.id] : null);
+  const may = movers(g), e = may.find((x) => x.id === id) || may[0]; return !!e && send(g, -Math.sign(g.align[e.slot].u) || 1, 'across', e);
 }
 function go(g, e) { const m = g.motion; home(g, e, m.to, Math.abs(e.p.x - g.ballX) < 1 ? BACK : -2.3, m.kind === 'jet' ? JET : PACE, true, 'wr'); }
 function home(g, e, u, d, v, run, stance) {

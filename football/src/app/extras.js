@@ -17,7 +17,7 @@ function person(id, kind, x, z, ph = PH) {
 
 // name, side of the field (-1 offense's left, 0 middle, 1 right), yards downfield of the line, yards from the middle
 const CREW = [
-  ['R', 0.35, -11, 6], ['U', -0.3, -9.5, 6], ['DJ', -1, 0.3, 26.9], ['LJ', 1, 0.3, 26.9], ['FJ', 1, 20, 26.9], ['SJ', -1, 20, 26.9], ['BJ', 0, 25, 0],
+  ['R', 0.35, -14, 11], ['U', -0.3, -13, 12.5], ['DJ', -1, 0.3, 26.9], ['LJ', 1, 0.3, 26.9], ['FJ', 1, 20, 26.9], ['SJ', -1, 20, 26.9], ['BJ', 0, 25, 0],
 ];
 
 export class Extras {
@@ -41,7 +41,7 @@ export class Extras {
       const [name, side, d, w] = m.job; let x, z;
       if (!live || !play.snapped) { const t = spot(m.job, play); x = t.x; z = t.z; }
       else if (side === 0 || name === 'R' || name === 'U') { // behind the play or in front of it, never in it
-        const off = name === 'BJ' ? Math.max(d * YD, gone + 9) : Math.min(d * YD, gone - 8); z = play.losZ + play.dir * off; x = clamp(b.x * 0.7 + (name === 'BJ' ? 0 : -play.dir * side * 16), -20, 20);
+        const off = name === 'BJ' ? Math.max(d * YD, gone + 9) : Math.min(d * YD, gone - 13); z = play.losZ + play.dir * off; x = clamp(b.x * 0.7 + (name === 'BJ' ? 0 : -play.dir * side * 16), -20, 20);
       } else { x = -play.dir * side * (FIELD.HALF_W + 0.25); z = play.losZ + play.dir * Math.max(d * YD, gone + (d > 5 ? 5 : 0)); }
       if (sim.game.phase === 'coin' && name === 'R') { x = 0; z = -2.4; }                       // between the captains
       z = clamp(z, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6);
@@ -67,6 +67,6 @@ export class Extras {
     if (ev.type === 'touchdown') for (const m of this.men) if (m.kind !== 'official' && m.team === ev.team && !m.act) m.act = { name: 'celebrate', t: 0, dur: 2.4 + (m.id % 5) * 0.2 };
   }
 }
-const spot = ([, side, d, w], play) => ({ x: Math.abs(side) === 1 ? -play.dir * side * (FIELD.HALF_W + 0.25) : play.ballX * 0.5 - play.dir * side * w * YD * 2, z: clamp(play.losZ + play.dir * d * YD, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6) });
+const spot = ([, side, d, w], play) => ({ x: Math.abs(side) === 1 ? -play.dir * side * (FIELD.HALF_W + 0.25) : play.ballX * 0.8 - play.dir * side * w * YD * 2, z: clamp(play.losZ + play.dir * d * YD, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6) });
 const clampYaw = (x, y) => { const f = x < 0 ? Math.PI / 2 : -Math.PI / 2; let d = y - f; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return f + clamp(d, -1.1, 1.1); };
 function defaultBench(n) { const out = []; for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, k = i >> 1; out.push({ x: s * (FIELD.HALF_W + 3.4 + (k * 7 % 3) * 0.55), z: -11 + k * 3.3 + (k * 5 % 4) * 0.4 }); } return out; }

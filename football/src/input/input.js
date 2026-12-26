@@ -13,13 +13,13 @@
 // Touch: a stick appears wherever the thumb lands on one half of the screen; buttons, taps and swipes on the rest.
 // Buttons are described by the data attributes listed in src/ui/controls.js.
 
-import { PAD, awake, loadKeys } from './bindings.js';
+import { PAD, awake, loadKeys, loadPads } from './bindings.js';
 import { loadSettings } from '../config.js';
 
-const DEAD = 0.16;               // of a stick's travel, both devices
+const DEAD = 0.16;               // of a stick's travel, under a thumb; a pad's own is a setting, for no two are worn alike
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
 const TAP_MS = 280, HOLD_MS = 170;
-const REACH = { tackle: 320, hitstick: 320, dive: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
+const REACH = { tackle: 320, hitstick: 320, dive: 320, strip: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
 const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
 const STICKY = new Set(['pass', 'run', 'air', 'def', 'defPre']);
@@ -37,6 +37,9 @@ const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
 };
+const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
+const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
+const SONY = /054c|playstation|dualshock|dualsense|wireless controller/i;
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -52,8 +55,8 @@ export function shape(x, y, out, dead = DEAD) {
 
 export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
-  let modeAt = 0, keys = loadKeys(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
-  let aim = 0, charging = null;                       // who is holding the throw: 'key' 'mouse' 'pad' or a pointer id
+  let modeAt = 0, keys = loadKeys(), pads = loadPads(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
+  let aim = 0, charging = null;                       // who is holding the throw: 'key:Space' 'pad:7' 'mouse' or a pointer id
   let steered = false, again = null;
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, camYaw: 0, actions: [] };
@@ -76,14 +79,19 @@ export function createInput(canvas, uiRoot, bus) {
     again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
     bus.emit('act', { name, id, device });
   }
-  function charge(on, who) {
-    if (on) { if (charging === null && mode === 'pass') { charging = who; act('chargeStart'); } } else if (charging === who) { charging = null; if (mode === 'pass') act('chargeEnd'); }
+  /** to: the man whose own button it is. Without one it goes to whomever the quarterback looks at when the button comes up. */
+  function charge(on, who, to) {
+    if (on) {
+      if (mode !== 'pass' || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
+      charging = who; if (to === undefined) { act('chargeStart'); return; }
+      push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device });
+    } else if (charging === who) { charging = null; if (mode === 'pass') act('chargeEnd'); }
   }
   /** The throw is off: he pulled it down, or the hand left the glass without letting go. */
   function uncharge() { if (charging !== null) { charging = null; push('chargeCancel'); } }
 
   function control(c, who) {
-    if (c.start) charge(true, who); else if (c.action) act(c.action); else if (c.ui) bus.emit('ui', { name: c.ui }); else if (c.bus) bus.emit(c.bus);
+    if (c.start) charge(true, who); else if (c.man) { const r = receivers().find((q) => (device === 'pad' ? q.man : q.read) === c.man); if (r) charge(true, who, r.id); } else if (c.action) act(c.action); else if (c.ui) bus.emit('ui', { name: c.ui }); else if (c.bus) bus.emit(c.bus);
   }
 
   /** Let go of everything: the window lost focus, a menu opened, or a call came in. */
@@ -98,11 +106,11 @@ export function createInput(canvas, uiRoot, bus) {
   listen(window, 'keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey) return;
     if (menu) {
-      const dir = MENU_KEYS[e.code];
-      if (!dir) return;
+      const dir = MENU_KEYS[e.code], btn = MENU_DIGITS[e.code];
+      if (!dir && !btn) return;
       e.preventDefault();
-      if (e.repeat && (dir === 'ok' || dir === 'back')) return;
-      setDevice('keys'); bus.emit('nav', { dir });
+      if (e.repeat && (btn || dir === 'ok' || dir === 'back')) return;
+      setDevice('keys'); bus.emit('nav', btn ? { dir: '', btn } : { dir });
       return;
     }
     const mine = awake(mode, side).filter((c) => keys[c.id] === e.code);
@@ -110,18 +118,18 @@ export function createInput(canvas, uiRoot, bus) {
     if (e.repeat || held.has(e.code)) return;
     held.add(e.code);
     if (mine.length || ARROWS[e.code]) setDevice('keys');
-    for (const c of mine) if (c.group !== 'move') { control(c, 'key'); break; }
+    for (const c of mine) if (c.group !== 'move') { control(c, `key:${e.code}`); break; }
   });
   listen(window, 'keyup', (e) => {
     if (menu && e.code === 'Space') e.preventDefault(); // some browsers click the focused button on the way up
     held.delete(e.code);
-    if (charging === 'key' && e.code === keys.charge) charge(false, 'key');
+    charge(false, `key:${e.code}`);
   });
   const down = (id) => held.has(keys[id]) || [...held].some((k) => ARROWS[k] === id);
 
   // ---------------------------------------------------------------- receivers, by where they are on screen
   function receivers() {
-    return [...uiRoot.querySelectorAll('.mk:not([hidden])')].map((e) => { const h = e.querySelector('[data-look]'), b = h.getBoundingClientRect(); return { id: +h.dataset.look, on: e.classList.contains('on'), x: b.left + b.width / 2, y: b.top + b.height * 0.55 }; });
+    return [...uiRoot.querySelectorAll('.mk:not([hidden])')].map((e) => { const h = e.querySelector('[data-look]'), b = h.getBoundingClientRect(); return { id: +h.dataset.look, man: +h.dataset.man, read: +h.dataset.read, on: e.classList.contains('on'), x: b.left + b.width / 2, y: b.top + b.height * 0.55 }; });
   }
   /** A tap on the man himself counts as much as one on his marker: he stands just below it. */
   function lookAt(x, y) {
@@ -267,42 +275,43 @@ export function createInput(canvas, uiRoot, bus) {
   }
 
   // ---------------------------------------------------------------- gamepad
-  const was = new Uint8Array(20), pad = { on: false, lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, sprint: 0 };
+  const was = new Uint8Array(20), pad = { on: false, brand: '', lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, sprint: 0 };
   let armed = true, navDir = '', navAt = 0, raf = 0;
 
   function scanPad() {
     const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10);
-    if (!gp) { if (pad.on) { pad.on = false; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (charging === 'pad') uncharge(); if (device === 'pad') setDevice('keys'); } return; }
-    pad.on = true;
-    shape(gp.axes[0] || 0, gp.axes[1] || 0, v3); pad.lx = v3[0]; pad.ly = v3[1]; const moved = v3[2] > 0.4;
-    shape(gp.axes[2] || 0, gp.axes[3] || 0, v3); pad.rx = v3[0]; pad.ry = v3[1]; const looked = v3[2];
+    if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
+    if (!pad.on) { pad.on = true; pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; bus.emit('pad', { on: true, brand: pad.brand }); }
+    const dead = 0.04 + 0.32 * (set.deadZone ?? 0.35);
+    shape(gp.axes[0] || 0, gp.axes[1] || 0, v3, dead); pad.lx = v3[0]; pad.ly = v3[1]; const moved = v3[2] > 0.4;
+    shape(gp.axes[2] || 0, gp.axes[3] || 0, v3, dead); pad.rx = v3[0]; pad.ry = v3[1]; const looked = v3[2];
     pad.rt = gp.buttons[PAD.RT]?.value || 0;
     const edge = [];
     let any = moved || looked > 0.4;
     for (let i = 0; i < Math.min(17, gp.buttons.length); i++) {
       const value = gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0), on = value > (was[i] ? 0.25 : 0.45);
       if (on && !was[i]) { edge.push(i); any = true; }
-      if (!on && was[i] && charging === 'pad' && i === PAD.RT) charge(false, 'pad');
+      if (!on && was[i]) charge(false, `pad:${i}`);
       was[i] = on ? 1 : 0;
     }
-    if (any) setDevice('pad', /054c|playstation|dualshock|dualsense|wireless controller/i.test(gp.id) ? 'ps' : 'xbox');
+    if (any) setDevice('pad', pad.brand);
     const pressed = (name) => edge.includes(PAD[name]);
 
     if (menu) {
       const dir = was[PAD.UP] ? 'up' : was[PAD.DOWN] ? 'down' : was[PAD.LEFT] ? 'left' : was[PAD.RIGHT] ? 'right' : Math.hypot(pad.lx, pad.ly) > 0.55 ? flickDir(pad.lx, pad.ly) : '', t = now();
       if (dir !== navDir) { navDir = dir; navAt = t + 380; if (dir) bus.emit('nav', { dir }); } else if (dir && t > navAt) { navAt = t + 110; bus.emit('nav', { dir }); }
-      for (const [b, d] of [['A', 'ok'], ['B', 'back'], ['START', 'back'], ['LB', 'tabL'], ['RB', 'tabR']]) if (pressed(b)) { bus.emit('nav', { dir: d }); break; }
+      for (const btn in MENU_PAD) if (pressed(btn)) { bus.emit('nav', { dir: MENU_PAD[btn], btn }); break; }
       armed = false;
       return;
     }
     navDir = '';
-    for (const c of awake(mode, side)) if (PAD[c.pad] !== undefined && c.id !== 'sprint' && pressed(c.pad)) control(c, 'pad');
+    for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && pressed(b)) control(c, `pad:${PAD[b]}`); }
     // The right trigger throws from the pocket and sprints everywhere else.
     pad.sprint = mode === 'pass' ? 0 : pad.rt;
     if (looked < 0.35) armed = true;
     else if (armed && looked > 0.7) {
       armed = false;
-      if (mode === 'pass') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
+      if (mode === 'pass' || mode === 'offPre') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
     }
   }
   // Menus need the pad when nobody is polling: it is read once a frame for as long as one is plugged in.
@@ -317,7 +326,7 @@ export function createInput(canvas, uiRoot, bus) {
   listen(window, 'pagehide', release);
   offs.push(
     bus.on('menu', ({ open }) => { if (open !== menu) { menu = open; release(); queue.length = 0; cmd.actions.length = 0; } }),
-    bus.on('keymap', (k) => { keys = { ...keys, ...k }; }),
+    bus.on('keymap', (k) => { keys = { ...keys, ...k }; }), bus.on('padmap', (k) => { pads = { ...pads, ...k }; }),
     bus.on('setting', ({ key, value }) => { if (key in set) set[key] = value; }),
   );
   setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys');

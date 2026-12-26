@@ -6,7 +6,7 @@
 //   screen: 'title' | 'game', paused, teams: [home, away] (entries of TEAMS), userTeam: 0 | 1 | null,
 //
 //   game: { phase, quarter, clock (s), playClock (s), clockRunning, score[2], timeouts[2], possession 0|1|null,
-//           down, toGo (yards), goalToGo, spot: { yard 0..50, half -1|1, text: 'POR 35' },
+//           down, toGo (yards), goalToGo, flag [+] one lies on the grass, spot: { yard 0..50, half -1|1, text: 'POR 35' },
 //           dir [+] +1|-1, the way the offense attacks, used to place the ball on the ruler when text cannot }
 //
 //   mode: 'offPre' | 'pass' | 'run' | 'air' | 'defPre' | 'def' | 'kick' | 'watch' | 'playcall'
@@ -101,7 +101,7 @@ export const CAMERAS = [
 export const DEFAULT_SETTINGS = {
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
-  throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false,
+  throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false, deadZone: 0.35,
   haptics: true, leftHanded: false, showPad: false,
   master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,
   draw: null,

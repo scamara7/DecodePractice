@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, attrCell } from './dom.js';
+import { node, refs, classCell, attrCell, varCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -28,9 +28,10 @@ import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
-import { loadKeys } from '../input/bindings.js';
+import { createReads } from './reads.js';
+import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -58,8 +59,8 @@ export function createUI(rootElement, bus) {
   const r = refs(root);
 
   const env = {
-    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
-    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, bugBottom: 100, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), pads: loadPads(), keysVersion: 0,
+    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, /* where the picture is free below and above the score */ bugBottom: 100, bugTop: 844, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
       el.style.setProperty('--team', inkOn('#ffffff', team.colors));
@@ -67,16 +68,16 @@ export function createUI(rootElement, bus) {
     },
   };
 
-  const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const bug = createScorebug(env), markers = createMarkers(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
-  const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el); // the booth writes its captions into the same line (src/audio/caption.js)
-  r.hud.prepend(markers.el, callouts.el);
+  const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
+  r.hud.prepend(markers.el, reads.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -121,9 +122,9 @@ export function createUI(rootElement, bus) {
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     env.sheetOpen = !!m.playSheet && !covered;
     bug.update(m);
-    film.update(m, menu); filming(film.open); calling(env.sheetOpen);
+    film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered);
-    panels.update(m, covered || !!m.playSheet);
+    panels.update(m, covered || !!m.playSheet); asking(panels.open);
     post.update(m, dt, covered || !!m.playSheet || panels.modal);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
@@ -134,13 +135,14 @@ export function createUI(rootElement, bus) {
     const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
-    P.set('card', panels.key || post.key || air.key, panels.key ? panels.shown : post.key ? post.card : air.el); P.set('kick', kick.key, kick.el);
+    P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
-    markers.update(m, dt);
-    callouts.update(m, dt, covered || !!m.playSheet || !!m.result, markers.boxes);
+    if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
+    markers.update(m, dt); reads.update(m, quiet);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', markers.boxes); // a broadcast shows its numbers after the play, not on top of it
   }
 
-  const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
+  const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand, env.pads));
 
   function setLayout(l) {
     env.layout = l;
@@ -149,7 +151,7 @@ export function createUI(rootElement, bus) {
     requestAnimationFrame(() => {
       const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
       env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
-      env.bugBottom = b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = `${env.bugBottom}px`; P.forget(); controls.relayout();
+      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); if (!low) r.under.append(reads.strip); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }
@@ -166,10 +168,11 @@ export function createUI(rootElement, bus) {
 
   // ---- buttons that belong to the interface itself ----
   function command(name) {
+    tips.did(name);
     if (name === 'pause') bus.emit('pause');
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
-    else if (name === 'adjust') bus.emit('adjust', { open: model?.mode === 'defPre' ? 'coverage' : 'protection' });
+    else if (name === 'hot') panels.pickHot();
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
     else if (name === 'timeout') bus.emit('timeout');
     else if (name === 'film') bus.emit('film', { on: true });
@@ -182,6 +185,9 @@ export function createUI(rootElement, bus) {
   // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
   const onward = (e) => { if (still > 0.9 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
   addEventListener('pointerdown', onward, { passive: true });
+  // The mouse brings out what only a mouse needs, and takes it away again.
+  let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
+  addEventListener('pointermove', moved, { passive: true });
 
   const scope = () => {
     if (screens.open) return screens.el;
@@ -197,17 +203,20 @@ export function createUI(rootElement, bus) {
   const offs = [
     bus.on('device', ({ kind, brand }) => {
       env.device = kind; if (brand) env.brand = brand;
-      if (root.dataset.device !== kind) root.dataset.device = kind;
+      if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }),
+    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
       tips.did(name);
-      if (name === 'look' && model?.mode === 'offPre' && !model.school) panels.openHot(id);
+      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad') panels.openHot(id); // with a pad the right stick only looks; a button opens the routes
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')),
-    bus.on('nav', ({ dir }) => {
+    bus.on('nav', ({ dir, btn }) => {
+      // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
+      const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
+      if (sheet.open && sheet.nav(dir)) return;
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();
       else if (dir === 'tabL' || dir === 'tabR') { const d = dir === 'tabL' ? -1 : 1; if (screens.open) screens.step(d); else if (sheet.open) { sheet.step(d); focus.home(); } } else if (focus.move(dir)) bus.emit('sound', { name: 'move' });
@@ -247,7 +256,7 @@ export function createUI(rootElement, bus) {
     get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
     get screen() { return screens.name; },
     ready, env, root,
-    dispose() { disposed = true; removeEventListener('pointerdown', onward); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
+    dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };
   return api;
 }

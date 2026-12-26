@@ -4,9 +4,15 @@
 // on him. The one the quarterback is looking at turns yellow and shows the measured gap in yards. Openness is
 // a distance on screen, not a colour, so it reads at arm's length and for colour blind players.
 // Before the snap there is nothing to measure yet: the marker is one line, the read number and the route.
+// On a big screen the marker is the button that throws to him, in a ring that closes the more open he is, and the man looked
+// at has his name over it. What belongs to the quarterback himself, meter and reads, is drawn by src/ui/reads.js there.
 
-import { node, refs, textCell, classCell, moveCell, scaleCell, attrCell, slideCell, lineCell, fixed, clamp } from './dom.js';
+import { node, refs, textCell, htmlCell, varCell, classCell, moveCell, scaleCell, attrCell, slideCell, lineCell, fixed, clamp } from './dom.js';
 import { box, free, nearest } from './places.js';
+import { padGlyph, keyGlyph } from './prompts.js';
+
+/** The button that throws to a man, for whatever is in the player's hands. */
+export const manGlyph = (env, x) => { const id = `man${env.device === 'pad' ? x.man : x.order}`; return env.device === 'touch' || env.device === 'pad' && !x.man ? `<b class="rd-n">${x.order || ''}</b>` : env.device === 'pad' ? padGlyph(env.pads[id], env.brand) : keyGlyph(env.keys[id]); };
 
 const POOL = 7;
 const JAW = 13; // px of travel at 1rem = 16px
@@ -16,14 +22,14 @@ export function createMarkers(env) {
   const pool = [];
   for (let i = 0; i < POOL; i++) {
     const e = node(`<div class="mk" hidden><div class="mk-in">
-      <button class="mk-hit" tabindex="-1"></button><i class="jaw l"></i><b class="mk-n n"></b><i class="jaw r"></i>
+      <button class="mk-hit" tabindex="-1"></button><span class="mk-who"></span><span class="mk-bt"></span><i class="jaw l"></i><b class="mk-n n"></b><i class="jaw r"></i>
       <span class="mk-sub"></span><i class="mk-ch"><u></u></i><i class="mk-ar"></i></div><i class="mk-ln"></i></div>`);
     el.append(e);
     const q = (s) => e.querySelector(s);
     pool.push({
       e, move: moveCell(e), num: textCell(q('.mk-n')), sub: textCell(q('.mk-sub')), jl: moveCell(q('.jaw.l')), jr: moveCell(q('.jaw.r')),
       on: classCell(e, 'on'), off: attrCell(e, 'data-off'), show: attrCell(e, 'hidden'), look: attrCell(q('.mk-hit'), 'data-look'),
-      name: attrCell(q('.mk-hit'), 'aria-label'), rank: (z) => { if (e.style.zIndex !== z) e.style.zIndex = z; }, ch: scaleCell(q('.mk-ch u'), 'Y'), charging: classCell(e, 'charging'), pre: classCell(e, 'pre'), gone: classCell(e, 'gone'),
+      name: attrCell(q('.mk-hit'), 'aria-label'), man: attrCell(q('.mk-hit'), 'data-man'), read: attrCell(q('.mk-hit'), 'data-read'), bt: htmlCell(q('.mk-bt')), ring: varCell(q('.mk-bt'), '--o'), who: htmlCell(q('.mk-who')), rank: (z) => { if (e.style.zIndex !== z) e.style.zIndex = z; }, ch: scaleCell(q('.mk-ch u'), 'Y'), charging: classCell(e, 'charging'), pre: classCell(e, 'pre'), gone: classCell(e, 'gone'),
       stem: lineCell(q('.mk-ln')), dx: 0, dy: 0, was: { x: 0, y: 0 }, id: null,
     });
   }
@@ -40,10 +46,10 @@ export function createMarkers(env) {
   const slots = [], blocks = [], boxes = [], aside = box(0, 0, 0, 0);
   function update(m, dt) {
     const p = m.passing, pre = m.mode === 'offPre', active = p && (pre || m.mode === 'pass' || m.mode === 'air') && !m.playSheet && !m.film && !m.result;
-    const { w, h, rem } = env.layout, thumbs = env.device === 'touch' && env.layout.kind !== 'wide', jaw = JAW * rem / 16, I = env.inside;
+    const { w, h, rem } = env.layout, big = env.layout.kind === 'wide', thumbs = env.device === 'touch' && env.layout.kind !== 'wide', jaw = JAW * rem / 16, I = env.inside;
     // The ruler beside the quarterback. It appears with the first ounce of pressure on the button. Under a thumb it stands
     // above the button that is held, where the buttons for the next read were: nobody can reach them now.
-    const show = active && p.charging; cc.show(show ? null : '');
+    const show = active && p.charging && !big; cc.show(show ? null : '');
     if (show) {
       const qb = p.qb || { x: w * 0.5, y: h * 0.62 }; cc.dock(thumbs);
       if (thumbs) cc.move(0, 0); else cc.move(clamp(qb.x + 1.6 * rem, 0, w - 7 * rem), clamp(qb.y - 6 * rem, env.bugBottom + rem, h - 13 * rem));
@@ -63,12 +69,12 @@ export function createMarkers(env) {
     // Each man keeps the marker he had, so that nothing blinks when another one is looked at.
     for (const c of pool) if (c.id !== null && !slots.some((x) => x.id === c.id)) { c.show(''); c.id = null; }
     for (const x of slots) {
-      const on = x.id === p.focusId; let c = pool.find((q) => q.id === x.id); if (!c) { c = pool.find((q) => q.id === null); if (!c) continue; c.id = x.id; c.fresh = true; } if (c.mode !== pre) { c.mode = pre; c.fresh = true; }
+      const on = x.id === (p.charging && big ? p.to : p.focusId); let c = pool.find((q) => q.id === x.id); if (!c) { c = pool.find((q) => q.id === null); if (!c) continue; c.id = x.id; c.fresh = true; } if (c.mode !== pre) { c.mode = pre; c.fresh = true; }
       c.show(null); c.look(x.id); c.on(on && !pre); c.pre(pre); c.num(x.order || '·'); c.rank(String(POOL - (x.order || 0)));
       c.name(`Read ${x.order}${x.last ? `, ${x.last}` : ''}${x.route ? `, ${x.route}` : ''}`);
 
       // Where it would like to stand: over his helmet. A man out of the picture gets it at the edge, with an arrow.
-      const label = pre ? x.route || x.slot : '', hw = pre ? (1.1 + label.length * 0.23) * rem : 1.9 * rem, up = (pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0, J = off ? aside : I;
+      const label = pre ? x.route || x.slot : '', hw = (big ? pre ? 1.4 + label.length * 0.25 : on ? 1.3 + (x.last || '').length * 0.27 : 1.35 : pre ? 1.1 + label.length * 0.23 : 1.9) * rem, up = (big ? pre ? 2 : on ? 3.9 : 2.7 : pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre && !big ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0, J = off ? aside : I;
       if (c.fresh) c.was.x = c.was.y = 0;
       const lx = clamp(x.x, I.x0 + hw + side, I.x1 - hw - side), s = nearest(lx - hw, x.y - up, 2 * hw, up + down, blocks, J, { air: 3, down: 1.5, was: c.was }) || { x: lx - hw, y: x.y - up };
       const px = s.x + hw, py = s.y + up; c.was.x = px - lx; c.was.y = py - x.y;
@@ -82,7 +88,9 @@ export function createMarkers(env) {
       // And a line down to him when it could not stay.
       const ex = x.x - mx, ey = x.y - my, sx = clamp(ex, -hw, hw), sy = clamp(ey, -up, down); if (!out && Math.hypot(ex - sx, ey - sy) > 0.6 * rem) c.stem(sx, sy, ex, ey); else c.stem(0, 0, 0, 0);
 
+      c.man(x.man || null); c.read(x.order); if (big) c.bt(manGlyph(env, x));
       const open = m.settings?.openness === false && !on ? 0.5 : clamp(x.open ?? 0.5, 0, 1), gap = Math.round(open * 14) / 14, charging = on && p.charging;
+      if (big) { c.ring(charging ? p.charge.toFixed(2) : pre ? '0' : gap.toFixed(2)); c.who(pre ? `<b>${label}</b>` : on ? `<b>${x.last || ''}</b>${x.sep !== undefined ? `<em>${fixed(Math.max(0, x.sep), 1)}</em>` : ''}` : ''); }
       c.jl(-gap * jaw, 0); c.jr(gap * jaw, 0); c.charging(charging); if (charging) c.ch(p.charge); c.gone(!pre && !on && p.charging);
       c.sub(pre ? label : !on ? '' : x.sep !== undefined ? `${fixed(Math.max(0, x.sep), 1)} yd` : open > 0.66 ? 'Open' : open > 0.33 ? 'Tight' : 'Covered');
     }

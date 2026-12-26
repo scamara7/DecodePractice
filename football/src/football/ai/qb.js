@@ -41,7 +41,7 @@ export function qbBrain(sim, e, dt) {
 
   if (user) { // the user reads and throws; the man only handles the footwork
     if (a.throwAway) { a.throwAway = false; return throwAway(sim, e); }
-    if (a.throwTo !== undefined) { const to = a.throwTo; a.throwTo = undefined; return beginThrow(sim, e, sim.players[to], a.power); }
+    if (a.throwTo !== undefined) { const to = a.throwTo; a.throwTo = undefined; return beginThrow(sim, e, sim.players[to], a.power, a.lead); }
     return;
   }
   if (off.screen === 'bubble' && play.t < 0.1 && marks(sim).left > 1) play.other = true; // one man too many out there: he works the other side
@@ -195,23 +195,29 @@ const _at = {};
 /** How far he can throw it in the air, metres: 52 to 66 yards. */
 const reachOf = (qb) => (38 + 26 * (qb.rt.throwPower ?? 80) / 100) * YD;
 
-export function beginThrow(sim, e, r, power = 0.75) {
+export function beginThrow(sim, e, r, power = 0.75, lead = null) {
   if (!r) return;
   startAct(e, 'throw', 0.85, { target: r.id });
-  sim.play.throwing = { to: r.id, power, at: sim.play.t + 0.24 };
+  sim.play.throwing = { to: r.id, power, lead, at: sim.play.t + 0.24 };
+}
+/** Where the user's throw will come down: where his man will be, and from there as far as he leads him: one yard on a short one, up to three on a long one. */
+export function placeOf(sim, e, r, power, lead, out = {}) {
+  aimFor(sim, e, r, power, 0, _plan); out.x = _plan.x; out.z = _plan.z; out.up = 0; if (!lead) return out;
+  const dx = _plan.x - e.p.x, dz = _plan.z - e.p.z, D = hypot2(dx, dz) || 1, k = lerp(2.2, 1.2, power) * clamp(D / 22, 0.4, 1.15); out.up = (lead.x * dx + lead.z * dz) / D;
+  out.x = clamp(out.x + lead.x * k, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z + lead.z * k, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); return out;
 }
 
 function releasing(sim, e) {
   const th = sim.play.throwing, r = sim.players[th.to];
   hold(e, yawTo(e, r.p.x, r.p.z)); eyes(e, r.p.x, 1.5, r.p.z);
   if (sim.play.t < th.at) return;
-  const kind = r.ai.kind || 'mid', user = sim.settings.user === e.team, P = aimFor(sim, e, r, user ? th.power : null, 0, _plan), at = { x: P.x, z: P.z }, speed = P.speed, loft = P.loft;
+  const kind = r.ai.kind || 'mid', user = sim.settings.user === e.team, own = user ? placeOf(sim, e, r, th.power, th.lead) : null, P = user ? _plan : aimFor(sim, e, r, null, 0, _plan), at = own || { x: P.x, z: P.z }, speed = P.speed, loft = P.loft;
   const D = hypot2(at.x - e.p.x, at.z - e.p.z);
   // accuracy: angle and distance error grow with depth, pressure and moving feet, and a man on the run has to be led: the
   // faster he goes and the longer the ball is in the air, the more a small misjudgement of his speed costs
   const acc = clamp01(((D < 11 ? e.rt.accShort : D < 21 ? e.rt.accMid : e.rt.accDeep) ?? 75) / 60 - 40 / 60), hurried = (1 + 0.8 * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e)), sd = lerp(QT.sd0, QT.sd1, acc) * hurried;
   const rng = sim.rng.phys, far0 = 1 + (D / 30) * (D / 30), side = rng.normal(0, sd) * D * lerp(1, far0, 0.35), long = rng.normal(0, sd * 1.15) * D * far0, ux = (at.x - e.p.x) / (D || 1), uz = (at.z - e.p.z) / (D || 1), led = rng.normal(0, lerp(QT.ld0, QT.ld1, acc) * hurried) * P.T;
-  const target = { x: at.x + uz * side + ux * long + P.vx * led, z: at.z - ux * side + uz * long + P.vz * led, y: (kind === 'deep' ? 1.9 : 1.55) + rng.normal(0, 0.10 + 0.012 * D) };
+  const target = { x: at.x + uz * side + ux * long + P.vx * led, z: at.z - ux * side + uz * long + P.vz * led, y: (kind === 'deep' ? 1.9 : 1.55) + (own ? 0.35 * own.up : 0) + rng.normal(0, 0.10 + 0.012 * D) };
   target.y = clamp(target.y, 0.35, 3.0); const arm = reachOf(e), far = hypot2(target.x - e.p.x, target.z - e.p.z); if (far > arm) { target.x = e.p.x + (target.x - e.p.x) * arm / far; target.z = e.p.z + (target.z - e.p.z) * arm / far; } // nobody throws it further than he can
   const s = throwBall(sim, e, target, speed, { loft, to: r.id });
   sim.play.throwing = null; sim.play.thrown = { t: sim.play.t, air: sim.toPlay(at.x, at.z, _q).d, to: r.id };

@@ -197,6 +197,8 @@ export class Game {
   }
   /** Sends a receiver in motion: side 1 = to the offense's right. */
   move(side, kind) { return this.phase === 'presnap' && Motion.send(this, side, kind); }
+  /** The same with one button: the man the quarterback looks at, or the one who can, goes to the other side; pressed again he comes back. */
+  sendMan(id) { return this.phase === 'presnap' && Motion.toggle(this, id); }
   /** Routes, reads and blocking for the play that is called, from where everybody stands now. */
   assignOffense() {
     const sim = this.sim, off = this.call.off, p = sim.play, by = {};

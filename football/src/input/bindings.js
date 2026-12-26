@@ -1,9 +1,12 @@
 // Every control in the game, in one table. The input code reads it to turn buttons into actions, the
 // interface reads it to draw prompts and the remapping screen, so the two can never disagree.
 //
-// A control has an id, the action it sends, the group (moment of play) it belongs to, a default key and a pad
+// A control has an id, the action it sends, the group (moment of play) it belongs to, a default key and a default pad
 // button. `only` narrows it to one HUD mode. The same key may serve several controls as long as no moment
 // needs both. On a pad the right trigger is sprint, except for a quarterback in the pocket, where it throws.
+//
+// The five men a quarterback can throw to have a button each. On a pad they are given out by where the men stand, from
+// left to right, the back at the bottom (hands() below); on a keyboard the number is the number of the read.
 
 export const GROUPS = [
   { id: 'move', label: 'Moving' },
@@ -29,17 +32,26 @@ export const CONTROLS = [
 
   { id: 'snap', label: 'Snap the ball', group: 'line', key: 'Space', pad: 'A', action: 'snap', only: 'offPre' },
   { id: 'audible', label: 'Audible', group: 'line', key: 'KeyX', pad: 'X', ui: 'audible' },
-  { id: 'adjust', label: 'Protection or coverage', group: 'line', key: 'KeyC', pad: 'Y', ui: 'adjust' },
+  { id: 'hot', label: 'Hot route', group: 'line', key: 'KeyR', pad: 'Y', ui: 'hot', only: 'offPre' },
+  { id: 'motion', label: 'Send a man in motion', group: 'line', key: 'KeyQ', pad: 'B', action: 'motion', only: 'offPre' },
+  { id: 'protect', label: 'Protection', group: 'line', key: 'KeyC', pad: 'LB', ui: 'protection', only: 'offPre' },
   { id: 'flip', label: 'Flip the play', group: 'line', key: 'KeyF', pad: 'RB', ui: 'flip', only: 'offPre' },
-  { id: 'preEyes', label: 'Choose the first read', group: 'line', key: 'KeyE', pad: 'LB', action: 'nextRead', only: 'offPre' },
+  { id: 'preEyes', label: 'Choose the first read', group: 'line', key: 'KeyE', pad: 'RSTICK', action: 'nextRead', only: 'offPre' },
   { id: 'preSwitch', label: 'Switch defender', group: 'line', key: 'KeyQ', pad: 'B', action: 'switch', only: 'defPre' },
+  { id: 'coverage', label: 'Coverage', group: 'line', key: 'KeyC', pad: 'Y', ui: 'coverage', only: 'defPre' },
+  { id: 'deepMan', label: 'Take the deep man', group: 'line', key: 'KeyE', pad: 'LB', action: 'deepMan', only: 'defPre' },
 
   { id: 'charge', label: 'Throw (hold, let go)', group: 'pass', key: 'Space', pad: 'RT', hold: true, start: 'chargeStart', end: 'chargeEnd' },
-  { id: 'nextRead', label: 'Next read', group: 'pass', key: 'KeyE', pad: 'LB', action: 'nextRead' },
-  { id: 'prevRead', label: 'Previous read', group: 'pass', key: 'KeyQ', pad: 'RB', action: 'prevRead' },
-  { id: 'pumpfake', label: 'Pump fake', group: 'pass', key: 'KeyC', pad: 'X', action: 'pumpfake' },
-  { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'A', action: 'tuck' },
-  { id: 'throwAway', label: 'Throw it away', group: 'pass', key: 'KeyF', pad: 'B', action: 'throwAway' },
+  { id: 'man1', label: 'Throw to the first man', group: 'pass', key: 'Digit1', pad: 'X', hold: true, man: 1 },
+  { id: 'man2', label: 'Throw to the second man', group: 'pass', key: 'Digit2', pad: 'Y', hold: true, man: 2 },
+  { id: 'man3', label: 'Throw to the third man', group: 'pass', key: 'Digit3', pad: 'B', hold: true, man: 3 },
+  { id: 'man4', label: 'Throw to the back', group: 'pass', key: 'Digit4', pad: 'A', hold: true, man: 4 },
+  { id: 'man5', label: 'Throw to the fifth man', group: 'pass', key: 'Digit5', pad: 'LT', hold: true, man: 5 },
+  { id: 'nextRead', label: 'Next read', group: 'pass', key: 'KeyE', pad: 'RB', action: 'nextRead' },
+  { id: 'prevRead', label: 'Previous read', group: 'pass', key: 'KeyQ', pad: 'LB', action: 'prevRead' },
+  { id: 'pumpfake', label: 'Pump fake', group: 'pass', key: 'KeyC', pad: 'UP', action: 'pumpfake' },
+  { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'LS', action: 'tuck' },
+  { id: 'throwAway', label: 'Throw it away', group: 'pass', key: 'KeyF', pad: 'RS', action: 'throwAway' },
 
   { id: 'jukeL', label: 'Juke left', group: 'run', key: 'KeyQ', pad: 'RSTICK', action: 'jukeL' },
   { id: 'jukeR', label: 'Juke right', group: 'run', key: 'KeyE', pad: 'RSTICK', action: 'jukeR' },
@@ -57,7 +69,8 @@ export const CONTROLS = [
   { id: 'tackle', label: 'Wrap up', group: 'def', key: 'Space', pad: 'A', action: 'tackle' },
   { id: 'hitstick', label: 'Big hit', group: 'def', key: 'KeyR', pad: 'RSTICK', action: 'hitstick' },
   { id: 'switch', label: 'Switch defender', group: 'def', key: 'KeyQ', pad: 'B', action: 'switch' },
-  { id: 'swat', label: 'Swat', group: 'def', key: 'KeyF', pad: 'RB', action: 'swat' },
+  { id: 'strip', label: 'Go for the ball', group: 'def', key: 'KeyF', pad: 'RB', action: 'strip', only: 'def' },
+  { id: 'swat', label: 'Swat', group: 'def', key: 'KeyF', pad: 'RB', action: 'swat', only: 'air' },
   { id: 'pick', label: 'Play the ball', group: 'def', key: 'KeyE', pad: 'Y', action: 'pick' },
   { id: 'defDive', label: 'Dive tackle', group: 'def', key: 'KeyV', pad: 'X', action: 'dive' },
 
@@ -84,19 +97,21 @@ export function groupsFor(mode, side = 'O') {
   }
 }
 
-const STORE = 'padlevel.keys';
+// What the player has changed, on the keyboard and on the pad: two maps from control to key or button.
 export const defaultKeys = () => Object.fromEntries(CONTROLS.map((c) => [c.id, c.key]));
-export function loadKeys(store = safeStore()) {
-  const keys = defaultKeys();
+export const defaultPads = () => Object.fromEntries(CONTROLS.map((c) => [c.id, c.pad]));
+function load(name, map, store) {
   try {
-    const saved = JSON.parse(store?.getItem(STORE) || '{}');
-    for (const id of Object.keys(keys)) if (typeof saved[id] === 'string') keys[id] = saved[id];
+    const saved = JSON.parse(store?.getItem(name) || '{}');
+    for (const id of Object.keys(map)) if (typeof saved[id] === 'string') map[id] = saved[id];
   } catch { /* a damaged entry just means the defaults */ }
-  return keys;
+  return map;
 }
-export function saveKeys(keys, store = safeStore()) {
-  try { store?.setItem(STORE, JSON.stringify(keys)); } catch { /* private browsing: the change lasts the session */ }
-}
+function save(name, map, store) { try { store?.setItem(name, JSON.stringify(map)); } catch { /* private browsing: the change lasts the session */ } }
+export const loadKeys = (store = safeStore()) => load('padlevel.keys', defaultKeys(), store), saveKeys = (keys, store = safeStore()) => save('padlevel.keys', keys, store);
+export const loadPads = (store = safeStore()) => load('padlevel.pads', defaultPads(), store), savePads = (pads, store = safeStore()) => save('padlevel.pads', pads, store);
+/** Buttons that can be given to something else. The sticks steer and look, the trigger that sprints also throws, and Start always pauses. */
+export const movable = (c) => PAD[c.pad] !== undefined && c.id !== 'sprint' && c.id !== 'charge' && c.id !== 'pause';
 export function safeStore() { try { return globalThis.localStorage || null; } catch { return null; } }
 
 /** The controls awake in a HUD mode. */
@@ -105,7 +120,16 @@ export function awake(mode, side = 'O') {
   return CONTROLS.filter((c) => g.includes(c.group) && (!c.only || c.only === mode));
 }
 
-/** Controls that would fire together if `id` used `code`: same key, and a moment when both are awake. */
+/**
+ * Which of the five throwing buttons belongs to whom: men = [{ id, u, back }] with u from left to right. The back is at the bottom,
+ * the others lie under the thumb as they stand on the field; a fourth one out wide on the left is on the trigger of that side.
+ */
+export function hands(men, out = new Map()) {
+  out.clear(); const back = men.find((m) => m.back), wide = men.filter((m) => m !== back).sort((a, b) => a.u - b.u), way = [[], [1], [1, 3], [1, 2, 3], [5, 1, 2, 3], [5, 1, 2, 4, 3]][Math.min(5, wide.length)];
+  wide.slice(0, 5).forEach((m, i) => out.set(m.id, way[i])); if (back) out.set(back.id, wide.length < 5 ? 4 : 0); return out;
+}
+
+/** Controls that would fire together if `id` used `code`: same key (or pad button), and a moment when both are awake. */
 export function conflicts(keys, id, code) {
   const out = new Set();
   for (const [mode, side] of MOMENTS) {

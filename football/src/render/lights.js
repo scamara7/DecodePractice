@@ -52,14 +52,14 @@ const HOURS = {
     look: { exposure: 0.98, glare: 0.7, vignette: 0.18, grain: 0.009, grade: { contrast: 1.13, saturation: 1.07, shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.996, 0.98] } },
   },
   greydusk: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.9 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.35 }, flood: true, star: 0.9, turf: [0.86, 0.9], ambient: rgb(0.62, 0.65, 0.70),
-    hemi: { sky: rgb(0.88, 0.93, 1.0), ground: rgb(0.34, 0.50, 0.14), power: 0.60 }, envPower: 0.8, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 2.3 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.75 }, rim: 1.2, flood: true, star: 0.9, turf: [0.78, 1.2], ambient: rgb(0.62, 0.65, 0.70),
+    hemi: { sky: rgb(0.88, 0.93, 1.0), ground: rgb(0.36, 0.56, 0.14), power: 0.40 }, envPower: 0.58, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
     env: { zenith: rgb(0.16, 0.17, 0.20), horizon: rgb(0.22, 0.22, 0.25), stands: rgb(0.16, 0.15, 0.145), turf: rgb(0.080, 0.130, 0.034), lamps: 20, sun: 0 },
     look: { exposure: 1.30, glare: 1.0, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.05, tint: [1.0, 1.0, 1.0], shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.99, 0.97] } },
   },
   greyday: { // no sun: a white sky all round, and the lamps switched on to give the men some shape
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, flood: true, star: 0.8, turf: [1.0, 1.0], ambient: rgb(1.36, 1.42, 1.44),
-    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.36, 0.52, 0.16), power: 1.05 }, envPower: 0.8, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.8 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.55 }, rim: 0.8, flood: true, star: 0.8, turf: [0.90, 1.4], ambient: rgb(1.36, 1.42, 1.44),
+    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.38, 0.58, 0.16), power: 0.70 }, envPower: 0.62, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
     env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.44, 0.46, 0.50), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.105, 0.165, 0.045), lamps: 14, sun: 0 },
     look: { exposure: 0.95, glare: 0.7, vignette: 0.20, grain: 0.009, grade: { contrast: 1.12, saturation: 1.04, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.998, 0.99] } },
   },

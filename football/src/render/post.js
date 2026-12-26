@@ -440,7 +440,7 @@ export function createPost(renderer, scene, camera, quality) {
   function lensFor(o, wholeHeight) {
     const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), half = wholeHeight * 0.5, most = half * 0.024 * (o.dof || 0);
     // the man in focus and whoever stands with him are sharp; what stands in front of them never dissolves as far as what lies behind
-    return [focus * 0.90 - 0.55, mix(Math.max(34, focus + 20), focus * 1.12 + 0.7, close), most * 0.42, Math.max(q.config.motion ? half * 0.0072 : 0, most)];
+    return [focus * 0.90 - 0.55, mix(Math.max(34, focus + 20), focus * 1.12 + 0.7, close), most * 0.42, Math.max(q.config.motion ? half * 0.0105 : 0, most)];
   }
   /** Motion blur and depth of field. Returns the pictures the last pass mixes in. */
   function drawLens(b, cam, o, l, moves) {

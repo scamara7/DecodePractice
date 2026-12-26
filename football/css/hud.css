@@ -236,7 +236,8 @@
 [data-layout=short] .call { width: max-content; }
 /* On its side the hint sits in the sky between the score and the pause button: anywhere lower it would cover
    the quarterback or the receivers. */
-[data-layout=short] .hint { position: absolute; left: 21rem; top: calc(var(--st) - 5.8rem); width: max-content; max-width: calc(var(--w) - var(--sl) - var(--sr) - 25.6rem); margin: 0; }
+[data-layout=short] .lines { position: absolute; left: 21rem; top: calc(var(--st) - 5.8rem); display: grid; justify-items: start; gap: .3rem; width: max-content; max-width: calc(var(--w) - var(--sl) - var(--sr) - 25.6rem); }
+[data-layout=short] .hint { margin: 0; max-width: none; }
 [data-layout=short] .pause-b { top: calc(var(--st) + .5rem); }
 [data-layout=short] .calling .pause-b { right: auto; left: calc(var(--sl) + 17.75rem); top: calc(var(--st) + 6.3rem); }
 [data-layout=short] .cluster { bottom: calc(var(--sb) + .9rem); }

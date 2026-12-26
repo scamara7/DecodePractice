@@ -8,12 +8,12 @@ export function lines(text, n) {
     const next = line ? `${line} ${w}` : w;
     if (line && (next.length > n || /[.,:]$/.test(line) && line.length > (/\.$/.test(line) ? 0.42 : 0.62) * n && text.length > n)) { out.push(line); line = w; } else line = next;
   }
-  if (line) out.push(line); if (out.length > 1 && out[out.length - 1].length < 9) { const l = out.pop(); if (out[out.length - 1].length + l.length < n + 4) out[out.length - 1] += ` ${l}`; else out.push(l); }
+  if (line) out.push(line); if (out.length > 1 && out[out.length - 1].length < 9) { const l = out.pop(); if (out[out.length - 1].length + l.length < n + 1) out[out.length - 1] += ` ${l}`; else out.push(l); }
   if (LAST.size > 60) LAST.clear(); LAST.set(key, out); return out;
 }
 export function createCaption(parent) {
   const el = document.createElement('p'); el.className = 'say'; el.setAttribute('aria-live', 'off'); let home = null, parts = [], k = -1, t = 0, end = 0, len = 1, total = 1, on = false;
-  const place = () => { if (home) return home; home = parent.querySelector('.under'); if (home) home.append(el); return home; };
+  const place = () => { if (home) return home; home = parent.querySelector('.lines'); if (home) home.append(el); return home; };
   const write = () => { let sum = 0, i = 0; const at = Math.min(0.999, t / len) * total; for (; i < parts.length - 1; i++) { sum += parts[i].length + 3; if (at < sum) break; } if (i !== k) { k = i; el.textContent = parts[i]; } };
   return {
     show(text, who, seconds) {

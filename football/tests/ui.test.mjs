@@ -128,7 +128,10 @@ test('the big button: a tap is the plain action, a flick the other one, a slide 
   r.touch('pointerdown', 1, 330, 760, tackle); r.touch('pointermove', 1, 332, 720); r.touch('pointerup', 1, 332, 720); assert.deepEqual(r.take('def'), ['hitstick']);
   r.touch('pointerdown', 1, 330, 760, tackle); r.take('def'); r.wait(200); assert.deepEqual(r.take('def'), ['tackle'], 'held still'); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('def'), []);
   r.input.poll('pass');
+  r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel'], 'the second half of a double tap on Snap is not a throw');
+  r.wait(500);
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointerup', 1, 330, 760); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeEnd']);
+  r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointermove', 1, 330, 800); r.touch('pointermove', 1, 330, 762); r.touch('pointerup', 1, 330, 762); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel', 'chargeStart', 'chargeEnd'], 'sliding back takes the offer back');
   r.touch('pointerdown', 1, 330, 760, thro); r.touch('pointermove', 1, 330, 800); r.touch('pointerup', 1, 330, 800); assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel', 'throwAway']);
 });
 

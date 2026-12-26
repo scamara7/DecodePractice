@@ -65,8 +65,8 @@ export function createUI(rootElement, bus) {
   const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
-  const hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
-  r.under.append(strip.el, panels.strip, hint);
+  const lines = node('<div class="lines"></div>'), hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
+  lines.append(hint); r.under.append(strip.el, panels.strip, lines); // the booth puts its captions below the hint (src/audio/caption.js)
   r.hud.prepend(markers.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe });

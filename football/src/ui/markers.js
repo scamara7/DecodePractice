@@ -67,11 +67,12 @@ export function createMarkers(env) {
       c.off(!out ? null : px > x.x + 2 ? 'l' : px < x.x - 2 ? 'r' : py > x.y ? 'u' : 'd');
 
       // No two markers may touch. Each looks for the nearest free height, up or down, and prefers the one it had.
-      const step = (pre ? 2.75 : on ? 3.4 : 2.7) * rem, was = c.want || 0;
-      const free = (dy) => { const y = py + dy; if (y < top - 1 || y > bottom + 1) return false; for (let k = 0; k < i; k++) { const q = pool[k]; if (q.id !== null && Math.abs(q.px - px) < q.hw + hw + 2 && Math.abs(q.at - y) < Math.max(step, q.step) - 0.5) return false; } return true; };
+      const step = (pre ? 2.75 : on ? 3.4 : 2.7) * rem, was = c.want || 0, Q = p.qb, up_ = 1.9 * rem, below_ = (pre || !on ? 0.2 : 1.4) * rem;
+      const him = Q && Q.foot > Q.top && Math.abs(Q.mid - px) < hw + (Q.foot - Q.top) * 0.22; // the quarterback himself stays in sight
+      const free = (dy) => { const y = py + dy; if (y < top - 1 || y > bottom + 1 || (him && y + below_ > Q.top + 1 && y - up_ < Q.foot - 1)) return false; for (let k = 0; k < i; k++) { const q = pool[k]; if (q.id !== null && Math.abs(q.px - px) < q.hw + hw + 2 && Math.abs(q.at - y) < Math.max(step, q.step) - 0.5) return false; } return true; };
       let want = 0, cost = Infinity;
       const weigh = (dy) => { const k = (dy > 0 ? 1.5 * dy : -dy) + Math.abs(dy - was) * 0.4; if (k < cost && free(dy)) { cost = k; want = dy; } };
-      weigh(0);
+      weigh(0); if (him) { weigh(Q.top - below_ - py); weigh(Q.foot + up_ - py); }
       for (let k = 0; k < i; k++) { const q = pool[k], g = Math.max(step, q.step); if (q.id !== null) { weigh(q.at - py - g); weigh(q.at - py + g); } }
       c.px = px; c.at = py + want; c.want = want; c.hw = hw; c.step = step;
       c.dy += (want - c.dy) * (c.fresh ? 1 : Math.min(1, dt * 14)); c.fresh = false;

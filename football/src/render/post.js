@@ -168,6 +168,17 @@ void main() {
   }
   outColor = vec4(sum / total, spread / total);
 }`;
+// Every pixel gathers in its own direction, which shows as hatching: sixteen neighbours together have looked everywhere.
+const DOF_SMOOTH = /* glsl */`${HEAD}
+uniform sampler2D tMap; uniform vec2 uTexel;
+void main() {
+  vec4 c = texture(tMap, vUv); vec3 sum = vec3(0); float w = 0.;
+  for (int i = 0; i < 8; i++) {
+    float a = float(i) * .7853982 + .3927; vec4 s = texture(tMap, vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * uTexel);
+    float k = min(s.a, 3.) + .02; sum += s.rgb * k; w += k;
+  }
+  outColor = vec4(mix(c.rgb, (sum + c.rgb * min(c.a, 3.)) / (w + min(c.a, 3.)), smoothstep(.5, 2.5, c.a)), c.a);
+}`;
 
 const ACCUMULATE = /* glsl */`${HEAD}
 uniform sampler2D tMap; uniform float uGain;
@@ -299,6 +310,7 @@ export function createPost(renderer, scene, camera, quality) {
     ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.55 }, { defines: { TAPS: q.config.ao } }),
     aoBlur: () => new Pass(AO_BLUR, { ...lens, uProj: V4(), uNearFar: V2(), tMap: null, uTexel: V2() }),
     dofFirst: () => new Pass(DOF_FIRST, { ...lens, uProj: V4(), uNearFar: V2(), uLens: new THREE.Vector3(), tMap: null, uTexel: V2() }),
+    dofSmooth: () => new Pass(DOF_SMOOTH, { tMap: null, uTexel: V2() }),
     dofGather: () => new Pass(DOF_GATHER, { tMap: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: q.config.dofTaps } }),
   };
   const pass = (name) => (passes[name] ||= optional[name]());
@@ -353,10 +365,11 @@ export function createPost(renderer, scene, camera, quality) {
     return [Math.max(0.3, o.focusDist ?? 10), wholeHeight * 0.5 * 0.03 * o.dof, largest];
   }
   function drawDof(b, cam, l) {
-    const f = pass('dofFirst'), g = pass('dofGather'), [t0, t1] = b.dof;
+    const f = pass('dofFirst'), g = pass('dofGather'), s = pass('dofSmooth'), [t0, t1] = b.dof;
     setLens(f, cam, b); f.uniforms.uLens.value.set(...l); f.uniforms.tMap.value = b.scene.texture; f.uniforms.uTexel.value.set(1 / b.width, 1 / b.height); f.draw(renderer, t0);
     g.uniforms.tMap.value = t0.texture; g.uniforms.uTexel.value.set(1 / b.hw, 1 / b.hh); g.uniforms.uLargest.value = l[2]; g.draw(renderer, t1);
-    return t1.texture;
+    s.uniforms.tMap.value = t1.texture; s.uniforms.uTexel.value.set(1 / b.hw, 1 / b.hh); s.draw(renderer, t0);
+    return t0.texture;
   }
   function compose(b, cam, o, glare, target, out, window, wholeHeight, aspect) {
     const useDof = o.dof > 0.01, useAO = q.config.ao > 0, l = useDof ? lensFor(o, wholeHeight) : null;

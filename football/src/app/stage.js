@@ -12,7 +12,7 @@ const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin:
 // ---------------------------------------------------------------- poses, in metres of a man of 1.88 who faces +z; his left is +x
 // hips [x, down, z, yaw, roll]  chest [yaw, pitch, roll]  head [yaw, pitch]  hand/elbow: where they are, foot [x, z, turned out]
 const POSES = {
-  tuck: { hips: [0.045, 0.012, 0, -4, 2], chest: [-6, -3, -2], head: [5, 1], handR: [-0.19, 1.13, 0.255], poleR: [-0.7, -0.35, -0.62], curlR: 34, turnR: -62, handL: [0.335, 0.865, 0.085], poleL: [0.45, 0, -0.9], curlL: 38, turnL: 8, footL: [0.155, 0.055, 16], footR: [-0.135, -0.035, 24], ball: true },
+  tuck: { hips: [0.045, 0.012, 0, -4, 2], chest: [-6, -3, -2], head: [5, 1], handR: [-0.2, 1.19, 0.3], poleR: [-1, -0.1, -0.35], curlR: 80, turnR: 118, handL: [0.335, 0.865, 0.085], poleL: [0.45, 0, -0.9], curlL: 38, turnL: 8, footL: [0.155, 0.055, 16], footR: [-0.135, -0.035, 24], ball: true },
   hips: { hips: [-0.035, 0.012, 0, 5, -2], chest: [4, -4, 1], head: [-6, 1], handR: [-0.235, 1.075, 0.075], poleR: [-1, 0, -0.55], curlR: 30, turnR: -40, handL: [0.235, 1.075, 0.075], poleL: [1, 0, -0.55], curlL: 30, turnL: 40, footL: [0.17, 0.02, 20], footR: [-0.17, 0.0, 22] },
   stand: { hips: [0, 0.03, 0, 0, 0], chest: [0, 3, 0], head: [0, -5], handR: [-0.385, 0.885, 0.13], poleR: [-0.8, 0, -0.75], curlR: 70, turnR: -14, handL: [0.385, 0.885, 0.13], poleL: [0.8, 0, -0.75], curlL: 70, turnL: 14, footL: [0.2, 0.03, 18], footR: [-0.2, -0.02, 20] },
   lean: { hips: [0.02, 0.035, -0.02, 14, 1], chest: [20, 6, -2], head: [-24, -5], handR: [-0.36, 0.9, 0.2], poleR: [-0.9, 0, -0.6], curlR: 66, turnR: -20, handL: [0.36, 0.86, 0.02], poleL: [0.6, 0, -0.9], curlL: 60, turnL: 12, footL: [0.16, 0.14, 12], footR: [-0.17, -0.09, 34] },
@@ -65,7 +65,7 @@ function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
 
 // Where they stand and where the lens is, for each kind of screen. men: [0 the player's team or 1 the other, face, pose, x, z, yaw in degrees]
 const BLOCK = {
-  title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -1.02, -0.85, 14], [0, 1, 'hips', 1.0, -0.95, -14]] },
+  title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -2.25, -6.2, 12], [0, 1, 'hips', -0.95, -7.4, 5]] }, // the others far enough back to stand below the name of the game
   teams: { men: [[0, 0, 'tuck', -0.60, 0, 10], [1, 0, 'tuck', 0.60, 0, -10], [0, 2, 'stand', -1.45, -0.95, 18], [1, 2, 'stand', 1.45, -0.95, -18], [0, 1, 'hips', -2.1, -0.25, 20], [1, 1, 'hips', 2.1, -0.25, -20]] },
 };
 const AT = { x: 3, z: -9 };                             // on the field, off the painted mark, with the whole bowl behind them
@@ -112,9 +112,11 @@ export class Stage {
     app.world.update(dt, { camera: cam, focus: AT, excitement: 0.3, homeBias: 1, clock: 900, score: [0, 0] });
     app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
   }
-  /** The ball lies between the forearm and the ribs. */
+  /** The ball lies in the bend of the arm: along the forearm, against the ribs, its nose in the hand. */
   hold(m, W) {
-    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, ax = { x: p[h] - p[e], y: p[h + 1] - p[e + 1], z: p[h + 2] - p[e + 2] }, k = 0.62, s = Math.sin(m.yaw), c = Math.cos(m.yaw), inx = 0.055, up = 0.075;
-    this.app.ball.set({ x: p[e] + ax.x * k + inx * c, y: p[e + 1] + ax.y * k + up, z: p[e + 2] + ax.z * k - inx * s }, ax, 0.4);
+    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, d = norm([p[h] - p[e], p[h + 1] - p[e + 1], p[h + 2] - p[e + 2]]), H = this.HOLD || { along: 0.2, in: 0.085, up: 0.05, tilt: -0.12 }, k = m.scale;
+    const side = [Math.cos(m.yaw), 0, -Math.sin(m.yaw)], dot = side[0] * d[0] + side[2] * d[2], n = norm([side[0] - d[0] * dot, -d[1] * dot, side[2] - d[2] * dot]), u = cross(d, n); // toward the body, and up, square to the forearm
+    const up = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u, at = (i) => p[e + i] + (d[i] * H.along + n[i] * H.in + up[i] * H.up) * k;
+    this.app.ball.set({ x: at(0), y: at(1), z: at(2) }, { x: d[0] + up[0] * H.tilt, y: d[1] + up[1] * H.tilt, z: d[2] + up[2] * H.tilt }, 0.4);
   }
 }

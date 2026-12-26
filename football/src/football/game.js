@@ -139,7 +139,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R }); this.align = A; this.leverage(B, A);
     for (const e of sim.players) {
       const s = (e.side === 'O' ? A : B)[e.slot]; if (!s) continue; const w = sim.toWorld(s.u * YD, s.d * YD, _q), f = e.side === 'O' ? dir : -dir;
-      e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; if (e.side === 'D') e.assign = s.assign;
+      e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; e.flank = Math.sign(s.u) * (e.side === 'O' ? 1 : -1); if (e.side === 'D') e.assign = s.assign;
     }
     this.assignOffense();
   }
@@ -205,7 +205,7 @@ export class Game {
       const e = sim.players[team * 11 + i];
       if (e.entry) e.entry.stamina = Math.min(1, e.stamina + 0.12);
       dressEntity(e, men[i]); resetForPlay(e);
-      e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = spots[slot].stance;
+      e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = spots[slot].stance; e.flank = Math.sign(spots[slot].u) * (e.side === 'O' ? 1 : -1);
       sim.toWorld(spots[slot].u * YD, spots[slot].d * YD, _q);
       e.p.x = _q.x; e.p.z = _q.z; e.yaw = face > 0 ? 0 : Math.PI; e.onField = true;
     });

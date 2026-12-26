@@ -15,6 +15,7 @@ import { B, N, PARENT, OFFSET, REST, TIP, makeWorldPose, poseFromWorld } from '.
 import { LEG, ARM, solveLimb, bulge, frameQuat } from './ik.js';
 import { F, FRAME, QUATS, readLibrary, mirrorFrames } from './library.js';
 import { findClip } from './actions.js';
+import { makeWait, takeStance, stepWait, lifted } from './waiting.js';
 import { clamp, clamp01, damp, headingOf, lerp, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
 
 const G = 9.81, BALL_Y = REST[B.toeL * 3 + 1];
@@ -46,7 +47,7 @@ export function makeAnim(e) {
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
-    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', near: 'L', taker: false, act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
+    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -132,8 +133,9 @@ const stretchOf = (list, v) => { const top = list[list.length - 1].speed; return
 
 /** Everything except actions: locomotion over the standing pose, ball, block. Writes out. */
 function composeBase(a, out) {
-  const L = LIB, o = L.poses[a.still] * FRAME;
-  for (let k = 0; k < FRAME; k++) out[k] = L.data[o + k];
+  const L = LIB, w = a.wait, own = w.other ? L.flip : L.data, o = L.poses[a.still] * FRAME;
+  for (let k = 0; k < FRAME; k++) out[k] = own[o + k];
+  if (a.M < 0.999) wait(a, w, own, out);
   if (a.M > 0.001) {
     let first = true; nb.fill(0);
     for (let i = 0; i < 4; i++) if (a.fam[i] > 0.002) first = addFamily(L[FAMILIES[i]], a.gaitV, a.phase, a.fam[i], stretchOf(L[FAMILIES[i]], a.gaitV), i === 2 && a.sideSign < 0, first);
@@ -170,6 +172,23 @@ function composeBase(a, out) {
   }
 }
 
+/** What waiting makes of the stance: some of its second version, wandering hips, turned heads, busy hands, a stamping foot. */
+function wait(a, w, own, out) {
+  const L = LIB, second = L.poses[a.still + 'B'];
+  if (second !== undefined && w.mix > 0.002) { mixLayer(out, own, second * FRAME, POSE_ALL, w.mix, 1); mixArm(out, own, second * FRAME, 0, w.mix); mixArm(out, own, second * FRAME, 1, w.mix); }
+  if (w.k === 0) return;
+  out[0] += w.x * w.k; out[1] += w.y * w.k; out[2] += w.z * w.k;
+  if (w.arm) {
+    const p = L.poses[w.arm] * FRAME, src = w.armSide ? L.data : L.flip, k = w.armK * w.k, q = L.poses[w.arm + 'B'];
+    for (let s = 0; s < 2; s++) if (w.arm !== 'point' || s === w.armSide) { mixArm(out, src, p, s, k); if (q !== undefined) mixArm(out, src, q * FRAME, s, k * w.clap); }
+  }
+  const up = lifted(w); if (up > 0) { const l = F.leg + w.foot * F.legSize; out[l + 1] += up; out[l + 2] += up * 0.25; if (up > 0.012) out[l + 10] = 0; }
+  if (Math.abs(w.yaw) + Math.abs(w.tilt) > 0.002) {
+    const y = w.yaw * w.k; qAxis(tq, 0, 0, 1, 0, y); qMul(tq, 4, tq, 0, out, F.head); qAxis(tq, 0, 1, 0, 0, w.tilt * w.k); qMul(tq, 8, tq, 4, tq, 0); qCopy(out, F.head, tq, 8);
+    qAxis(tq, 0, 0, 1, 0, y * 0.14); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4);
+  }
+}
+
 /** The current action over the base. */
 function composeAction(a, out, ballSide) {
   const c = a.clip; if (!c) return;
@@ -201,7 +220,7 @@ function style(e, a) {
 // ---------------------------------------------------------------- one tick
 const want = new Float64Array(32), wantLeg = new Float64Array(32);
 /** How much of the coil of a stance is still in the trunk as he fires out of it. */
-const COILED = { three: 1, four: 1, te: 1, center: 0.9, two: 0.6, back: 0.55, lb: 0.5, slot: 0.5, wr: 0.45, db: 0.4 };
+const COILED = { three: 1, end: 1, four: 1, te: 1, center: 0.9, two: 0.6, back: 0.55, lb: 0.5, slot: 0.5, wr: 0.45, db: 0.4 };
 const MAX_TURN = 0.19; // radians a tick the drawn body may turn; anything faster is caught up over the next ticks
 
 export function stepAnim(e, dt) {
@@ -290,9 +309,10 @@ export function stepAnim(e, dt) {
 
   // ---- the standing pose under it all
   a.ease = damp(a.ease, +calm, 5, dt); a.rest = damp(a.rest, calm && e.ai.idle === 'handsOnHips' && !e.act && sp < 1.9 && !e.hasBall ? 1 : 0, 5, dt); // after the whistle nobody stands ready
-  const still = e.stance && LIB.poses[e.stance] !== undefined ? e.stance : !e.side ? (e.kind === 'official' ? 'stand' : a.idle) : calm ? e.ai.idle || a.idle : 'ready';
+  const still = e.stance && LIB.poses[e.stance] !== undefined ? e.stance === 'three' && e.side === 'D' ? 'end' : e.stance : !e.side ? (e.kind === 'official' ? 'stand' : a.idle) : calm ? e.ai.idle || a.idle : 'ready';
   let changed = a.actKey !== before, released = false;
-  if (still !== a.still) { if (a.M < 0.98) changed = true; if (!jumped) a.low = COILED[a.still] || 0; a.still = still; }
+  if (still !== a.still) { if (a.M < 0.98) changed = true; if (!jumped) a.low = COILED[a.still] || 0; a.still = still; takeStance(e, a.wait, still); }
+  stepWait(e, a.wait, a.time, dt, a.lookW > 0.4);
   a.low = damp(a.low, 0, 2.6, dt);
 
   // ---- compose, and absorb whatever jumped

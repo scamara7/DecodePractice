@@ -16,7 +16,7 @@ export function makeEntity(id, team, entry) {
     hands: { L: { x: 0, y: 0, z: 0, w: 0 }, R: { x: 0, y: 0, z: 0, w: 0 } },
 
     state: 'up', stateT: 0,
-    act: null, stance: null,
+    act: null, stance: null, flank: 0,                // which side of his own ball he lines up on: 1 right, -1 left
     engaged: null,
     hasBall: false,
     stamina: 1,

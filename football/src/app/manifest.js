@@ -1,13 +1,14 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7503764;
+export const TOTAL = 7515036;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 55585,
+ "src/anim/motion.js": 57182,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
+ "src/anim/waiting.js": 6397,
  "src/app/airtime.js": 4491,
  "src/app/app.js": 23143,
  "src/app/cards.js": 9961,
@@ -59,7 +60,7 @@ export const FILES = {
  "src/football/climate.js": 2411,
  "src/football/decide.js": 5487,
  "src/football/flags.js": 14725,
- "src/football/game.js": 37771,
+ "src/football/game.js": 37889,
  "src/football/gameplan.js": 2984,
  "src/football/kickcard.js": 5362,
  "src/football/ledger.js": 5710,
@@ -141,7 +142,7 @@ export const FILES = {
  "src/sim/move.js": 15021,
  "src/sim/moves.js": 13191,
  "src/sim/play-ball.js": 10081,
- "src/sim/player.js": 2382,
+ "src/sim/player.js": 2470,
  "src/sim/sim.js": 4455,
  "src/sim/tackle.js": 31523,
  "src/sim/user.js": 9580,
@@ -196,7 +197,7 @@ export const FILES = {
  "src/ui/wordmark.js": 578,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 377300,
+ "assets/anim/motion.json": 380372,
  "assets/audio/band.mp3": 615052,
  "assets/audio/beds.mp3": 367594,
  "assets/audio/crowd.mp3": 417749,

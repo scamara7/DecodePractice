@@ -172,6 +172,12 @@ def build():
     out, face = {}, warp(shape('face'), w, None)
     for kind in ('athletic', 'heavy', 'lean'):
         out[kind] = warp(shape(kind), w, None)
+    # Linemen are wide where others have a waist: MakeHuman's heavy man only grows a belly.
+    v, y = out['heavy'], out['heavy'][:, 1]
+    step = lambda a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((y - a) / (b - a), 0, 1))
+    trunk = np.clip(w['hips'] + w['spine'] + w['chest'], 0, 1)
+    v[:, 0] *= 1 + 0.17 * trunk * step(0.84, 1.02) * (1 - step(1.18, 1.40))
+    v[:, 2] -= 0.016 * trunk * step(0.98, 1.10) * (1 - step(1.16, 1.36)) * np.clip(-v[:, 2] / 0.05, 0, 1)
     top = np.clip(w['head'] * 1.25 - 0.125, 0, 1)[:, None]
     move = (face - out['athletic']) * top
     for kind in out:            # everybody carries the same skull; what differs between the bodies stays as it is

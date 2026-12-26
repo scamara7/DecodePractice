@@ -208,7 +208,7 @@ void main() {
   float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.20, .82, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .55, uAge);
   used = clamp(used * (.55 + .9 * blotch) + marks.r * .45, 0., 1.);
   float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, single = (blades.g * 1.6 + blades.b * 1.2 - .9);     // single: another number for every blade
-  float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-.20, .20, thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
+  float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-mix(.34, .20, close), mix(.34, .20, close), thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
   float torn = marks.r * smoothstep(.16, .60, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .10, chip * .6 + heap * .4 + used * .30 - .87 + (blades.r - .43) * .22) * step(.05, used) + torn, 0., 1.);
   float flat_ = uPlastic * clamp(used * .8 + marks.g * .3, 0., 1.); straw *= 1. - uPlastic; worn *= 1. - uPlastic; col = mix(col, vec3(.145, .165, .085) * (.4 + 1.3 * blades.r), flat_ * .45);
   col = mix(col, vec3(.300, .262, .092) * (.25 + 1.6 * blades.r), straw * mix(.34, .60, close));

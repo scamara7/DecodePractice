@@ -46,8 +46,8 @@ export function makeAnim(e) {
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
-    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, plate: new Float64Array(9),
+    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', near: 'L', taker: false, act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
@@ -90,7 +90,7 @@ function mixLayer(out, src, o, w, k, kl) {
   if (w[6] * k * kl > 0) { mixLeg(out, src, o, 0, w[6] * k * kl); mixLeg(out, src, o, 1, w[6] * k * kl); }
 }
 const POSE_ALL = Float64Array.of(1, 1, 1, 1, 1, 1, 1), POSE_BLOCK = Float64Array.of(0.9, 0.85, 0.95, 0.5, 1, 1, 0), POSE_HOLD = Float64Array.of(0.4, 0.5, 0.6, 0, 1, 1, 0);
-const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0);
+const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0), POSE_MESH = Float64Array.of(0.5, 0.7, 0.8, 0, 1, 1, 0);
 
 const g = new Float32Array(FRAME), row = new Float32Array(FRAME), w7 = new Float64Array(7), found = { clip: '', mirrored: false }, tq = new Float64Array(16), tv = new Float64Array(6), nb = new Float64Array(4);
 
@@ -159,6 +159,9 @@ function composeBase(a, out) {
     const heel = a.engage * a.lean * 0.38; if (heel > 0.004) { qAxis(tq, 0, 1, 0, 0, heel); for (let l = F.leg + 3; l < FRAME; l += F.legSize) { qMul(tq, 4, tq, 0, out, l); qCopy(out, l, tq, 4); } } // he pushes off his toes
   }
   if (a.qb > 0.001) { const p = L.poses.hold * FRAME; mixLayer(out, L.data, p, POSE_HOLD, a.qb, 0); mixArm(out, L.data, p, 0, a.qb * 0.97); mixArm(out, L.data, p, 1, a.qb * 0.97); }
+  if (a.mesh > 0.001) { // the ball is about to change hands: he reaches out with it, or opens a pocket on the side it comes from
+    const p = (a.taker ? L.poses.pocket : L.poses.give) * FRAME, src = a.taker && a.near === 'R' ? L.flip : L.data; mixLayer(out, src, p, POSE_MESH, a.mesh, 0); mixArm(out, src, p, 0, a.mesh); mixArm(out, src, p, 1, a.mesh);
+  }
   if (a.air > 0.001) { const p = L.poses.air * FRAME; mixLayer(out, L.data, p, POSE_ALL, a.air, 1); }
   for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93);
   if (a.pinned > 0.001) { const p = (a.carry[0] > a.carry[1] ? L.poses.fightL : L.poses.fightR) * FRAME; mixLayer(out, L.data, p, POSE_FIGHT, a.pinned, 0); mixArm(out, L.data, p, 0, a.pinned); mixArm(out, L.data, p, 1, a.pinned); }
@@ -172,7 +175,7 @@ function composeAction(a, out, ballSide) {
   const c = a.clip; if (!c) return;
   const x = clamp01(a.actT / c.dur) * (c.n - 1), k = Math.min(c.n - 2, Math.floor(x)), u = x - k, m = a.go, kl = c.legs ? c.legs[k] + (c.legs[k + 1] - c.legs[k]) * u : 1;
   const src = a.mirrored ? LIB.flip : LIB.data, o = (c.at + k) * FRAME;
-  for (let i = 0; i < 7; i++) w7[i] = c.still[i] + (c.move[i] - c.still[i]) * m;
+  for (let i = 0; i < 7; i++) w7[i] = (c.still[i] + (c.move[i] - c.still[i]) * m) * a.fend;
   for (let j = 0; j < FRAME; j++) row[j] = src[o + j] + (src[o + FRAME + j] - src[o + j]) * u;
   // A runner's action: the authored free arm always goes to the arm without the ball.
   const armsFlip = ballSide >= 0 && c.move[5] === 0 ? ballSide === 0 : a.mirrored;
@@ -280,7 +283,7 @@ export function stepAnim(e, dt) {
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? clinch(e, a, dt) : 0; if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
   const set = !engaged && !e.body && e.state === 'up' && !!e.block && e.block.kind === 'pass'; a.guard = damp(a.guard, set ? 1 : 0, 9, dt); a.feet = damp(a.feet, engaged ? 0.17 * a.tall - 0.42 * a.lean : 0, 7, dt);
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); if (engaged) a.lost = a.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
-  const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
+  const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
   a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
@@ -329,7 +332,7 @@ function finish(e, a, jumped, dt) {
   if (e.engaged) { const c = B.chest, P = a.plate, s = V.scale, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2]; qRot(P, 0, V.q, c * 4, 0, (1.28 - cy) * s, (0.165 - cz) * s); qRot(P, 3, V.q, c * 4, s, 0, 0); qRot(P, 6, V.q, c * 4, 0, (1.50 - cy) * s, (0.12 - cz) * s); for (let k = 0; k < 3; k++) { P[k] += V.p[c * 3 + k]; P[6 + k] += V.p[c * 3 + k]; } } // where the other man's hands go: his breastplate, his left, the front of his shoulder pads
   const yaw = e.yaw + a.turn;
   for (let i = 0; i < 2; i++) {
-    if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw), a.ease > 0.3 && !e.engaged && a.hand[i * 3 + 1] < 1.25); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
+    if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw), e.ai && e.ai.mesh > 0 || a.ease > 0.3 && !e.engaged && a.hand[i * 3 + 1] < 1.25); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
     for (let j = 0; j < 4; j++) localOf(V, LEG[i].upper + j, wantLeg, i * 16 + j * 4);
     a.curl[i] = jumped ? a.f[F.curl + i] : a.curl[i] + clamp(a.f[F.curl + i] - a.curl[i], -0.14, 0.14);
   }

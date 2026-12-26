@@ -1,11 +1,11 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7486881;
+export const TOTAL = 7493454;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
  "src/anim/ik.js": 4489,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 54803,
+ "src/anim/motion.js": 55585,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3661,
  "src/app/airtime.js": 4491,
@@ -20,7 +20,7 @@ export const FILES = {
  "src/app/kickcam.js": 1699,
  "src/app/paint.js": 8139,
  "src/app/school.js": 19121,
- "src/app/session.js": 8684,
+ "src/app/session.js": 8730,
  "src/app/show.js": 23918,
  "src/app/stage.js": 13131,
  "src/audio/audio.js": 23541,
@@ -133,7 +133,7 @@ export const FILES = {
  "src/sim/ball.js": 5607,
  "src/sim/blocks.js": 11712,
  "src/sim/body.js": 32076,
- "src/sim/contact.js": 1735,
+ "src/sim/contact.js": 4796,
  "src/sim/kick.js": 9160,
  "src/sim/move.js": 15021,
  "src/sim/moves.js": 13191,
@@ -193,7 +193,7 @@ export const FILES = {
  "src/ui/wordmark.js": 578,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 374616,
+ "assets/anim/motion.json": 377300,
  "assets/audio/band.mp3": 615052,
  "assets/audio/beds.mp3": 367594,
  "assets/audio/crowd.mp3": 417749,

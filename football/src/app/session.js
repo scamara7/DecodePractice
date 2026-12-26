@@ -24,10 +24,10 @@ export class Session {
   tick() {
     const s = this.sim, g = s.game;
     [this.prev, this.cur] = [this.cur, this.prev]; copyBall(this.ballPrev, this.ballCur);
-    const wasHeld = s.ball.state === 'held';
+    const wasHeld = s.ball.state === 'held', by = s.ball.holder;
     s.step();
     const ev = s.takeEvents();
-    this.pose(wasHeld && s.ball.state !== 'held', !wasHeld && s.ball.state === 'held');
+    this.pose(wasHeld && s.ball.state !== 'held', s.ball.state === 'held' && (!wasHeld || by !== s.ball.holder));
     if (g.phase === 'final' && s.play.finalOf === g.box && !this.over) { this.over = true; this.dressed++; } // the man of the match may have come on
     if (g.phase !== this.lastPhase) {
       if (this.lastPhase === 'dead') this.file();

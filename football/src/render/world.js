@@ -17,7 +17,7 @@ export function shareOfGame() {
 
 /**
  * const world = await createWorld(renderer, scene, { home, away, time, weather, quality, athletes });
- *   update(dt, { camera, focus, excitement, homeBias, clock, score })   once per frame, before drawing
+ *   update(dt, { camera, focus, excitement, homeBias, clock, score, game })   once per frame, before drawing
  *   setConditions({ time, weather })     setChains({ los, first })     stamp({ x, z, r, kind, strength })
  *   react(kind, event)                   conditions: { traction, ballGrip, wind }
  *   age: null (the field ages with the game clock) or 0..1, how much of a game the turf has been through
@@ -54,10 +54,11 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     stamp(o) { field.stamp(o); },
     /** touchdown, sack, turnover, groan, kickoff, bigplay, thirdDown, wave. The event tells whose moment it is. */
     react(kind, event = {}) {
+      if (kind === 'score' && event.good === false) kind = 'groan';                       // a kick that missed
       const team = event.team ?? (event.by >= 0 ? (event.by < 11 ? 0 : 1) : 0); stadium.react(kind, team === 0 ? 1 : -1); sideline.react(kind, team === 0 ? 1 : -1);
     },
-    update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0] }) {
-      stadium.update(dt, { camera, focus, excitement, homeBias, clock, score }); sideline.update(dt, { camera, focus }); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
+    update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0], game = null }) {
+      stadium.update(dt, { camera, focus, excitement, homeBias, clock, score, game }); sideline.update(dt, { camera, focus }); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
       const casters = []; for (const o of scene.children) if (o !== group && !o.isLight) { casters.push(o); const marks = o.userData.marks; if (marks?.length) { for (const m of marks) field.stamp(m); marks.length = 0; } }   // the effects leave their marks on the turf
       casters.push(sideline.props, sideline.chains); field.setAge(api.age ?? played(clock)); field.update();
       lights.update(focus, camera, casters);

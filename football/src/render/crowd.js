@@ -175,7 +175,7 @@ function fanMaterial(shared, uniforms, smooth) {
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .16 + .44 * smoothstep(2., 26., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .30) * 1.1;   // far rows melt together, white never burns
+        color = mix(color, vMean, .10 + .40 * smoothstep(3., 30., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .30) * 1.1;   // far rows melt together, white never burns
         color *= vAround + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);

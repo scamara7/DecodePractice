@@ -28,8 +28,8 @@ export async function createStadium({ renderer, scene, home, away, quality = 'hi
       shared.uDark.value = s.dark; shared.uSunDir.value.set(...s.sunDir).normalize();
       for (const k of ['Sun', 'Sky', 'Bounce', 'Spill', 'House']) shared['u' + k].value.set(...s[k.toLowerCase()]);
     },
-    update(dt, ctx) { shared.uTime.value += dt; crowd.update(dt, ctx); boards.update(dt, ctx.clock, ctx.score); },
-    react(kind, good) { crowd.react(kind, good); if (kind === 'touchdown') boards.shout('TOUCHDOWN', good >= 0 ? home : away, 6); },
+    update(dt, ctx) { shared.uTime.value += dt; crowd.update(dt, ctx); boards.update(dt, { ...ctx, scene }); },
+    react(kind, good) { crowd.react(kind, good); const words = { touchdown: 'TOUCHDOWN', sack: 'SACK', turnover: 'TURNOVER', score: "IT'S GOOD" }[kind]; if (words) boards.shout(words, good >= 0 ? home : away, kind === 'touchdown' ? 7 : 4); },
     dispose() { boards.dispose(); crowd.dispose(); shared.uPlan.value.dispose(); group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose?.(); }); },
     stats: { bowl: bowl.triangles },
   };

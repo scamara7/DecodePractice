@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10680103;
+export const TOTAL = 10726738;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -104,8 +104,8 @@ export const FILES = {
  "src/render/athlete-cloth.js": 13262,
  "src/render/athlete-folds.js": 8296,
  "src/render/athlete-head.js": 16901,
- "src/render/athlete-look.js": 12989,
- "src/render/athlete-mesh.js": 5080,
+ "src/render/athlete-look.js": 13025,
+ "src/render/athlete-mesh.js": 5783,
  "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,
  "src/render/athlete-shader.js": 18781,
@@ -230,7 +230,7 @@ export const FILES = {
  "assets/models/athlete-fine.json": 1036100,
  "assets/models/athlete.json": 1609036,
  "assets/models/faces.webp": 449698,
- "assets/models/folds.jpg": 934064,
+ "assets/models/folds.jpg": 979960,
  "assets/models/hair.webp": 67846,
  "assets/models/heads.webp": 81142,
  "assets/models/helmet-marks.webp": 24246,

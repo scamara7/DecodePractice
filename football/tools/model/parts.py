@@ -207,7 +207,7 @@ def jersey():
     m, tri = cloth.largest_piece(m, tri)
     v, loose = (tuck(x.copy(), waist(x) + 0.004) for x in (m[:, :3], m[:, 3:]))
     neck = np.where((v[:, 1] > 1.46) & (np.abs(v[:, 0]) < 0.17), np.clip(pads.collar(v[:, 0], v[:, 1], v[:, 2]), 0, 0.05), 0.05)
-    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (3000, 1200, 400), 'jersey', hem=0.012)
+    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 400), 'jersey', hem=0.012)
     p.loose = loose
     return p
 
@@ -286,7 +286,7 @@ def towel():
     """A hand towel hung over the waistband: gathered where it is tucked in, falling in pleats, one corner lower than the other."""
     z = cached('belt').front[2] + 0.004
     lv = []
-    for nx, ny in ((9, 9), (5, 6), (3, 4), (25, 27)):
+    for nx, ny in ((7, 8), (4, 5), (3, 3), (25, 27)):
         v, tri = [], []
         for j in range(ny):
             t = j / (ny - 1)
@@ -651,6 +651,14 @@ def visor():
 
 
 # --- officials and coaches ------------------------------------------------------------------------------------------
+def crumple(v, tri, size):
+    """Cloth is never flat; besides, thinning turns a perfectly smooth tube into long slivers."""
+    A, bump = cloth.neighbours(tri, len(v)), np.random.default_rng(1).normal(size=len(v))
+    for _ in range(30):
+        bump = 0.5 * bump + 0.5 * (A @ bump)
+    return v + F.vertex_normals(v, tri) * (bump / bump.std() * size)[:, None]
+
+
 def shirt():
     """A polo: it hangs from the shoulders and the belly, not on every muscle, with a turned-down collar and sleeves to the elbow."""
     g = pads.torso_grid(0.006)
@@ -664,7 +672,7 @@ def shirt():
 
     def neckline(v):
         x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
-        ring, vee = (pads._ring(x, z, 0.074, 0.083, 0.076) - 1) * 0.075, (1.520 + 1.8 * x - y) * 0.5
+        ring, vee = (pads._ring(x, z, 0.074, 0.083, 0.076) - 1) * 0.075, (1.542 + 1.8 * x - y) * 0.5
         return np.where((x < 0.14) & (y > 1.46), np.where(z > 0.0, np.minimum(ring, vee + 10 * (ring > 0.045)), ring), 1.0)
     x = np.abs(v[:, 0])
     al = pads_along(v)
@@ -674,18 +682,18 @@ def shirt():
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
     fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 90 + v[:, 2] * 25) * 0.0026 * pads.ramp(v[:, 1], 1.30, 1.12)
-    v = v + n * fold[:, None]
+    v = crumple(v + n * fold[:, None], tri, 0.0012)
     v = tuck(v, waist(v) + 0.004)
     p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 800, 330), 'shirt', hem=0.012)
     # the collar: up along the neck and turned down, open in front, its points lying on the chest
     a = np.radians(np.linspace(9, 351, 37))
     rows = []
-    for out_, up in ((0.003, -0.016), (0.001, 0.016), (0.004, 0.022), (0.009, 0.020), (0.017, -0.003), (0.022, -0.016)):
+    for out_, up in ((0.003, -0.016), (0.001, 0.016), (0.004, 0.022), (0.009, 0.020), (0.019, -0.004), (0.026, -0.018)):
         front = np.cos(a) > 0
         r = np.stack([0.073 * np.sin(a), np.where(front, 0.082, 0.075) * np.cos(a) - 0.004], 1)
         r += np.stack([np.sin(a), np.cos(a)], 1) * out_
         tip = np.clip((np.cos(a) - 0.75) / 0.25, 0, 1) * (up < 0) * (out_ > 0.01)
-        y = 1.576 - 0.62 * r[:, 1] * np.where(front, 1, 0.35) + up - 0.020 * tip
+        y = 1.589 - 0.62 * r[:, 1] * np.where(front, 1, 0.35) + up - 0.020 * tip
         rows.append(np.stack([r[:, 0], y, r[:, 1] + 0.010 * tip], 1))
     m, w = len(a), np.concatenate(rows)
     t = np.array([q for k in range(len(rows) - 1) for i in range(m - 1) for q in ([k * m + i, k * m + i + 1, (k + 1) * m + i], [k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i])])
@@ -704,13 +712,13 @@ def slacks():
     out = np.where(g.Y < PN.FORK - 0.02, F.smax(out, 0.004 - np.abs(g.X), 0.004), out)
     v, tri = g.mesh(out)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.462 - a, 1), waist(v) + 0.012 - v[:, 1]))
+    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, np.minimum(0.462 - a, v[:, 1] - 0.070 - 0.35 * np.maximum(v[:, 2], 0)), 1), waist(v) + 0.012 - v[:, 1]))
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
     p = np.abs(v[:, 0])
     f = np.sin(a * 85 + v[:, 2] * 30) * 0.0050 * np.exp(-((a - 0.41) / 0.05) ** 2) + np.sin(a * 80 + p * 40) * 0.0030 * np.exp(-(a / 0.07) ** 2)
-    v = v + n * f[:, None]
+    v = crumple(v + n * f[:, None], tri, 0.0014)
     u, seam = leg_coord(v)
     return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012)
 
@@ -726,7 +734,7 @@ def headset():
     """What a coach talks into: a bow over the cap, a cup on one ear, the microphone and the cable down to the box on his belt."""
     lv = []
     for l, (n, k) in enumerate(((5, 20), (4, 9), (3, 5))):
-        bow = tube([[0.097, 1.748, 0.004], [0.101, 1.800, 0.002], [0.090, 1.868, 0.000], [0.050, 1.915, -0.002], [0, 1.927, -0.002], [-0.050, 1.915, -0.002], [-0.090, 1.868, 0.000], [-0.100, 1.800, 0.002]], 0.0050, n, k, flat=0.5)
+        bow = tube([[0.097, 1.748, 0.004], [0.101, 1.800, 0.002], [0.088, 1.862, 0.000], [0.050, 1.903, -0.002], [0, 1.915, -0.002], [-0.050, 1.903, -0.002], [-0.088, 1.862, 0.000], [-0.100, 1.800, 0.002]], 0.0050, n, k, flat=0.5)
         out = [bow, ball([0.100, 1.748, 0.004], [0.017, 0.036, 0.031], (12, 8, 5)[l], (7, 5, 4)[l]), ball([-0.098, 1.790, 0.002], [0.008, 0.022, 0.014], (8, 6, 4)[l], (5, 4, 3)[l])]
         if l < 2:
             out.append(tube([[0.108, 1.738, 0.020], [0.100, 1.712, 0.070], [0.066, 1.694, 0.112], [0.030, 1.690, 0.128]], 0.0024, n, (10, 5)[l]))
@@ -806,7 +814,7 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, ball)) + repr((WIRES, UPRIGHT, STRAPS))
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, ball, crumple)) + repr((WIRES, UPRIGHT, STRAPS))
     files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [H.__file__ if name in ('shell', 'mask', 'strap', 'visor') else pads.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')

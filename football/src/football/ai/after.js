@@ -194,7 +194,7 @@ function act(sim, e, dt) {
       e.ai.joined = true; const a = e.ai.place ??= want > 3 ? headingOf(-hero.p.x, -hero.p.z * 0.6) + 1.35 + Math.min(5, ahead) / 5 * 3.58 : Math.atan2(e.p.x - hero.p.x, e.p.z - hero.p.z), /* a crowd leaves the side he faces open */ ring = 1.25 + (e.id % 3) * 0.3, x = hero.p.x + Math.sin(a) * ring, z = hero.p.z + Math.cos(a) * ring, d = hypot2(x - e.p.x, z - e.p.z), face = headingOf(hero.p.x - e.p.x, hero.p.z - e.p.z);
       eyes(e, hero.p.x, 1.7, hero.p.z);
       if (d > 0.5) { _p.x = x; _p.z = z; if (d > 2) skirt(sim, e, _p, hero.id); seek(e, _p.x, _p.z, H.kind === 'td' || H.kind === 'turnover' ? 6 : 4, { stop: true, yaw: d < 1.5 ? face : null }); return; }
-      hold(e, face); if (!e.ai.cheered && mine < 2.6 && (e.id + g.playNo) % 3 !== 0) cheer(e); return;
+      if (!e.ai.calm) relax(e, g); hold(e, unhurried(e, face, 0.12)); if (!e.ai.cheered && mine < 2.6 && (e.id + g.playNo) % 3 !== 0) cheer(e); return;
     }
   }
   // The rest. He runs it out, stands and looks where the ball went down, then goes back: one walks, one jogs, one has his hands on his hips.

@@ -75,7 +75,7 @@ void paintJersey(inout Paint o, inout Where w) {
     if (shape == ${CUT.check}) { vec2 c = vec2(hem, over) / 0.054, e = fwidth(c) + 1e-4, k = smoothstep(vec2(0.25) - e, vec2(0.25) + e, abs(fract(c) - 0.5)); o.color = mix(o.color, mix(base.rgb, yoke.rgb, (k.x + k.y) * 0.5), on_); }
     else o.color = mix(o.color, yoke.rgb, on_);
     line = band(d, -0.0035, 0.0035) * smoothstep(1.375, 1.385, p.y);
-    if (shape == ${CUT.plates}) { float a = dot(vec2(ax, p.y), vec2(-0.484, 0.875)); rivet = (1.0 - smoothstep(0.0032, 0.0046, length(vec2(d - 0.0135, (fract(a / 0.026) - 0.5) * 0.026)))) * on_ * clamp(1.6 - px * 500.0, 0.0, 1.0); }
+    if (shape == ${CUT.plates}) { float a = back > 0.5 && d == p.y - NAPE ? ax : dot(vec2(ax, p.y), vec2(-0.484, 0.875)); rivet = (1.0 - smoothstep(0.0032, 0.0046, length(vec2(d - 0.0135, (fract(a / 0.026) - 0.5) * 0.026)))) * on_ * clamp(1.6 - px * 500.0, 0.0, 1.0); }
   } else if (shape == ${CUT.fan}) {
     vec2 g = vec2(ax - 0.050, over); float r = length(g), t = atan(g.y, g.x) / 0.21, w_ = 0.5 * fwidth(t) + 1e-4; d = back > 0.5 ? p.y - NAPE - 0.012 : (0.196 - r) * step(0.0, over);
     float in_ = above(d, 0.0), ray = smoothstep(-w_, w_, abs(fract(t) - 0.5) - 0.25) * in_ * above(r, 0.026) * (1.0 - back * step(over, -0.05)); o.color = mix(o.color, yoke.rgb, in_); o.color = mix(o.color, s1, ray);
@@ -173,7 +173,7 @@ void paintPants(inout Paint o, inout Where w) {
   else if (leg_ == ${LEG.seam}) { half_ = 0.019; o.color = mix(o.color, p1, max(band(v, -0.019, -0.0125), band(v, 0.0125, 0.019))); o.color = mix(o.color, p0, band(v, -0.0065, 0.0065)); }
   else if (leg_ == ${LEG.pair}) { half_ = 0.017; o.color = mix(o.color, p0, band(abs(v), 0.0085, 0.0165)); }
   else { half_ = 0.021; float row = band(abs(abs(v) - 0.0265), -1.0, 0.0011) * mix(0.75, step(0.25, fract(u * 170.0)), near); o.color = mix(o.color, p0, band(v, -half_, half_)); o.color = mix(o.color, p1, max(row, band(v, -0.0085, 0.0085))); }
-  if (cut.z > 0.5 && length(fwidth(p)) < 0.0035) o.color *= 1.0 + 0.045 * weaveOf(vec3(0.0, u, 0.0), v, cut.z) * smoothstep(0.0035, 0.0014, length(fwidth(p))) * uDetail;
+  if (cut.z > ${f(WEAVE.grain + 0.5)} && length(fwidth(p)) < 0.0035) o.color *= 1.0 + 0.045 * weaveOf(vec3(0.0, u, 0.0), v, cut.z) * smoothstep(0.0035, 0.0014, length(fwidth(p))) * uDetail;
   if (part == ${P.PANTS} && p.x > 0.0 && abs(u - 0.095) < 0.02 && length(fwidth(p)) < 0.004) o.color = mix(o.color, p0, mark(vec2(0.070 - v, 0.095 - u), 0.024, ${f(MARK.maker)}));
   float stitch = smoothstep(0.0016, 0.0004, abs(abs(v) - half_ - 0.004)) + smoothstep(0.0016, 0.0004, abs(ax - 0.002)) * step(0.93, p.y) * step(0.0, bn.z);
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;

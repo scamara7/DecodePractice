@@ -28,7 +28,7 @@ export function levelAttributes(level) {
   return out;
 }
 
-/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and the turn of his chest. */
+/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and his height in pixels. */
 export function crowdGeometry(shared, max) {
   const g = new THREE.InstancedBufferGeometry();
   g.setIndex(shared.index);

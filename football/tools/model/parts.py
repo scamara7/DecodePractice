@@ -8,6 +8,7 @@ import field as F
 import helmet as H
 import mh
 import pads
+import pants as PN
 import rig
 from body import WORK, NB
 from rig import B, BIND_P, BIND_R
@@ -15,8 +16,7 @@ from rig import B, BIND_P, BIND_R
 # Paint ids, shared with src/render/athlete-shader.js.
 SKIN, JERSEY, PANTS, SOCK, SHOE, SHELL, MASK, STRAP, VISOR, BELT, EYE, TOWEL, CAP, SHIRT, SLACKS, BULL = range(16)
 
-HEM = 0.085      # how far below the knee joint the pants end, along the shin
-PANTS_TOP = 1.082
+HEM = PN.HEM
 
 
 class Part:
@@ -160,39 +160,44 @@ def sphere(nu, nv):
 
 
 # --- cloth ----------------------------------------------------------------------------------------------------------
-def tuck(v):
-    """Below the belt line a shirt goes under the pants."""
-    g, d = _legs()
-    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
-    t = pads.ramp(v[:, 1], 1.112, 1.086)
+def waist(v):
+    """Middle of the waistband: a little lower in front."""
+    return 1.036 - 0.055 * v[:, 2]
+
+
+def tuck(v, top):
+    """Below top a shirt goes under the pants."""
+    g, s = _hips()
+    t = pads.ramp(v[:, 1], top + 0.026, top)
     k = t > 0
     v[k] -= g.gradient(s, v[k]) * (np.maximum(g.sample(s, v[k]) + 0.002, 0) * t[k])[:, None]
     return v
 
 
+def draped(name):
+    """A garment as it came out of the solver and the same without its folds, side by side so that both are cut alike."""
+    j = np.load(os.path.join(WORK, name + '_sim.npz'))
+    return j['v'], cloth.relaxed(j['v'], j['tri']), j['tri']
+
+
 def jersey():
-    j = np.load(os.path.join(WORK, 'jersey_sim.npz'))
-    v, tri = j['v'], j['tri']
-    # The solver leaves the sleeve ends curled: square them off, and keep the cloth clear of the skin.
+    fine, v, tri = draped('jersey')
+    # The sleeve ends in an elastic hem that lies on the arm.
     g = pads.torso_grid(0.005)
     d = np.load(os.path.join(WORK, 'pads_athletic.npz'))['body']
-    for _ in range(3):
-        k = pads_along(v) > 0.03
-        gap = g.sample(d, v[k])
-        v[k] += g.gradient(d, v[k]) * np.maximum(0.0085 - gap, 0)[:, None]
-        w = pads.ramp(pads_along(v), 0.05, 0.10)[:, None]
-        for _ in range(6):
-            v = v + 0.5 * w * (cloth.neighbours(tri, len(v)) @ v - v)
-    ribs = (np.abs(v[:, 0]) - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0]
-    f = np.minimum(v[:, 1] - 1.045, np.where(np.abs(v[:, 0]) > 0.2, 0.146 - pads_along(v) + 0.4 * pads.ramp(ribs, 0.080, 0.125), 1))
-    v, tri = cut(v, tri, f)
-    v, tri = cloth.largest_piece(v, tri)
-    v = tuck(v)
-    # The start shape still knows where each vertex sits on the pattern: distances to the hems come from there.
-    x, z = np.abs(v[:, 0]), v[:, 2]
-    neck = (pads.neck_ring(x, z) - 1.03) * 0.095
-    neck = np.where((v[:, 1] > 1.42) & (x < 0.17), np.minimum(neck, 0.05), 0.05)
-    return Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (3000, 1200, 400), 'jersey', hem=0.012)
+    for x in (fine, v):
+        w = pads.ramp(pads_along(x), 0.070, 0.112) * pads.ramp(x[:, 1], 1.34, 1.38)
+        k = w > 0
+        gap = g.sample(d, x[k])
+        x[k] -= g.gradient(d, x[k]) * ((gap - 0.0065) * w[k] * np.where(gap > 0.0065, 0.75, 1.0))[:, None]
+    f = np.minimum(v[:, 1] - 0.995, v[:, 1] - waist(v) + 0.030)
+    m, tri = cut(np.hstack([v, fine]), tri, f)
+    m, tri = cloth.largest_piece(m, tri)
+    v, fine = (tuck(x.copy(), waist(x) + 0.004) for x in (m[:, :3], m[:, 3:]))
+    neck = np.where((v[:, 1] > 1.46) & (np.abs(v[:, 0]) < 0.17), np.clip(pads.collar(v[:, 0], v[:, 1], v[:, 2]), 0, 0.05), 0.05)
+    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (3000, 1200, 400), 'jersey', hem=0.012)
+    p.fine = fine
+    return p
 
 
 def pads_along(v):
@@ -200,106 +205,80 @@ def pads_along(v):
     return np.where(p[:, 0] > 0.17, (p - pads.SHO) @ pads.ARM, -0.2)
 
 
-def lower_grid(step=0.005):
-    return F.Grid((-0.36, 0.06, -0.26), (0.36, 1.16, 0.30), step)
-
-
 def _legs():
     if not hasattr(_legs, 'c'):
-        g = lower_grid()
+        g = PN.grid()
         _legs.c = g, F.mesh_sdf(g, BODY, BTRI)
     return _legs.c
 
 
+def _hips():
+    """What a waistband lies on: the body with its hollows bridged."""
+    if not hasattr(_hips, 'c'):
+        g, d = _legs()
+        _hips.c = g, F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
+    return _hips.c
+
+
 def pants():
-    g, d = _legs()
-    X, Y, Z = np.abs(g.X), g.Y, g.Z
-    P = np.stack([X, Y, Z], -1)
-    T, K, A = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
-    Rt, Rk = BIND_R[B['thighL']], BIND_R[B['shinL']]
-    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
-    # Pads are worn inside: thigh boards, knee cups and hips push the cloth out with soft edges.
-    front = lambda a, b, t, off: a + (b - a) * t + off
-    fwd = Rt.apply([0, 0, 1])
-    thigh = F.rbox(P, front(T, K, 0.50, fwd * 0.078 + [0.012, 0, 0]), (0.056, 0.090, 0.016), 0.015, Rt)
-    knee = F.rbox(P, K + Rk.apply([0, 0.016, 0.047]), (0.040, 0.056, 0.012), 0.011, Rk)
-    hip = F.ellipsoid(P, (0.158, 1.005, 0.008), (0.020, 0.050, 0.058))
-    out = s - 0.0045
-    for q, k in ((thigh, 0.016), (knee, 0.014), (hip, 0.02)):
-        out = F.smin(out, q - 0.003, k * 2)
-    out = F.blur(out, 0.0065, g.step)
-    # The waist: snug under the belt, no pinched stomach.
-    v, tri = g.mesh(out)
-    f = np.where(v[:, 1] < 0.70, HEM - np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R')), 1.0)
-    v, tri = cut(v, tri, np.minimum(f, PANTS_TOP - v[:, 1]))
-    v, tri = cloth.largest_piece(v, tri)
-    v = wrinkle(v, tri, g, out)
+    fine, v, tri = draped('pants')
+    m, tri = cut(np.hstack([v, fine]), tri, waist(v) + 0.012 - v[:, 1])
+    v, fine = m[:, :3], m[:, 3:]
     u, seam = leg_coord(v)
-    return Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 850, 300), 'legs', hem=0.012)
-
-
-def wrinkle(v, tri, g, solid):
-    """Folds where stretch cloth gathers: behind the knees, in the crotch and under the seat."""
-    n = F.vertex_normals(v, tri)
-    p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
-    K = BIND_P[B['shinL']]
-    along = shin_along(p)
-    behind = np.clip(-n[:, 2] * 1.4, 0, 1) * np.exp(-(along / 0.055) ** 2)
-    a = np.sin(along * 210 + p[:, 0] * 38 + 1.2 * np.sin(p[:, 0] * 60)) * behind * 0.0030
-    crotch = np.exp(-(((p[:, 1] - 0.93) / 0.045) ** 2 + ((p[:, 0]) / 0.07) ** 2))
-    a += np.sin((p[:, 1] * 1.0 - p[:, 0] * 0.75) * 190) * crotch * 0.0028
-    low = np.exp(-((along - 0.06) / 0.03) ** 2)
-    a += np.sin(along * 300 + 3 * np.sin(np.arctan2(p[:, 2] - K[2], p[:, 0] - K[0]) * 2)) * low * 0.0010
-    return v + n * a[:, None]
+    p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 850, 300), 'legs', hem=0.012)
+    p.fine = fine
+    return p
 
 
 def belt():
-    """A flat band around the waist with a buckle; swept, so the coarse levels stay clean."""
-    g, d = _legs()
-    s = F.blur(F.close(d, 0.020, g.step), 0.007, g.step)
+    """The elastic waistband of the pants, swept so the coarse levels stay clean, and the ends of its draw string."""
+    g, s = _hips()
     lv = []
-    for l, n in enumerate((32, 20, 10)):
+    for l, n in enumerate((40, 24, 12)):
         a = 2 * np.pi * np.arange(n) / n
         D = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-        rows = []
-        for y, off in ((1.0480, 0.002), (1.0490, 0.0105), (1.0830, 0.0105), (1.0840, 0.002)):
+        rows, uv = [], []
+        for y, off in ((-0.0190, 0.0050), (-0.0165, 0.0092), (0.0000, 0.0102), (0.0165, 0.0092), (0.0190, 0.0035)):
             lo, hi = np.full(n, 0.02), np.full(n, 0.30)
             for _ in range(24):
-                m = (lo + hi) / 2
-                k = g.sample(s, D * m[:, None] + [0, y, -0.01]) < off
-                lo, hi = np.where(k, m, lo), np.where(k, hi, m)
-            rows.append(D * lo[:, None] + [0, y, -0.01])
-        v = np.concatenate(rows)
-        tri = []
-        for r in range(3):
+                r = (lo + hi) / 2
+                q = D * r[:, None] + [0, 0, -0.01]
+                q[:, 1] = waist(q) + y
+                k = g.sample(s, q) < off
+                lo, hi = np.where(k, r, lo), np.where(k, hi, r)
+            q = D * lo[:, None] + [0, 0, -0.01]
+            q[:, 1] = waist(q) + y
+            rows.append(q)
+            uv.append(np.stack([0 * a, 0 * a + y], 1))
+        v, uv, tri = np.concatenate(rows), np.concatenate(uv), []
+        for r in range(len(rows) - 1):
             for i in range(n):
                 j = (i + 1) % n
                 p, q, e, f = r * n + i, r * n + j, (r + 1) * n + i, (r + 1) * n + j
                 tri += [[p, q, e], [q, f, e]]
-        front = rows[1][0][2]
-        uv = np.stack([0 * v[:, 0], v[:, 1] - 1.066], 1)
+        tri = np.array(tri)
+        front = rows[2][0]
         if l < 2:
-            x, y, z = 0.023, 0.0205, 0.008
-            c = np.array([[sx, sy, sz] for sz in (0.0, 1.0) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-            c = np.where(c[:, 2:] > 0.5, c * [0.88, 0.86, 1], c) * [x, y, z] + [0, 1.066, front]
-            t = np.array([[4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]])
-            tri = np.concatenate([tri, t + len(v)])
-            v, uv = np.concatenate([v, c]), np.concatenate([uv, np.stack([np.ones(8), 0 * c[:, 1]], 1)])
-        lv.append((v, np.array(tri), uv))
+            for x, k in ((0.0075, 1.0), (-0.0085, 0.82)):
+                bow = np.array([[x * 0.4, -0.002, 0.0006], [x * 1.1, -0.012, 0.0045], [x * 1.4, -0.040 * k, 0.0060], [x * 1.9, -0.075 * k, 0.0085], [x * 1.5, -0.105 * k, 0.0125]])
+                a, t = tube(front + bow, 0.0024, (5, 3)[l], (9, 4)[l])
+                tri = np.concatenate([tri, t + len(v)])
+                v, uv = np.concatenate([v, a]), np.concatenate([uv, np.stack([np.ones(len(a)), a[:, 1] - front[1]], 1)])
+        lv.append((v, tri, uv))
     p = Part(*lv[0][:2], BELT, lv[0][2], None, 'legs', levels=lv)
-    p.front = lv[0][0][32][2]
+    p.front = front
     return p
 
 
 def towel():
-    z = cached('belt').front + 0.012
+    z = cached('belt').front[2] + 0.004
     nx, ny = 5, 8
     v, tri = [], []
     for j in range(ny):
         t = j / (ny - 1)
         for i in range(nx):
             s = i / (nx - 1) - 0.5
-            v.append([s * (0.085 + 0.02 * t), 1.055 - 0.27 * t, z + 0.020 * np.sin(t * 2.4) + 0.006 * np.sin(s * 9 + t * 2) * (0.4 + t)])
+            v.append([0.062 + s * (0.070 + 0.03 * t), 1.028 - 0.27 * t, z - 0.018 * (s + 0.5) + 0.020 * np.sin(t * 2.4) + 0.006 * np.sin(s * 9 + t * 2) * (0.4 + t)])
     for j in range(ny - 1):
         for i in range(nx - 1):
             a = j * nx + i
@@ -308,20 +287,18 @@ def towel():
     n = len(v)
     v = np.concatenate([v, v - [0, 0, 0.005]])
     tri = np.concatenate([tri, tri[:, ::-1] + n])
-    return Part(v, tri, TOWEL, np.stack([v[:, 0], v[:, 1] - 1.055], 1), (112, 40, 14), 'towel')
+    return Part(v, tri, TOWEL, np.stack([v[:, 0], v[:, 1] - 1.028], 1), (112, 40, 14), 'towel')
 
 
 def socks():
     n = F.vertex_normals(BODY, BTRI)
-    grow = 0.0022
-    v = BODY + n * grow
+    v = BODY + n * 0.0022
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
     f = np.minimum(s - (HEM - 0.036), 0.424 - s)
-    f = np.where(v[:, 1] > 0.62, -1, f)
     f = np.where((np.abs(v[:, 0]) < 0.05) | (v[:, 1] > 0.6), -1, f)
     v, tri = cut(v, BTRI, f)
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v = v - F.vertex_normals(v, tri) * (0.009 * pads.ramp(s, HEM + 0.014, HEM))[:, None]
+    v = v - F.vertex_normals(v, tri) * (0.007 * pads.ramp(s, HEM + 0.014, HEM))[:, None]
     u, seam = leg_coord(v)
     return Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 64), 'legs')
 
@@ -529,7 +506,7 @@ def shirt():
     v, tri = g.mesh(out)
     x, z = np.abs(v[:, 0]), v[:, 2]
     al = pads_along(v)
-    f = v[:, 1] - 1.045
+    f = v[:, 1] - 1.000
     f = np.where((x > 0.2) & (v[:, 1] < 1.62) & ((x - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0] < 0.115), np.minimum(f, 0.200 - al), f)
     neck = np.where(x < 0.14, 1.548 - 0.42 * z + 1.6 * np.maximum(x - 0.055, 0) - v[:, 1], 1.0)
     v, tri = cut(v, tri, np.minimum(f, neck))
@@ -537,7 +514,7 @@ def shirt():
     n = F.vertex_normals(v, tri)
     fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 120 + v[:, 2] * 25) * 0.0022 * pads.ramp(v[:, 1], 1.32, 1.12)
     v = v + n * fold[:, None]
-    v = tuck(v)
+    v = tuck(v, waist(v) + 0.004)
     neck = np.where(np.abs(v[:, 0]) < 0.14, np.clip(1.548 - 0.42 * v[:, 2] + 1.6 * np.maximum(np.abs(v[:, 0]) - 0.055, 0) - v[:, 1], 0, 0.05), 0.05)
     return Part(v, tri, SHIRT, np.stack([pads_along(v), neck], 1), (2000, 800, 330), 'shirt', hem=0.012)
 
@@ -551,7 +528,7 @@ def slacks():
     out = F.smin(s, leg, 0.02)
     v, tri = g.mesh(out)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.452 - a, 1), PANTS_TOP - v[:, 1]))
+    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.452 - a, 1), waist(v) + 0.012 - v[:, 1]))
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
@@ -625,8 +602,8 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, lower_grid, wrinkle, tuck, tube, cage, mask_level, thin))
-    files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz')] + [pads.__file__, H.__file__]
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, cage, mask_level, thin))
+    files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [pads.__file__, H.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')
     if os.path.exists(path):

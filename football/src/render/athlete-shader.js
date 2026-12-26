@@ -5,13 +5,15 @@ import * as THREE from 'three';
 import { SLOT, PARTS } from './athlete-look.js';
 import { f, v3, WHERE } from './athlete-parts.js';
 import { clothPaint } from './athlete-cloth.js';
+import { foldPaint } from './athlete-folds.js';
+import { TEXELS } from './athlete-rig.js';
 import { headPaint } from './athlete-head.js';
 
 
 /** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
 const vertexHead = (paint, header) => /* glsl */`
 attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
-attribute vec2 aWho;       // row of this person, how far his chest is turned against his hips
+attribute vec2 aWho;       // row of this person, how tall he stands in the picture in pixels
 uniform highp sampler2D uBones, uLook;
 vec3 athNormal, athPosition, athBind;
 // How far the belly stands out at height y of the trunk
@@ -26,20 +28,20 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   bool head = part == ${paint.SKIN} && aPaint.y < -5000.0, trunk = part == ${paint.JERSEY} || part == ${paint.PANTS} || part == ${paint.BELT} || part == ${paint.SHIRT} || part == ${paint.SLACKS} || part == ${paint.TOWEL};
   if (trunk) {
     float inside = 1.0 - smoothstep(0.215, 0.27, q.x - max(1.12 - q.y, 0.0) * 0.6), front = smoothstep(-0.10, 0.07, p.z), g = bellyAt(p.y) * inside * b.x;
-    vec2 d = normalize(vec2(p.x * 0.85, p.z + 0.045)); float far = mix(0.030, 0.092, front);
+    vec2 d = normalize(vec2(p.x * 0.85, p.z + 0.045)); float far = mix(0.010, 0.040, front);
     float e = (bellyAt(p.y + 0.02) - bellyAt(p.y - 0.02)) * 25.0 * inside * b.x * far;
     p.xz += d * g * far; n = normalize(n - vec3(0.0, e, 0.0) * length(n.xz));
     float hip = smoothstep(0.78, 0.92, p.y) * (1.0 - smoothstep(0.96, 1.06, p.y));
-    p.z -= hip * smoothstep(0.03, -0.08, p.z) * 0.014 * b.y; p.x += side * hip * smoothstep(0.08, 0.17, q.x) * 0.018 * b.y;
+    p.z -= hip * smoothstep(0.03, -0.08, p.z) * 0.010 * b.y; p.x += side * hip * smoothstep(0.08, 0.17, q.x) * 0.010 * b.y;
   }
   q = vec3(abs(p.x), p.yz);
   if (part == ${paint.PANTS} || part == ${paint.SLACKS} || part == ${paint.SOCK}) {
-    vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.17 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.17 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
+    vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.06 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.08 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
     p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.JERSEY} && q.x > 0.19) {
-    float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.13 * b.y * smoothstep(0.03, 0.13, along)); p = vec3(side * t.x, t.yz);
+    float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.05 * b.y * smoothstep(0.03, 0.11, along)); p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.SKIN} && !head) {
-    float fore = dot(q - A1, normalize(A2 - A1)); vec3 t = fore < 0.0 ? thicken(q, A0, A1, 0.17 * b.y) : thicken(q, A1, A2, 0.17 * b.y * (1.0 - smoothstep(0.05, 0.21, fore)));
+    float fore = dot(q - A1, normalize(A2 - A1)); vec3 t = fore < 0.0 ? thicken(q, A0, A1, 0.07 * b.y) : thicken(q, A1, A2, 0.08 * b.y * (1.0 - smoothstep(0.05, 0.21, fore)));
     p = vec3(side * t.x, t.yz);
   } else if (head) {
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0);
@@ -63,7 +65,8 @@ void athlete() {
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
   int part = int(aPaint.x + 0.5), on = int(figure.z + 0.5);
   bool hidden = ((part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP}) && (on & ${PARTS.helmet}) == 0)
-    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BULL} && (on & ${PARTS.bull | PARTS.helmet}) != ${PARTS.bull | PARTS.helmet});
+    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BULL} && (on & ${PARTS.bull | PARTS.helmet}) != ${PARTS.bull | PARTS.helmet})
+    || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5);
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
@@ -85,18 +88,19 @@ const vertexVaryings = /* glsl */`
 varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;            // two painting coordinates, open sky 0..1, inside of the garment 0..1
 flat varying ivec2 vId;         // part, person
-varying float vTwist;
+flat varying vec4 vWork0, vWork1;     // how he stands, see stance() in athlete-folds.js
 `;
 
 const fragmentHead = (P, J) => /* glsl */`
 varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;
 flat varying ivec2 vId;
-varying float vTwist;
+flat varying vec4 vWork0, vWork1;
 uniform highp sampler2D uLook;
-uniform sampler2D uDigits, uNames, uLogos, uFace, uFolds;
+uniform sampler2D uDigits, uNames, uLogos, uFace;
+uniform highp sampler2DArray uFolds;
 uniform float uPeople, uDetail, uWet;
-struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; };   // slope: change of height from pixel to pixel, for folds that come as slopes
+struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; float open; };   // slope: change of height from pixel to pixel, for folds that come as slopes; open: 0 at the bottom of a fold
 
 vec4 slot(int k) { return texelFetch(uLook, ivec2(k, vId.y), 0); }
 float hash31(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
@@ -132,6 +136,7 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
   float det = dot(sx, r1); vec2 dh = vec2(dFdx(h), dFdy(h)) + extra;
   return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
 }
+${foldPaint(J)}
 ${clothPaint(P, J)}
 ${headPaint(P)}
 void uniformPaint(inout Paint o) {
@@ -181,11 +186,11 @@ export function athleteMaterial(header, uniforms) {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = swap(s.vertexShader, {
       '#include <common>': '#include <common>\n' + vertexHead(P, header) + vertexVaryings, ...skinned,
-      '#include <project_vertex>': '#include <project_vertex>\n vBind = athBind; vBindNormal = normal; vTwist = aWho.y; vPaint = vec4(aPaint.yz * 1e-4, mod(aPaint.w, 256.0) / 255.0, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5));',
+      '#include <project_vertex>': `#include <project_vertex>\n vBind = athBind; vBindNormal = normal; vPaint = vec4(aPaint.yz * 1e-4, mod(aPaint.w, 256.0) / 255.0, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5)); vWork0 = texelFetch(uBones, ivec2(${TEXELS}, vId.y), 0); vWork1 = texelFetch(uBones, ivec2(${TEXELS + 1}, vId.y), 0);`,
     });
     s.fragmentShader = swap(s.fragmentShader, {
       '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints),
-      '#include <color_fragment>': 'Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0)); uniformPaint(pt); diffuseColor.rgb = pt.color;',
+      '#include <color_fragment>': 'Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0); uniformPaint(pt); diffuseColor.rgb = pt.color;',
       '#include <roughnessmap_fragment>': 'float roughnessFactor = clamp(pt.rough, 0.04, 1.0);',
       '#include <metalnessmap_fragment>': 'float metalnessFactor = pt.metal;',
       // A side counts as the inside only when the smooth normal says so too: thinned meshes have a few folded slivers.
@@ -195,7 +200,7 @@ export function athleteMaterial(header, uniforms) {
         vec3 nonPerturbedNormal = normal;`,
       '#include <normal_fragment_maps>': 'if (!inner) normal = tilt(normal, -vViewPosition, pt.height, pt.slope);',
       '#include <lights_fragment_end>': `#include <lights_fragment_end>
-        float sky = vPaint.z;
+        float sky = vPaint.z * pt.open;
         reflectedLight.indirectDiffuse *= mix(sky, 1.0, 0.10); reflectedLight.indirectSpecular *= sky * sky; reflectedLight.directDiffuse *= mix(1.0, sky, 0.45); reflectedLight.directSpecular *= mix(1.0, sky, 0.6);
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off

@@ -201,17 +201,18 @@ def helper_pose(rot, pos):
 BIND_RA, BIND_PA = helper_pose(BIND_R, BIND_P)
 
 
-def skin(v, W, local, root=None):
+def matrices(W, local, root=None):
+    """What moves every vertex from the bind pose into another one: its own 3x3 matrix and offset."""
     rot, pos = rig.fk(local, root)
     rr, pp = helper_pose(rot, pos)
-    out = np.zeros_like(v)
-    for i in range(NA):
-        w = W[:, i]
-        k = w > 1e-6
-        if k.any():
-            rel = rr[i] * BIND_RA[i].inv()
-            out[k] += w[k, None] * (rel.apply(v[k] - BIND_PA[i]) + pp[i])
-    return out
+    M = np.stack([(rr[i] * BIND_RA[i].inv()).as_matrix() for i in range(NA)])
+    t = pp - np.einsum('ijk,ik->ij', M, BIND_PA)
+    return np.einsum('ni,ijk->njk', W, M), W @ t
+
+
+def skin(v, W, local, root=None):
+    A, t = matrices(W, local, root)
+    return np.einsum('nij,nj->ni', A, v) + t
 
 
 if __name__ == '__main__':

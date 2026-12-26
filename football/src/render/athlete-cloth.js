@@ -2,7 +2,6 @@
 // see athlete-parts.js for the shape of a paint function and athlete-shader.js for what it may call.
 import { SLOT } from './athlete-look.js';
 import { NAME, DIGIT } from './athlete-atlas.js';
-import { FOLD } from './athlete-folds.js';
 import { f, v3, OPEN, SHUT } from './athlete-parts.js';
 
 export const clothPaint = (P, J) => /* glsl */`
@@ -24,22 +23,13 @@ vec2 number(vec2 q, float height, float tens, float ones, float style) {
 }
 
 
-// Folds: uv 0..1 inside one of the four pictures, metres per unit of uv, how its metres change from pixel to pixel.
-// Returns the hollow (-1) to crest (1) value and adds the slopes to o.
-float folds(inout Paint o, vec2 uv, float bottom, float mixture, float strength, vec2 du, vec2 dv) {
-  vec2 a = clamp(uv, 0.004, 0.996) * 0.5, gx = vec2(du.x, dv.x) * 0.7, gy = vec2(du.y, dv.y) * 0.7;     // the fold pictures are about 0.7 m across
-  vec3 A = textureGrad(uFolds, vec2(a.x, a.y + bottom), gx, gy).rgb, B = textureGrad(uFolds, vec2(a.x + 0.5, a.y + bottom), gx, gy).rgb;
-  vec3 t = mix(A, B, mixture) * 2.0 - 1.0;
-  o.slope += strength * ${f(FOLD.slope)} * (t.x * du + t.y * dv);
-  return t.z * strength;
-}
 void paintJersey(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 base = slot(${SLOT.jersey}), yoke = slot(${SLOT.yoke}), n0 = slot(${SLOT.number}), n1 = slot(${SLOT.outline}), collar = slot(${SLOT.collar}), s0 = slot(${SLOT.sleeve0});
   o.color = base.rgb; o.rough = 0.74; o.sheen = 0.45;
   if (base.a > 0.5) o.color = mix(o.color, yoke.rgb, above(p.y + 0.30 * max(ax - 0.10, 0.0) - 0.12 * smoothstep(0.02, 0.10, ax), 1.452));
   u = ax > 0.17 ? dot(q0 - ARM0, normalize(ARM1 - ARM0)) : -0.2;
-  float at = u - 0.082, k = floor(at / 0.0215);
+  float at = u - 0.036, k = floor(at / 0.0215);
   float under = dot(q0 - ARM0, vec3(-0.766, -0.643, 0.0)), wide = fwidth(at) * 0.75 + 1e-6;      // toward the ribs: that is not sleeve any more
   if (k >= 0.0 && k < s0.a && u > 0.0) {
     vec3 sc = k < 0.5 ? s0.rgb : k < 1.5 ? slot(${SLOT.sleeve1}).rgb : slot(${SLOT.sleeve2}).rgb;
@@ -50,13 +40,13 @@ void paintJersey(inout Paint o, inout Where w) {
   vec2 q = vec2(back > 0.5 ? -p.x : p.x, p.y);
   vec2 c = vec2(0.0);
   if (n1.a > -0.5) {
-    if (abs(bn.z) > 0.30 && p.y > 1.13) c = back > 0.5 ? number(q - vec2(0.0, 1.322), 0.300, n0.a, n1.a, yoke.a) : number(q - vec2(0.0, 1.300), 0.258, n0.a, n1.a, yoke.a);
-    if (bn.y > 0.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.018), (0.193 - ax)), 0.112, n0.a, n1.a, yoke.a));
+    if (abs(bn.z) > 0.30 && p.y > 1.13) c = back > 0.5 ? number(q - vec2(0.0, 1.335), 0.350, n0.a, n1.a, yoke.a) : number(q - vec2(0.0, 1.345), 0.300, n0.a, n1.a, yoke.a);
+    if (bn.y > 0.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.014), (0.196 - ax)), 0.125, n0.a, n1.a, yoke.a));
   }
   o.color = mix(o.color, n1.rgb, c.y); o.color = mix(o.color, n0.rgb, c.x);
   float print = c.y;
-  if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.492) < 0.030) {
-    vec2 t = vec2(q.x / 0.300 + 0.5, 0.5 - (p.y - 1.492) / 0.0375);
+  if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.545) < 0.030) {
+    vec2 t = vec2(q.x / 0.400 + 0.5, 0.5 - (p.y - 1.545) / 0.055);
     if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) {
       float row = slot(${SLOT.extra}).x, px = fwidth(t.y) * ${f(NAME.h)}, s = (texture2D(uNames, vec2(t.x, (row + clamp(t.y, 0.03, 0.97)) / uPeople)).r - 0.50196) * ${f(NAME.reach * 2)};
       float a = smoothstep(-clamp(px, 0.4, 3.0), clamp(px, 0.4, 3.0), s); o.color = mix(o.color, n0.rgb, a); print = max(print, a);
@@ -67,14 +57,8 @@ void paintJersey(inout Paint o, inout Where w) {
   float hole = 1.0 - smoothstep(0.18, 0.34, length(fract(h) - 0.5));
   o.color *= 1.0 - 0.34 * hole * near * (1.0 - print); o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
   o.color *= 1.0 - 0.72 * vPaint.w;
-  // loose cloth hangs from the pads and gathers above the belt
-  float trunk = 1.0 - smoothstep(0.19, 0.25, ax - max(1.10 - p.y, 0.0)), rr = max(dot(p.xz, p.xz), 0.004); vec2 X = vec2(dFdx(p.x), dFdy(p.x)), Y = vec2(dFdx(p.y), dFdy(p.y)), Z = vec2(dFdx(p.z), dFdy(p.z));
-  float deep = folds(o, vec2(atan(p.x, p.z) / 6.2832 + 0.5, (p.y - ${f(FOLD.torso[0])}) / ${f(FOLD.torso[1])}), 0.0, smoothstep(-0.55, 0.55, vTwist), trunk * uDetail * (1.0 - 0.30 * print), (p.z * X - p.x * Z) / rr * 0.17, Y);
-  o.color *= 1.0 + 0.34 * min(deep, 0.0) + 0.05 * max(deep, 0.0);
-  o.height = uDetail * (noise3(vec3(p.x * 20.0, p.y * 34.0, p.z * 20.0) + 7.0) * (0.0028 + 0.0045 * (1.0 - trunk)) + c.y * 0.0006 - 0.00025 * hole * near * (1.0 - print));
-  // the edge of the plates shows through where the cloth is tight: over the chest and round the shoulder cap
-  float edge = p.y - (1.350 + 0.42 * max(ax - 0.10, 0.0) + 0.010 * step(bn.z, 0.0)), cup = length(vec2(ax - 0.205, p.y - 1.535) * vec2(1.0, 1.25)) - 0.072;
-  o.height += uDetail * (0.0042 * smoothstep(-0.012, 0.010, edge) * (1.0 - smoothstep(0.16, 0.19, ax)) + 0.0040 * smoothstep(0.012, -0.012, cup) * smoothstep(0.30, 0.10, abs(bn.y - 0.55) - 0.2));
+  jerseyFolds(o, p, uDetail);
+  o.height = uDetail * (c.y * 0.0006 - 0.00025 * hole * near * (1.0 - print));
   spot = max(smoothstep(0.02, 0.14, u) * smoothstep(0.17, 0.24, ax), smoothstep(0.35, 0.75, abs(bn.x)) * smoothstep(1.22, 1.10, p.y));
   soil = 0.45;
   ${SHUT}
@@ -93,11 +77,9 @@ void paintPants(inout Paint o, inout Where w) {
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;
   o.color *= 1.0 - 0.06 * near * step(0.5, fract((p.y + p.x * 0.5) * 800.0));
   float knee = exp(-pow((u - 0.45) / 0.09, 2.0)), hip = smoothstep(0.90, 1.0, p.y);
-  o.height = uDetail * noise3(p * vec3(18.0, 9.0, 18.0)) * 0.0035;
   soil = part == ${P.PANTS} ? 0.8 : 0.1;
   if (part == ${P.PANTS}) {
-    float deep = folds(o, vec2((v - ${f(FOLD.leg[0])}) / ${f(FOLD.leg[1])}, u / ${f(FOLD.leg[2])}), 0.5, 0.5, uDetail * (1.0 - smoothstep(0.93, 1.0, p.y)), vec2(dFdx(v), dFdy(v)), vec2(dFdx(u), dFdy(u)));
-    o.color *= 1.0 + 0.30 * min(deep, 0.0);
+    pantsFolds(o, p, uDetail);
     if (gear.z > 0.5) {   // a hinged brace: two bars beside the knee, straps around the leg, over the pants
       float a = abs(v - 0.10), d = u - 0.45, bars = (1.0 - above(abs(a - 0.080), 0.013)) * (1.0 - above(abs(d), 0.10)), hinge = 1.0 - above(length(vec2(a - 0.080, d)), 0.022);
       float strap = 1.0 - above(abs(abs(d) - 0.086), 0.024), all_ = gear.z > 1.5 ? 1.0 - above(abs(d), 0.105) : max(max(bars, hinge), strap);
@@ -147,7 +129,9 @@ void paintShoe(inout Paint o, inout Where w) {
 
 void paintBelt(inout Paint o, inout Where w) {
   ${OPEN}
-  vec3 c = slot(${SLOT.under}).rgb; o.color = mix(slot(${SLOT.figure}).w < 0.5 ? c * 0.6 : vec3(0.02), vec3(0.62), u); o.rough = mix(0.5, 0.28, u); o.metal = u;
+  if (slot(${SLOT.figure}).w < 0.5) {   // a player: the elastic waistband of his pants and its white draw string
+    o.color = mix(slot(${SLOT.pants}).rgb * (0.90 - 0.10 * near * step(0.5, fract(v * 260.0))), vec3(0.78), u); o.rough = 0.75; o.sheen = 0.3; o.height = uDetail * near * 0.0005 * abs(fract(v * 260.0) - 0.5);
+  } else { float buckle = band(ax, -1.0, 0.022) * step(0.0, p.z); o.color = mix(vec3(0.02), vec3(0.55), buckle); o.rough = mix(0.5, 0.3, buckle); o.metal = buckle; }
   ${SHUT}
 }
 

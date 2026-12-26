@@ -15,11 +15,11 @@ import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
 import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
 import { tierOf } from './quality.js';
-import { foldTexture } from './athlete-folds.js';
-import { B } from '../anim/skeleton.js';
+import { loadFolds, stance, STANCE } from './athlete-folds.js';
 import { fetchBytes } from '../core/bytes.js';
 
 const PEOPLE = 64;          // rows in the textures; more than any scene needs, small enough not to matter
+const ROW = TEXELS + STANCE / 4;        // texels per person: his bones and how he stands
 const REACH = 1.35;         // radius around the pelvis that holds a man in any pose, metres at scale 1
 const LEVELS = 3;
 
@@ -35,16 +35,14 @@ const BUDGET = {
 /** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
 export async function loadAthletes(renderer, baseURL) {
   const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
-  const [file, atlas] = await Promise.all([
+  const [file, atlas, folds] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
     new Atlas(PEOPLE).load(base),
+    loadFolds(base),
   ]);
   const { header, models } = readAthleteFile(file);
-  return { renderer, header, atlas, folds: foldTexture(), rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+  return { renderer, header, atlas, folds, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
 }
-
-/** Which way a bone faces, seen from above. */
-const turn = (q, o) => Math.atan2(2 * (q[o] * q[o + 2] + q[o + 3] * q[o + 1]), 1 - 2 * (q[o] * q[o] + q[o + 1] * q[o + 1]));
 
 export class AthleteRenderer {
   constructor(assets, { max = 48, quality = 'high' } = {}) {
@@ -53,8 +51,8 @@ export class AthleteRenderer {
     this.stains = new Map(); this.who = new Array(PEOPLE).fill(''); this.wet = 0; this.live = true; this.down = new Uint8Array(max);   // live = false while a film runs: stains only come from the game itself
     this.group = new THREE.Group(); this.group.name = 'athletes';
     this.looks = new LookTable(PEOPLE, assets.atlas);
-    this.bones = new Float32Array(PEOPLE * TEXELS * 4);
-    this.boneTexture = new THREE.DataTexture(this.bones, TEXELS, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
+    this.bones = new Float32Array(PEOPLE * ROW * 4);
+    this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, uLogos: { value: assets.atlas.logos }, uFace: { value: assets.atlas.face },
       uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 },
@@ -64,7 +62,7 @@ export class AthleteRenderer {
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
     this.centre = new Float32Array(max * 4);                  // pelvis and size
-    this.twist = new Float32Array(max); this.order = []; this.distance = new Float32Array(max);
+    this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
     for (const [kind, levels] of Object.entries(assets.levels)) {
       this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
@@ -108,12 +106,12 @@ export class AthleteRenderer {
 
   setPose(i, W) {
     const s = W.scale ?? 1, o = i * 4, was0 = this.centre[o], was2 = this.centre[o + 2];
-    this.assets.rig.write(W, this.bones, i * TEXELS * 4);
+    this.assets.rig.write(W, this.bones, i * ROW * 4); stance(W, this.bones, (i * ROW + TEXELS) * 4);
     this.centre[o] = W.p[0]; this.centre[o + 1] = W.p[1]; this.centre[o + 2] = W.p[2]; this.centre[o + 3] = s;
     if (this.live && this.visible[i]) {           // on the ground: a stain for the fall, more for every metre he slides
       const low = W.p[1] < 0.46 * s; if (low) this.soil(i, this.down[i] ? Math.min(0.4, Math.hypot(W.p[0] - was0, W.p[2] - was2) * 0.5) : 0.8); this.down[i] = low ? 1 : 0;
     }
-    this.posed[i] = 1; this.twist[i] = turn(W.q, B.hips * 4) - turn(W.q, B.chest * 4); if (this.twist[i] > 3.2) this.twist[i] -= 6.2832; else if (this.twist[i] < -3.2) this.twist[i] += 6.2832;
+    this.posed[i] = 1;
   }
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
@@ -142,7 +140,7 @@ export class AthleteRenderer {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
-      this.level[i] = l; this.put(this.meshes[this.kind[i]][l], i);
+      this.level[i] = l; this.put(this.meshes[this.kind[i]][l], i, px);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
     for (const k in this.meshes) for (const m of this.meshes[k]) {
@@ -153,7 +151,7 @@ export class AthleteRenderer {
     this.boneTexture.needsUpdate = true;
   }
 
-  put(mesh, i) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = this.twist[i]; }
+  put(mesh, i, tall = 0) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = tall; }
   send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }
 
   dispose() {

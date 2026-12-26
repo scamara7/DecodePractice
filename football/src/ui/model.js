@@ -63,6 +63,7 @@
 //
 // SETTINGS  model.settings. Changes go out as bus 'setting' { key, value }, key as written here.
 //   tier 'auto'|'low'|'medium'|'high'|'ultra'   renderScale 0.5..2   dynamicRes boolean   fps 30|60|120
+//   speedNotes boolean (src/app/pace.js)
 //   camera (ids in CAMERAS)   camHeight 0..1   shake 0..1
 //   throwAssist 0..1   readClock boolean   openness boolean   art boolean (routes on the field)   hints 'auto'|'on'|'off'
 //   autoSprint boolean   haptics boolean   leftHanded boolean
@@ -99,7 +100,7 @@ export const CAMERAS = [
 ];
 
 export const DEFAULT_SETTINGS = {
-  tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60,
+  tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60, speedNotes: true,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
   throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false, deadZone: 0.35,
   haptics: true, leftHanded: false, showPad: false,

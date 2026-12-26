@@ -14,7 +14,7 @@ function watchDownloads() {
   return { say(t) { step = t; show(); }, stop() { po?.disconnect(); } };
 }
 
-const STEPS = { athletes: 'Taping ankles', stadium: 'Turning on the lights', kickoff: 'Teams taking the field' };
+const STEPS = { athletes: 'Taping ankles', stadium: 'Turning on the lights', kickoff: 'Teams taking the field', light: 'Focusing the cameras' };
 
 async function boot() {
   const progress = watchDownloads();
@@ -26,6 +26,7 @@ async function boot() {
   const app = new App($('field'), $('ui'), {
     motion, createQuality: quality.createQuality, renderStill: quality.renderStill, createWorld: world.createWorld, createPost: post.createPost, SIDELINE_SPOTS: stadium.SIDELINE_SPOTS,
     createUI: ui.createUI, createInput: input.createInput, createAudio: audio.createAudio, bus: bus.createBus(),
+    quick: new URLSearchParams(location.search).has('quick'),     // for tools: neither timed nor warmed up
     async createAthletes(renderer, q) { const assets = await athlete.loadAthletes(renderer, new URL('../assets/models/', import.meta.url)); return new athlete.AthleteRenderer(assets, { max: 48, quality: q }); },
   });
   await app.init((step) => progress.say(STEPS[step] || step));

@@ -1,5 +1,6 @@
-// How much picture a machine can afford: four tiers, an automatic first guess, a governor that trades resolution for
-// frame rate while the game runs, and a tiled renderer for stills far larger than any screen.
+// How much picture a machine can afford: four tiers, a first guess, a stopwatch that corrects the guess before anybody
+// sees a picture, a governor that trades resolution for frame rate while the game runs, and a tiled renderer for
+// stills far larger than any screen.
 //
 // Everything that costs GPU time in src/render reads its budget from here, so a tier can be judged in one place.
 
@@ -8,6 +9,7 @@ export const TIER_NAMES = ['low', 'medium', 'high', 'ultra'];
 export const TIERS = {
   low: {                      // phones from about 2018 on, and laptops without a real GPU
     dpr: 1.5, pixels: 1.0e6,  // canvas limit: device pixel ratio and total pixels
+    least: 0.5,               // the smallest render scale worth showing; below it the next tier down is the better picture
     msaa: 2, small: true,     // samples; small = 32-bit HDR colour (R11G11B10) instead of 64-bit
     aniso: 2, turf: 512,      // anisotropy; size of the baked grass tile
     shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
@@ -16,19 +18,19 @@ export const TIERS = {
     bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.30, particles: 0.35, env: 256,
   },
   medium: {                   // current iPhones: about 780 x 1690
-    dpr: 2, pixels: 1.45e6, msaa: 4, small: false, aniso: 4, turf: 1024,
+    dpr: 2, pixels: 1.45e6, least: 0.6, msaa: 4, small: false, aniso: 4, turf: 1024,
     shadow: 1536, shadowTaps: 6, shade: 1024, armSteps: 13,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
     bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.25, particles: 0.6, env: 256,
   },
   high: {                     // laptops and desktops with a real GPU, iPad Pro
-    dpr: 2, pixels: 5.0e6, msaa: 4, small: false, aniso: 8, turf: 1024,
+    dpr: 2, pixels: 5.0e6, least: 0.6, msaa: 4, small: false, aniso: 8, turf: 1024,
     shadow: 2048, shadowTaps: 12, shade: 1536, armSteps: 15,
     stamp: 1536, words: 4096, logo: 2048, sky: 4096,
     bloom: 6, ao: 6, motion: 8, dofTaps: 40, sharpen: 0.10, particles: 1, env: 256,
   },
   ultra: {                    // desktop cards with power to spare; 4K and supersampling
-    dpr: 3, pixels: 8.9e6, msaa: 8, small: false, aniso: 16, turf: 2048,
+    dpr: 3, pixels: 8.9e6, least: 0.6, msaa: 8, small: false, aniso: 16, turf: 2048,
     shadow: 4096, shadowTaps: 16, shade: 2048, armSteps: 16,
     stamp: 2048, words: 4096, logo: 2048, sky: 4096,
     bloom: 6, ao: 12, motion: 12, dofTaps: 60, sharpen: 0.08, particles: 1.6, env: 512,
@@ -54,7 +56,7 @@ export function deviceHints(gl) {
   };
 }
 
-/** First guess at a tier. The governor and suggestTier() correct it once real frames have been timed. */
+/** First guess at a tier. Names lie and some browsers hide them, so src/app/pace.js times real pictures before it is believed. */
 export function guessTier({ gpu = '', mobile = false, phone = mobile, cores = 4, memory = 0 } = {}) {
   if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(gpu)) return 'low';
   if (mobile) {
@@ -62,59 +64,91 @@ export function guessTier({ gpu = '', mobile = false, phone = mobile, cores = 4,
     return !phone && cores >= 8 ? 'high' : 'medium';          // eight cores in a tablet means an M-class chip
   }
   if (/RTX *(30[789]|40[789]|50[789])\d|RX *(6[89]|7[89]|90)\d\d|Apple M\d+ (Pro|Max|Ultra)|RTX *[A6]\d000/i.test(gpu)) return 'ultra';
-  if (/Intel(?!.*\bArc\b)|UHD|Iris|Radeon(\(TM\))? (Vega|Graphics)|\bHD Graphics/i.test(gpu)) return 'medium';
-  return 'high';
+  if (/Intel(?!.*\bArc\b)|UHD|Iris|\bHD Graphics|Radeon(\(TM\))? (Vega|Graphics|\d{3}M?\b)|Adreno|Mali|PowerVR|Tegra|MX *\d{3}\b/i.test(gpu)) return 'medium';   // graphics that share their memory with the processor
+  return /Apple|NVIDIA|GeForce|Radeon|\bArc\b|Quadro/i.test(gpu) ? 'high' : 'medium';
+}
+
+/**
+ * What one whole picture costs, in ms. draw() paints it exactly as the game does and one pixel is read back, so the clock
+ * stops when the chip has finished and not when it has been asked. A chip that was asleep needs a few pictures to wake
+ * up: the quick ones count. A machine far too slow for the picture gives itself away with the first one.
+ */
+export function timePicture(gl, draw, { least = 3, most = 16, span = 260, enough = 700, now = () => performance.now() } = {}) {
+  const pixel = new Uint8Array(4), times = []; let total = 0;
+  while (times.length < most && total < enough && (times.length < least || total < span)) {
+    const t = now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); const ms = now() - t; times.push(ms); total += ms;
+  }
+  times.sort((a, b) => a - b); return times[times.length >> 2];
+}
+
+const ROOM = 0.7;             // share of a frame the picture may take: the rest is for the game, the browser and a chip that gets warm
+const FIXED = 0.2;            // share of a picture that costs the same at any size: men's bones, shadow maps
+
+/** From what one picture cost to the picture that fits: { tier, scale }. A tier other than the one timed wants to be timed again. */
+export function fitPicture(ms, tier, targetFps = 60, scale = 1) {
+  const room = 1000 / targetFps * ROOM, i = TIER_NAMES.indexOf(tier), least = TIERS[tier].least;
+  const fit = scale * Math.sqrt(Math.max(0.01, (room / ms - FIXED) / (1 - FIXED)));
+  if (fit < least && i > 0) return { tier: TIER_NAMES[ms > room * 9 ? 0 : i - 1], scale: 1 };
+  return { tier, scale: Math.max(least, Math.min(1, fit)) };
 }
 
 /**
  * Keeps the game at its target frame rate by moving one number, the render scale.
  *
  * A browser only tells us when frames were shown, and those times snap to the display's refresh, so the signal is how
- * many frames came late, not how long they took. Going down is quick; going up is slow, and a scale that has just
- * failed is not tried again for a while (the wait doubles each time), so the picture never pumps. If lowering the
- * scale does not make frames any faster, the display or a battery saver is the limit: the scale goes back up and the
- * real refresh becomes the new target.
+ * many frames came late, not how long they took. It judges about twice a second, however few pictures that is. Going
+ * down is quick, and quicker the further behind we are; going up is slow, and a scale that has just failed is not tried
+ * again for a while (the wait doubles each time), so the picture never pumps. If lowering the scale does not make frames
+ * any faster, either the display or a battery saver holds us at 30 or 40: then the scale goes back up and that becomes
+ * the new target. Or this tier has too much in it for the machine, whatever the size: then "stuck" says so.
  */
 export class Governor {
   constructor({ targetFps = 60, min = 0.5, max = 1, start = max } = {}) {
     this.target = 1000 / targetFps; this.budget = this.target;
     this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start));
-    this.frames = []; this.skip = 8; this.good = 0; this.patience = 3000; this.sinceUp = Infinity;
+    this.frames = []; this.span = 0; this.skip = 250; this.long = 0; this.good = 0; this.patience = 3000; this.sinceUp = Infinity;
     this.trail = [];                                          // [median interval, scale] at each step down in a row
-    this.recheck = 0;
+    this.recheck = 0; this.stuck = false; this.slow = 0;      // slow: ms in a row that were too slow with nothing left to give
+    this.median = this.target;
   }
 
   /** Feed the time between two shown frames, in ms. Returns true when the scale has changed. */
   push(ms) {
-    if (!(ms > 0) || ms > 250) { this.frames.length = 0; return false; }    // a hidden tab or a loading pause
-    if (this.skip > 0) { this.skip--; return false; }
-    this.frames.push(ms); this.sinceUp += ms;
+    if (!(ms > 0) || ms > 1500) { this.forget(); return false; }                            // a hidden tab or a loading pause
+    this.long = ms > 250 ? this.long + 1 : 0;
+    if (this.long === 1 || this.long === 2) { this.forget(); return false; }                // a hiccup; three in a row are a machine that cannot keep up
+    if (this.skip > 0) { this.skip -= ms; return false; }
+    this.frames.push(ms); this.span += ms; this.sinceUp += ms;
     if (this.budget > this.target && (this.recheck += ms) > 30000) { this.budget = this.target; this.recheck = 0; this.trail.length = 0; }
-    if (this.frames.length < 30) return false;
-    const f = this.frames, span = f.reduce((a, b) => a + b, 0), late = f.reduce((n, t) => n + (t > this.budget * 1.3 ? 1 : 0), 0) / f.length;
-    const median = [...f].sort((a, b) => a - b)[f.length >> 1];
-    f.length = 0;
+    if (this.frames.length < 30 && (this.span < 450 || this.frames.length < 4)) return false;
+    const f = this.frames, span = this.span, late = f.reduce((n, t) => n + (t > this.budget * 1.3 ? 1 : 0), 0) / f.length;
+    const median = this.median = [...f].sort((a, b) => a - b)[f.length >> 1];
+    this.forget();
     if (late > 0.14) {
       this.good = 0;
       if (this.sinceUp < 4000) this.patience = Math.min(60000, this.patience * 2);
-      const first = this.trail[0];
-      if (first && this.trail.length >= 2 && median > first[0] * 0.92) {     // two steps down bought nothing
-        this.budget = median; this.recheck = 0; this.trail.length = 0;
-        return this.set(first[1]);
+      const first = this.trail[0], floor = this.scale <= this.min * 1.02;
+      this.slow = floor || this.stuck ? this.slow + span : 0;
+      if (first && this.trail.length >= 2 && median > first[0] * 0.92) {                    // two steps down bought nothing
+        if (median < 36) { this.budget = median; this.recheck = 0; this.trail.length = 0; this.slow = 0; return this.set(first[1]); }
+        this.stuck = true;
       }
-      this.trail.push([median, this.scale]);
-      return this.set(this.scale * (late > 0.5 ? 0.84 : 0.92));
+      if (this.trail.length < 6) this.trail.push([median, this.scale]);
+      const over = median / this.budget;
+      return this.set(this.scale * (over > 2.2 ? Math.max(0.6, Math.sqrt(1.25 / over)) : late > 0.5 ? 0.84 : 0.92));
     }
-    this.trail.length = 0;
+    this.trail.length = 0; this.stuck = false; this.slow = 0;
     this.good = late < 0.04 ? this.good + span : 0;
     if (this.good > this.patience && this.scale < this.max) { this.good = 0; this.sinceUp = 0; return this.set(this.scale * 1.07); }
     return false;
   }
 
+  forget() { this.frames.length = 0; this.span = 0; }
+
   set(scale) {
     scale = Math.min(this.max, Math.max(this.min, scale));
     if (Math.abs(scale - this.scale) < 0.012) return false;
-    this.scale = scale; this.skip = 6;                        // let the resize itself pass before judging again
+    this.scale = scale; this.skip = 120;                      // let the resize itself pass before judging again
     return true;
   }
 }
@@ -129,10 +163,11 @@ export class Governor {
  */
 export function createQuality({ renderer = null, tier = 'auto', renderScale = 1, targetFps = 60, dynamic = true, hints = null } = {}) {
   const known = hints || deviceHints(renderer?.getContext?.()), listeners = new Set();
-  let governor, last = 0, slow = 0;
+  let governor, last = 0;
   const q = {
-    hints: known, targetFps, dynamic, version: 0,
-    tier: TIERS[tier] ? tier : guessTier(known),
+    hints: known, targetFps, dynamic, version: 0, guess: guessTier(known),
+    hold: false,                                              // true while pictures are timed or built: nothing may change size then
+    tier: TIERS[tier] ? tier : guessTier(known),                // guess: what 'auto' means here, corrected by src/app/pace.js
     get config() { return TIERS[q.tier]; },
     get scale() { return governor.scale; },
     /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. */
@@ -144,29 +179,34 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
     /** Called once per shown frame with performance.now(). Returns true when the render size changed. */
     tick(now) {
       const ms = now - last; last = now;
-      if (!q.dynamic || !(ms > 0)) return false;
-      slow = ms > 250 ? slow : slow * 0.995 + (ms > 1300 / q.targetFps && governor.scale <= 0.52 ? 0.005 : 0);
+      if (!q.dynamic || q.hold || !(ms > 0)) return false;
       if (!governor.push(ms)) return false;
       q.version++;
       return true;
     },
-    /** A lower tier when even the smallest picture stays too slow for a while, else null. Changing it is the caller's move. */
-    suggestTier() { const i = TIER_NAMES.indexOf(q.tier); return slow > 0.55 && i > 0 ? TIER_NAMES[i - 1] : null; },
+    /** The clock stood still on purpose: a menu, a new stadium, a hidden page. */
+    pause() { last = 0; governor.forget(); },
+    /** A lower tier when even the smallest picture stays too slow for a few seconds, else null. Changing it is the caller's move. */
+    suggestTier() { const i = TIER_NAMES.indexOf(q.tier); return q.dynamic && governor.slow > 3500 && i > 0 ? TIER_NAMES[i - 1] : null; },
+    /** Nothing left to give and still too slow: an even 30 looks better than an uneven 40. */
+    suggestSteady() { return q.dynamic && q.tier === 'low' && governor.slow > 5000 && governor.median < 45 && q.targetFps > 30; },
     setTier(name) {
-      const next = TIERS[name] ? name : guessTier(known);
+      const next = TIERS[name] ? name : q.guess;
       if (next === q.tier) return;
-      q.tier = next; q.version++; slow = 0; restart();
+      q.tier = next; q.version++; restart();
       for (const fn of listeners) fn(q);
     },
     /** Player settings: render scale ceiling 0.5..2, target frame rate, dynamic resolution on or off. */
     set({ renderScale: s = renderScale, targetFps: fps = q.targetFps, dynamic: d = q.dynamic } = {}) {
-      renderScale = s; q.targetFps = fps; q.dynamic = d; q.version++; restart();
+      const start = s === renderScale && d ? governor.scale : Infinity; renderScale = s; q.targetFps = fps; q.dynamic = d; q.version++; restart(start);
     },
+    /** Begin at this scale instead of the ceiling: what the stopwatch found, or what the last visit ended with. */
+    begin(scale) { restart(scale); q.version++; },
     onTier(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
-  function restart() {
+  function restart(start = Infinity) {
     const max = Math.min(2, Math.max(0.5, renderScale));
-    governor = new Governor({ targetFps: q.targetFps, min: Math.min(0.5, max), max });
+    governor = new Governor({ targetFps: q.targetFps, min: Math.min(TIERS[q.tier].least, max), max, start });
   }
   restart();
   return q;

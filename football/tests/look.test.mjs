@@ -9,7 +9,8 @@ register('data:text/javascript,' + encodeURIComponent(`export async function res
 
 const { FIELD } = await import('../src/core/units.js');
 const { TEAM } = await import('../src/football/teams.js');
-const { Governor, guessTier, tilePlan, createQuality } = await import('../src/render/quality.js');
+const { Governor, guessTier, fitPicture, timePicture, tilePlan, createQuality } = await import('../src/render/quality.js');
+const { Beat } = await import('../src/app/pace.js');
 const { gradeColor, filmCurve, lutCoord, lutLight } = await import('../src/render/post.js');
 const { signedDistance, turfTile } = await import('../src/render/field.js');
 const { SIDELINE_SPOTS, sidelinePeople } = await import('../src/render/sideline.js');
@@ -28,6 +29,23 @@ test('grey stays grey through a neutral grade, and the table axis can be inverte
 test('the governor lowers the resolution when frames come late and keeps it when they do not', () => {
   const slow = new Governor({ targetFps: 60 }), fine = new Governor({ targetFps: 60 }); for (let i = 0; i < 200; i++) { slow.push(i < 60 ? 28 : 28 * slow.scale); fine.push(16.7); }
   assert.ok(slow.scale < 1); assert.equal(fine.scale, 1);
+});
+/** A machine whose pictures take cost(scale) ms, in front of a display that shows one every tick ms. Returns the governor after so many seconds. */
+const hold = (cost, seconds = 12, tick = 1000 / 60, o = {}) => { const g = new Governor({ targetFps: 60, min: 0.5, ...o }); for (let t = 0; t < seconds * 1000;) { const ms = Math.max(1, Math.ceil(cost(g.scale) / tick - 0.02)) * tick; t += ms; g.push(ms); } return g; };
+test('the governor reacts to a machine that manages three pictures a second, and quickly', () => {
+  const g = hold((s) => 30 + 300 * s * s, 3.5); assert.equal(g.scale, 0.5); assert.ok(hold((s) => 30 + 300 * s * s, 12).slow > 3500, 'and says that this tier is too much');
+});
+test('a display that only shows 30 a second is not mistaken for a slow machine', () => { const g = hold(() => 8, 12, 1000 / 30); assert.equal(g.scale, 1); assert.equal(g.slow, 0); });
+test('a picture that is too heavy at any size asks for a lower tier instead of settling for ten a second', () => { const g = hold(() => 95); assert.ok(g.stuck && g.slow > 3500); });
+test('one long hiccup changes nothing', () => { const g = new Governor(); for (let i = 0; i < 400; i++) assert.equal(g.push(i === 200 ? 700 : 16.7), false); });
+test('the stopwatch picks the tier and the scale', () => {
+  assert.deepEqual(fitPicture(5, 'medium'), { tier: 'medium', scale: 1 }); assert.equal(fitPicture(40, 'medium').tier, 'low'); assert.equal(fitPicture(30, 'high').tier, 'medium'); assert.equal(fitPicture(900, 'high').tier, 'low'); assert.equal(fitPicture(900, 'low').scale, 0.5);
+  const s = fitPicture(16, 'medium').scale; assert.ok(s > 0.7 && s < 0.9);
+  let t = 0, n = 0; const ms = timePicture({ readPixels() {} }, () => { t += n++ < 3 ? 30 : 6; }, { now: () => t }); assert.equal(ms, 6);          // the chip was asleep during the first ones
+});
+test('every refresh gets a picture at 60 Hz, every second one at 120 and 144, and at 60 when 30 are wanted', () => {
+  const share = (hz, target) => { const b = new Beat(); let n = 0; for (let i = 0; i < 600; i++) { const due = b.due(1000 + i * 1000 / hz, target); if (i >= 300 && due) n++; } return n / 300; };
+  assert.equal(share(60, 60), 1); assert.equal(share(120, 60), 0.5); assert.equal(share(144, 60), 0.5); assert.equal(share(60, 30), 0.5); assert.equal(share(30, 60), 1); assert.equal(share(90, 60), 1); assert.equal(share(120, 120), 1);
 });
 test('an iPhone gets the medium tier and a picture that fits its budget', () => {
   assert.equal(guessTier({ gpu: 'Apple GPU', mobile: true, phone: true }), 'medium');

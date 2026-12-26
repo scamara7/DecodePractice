@@ -480,17 +480,24 @@ export function createPost(renderer, scene, camera, quality) {
   const api = {
     quality: q,
     setSize(width, height, ratio) { css = { width, height, ratio }; seenVersion = q.version; resize(); },
+    /** Builds the shaders of everything in the scene side by side, where the browser can, instead of one after the other while the page stands still. */
+    async compile() {
+      if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
+      const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(live.scene);
+      let done; try { done = renderer.compileAsync(scene, camera); } finally { renderer.toneMapping = tone; renderer.setRenderTarget(null); }
+      await done;
+    },
     render(dt, o = {}) {
       const cam = o.camera || camera;
       q.tick(performance.now());
       if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
       followLook(); frame++;
-      const calls = renderer.info.render.calls;
+      renderer.info.autoReset = false; renderer.info.reset();                               // count the whole picture, not its last pass
       drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01);
       const glare = drawGlare(live);
       compose(live, cam, { ...o, dt }, glare, null, live.out, [0, 0, 1, 1], live.height, live.width / live.height);
       motion?.keep(cam);
-      drawn = renderer.info.render.calls - calls;
+      drawn = renderer.info.render.calls;
     },
     /** Used by renderStill in quality.js: begin once, draw every tile, end. */
     beginStill(width, height, options = {}) {

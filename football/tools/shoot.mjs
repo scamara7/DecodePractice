@@ -27,8 +27,9 @@ function args(argv) {
   return o;
 }
 
-export async function open({ page = 'index.html', query = '', size = '1280x720', dpr = 1, touch = false, timeout = 60000, init = null } = {}) {
-  const free = await takeSlot('browser', 3); // the machine is shared: three browsers at a time, the rest wait their turn
+// The game times the graphics chip and warms it up before it starts (src/app/pace.js); here that only costs time, so it is left out unless query says something else.
+export async function open({ page = 'index.html', query = page === 'index.html' ? 'quick' : '', size = '1280x720', dpr = 1, touch = false, timeout = 60000, init = null } = {}) {
+  const own = process.env.PAD_SLOT, free = await takeSlot(own || 'browser', own ? 1 : 3); // the machine is shared: three browsers at a time, the rest wait their turn (PAD_SLOT=name: one more, for whoever puts the parts together)
   const { server, port } = await serve(0);
   const [width, height] = size.split('x').map(Number);
   // Where this container has it, Mesa's software renderer paints the same picture in a quarter of the time (PAD_RENDERER=swiftshader-llvm-fast

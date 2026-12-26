@@ -11,7 +11,7 @@ import { footer } from '../screens.js';
 
 const TABS = [['picture', 'Picture'], ['game', 'Game'], ['sound', 'Sound'], ['controls', 'Controls']];
 const TIERS = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
-const BOOLS = new Set(['dynamicRes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded', 'showPad']);
+const BOOLS = new Set(['dynamicRes', 'speedNotes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded', 'showPad']);
 const NUMBERS = new Set(['fps']);
 
 export function createSettings(env, bus) {
@@ -39,6 +39,7 @@ export function createSettings(env, bus) {
       bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.');
       row('Hold the frame rate', toggle('dynamicRes', s.dynamicRes), 'Softens the picture for a moment instead of dropping frames.');
       row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps));
+      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how fast it runs here: graphics chip, picture size, time per picture. Nothing about you, and only the owner of this page can read it.');
       row('Camera', segment('camera', CAMERAS, s.camera, 'cams'), (CAMERAS.find((c) => c.id === s.camera) || CAMERAS[0]).detail);
       bar('Camera height', 'camHeight'); bar('Camera shake', 'shake');
     },

@@ -39,7 +39,7 @@ export const SECTIONS = [
   ['Sky', [['Poly Haven', 'Kloofendal 48d Partly Cloudy, Kloppenheim 06, Kloppenheim 07 and Overcast Soil, CC0 1.0.']]],
   ['Type', [
     ['Archivo, Omnibus-Type', 'The letters of every menu and the names on the shirts.'],
-    ['Alfa Slab One, Bevan, Racing Sans One, Sancreek, Teko, Abril Fatface, Black Ops One, Limelight, Holtwood One SC', 'Numbers on the shirts and the end zones. All typefaces here are under the SIL Open Font License 1.1.'],
+    ['Alfa Slab One, Bevan, Racing Sans One, Sancreek, Teko, Abril Fatface, Black Ops One, Limelight, Holtwood One SC, Squada One, Quantico, Exo 2, Saira Stencil One, Righteous, Anton', 'Numbers on the shirts and the end zones. All typefaces here are under the SIL Open Font License 1.1.'],
   ]],
   ['Music', [['Versilian Studios Chamber Orchestra 2, Community Edition', 'Single notes of brass, low strings and timpani, CC0. The tunes were written for this game.']]],
   ['Code', [['three.js', 'Draws the picture. MIT License.']]],

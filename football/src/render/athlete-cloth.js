@@ -105,10 +105,10 @@ void paintJersey(inout Paint o, inout Where w) {
     if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.346 : 0.304; q.y -= back > 0.5 ? 1.313 : 1.343;
       float drop = back > 0.5 ? p.z + 0.140 : 0.141 + 0.16 * (1.45 - p.y) - p.z; q.x += sign(q.x) * 0.42 * max(drop, 0.0); }                // rolled around the ribs, not projected onto them
     else if (bn.y > 0.45 && ax > 0.10 && hem > 0.030) { size = 0.120; q = vec2(-side * (p.z + 0.020), 0.182 - ax); }
-    if (size > 0.0) {
+    if (size > 0.0 && abs(q.x) < size * 0.62 && abs(q.y) < size * 0.5) {
       float s = figures(q, size, n0.a, n1.a, yoke.a), e = soft(q, size), rim = place.z > ${f(TRIM.plain + 0.5)} && place.z < ${f(TRIM.shade - 0.5)} ? 5.0 : 0.0;
       if (place.z > ${f(TRIM.shade - 0.5)} && place.z < ${f(TRIM.shade + 0.5)}) {
-        vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0; for (float k = 1.0; k < 4.5; k += 1.0) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
+        vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0, leap = px > 0.0025 ? 2.0 : 1.0; for (float k = leap; k < 4.5; k += leap) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
       } else if (place.z > ${f(TRIM.double - 0.5)} && place.z < ${f(TRIM.double + 0.5)}) { print = smoothstep(-e, e, s + 9.0); o.color = mix(o.color, slot(${SLOT.shade}).rgb, print); }
       if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, size < 0.2 && dot(abs(n1.rgb - slot(${SLOT.sewn}).rgb), vec3(1.0)) < 0.2 ? o.color : n1.rgb, a); }
       float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, size < 0.2 ? slot(${SLOT.sewn}).rgb : n0.rgb, fill);

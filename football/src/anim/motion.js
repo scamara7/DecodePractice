@@ -48,7 +48,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
@@ -183,8 +183,8 @@ function wait(a, w, own, out) {
     for (let s = 0; s < 2; s++) if (w.arm !== 'point' || s === w.armSide) { mixArm(out, src, p, s, k); if (q !== undefined) mixArm(out, src, q * FRAME, s, k * w.clap); }
   }
   const up = lifted(w); if (up > 0) { const l = F.leg + w.foot * F.legSize; out[l + 1] += up; out[l + 2] += up * 0.25; if (up > 0.012) out[l + 10] = 0; }
-  if (Math.abs(w.yaw) + Math.abs(w.tilt) > 0.002) {
-    const y = w.yaw * w.k; qAxis(tq, 0, 0, 1, 0, y); qMul(tq, 4, tq, 0, out, F.head); qAxis(tq, 0, 1, 0, 0, w.tilt * w.k); qMul(tq, 8, tq, 4, tq, 0); qCopy(out, F.head, tq, 8);
+  if (Math.abs(w.yaw) + Math.abs(w.tilt) + Math.abs(w.nod) > 0.002) {
+    const y = w.yaw * w.k; qAxis(tq, 0, 0, 1, 0, y); qMul(tq, 4, tq, 0, out, F.head); qAxis(tq, 0, 1, 0, 0, (w.tilt + w.nod) * w.k); qMul(tq, 8, tq, 4, tq, 0); qCopy(out, F.head, tq, 8);
     qAxis(tq, 0, 0, 1, 0, y * 0.14); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4);
   }
 }
@@ -363,6 +363,17 @@ const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, 
  * The last word on arms and legs: reaches for hand targets, then holds every joint to a speed a real one can have.
  * This is what makes a flipped elbow, a target that teleports or an impossible change of mind look like a fast move.
  */
+/**
+ * The pads sit loose on his shoulders: every hard step throws them up and lets them drop, a heavy man's further and slower. A
+ * spring that hangs from his hips; the shoulder blades follow it, and with them pads, sleeves and arms.
+ */
+function bounce(e, a, jumped, dt) {
+  const y = V.p[1], v = jumped || dt <= 0 ? 0 : clamp((y - a.high) / dt, -4, 4), heavy = clamp01((e.ph.mass - 85) / 55), w = 36 - 7 * heavy; a.high = y;
+  if (jumped || dt <= 0) { a.rise = a.bob = a.bobV = 0; return; }
+  const push = clamp((v - a.rise) / dt, -45, 45); a.rise = v; a.bobV += (-w * w * a.bob - 0.75 * w * a.bobV - push * (0.6 - 0.1 * heavy)) * dt; a.bob = clamp(a.bob + a.bobV * dt, -0.03, 0.03);
+  for (let i = 0; i < 2; i++) { const k = a.bob * 5.5 * (1 - Math.min(1, a.handW[i])); if (Math.abs(k) < 1e-4) continue; qAxis(q, 0, 0, 0, 1, i ? -k : k); qMul(q, 4, q, 0, want, i * 16); qCopy(want, i * 16, q, 4); }
+}
+
 function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
   build(e, V, jumped ? -1 : dt);
@@ -373,6 +384,7 @@ function finish(e, a, jumped, dt) {
     for (let j = 0; j < 4; j++) localOf(V, LEG[i].upper + j, wantLeg, i * 16 + j * 4);
     a.curl[i] = jumped ? a.f[F.curl + i] : a.curl[i] + clamp(a.f[F.curl + i] - a.curl[i], -0.14, 0.14);
   }
+  bounce(e, a, jumped, dt);
   const leg = a.clip && (a.clip.name === 'kick' || a.clip.name === 'punt') ? MAX_LEG * 1.5 : a.free < 1 ? MAX_LEG * 0.6 : MAX_LEG; // nothing a man does is as fast as a kick; one who has just hit the ground moves slowly
   let late = 0; if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, a.free < 1 ? MAX_ARM * 0.6 : MAX_ARM); if (hold(wantLeg, o, a.leg0, o, leg)) late |= o < 16 ? 1 : 2; }
   if (late && !e.body) for (let i = 0; i < 2; i++) if (late & 1 << i) { // a leg that cannot follow in time goes over the turf, not the short way through it

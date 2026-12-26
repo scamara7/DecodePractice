@@ -5,12 +5,12 @@
 import { clamp, clamp01, hypot2, lerp, headingOf } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { ZONES } from '../playbook/index.js';
-import { hold, yawTo, eyes, seek, glimpse, cutOff } from './common.js';
+import { hold, yawTo, eyes, seek, glimpse, cutOff, skirt } from './common.js';
 import { playBall } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7, cross: 0.6, round: 1, ahead: 0.35 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -44,7 +44,12 @@ function manCover(sim, e, r, style = null) {
   const cov = style || sim.play.cov, trail = cov === 'under' || cov !== 'over' && sim.play.def && sim.play.def.id === 'c2man', over = (e.p.z - z) * dir, down = vz * dir, inside = Math.sign(sim.play.ballX - r.p.x || 1), dist = hypot2(x - e.p.x, z - e.p.z);
   const q0 = (Math.max(0, k - 7) % 24) * 4, gain = clamp((vz - H[q0 + 3]) * dir / 0.117, -9, 7), soon = clamp(down + (gain > 0 ? gain * 0.5 : gain * 0.2), 0, r.ph.vmax * 0.96); // he will be faster in a moment, or slower
   const safe = (cov === 'over' ? 3 : trail ? 1.0 : 1.7) + 0.9 * (1 - skill);
-  if (over > safe * 0.8 && (down > 2.4 || sim.play.t < 0.45)) {
+  // he has broken across the field, or is on his way across it: there is nothing left to give ground to. Drive on his front hip
+  const across = TU.cross && Math.abs(vx) > 2.6 && Math.abs(vx) > down * TU.cross && sim.play.t > 0.45;
+  if (across) {
+    const p = _w; p.x = x + Math.sign(vx) * TU.ahead; p.z = z + dir * clamp(over, -0.2, 0.5); if (TU.round && dist > 1.6) { p.x += vx * 0.25; skirt(sim, e, p, r.id, 0.8, 3.2); p.x -= vx * 0.25; }
+    match(e, p.x, p.z, vx, vz, dist < 1.6 ? 2.6 : 3.4, 99, r.p.x, r.p.z);
+  } else if (over > safe * 0.8 && (down > 2.4 || sim.play.t < 0.45)) {
     // cushion: let him come, and give ground just fast enough to be at his speed when the space between them is gone
     const give = clamp(soon - Math.sqrt(5.4 * Math.max(0, over - safe)), 0, 99), side = x + inside * 0.55 - e.p.x;
     e.cmd.x = clamp(vx * 0.75 + side * 1.5, -5, 5); e.cmd.z = dir * give; e.cmd.sprint = 1; e.cmd.yaw = give < 4.6 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null;

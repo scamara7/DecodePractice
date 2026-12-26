@@ -64,16 +64,16 @@ export function qbBrain(sim, e, dt) {
   }
   // nothing there after a while and grass in front of him: he goes. Quick men sooner than slow ones
   const legsOf = clamp01(((e.rt.speed ?? 60) - 50) / 45);
-  if (planted && T > 2.5 && play.t > (a.nextRun ?? 0)) { a.nextRun = play.t + 0.3; const L = lane(sim, e); if (L > 0 && sim.rng.ai.chance((0.03 + 0.20 * legsOf) * clamp01(L / 6) * (press.p > 0.3 ? 1.6 : 1))) { a.runner = true; return; } }
+  if (planted && T > 2.5 && play.t > (a.nextRun ?? 0)) { a.nextRun = play.t + 0.3; const L = lane(sim, e); if (L > 0 && sim.rng.ai.chance((0.03 + 0.20 * legsOf) * QT.run * clamp01(L / 6) * (press.p > 0.3 ? 1.6 : 1))) { a.runner = true; return; } }
   // somebody is on him. He has no time to look at all of them: the man he is on, the next one, and the back he knows is there.
   // Get it to one of those, or get it away, or run. Sometimes he is too late for all three
   if (press.p > 0.52 && T > 1.0 || T > QT.late) {
     if (a.hurry === undefined) a.hurry = play.t + Math.max(0, lerp(0.30, 0.10, aware) + sim.rng.ai.normal(0, 0.07));
     if (play.t > a.hurry) {
-      a.hurry = play.t + 0.26; let to = null, v = 1.0, power = 0.75; const next = a.look.filter((x) => x.id !== play.focus && x.t < play.t + 0.2).sort((x, y) => (x.seen ?? 0) - (y.seen ?? 0))[0], back = sim.slot('RB');
+      a.hurry = play.t + 0.26; let to = null, v = QT.dump, power = 0.75; const next = a.look.filter((x) => x.id !== play.focus && x.t < play.t + 0.2).sort((x, y) => (x.seen ?? 0) - (y.seen ?? 0))[0], back = sim.slot('RB');
       for (const id of [play.focus, next?.id, back?.ai.legs && sim.rng.ai.chance(0.35 + 0.5 * aware) ? back.id : undefined]) { const r = id === undefined ? null : sim.players[id]; if (!r || !r.ai.legs) continue; const o = openness(sim, e, r); if ((o.ready || o.gap > 2.5) && o.value > v) { v = o.value; to = r; power = o.power; } }
       if (to) return beginThrow(sim, e, to, power);
-      if (sim.rng.ai.chance(0.08 + 0.34 * legsOf)) { a.runner = true; return; } if (sim.rng.ai.chance(0.12 + 0.22 * aware)) return throwAway(sim, e);
+      if (sim.rng.ai.chance(0.08 + 0.34 * legsOf)) { a.runner = true; return; } if (sim.rng.ai.chance(QT.away * (0.5 + 0.7 * aware))) return throwAway(sim, e);
     }
   } else if (press.p < 0.35) a.hurry = undefined;
 }
@@ -107,7 +107,7 @@ function lane(sim, e) {
   return best;
 }
 
-const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 7, a2: 3.5, a3: 1.6, quick: 0.5, late: 3.9, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.2, ld1: 0.05, look0: 0.6, look1: 0.4 };
+const QT = globalThis.QT = { hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 7.5, a2: 5, a3: 1.6, quick: 0.5, late: 4.2, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.4, run: 0.5, look0: 0.6, look1: 0.4 };
 /**
  * What a completion that deep is worth to him, before he thinks about whether it can be completed: the yards he can expect
  * from it, those after the catch included. The ones past the tenth count less. On third down he knows where the sticks are.

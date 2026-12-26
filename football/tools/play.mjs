@@ -10,7 +10,8 @@
 //
 // Nothing is staged: the hands in tools/play/pilot.js move a gamepad, the page reads it like any other. The page's clock
 // (tools/play/page.js) moves one sixtieth of a second per picture, so a film is smooth no matter how slow the machine is, and the
-// same seed gives the same game, painted or not. Next to a film stands <name>.json with everything the sound needs.
+// same seed gives the same game, painted or not. Next to a film stands <name>.json with everything the sound needs:
+// node tools/audio/render.mjs <name>.json <name>.wav --lufs -16
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import fs from 'node:fs';
@@ -51,10 +52,10 @@ try {
     if (mode === 'scout') { await run(Math.round(secs * FPS), true); for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${String(p.s).padStart(6)}s ${p.off === setup.user ? 'OFF' : 'DEF'} ${p.down}. ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s ${p.score} | ${p.did}`); say('played'); }
     else if (mode === 'shots') { const out = arg('out', '.'); fs.mkdirSync(out, { recursive: true }); let n = 0; for (const at of arg('at', '5').split(',').map(Number)) { const to = Math.round(at * FPS); await run(Math.max(0, to - n - 2), true); await run(2, false); n = to; fs.writeFileSync(`${out}/${seed}-${String(at).padStart(5, '0')}.jpg`, await picture()); say('picture', at); } }
     else if (mode === 'film') {
-      const from = Math.round(+arg('from', 0) * FPS), to = Math.round(+arg('to', 10) * FPS), out = arg('out', 'film.mp4'); await run(Math.max(0, from - 30), true); await run(Math.min(30, from), false); await tab.evaluate(() => { window.FILM.sound.length = 0; });
+      const from = Math.round(+arg('from', 0) * FPS), to = Math.round(+arg('to', 10) * FPS), out = arg('out', 'film.mp4'); await run(Math.max(0, from - 30), true); await run(Math.min(30, from), false); await tab.evaluate(async () => { window.FILM.sound.length = 0; await window.PL.app.audio.record(); });
       const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', arg('crf', '16'), '-pix_fmt', 'yuv420p', '-color_range', 'tv', out], { stdio: ['pipe', 'inherit', 'inherit'] });
       for (let i = from; i < to; i++) { await tab.evaluate(() => { window.FILM.frame(false); }); if (!ff.stdin.write(await picture())) await once(ff.stdin, 'drain'); if ((i - from) % 60 === 0) say(`${((i - from) / FPS).toFixed(0)} s of ${((to - from) / FPS).toFixed(0)}`); }
-      ff.stdin.end(); await once(ff, 'close'); fs.writeFileSync(out.replace(/\.\w+$/, '.json'), JSON.stringify(await tab.evaluate(() => ({ sound: window.FILM.sound, plays: window.FILM.plays })))); say('film', out);
+      ff.stdin.end(); await once(ff, 'close'); fs.writeFileSync(out.replace(/\.\w+$/, '.json'), JSON.stringify(await tab.evaluate(() => ({ sound: window.PL.app.audio.tape(), events: window.FILM.sound, plays: window.FILM.plays })))); say('film', out);
     }
   }
 } catch (e) { console.error('FAILED', e.message.slice(0, 900)); code = 1; }

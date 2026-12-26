@@ -17,29 +17,41 @@ const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
 const RING = [[238, 43, 1], [58, 39, 1], [148, 37, 1], [328, 37, 1]];
 
-// key, fill: the two directional lights. hemi: light from above and below. ambient: what level turf gets from everywhere
-// else. turf: how much of key and fill the turf gets, when men are modelled by a little less than the whole ring.
-// env: what helmets, wet cloth and the shaded side of a jersey see: sky, horizon, stands, turf, lamps, sun.
-// star: how much of the lamps' light throws shadows of its own.
+// Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets (men are modelled by a
+// little less than the whole ring of lamps). hemi: light from above and below. ambient: what level turf gets from
+// everywhere else. flood: the lamps carry the picture, so shadows are stars; without it the key is the sun. star: how
+// much of the lamps' light throws shadows of its own. env: what helmets, wet cloth and the shaded side of a jersey see:
+// sky, horizon, stands, turf, lamps, sun. mirror: what a wet field shows far away, glow: how strongly it shows the lamps.
+const LAMP = rgb(1.00, 0.99, 0.96), COOL = rgb(0.97, 0.985, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: rgb(1.00, 0.99, 0.96), power: 2.6 }, fill: { dir: toward(...RING[1]), color: rgb(0.97, 0.985, 1.0), power: 1.75 },
-    hemi: { sky: rgb(0.86, 0.92, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 0.30 }, envPower: 0.80, turf: [1.0, 1.15], ambient: rgb(0.98, 1.0, 0.92),
-    env: { zenith: rgb(0.012, 0.018, 0.030), horizon: rgb(0.035, 0.045, 0.070), stands: rgb(0.17, 0.155, 0.145), turf: rgb(0.120, 0.170, 0.080), lamps: 34, sun: 0 }, star: 1, lamps: true,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 2.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.75 }, flood: true, star: 1, turf: [1.0, 1.15], ambient: rgb(0.98, 1.0, 0.92),
+    hemi: { sky: rgb(0.86, 0.92, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 0.30 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
+    env: { zenith: rgb(0.012, 0.018, 0.030), horizon: rgb(0.035, 0.045, 0.070), stands: rgb(0.17, 0.155, 0.145), turf: rgb(0.120, 0.170, 0.080), lamps: 34, sun: 0 },
   },
-  dusk: {
-    key: { dir: toward(233.8, 17.9), color: rgb(1.0, 0.66, 0.40), power: 2.7 }, fill: { dir: toward(...RING[1]), color: rgb(0.95, 0.98, 1.0), power: 0.85 },
-    hemi: { sky: rgb(0.60, 0.70, 1.0), ground: rgb(0.44, 0.54, 0.30), power: 0.75 }, envPower: 0.8, turf: [1, 1.47], ambient: rgb(0.97, 1.14, 1.60),
-    env: { zenith: rgb(0.13, 0.19, 0.36), horizon: rgb(0.75, 0.44, 0.30), stands: rgb(0.17, 0.15, 0.15), turf: rgb(0.050, 0.098, 0.028), lamps: 20, sun: 14 }, star: 0.7,
+  dusk: { // the last sun comes in low over the rim, warm and with long shadows, and the lamps are already on
+    key: { dir: toward(233.8, 17.9), color: rgb(1.0, 0.68, 0.42), power: 3.3 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.0 }, star: 0.7, turf: [1.75, 1.25], ambient: rgb(1.02, 0.90, 1.02),
+    hemi: { sky: rgb(0.74, 0.78, 1.0), ground: rgb(0.62, 0.62, 0.40), power: 0.62 }, envPower: 0.8, mirror: rgb(0.30, 0.22, 0.20), glow: 1.8,
+    env: { zenith: rgb(0.13, 0.19, 0.36), horizon: rgb(0.75, 0.44, 0.30), stands: rgb(0.17, 0.15, 0.15), turf: rgb(0.130, 0.155, 0.070), lamps: 20, sun: 14 },
   },
   day: {
-    key: { dir: toward(233.8, 48.2), color: rgb(1.0, 0.945, 0.85), power: 3.5 }, fill: { dir: toward(47.7, 38.9), color: rgb(0.80, 0.90, 1.0), power: 0.35 },
-    hemi: { sky: rgb(0.62, 0.78, 1.0), ground: rgb(0.50, 0.60, 0.32), power: 0.85 }, envPower: 1, turf: [1, 1], ambient: rgb(0.77, 1.15, 1.93),
-    env: { zenith: rgb(0.28, 0.46, 0.86), horizon: rgb(0.70, 0.80, 0.95), stands: rgb(0.24, 0.22, 0.20), turf: rgb(0.050, 0.098, 0.028), lamps: 0, sun: 40 }, star: 0,
+    key: { dir: toward(233.8, 48.2), color: rgb(1.0, 0.96, 0.86), power: 3.5 }, fill: { dir: toward(47.7, 38.9), color: rgb(0.84, 0.92, 1.0), power: 0.35 }, star: 0, turf: [1.25, 1], ambient: rgb(1.24, 1.34, 1.42),
+    hemi: { sky: rgb(0.74, 0.85, 1.0), ground: rgb(0.62, 0.72, 0.44), power: 0.85 }, envPower: 1, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
+    env: { zenith: rgb(0.28, 0.46, 0.86), horizon: rgb(0.70, 0.80, 0.95), stands: rgb(0.24, 0.22, 0.20), turf: rgb(0.150, 0.215, 0.095), lamps: 0, sun: 40 },
+  },
+  greydusk: {
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.55 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.05 }, flood: true, star: 0.9, turf: [1.0, 1.1], ambient: rgb(0.62, 0.65, 0.70),
+    hemi: { sky: rgb(0.86, 0.91, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 0.50 }, envPower: 0.8, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
+    env: { zenith: rgb(0.16, 0.17, 0.20), horizon: rgb(0.22, 0.22, 0.25), stands: rgb(0.16, 0.15, 0.145), turf: rgb(0.095, 0.140, 0.065), lamps: 20, sun: 0 },
+  },
+  greyday: { // no sun: a white sky all round, and the lamps switched on to give the men some shape
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.45 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, flood: true, star: 0.8, turf: [1.0, 1.0], ambient: rgb(1.42, 1.48, 1.44),
+    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.62, 0.72, 0.50), power: 1.05 }, envPower: 0.9, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
+    env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.46, 0.48, 0.52), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.120, 0.170, 0.080), lamps: 14, sun: 0 },
   },
 };
-// How weather bends the hour: sunlight that gets through, extra soft light. Floodlights only lose a little in rain.
-const SKIES = { clear: { sun: 1, soft: 1, lamps: 1 }, cloudy: { sun: 0.28, soft: 1.75, lamps: 1 }, rain: { sun: 0.10, soft: 1.45, lamps: 0.92 }, snow: { sun: 0.16, soft: 1.9, lamps: 1.05 } };
+// How much of all that light a weather lets through.
+const SKIES = { clear: 1, cloudy: 1, rain: 0.94, snow: 0.94 };
 
 const ENV_FRAGMENT = /* glsl */`
 varying vec3 vDir; uniform vec3 uZenith, uHorizon, uStands, uTurfLight, uBand, uSunDir, uSunColor; uniform float uLamps, uSun;
@@ -74,6 +86,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
   // what the turf shader needs; the same objects are shared by reference. uSunMap: 1 when the key has a shadow map of its own.
   const field = {
     uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uFillDir: { value: new THREE.Vector3(0, 1, 0) }, uFill: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() },
+    uMirror: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
     uShade: { value: shade.texture }, uShadeTo: { value: shade.to }, uSunMap: { value: 0 },
   };
 
@@ -89,15 +102,14 @@ export function createLights(renderer, scene, { config, group, colors }) {
   const api = {
     key, fill, hemi, field, shade,
     set(time, weather) {
-      const h = HOURS[time] || HOURS.night, k = SKIES[weather] || SKIES.clear, sun = h.lamps ? k.lamps : k.sun, soft = h.lamps ? k.lamps : k.soft;
-      key.color.copy(h.key.color); if (!h.lamps && k.sun < 1) key.color.lerp(rgb(1, 1, 1), 0.7);
-      key.intensity = h.key.power * sun; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * (h.lamps ? sun : 1); hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * soft;
-      field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = mapped && !h.lamps ? 1 : 0;
-      field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]);
-      const e = envUniforms; e.uZenith.value.copy(h.env.zenith); e.uHorizon.value.copy(h.env.horizon); e.uStands.value.copy(h.env.stands); e.uTurfLight.value.copy(h.env.turf); e.uSunColor.value.copy(h.key.color); e.uLamps.value = h.env.lamps; e.uSun.value = h.env.sun * (h.lamps ? 1 : k.sun);
-      if (!h.lamps && weather !== 'clear') { const grey = rgb(0.52, 0.55, 0.60).multiplyScalar(time === 'dusk' ? 0.45 : 1); e.uZenith.value.lerp(grey, 0.85); e.uHorizon.value.lerp(grey, 0.8); }
-      scene.environmentIntensity = h.envPower; field.uAmbient.value.copy(h.ambient).multiplyScalar(soft);
-      const d = h.key.dir; shade.setLamps(RING.map(([az, el, w], i) => { const r = 1 / Math.tan(el * RAD); return [Math.sin(az * RAD) * r, Math.cos(az * RAD) * r, i || h.lamps ? w : 0]; }), h.lamps || mapped ? null : [d.x / d.y, d.z / d.y, Math.min(1, sun + 0.1)], 1 - h.star);
+      const h = HOURS[weather !== 'clear' && time !== 'night' ? `grey${time}` : time] || HOURS.night, k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
+      key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k;
+      field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = sunMap ? 1 : 0;
+      field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]); field.uAmbient.value.copy(h.ambient).multiplyScalar(k);
+      field.uMirror.value.copy(h.mirror); field.uGlow.value.copy(LAMP).multiplyScalar(h.glow);
+      const e = envUniforms; e.uZenith.value.copy(h.env.zenith); e.uHorizon.value.copy(h.env.horizon); e.uStands.value.copy(h.env.stands); e.uTurfLight.value.copy(h.env.turf); if (weather === 'snow') e.uTurfLight.value.lerp(rgb(0.42, 0.44, 0.47), 0.7);
+      e.uSunColor.value.copy(h.key.color); e.uLamps.value = h.env.lamps; e.uSun.value = h.env.sun; scene.environmentIntensity = h.envPower;
+      const d = h.key.dir; shade.setLamps(RING.map(([az, el, w], i) => { const r = 1 / Math.tan(el * RAD); return [Math.sin(az * RAD) * r, Math.cos(az * RAD) * r, i || h.flood ? w : 0]; }), h.flood || mapped ? null : [d.x / d.y, d.z / d.y, 1], 1 - h.star);
       drawEnvironment();
     },
     update(focus, camera, casters) {

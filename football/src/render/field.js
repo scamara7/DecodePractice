@@ -128,7 +128,7 @@ const FRAGMENT = /* glsl */`
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
 uniform mat3 uShadeTo; uniform float uSunMap; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
-uniform float uWet, uSnow, uAge;
+uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
@@ -226,13 +226,19 @@ void main() {
   col = mix(col, ink * ground, white * keep * mix(.36, .98, gaps));
 
   // ---- weather ---------------------------------------------------------------------------------------------------
-  col *= mix(1., .66, uWet * (1. - white * .55));
-  float snow = 0.;
-  if (uSnow > 0.) { // it settles in the grass first; the crew keeps the lines clear with shovels
-    float line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)}, swept = field ? max(smoothstep(.75, .40, line), max(white, smoothstep(9.2, 8.6, length(a - vec2(12.5, clamp(floor(a.y / 9.144 + .5), 0., 4.) * 9.144)) * 4.))) : max(in0.x, in0.y) * out0.x * out0.y;
-    swept = max(swept, smoothstep(.9, .4, min(abs(a.x - ${f(FIELD.HALF_W)}), abs(a.y - ${f(FIELD.GOAL_Z)}))));
-    snow = smoothstep(.98, .56, fine * .75 + blotch * .30 + blades.r * .22 + swept * (.42 + .3 * fine) + marks.g * .7 + marks.r * .4) * uSnow;
-    col = mix(col, vec3(.74, .77, .82) * (.80 + .3 * fine), snow * .90); N = normalize(mix(N, vec3(0., 1., 0.), snow * .7));
+  float pool = 0., snow = 0.;
+  if (uWet > .5) { pool = smoothstep(.52, .76, blotch * .62 + fine * .40 + worn * .16) * (1. - white * .5); col *= mix(.68, .46, pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
+  if (uSnow > 0.) {
+    // the crew blows the lines and the numbers free; what they push aside lies in a ridge along the edge
+    float ragged = (fine - .5) * .34 + (wide.r - .43) * .22 + (blades.r - .43) * .10 * close, line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)} + ragged;
+    vec2 q = abs(a - vec2(${f(FIELD.NUM_BOTTOM - FIELD.NUM_H / 2)}, clamp(floor(a.y / ${f(10 * YD)} + .5), 0., 4.) * ${f(10 * YD)})) - vec2(1.10, 2.05); float box = max(q.x, q.y) + ragged, rim = min(abs(a.x - ${f(FIELD.HALF_W)}), abs(a.y - ${f(FIELD.GOAL_Z)})) + ragged;
+    float gap = field ? min(min(line - .46, box), rim - .50) : (max(in0.x, in0.y) * out0.x * out0.y > .01 ? -.3 : 1.);
+    float swept = smoothstep(.10, -.06, gap), ridge = smoothstep(-.02, .10, gap) * smoothstep(.42, .14, gap);
+    // it fills the grass from below: the tips stay out until it lies deep, and least is left where men have run
+    float deep = .80 + .22 * smoothstep(5., 22., a.x) + (blotch - .5) * .55 + (fine - .5) * .60 + ridge * .5 - used * .50 - marks.r * .75 - marks.g * .35 - swept * 1.4 + (field ? 0. : .2);
+    float tips = .16 + blades.r * .62 + (wide.r - .43) * .75, soft = mix(.34, .12, close);
+    snow = smoothstep(-soft, soft, deep - tips) * uSnow;
+    col = mix(col, vec3(.462, .486, .522) * (.72 + .30 * wide.r + .34 * blades.r + .10 * ridge), snow * .97); N = normalize(mix(N, vec3(0., 1., 0.), snow * .35));
   }
 
   // ---- light ------------------------------------------------------------------------------------------------------
@@ -242,11 +248,18 @@ void main() {
   float kd = max(0., dot(N, uKeyDir)), fd = max(0., dot(N, uFillDir));
   vec3 light = (uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g;
   col *= light * RECIPROCAL_PI;
-  // sheen: grass is a forest of tiny waxy mirrors, wet grass and standing water much more so
-  vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.), gloss = mix(18., 90., uWet);
-  float s1 = pow(max(0., dot(N, H1)), gloss) * key, s2 = pow(max(0., dot(N, H2)), gloss) * shade.r;
-  col += (uKey * s1 + uFill * s2) * mix(.010 + .016 * grazing, .12 + .3 * grazing, uWet * (1. - snow)) * (1. - white * .6) * (.6 + .4 * tone);
-  col += uAmbient * uWet * grazing * .11;
+  // sheen: grass is a forest of tiny waxy mirrors
+  vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);
+  col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.010 + .016 * grazing) * (1. - white * .6) * (.6 + .4 * tone);
+  if (uWet > .5) {
+    // a wet field shines toward the lamps. They stand in banks all round, so there is always one straight ahead: the
+    // blades draw each bank out into a long soft streak, standing water shows it hard. Far away the field mirrors the stands.
+    vec2 tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + ((wide.gb - .5) * TURN) * .30) * mix(1., .14, pool), way = -V.xz / max(length(V.xz), 1e-3);
+    vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(way.x * .777, .629, way.y * .777) + V);
+    float bank = abs(fract((atan(way.x, way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
+    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
+    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
+  }
   gl_FragColor = vec4(col, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

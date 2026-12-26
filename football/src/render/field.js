@@ -205,7 +205,7 @@ void main() {
   float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, single = (blades.g * 1.6 + blades.b * 1.2 - .9);     // single: another number for every blade
   float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-.20, .20, thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
   float torn = marks.r * smoothstep(.16, .60, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .10, chip * .6 + heap * .4 + used * .30 - .87 + (blades.r - .43) * .22) * step(.05, used) + torn, 0., 1.);
-  col = mix(col, vec3(.300, .262, .092) * (.25 + 1.6 * blades.r), straw * mix(.50, .62, close));
+  col = mix(col, vec3(.300, .262, .092) * (.25 + 1.6 * blades.r), straw * mix(.34, .60, close));
   col = mix(col, vec3(.200, .128, .058) * (.30 + 1.6 * blades.r), worn * (1. - .45 * step(.52, blades.r) * close) * .72);
   N = normalize(mix(N, vec3(0., 1., 0.), worn * .4));
 

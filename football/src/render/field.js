@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FIELD, YD, IN, FT } from '../core/units.js';
 import { WALL } from './stadium-shape.js';
 import { logoSVG } from '../football/logos.js';
+import { TOUCH } from './shade.js';
 
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
@@ -13,42 +14,42 @@ export const SOD = 0.018;                                    // the grass stands
 const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
 
 // ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
-const TUFTS = 15;                                            // bunches of grass along one side of the tile: a hand wide each
-/** RGBA: brightness of the blades, slope x, slope z, and slow blotches for large-scale variation. */
+const TUFTS = 24;                                            // bunches of grass along one side of the tile: three fingers wide each
+/**
+ * RGBA: brightness of the blades, slope x, slope z, and slow blotches for large-scale variation.
+ * A mown field is quiet: thin blades stand close together, light and dark change from blade to blade and hardly at all
+ * from hand to hand. What is too strong at the size of a hand reads as moss, so the bunches only carry a hint.
+ */
 export function turfTile(size, seed = 7) {
-  const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.13); let k = seed;
+  const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.42); let k = seed;
   const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE, cell = size / TUFTS;
-  // grass grows in bunches: each has its own tone, leans its own way and stands highest in its middle. A bunch is set
-  // against its neighbours, so no large pattern is left that would show the tile repeating from far away.
-  const tufts = Array.from({ length: TUFTS * TUFTS }, (_, i) => ({ x: (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.8) * cell, y: (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.8) * cell, t: rnd() - 0.5, lx: rnd() - 0.5, ly: rnd() - 0.5 }));
+  // grass grows in bunches: each leans its own way and has its own tone. It is set against its neighbours, so no large
+  // pattern is left that would show the tile repeating from far away.
+  const tufts = Array.from({ length: TUFTS * TUFTS }, (_, i) => ({ x: (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.9) * cell, y: (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.9) * cell, t: rnd() - 0.5, lx: rnd() - 0.5, ly: rnd() - 0.5 }));
   const around = (i, j) => tufts[((j + TUFTS) % TUFTS) * TUFTS + (i + TUFTS) % TUFTS], wrap = (d) => d - Math.round(d / size) * size;
   const tones = tufts.map((t, i) => { let m = 0; for (let q = 0; q < 9; q++) if (q !== 4) m += around(i % TUFTS + q % 3 - 1, Math.floor(i / TUFTS) + Math.floor(q / 3) - 1).t / 8; return t.t - m; }); tufts.forEach((t, i) => { t.t = tones[i]; });
-  /** The bunch a spot belongs to, how far out it is (1 = half way to the next one) and the way from its middle. */
-  const own = { t: null, r: 0, x: 0, y: 0 };
-  const bunch = (x, y) => { const i = Math.floor(x / cell), j = Math.floor(y / cell); let d0 = 1e9, d1 = 1e9; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const t = around(i + u, j + v), dx = wrap(x - t.x), dy = wrap(y - t.y), d = dx * dx + dy * dy; if (d < d0) { d1 = d0; d0 = d; own.t = t; own.x = dx; own.y = dy; } else if (d < d1) d1 = d; } own.r = Math.min(1.2, 2 * Math.sqrt(d0) / (Math.sqrt(d0) + Math.sqrt(d1))); return own; };
-  const count = Math.round(16500 * TILE * TILE);
+  const bunch = (x, y) => { const i = Math.floor(x / cell), j = Math.floor(y / cell); let d0 = 1e9, own; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const t = around(i + u, j + v), dx = wrap(x - t.x), dy = wrap(y - t.y), d = dx * dx + dy * dy; if (d < d0) { d0 = d; own = t; } } return own; };
+  // the blades: scattered evenly (one per square of a fine grid, in mixed order), the last ones on top and lightest
+  const grid = Math.round(TILE * 175), count = grid * grid, stride = 7919;
   for (let i = 0; i < count; i++) {
-    // blades lie mostly along the mowing direction (z) and fan out of their bunch, older ones first and darker
-    const x = rnd() * size, y = rnd() * size, b = bunch(x, y), len = (0.018 + rnd() * 0.026) * px, w = Math.max(0.7, (0.0014 + rnd() * 0.0014) * px), age = i / count;
-    const vx = b.x / cell * 1.5 + b.t.lx * 0.9 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.5 ? -0.75 : 0.75) + b.y / cell * 1.5 + b.t.ly * 0.9 + (rnd() + rnd() - 1) * 0.5, l = Math.hypot(vx, vy) || 1;
-    const tone = (0.28 + 0.47 * age) * (0.72 + 0.56 * rnd()) * (1 + 0.62 * b.t.t) * (1.12 - 0.34 * b.r * b.r), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    const g = (i * stride) % count, x = (g % grid + rnd()) / grid * size, y = (Math.floor(g / grid) + rnd()) / grid * size, b = bunch(x, y), len = (0.010 + rnd() * 0.017) * px, w = Math.max(0.55, (0.0009 + rnd() * 0.0010) * px), age = i / count;
+    const vx = b.lx * 1.5 + (rnd() + rnd() - 1) * 1.5, vy = (rnd() < 0.5 ? -0.5 : 0.5) + b.ly * 1.5 + (rnd() + rnd() - 1) * 1.1, l = Math.hypot(vx, vy) || 1;
+    const tone = (0.62 + 0.42 * age) * (0.72 + 0.56 * rnd()) * (1 + 0.26 * b.t), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
     for (let j = 0; j < steps; j++) {
-      const t = j / steps, r = w * (1 - 0.75 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
+      const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
       for (let q = -n; q <= n; q++) {
         if (Math.abs(q) > r + 0.35) continue;
         const o = ((Math.round(cy + c * q) & mask) * size) + (Math.round(cx - s * q) & mask);
-        height[o] = h - Math.abs(q) * 0.05; shade[o] = tone * (0.62 + 0.5 * t) * (q < 0 ? 0.9 : 1.08);
+        height[o] = h - Math.abs(q) * 0.05; shade[o] = tone * (0.70 + 0.50 * t) * (q < 0 ? 0.92 : 1.06);
       }
     }
   }
-  // the slope of the bunches themselves, on a coarse grid: it is what still catches the light ten yards away
-  const G = Math.min(size, 256), slope = new Float32Array(G * G * 2); for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { const b = bunch((x + 0.5) * size / G, (y + 0.5) * size / G), o = (y * G + x) * 2, e = Math.min(1, b.r); slope[o] = b.x / cell * (1.15 - 0.5 * e) + b.t.lx * 0.22; slope[o + 1] = b.y / cell * (1.15 - 0.5 * e) + b.t.ly * 0.22; }
   // value noise that repeats with the tile, in three octaves
   const lattice = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (u, v) => { const x = u * n, y = v * n, i = x | 0, j = y | 0, f = x - i, e = y - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), at = (p, q) => g[(q % n) * n + (p % n)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
   const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length, byte = (v) => Math.max(0, Math.min(255, v));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, g = ((y * G / size | 0) * G + (x * G / size | 0)) * 2;
-    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + slope[g] * 98); out[o * 4 + 2] = byte(128 - dy * 110 + slope[g + 1] * 98);
+    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, b = bunch(x, y);
+    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + b.lx * 44); out[o * 4 + 2] = byte(128 - dy * 110 + b.ly * 44);
     out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
   }
   return out;
@@ -127,12 +128,13 @@ const FRAGMENT = /* glsl */`
 #include <shadowmask_pars_fragment>
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
-uniform mat3 uShadeTo; uniform float uSunMap; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
+uniform mat3 uShadeTo; uniform float uSunMap, uSlabSize; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
 uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
 float letter(vec2 uv) { return textureLod(uLetters, uv, 0.).r; }
+${TOUCH}
 
 void main() {
   vec2 p = vWorld.xz, w = max(fwidth(p), vec2(1e-4)), a = abs(p); float eye = length(vToEye); vec3 V = vToEye / eye;
@@ -144,34 +146,35 @@ void main() {
   vec4 blades = texture(uTurf, p / ${f(TILE)}), wide = texture(uTurf, TURN * p / 4.37 + .37, 2.);
   float blotch = texture(uTurf, p / 23.).a * .55 + texture(uTurf, p.yx / 71. + .2).a * .45, fine = wide.a;
   float close = smoothstep(.02, .003, px);                                     // the tile is only read as blades when it is near
-  float tone = mix(1., blades.r * 2.32, mix(.62, .96, close)) * mix(1., wide.r * 2.32, .32);
-  vec2 lie = (blades.gb - .5) * 1.3 + ((wide.gb - .5) * TURN) * .8;            // blades, their bunches, and the uneven ground under them
+  float tone = mix(1., blades.r * 2.32, .84) * mix(1., wide.r * 2.32, .16);
+  vec2 lie = (blades.gb - .5) * 1.1 + ((wide.gb - .5) * TURN) * .5;            // blades, their bunches, and the uneven ground under them
   vec3 N = normalize(vec3(lie.x, 1., lie.y));
 
   bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
   // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
   float cell = p.y / ${f(5 * YD)}, edge = w.y / ${f(5 * YD)} * .7 + .045, tri = abs(fract((cell + (fine - .5) * .05) * .5) - .5) * 2.;
   float band = smoothstep(.5 - edge * .5, .5 + edge * .5, tri) * 2. - 1.;
-  float lean = band * V.z; float mow = band * .055 - lean * .062 * smoothstep(.95, .4, V.y);
+  float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
-  vec3 deep = vec3(.078, .140, .040), pale = vec3(.150, .236, .086);
-  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .55 + (fine - .5) * .30, 0., 1.)) * tone;
-  col *= mix(vec3(.84, .98, 1.16), vec3(1.14, 1.02, .86), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
-  col = mix(col, col * vec3(1.28, 1.02, .70), smoothstep(.55, .80, fine) * .55);                    // drier tufts
+  // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
+  vec3 deep = vec3(.134, .238, .050), pale = vec3(.250, .356, .080);
+  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .60 + (fine - .5) * .22, 0., 1.)) * tone;
+  col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in, a little at kickoff, plenty at the end -------
+  // It thins and yellows the grass, and it leaves flecks of soil the size of a cleat, not stains the size of a rug.
   vec4 marks = texture(uWear, p / vec2(${f(WEAR.x * 2)}, ${f(WEAR.z * 2)}) + .5);
-  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.17, .50, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .28, uAge);
-  float rough = (fine - .5) * 1.1 + (blotch - .5) * .6 + (wide.r - .43) * .5, torn = marks.r * smoothstep(.06, .50, marks.r + (blades.a + blades.r * .5 - .62) * .8);
-  float straw = smoothstep(.16, .62, used + rough + marks.r * .35) * step(.001, used + marks.r), worn = clamp(smoothstep(.42, .95, used + rough + marks.r * .25) * .75 + torn, 0., .92);
-  float litter = .45 + 1.25 * blades.r;                                        // dry blades and crumbs of soil keep the light and dark of the tile
-  col = mix(col, vec3(.198, .206, .080) * litter, straw * .52);
-  col = mix(col, vec3(.112, .094, .050) * litter, worn * .72);
-  tone = mix(tone, mix(1., tone, .6), straw); N = normalize(mix(N, vec3(0., 1., 0.), worn * .5));
+  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.16, .80, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .50, uAge);
+  used = clamp(used * (.55 + .9 * blotch) + marks.r * .45, 0., 1.);
+  float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, straw = used * smoothstep(.34, .66, fine * .6 + heap * .4);
+  float torn = marks.r * smoothstep(.10, .55, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .05, chip + (heap - .5) * .55 + used * .14 - .875 + (blades.r - .43) * .10) * step(.02, used) + torn, 0., 1.);
+  col = mix(col, vec3(.250, .262, .086) * (.35 + 1.4 * blades.r), straw * .50);
+  col = mix(col, vec3(.158, .116, .058) * (.30 + 1.6 * blades.r), worn * .78);
+  N = normalize(mix(N, vec3(0., 1., 0.), worn * .4));
 
   // ---- paint ---------------------------------------------------------------------------------------------------
   // it is sprayed on the blades, so its edge is as ragged as they are; from far away that is a clean edge again
-  vec3 ink = vec3(.82, .83, .80); float white = 0.; vec4 color = vec4(0.); p += (blades.gb - .5) * .042 * close; a = abs(p);
+  vec3 ink = vec3(.74, .77, .73); float white = 0.; vec4 color = vec4(0.); p += (blades.gb - .5) * .046 * close + (wide.gb - .5) * .034; a = abs(p);
   if (field) {
     float yard = p.y / ${f(YD)}, line = abs(fract(yard / 5. + .5) - .5) * ${f(5 * YD)};
     if (a.y < ${f(FIELD.GOAL_Z + 0.2)}) {
@@ -220,10 +223,10 @@ void main() {
   // the white border, six feet wide all round, averaged over the pixel on both of its edges
   vec2 in0 = clamp((a - vec2(${f(FIELD.HALF_W)}, ${f(FIELD.END_Z)})) / w + .5, 0., 1.), out0 = 1. - clamp((a - vec2(${f(FIELD.HALF_W + FIELD.BORDER)}, ${f(FIELD.END_Z + FIELD.BORDER)})) / w + .5, 0., 1.);
   white = max(white, max(in0.x, in0.y) * out0.x * out0.y);
-  // paint sits on the blades: the gaps between them stay green, and cleats wear it off
-  float gaps = mix(.86, smoothstep(.10, .52, blades.r + (wide.r - .43) * .4), close), keep = (1. - worn * .85) * (1. - straw * .16) * mix(.92, 1., fine), ground = tone * .42 + .58;
-  col = mix(col, color.rgb / max(color.a, 1e-3) * ground * mix(1., .86, 1. - fine), color.a * keep * mix(.42, .96, gaps));
-  col = mix(col, ink * ground, white * keep * mix(.36, .98, gaps));
+  // paint sits on the blades: the gaps between them stay green, the coat is thicker here and thinner there, and cleats wear it off
+  float coat = .62 + .50 * fine + .34 * (chip - .5), gaps = mix(coat, smoothstep(.16, .50, blades.r + (coat - .86) * .5), close * .85), keep = (1. - worn * .8) * (1. - straw * mix(.15, .55, uAge)), ground = tone * .5 + .5;
+  col = mix(col, color.rgb / max(color.a, 1e-3) * ground * (1. + mow * 1.6), color.a * keep * mix(.30, .97, gaps));
+  col = mix(col, ink * ground, white * keep * mix(.26, .97, gaps));
 
   // ---- weather ---------------------------------------------------------------------------------------------------
   float pool = 0., snow = 0.;
@@ -242,21 +245,25 @@ void main() {
   }
 
   // ---- light ------------------------------------------------------------------------------------------------------
-  vec3 at = uShadeTo * vec3(p, 1.); at.xy /= at.z; vec3 shade = at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.5))) ? texture(uShade, at.xy).rgb : vec3(1.);
+  vec3 at = uShadeTo * vec3(p, 1.), shade = vec3(1.); at.xy /= at.z; float open = 1.;           // open: no shoe, knee or ball resting here
+  if (at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.495)))) { shade = texture(uShade, at.xy).rgb; open = 1. - touching(at.xy, uSlabSize * .5 / at.z); }
   float key = mix(shade.b, getShadowMask(), uSunMap);
   float fall = 1. - .16 * smoothstep(10., 60., length(p * vec2(1.3, 1.)));                         // the banks aim at the middle
-  float kd = max(0., dot(N, uKeyDir)), fd = max(0., dot(N, uFillDir));
-  vec3 light = (uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g;
-  col *= light * RECIPROCAL_PI;
+  // Blades stand upright: a low light finds their sides, so turf stays bright where a floor would go dark. And they let light
+  // through: against the sun the whole field glows.
+  vec2 way = V.xz / max(length(V.xz), 1e-3), sun = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float against = uSunMap * max(0., -dot(way, sun)) * (1. - V.y);
+  float kd = .74 * max(0., dot(N, uKeyDir)) + .34 * length(uKeyDir.xz) * (1. + 1.1 * against), fd = .74 * max(0., dot(N, uFillDir)) + .34 * length(uFillDir.xz);
+  vec3 light = ((uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g) * open;
+  col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.16, 1.06, .70), against * (1. - white));
   // sheen: grass is a forest of tiny waxy mirrors
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);
-  col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.010 + .016 * grazing) * (1. - white * .6) * (.6 + .4 * tone);
+  col += (uKey * pow(max(0., dot(N, H1)), 18.) * key + uFill * pow(max(0., dot(N, H2)), 18.) * shade.r) * (.006 + .016 * grazing) * (1. - white * .6) * (.4 + .6 * tone);
   if (uWet > .5) {
     // a wet field shines toward the lamps. They stand in banks all round, so there is always one straight ahead: the
     // blades draw each bank out into a long soft streak, standing water shows it hard. Far away the field mirrors the stands.
-    vec2 tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + ((wide.gb - .5) * TURN) * .30) * mix(1., .14, pool), way = -V.xz / max(length(V.xz), 1e-3);
-    vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(way.x * .777, .629, way.y * .777) + V);
-    float bank = abs(fract((atan(way.x, way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
+    vec2 tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + ((wide.gb - .5) * TURN) * .30) * mix(1., .14, pool);
+    vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(-way.x * .777, .629, -way.y * .777) + V);
+    float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
     float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
     col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
   }

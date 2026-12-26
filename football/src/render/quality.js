@@ -11,27 +11,27 @@ export const TIERS = {
     msaa: 2, small: true,     // samples; small = 32-bit HDR colour (R11G11B10) instead of 64-bit
     aniso: 2, turf: 512,      // anisotropy; size of the baked grass tile
     shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
-    shade: 512, armSteps: 13, // size of the soft shadow picture, samples toward each group of lamps
+    shade: 768, armSteps: 11, // size of the picture of everybody from above (the soft shadows take half), samples toward each group of lamps
     stamp: 512, words: 2048, logo: 512, sky: 2048, // wear map width, end zone lettering, midfield mark, sky picture
-    bloom: 4, ao: 0, dofTaps: 22, sharpen: 0.35, particles: 0.35, env: 256,
+    bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.30, particles: 0.35, env: 256,
   },
   medium: {                   // current iPhones: about 780 x 1690
     dpr: 2, pixels: 1.45e6, msaa: 4, small: false, aniso: 4, turf: 1024,
-    shadow: 1536, shadowTaps: 6, shade: 768, armSteps: 15,
+    shadow: 1536, shadowTaps: 6, shade: 1024, armSteps: 13,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
-    bloom: 5, ao: 0, dofTaps: 30, sharpen: 0.35, particles: 0.6, env: 256,
+    bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.25, particles: 0.6, env: 256,
   },
   high: {                     // laptops and desktops with a real GPU, iPad Pro
     dpr: 2, pixels: 5.0e6, msaa: 4, small: false, aniso: 8, turf: 1024,
-    shadow: 2048, shadowTaps: 12, shade: 1024, armSteps: 18,
+    shadow: 2048, shadowTaps: 12, shade: 1536, armSteps: 15,
     stamp: 1536, words: 4096, logo: 2048, sky: 4096,
-    bloom: 6, ao: 6, dofTaps: 48, sharpen: 0.3, particles: 1, env: 256,
+    bloom: 6, ao: 6, motion: 8, dofTaps: 40, sharpen: 0.10, particles: 1, env: 256,
   },
   ultra: {                    // desktop cards with power to spare; 4K and supersampling
     dpr: 3, pixels: 8.9e6, msaa: 8, small: false, aniso: 16, turf: 2048,
-    shadow: 4096, shadowTaps: 16, shade: 1536, armSteps: 24,
+    shadow: 4096, shadowTaps: 16, shade: 2048, armSteps: 16,
     stamp: 2048, words: 4096, logo: 2048, sky: 4096,
-    bloom: 6, ao: 12, dofTaps: 72, sharpen: 0.25, particles: 1.6, env: 512,
+    bloom: 6, ao: 12, motion: 12, dofTaps: 60, sharpen: 0.08, particles: 1.6, env: 512,
   },
 };
 

@@ -1,11 +1,13 @@
 // From light to picture. The scene is drawn once into an HDR target; everything after that is a glare pyramid at a
 // quarter of the size or less, and ONE full-screen pass that upscales, sharpens, adds glare, darkens the corners,
 // applies the film curve and the colour grade (one lookup in a small 3D table) and dithers. Phones stop there.
-// Ambient occlusion (high and ultra) and depth of field (replays and close-ups) join only when they are wanted.
+// Depth of field joins for replays and close-ups. High and ultra always look through a lens: shade between bodies
+// (ambient occlusion), motion blur, and stands that lie a little out of focus behind the play.
 //
 // The world leaves its look for the hour and the weather in scene.userData.look; the lookup table follows it.
 import * as THREE from 'three';
 import { createQuality } from './quality.js';
+import { createMotion } from './motion.js';
 
 // ---- film curve and grade, in plain JavaScript so it can be tested ---------------------------------------------
 export const LUT_SIZE = 32, LUT_K = 64, LUT_MAX = 16;          // the table covers light from 0 to 16 times card white
@@ -139,45 +141,94 @@ void main() {
   outColor = vec4(sum / w);
 }`;
 
-// Blur size in pixels of the half-size picture; negative in front of the focus.
+// ---- the lens, all at half the size. A blurred picture does not need more, and what is sharp comes from the full one ----
+// Blur size in pixels of the half-size picture; negative in front of the focus. A whole man is sharp, not a plane through him.
 const COC = /* glsl */`
-uniform vec3 uLens;                                               // focus distance, strength, largest blur
-float cocOf(float z) { return clamp(uLens.y * (z - uLens.x) / z, -uLens.z, uLens.z); }
+uniform vec4 uLens;                                               // sharp from x to y metres; largest blur in front of that and behind it
+float cocOf(float z) { return z > uLens.y ? uLens.w * (z - uLens.y) / z : -uLens.z * clamp((uLens.x - z) / z, 0., 1.); }
 `;
-const DOF_FIRST = /* glsl */`${HEAD}${DEPTH}${COC}
+const LENS_FIRST = /* glsl */`${HEAD}${DEPTH}${COC}
 uniform sampler2D tMap; uniform vec2 uTexel;
 void main() {
-  vec3 sum = vec3(0); float w = 0., near = 0., far = 0.;
-  for (int i = 0; i < 4; i++) {
-    vec2 uv = vUv + (vec2(i & 1, i >> 1) - .5) * uTexel; float c = cocOf(depthAt(uv)); vec3 k = texture(tMap, uv).rgb;
-    float m = 1. / (1. + m3(k)); sum += k * m; w += m; near = min(near, c); far = max(far, c);
-  }
-  outColor = vec4(sum / w, -near > far ? near : far);
+  float c[4], pick = 0., w = 0.; vec3 sum = vec3(0);
+  for (int i = 0; i < 4; i++) { c[i] = cocOf(depthAt(vUv + (vec2(i & 1, i >> 1) - .5) * uTexel)); if (abs(c[i]) > abs(pick)) pick = c[i]; }
+  for (int i = 0; i < 4; i++) { vec3 k = max(texture(tMap, vUv + (vec2(i & 1, i >> 1) - .5) * uTexel).rgb, vec3(0)); float m = 1. / ((1. + m3(k)) * (1. + 8. * abs(c[i] - pick))); sum += k * m; w += m; }
+  outColor = vec4(sum / w, pick);                                 // on an edge the blurred side wins: the sharp one never leaks into it
 }`;
-const DOF_GATHER = /* glsl */`${HEAD}
-uniform sampler2D tMap; uniform vec2 uTexel; uniform float uLargest;
+// Velocity of everything that stands still, from the camera's own movement; men and ball are drawn over it (motion.js).
+const SPEED = /* glsl */`${HEAD}${DEPTH}
+uniform mat4 uBack; uniform vec2 uOpen;
+void main() { vec3 v = viewAt(vUv); vec4 q = uBack * vec4(v, 1.); outColor = vec4((vUv - (q.xy / q.w * .5 + .5)) * uOpen, -v.z, 1.); }`;
+const TILE = 20;                                                  // the furthest a blur reaches to either side
+const FASTEST = /* glsl */`${HEAD}
+uniform sampler2D tMap; uniform int uStep;                        // first the fastest thing in every tile, then around every tile
 void main() {
-  vec4 c = texture(tMap, vUv); float own = abs(c.a), total = 1., spread = own; vec3 sum = c.rgb;
-  float turn = ign(gl_FragCoord.xy) * 6.2831853;
-  for (int i = 1; i < TAPS; i++) {
-    float r = sqrt(float(i) / float(TAPS)) * uLargest, a = turn + float(i) * 2.39996323;
-    vec4 s = texture(tMap, vUv + vec2(cos(a), sin(a)) * r * uTexel);
-    float size = abs(s.a); if (s.a > c.a) size = min(size, own * 2.);   // the background must not bleed over a sharp subject
-    float k = smoothstep(r - 1., r + 1., size);
-    sum += mix(sum / total, s.rgb, k); spread += mix(spread / total, size, k); total += 1.;
-  }
-  outColor = vec4(sum / total, spread / total);
+  ivec2 at = ivec2(gl_FragCoord.xy), size = textureSize(tMap, 0); vec2 best = vec2(0); float most = 0.; int from = uStep > 1 ? 0 : -1, to = uStep > 1 ? uStep : 2;
+  for (int y = from; y < to; y++) for (int x = from; x < to; x++) { vec2 v = texelFetch(tMap, clamp(at * uStep + ivec2(x, y), ivec2(0), size - 1), 0).xy; float l = dot(v, v); if (l > most) { most = l; best = v; } }
+  outColor = vec4(best, 0., 1.);
 }`;
-// Every pixel gathers in its own direction, which shows as hatching: sixteen neighbours together have looked everywhere.
-const DOF_SMOOTH = /* glsl */`${HEAD}
-uniform sampler2D tMap; uniform vec2 uTexel;
+// Motion blur after McGuire: along the fastest movement near by, a sample counts if it smears over this spot, or this spot over it.
+const MOVE = /* glsl */`${HEAD}
+uniform sampler2D tMap, tSpeed, tFastest; uniform vec2 uTexel;
+vec2 halfOf(vec2 v) { v *= .5; return v * min(1., ${TILE.toFixed(1)} / max(length(v), 1e-3)); }
 void main() {
-  vec4 c = texture(tMap, vUv); vec3 sum = vec3(0); float w = 0.;
+  vec3 c = texture(tMap, vUv).rgb; vec2 way = halfOf(texture(tFastest, vUv).xy);
+  if (length(way) < .4) { outColor = vec4(c, 0.); return; }
+  vec3 me = texture(tSpeed, vUv).xyz; float own = max(length(halfOf(me.xy)), .3), total = 1. / own, self = total, start = ign(gl_FragCoord.xy); vec3 sum = c * total;
+  for (int i = 0; i < TAPS; i++) {
+    float t = (float(i) + start) / float(TAPS) * 2. - 1., d = abs(t) * length(way); vec2 uv = vUv + way * t * uTexel;
+    vec3 you = texture(tSpeed, uv).xyz; float its = max(length(halfOf(you.xy)), .3), soft = .05 * me.z;
+    float front = clamp(1. - (you.z - me.z) / soft, 0., 1.), behind = clamp(1. - (me.z - you.z) / soft, 0., 1.);
+    float k = front * clamp(1. - d / its, 0., 1.) + behind * clamp(1. - d / own, 0., 1.) + 2. * (1. - smoothstep(.95 * its, 1.05 * its, d)) * (1. - smoothstep(.95 * own, 1.05 * own, d));
+    total += k; sum += texture(tMap, uv).rgb * k;
+  }
+  outColor = vec4(sum / total, 1. - self / total);
+}`;
+// What lies behind the focus and what stands in front of it are gathered apart: the first ends at the edge of a sharp man,
+// the second spreads over him.
+const BLUR = /* glsl */`${HEAD}
+uniform sampler2D tMap, tColor; uniform vec2 uTexel; uniform float uLargest; layout(location = 1) out vec4 outNear;
+void main() {
+  outNear = vec4(0);
+  vec4 c = texture(tMap, vUv); float own = max(c.a, 0.), total = 1., turn = ign(gl_FragCoord.xy) * 6.2831853; vec3 sum = texture(tColor, vUv).rgb;
+#ifdef USE_NEAR
+  float widest = uLargest; vec4 front = vec4(0);
+#else
+  float widest = own;
+  if (own < .3) { outColor = vec4(sum, own); return; }
+#endif
+  for (int i = 0; i < TAPS; i++) {
+    float r = sqrt((float(i) + .5) / float(TAPS)) * widest, a = turn + float(i) * 2.39996323; vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
+    float s = texture(tMap, uv).a, k = smoothstep(r - 1., r + 1., min(s, own * 2.)); vec3 it = texture(tColor, uv).rgb;
+    sum += it * k; total += k;
+#ifdef USE_NEAR
+    k = smoothstep(r - 1., r + 1., -s) * widest * widest / (max(s * s, 1.) * float(TAPS)); front += vec4(it, 1.) * k;
+#endif
+  }
+  outColor = vec4(sum / total, own);
+#ifdef USE_NEAR
+  if (front.a > 0.) outNear = vec4(front.rgb / front.a, 1.) * min(front.a, 1.);
+#endif
+}`;
+// Every pixel gathers in its own direction, which shows as hatching: neighbours together have looked everywhere.
+const SMOOTH = /* glsl */`${HEAD}
+uniform sampler2D tMap, tNear; uniform vec2 uTexel; layout(location = 1) out vec4 outNear;
+void main() {
+  vec4 c = texture(tMap, vUv); float w = min(c.a, 3.) + 1e-3; vec3 sum = c.rgb * w; outNear = vec4(0);
+#ifdef USE_NEAR
+  vec4 front = texture(tNear, vUv);
+#endif
   for (int i = 0; i < 8; i++) {
-    float a = float(i) * .7853982 + .3927; vec4 s = texture(tMap, vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * uTexel);
-    float k = min(s.a, 3.) + .02; sum += s.rgb * k; w += k;
+    float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * uTexel; vec4 s = texture(tMap, uv);
+    float k = min(s.a, 3.); sum += s.rgb * k; w += k;
+#ifdef USE_NEAR
+    front += texture(tNear, uv);
+#endif
   }
-  outColor = vec4(mix(c.rgb, (sum + c.rgb * min(c.a, 3.)) / (w + min(c.a, 3.)), smoothstep(.5, 2.5, c.a)), c.a);
+  outColor = vec4(mix(c.rgb, sum / w, smoothstep(.5, 2.5, c.a)), c.a);
+#ifdef USE_NEAR
+  outNear = front / 9.;
+#endif
 }`;
 
 const ACCUMULATE = /* glsl */`${HEAD}
@@ -194,8 +245,15 @@ uniform float uExposure, uGlare, uVignette, uGrain, uSharpen;
 #ifdef USE_AO
 uniform sampler2D tAO;
 #endif
-#ifdef USE_DOF
-uniform sampler2D tDof; ${DEPTH}${COC}
+#ifdef USE_MOTION
+uniform sampler2D tMoved;
+#endif
+#ifdef USE_NEAR
+uniform sampler2D tNear;
+#endif
+#ifdef USE_LENS
+uniform sampler2D tFar; ${DEPTH}${COC}
+float beyond(float x, float y) { return smoothstep(.35, 1.6, cocOf(depthAt(vUv + vec2(x, y) * uTap))); }
 #endif
 vec3 tap(float x, float y) { return squeeze(max(textureLod(tScene, vUv + vec2(x, y) * uTap, 0.).rgb, vec3(0))); }
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -205,9 +263,14 @@ void main() {
   vec3 lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
   vec3 k = sqrt(clamp(min(lo, 1. - hi) / max(hi, vec3(1e-4)), 0., 1.)) * uSharpen * -.2;
   vec3 col = unsqueeze(clamp((e + (a + b + c + d) * k) / (1. + 4. * k), lo * .9, min(hi * 1.06, vec3(.997))));
-#ifdef USE_DOF
-  vec4 soft = texture(tDof, vUv);
-  col = mix(col, soft.rgb, smoothstep(.25, 1.4, max(abs(cocOf(depthAt(vUv))), soft.a * .8)));
+#ifdef USE_MOTION
+  vec4 moved = texture(tMoved, vUv); col = mix(col, moved.rgb, smoothstep(.02, .40, moved.a));
+#endif
+#ifdef USE_LENS
+  col = mix(col, texture(tFar, vUv).rgb, beyond(0., 0.) * .4 + (beyond(0., -1.) + beyond(-1., 0.) + beyond(1., 0.) + beyond(0., 1.)) * .15);
+#endif
+#ifdef USE_NEAR
+  vec4 front = texture(tNear, vUv); col = mix(col, front.rgb / max(front.a, 1e-3), front.a);
 #endif
 #ifdef USE_AO
   col *= mix(texture(tAO, vUv).r, 1., smoothstep(.7, 3., m3(col)));
@@ -276,12 +339,18 @@ class Buffers {
     for (let i = 0; i < levels && Math.min(w, h) >= 4; i++, w >>= 1, h >>= 1) { this.glare.push(texture(w, h, this.format)); this.bytes += w * h * this.format.bytes; }
   }
   get ao() { return (this._ao ||= [0, 1].map(() => { this.bytes += this.hw * this.hh; return texture(this.hw, this.hh, BYTE); })); }
-  get dof() {
-    return (this._dof ||= [0, 1].map(() => { this.bytes += this.hw * this.hh * 8; return texture(this.hw, this.hh, { ...this.format, type: this.format.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat }); }));
+  /** The lens works at half the size: the picture with its blur, what is blurred behind and in front (twice), what moves. */
+  get soft() {
+    const f = { ...this.format, type: this.format.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, format: THREE.RGBAFormat }, make = (w, h, more) => { this.bytes += w * h * 8 * (more?.count || 1); return texture(w, h, f, more); };
+    return (this._soft ||= { first: make(this.hw, this.hh), blur: make(this.hw, this.hh, { count: 2 }), smooth: make(this.hw, this.hh, { count: 2 }) });
+  }
+  get moving() {
+    const f = { type: THREE.HalfFloatType, format: THREE.RGBAFormat }, near = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, tw = Math.ceil(this.hw / TILE), th = Math.ceil(this.hh / TILE); if (!this._moving) this.bytes += this.hw * this.hh * 16;
+    return (this._moving ||= { speed: texture(this.hw, this.hh, f, { ...near, depthBuffer: true }), tile: texture(tw, th, f, near), around: texture(tw, th, f, near), moved: texture(this.hw, this.hh, f) });
   }
   dispose() {
     this.scene.depthTexture.dispose(); this.scene.dispose();
-    for (const t of [...this.glare, ...(this._ao || []), ...(this._dof || [])]) t.dispose();
+    for (const t of [...this.glare, ...(this._ao || []), ...Object.values(this._soft || {}), ...Object.values(this._moving || {})]) t.dispose();
   }
 }
 
@@ -297,9 +366,9 @@ export function createPost(renderer, scene, camera, quality) {
   const q = quality && typeof quality === 'object' ? quality : createQuality({ renderer, tier: quality || 'high', dynamic: false });
   const small = q.config.small, format = hdrFormat(renderer, small), maxSamples = renderer.capabilities.maxSamples;
   const knee = format.hdr ? new THREE.Vector2(1.35, 3.2) : new THREE.Vector2(0.86, 1);
-  const V2 = () => new THREE.Vector2(), V4 = () => new THREE.Vector4();
+  const V2 = () => new THREE.Vector2(), V4 = () => new THREE.Vector4(), motion = q.config.motion ? createMotion(renderer, scene) : null;
   const passes = {
-    first: new Pass(GLARE_FIRST, { tMap: null, uTexel: V2(), uKnee: knee }),
+    bright: new Pass(GLARE_FIRST, { tMap: null, uTexel: V2(), uKnee: knee }),
     down: new Pass(GLARE_DOWN, { tMap: null, uTexel: V2() }),
     up: new Pass(GLARE_UP, { tMap: null, uTexel: V2(), uGain: 1 }, ADD),
     accumulate: new Pass(ACCUMULATE, { tMap: null, uGain: 1 }, ADD),
@@ -309,9 +378,14 @@ export function createPost(renderer, scene, camera, quality) {
   const optional = {                                            // built the first time they are needed
     ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.55 }, { defines: { TAPS: q.config.ao } }),
     aoBlur: () => new Pass(AO_BLUR, { ...lens, uProj: V4(), uNearFar: V2(), tMap: null, uTexel: V2() }),
-    dofFirst: () => new Pass(DOF_FIRST, { ...lens, uProj: V4(), uNearFar: V2(), uLens: new THREE.Vector3(), tMap: null, uTexel: V2() }),
-    dofSmooth: () => new Pass(DOF_SMOOTH, { tMap: null, uTexel: V2() }),
-    dofGather: () => new Pass(DOF_GATHER, { tMap: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: q.config.dofTaps } }),
+    first: () => new Pass(LENS_FIRST, { ...lens, uProj: V4(), uNearFar: V2(), uLens: V4(), tMap: null, uTexel: V2() }),
+    speed: () => new Pass(SPEED, { ...lens, uProj: V4(), uNearFar: V2(), uBack: motion.back.value, uOpen: motion.open.value }),
+    fastest: () => new Pass(FASTEST, { tMap: null, uStep: 1 }),
+    move: () => new Pass(MOVE, { tMap: null, tSpeed: null, tFastest: null, uTexel: V2() }, { defines: { TAPS: q.config.motion } }),
+    far: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: 14 } }),
+    both: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: q.config.dofTaps, USE_NEAR: 1 } }),
+    smoothFar: () => new Pass(SMOOTH, { tMap: null, uTexel: V2() }),
+    smoothBoth: () => new Pass(SMOOTH, { tMap: null, tNear: null, uTexel: V2() }, { defines: { USE_NEAR: 1 } }),
   };
   const pass = (name) => (passes[name] ||= optional[name]());
   const finals = {};
@@ -319,12 +393,12 @@ export function createPost(renderer, scene, camera, quality) {
   lut.minFilter = lut.magFilter = THREE.LinearFilter; lut.wrapS = lut.wrapT = lut.wrapR = THREE.ClampToEdgeWrapping; lut.unpackAlignment = 1; lut.needsUpdate = true;
   let look = NEUTRAL_LOOK, seenLook = null, seenVersion = -1, css = null, live = null, frame = 0, drawn = 0;
 
-  function final(ao, dof) {
-    const key = (ao ? 'a' : '') + (dof ? 'd' : '');
+  function final(ao, far, near, moved) {
+    const key = [ao, far, near, moved].map(Number).join('');
     return (finals[key] ||= new Pass(FINAL, {
       tScene: null, tGlare: null, tLut: lut, uTap: V2(), uWindow: new THREE.Vector4(0, 0, 1, 1), uFrame: new THREE.Vector3(1, 0, 1),
-      uExposure: 1, uGlare: 1, uVignette: 0, uGrain: 0, uSharpen: 0, tAO: null, tDof: null, ...lens, uProj: V4(), uNearFar: V2(), uLens: new THREE.Vector3(),
-    }, { defines: { ...(ao && { USE_AO: 1 }), ...(dof && { USE_DOF: 1 }) } }));
+      uExposure: 1, uGlare: 1, uVignette: 0, uGrain: 0, uSharpen: 0, tAO: null, tFar: null, tNear: null, tMoved: null, ...lens, uProj: V4(), uNearFar: V2(), uLens: V4(),
+    }, { defines: { ...(ao && { USE_AO: 1 }), ...(far && { USE_LENS: 1 }), ...(near && { USE_NEAR: 1 }), ...(moved && { USE_MOTION: 1 }) } }));
   }
   function setLens(p, cam, b) {
     const e = cam.projectionMatrix.elements;
@@ -347,7 +421,7 @@ export function createPost(renderer, scene, camera, quality) {
     renderer.toneMapping = tone;
   }
   function drawGlare(b) {
-    const g = b.glare, f = passes.first, d = passes.down, u = passes.up;
+    const g = b.glare, f = passes.bright, d = passes.down, u = passes.up;
     if (!g.length) b.makeGlare(q.config.bloom);
     f.uniforms.tMap.value = b.scene.texture; f.uniforms.uTexel.value.set(1 / b.width, 1 / b.height); f.draw(renderer, g[0]);
     for (let i = 1; i < g.length; i++) { d.uniforms.tMap.value = g[i - 1].texture; d.uniforms.uTexel.value.set(1 / g[i - 1].width, 1 / g[i - 1].height); d.draw(renderer, g[i]); }
@@ -360,22 +434,30 @@ export function createPost(renderer, scene, camera, quality) {
     setLens(s, cam, b); s.uniforms.uTexel.value.set(1 / b.hw, 1 / b.hh); s.uniforms.tMap.value = t0.texture; s.draw(renderer, t1);
     return t1.texture;
   }
-  function lensFor(o, wholeHeight) {                            // strength 1 is a long lens wide open: an 85 mm look on a close-up
-    const largest = wholeHeight * 0.5 * 0.021 * Math.min(1, 0.35 + o.dof);
-    return [Math.max(0.3, o.focusDist ?? 10), wholeHeight * 0.5 * 0.03 * o.dof, largest];
+  /** Sharp from .. to, and the largest blur before and behind, for a picture this high. dof 1 is a long lens wide open; without it only the stands go soft. */
+  function lensFor(o, wholeHeight) {
+    const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), deep = 0.45 + 0.02 * focus, half = wholeHeight * 0.5, most = half * 0.026 * (o.dof || 0);
+    return [focus - deep, mix(Math.max(30, focus + 18), focus + deep, close), most, Math.max(q.config.motion ? half * 0.0042 : 0, most)];
   }
-  function drawDof(b, cam, l) {
-    const f = pass('dofFirst'), g = pass('dofGather'), s = pass('dofSmooth'), [t0, t1] = b.dof;
-    setLens(f, cam, b); f.uniforms.uLens.value.set(...l); f.uniforms.tMap.value = b.scene.texture; f.uniforms.uTexel.value.set(1 / b.width, 1 / b.height); f.draw(renderer, t0);
-    g.uniforms.tMap.value = t0.texture; g.uniforms.uTexel.value.set(1 / b.hw, 1 / b.hh); g.uniforms.uLargest.value = l[2]; g.draw(renderer, t1);
-    s.uniforms.tMap.value = t1.texture; s.uniforms.uTexel.value.set(1 / b.hw, 1 / b.hh); s.draw(renderer, t0);
-    return t0.texture;
+  /** Motion blur and depth of field. Returns the pictures the last pass mixes in. */
+  function drawLens(b, cam, o, l, moves) {
+    const near = o.dof > 0.01, { first, blur, smooth: done } = b.soft, tx = 1 / b.hw, ty = 1 / b.hh, f = pass('first'), g = pass(near ? 'both' : 'far'), s = pass(near ? 'smoothBoth' : 'smoothFar'); let color = first.texture, moved = null;
+    setLens(f, cam, b); f.uniforms.uLens.value.set(...l); f.uniforms.tMap.value = b.scene.texture; f.uniforms.uTexel.value.set(1 / b.width, 1 / b.height); f.draw(renderer, first);
+    if (moves) {
+      const m = b.moving, v = pass('speed'), t = pass('fastest'), p = pass('move'), u = p.uniforms;
+      motion.aim(cam, o.dt, m.speed, b.scene.depthTexture); setLens(v, cam, b); v.draw(renderer, m.speed); motion.draw(m.speed, cam);
+      t.uniforms.tMap.value = m.speed.texture; t.uniforms.uStep.value = TILE; t.draw(renderer, m.tile); t.uniforms.tMap.value = m.tile.texture; t.uniforms.uStep.value = 1; t.draw(renderer, m.around);
+      u.tMap.value = color; u.tSpeed.value = m.speed.texture; u.tFastest.value = m.around.texture; u.uTexel.value.set(tx, ty); p.draw(renderer, m.moved); color = moved = m.moved.texture;
+    }
+    g.uniforms.tMap.value = first.texture; g.uniforms.tColor.value = color; g.uniforms.uTexel.value.set(tx, ty); g.uniforms.uLargest.value = Math.max(l[2], l[3], 1); g.draw(renderer, blur);
+    s.uniforms.tMap.value = blur.textures[0]; if (near) s.uniforms.tNear.value = blur.textures[1]; s.uniforms.uTexel.value.set(tx, ty); s.draw(renderer, done);
+    return { far: done.textures[0], near: near ? done.textures[1] : null, moved };
   }
   function compose(b, cam, o, glare, target, out, window, wholeHeight, aspect) {
-    const useDof = o.dof > 0.01, useAO = q.config.ao > 0, l = useDof ? lensFor(o, wholeHeight) : null;
-    const ao = useAO ? drawAO(b, cam) : null, dof = useDof ? drawDof(b, cam, l) : null, f = final(useAO, useDof), u = f.uniforms;
-    u.tScene.value = b.scene.texture; u.tGlare.value = glare; u.tAO.value = ao; u.tDof.value = dof;
-    if (useDof) { setLens(f, cam, b); u.uLens.value.set(...l); }
+    const near = o.dof > 0.01, useAO = q.config.ao > 0, moves = !!motion && !o.still, l = near || motion ? lensFor(o, wholeHeight) : null;
+    const ao = useAO ? drawAO(b, cam) : null, seen = l ? drawLens(b, cam, o, l, moves) : {}, f = final(useAO, !!l, near, moves), u = f.uniforms;
+    u.tScene.value = b.scene.texture; u.tGlare.value = glare; u.tAO.value = ao; u.tFar.value = seen.far; u.tNear.value = seen.near; u.tMoved.value = seen.moved;
+    if (l) { setLens(f, cam, b); u.uLens.value.set(...l); }
     // Neighbours one output pixel apart when supersampling, one source pixel apart when upscaling.
     u.uTap.value.set(1 / Math.min(b.width, out.width), 1 / Math.min(b.height, out.height));
     u.uWindow.value.set(...window); u.uFrame.value.set(aspect, frame % 64, 1 - sat(o.fade || 0));
@@ -406,11 +488,13 @@ export function createPost(renderer, scene, camera, quality) {
       const calls = renderer.info.render.calls;
       drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01);
       const glare = drawGlare(live);
-      compose(live, cam, o, glare, null, live.out, [0, 0, 1, 1], live.height, live.width / live.height);
+      compose(live, cam, { ...o, dt }, glare, null, live.out, [0, 0, 1, 1], live.height, live.width / live.height);
+      motion?.keep(cam);
       drawn = renderer.info.render.calls - calls;
     },
     /** Used by renderStill in quality.js: begin once, draw every tile, end. */
-    beginStill(width, height, o = {}) {
+    beginStill(width, height, options = {}) {
+      const o = { ...options, still: true };                  // a photograph freezes everything
       const base = o.camera || camera, cam = base.clone(); cam.aspect = width / height; cam.clearViewOffset?.(); cam.updateProjectionMatrix(); base.updateMatrixWorld(); cam.matrixAutoUpdate = false; cam.matrix.copy(base.matrixWorld); cam.matrixWorld.copy(base.matrixWorld); cam.matrixWorldInverse.copy(base.matrixWorld).invert(); cam.matrixWorldAutoUpdate = false;
       followLook(); frame++;
       const undo = scene.userData.beforeStill?.(cam, width, height), wide = Math.min(1600, width), samplesAA = Math.min(4, maxSamples);
@@ -434,7 +518,7 @@ export function createPost(renderer, scene, camera, quality) {
             passes.accumulate.draw(renderer, sum, i > 0);
           }
           passes.resolve.uniforms.tMap.value = sum.texture; passes.resolve.draw(renderer, flat);
-          const picture = { ...b, scene: { texture: flat.texture, depthTexture: b.scene.depthTexture }, get ao() { return b.ao; }, get dof() { return b.dof; } };
+          const picture = { ...b, scene: { texture: flat.texture, depthTexture: b.scene.depthTexture }, get ao() { return b.ao; }, get soft() { return b.soft; } };
           compose(picture, cam, o, glare, shot, { width: W, height: H }, [(t.x - pad) / width, 1 - (t.y - pad + H) / height, W / width, H / height], height, width / height);
           renderer.readRenderTargetPixels(shot, pad, H - pad - t.h, t.w, t.h, buffer);
           const line = t.w * 4;
@@ -452,7 +536,7 @@ export function createPost(renderer, scene, camera, quality) {
         format: format.bytes === 8 ? 'RGBA16F' : format.hdr ? 'R11F_G11F_B10F' : 'RGBA8', megabytes: live ? +(live.bytes / 1048576).toFixed(1) : 0 };
     },
     dispose() {
-      live?.dispose(); live = null; lut.dispose();
+      live?.dispose(); live = null; lut.dispose(); motion?.dispose();
       for (const p of [...Object.values(passes), ...Object.values(finals)]) p.dispose();
     },
   };

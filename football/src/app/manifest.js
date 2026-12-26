@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7556033;
+export const TOTAL = 8717711;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
@@ -110,8 +110,9 @@ export const FILES = {
  "src/render/athlete-shader.js": 15883,
  "src/render/athlete.js": 10742,
  "src/render/ball.js": 5605,
- "src/render/crowd-fan.js": 15737,
- "src/render/crowd.js": 44405,
+ "src/render/crowd-fan.js": 2644,
+ "src/render/crowd-people.js": 5420,
+ "src/render/crowd.js": 22140,
  "src/render/director.js": 23634,
  "src/render/field.js": 30038,
  "src/render/framing.js": 4293,
@@ -132,7 +133,7 @@ export const FILES = {
  "src/render/stadium-light.js": 5534,
  "src/render/stadium-shaders.js": 5180,
  "src/render/stadium-shape.js": 10262,
- "src/render/stadium.js": 2620,
+ "src/render/stadium.js": 2626,
  "src/render/weather.js": 3931,
  "src/render/world.js": 5439,
  "src/sim/balance.js": 3356,
@@ -226,6 +227,11 @@ export const FILES = {
  "assets/look/sky/skies.json": 1072,
  "assets/models/athlete.json": 1443308,
  "assets/models/face.webp": 44828,
+ "assets/stadium/people-L-m.webp": 650776,
+ "assets/stadium/people-L.webp": 176558,
+ "assets/stadium/people-S-m.webp": 276038,
+ "assets/stadium/people-S.webp": 71706,
+ "assets/stadium/people.json": 16532,
  "assets/ui/archivo.woff2": 67788,
  "css/air.css": 5364,
  "css/art.css": 2604,

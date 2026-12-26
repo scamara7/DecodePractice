@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10585664;
+export const TOTAL = 10622922;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -10,7 +10,7 @@ export const FILES = {
  "src/anim/skeleton.js": 3661,
  "src/anim/waiting.js": 6477,
  "src/app/airtime.js": 4491,
- "src/app/app.js": 23143,
+ "src/app/app.js": 23265,
  "src/app/cards.js": 9961,
  "src/app/career.js": 11417,
  "src/app/coach.js": 23658,
@@ -113,7 +113,7 @@ export const FILES = {
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 2644,
  "src/render/crowd-people.js": 5420,
- "src/render/crowd.js": 22140,
+ "src/render/crowd.js": 20679,
  "src/render/director.js": 24818,
  "src/render/field.js": 30038,
  "src/render/framing.js": 4293,
@@ -126,7 +126,9 @@ export const FILES = {
  "src/render/quality.js": 15370,
  "src/render/replay.js": 5852,
  "src/render/shade.js": 16044,
- "src/render/sideline.js": 11778,
+ "src/render/sideline-people.js": 28138,
+ "src/render/sideline-props.js": 13322,
+ "src/render/sideline.js": 8904,
  "src/render/sky.js": 8226,
  "src/render/stadium-boards.js": 10218,
  "src/render/stadium-bowl.js": 22635,
@@ -134,9 +136,9 @@ export const FILES = {
  "src/render/stadium-light.js": 5534,
  "src/render/stadium-shaders.js": 5180,
  "src/render/stadium-shape.js": 10262,
- "src/render/stadium.js": 2626,
+ "src/render/stadium.js": 2597,
  "src/render/weather.js": 3931,
- "src/render/world.js": 5439,
+ "src/render/world.js": 5479,
  "src/sim/balance.js": 3356,
  "src/sim/ball.js": 5607,
  "src/sim/blocks.js": 11712,

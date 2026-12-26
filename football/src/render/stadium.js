@@ -12,14 +12,14 @@ const TIMES = {
   night: { dark: 1, sun: [0, 0, 0], sunDir: [0.2, 0.9, 0.1], sky: [0.02, 0.03, 0.06], bounce: [0.42, 0.50, 0.36], spill: [2.10, 2.18, 2.30], house: [0.95, 0.72, 0.48] },
 };
 
-export async function createStadium({ renderer, scene, home, away, quality = 'high', time = 'day', people = [] }) {
+export async function createStadium({ renderer, scene, home, away, quality = 'high', time = 'day' }) {
   const group = new THREE.Group(); group.name = 'stadium';
   const shared = sharedUniforms();
   const c = (hex) => new THREE.Color(hex);
   const colors = { primary: c(home.colors.primary), secondary: c(home.colors.secondary), accent: c(home.colors.accent), seat: c(home.colors.primary).lerp(c('#8a8f96'), 0.12), club: c(home.colors.dark).lerp(c('#555a62'), 0.25) };
   const bowl = buildBowl({ quality, colors });
   const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared)); mesh.frustumCulled = false; group.add(mesh);
-  const crowd = await createCrowd({ renderer, shared, home, away, quality, extras: people }); group.add(crowd.group);
+  const crowd = await createCrowd({ renderer, shared, home, away, quality }); group.add(crowd.group);
   const boards = await createBoards({ shared, home, away, quality, renderer }); group.add(boards.group);
   const api = {
     group, capacity: capacity(), shared, crowd, boards,

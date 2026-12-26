@@ -5,7 +5,7 @@ import { TIERS, tierOf } from './quality.js';
 import { createLights, lookFor, sunOf } from './lights.js';
 import { createField } from './field.js';
 import { createSky } from './sky.js';
-import { createSideline, sidelinePeople } from './sideline.js';
+import { createSideline } from './sideline.js';
 import { createStadium } from './stadium.js';
 import { CONDITIONS, createWeather } from './weather.js';
 
@@ -16,21 +16,21 @@ export function shareOfGame() {
 }
 
 /**
- * const world = await createWorld(renderer, scene, { home, away, time, weather, quality });
+ * const world = await createWorld(renderer, scene, { home, away, time, weather, quality, athletes });
  *   update(dt, { camera, focus, excitement, homeBias, clock, score })   once per frame, before drawing
  *   setConditions({ time, weather })     setChains({ los, first })     stamp({ x, z, r, kind, strength })
  *   react(kind, event)                   conditions: { traction, ballGrip, wind }
  *   age: null (the field ages with the game clock) or 0..1, how much of a game the turf has been through
  */
-export async function createWorld(renderer, scene, { home, away, time = 'night', weather = 'clear', quality = 'high' }) {
+export async function createWorld(renderer, scene, { home, away, time = 'night', weather = 'clear', quality = 'high', athletes = null }) {
   const tier = tierOf(quality), config = TIERS[tier], group = new THREE.Group(); group.name = 'world'; scene.add(group);
   const lights = createLights(renderer, scene, { config, group, colors: home.colors });
   const [field, sky, stadium] = await Promise.all([
     createField(renderer, { home, config, light: lights.field, group }), createSky(scene, { config, group }),
-    createStadium({ renderer, scene, home, away, quality: tier, time, people: sidelinePeople(home, away) }),
+    createStadium({ renderer, scene, home, away, quality: tier, time }),
   ]);
   group.add(stadium.group);
-  const sideline = createSideline({ home, away, group, walk: stadium.crowd.setCrew }), air = createWeather({ config, group }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
+  const sideline = createSideline({ home, away, group, athletes, quality: tier, scene }), air = createWeather({ config, group }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
   let version = 0, now = { time, weather }, seed = 5;
   // ---- the turf remembers the game: it ages with the clock, and ten linemen dig up every line of scrimmage ----
   const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }, line = { z: null, x: null }; let played = shareOfGame();
@@ -54,10 +54,10 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     stamp(o) { field.stamp(o); },
     /** touchdown, sack, turnover, groan, kickoff, bigplay, thirdDown, wave. The event tells whose moment it is. */
     react(kind, event = {}) {
-      const team = event.team ?? (event.by >= 0 ? (event.by < 11 ? 0 : 1) : 0); stadium.react(kind, team === 0 ? 1 : -1);
+      const team = event.team ?? (event.by >= 0 ? (event.by < 11 ? 0 : 1) : 0); stadium.react(kind, team === 0 ? 1 : -1); sideline.react(kind, team === 0 ? 1 : -1);
     },
     update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0] }) {
-      stadium.update(dt, { camera, focus, excitement, homeBias, clock, score }); sideline.update(dt); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
+      stadium.update(dt, { camera, focus, excitement, homeBias, clock, score }); sideline.update(dt, { camera, focus }); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
       const casters = []; for (const o of scene.children) if (o !== group && !o.isLight) { casters.push(o); const marks = o.userData.marks; if (marks?.length) { for (const m of marks) field.stamp(m); marks.length = 0; } }   // the effects leave their marks on the turf
       casters.push(sideline.props, sideline.chains); field.setAge(api.age ?? played(clock)); field.update();
       lights.update(focus, camera, casters);

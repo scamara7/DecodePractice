@@ -84,25 +84,28 @@ def('snap', [
     L: { hand: [0.14, 1.20, 0.86], in: 'body', elbow: [0.8, -1, -0.4], fingers: [-0.1, 0.8, 0.8], palm: [-0.4, -0.6, 1] }, R: { hand: [-0.14, 1.18, 0.86], in: 'body', elbow: [-0.8, -1, -0.4], fingers: [0.1, 0.8, 0.8], palm: [0.4, -0.6, 1] } }],
 ], { base: STANCES.center, marks: { release: 0.15 }, blend: 0.05, ...upper() });
 
-// Extend the ball to the back's belly, eyes stay up, then carry out the fake.
+// The ball is at the back's belly: ride along with him, then pull the empty hands to the far hip and turn away, eyes still on him.
+// (He goes by on the passer's left. How the arms get there is the pose 'give', laid on while the back comes.)
+const give = { hips: [0, 0.865, 0.04], turn: [19, 0, 0], spine: [17, 0, 0], look: [0, 1.1, 2.4], curl: [0.25, 0.25],
+  L: { hand: [0.10, 1.13, 0.60], elbow: [0.9, -0.9, -0.2], fingers: [-0.05, 0.1, 1], palm: [-1, 0, 0], shrug: [0, 12] }, R: { hand: [-0.08, 1.11, 0.60], elbow: [-0.9, -0.9, -0.2], fingers: [0.05, 0.1, 1], palm: [1, 0, 0], shrug: [0, 12] } };
 def('handoff', [
-  [0, { L: ARM.holdL, R: ARM.holdR }],
-  [0.18, { hips: [0.03, 0.87, 0.03], turn: [16, 20, 0], spine: [15, 24, 0], look: [4, 1.2, 4], curl: [0.3, 0.2],
-    L: { hand: [0.24, 1.30, 0.30], elbow: [0.9, -0.8, -0.3], fingers: [0.1, 0, 1], palm: [-0.5, -0.8, 0] },
-    R: { hand: [0.08, 1.20, 0.43], elbow: [-0.8, -1, 0], fingers: [0.35, -0.1, 0.9], palm: [0.4, 0.9, -0.1], shrug: [0, 14] } }],
-  [0.30, { hips: [0.05, 0.86, 0.04], turn: [17, 30, 0], spine: [16, 28, 0], curl: [0.2, 0.08], R: { hand: [0.13, 1.17, 0.45], fingers: [0.45, -0.1, 0.9], palm: [0.4, 0.9, -0.1] }, L: { hand: [0.30, 1.23, 0.22] } }],
-  [0.50, { hips: [0, 0.89, 0], turn: [14, 10, 0], spine: [12, 8, 0], look: [0, 1.5, 9], curl: [0.35, 0.35], L: ARM.swingL, R: ARM.swingR }],
-], { marks: { exchange: 0.24 }, ...upper({ chest: 0.9 }), blend: 0.1 });
+  [0, give],
+  [0.12, { hips: [0.02, 0.86, 0.05], turn: [18, 20, 0], spine: [16, 22, 0], look: [2.2, 1.1, 2.4], curl: [0.15, 0.12], L: { hand: [0.26, 1.13, 0.52], fingers: [0.35, 0, 1] }, R: { hand: [0.10, 1.12, 0.60], fingers: [0.45, 0, 0.9], palm: [0.9, 0, -0.45] } }],
+  [0.30, { hips: [-0.02, 0.89, 0], turn: [12, -14, 0], spine: [12, -16, 0], look: [4, 1.3, 2.5], curl: [0.4, 0.4], L: { hand: [0.02, 1.06, 0.27], in: 'body', elbow: [0.9, -0.4, 0], fingers: [-0.9, -0.3, 0.3], palm: [0, -0.3, -1], shrug: [0, 6] }, R: { hand: [-0.24, 1.01, 0.13], in: 'body', elbow: [-0.7, -0.2, -1], fingers: [0.2, -0.6, 0.8], palm: [1, 0, -0.2], shrug: [0, 0] } }],
+  [0.60, { hips: [-0.02, 0.91, 0], turn: [10, -24, 0], spine: [9, -18, 0], look: [5, 1.4, 4], L: { hand: [0.05, 1.05, 0.25] }, R: { hand: [-0.25, 1.00, 0.08] } }],
+  [0.90, { hips: [0, 0.915, 0], turn: [10, -8, 0], spine: [9, -6, 0], look: [2, 1.5, 8], curl: [0.35, 0.35], L: ARM.swingL, R: ARM.swingR }],
+], { base: extend(READY, give), marks: { exchange: 0.01 }, ...upper(), blend: 0.08 });
 
-// The pocket: near elbow up, far arm underneath, clamp on contact.
+// The pocket: near elbow up, far arm underneath, clamp on contact, then into one arm. (The quarterback stands on his left.)
 const pocket = { hips: [0, 0.85, 0], turn: [21, 0, 0], spine: [15, 6, 0], look: [0, 1.25, 7], curl: [0.15, 0.15],
   L: { hand: [-0.09, 1.42, 0.29], in: 'chest', elbow: [1, 0.35, 0.35], fingers: [-1, 0, 0.1], palm: [0, -0.8, -0.6], shrug: [8, 10] },
   R: { hand: [0.03, 1.175, 0.27], in: 'chest', elbow: [-1, -0.7, 0], fingers: [1, 0.1, 0.1], palm: [0, 0.8, -0.6], shrug: [0, 8] } };
 def('takeHandoff', [
-  [0, pocket], [0.14, pocket],
-  [0.24, { curl: [0.5, 0.5], spine: [20, 2, 0], L: { hand: [-0.03, 1.36, 0.25] }, R: { hand: [0.0, 1.25, 0.24], fingers: [0.9, 0.5, 0.1], palm: [0.1, 0.4, -1] } }],
+  [0, pocket],
+  [0.07, { curl: [0.5, 0.5], spine: [20, 2, 0], L: { hand: [-0.03, 1.36, 0.25] }, R: { hand: [0.0, 1.25, 0.24], fingers: [0.9, 0.5, 0.1], palm: [0.1, 0.4, -1] } }],
+  [0.20, { spine: [22, 0, 0], L: { hand: [-0.02, 1.33, 0.255] }, R: { hand: [-0.05, 1.29, 0.225], fingers: [0.8, 0.6, 0.2], palm: [0.3, 0.2, -1] } }],
   [0.40, CARRY],
-], { base: extend(READY, pocket), marks: { exchange: 0.16, tucked: 0.36 }, ...upper(), blend: 0.12 });
+], { base: extend(READY, pocket), marks: { exchange: 0.02, tucked: 0.36 }, ...upper(), blend: 0.1 });
 
 def('pitch', [
   [0, { L: ARM.holdL, R: ARM.holdR }],
@@ -476,6 +479,7 @@ export const POSES = {
     L: { hand: [0.20, 0.60, 0.46], elbow: [1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [-0.9, 0, 0.2], shrug: [-6, 14] }, R: { hand: [-0.20, 0.60, 0.46], elbow: [-1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [0.9, 0, 0.2], shrug: [-6, 14] } }),
   air: extend(READY, { hips: [0, 0.95, 0], turn: [10, 0, 0], spine: [8, 0, 0], FL: { at: [0.13, 0.13, 0.12], heel: 40 }, FR: { at: [-0.13, 0.26, -0.18], heel: 62 } }),
   carryR: CARRY, carryL: mirror(CARRY),
+  give: extend(READY, give), pocket: extend(READY, pocket),                               // just before a hand-off: he who gives, he who takes
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),
   // The trenches. Sitting on his man: hips sunk, chest up, hands inside. Driving him: hips under low pads, back flat. Beaten: stood up, back on his heels, elbows flying.

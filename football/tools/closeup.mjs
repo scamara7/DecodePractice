@@ -1,5 +1,5 @@
 // Close-ups of men at work: a lens at chest height, three to six metres away, and a strip of moments of one play on one sheet.
-//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--az degrees] [--r metres] [--h metres]
+//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--spot yards] [--az degrees] [--r metres] [--h metres]
 // kinds: tackle  the runner from just before the first contact until the pile has settled
 //        run     a blocker and his man at the point of attack, from the snap on       rush  a rusher and his blocker on a pass
 //        help    a man on his feet and the one he pulls up (--nth 1: the second pair)
@@ -48,7 +48,7 @@ try {
   say('ready'); let made = 0; const pick = opt('pick') ? opt('pick').split(',').map(Number) : null; // the same numbers as on the sheets
   for (let n = 0; made < (pick ? pick.length : count) && n < (pick ? pick.length : count * 12); n++) {
     const i = pick ? pick[n] : n;
-    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5, after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
+    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: +opt('spot', 30 + (i * 13) % 40), hash: ((i % 3) - 1) * 2.5, after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
     const r = await tab.evaluate(({ o, kind, i, V }) => {
       const { play, paint } = CLOSE, T = play(o), F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
       const own = T.ev.find((e) => e.type === 'tackle'), turned = T.ev.find((e) => e.type === 'intercept' || e.type === 'recover'), man = (id) => (k) => { const q = T.rec.where(k / 60, id, {}); return { x: q.x, y: q.y, z: q.z }; }, soft = (f) => (k) => { let x = 0, y = 0, z = 0; for (let j = -6; j <= 6; j++) { const q = f(Math.max(0, Math.min(end, k + j * 2))); x += q.x; y += q.y; z += q.z; } return { x: x / 13, y: y / 13, z: z / 13 }; };

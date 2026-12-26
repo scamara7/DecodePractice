@@ -6,7 +6,7 @@ import { f, OPEN, SHUT } from './athlete-parts.js';
 
 export const headPaint = (P, head) => /* glsl */`
 const int HEAD = ${head};                          // first texel of the head in the bone texture
-uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords, uArms;
+uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords, uArms, uInk;
 uniform vec3 uBall;
 const vec3 SHELL = vec3(0.0, 1.772, 0.027);       // centre of the helmet
 // Where a point of the (left) arm lies in arms.webp: arm_place() and hand_place() in tools/model/arms.py.
@@ -80,10 +80,10 @@ void paintSkin(inout Paint o, inout Where w) {
       rise = mix(rise, vec2(dot(g, l.hx), dot(g, l.hy)), l.hand); hollow = mix(hollow, r.z, l.hand); tint = mix(tint, mix(pale, dark, smoothstep(0.30, 0.10, skin.g)), l.hand);
     }
     o.slope = rise; o.open = hollow; o.color = skin.rgb * 2.0 * tint * tint * mix(0.94, 1.06, mottle);
-    if (wear.z > 0.0) {   // ink: dark shapes that wrap the arm, broken by bare skin
-      vec3 s3 = vec3(p.x * 13.0 + seed * 50.0, u * 15.0, p.z * 13.0); float big = noise3(s3) + 0.18 * noise3(s3 * 3.1), line = abs(noise3(s3 * 2.0 + 5.0) - 0.5);
-      float ink = max(smoothstep(0.60, 0.66, big) * (0.55 + 0.45 * noise3(s3 * 5.0)), 0.7 * smoothstep(0.045, 0.020, line) * smoothstep(0.42, 0.55, big)) * smoothstep(0.02, 0.06, u) * (1.0 - smoothstep(0.47, 0.51, u)) * step(p.x > 0.0 ? 0.0 : 0.75, wear.z);
-      o.color = mix(o.color, o.color * vec3(0.34, 0.38, 0.42), ink * 0.80);
+    if (wear.z > 0.0 && l.s < 0.28) {   // ink.webp: a sleeve, horns or single pieces; some men have it on one arm only
+      vec3 art = textureGrad(uInk, vec2(0.5 + 0.484375 * l.at.x, (l.at.y + 0.30) / 0.59), l.dx * vec2(0.484375, 1.0 / 0.59), l.dy * vec2(0.484375, 1.0 / 0.59)).rgb; float kind = fract(seed * 53.0 + (p.x > 0.0 ? 0.0 : 0.41));
+      float ink = smoothstep(0.06, 0.80, kind < 0.45 ? art.r : kind < 0.62 ? art.g : art.b) * step(p.x > 0.0 ? 0.0 : 0.72, wear.z);
+      o.color = mix(o.color, o.color * vec3(0.16, 0.20, 0.235), ink * 0.86);
     }
     float white = 0.0, cloth = on == ${ARM.sleeve} ? 1.0 - above(u, 0.545) : on == ${ARM.elbow} ? band(u, 0.225, 0.385) : on == ${ARM.wrist} ? band(u, 0.492, 0.545) : on == ${ARM.fore} ? band(u, 0.275, 0.545) : on == ${ARM.biceps} ? band(u, 0.188, 0.208) : on == ${ARM.tape} ? band(u, 0.488, 0.590) : on == ${ARM.card} ? band(u, 0.445, 0.545) : 0.0;
     vec3 cc = under.rgb;

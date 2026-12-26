@@ -2,7 +2,7 @@
 
     python tools/model/arms.py assets/models
 
-Writes arms.webp (1024 x 2048), made from the skins of the MakeHuman community (CC0, docs/credits/athlete.md) and from drawn
+Writes ink.webp (512 x 1024, see ink(); only this one with 'ink' as second argument) and arms.webp (1024 x 2048), made from the skins of the MakeHuman community (CC0, docs/credits/athlete.md) and from drawn
 veins, creases and seams. Left arm; the right one is its mirror image. Every pixel of the shader finds its place in it from
 where it sits on the body in the bind pose (arm_place, hand_place; the same numbers are in athlete-head.js), so the mesh
 needs no texture coordinates and every level of detail shows the same arm.
@@ -275,10 +275,138 @@ def glove(hit, rel, palm):
     return np.stack([seam, np.clip(panel, 0, 1), shade], -1)
 
 
+# --- ink ------------------------------------------------------------------------------------------------------------
+class Ink:
+    """A picture on the skin of the arm, drawn in metres: x around the arm (0 = front, -0.07 = outside), y from the elbow. 0..1 dark."""
+
+    def __init__(self, seed):
+        self.W, self.H, self.rng = 496, 1024, np.random.default_rng(seed)
+        y, x = np.mgrid[0:self.H, 0:self.W]
+        self.x, self.y = ((x + 0.5) / self.W * 2 - 1) * 0.142, FROM + (y + 0.5) / self.H * (TO - FROM)
+        self.a = np.zeros((self.H, self.W))
+
+    def local(self, x, y, turn=0.0):
+        u, v = (self.x - x + 0.142) % 0.284 - 0.142, self.y - y
+        c, s = np.cos(turn), np.sin(turn)
+        return u * c + v * s, v * c - u * s
+
+    def add(self, k, dark=1.0):
+        self.a = np.maximum(self.a, np.clip(k, 0, 1) * dark)
+
+    def clear(self, k):
+        self.a *= 1 - np.clip(k, 0, 1)
+
+    def stroke(self, d, w):
+        return ramp(w - np.abs(d), -0.00035, 0.00035)
+
+    def rose(self, x, y, r, turn):
+        u, v = self.local(x, y, turn)
+        q, t = np.hypot(u, v) / r, np.arctan2(v, u)
+        edge = 1 + 0.10 * np.abs(np.sin(2.5 * t)) - 0.05
+        self.clear(ramp(edge * 1.05 - q, 0, 0.04))
+        for k, (n, s) in enumerate(((5, 1.0), (5, 0.80), (4, 0.60), (3, 0.41), (3, 0.24))):
+            e = s * (1 + 0.13 * np.abs(np.sin(n * 0.5 * t + k * 1.1)) - 0.06)
+            self.add(self.stroke((q - e) * r, 0.00055))
+            self.add(ramp(q, e * 0.60, e) * (q < e) * (0.35 + 0.65 * np.abs(np.cos(n * 0.5 * t + k * 1.1)) ** 2), 0.62)
+        for a in (0.6, 2.7, 4.6):
+            cu, cv = u - np.cos(a) * r * 1.45, v - np.sin(a) * r * 1.45
+            p, h = cu * np.cos(a) + cv * np.sin(a), cv * np.cos(a) - cu * np.sin(a)
+            half = 0.30 * r * np.clip(1 - (p / (0.55 * r)) ** 2, 0, 1)
+            free = ramp(q - edge * 1.02, 0, 0.03)
+            self.add(self.stroke(np.abs(h) - half, 0.0005) * (np.abs(p) < 0.55 * r) * free)
+            self.add((np.abs(h) < half) * (0.25 + 0.55 * (h > 0)) * free * (0.6 + 0.4 * np.sin(p / r * 34 + np.abs(h) / r * 40)), 0.75)
+
+    def mandala(self, x, y, r, n):
+        u, v = self.local(x, y)
+        q, t = np.hypot(u, v) / r, np.arctan2(v, u)
+        self.clear(ramp(1.08 - q, 0, 0.05))
+        for k, s in enumerate((0.98, 0.74, 0.50, 0.28)):
+            e = s * (1 - 0.17 * np.abs(np.sin(n * 0.5 * t + k * np.pi / 2)) ** 1.5)
+            self.add(self.stroke((q - e) * r, 0.0006))
+            self.add((q < e) * ramp(q, e - 0.10, e), 0.85 if k % 2 else 0.45)
+            self.add(self.stroke((q - s * 0.80) * r, 0.0004))
+        self.add(self.stroke(np.hypot((q - 0.63) * r, np.sin(n * t) * 0.63 * r / n) - 0.0016, 0.0005))
+        self.add(ramp(0.10 - q, 0, 0.02))
+
+    def horn(self, x, y, r, fat, turn, dark=1.0):
+        """A crescent with two points."""
+        u, v = self.local(x, y, turn)
+        k = np.minimum(r - np.hypot(u, v), np.hypot(u - r * fat, v) - r * (1 - 0.35 * fat))
+        self.add(ramp(k, 0, 0.0005), dark)
+
+    def band(self, y, h, kind):
+        v = self.y - y + 0.003 * np.sin(self.x / 0.142 * np.pi * 2)
+        self.clear(np.abs(v) < h * 1.15)
+        u = self.x / 0.284
+        self.add(self.stroke(np.abs(v) - h, 0.0010))
+        if kind == 0:
+            self.add(ramp(h * 0.72 - np.abs(v + h * 1.3 * (np.abs((u * 14) % 1 - 0.5) - 0.25) * 2), 0, 0.0005) * (np.abs(v) < h * 0.86))
+        elif kind == 1:
+            self.add((np.abs((u * 18 + v / h * 0.5) % 1 - 0.5) < 0.24) * (np.abs(v) < h * 0.8))
+        else:
+            self.add(ramp(0.5 - np.abs((u * 12) % 1 - 0.5) * 1.0 - np.abs(v) / h * 0.45, 0.10, 0.14) * (np.abs(v) < h))
+
+    def smoke(self, y0, y1, dark):
+        n = gaussian_filter(self.rng.normal(0, 1, self.a.shape), (17, 12), mode=('nearest', 'wrap'))
+        n /= n.std()
+        m = gaussian_filter(self.rng.normal(0, 1, self.a.shape), (5, 4), mode=('nearest', 'wrap'))
+        k = ramp(n + 0.35 * m / m.std(), -0.1, 1.3) * ramp(self.y, y0, y0 + 0.03) * (1 - ramp(self.y, y1 - 0.03, y1))
+        self.a = np.maximum(self.a, k * dark)
+
+    def script(self, x, y, length, turn, size):
+        """Handwriting nobody can read."""
+        n = int(length / size * 1.5)                              # letters, a gap after every fifth or so
+        each = np.stack([self.rng.uniform(0.5, 1.0, n) * np.where(self.rng.uniform(0, 1, n) < 0.22, 2.0, 1), self.rng.uniform(0.7, 1.4, n)], 1)
+        gaps = np.cumsum(self.rng.integers(4, 8, n))
+        each[gaps[gaps < n]] = [0.04, 1.2]
+        k = np.linspace(0, n - 1e-6, n * 24)
+        high, wide = each[k.astype(int)].T
+        px = np.cumsum(wide) / wide.sum() * length + 0.36 * size * np.sin(k * 2 * np.pi + 0.8)
+        py = size * np.sin(k * 2 * np.pi) * np.convolve(high, np.ones(9) / 9, 'same')
+        im = Image.new('L', (self.W * 3, self.H * 3))
+        c, s = np.cos(turn), np.sin(turn)
+        X, Y = x + px * c - py * s, y + px * s + py * c
+        ImageDraw.Draw(im).line([((a / 0.284 + 0.5) * self.W * 3, (b - FROM) / (TO - FROM) * self.H * 3) for a, b in zip(X, Y)], fill=255, width=4, joint='curve')
+        self.add(np.asarray(im, float).reshape(self.H, 3, self.W, 3).mean((1, 3)) / 255 * 1.4)
+
+
+def ink():
+    """Three arms full: a sleeve of roses and rosettes in smoke, bold horns, and single pieces."""
+    k = Ink(7)
+    k.smoke(-0.30, 0.235, 0.55)
+    for x, y, r, t in ((-0.080, -0.105, 0.036, 0.4), (0.030, -0.055, 0.028, 2.0), (-0.030, 0.050, 0.030, 1.1), (-0.125, 0.010, 0.026, 3.0), (0.085, 0.030, 0.026, 0.2), (-0.095, 0.135, 0.024, 5.0), (0.010, 0.150, 0.022, 2.5), (0.110, -0.120, 0.030, 4.0)):
+        k.rose(x, y, r, t)
+    k.mandala(-0.050, -0.215, 0.052, 12)
+    k.mandala(0.075, 0.110, 0.027, 10)
+    k.mandala(-0.045, 0.205, 0.022, 8)
+    b = Ink(9)
+    for y, m, n in ((-0.19, 1.15, 4), (-0.10, 0.9, 4), (0.075, 0.9, 3), (0.140, 0.6, 5)):
+        for i in range(n):
+            x, z, s = -0.142 + 0.284 * (i + b.rng.uniform(-0.18, 0.18)) / n, y + b.rng.uniform(-0.018, 0.018), 1 if (i + (n > 3) * (y > -0.15)) % 2 else -1
+            for r, fat, o, turn in ((0.044, 0.30, (0, 0), 0.5), (0.034, 0.26, (0.016, 0.006), 0.9), (0.021, 0.40, (-0.014, -0.024), 2.4), (0.014, 0.34, (0.020, -0.030), -0.6)):
+                b.horn(x + o[0] * m * s, z + o[1] * m, r * m, fat, s * (turn + b.rng.uniform(-0.35, 0.35)) + (1.57 if s < 0 else 0))
+    b.band(0.195, 0.008, 2)
+    p = Ink(11)
+    p.band(-0.105, 0.012, 0)
+    p.band(-0.075, 0.005, 1)
+    p.mandala(-0.075, 0.075, 0.034, 9)
+    p.script(-0.055, 0.135, 0.085, 1.45, 0.0075)
+    p.script(0.070, 0.045, 0.150, 1.60, 0.0085)
+    p.script(0.052, 0.050, 0.110, 1.60, 0.0070)
+    p.rose(0.010, -0.170, 0.036, 1.0)
+    p.rose(-0.085, -0.185, 0.030, 2.0)
+    q = np.stack([gaussian_filter(np.clip(i.a, 0, 1), 0.7) for i in (k, b, p)], -1)
+    return np.concatenate([q[:, -8:], q, q[:, :8]], 1)
+
+
 PALE = (slice(1850, 1910), slice(1290, 1350))      # plain skin of the back of the hand in the 2048 pictures
 
 
 def main(folder):
+    save = lambda name, q, **kw: (Image.fromarray(np.round(np.clip(q, 0, 1) * 255).astype(np.uint8)).save(os.path.join(folder, name), method=6, **kw), print(name, q.shape, os.path.getsize(os.path.join(folder, name))))
+    save('ink.webp', ink(), quality=72)
+    if 'ink' in sys.argv:
+        return
     skin = Skin()
     load = lambda f: (np.asarray(Image.open(os.path.join(SKINS, f)).convert('RGB').resize((2048, 2048)), float) / 255) ** 2.2
     light, dark = load(S2 + 'middleage_caucasian_male/middleage_lightskinned_male_diffuse.png'), load(S1 + 'mindfront_skin_male_african_middleage/skin_male_african_middleage.png')
@@ -293,9 +421,7 @@ def main(folder):
         out[1024 + 512 * k:1536 + 512 * k, 512:] = glove(hit, rel, palm)
         for j, t in enumerate(tones):
             out[1536 + 256 * k:1792 + 256 * k, 256 * j:256 * j + 256] = np.sqrt(np.clip(t / 2, 0, 1))
-    path = os.path.join(folder, 'arms.webp')
-    Image.fromarray(np.round(np.clip(out, 0, 1) * 255).astype(np.uint8)).save(path, method=6, quality=90)
-    print('arms.webp', out.shape, os.path.getsize(path))
+    save('arms.webp', out, quality=90)
 
 
 if __name__ == '__main__':

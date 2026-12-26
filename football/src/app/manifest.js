@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10726738;
+export const TOTAL = 10704450;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -228,7 +228,7 @@ export const FILES = {
  "assets/look/sky/overcast-4096.webp": 75508,
  "assets/look/sky/skies.json": 1072,
  "assets/models/athlete-fine.json": 1036100,
- "assets/models/athlete.json": 1609036,
+ "assets/models/athlete.json": 1586748,
  "assets/models/faces.webp": 449698,
  "assets/models/folds.jpg": 979960,
  "assets/models/hair.webp": 67846,

@@ -352,7 +352,7 @@ def shoe_panels(x, y, z):
     """Pieces sewn onto the upper, 0..1: bumper around the toe, heel counter, stays beside the laces, quarter panel. y above the ground.
     paintCleat in src/render/athlete-cloth.js has the same outlines."""
     st = lambda d: pads.ramp(d, -0.0012, 0.0012)
-    toe = np.maximum(st(z - 0.164 + 13.0 * x * x), st(0.026 + 0.05 * np.maximum(z - 0.08, 0) - y) * st(z - 0.03))
+    toe = st(0.024 + 0.16 * np.maximum(z - 0.10, 0) - y) * st(z - 0.05)
     heel = st(-0.016 + 0.38 * (y - 0.02) - z) * st(0.072 - y)
     throat = 0.017 + 0.10 * np.maximum(z - 0.05, 0)
     stay = st(throat + 0.011 - np.abs(x)) * st(np.abs(x) - throat) * st(z - 0.020) * st(0.118 - z) * st(y - 0.045)
@@ -372,8 +372,8 @@ def shoes():
     s = F.blur(F.close(d, 0.012, g.step), 0.0050, g.step)
     upper = s - 0.0045
     # The toe box: round and low, longest at the big toe
-    upper = F.smin(upper, F.ellipsoid(P, (-0.002, G + 0.034, 0.156), (0.047, 0.030, 0.060)), 0.018)
-    upper = F.smax(upper, (g.Z + 0.25 * g.X - 0.212) * 0.9, 0.022)
+    upper = F.smin(upper, F.ellipsoid(P, (-0.002, G + 0.037, 0.150), (0.048, 0.034, 0.060)), 0.018)
+    upper = F.smax(upper, (g.Z + 0.25 * g.X - 0.206) * 0.9, 0.024)
     tongue = F.rbox(P, (0.000, -0.012, 0.060), (0.021, 0.007, 0.060), 0.006, rig._e([1, 0, 0], 35))
     heel = F.ellipsoid(P, (0.0, -0.034, -0.057), (0.025, 0.040, 0.018))
     upper = F.smin(upper, heel, 0.014)
@@ -389,7 +389,7 @@ def shoes():
     plate = F.smax(np.broadcast_to(outline, upper.shape), np.abs(g.Y - (G + 0.0155 + spring)) - 0.0070, 0.0025)
     body = F.smax(upper, (G + 0.012 + spring) - g.Y, 0.002)
     studs = np.full(upper.shape, 1.0)
-    for x, z in ((-0.022, 0.182), (0.022, 0.172), (-0.032, 0.152), (0.036, 0.142), (-0.032, 0.116), (0.039, 0.106), (-0.004, 0.196), (0.003, 0.140), (-0.021, -0.050), (0.021, -0.052), (-0.022, -0.012), (0.025, -0.010)):
+    for x, z in ((-0.022, 0.182), (0.022, 0.172), (-0.032, 0.152), (0.036, 0.142), (-0.032, 0.116), (0.039, 0.106), (-0.004, 0.190), (0.003, 0.140), (-0.021, -0.050), (0.021, -0.052), (-0.022, -0.012), (0.025, -0.010)):
         up = 0.011 * np.clip((z - 0.12) / 0.10, 0, 1) ** 2
         rad = np.hypot(g.X - x, (g.Z - z) * 0.8) - (0.0045 + 0.22 * np.clip(g.Y - G - up * 0.7, 0, 0.02))       # moulded blades, wide where they leave the plate
         studs = np.minimum(studs, F.smax(rad, np.abs(g.Y - (G + 0.004 + up * 0.7)) - 0.010, 0.0015))
@@ -684,7 +684,7 @@ def shirt():
     fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 90 + v[:, 2] * 25) * 0.0026 * pads.ramp(v[:, 1], 1.30, 1.12)
     v = crumple(v + n * fold[:, None], tri, 0.0012)
     v = tuck(v, waist(v) + 0.004)
-    p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 800, 330), 'shirt', hem=0.012)
+    p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 740, 330), 'shirt', hem=0.012)
     # the collar: up along the neck and turned down, open in front, its points lying on the chest
     a = np.radians(np.linspace(9, 351, 37))
     rows = []

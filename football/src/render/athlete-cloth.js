@@ -152,12 +152,12 @@ void paintCleat(inout Paint o, inout Where w) {
   if (piece > 1.5) { o.color = lace; o.rough = 0.8; o.height = uDetail * near * 0.0002 * sin((x + v) * 5200.0); }
   else {
     float throat = 0.017 + 0.10 * max(v - 0.05, 0.0), lean = v - 0.016 - 0.85 * (u - 0.02);
-    float toe = max(above(v, 0.164 - 13.0 * x * x), above(0.026 + 0.05 * max(v - 0.08, 0.0), u) * above(v, 0.03));
+    float toe = above(0.024 + 0.16 * max(v - 0.10, 0.0), u) * above(v, 0.05);
     float heel = above(-0.016 + 0.38 * (u - 0.02), v) * above(0.072, u);
     float stay = band(abs(x), throat, throat + 0.011) * band(v, 0.020, 0.118) * above(u, 0.045), quarter = band(lean, 0.0, 0.030) * above(u, 0.018) * above(abs(x), 0.019);
     float sewn = max(max(toe, heel), max(stay, quarter)), gap = (1.0 - above(abs(x), throat)) * band(v, 0.014, 0.112) * top;
     o.color = shoe.rgb * (1.0 - 0.22 * near * smoothstep(0.2, 0.5, length(fract(vec2(x * 1.3 + u * 0.6, v) * 420.0) - 0.5))); o.rough = mix(0.82, 0.50, sewn);
-    o.color = mix(o.color, panel, max(quarter, heel)); o.color = mix(o.color, mix(shoe.rgb * 0.62, trim * 0.8, step(0.70, kind)), toe * (1.0 - heel)); o.color = mix(o.color, shoe.rgb * 0.72, stay);
+    o.color = mix(o.color, panel, max(quarter, heel)); o.color = mix(o.color, mix(shoe.rgb * 0.78, trim * 0.8, step(0.70, kind)), toe * (1.0 - heel)); o.color = mix(o.color, shoe.rgb * 0.72, stay);
     float hem = max(abs(fract(v * 210.0 + x * x * 900.0) - 0.5) * 2.0 - 0.72, 0.0) * band(v, 0.112, 0.150) * (1.0 - toe); o.color *= 1.0 - 0.8 * hem; o.height -= uDetail * hem * 0.0012;      // where the forefoot bends
     o.color = mix(o.color, shoe.rgb * 0.30 + 0.008, gap);
     if (piece < 0.5) {

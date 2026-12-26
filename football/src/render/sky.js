@@ -8,7 +8,7 @@ const ROOT = new URL('../../assets/look/sky/', import.meta.url).href;
 const HOURS = {
   day: { picture: 'day', gain: [0.62, 0.66, 0.74], glow: [0, 0, 0], fog: '#a9bccf', density: 0.00045, city: 0.0, light: [0.62, 0.68, 0.76] },
   dusk: { picture: 'dusk', gain: [0.200, 0.215, 0.290], glow: [0.44, 0.17, 0.045], sun: [1.7, 0.72, 0.21], fog: '#6b5a5c', density: 0.0007, city: 0.75, light: [0.085, 0.075, 0.100], haze: [0.34, 0.185, 0.125] },
-  night: { picture: 'night', gain: [0.013, 0.019, 0.034], glow: [0.040, 0.034, 0.036], fog: '#0c121c', density: 0.0011, city: 1, light: [0.016, 0.019, 0.028] },
+  night: { picture: 'night', gain: [0.013, 0.019, 0.034], glow: [0.040, 0.034, 0.036], fog: '#1a212b', density: 0.0019, city: 1, light: [0.016, 0.019, 0.028] },
 };
 
 const FRAGMENT = /* glsl */`

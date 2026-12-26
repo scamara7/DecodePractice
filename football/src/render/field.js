@@ -193,14 +193,14 @@ void main() {
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
   vec3 deep = vec3(.094, .166, .042), pale = vec3(.150, .228, .060);
-  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .50 + (fine - .5) * .16, 0., 1.)) * tone;
+  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .62 + (fine - .5) * .30, 0., 1.)) * tone;
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in, a little at kickoff, plenty at the end -------
   // Worn grass is thin and dry: single blades turn to straw, more and more of them stand together, and only where men have
   // really dug in does the soil show, with torn blades lying across it.
   vec4 marks = texture(uWear, p / vec2(${f(WEAR.x * 2)}, ${f(WEAR.z * 2)}) + .5);
-  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.13, .80, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .55, uAge);
+  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.20, .82, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .55, uAge);
   used = clamp(used * (.55 + .9 * blotch) + marks.r * .45, 0., 1.);
   float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, single = (blades.g * 1.6 + blades.b * 1.2 - .9);     // single: another number for every blade
   float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-.20, .20, thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
@@ -211,7 +211,7 @@ void main() {
 
   // ---- paint ---------------------------------------------------------------------------------------------------
   // it is sprayed on the blades, so its edge is as ragged as they are; from far away that is a clean edge again
-  vec3 ink = vec3(.74, .77, .73); float white = 0.; vec4 color = vec4(0.); p += (blades.gb - .5) * .046 * close + (wide.gb - .5) * .034; a = abs(p);
+  vec3 ink = vec3(.67, .70, .64); float white = 0.; vec4 color = vec4(0.); p += (blades.gb - .5) * .046 * close + (wide.gb - .5) * .034; a = abs(p);
   if (field) {
     float yard = p.y / ${f(YD)}, line = abs(fract(yard / 5. + .5) - .5) * ${f(5 * YD)};
     if (a.y < ${f(FIELD.GOAL_Z + 0.2)}) {
@@ -261,7 +261,7 @@ void main() {
   vec2 in0 = clamp((a - vec2(${f(FIELD.HALF_W)}, ${f(FIELD.END_Z)})) / w + .5, 0., 1.), out0 = 1. - clamp((a - vec2(${f(FIELD.HALF_W + FIELD.BORDER)}, ${f(FIELD.END_Z + FIELD.BORDER)})) / w + .5, 0., 1.);
   white = max(white, max(in0.x, in0.y) * out0.x * out0.y);
   // paint sits on the blades: the gaps between them stay green, the coat is thicker here and thinner there, and cleats wear it off
-  float coat = .62 + .50 * fine + .34 * (chip - .5), gaps = mix(coat, smoothstep(.16, .50, blades.r + (coat - .86) * .5), close * .85), keep = (1. - worn * .8) * (1. - straw * mix(.15, .55, uAge)), ground = tone * .5 + .5;
+  float coat = .50 + .56 * fine + .46 * (chip - .5) + .22 * (heap - .5), gaps = mix(coat, smoothstep(.16, .50, blades.r + (coat - .86) * .5), close * .85), keep = (1. - worn * .8) * (1. - straw * mix(.15, .55, uAge)), ground = tone * .5 + .5;
   col = mix(col, color.rgb / max(color.a, 1e-3) * ground * (1. + mow * 1.6), color.a * keep * mix(.30, .97, gaps));
   col = mix(col, ink * ground, white * keep * mix(.26, .97, gaps));
 

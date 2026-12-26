@@ -5,7 +5,8 @@ import { logoSVG } from '../football/logos.js';
 
 export const DIGIT = { w: 96, h: 144, reach: 14, pad: 15, styles: 2 };   // cell size, reach of the distance field and margin around a numeral, texels
 export const NAME = { w: 288, h: 48, reach: 6 };
-export const LOGO = { size: 256, cols: 4, rows: 2 };
+export const LOGO = { size: 512, cols: 4, rows: 2 };
+export const WORDS = TEAMS.length;                              // rows of the team names on the bumpers
 const OVER = 2;                                                // supersampling of the drawings the fields are made from
 // Block numerals as they are cut from tackle twill: straight strokes a fifth of the height wide, corners taken off at 45 degrees. 60 x 100.
 const BLOCK = [
@@ -69,16 +70,23 @@ export class Atlas {
     this.digits = singleChannel(DIGIT.w * 10, DIGIT.h * DIGIT.styles, true);
     this.names = singleChannel(NAME.w, NAME.h * people, true);
     this.written = new Array(people).fill(null);
+    this.words = singleChannel(NAME.w, NAME.h * WORDS, true);
     this.logos = null;
   }
+
+  /** What athlete-head.js reads. */
+  get uniforms() { return { uFaces: { value: this.faces }, uHair: { value: this.hair }, uHeads: { value: this.heads }, uRelief: { value: this.relief }, uMarks: { value: this.marks }, uWords: { value: this.words }, uLogos: { value: this.logos } }; }
 
   async load(base) {
     const font = new FontFace('PL Archivo', `url(${new URL('../ui/archivo.woff2', base)})`, { weight: '100 900', stretch: '62% 125%' });
     const ok = await font.load().then((x) => document.fonts.add(x), () => null);
     this.font = (ok ? '"PL Archivo", ' : '') + '"Arial Narrow", Arial, sans-serif';
     this.drawDigits();
-    [this.face] = await Promise.all([new THREE.TextureLoader().loadAsync(new URL('face.webp', base).href), this.drawLogos()]);
-    this.face.anisotropy = 4;
+    TEAMS.forEach((t, i) => this.write(this.words, i, t.nick.toUpperCase(), 1.02));
+    const picture = async (name) => { const t = await new THREE.TextureLoader().loadAsync(new URL(name, base).href); t.anisotropy = 4; return t; };
+    [this.faces, this.hair, this.heads, this.relief, this.marks] = await Promise.all([picture('faces.webp'), picture('hair.webp'), picture('heads.webp'), picture('helmet-relief.webp'), picture('helmet-marks.webp'), this.drawLogos()]);
+    this.faces.colorSpace = THREE.SRGBColorSpace; this.faces.flipY = this.hair.flipY = this.heads.flipY = false;
+    this.heads.minFilter = this.heads.magFilter = THREE.NearestFilter; this.heads.generateMipmaps = false;      // numbers, not a picture
     return this;
   }
 
@@ -96,17 +104,22 @@ export class Atlas {
 
   /** Writes a name into row i. Returns its width as a share of the row. */
   drawName(i, text) {
-    const { w, h, reach } = NAME, up = text.toUpperCase().slice(0, 14);
+    const up = text.toUpperCase().slice(0, 14);
     if (this.written[i]?.text === up) return this.written[i].width;
-    const ctx = this.nameBoard ||= board(w * OVER, h * OVER), data = this.names.image.data;
+    this.written[i] = { text: up, width: this.write(this.names, i, up, 1.02) };
+    return this.written[i].width;
+  }
+
+  /** Text as a distance field in row i of a picture; returns its width as a share of the row. */
+  write(to, i, up, size) {
+    const { w, h, reach } = NAME, ctx = this.nameBoard ||= board(w * OVER, h * OVER), data = to.image.data;
     ctx.clearRect(0, 0, w * OVER, h * OVER); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `condensed 800 ${h * OVER * 1.02}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = `${OVER * 4}px`;
+    ctx.font = `condensed 800 ${h * OVER * size}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = `${OVER * 4}px`;
     const full = ctx.measureText(up).width, fit = Math.min(1, (w * OVER * 0.95) / Math.max(1, full));
     ctx.save(); ctx.translate(w * OVER / 2, h * OVER * 0.54); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore();
     distanceField(ctx.getImageData(0, 0, w * OVER, h * OVER).data, w, h, reach, data, i * w * h, w);
-    this.names.needsUpdate = true;
-    this.written[i] = { text: up, width: Math.min(1, (full * fit) / (w * OVER) + 0.04) };
-    return this.written[i].width;
+    to.needsUpdate = true;
+    return Math.min(1, (full * fit) / (w * OVER) + 0.04);
   }
 
   async drawLogos() {
@@ -121,5 +134,5 @@ export class Atlas {
     t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = true;
   }
 
-  dispose() { this.digits.dispose(); this.names.dispose(); this.logos?.dispose(); this.face?.dispose(); }
+  dispose() { for (const t of [this.digits, this.names, this.words, this.logos, this.faces, this.hair, this.heads, this.relief, this.marks]) t?.dispose(); }
 }

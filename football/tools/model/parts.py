@@ -88,9 +88,21 @@ def both(v, tri):
 
 # --- skin -----------------------------------------------------------------------------------------------------------
 def head():
+    """uv: -1 and the number of the vertex / 10000, counted through all levels from 2 on: the column in heads.webp (face.py)."""
     v, tri = cut(BODY, BTRI, np.where(BODY[:, 1] > 1.60, 1.0, np.minimum(BODY[:, 1] - 1.455, (1.22 - pads.neck_ring(BODY[:, 0], BODY[:, 2])) * 0.09)))   # nothing under the pads
     v, tri = cloth.largest_piece(v, tri)
-    return Part(v, tri, SKIN, np.stack([np.full(len(v), -1.0), 0 * v[:, 0]], 1), (2000, 620, 170), 'head')
+    # the face keeps more triangles than the skull, which a helmet or hair covers
+    face = pads.ramp(v[:, 2], 0.045, 0.085) * pads.ramp(v[:, 1], 1.625, 1.655) * (1 - pads.ramp(v[:, 1], 1.800, 1.825))
+    face = np.maximum(face, 0.6 * pads.ramp(np.abs(v[:, 0]), 0.076, 0.082) * pads.ramp(v[:, 1], 1.70, 1.72))      # ears
+    face = np.maximum(face, 0.35 * pads.ramp(v[:, 1], 1.79, 1.82))
+    lv, o = [], 2
+    for n in (2300, 600, 150):
+        a, t = thin(v, tri, n, face)
+        good = np.linalg.norm(np.cross(a[t[:, 1]] - a[t[:, 0]], a[t[:, 2]] - a[t[:, 0]]), axis=1) > 1e-10
+        a, t = cloth.compact(a, t[good])
+        lv.append((a, t, np.stack([np.full(len(a), -1.0), (o + np.arange(len(a))) / 10000], 1)))
+        o += len(a)
+    return Part(lv[0][0], lv[0][1], SKIN, lv[0][2], None, 'head', levels=lv)
 
 
 def arms():
@@ -355,142 +367,210 @@ def shoes():
 
 # --- helmet ---------------------------------------------------------------------------------------------------------
 def shell():
-    path = os.path.join(WORK, 'shell.npz')
-    if not os.path.exists(path):
-        g, s, o, c = H.shell_field()
-        v, tri = g.mesh(s)
-        v, tri = cloth.largest_piece(v, tri)
-        np.savez_compressed(path, v=v, tri=tri, depth=g.sample(o, v))
-    d = np.load(path)
-    v = d['v']
-    return Part(v, d['tri'], SHELL, np.stack([d['depth'], np.abs(v[:, 0])], 1), (2700, 760, 230), 'rigid', morph=0)
+    """uv: distance to the smooth outer skin (0 outside, negative within the wall, -0.05 = a cushion), distance from the middle."""
+    g, s, o = H.shell_field()
+    v, tri = cloth.largest_piece(*g.mesh(s))
+    u = g.sample(o, v)
+    gp, p, _ = H.pads_field()
+    vp, tp = gp.mesh(p)
+    v, tri, u = np.concatenate([v, vp]), np.concatenate([tri, tp + len(v)]), np.concatenate([u, np.full(len(vp), -0.05)])
+    return Part(v, tri, SHELL, np.stack([u, np.abs(v[:, 0])], 1), (2900, 760, 230), 'rigid', morph=0)
 
 
-def tube(points, radius, sides, segs, flat=1.0, closed=False):
-    """A swept bar through points: rounded-off ends, 'flat' squashes the section along the outward direction."""
+def tube(points, radius, sides, segs, flat=1.0, out=None, caps=False):
+    """A swept bar through points; 'flat' squashes the section along the outward direction (out: one per point, or away from the head)."""
     from scipy.interpolate import CubicSpline
     P = np.array(points, float)
     t = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
     s = CubicSpline(t, P)
-    tt = np.linspace(0, t[-1], segs + 1)
+    # more cuts where the bar bends
+    tt = np.linspace(0, t[-1], 400)
+    k = np.cumsum(0.35 / segs * 0 + np.r_[0, np.linalg.norm(np.diff(s(tt, 1) / np.linalg.norm(s(tt, 1), axis=1, keepdims=True), axis=0), axis=1)] + 0.6 / 400)
+    tt = np.interp(np.linspace(k[0], k[-1], segs + 1), k, tt)
     c, d = s(tt), s(tt, 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
-    out = c - np.array([0, 1.735, 0.03])
-    out -= d * np.einsum('ij,ij->i', out, d)[:, None]
-    out /= np.linalg.norm(out, axis=1, keepdims=True)
-    b = np.cross(d, out)
+    o = c - np.array([0, 1.735, 0.03]) if out is None else CubicSpline(t, np.array(out, float))(tt)
+    o = o - d * np.einsum('ij,ij->i', o, d)[:, None]
+    o /= np.linalg.norm(o, axis=1, keepdims=True)
+    b = np.cross(d, o)
     v, tri = [], []
     for k in range(segs + 1):
         for i in range(sides):
             a = 2 * np.pi * (i + 0.5) / sides
-            v.append(c[k] + radius * (np.cos(a) * out[k] * flat + np.sin(a) * b[k]))
+            v.append(c[k] + radius * (np.cos(a) * o[k] * flat + np.sin(a) * b[k]))
     for k in range(segs):
         for i in range(sides):
             j = (i + 1) % sides
             a, e = k * sides, (k + 1) * sides
             tri += [[a + i, a + j, e + i], [a + j, e + j, e + i]]
+    if caps:
+        for i in range(1, sides - 1):
+            tri += [[0, i + 1, i], [segs * sides, segs * sides + i, segs * sides + i + 1]]
     return np.array(v), np.array(tri)
 
 
 def join(list_):
-    v, t, o = [], [], 0
-    for a, b in list_:
-        v.append(a); t.append(b + o); o += len(a)
-    return np.concatenate(v), np.concatenate(t)
+    """Meshes in one, each (v, tri) or (v, tri, uv)."""
+    v, t, w, o = [], [], [], 0
+    for a, b, *c in list_:
+        v.append(a); t.append(b + o); w.append(c[0] if c else np.zeros((len(a), 2))); o += len(a)
+    return np.concatenate(v), np.concatenate(t), np.concatenate(w)
 
 
-def cage(y, z, x=0.113, back=0.082, wide=0.94, rise=0.0):
-    """One bar around the front of the face at height y, z forward at the middle."""
-    half = [(x, y + rise, back), (x * wide * 0.97, y + rise * 0.6, back + (z - back) * 0.42), (x * 0.63, y + rise * 0.15, back + (z - back) * 0.84), (x * 0.26, y, z - 0.0015)]
-    return half + [(0, y, z)] + [(-a, b, c) for a, b, c in half[::-1]]
+def tag(mesh, a, b=0.0):
+    return mesh[0], mesh[1], np.tile([a, b], (len(mesh[0]), 1)).astype(float)
+
+
+# Face masks. One mesh holds the wires of every cage; each wire knows which cages it belongs to and the shader hides the
+# rest: 1 quarterback and kicker (two bars, open), 2 receiver and corner, 4 back, end and linebacker, 8 lineman.
+# Half a wire, from the clip on the shell to the middle of the face: (x, y, z).
+WIRES = [
+    (15, [(0.1130, 1.7560, 0.0840), (0.1100, 1.7655, 0.1110), (0.0975, 1.7765, 0.1420), (0.0710, 1.7850, 0.1665), (0.0340, 1.7886, 0.1800), (0.0, 1.7893, 0.1835)]),      # brow
+    (15, [(0.1115, 1.7480, 0.0840), (0.1110, 1.7380, 0.1100), (0.1010, 1.7240, 0.1465), (0.0720, 1.7135, 0.1800), (0.0330, 1.7092, 0.1965), (0.0, 1.7085, 0.2005)]),      # nose
+    (12, [(0.1075, 1.7010, 0.0850), (0.1065, 1.6975, 0.1120), (0.0950, 1.6915, 0.1480), (0.0660, 1.6868, 0.1810), (0.0300, 1.6845, 0.1972), (0.0, 1.6840, 0.2010)]),      # lip
+    (14, [(0.1060, 1.6935, 0.0850), (0.1020, 1.6815, 0.1150), (0.0880, 1.6695, 0.1500), (0.0600, 1.6610, 0.1800), (0.0280, 1.6568, 0.1935), (0.0, 1.6560, 0.1970)]),      # mouth
+    (15, [(0.1040, 1.6860, 0.0850), (0.0965, 1.6630, 0.1130), (0.0800, 1.6420, 0.1420), (0.0530, 1.6280, 0.1660), (0.0250, 1.6212, 0.1785), (0.0, 1.6200, 0.1810)]),      # chin
+]
+# Wires that run up and down, on both sides unless x = 0.
+UPRIGHT = [
+    (15, [(0.0870, 1.7805, 0.1545), (0.0940, 1.7520, 0.1580), (0.0930, 1.7205, 0.1575), (0.0875, 1.6900, 0.1575), (0.0800, 1.6640, 0.1580), (0.0690, 1.6355, 0.1540)]),    # beside the eyes
+    (14, [(0.0290, 1.7090, 0.1975), (0.0290, 1.6845, 0.1978), (0.0282, 1.6568, 0.1938), (0.0262, 1.6213, 0.1785)]),
+    (8, [(0.0590, 1.7110, 0.1875), (0.0585, 1.6860, 0.1865), (0.0555, 1.6602, 0.1833), (0.0500, 1.6272, 0.1680)]),
+    (1, [(0.0, 1.7085, 0.2005), (0.0, 1.6830, 0.2015), (0.0, 1.6560, 0.1965), (0.0, 1.6200, 0.1810)]),
+    (8, [(0.0, 1.7893, 0.1835), (0.0, 1.7640, 0.1950), (0.0, 1.7350, 0.2000), (0.0, 1.7085, 0.2005)]),
+]
+
+
+def screw(z, y, l, lift):
+    """A clip on the shell: a rounded block with a groove for the wires, and the head of its screw."""
+    p, n = H.side_point(z, y)
+    n = n * [1, 0.25, 1]
+    n /= np.linalg.norm(n)
+    t = np.array([0, 1.0, 0]) - n * n[1]
+    t /= np.linalg.norm(t)
+    f = np.cross(t, n)
+    M = np.stack([f, t, n])                    # along the head, up, out
+    if l == 2:
+        return []
+    k = np.array([[a, b] for a, b in ((1, .55), (.55, 1), (-.55, 1), (-1, .55), (-1, -.55), (-.55, -1), (.55, -1), (1, -.55))]) if l == 0 else np.array([[1, 1], [-1, 1], [-1, -1], [1, -1]], float)
+    m = len(k)
+    rings = [np.c_[k * [0.0145, 0.0125], np.full(m, -0.002)], np.c_[k * [0.0145, 0.0125], np.full(m, lift * 0.72)], np.c_[k * [0.0118, 0.0100], np.full(m, lift)]]
+    v = np.concatenate(rings) @ M + p
+    tri = [[a, b, c] for r in range(2) for i in range(m) for a, b, c in ((r * m + i, r * m + (i + 1) % m, (r + 1) * m + i), (r * m + (i + 1) % m, (r + 1) * m + (i + 1) % m, (r + 1) * m + i))]
+    tri += [[2 * m, 2 * m + i, 2 * m + i + 1] for i in range(1, m - 1)]
+    out = [tag((v, np.array(tri)), 0.15, 0.1)]
+    if l == 0:                                 # uv of the screw head: 0.2 and more = steel, how far round
+        a = 2 * np.pi * np.arange(8) / 8
+        c = np.c_[np.cos(a), np.sin(a)]
+        w = np.concatenate([np.c_[c * 0.0066, np.full(8, lift - 0.001)], np.c_[c * 0.0056, np.full(8, lift + 0.0016)], [[0, 0, lift + 0.0022]]]) @ M + p
+        q = [[i, (i + 1) % 8, 8 + i] for i in range(8)] + [[(i + 1) % 8, 8 + (i + 1) % 8, 8 + i] for i in range(8)] + [[8 + i, 8 + (i + 1) % 8, 16] for i in range(8)]
+        out.append(tag((w, np.array(q)), 0.15, 0.2))
+    return out
 
 
 def mask_level(l):
-    sides, seg, vs, r = ((6, 16, 5, 0.0041), (4, 9, 3, 0.0044), (3, 5, 2, 0.0056))[l]
-    bars = [
-        tube(cage(1.7270, 0.2000, back=0.0740, x=0.1165), r, sides, seg),
-        tube(cage(1.6965, 0.2010, back=0.0850, x=0.1140), r, sides, seg),
-        tube(cage(1.6640, 0.1940, back=0.0920, x=0.1060, rise=0.012), r, sides, seg),
-    ]
-    if l < 2:
-        bars.append(tube(cage(1.6440, 0.1760, back=0.1000, x=0.0880, rise=0.022), r, sides, seg))
-    for m in (1, -1):
-        bars.append(tube([(m * 0.036, 1.7270, 0.1985), (m * 0.0345, 1.6965, 0.1990), (m * 0.032, 1.6640, 0.1915), (m * 0.028, 1.6440, 0.1735)], r, sides, vs))
+    sides, seg, vs, r = ((5, 15, 7, 0.0034), (3, 9, 3, 0.0039), (3, 5, 2, 0.0050))[l]
+    out = []
+    for bits, half in WIRES:
+        if l == 2 and bits == 12:
+            continue
+        out.append(tag(tube(half + [(-x, y, z) for x, y, z in half[-2::-1]], r, sides, seg), bits * 0.01))
+    for bits, p in UPRIGHT:
+        if l == 2 and bits != 15:
+            continue
+        for m in (1, -1) if p[0][0] else (1,):
+            out.append(tag(tube([(m * x, y, z) for x, y, z in p], r, sides, vs + 2 if bits == 15 and l < 2 else vs), bits * 0.01))
+    for z, y in H.SCREWS:
+        for v, t, uv in screw(z - 0.012, y, l, 0.0085):
+            out += [(v, t, uv), (mirror(v), t[:, ::-1], uv)]
+    for m in (1, -1):                          # two loops hold the brow wire under the bumper
         if l < 2:
-            bars.append(tube([(m * 0.0800, 1.8280, 0.1290), (m * 0.0925, 1.8080, 0.1395), (m * 0.0995, 1.7700, 0.1440), (m * 0.1020, 1.7270, 0.1370), (m * 0.0990, 1.6965, 0.1340), (m * 0.0900, 1.6700, 0.1330)], r, sides, vs + 2))
-    if l == 0:  # clips that hold the cage on the shell
-        for m in (1, -1):
-            for p in ((0.1165, 1.727, 0.071), (0.1145, 1.6965, 0.082)):
-                q = np.array(p) * [m, 1, 1]
-                v, t = sphere(8, 5)
-                bars.append((v * [0.0045, 0.0075, 0.0110] + q, t))
-        for x in (0.079, -0.079):
-            v, t = sphere(8, 5)
-            bars.append((v * [0.0080, 0.0095, 0.0070] + [x, 1.8270, 0.1290], t))
-    return join(bars)
+            out.append(tag(tube([(m * 0.036, 1.7985, 0.1630), (m * 0.036, 1.7955, 0.1765), (m * 0.036, 1.7885, 0.1842), (m * 0.036, 1.7830, 0.1775), (m * 0.036, 1.7850, 0.1620)], 0.0066, (5, 3)[l], (6, 4)[l], flat=0.38), 0.15, 0.1))
+    return join(out)
 
 
 def mask():
+    """uv: 0.01 * the cages a wire belongs to; 0 wire, 0.1 plastic clip, 0.2 steel."""
     lv = [mask_level(l) for l in range(3)]
-    return Part(lv[0][0], lv[0][1], MASK, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
-
-
-def bull():
-    """The extra bar down the middle that linemen wear."""
-    lv = [tube([(0.0, 1.8240, 0.1650), (0.0, 1.8060, 0.1850), (0, 1.7700, 0.1985), (0.0, 1.7270, 0.2000)], r, n, k) for n, k, r in ((7, 8, 0.0040), (4, 4, 0.0044), (3, 2, 0.0056))]
-    return Part(*lv[0], BULL, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+    return Part(lv[0][0], lv[0][1], MASK, lv[0][2], None, 'rigid', levels=lv, morph=0)
 
 
 def strap():
-    """Chin cup and the four straps that hold it."""
-    g = F.Grid((-0.055, 1.625, 0.05), (0.055, 1.705, 0.165), 0.0025)
+    """Chin cup, the four straps that hold it and their buckles. uv: 0 webbing, 0.1 cup, 0.2 plastic, 0.3 steel; across the webbing."""
+    from scipy.interpolate import PchipInterpolator
+    g = F.Grid((-0.064, 1.612, 0.030), (0.064, 1.710, 0.176), 0.0022)
     k = (gw('head', 'neck') > 0.5)[BTRI].all(1)
     v0, t0 = cloth.compact(BODY, BTRI[k])
-    d = F.mesh_sdf(g, v0, t0)
-    s = F.blur(d, 0.004, g.step)
+    s = F.blur(F.close(F.mesh_sdf(g, v0, t0), 0.014, g.step), 0.0050, g.step)
     P = np.stack([np.abs(g.X), g.Y, g.Z], -1)
-    zone = F.ellipsoid(P, (0, 1.658, 0.135), (0.036, 0.024, 0.045))
-    cup = F.smax(F.smax(s - 0.0070, -(s - 0.0015), 0.002), zone, 0.004)
-    v, tri = g.mesh(cup)
-    v, tri = cloth.largest_piece(v, tri)
+    rim = 1.6835 - 0.0060 * np.exp(-(g.X / 0.016) ** 2) - 0.10 * np.maximum(P[..., 0] - 0.030, 0)
+    zone = F.smax(F.ellipsoid(P, (0, 1.6560, 0.1240), (0.0480, 0.0400, 0.0500)), g.Y - rim, 0.006)
+    edge = 0.0016 * np.exp(-(zone / 0.0035) ** 2)          # a rolled rim
+    cup = F.smax(F.smax(s - 0.0085 - edge, -(s - 0.0010), 0.0030), zone, 0.0035)
+    v, tri = cloth.largest_piece(*g.mesh(cup))
     lv = []
     for l in range(3):
-        parts = []
-        if l == 0:
-            parts.append(thin(v, tri, 260))
-        elif l == 1:
-            parts.append(thin(v, tri, 70))
-        if l < 2:
-            sd, sg = ((4, 8), (3, 4))[l]
-            for m in (1, -1):
-                parts.append(tube([(m * 0.030, 1.664, 0.132), (m * 0.066, 1.680, 0.116), (m * 0.098, 1.698, 0.104), (m * 0.1155, 1.712, 0.080), (m * 0.1205, 1.718, 0.058)], 0.0060, sd, sg, flat=0.25))
-                parts.append(tube([(m * 0.030, 1.655, 0.130), (m * 0.062, 1.654, 0.112), (m * 0.094, 1.664, 0.100), (m * 0.1125, 1.672, 0.074), (m * 0.1180, 1.680, 0.050)], 0.0060, sd, sg, flat=0.25))
-                if l == 0:
-                    for c in ((0.1200, 1.718, 0.058), (0.1175, 1.680, 0.050)):
-                        a, t = sphere(8, 5)
-                        parts.append((a * [0.0030, 0.0075, 0.0075] + np.array(c) * [m, 1, 1], t))
-        lv.append(join(parts) if parts else (np.zeros((0, 3)), np.zeros((0, 3), int)))
-    return Part(lv[0][0], lv[0][1], STRAP, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+        parts = [tag(thin(v, tri, (420, 96, 0)[l]), 0.1)] if l < 2 else []
+        for path in STRAPS if l < 2 else []:
+            pts, n = [], []
+            for q in path:
+                if len(q) == 3 and q[2] > 0.02:    # in front of the shell: a point in space
+                    pts.append(np.array(q)); n.append(np.array([q[0], 0, 0.55 * (q[2] - 0.05)]))
+                else:
+                    p, m = H.side_point(q[0], q[1], q[2])
+                    pts.append(p); n.append(m)
+            t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+            tt = np.linspace(0, t[-1], (19, 7)[l])
+            pts = PchipInterpolator(t, np.array(pts))(tt)
+            n = PchipInterpolator(t, np.array([q / np.linalg.norm(q) for q in n]))(tt)
+            w = tube(pts, 0.0135, 4, (10, 5)[l], flat=0.13, out=n, caps=True)
+            across = np.tile([0.5, -0.5, -0.5, 0.5], len(w[0]) // 4)
+            uv = np.stack([0 * across, across], 1)
+            parts += [(w[0], w[1], uv), (mirror(w[0]), w[1][:, ::-1], uv)]
+            if l == 0:                         # the buckle: a small plate with a press stud
+                p, m = H.side_point(path[-1][0], path[-1][1], 0.0050)
+                a = 2 * np.pi * (np.arange(8) + 0.5) / 8
+                t = np.cross(m, [0, 1.0, 0]); t /= np.linalg.norm(t)
+                b = np.cross(t, m)
+                for r, h, kind in ((0.0100, 0.0, 0.2), (0.0050, 0.0022, 0.3)):
+                    ring = lambda q, o: p + m * o + q * (np.cos(a)[:, None] * t + np.sin(a)[:, None] * b)
+                    c = np.concatenate([ring(r, h - 0.0045), ring(r * 0.93, h), [p + m * (h + 0.0004)]])
+                    q = np.array([[i, (i + 1) % 8, 8 + i] for i in range(8)] + [[(i + 1) % 8, 8 + (i + 1) % 8, 8 + i] for i in range(8)] + [[8 + i, 8 + (i + 1) % 8, 16] for i in range(8)])
+                    if np.dot(np.cross(c[q[0][1]] - c[q[0][0]], c[q[0][2]] - c[q[0][0]]), c[0] - p - m * np.dot(c[0] - p, m)) < 0:
+                        q = q[:, ::-1]
+                    parts += [tag((c, q), kind), tag((mirror(c), q[:, ::-1]), kind)]
+        lv.append(join(parts) if parts else (np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 2))))
+    return Part(lv[0][0], lv[0][1], STRAP, lv[0][2], None, 'rigid', levels=lv, morph=0)
+
+
+# The straps from the cup over the jaw flap to their studs: points in space (x, y, z) in front of the shell, then (z, y, height over the skin).
+STRAPS = [
+    [(0.0330, 1.6700, 0.1420), (0.0480, 1.6740, 0.1310), (0.0650, 1.6800, 0.1190), (0.0830, 1.6885, 0.1070), (0.0880, 1.7050, 0.0060), (0.0680, 1.7300, 0.0052), (0.0420, 1.7600, 0.0048), (H.SNAPS[0][0], H.SNAPS[0][1], 0.0048)],
+    [(0.0350, 1.6500, 0.1330), (0.0500, 1.6495, 0.1220), (0.0660, 1.6510, 0.1120), (0.0830, 1.6560, 0.1000), (0.0820, 1.6660, 0.0056), (0.0550, 1.6800, 0.0050), (0.0200, 1.6980, 0.0048), (H.SNAPS[1][0], H.SNAPS[1][1], 0.0048)],
+]
 
 
 def visor():
+    """A curved shield behind the brow wire, over the eyes."""
+    from scipy.interpolate import CubicSpline
     lv = []
-    for nx, ny in ((14, 4), (6, 2), (4, 1)):
+    top, low = np.array(WIRES[0][1]), np.array(WIRES[1][1])
+    for nx, ny in ((16, 4), (6, 2), (4, 1)):
         v, tri = [], []
         for j in range(ny + 1):
-            y = 1.7360 + 0.0790 * j / ny
-            bulge = 0.006 * (1 - (2 * j / ny - 1) ** 2)
-            pts = np.array(cage(y, 0.178 + bulge - 0.022 * (j / ny), x=0.1100, back=0.092))
-            from scipy.interpolate import CubicSpline
-            t = np.linspace(0, 1, len(pts))
-            v += list(CubicSpline(t, pts)(np.linspace(0, 1, nx + 1)))
+            t = j / ny
+            half = (low * (1 - t) + top * t)[1:] * [0.965, 1, 1] - [0, 0.002 * (1 - 2 * t), 0.0065 - 0.0050 * 4 * t * (1 - t)]
+            pts = np.concatenate([half, (half * [-1, 1, 1])[-2::-1]])
+            s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
+            v += list(CubicSpline(s, pts)(np.linspace(0, s[-1], nx + 1)))
         for j in range(ny):
             for i in range(nx):
                 a = j * (nx + 1) + i
                 b = a + nx + 1
                 tri += [[a, b, a + 1], [a + 1, b, b + 1]]
-        lv.append((np.array(v), np.array(tri)))
-    return Part(lv[0][0], lv[0][1], VISOR, np.zeros((len(lv[0][0]), 2)), None, 'rigid', levels=lv, morph=0)
+        v = np.array(v)
+        lv.append((v, np.array(tri), np.stack([v[:, 0], v[:, 1] - 1.75], 1)))
+    return Part(lv[0][0], lv[0][1], VISOR, lv[0][2], None, 'rigid', levels=lv, morph=0)
 
 
 # --- officials and coaches ------------------------------------------------------------------------------------------
@@ -560,8 +640,8 @@ def cap():
 
 
 # --- thinning -------------------------------------------------------------------------------------------------------
-def thin(v, tri, count):
-    """Quadric edge collapse down to about count triangles, symmetric left to right."""
+def thin(v, tri, count, keep=None):
+    """Quadric edge collapse down to about count triangles, symmetric left to right. keep: 0..1 per vertex, more stays where it is 1."""
     import bpy
     if len(tri) <= count:
         return np.array(v), np.array(tri)
@@ -578,6 +658,11 @@ def thin(v, tri, count):
     m = ob.modifiers.new('d', 'DECIMATE')
     m.ratio = count / len(tri)
     m.use_symmetry = True
+    if keep is not None:
+        g = ob.vertex_groups.new(name='keep')
+        for q in range(11):
+            g.add(np.flatnonzero(np.round(keep * 10) == q).tolist(), q * 0.09, 'REPLACE')
+        m.vertex_group, m.invert_vertex_group, m.vertex_group_factor = 'keep', True, 0.03
     m.symmetry_axis = 'X'
     m.use_collapse_triangulate = True
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -593,7 +678,7 @@ def thin(v, tri, count):
     return vo.reshape(-1, 3).astype(float), to.reshape(-1, 3).astype(np.int64)
 
 
-PLAYER = ['head', 'arms', 'eyes', 'jersey', 'pants', 'belt', 'towel', 'socks', 'shoes', 'shell', 'mask', 'bull', 'strap', 'visor']
+PLAYER = ['head', 'arms', 'eyes', 'jersey', 'pants', 'belt', 'towel', 'socks', 'shoes', 'shell', 'mask', 'strap', 'visor']
 STAFF = ['head', 'arms', 'eyes', 'shirt', 'slacks', 'belt', 'shoes', 'cap']
 
 
@@ -602,8 +687,8 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, cage, mask_level, thin))
-    files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [pads.__file__, H.__file__]
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin)) + repr((WIRES, UPRIGHT, STRAPS))
+    files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [H.__file__ if name in ('shell', 'mask', 'strap', 'visor') else pads.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')
     if os.path.exists(path):

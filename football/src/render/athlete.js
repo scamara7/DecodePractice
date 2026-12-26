@@ -54,8 +54,8 @@ export class AthleteRenderer {
     this.bones = new Float32Array(PEOPLE * ROW * 4);
     this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
-      uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, uLogos: { value: assets.atlas.logos }, uFace: { value: assets.atlas.face },
-      uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 },
+      uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
+      uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
     this.material = athleteMaterial(assets.header, this.uniforms);
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
@@ -116,8 +116,9 @@ export class AthleteRenderer {
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
 
-  /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. */
-  update(camera) {
+  /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. ball: what everybody looks at, {x, y, z}. */
+  update(camera, ball) {
+    if (ball) this.uniforms.uBall.value.copy(ball);
     const b = BUDGET[tierOf(this.quality)], { centre, distance, order } = this, e = camera.matrixWorld.elements;
     camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix, camera.coordinateSystem);

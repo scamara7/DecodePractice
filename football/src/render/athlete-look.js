@@ -34,9 +34,13 @@ export const SLOT = {
   wear: 30,      // grass 0..1, mud 0..1, ink on the arms 0..1, beard + 8 * hair + 64 * shirt under the pads
   plate: 31,     // bumpers of the helmet, row of the team's word
   word: 32,      // colour of that word and of the number on the back of the helmet (-1 = none)
-  head: 33,      // face, cage (one bit), hair that falls out of the helmet, marks of hits on the shell 0..1
+  head: 33,      // which of the men in faces.webp, cage (one bit), hair that falls out of the helmet, marks of hits on the shell 0..1
+  mouth: 34,     // mouth guard, 1 = between his teeth
 };
-export const SLOTS = 34;
+export const SLOTS = 35;
+
+/** Men of tools/model/face.py by tone of skin, from light to dark, and which of them look right on a heavy body. */
+const MEN = [[6, 7, 8, 9, 10, 11], [8, 10, 5], [5, 4, 0], [0, 1, 2, 3, 4]], BROAD = [2, 3, 5, 7, 11];
 
 /** Face masks by position, as bits: 1 two bars and an open view, 2 three bars, 4 a closed mouth, 8 full cage. */
 const CAGE = { QB: 1, K: 1, P: 1, WR: 2, CB: 2, FS: 2, SS: 4, HB: 4, FB: 4, TE: 4, OLB: 4, MLB: 4, LS: 4, T: 8, G: 8, C: 8, DT: 8, DE: 8 };
@@ -44,12 +48,12 @@ const CAGE = { QB: 1, K: 1, P: 1, WR: 2, CB: 2, FS: 2, SS: 4, HB: 4, FB: 4, TE: 
 /** What a man wears on an arm. */
 export const ARM = { bare: 0, sleeve: 1, elbow: 2, wrist: 3, fore: 4, biceps: 5, tape: 6, card: 7 };
 // Beards by number: 0 none, 1 stubble, 2 full, 3 around the mouth, 4 moustache.
-const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3 };
+const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4 }, VOLUME = [0, 0.005, 0.009, 0.028, 0.004];      // how far it stands off, metres
 
 /** Switches for whole parts, packed into figure.z as bits. */
 export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8 };
 
-const SKIN = ['#EBC4A8', '#D6A583', '#B5825D', '#8C5F42', '#66432F', '#472D21', '#311E17'].map((c) => new THREE.Color(c));
+const SKIN = ['#E8C2A8', '#D4A585', '#BA8C6A', '#97704F', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
 const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
 const KIND = { player: 0, official: 1, coach: 2 };
 
@@ -83,7 +87,8 @@ export class LookTable {
     const bright = (c) => { _c.set(c); return 0.3 * _c.r + 0.6 * _c.g + 0.1 * _c.b; }, cell = TEAMS.findIndex((t) => t.id === team.id), base = cell % 3 === 1 ? H.mask : H.shell, light = bright(base) > 0.25;
     put(SLOT.plate, base, Math.max(0, cell));
     put(SLOT.word, [H.mask, s[0]?.[0], s[1]?.[0], light ? '#101113' : '#F2F2EF'].filter(Boolean).sort((x, y) => Math.abs(bright(y) - bright(base)) - Math.abs(bright(x) - bright(base)))[0], look.number == null ? -1 : 0);
-    raw(SLOT.head, 0, CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
+    const men = MEN[Math.min(3, Math.floor(Math.max(0, Math.min(0.999, look.skin ?? seed)) * 4))], broad = men.filter((m) => BROAD.includes(m)), few = look.bulk > 0.62 && broad.length > 1 ? broad : men;
+    raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
 
     if (kind === 0) {
       put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, team.numerals === 'plain' ? 1 : 0); put(SLOT.collar, J.collar || J.base);
@@ -113,6 +118,8 @@ export class LookTable {
     const sleeves = { long: 1, elbow: 2, wrist: 3 }[look.sleeves] ?? (look.sleeves === true ? 1 : Number(look.sleeves) || 0);
     put(SLOT.under, rnd(9) < 0.3 ? '#F0F0EE' : rnd(9) < 0.55 ? '#121316' : u.under || '#111111');
 
+    put(SLOT.mouth, pick(rnd(24), ['#F2F2EE', 0.35, u.gloves || '#F2F2F0', 0.25, '#B7E23A', 0.15, '#17181A', 0.25]), kind === 0 && !hat && look.pos !== 'QB' && rnd(25) < 0.42 ? 1 : 0);
+
     const tone = Math.max(0, Math.min(1, look.skin ?? seed)) * (SKIN.length - 1), k = Math.min(SKIN.length - 2, Math.floor(tone)), o = row + SLOT.skin * 4;
     _c.copy(SKIN[k]).lerp(SKIN[k + 1], tone - k); d[o] = _c.r; d[o + 1] = _c.g; d[o + 2] = _c.b; d[o + 3] = 1;
     const grey = kind && seed > 0.45;
@@ -135,9 +142,10 @@ export class LookTable {
   /** Everything about a man that is his own and not his team's: build, face, beard, tape, sleeves, braces. */
   style(raw, look, { kind, bulk, sleeves, rnd, tone }) {
     const pos = look.pos || '', line = bulk > 0.62 && kind === 0, qb = pos === 'QB', age = kind ? 0.5 : 0;
+    const hair = pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.16 + age * 0.2, HAIR.short, 0.27, HAIR.fade, 0.32 - age * 0.3, HAIR.afro, 0.25 - age * 0.3, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
     // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next
     const fat = clamp01((bulk - 0.42) / 0.5);
-    raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), fat * (0.6 + 0.5 * rnd(3)), kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), 0);
+    raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), fat * (0.6 + 0.5 * rnd(3)), kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), VOLUME[hair] * (0.7 + 0.6 * rnd(26)));
     raw(SLOT.face, wide(rnd(5)) * 0.8 + fat * 0.7, wide(rnd(6)) * 0.7 + (tone - 0.45) * 0.7, wide(rnd(7)), wide(rnd(8)) * 0.6 + fat * 0.9);
     let L = ARM.bare, R = ARM.bare, knee = 0, sock = 0;
     if (kind === 0) {
@@ -150,7 +158,6 @@ export class LookTable {
     }
     raw(SLOT.gear, L, R, knee, sock);
     const beard = pick(rnd(16), kind === 1 ? [0, 0.8, 1, 0.2] : tone > 0.4 ? [0, 0.18, 1, 0.24, 2, 0.32, 3, 0.18, 4, 0.08] : [0, 0.28, 1, 0.30, 2, 0.30, 3, 0.07, 4, 0.05]);
-    const hair = pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.18, HAIR.short, 0.27, HAIR.fade, 0.30, HAIR.afro, 0.25] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.62, HAIR.fade, 0.30]);
     const tee = kind ? 0 : rnd(18) < 0.62 ? 1 : 0, ink = kind || rnd(19) > 0.5 ? 0 : 0.5 + rnd(20) * 0.5;
     raw(SLOT.wear, look.grass || 0, look.mud || 0, ink, beard + 8 * hair + 64 * tee);
   }

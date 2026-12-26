@@ -88,9 +88,21 @@ def both(v, tri):
 
 # --- skin -----------------------------------------------------------------------------------------------------------
 def head():
+    """uv: -1 and the number of the vertex / 10000, counted through all levels from 2 on: the column in heads.webp (face.py)."""
     v, tri = cut(BODY, BTRI, np.where(BODY[:, 1] > 1.60, 1.0, np.minimum(BODY[:, 1] - 1.455, (1.22 - pads.neck_ring(BODY[:, 0], BODY[:, 2])) * 0.09)))   # nothing under the pads
     v, tri = cloth.largest_piece(v, tri)
-    return Part(v, tri, SKIN, np.stack([np.full(len(v), -1.0), 0 * v[:, 0]], 1), (2000, 620, 170), 'head')
+    # the face keeps more triangles than the skull, which a helmet or hair covers
+    face = pads.ramp(v[:, 2], 0.045, 0.085) * pads.ramp(v[:, 1], 1.625, 1.655) * (1 - pads.ramp(v[:, 1], 1.800, 1.825))
+    face = np.maximum(face, 0.6 * pads.ramp(np.abs(v[:, 0]), 0.076, 0.082) * pads.ramp(v[:, 1], 1.70, 1.72))      # ears
+    face = np.maximum(face, 0.35 * pads.ramp(v[:, 1], 1.79, 1.82))
+    lv, o = [], 2
+    for n in (2300, 600, 150):
+        a, t = thin(v, tri, n, face)
+        good = np.linalg.norm(np.cross(a[t[:, 1]] - a[t[:, 0]], a[t[:, 2]] - a[t[:, 0]]), axis=1) > 1e-10
+        a, t = cloth.compact(a, t[good])
+        lv.append((a, t, np.stack([np.full(len(a), -1.0), (o + np.arange(len(a))) / 10000], 1)))
+        o += len(a)
+    return Part(lv[0][0], lv[0][1], SKIN, lv[0][2], None, 'head', levels=lv)
 
 
 def arms():
@@ -651,8 +663,8 @@ def cap():
 
 
 # --- thinning -------------------------------------------------------------------------------------------------------
-def thin(v, tri, count):
-    """Quadric edge collapse down to about count triangles, symmetric left to right."""
+def thin(v, tri, count, keep=None):
+    """Quadric edge collapse down to about count triangles, symmetric left to right. keep: 0..1 per vertex, more stays where it is 1."""
     import bpy
     if len(tri) <= count:
         return np.array(v), np.array(tri)
@@ -669,6 +681,11 @@ def thin(v, tri, count):
     m = ob.modifiers.new('d', 'DECIMATE')
     m.ratio = count / len(tri)
     m.use_symmetry = True
+    if keep is not None:
+        g = ob.vertex_groups.new(name='keep')
+        for q in range(11):
+            g.add(np.flatnonzero(np.round(keep * 10) == q).tolist(), q * 0.09, 'REPLACE')
+        m.vertex_group, m.invert_vertex_group, m.vertex_group_factor = 'keep', True, 0.03
     m.symmetry_axis = 'X'
     m.use_collapse_triangulate = True
     ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())

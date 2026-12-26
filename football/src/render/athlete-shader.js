@@ -12,8 +12,8 @@ import { headPaint } from './athlete-head.js';
 const vertexHead = (paint, header) => /* glsl */`
 attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
 attribute vec2 aWho;       // row of this person, how far his chest is turned against his hips
-uniform highp sampler2D uBones, uLook;
-vec3 athNormal, athPosition, athBind;
+uniform highp sampler2D uBones, uLook, uHeads;
+vec3 athNormal, athPosition, athBind, athTurn; float athSky = -1.0;      // athSky: open sky when it differs from the file
 // How far the belly stands out at height y of the trunk
 float bellyAt(float y) { return smoothstep(0.92, 1.09, y) * (1.0 - smoothstep(1.15, 1.40, y)); }
 // Pushes p away from the line a-b by a share of its distance; keep = 0..1 fades it in and out along the line
@@ -41,8 +41,14 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   } else if (part == ${paint.SKIN} && !head) {
     float fore = dot(q - A1, normalize(A2 - A1)); vec3 t = fore < 0.0 ? thicken(q, A0, A1, 0.17 * b.y) : thicken(q, A1, A2, 0.17 * b.y * (1.0 - smoothstep(0.05, 0.21, fore)));
     p = vec3(side * t.x, t.yz);
-  } else if (head) {
-    vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0);
+  } else if (head || part == ${paint.EYE}) {
+    // his own skull, nose, jaw and lips: see heads.webp in tools/model/face.py
+    int man = int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).x + 0.5) * 2, k = head ? int(aPaint.z + 0.5) : p.x > 0.0 ? 0 : 1; bool shod = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.helmet}) != 0;
+    vec3 d = (texelFetch(uHeads, ivec2(k, man), 0).rgb * 255.0 - 128.0) * ${f(0.032 / 127)};
+    if (shod && head) d *= 1.0 - 0.6 * smoothstep(1.692, 1.672, p.y) * smoothstep(0.06, 0.09, p.z);         // the cup of the strap holds the chin
+    p += d; if (!head) return;
+    n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); if (!shod) athSky = texelFetch(uHeads, ivec2(k, 24), 0).r;
+    vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
     p.xz += (p.xz - vec2(0.0, -0.012)) * vec2(0.26, 0.14) * b.z * neck;
     float face = smoothstep(-0.01, 0.05, p.z);
@@ -53,7 +59,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     p.z += 0.0055 * f.z * chin; p.y -= 0.0060 * (f.z + 0.4 * f.w) * chin;
     p.z += 0.0035 * f.z * smoothstep(1.752, 1.766, y) * (1.0 - smoothstep(1.775, 1.795, y)) * smoothstep(0.07, 0.10, p.z);      // brow
     if ((int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.helmet | PARTS.cap}) == 0 && b.w > 0.0) {
-      float line = mix(1.728, 1.838, smoothstep(-0.03, 0.095, p.z)), hair = smoothstep(line, line + 0.022, y) * (1.0 - smoothstep(0.076, 0.082, q.x) * (1.0 - smoothstep(1.785, 1.80, y)));
+      float line = mix(1.700, 1.836, smoothstep(-0.03, 0.095, athBind.z)), hair = smoothstep(line, line + 0.012 + b.w * 1.4, athBind.y) * (1.0 - smoothstep(0.074, 0.080, q.x) * (1.0 - smoothstep(1.785, 1.80, athBind.y)));
       p += normalize(vec3(p.x, (y - 1.76) * 1.05, p.z - 0.005)) * hair * b.w * (1.0 + 0.10 * sin(p.x * 260.0) * sin(p.y * 230.0) * sin(p.z * 250.0));
     }
   }
@@ -68,6 +74,7 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
+  athTurn = n;
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];
@@ -95,7 +102,7 @@ varying vec4 vPaint;
 flat varying ivec2 vId;
 varying float vTwist;
 uniform highp sampler2D uLook, uBones;
-uniform sampler2D uDigits, uNames, uLogos, uFace, uFolds;
+uniform sampler2D uDigits, uNames, uLogos, uFolds;
 uniform float uPeople, uDetail, uWet;
 // slope: change of height from pixel to pixel, for folds that come as slopes; turn: a normal of the head in the modelling pose instead of the mesh's own, or 0; coat: clear lacquer on top
 struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; vec3 turn; float coat; };
@@ -137,7 +144,7 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
 // From the modelling pose to the camera's view, for things that sit on the head.
 vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
 ${clothPaint(P, J)}
-${headPaint(P)}
+${headPaint(P, head)}
 void uniformPaint(inout Paint o) {
   int part = vId.x;
   vec3 p = vBind, bn = normalize(vBindNormal);
@@ -185,7 +192,7 @@ export function athleteMaterial(header, uniforms) {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = swap(s.vertexShader, {
       '#include <common>': '#include <common>\n' + vertexHead(P, header) + vertexVaryings, ...skinned,
-      '#include <project_vertex>': '#include <project_vertex>\n vBind = athBind; vBindNormal = normal; vTwist = aWho.y; vPaint = vec4(aPaint.yz * 1e-4, mod(aPaint.w, 256.0) / 255.0, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5));',
+      '#include <project_vertex>': '#include <project_vertex>\n vBind = athBind; vBindNormal = athTurn; vTwist = aWho.y; vPaint = vec4(aPaint.yz * 1e-4, athSky < 0.0 ? mod(aPaint.w, 256.0) / 255.0 : athSky, floor(aPaint.w / 256.0) * 0.01); vId = ivec2(int(aPaint.x + 0.5), int(aWho.x + 0.5));',
     });
     s.fragmentShader = swap(s.fragmentShader, {
       '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints, header.bones.indexOf('head') * 3),
@@ -206,8 +213,13 @@ export function athleteMaterial(header, uniforms) {
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;
-        reflectedLight.directDiffuse *= mix(vec3(1.0), vec3(1.10, 0.97, 0.93), pt.skin);
-        reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vec3(0.22, 0.05, 0.02) * pt.skin;`,
+        reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vec3(0.16, 0.04, 0.02) * pt.skin;
+        #if NUM_DIR_LIGHTS > 0
+        if (pt.skin > 0.0) for (int i = 0; i < NUM_DIR_LIGHTS; i++) {      // light wanders through skin: past the edge of the shadow it is still there, and red
+          float l = dot(normal, directionalLights[i].direction); vec3 far = vec3(0.25, 0.11, 0.07);
+          reflectedLight.directDiffuse += (saturate((l + far) / (1.0 + far)) - saturate(l)) * directionalLights[i].color * BRDF_Lambert(material.diffuseContribution) * pt.skin * sky;
+        }
+        #endif`,
     });
   };
   return m;
@@ -217,7 +229,7 @@ export function athleteMaterial(header, uniforms) {
 export function athleteDepthMaterial(header, uniforms) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uBones: uniforms.uBones, uLook: uniforms.uLook });
+    Object.assign(s.uniforms, { uBones: uniforms.uBones, uLook: uniforms.uLook, uHeads: uniforms.uHeads });
     s.vertexShader = swap(s.vertexShader, { '#include <common>': '#include <common>\n' + vertexHead(header.paint, header), '#include <begin_vertex>': 'athlete(); vec3 transformed = athPosition - normalize(athNormal) * 0.006;' });   // a little thinner than the man, so he does not speckle himself
   };
   return m;

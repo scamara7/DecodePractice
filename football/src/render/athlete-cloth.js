@@ -110,8 +110,8 @@ void paintJersey(inout Paint o, inout Where w) {
       if (place.z > ${f(TRIM.shade - 0.5)} && place.z < ${f(TRIM.shade + 0.5)}) {
         vec2 drop = vec2(-1.0, 1.0) * size * ${f(1.7 / DIGIT.h)}; float under = -20.0; for (float k = 1.0; k < 4.5; k += 1.0) under = max(under, figures(q + drop * k, size, n0.a, n1.a, yoke.a)); print = smoothstep(-e, e, under); o.color = mix(o.color, n1.rgb, print);
       } else if (place.z > ${f(TRIM.double - 0.5)} && place.z < ${f(TRIM.double + 0.5)}) { print = smoothstep(-e, e, s + 9.0); o.color = mix(o.color, slot(${SLOT.shade}).rgb, print); }
-      if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, n1.rgb, a); }
-      float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, n0.rgb, fill);
+      if (rim > 0.0) { float a = smoothstep(-e, e, s + rim); print = max(print, a); o.color = mix(o.color, size < 0.2 && dot(abs(n1.rgb - slot(${SLOT.sewn}).rgb), vec3(1.0)) < 0.2 ? o.color : n1.rgb, a); }
+      float fill = smoothstep(-e, e, s); print = max(print, fill); o.color = mix(o.color, size < 0.2 ? slot(${SLOT.sewn}).rgb : n0.rgb, fill);
       if (place.z > ${f(TRIM.inline - 0.5)}) o.color = mix(o.color, n1.rgb, smoothstep(-e, e, s - 4.6) * (1.0 - smoothstep(-e, e, s - 6.4)) * (1.0 - smoothstep(0.9, 2.2, e)));
       thread = near * fill * (1.0 - smoothstep(0.5, 1.0, abs(s - 1.7))) * step(0.35, fract((q.x + q.y) * 420.0));        // the zigzag that holds it
     }
@@ -126,12 +126,12 @@ void paintJersey(inout Paint o, inout Where w) {
   }
   // what a real league sews on: its shield under the collar, the captain's C with his stars, the patch of the season, the maker's mark, the word of the team
   if (n1.a > -0.5 && px < 0.006) {
-    const vec3 INK = vec3(0.012, 0.014, 0.022), CHALK = vec3(0.74); float stars = slot(${SLOT.shade}).a, a = 0.0;
+    const vec3 INK = vec3(0.012, 0.014, 0.022), CHALK = vec3(0.74); float stars = slot(${SLOT.shade}).a, a = 0.0; vec3 thread_ = slot(${SLOT.sewn}).rgb; if (dot(abs(n0.rgb - o.color), vec3(1.0)) > dot(abs(thread_ - o.color), vec3(1.0))) thread_ = n0.rgb;
     if (back < 0.5 && ax < 0.16 && p.y > 1.46) {
       vec2 q = vec2(p.x, p.y - 1.5115); a = mark(q, 0.0245, ${f(MARK.shield)}); o.color = mix(o.color, CHALK, a); o.color = mix(o.color, INK, mark(q, 0.0245, ${f(MARK.crest)})); print = max(print, a);
       q = vec2(p.x + 0.108, p.y - 1.5050); a = mark(q, 0.046, ${f(MARK.patch)}); o.color = mix(o.color, INK, a); o.color = mix(o.color, vec3(0.70, 0.48, 0.12), mark(q, 0.046, ${f(MARK.season)})); print = max(print, a);
       if (stars > -0.5) {
-        q = vec2(p.x - 0.108, p.y - 1.5120); a = mark(q, 0.030, ${f(MARK.captain)}); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a);
+        q = vec2(p.x - 0.108, p.y - 1.5120); a = mark(q, 0.030, ${f(MARK.captain)}); o.color = mix(o.color, thread_, a); print = max(print, a);
         q.y += 0.0265; float k = clamp(floor(q.x / 0.0105 + 2.0), 0.0, 3.0); a = mark(q - vec2((k - 1.5) * 0.0105, 0.0), 0.0112, ${f(MARK.star)}); o.color = mix(o.color, k < stars ? vec3(0.72, 0.50, 0.10) : CHALK, a); print = max(print, a);
       }
       if (shape == ${CUT.bands} || shape == ${CUT.blanket} || shape == ${CUT.wave} || shape == ${CUT.plates}) {
@@ -139,7 +139,7 @@ void paintJersey(inout Paint o, inout Where w) {
         if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) { float e = clamp(fwidth(t.y) * 34.0, 0.4, 3.0); a = smoothstep(-e, e, (texture2D(uWords, vec2(t.x, (yoke.a + clamp(t.y, 0.03, 0.97)) / ${f(WORDS)})).r - 0.50196) * ${f(NAME.reach * 2)}); o.color = mix(o.color, n0.rgb, a); print = max(print, a); }
       }
     }
-    if (sleeve > 0.5 && hem > 0.05) { a = mark(vec2(side * (ring - 0.052), hem - 0.0865), 0.024, ${f(MARK.maker)}); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a); }
+    if (sleeve > 0.5 && hem > 0.05) { a = mark(vec2(side * (ring - 0.052), hem - 0.0865), 0.024, ${f(MARK.maker)}); o.color = mix(o.color, thread_, a); print = max(print, a); }
   }
   o.color *= 1.0 - 0.30 * thread;
   // open mesh on the body, tight knit on the shoulders, tackle twill for the numerals

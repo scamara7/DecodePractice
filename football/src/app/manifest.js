@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10769276;
+export const TOTAL = 10770282;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -23,7 +23,7 @@ export const FILES = {
  "src/app/school.js": 19121,
  "src/app/session.js": 9883,
  "src/app/show.js": 24157,
- "src/app/stage.js": 13131,
+ "src/app/stage.js": 13143,
  "src/audio/audio.js": 23541,
  "src/audio/band.js": 3711,
  "src/audio/bank.js": 2872,
@@ -101,10 +101,10 @@ export const FILES = {
  "src/main.js": 2817,
  "src/render/angles.js": 4630,
  "src/render/athlete-atlas.js": 9790,
- "src/render/athlete-cloth.js": 24544,
+ "src/render/athlete-cloth.js": 24778,
  "src/render/athlete-folds.js": 8296,
- "src/render/athlete-head.js": 17201,
- "src/render/athlete-look.js": 14949,
+ "src/render/athlete-head.js": 17399,
+ "src/render/athlete-look.js": 15511,
  "src/render/athlete-mesh.js": 4039,
  "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,

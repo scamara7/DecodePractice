@@ -129,10 +129,13 @@ export class LookTable {
       put(SLOT.shell, team.colors.primary, 0.8); put(SLOT.shellA, team.colors.secondary);
     }
 
+    // one man in seven dresses with care, and people know him by it: one colour on shoes, gloves, bands and mouth, a single long sleeve
+    const vain = kind === 0 && look.bulk < 0.62 && rnd(35) < 0.16, accent = pick(rnd(36), ['#F2F2F0', 0.30, '#141518', 0.20, [J.outline, J.number, u.gloves].find((c) => bright(c || '#000000') > 0.12) || '#F2F2F0', 0.50]);
+    if (vain) put(SLOT.shoe, accent, 1);
     const gloves = kind === 0 && (look.gloves ?? true);
-    put(SLOT.glove, pick(rnd(34), [u.gloves || '#F2F2F0', 0.56, '#F2F2F0', 0.22, '#17181B', 0.22]), gloves ? 1 : 0);
+    put(SLOT.glove, vain ? accent : pick(rnd(34), [u.gloves || '#F2F2F0', 0.56, '#F2F2F0', 0.22, '#17181B', 0.22]), gloves ? 1 : 0);
     const sleeves = { long: 1, elbow: 2, wrist: 3 }[look.sleeves] ?? (look.sleeves === true ? 1 : Number(look.sleeves) || 0);
-    put(SLOT.under, rnd(9) < 0.3 ? '#F0F0EE' : rnd(9) < 0.55 ? '#121316' : u.under || '#111111');
+    put(SLOT.under, vain ? accent : rnd(9) < 0.3 ? '#F0F0EE' : rnd(9) < 0.55 ? '#121316' : u.under || '#111111');
 
     put(SLOT.mouth, pick(rnd(24), ['#F2F2EE', 0.35, u.gloves || '#F2F2F0', 0.25, '#B7E23A', 0.15, '#17181A', 0.25]), kind === 0 && !hat && look.pos !== 'QB' && rnd(25) < 0.42 ? 1 : 0);
 
@@ -145,7 +148,7 @@ export class LookTable {
     const bulk = Math.max(0, Math.min(1, look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
     const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor && rnd(32) < 0.55 ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0);
     raw(SLOT.figure, lean, heavy, parts, kind);
-    this.style(raw, look, { kind, bulk, sleeves, rnd, tone: tone / (SKIN.length - 1) });
+    this.style(raw, look, { kind, bulk, sleeves, vain, rnd, tone: tone / (SKIN.length - 1) });
 
     if (kind === 1 || cell < 0) raw(SLOT.logo, 0, 0, 0, 0);
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
@@ -156,7 +159,7 @@ export class LookTable {
   }
 
   /** Everything about a man that is his own and not his team's: build, face, beard, tape, sleeves, braces. */
-  style(raw, look, { kind, bulk, sleeves, rnd, tone }) {
+  style(raw, look, { kind, bulk, sleeves, vain, rnd, tone }) {
     const pos = look.pos || '', line = bulk > 0.62 && kind === 0, qb = pos === 'QB', age = kind ? 0.5 : 0;
     const hair = pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.16 + age * 0.2, HAIR.short, 0.27, HAIR.fade, 0.32 - age * 0.3, HAIR.afro, 0.25 - age * 0.3, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
     // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next
@@ -168,6 +171,7 @@ export class LookTable {
       const one = (x) => (line ? pick(x, [ARM.bare, 0.22, ARM.elbow, 0.30, ARM.tape, 0.34, ARM.wrist, 0.14]) : pick(x, [ARM.bare, 0.30, ARM.sleeve, 0.16, ARM.fore, 0.16, ARM.wrist, 0.16, ARM.biceps, 0.12, ARM.tape, 0.10]));
       L = R = sleeves; if (!sleeves || rnd(12) < 0.35) { L = one(rnd(10)); R = rnd(13) < 0.45 ? L : one(rnd(11)); }
       if (sleeves === 1 && rnd(12) >= 0.35) L = R = 1;
+      if (vain) { const left = rnd(37) < 0.5; L = left ? ARM.sleeve : ARM.wrist; R = left ? ARM.wrist : ARM.sleeve; }
       if (qb && L !== 1) { L = ARM.card; if (R === ARM.tape || R === ARM.elbow || R === ARM.fore) R = ARM.wrist; }
       knee = line ? (rnd(14) < ('TGC'.includes(pos) ? 0.80 : 0.30) ? 1 : 0) : rnd(14) < 0.12 ? 2 : 0;
       sock = pick(rnd(15), line ? [0, 0.6, 1, 0.25, 3, 0.15] : [0, 0.46, 1, 0.24, 2, 0.12, 3, 0.18]);

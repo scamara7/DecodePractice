@@ -18,11 +18,11 @@ export function createView({ size = '390x844', seed = 7, user = 0, home = 'POR',
   const [width, height] = size.split('x').map(Number), camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400), settings = { ...loadSettings(), camera: 'player', camHeight: 0.5 };
   const app = { width, height, camera, settings, screen: 'game', film: null, replay: null, paused: false, practice: null, userId: -1, manual: true, ui: null, ground: { group: {} }, quality: {}, school: { on: false, holdsCamera: () => false, quiet() {}, model: () => null, campus: () => null }, card: (x) => x, ratings: {}, world: {} };
   app.session = new Session({ motion, home, away, seed, settings: { user, auto, quarterLen: minutes * 60 }, ...sim }); app.teams = app.session.sim.teams; app.director = new Director(camera); app.show = new Show(app); app.extras = new Extras(motion, { officials: 7, bench: 14 }); app.hud = new Hud(app); app.show.open(); app.separation = () => ({ sep: 1, open: 0.5 });
-  const g = app.session.sim.game, s = app.session, v = {}, cmd = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, actions: [] }; let hold = 0;
+  const g = app.session.sim.game, s = app.session, v = {}, cmd = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, actions: [] }; let hold = 0, eyeOn = -1, eyeAt = 0;
   /** The computer moves the user's men, but a pass is the user's own business: he looks for the most open man and lets it go after two seconds. */
   function passer() {
     const m = s.sim, P = m.play, q = m.players[P.qb]; cmd.actions = []; cmd.camYaw = app.director.yaw; m.setUser(cmd); if (g.phase !== 'live' || P.special || P.offTeam !== user || P.off?.kind !== 'pass' || !q?.hasBall || q.ai.runner) { hold = 0; return; }
-    if (P.t > 0.6 && !P.charge && m.tick % 20 === 0) { let best = -1, bo = -1; for (const id of P.reads) { const e = m.players[id], near = Math.min(...m.players.filter((d) => d.team !== e.team && d.onField).map((d) => Math.hypot(d.p.x - e.p.x, d.p.z - e.p.z))), o = Math.min(near, 5) + Math.max(0, (e.p.z - P.losZ) * P.dir) * 0.08; if (o > bo) { bo = o; best = id; } } if (best >= 0) cmd.actions.push({ look: best }); }
+    if (P.t > 0.6 && !P.charge && m.tick % 48 === 0) { let best = -1, bo = -1; for (const id of P.reads) { const e = m.players[id], near = Math.min(...m.players.filter((d) => d.team !== e.team && d.onField).map((d) => Math.hypot(d.p.x - e.p.x, d.p.z - e.p.z))), o = Math.min(near, 5) + Math.max(0, (e.p.z - P.losZ) * P.dir) * 0.08; if (o > bo) { bo = o; best = id; } } if (best >= 0) cmd.actions.push({ look: best }); }
     if (P.t > 1.7 + (g.playNo % 5) * 0.25 || (P.pressure || 0) > 0.75 && P.t > 1) { if (!hold) { hold = 1; cmd.actions.push('chargeStart'); } else if (++hold === 18) cmd.actions.push('chargeEnd'); else if (hold > 60) hold = 0; }
   }
   return {
@@ -33,9 +33,9 @@ export function createView({ size = '390x844', seed = 7, user = 0, home = 'POR',
     },
     /** One man on the glass: x, y of his middle, top and foot, his height in CSS pixels. */
     see(id) { const p = s.out[id].p, a = app.hud.project(p[15], p[16] + 0.25, p[17], v), top = a.y, tx = a.x, f = a.front, b = app.hud.project(p[0], 0, p[2], v); return { x: (tx + b.x) / 2, top, foot: b.y, h: b.y - top, front: f && b.front, on: f && b.front && b.x > 0 && b.x < width && b.y > 0 && top < height, clear: f && b.front && free(tx / width, top / height, width, height) && free(b.x / width, b.y / height, width, height) }; },
-    /** The men who matter now: the user's, the one with the ball, the one he looks at, the two who come for the runner first. */
+    /** The men who matter now: the user's, the one with the ball, the one he looks at (half a second after he turned to him), the two who come for the runner first. */
     who() {
-      const m = s.sim, P = m.play, c = m.carrier(), o = {}; if (app.userId >= 0) o.me = app.userId; if (c) o.ball = c.id; else if (g.phase === 'dead' && g.result?.by >= 0) o.ball = g.result.by; if (P.qb >= 0 && !P.special) o.qb = P.qb; if (!P.special && P.offTeam === user && ['offPre', 'pass', 'air'].includes(app.hud.m.mode) && P.off?.kind !== 'run' && P.focus >= 0) o.read = P.focus;
+      const m = s.sim, P = m.play, c = m.carrier(), o = {}; if (app.userId >= 0) o.me = app.userId; if (c) o.ball = c.id; else if (g.phase === 'dead' && g.result?.by >= 0) o.ball = g.result.by; if (P.qb >= 0 && !P.special) o.qb = P.qb; if (!P.special && P.offTeam === user && ['offPre', 'pass', 'air'].includes(app.hud.m.mode) && P.off?.kind !== 'run' && P.focus >= 0) { if (P.focus !== eyeOn) { eyeOn = P.focus; eyeAt = m.t; } if (m.t - eyeAt > 0.5) o.read = P.focus; P.reads.filter((q) => q !== P.focus).forEach((q, i) => { o[`other${i}`] = q; }); }
       if (c && c.ai.runner && g.phase === 'live') { const d = c.team === P.offTeam ? P.dir : -P.dir; m.players.filter((e) => e.onField && e.team !== c.team && e.state === 'up').map((e) => ({ id: e.id, k: (e.p.z - c.p.z) * d, x: Math.abs(e.p.x - c.p.x) })).filter((q) => q.k > 0.5 && q.k < 14 && q.x < 9).sort((a, b) => a.k + a.x - b.k - b.x).slice(0, 2).forEach((q, i) => { o[`threat${i + 1}`] = q.id; }); }
       return o;
     },

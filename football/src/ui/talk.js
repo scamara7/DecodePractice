@@ -15,9 +15,9 @@ export function createQueue(most = 3) {
 }
 
 export function createTalk() {
-  const el = node('<div class="lines" aria-live="polite"><p class="note"></p><p class="hint"></p></div>'), note = textCell(el.children[0]), tip = htmlCell(el.children[1]), owner = attrCell(el, 'data-owner'), queue = createQueue();
+  const el = node('<div class="lines" aria-live="polite"><p class="note"></p><p class="hint"></p></div>'), note = textCell(el.children[0]), tip = htmlCell(el.children[1]), owner = attrCell(el, 'data-owner'), queue = createQueue(); let alarmed = false;
   return {
-    el, notice: (text, seconds) => queue.add(text, seconds), /** Cannot wait for the others. */ alarm(text) { queue.clear(); queue.add(text, 1.8); }, clear: () => queue.clear(), get busy() { return queue.busy; },
+    el, notice: (text, seconds) => queue.add(text, seconds), /** Cannot wait for the others, and is gone the moment it is no longer true (''). */ alarm(text) { if (text || alarmed) queue.clear(); if (text) queue.add(text, 1.8); alarmed = !!text; }, clear: () => queue.clear(), get busy() { return queue.busy; },
     /** html: the tip of this moment, or ''. still: nobody can see it now, so no time passes. Returns a key that changes with what is shown. */
     update(dt, html, still) {
       const n = queue.step(still ? 0 : dt); if (n) note(n); if (html) tip(html);

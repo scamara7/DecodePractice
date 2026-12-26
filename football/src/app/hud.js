@@ -8,6 +8,7 @@ import { playSheet, offenseGroups, defenseGroups } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
+import { CARD } from './show.js';
 import { overall } from '../football/roster.js';
 import { meterModel } from '../football/special.js';
 import { turned } from '../sim/user.js';
@@ -54,7 +55,7 @@ export class Hud {
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > 0.55 ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
+    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > CARD ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }

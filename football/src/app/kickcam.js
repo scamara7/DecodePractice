@@ -11,7 +11,7 @@ export function kickShot(sim, d) {
   if (g.phase !== 'live') return place || !(g.result?.by >= 0); // the pile and the man, as after any play
   if (place && recv && !sp.away) return true; // he rushes from behind his own man, and the picture changes with the kick
   if (place && recv && d.shot === 'defense') { d.go('kick', { cut: true }); return true; }
-  if (sp.away && !place && user === sim.play.offTeam && (c ? c.team !== user : sp.kind === 'punt')) d.go('cover');
+  if (sp.away && !place && user === sim.play.offTeam && (c ? c.team !== user : sp.kind === 'punt' || sim.play.t > 1.1)) d.go('cover'); // on a kickoff the ball is seen off first
   else if (c && c.ai.runner && sp.away) d.go('run', { cut: d.shot === 'kickAir' && c.team !== sim.play.offTeam });
   else if (place && !sp.blocked) d.go('kick'); else if (recv) d.go('field'); else if (sp.away) d.go('kickAir');
   return true;

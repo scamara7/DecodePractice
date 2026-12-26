@@ -15,6 +15,9 @@ const { signedDistance, turfTile } = await import('../src/render/field.js');
 const { SIDELINE_SPOTS, sidelinePeople } = await import('../src/render/sideline.js');
 const { CONDITIONS } = await import('../src/render/weather.js');
 const { insideWall } = await import('../src/render/stadium-shape.js');
+const THREE = await import('three');
+const { fitStrip, stripMatrices } = await import('../src/render/shade.js');
+const { shareOfGame } = await import('../src/render/world.js');
 
 test('the film curve rises steadily and never leaves the display range', () => {
   let last = -1; for (let x = 0; x < 20; x += 0.01) { const y = filmCurve(x); assert.ok(y >= last - 1e-9 && y <= 1, `at ${x}`); last = y; }
@@ -45,3 +48,45 @@ test('everybody beside the field stands off the playing surface and inside the w
   for (const s of SIDELINE_SPOTS) assert.ok(Math.sin(s.yaw) * s.x < 0, 'faces the field');
 });
 test('bad weather costs grip', () => { for (const w of ['rain', 'snow']) { assert.ok(CONDITIONS[w].traction < 1 && CONDITIONS[w].ballGrip < 1); } assert.equal(CONDITIONS.clear.traction, 1); });
+
+// ---- the soft shadow picture ------------------------------------------------------------------------------------
+const lens = (fov, aspect, from, at) => { const c = new THREE.PerspectiveCamera(fov, aspect, 0.1, 500); c.position.set(...from); c.lookAt(...at); c.updateMatrixWorld(); return c; };
+const mapOf = (camera, focus = { x: 0, z: 0 }) => {
+  const s = fitStrip(camera, focus), to = new THREE.Matrix3(), from = new THREE.Matrix3(), clip = new THREE.Matrix4(); stripMatrices(s, to, from, clip);
+  return { s, to, from, clip, at: (x, z) => { const v = new THREE.Vector3(x, z, 1).applyMatrix3(to); return [v.x / v.z, v.y / v.z, v.z]; } };
+};
+/** Where the ray through a point of the picture (-1..1) meets the grass. */
+const hit = (camera, x, y) => { const d = new THREE.Vector3(x, y, 0.5).unproject(camera).sub(camera.position); if (d.y > -1e-3) return null; const k = -camera.position.y / d.y; return [camera.position.x + d.x * k, camera.position.z + d.z * k, k * d.length()]; };
+
+test('the soft shadow picture holds every piece of grass the camera sees, finest next to the camera', () => {
+  const views = { upright: [44, 390 / 844, [2, 5, -14], [0, 1, 8]], sideways: [34, 844 / 390, [0, 4.5, -13], [0, 1, 10]], sideline: [24, 844 / 390, [-42, 15, 4], [0, 0, 4]], close: [40, 390 / 844, [2, 1.2, -9], [0, 0.6, -4]], replay: [30, 844 / 390, [9, 2, 6], [-4, 1, -10]] };
+  for (const [name, [fov, aspect, from, at]] of Object.entries(views)) {
+    const camera = lens(fov, aspect, from, at), map = mapOf(camera); let seen = 0;
+    for (let y = -1; y <= 1; y += 0.1) for (let x = -1; x <= 1; x += 0.1) {
+      const p = hit(camera, x, y); if (!p || Math.abs(p[0]) > 25 || Math.abs(p[1]) > 55 || p[2] > 75) continue; seen++;
+      const [u, v, w] = map.at(p[0], p[1]); assert.ok(w > 0 && u >= 0 && u <= 1 && v >= 0 && v <= 1, `${name}: grass at ${p.map((n) => n.toFixed(1))} falls outside (${u.toFixed(2)}, ${v.toFixed(2)})`);
+      const back = new THREE.Vector3(u, v, 1).applyMatrix3(map.from); assert.ok(Math.hypot(back.x / back.z - p[0], back.y / back.z - p[1]) < 1e-3 * (1 + p[2]), `${name}: the way back leads elsewhere`);
+      const c = new THREE.Vector4(p[0], 1.8, p[1], 1).applyMatrix4(map.clip); assert.ok(Math.abs(c.x / c.w / 2 + 0.5 - u) < 1e-6 && Math.abs(c.y / c.w / 2 + 0.5 - v) < 1e-6 && Math.abs(c.z / c.w) < 1, `${name}: people are not drawn over the grass they stand on`);
+    }
+    assert.ok(seen > 60, `${name}: ${seen}`);
+  }
+  const near = mapOf(lens(44, 390 / 844, [2, 5, -14], [0, 1, 8])), texel = (d) => 2 * near.at(0, -14 + d)[2] / 768; assert.ok(texel(10) < 0.02 && texel(10) < texel(40) && texel(40) < 0.05, `${texel(10)} ${texel(40)}`);
+});
+test('a camera that looks straight down or into the sky still gets a usable shadow picture', () => {
+  const down = lens(50, 1, [3, 40, 2], [3, 0, 2.001]), above = mapOf(down); for (const [x, z] of [[3, 2], [10, 12], [-8, -9]]) { const [u, v] = above.at(x, z); assert.ok(u > 0 && u < 1 && v > 0 && v < 1); }
+  const sky = mapOf(lens(50, 1, [0, 2, 0], [0, 30, 10]), { x: 4, z: 12 }), [u, v] = sky.at(4, 12); assert.ok(u > 0.2 && u < 0.8 && v > 0.1 && v < 0.9); assert.ok(Object.values(sky.s).every(Number.isFinite));
+});
+
+// ---- the turf ---------------------------------------------------------------------------------------------------
+test('the turf has bunches a hand wide but nothing large that would show the tile repeating', () => {
+  const n = 512, d = turfTile(n), left = (k) => { const w = n / k, v = []; for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let s = 0; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) s += d[((y * k + b) * n + x * k + a) * 4]; v.push(s / k / k); } const m = v.reduce((a, b) => a + b, 0) / v.length; return Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) / m; };
+  assert.ok(left(16) > 0.10, `bunches of 5 cm: ${left(16)}`); assert.ok(left(128) < 0.05, `patches of 36 cm: ${left(128)}`);
+  let x = 0, z = 0; for (let i = 0; i < d.length; i += 4) { x += d[i + 1]; z += d[i + 2]; } assert.ok(Math.abs(x / n / n - 127.5) < 4 && Math.abs(z / n / n - 127.5) < 4, 'the ground as a whole is level');
+});
+test('the field ages with the game clock, whatever the length of the quarters', () => {
+  for (const length of [180, 900]) {
+    const played = shareOfGame(); let was = -1; for (let q = 0; q < 4; q++) for (let c = length; c >= 0; c -= 7) { const now = played(c); assert.ok(now >= was - 1e-9 && now <= 1, `${length} s, quarter ${q + 1}, ${c}: ${now} after ${was}`); was = now; }
+    assert.ok(was > 0.97); assert.ok(played(600) <= 1, 'overtime');
+  }
+  const practice = shareOfGame(); for (let i = 0; i < 50; i++) assert.equal(practice(900), 0);
+});

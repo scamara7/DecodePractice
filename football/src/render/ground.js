@@ -65,7 +65,7 @@ void main(){ float px = fwidth(vS.x) * 0.8; float a = smoothstep(1.0, 1.0 - px *
 const _c = new THREE.Color();
 
 export class GroundGraphics {
-  constructor(lift = 0.025) {
+  constructor(lift = 0.040) {                                   // a finger over the tips of the grass (field.js)
     this.group = new THREE.Group(); this.n = 0; this.v = 0;
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
@@ -138,7 +138,7 @@ export class TurfWords {
     if (!this.mesh) {
       const c = this.canvas = document.createElement('canvas'); c.width = 512; c.height = 128; const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       const g = new THREE.PlaneGeometry(1, 0.25); g.rotateX(-Math.PI / 2);
-      this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.renderOrder = 4; this.mesh.position.y = 0.02; this.parent.add(this.mesh);
+      this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.renderOrder = 4; this.mesh.position.y = 0.035; this.parent.add(this.mesh);
     }
     const key = text + color;
     if (key !== this.text) {

@@ -27,7 +27,8 @@ import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
-import { loadKeys } from '../input/bindings.js';
+import { createReads } from './reads.js';
+import { loadKeys, loadPads } from '../input/bindings.js';
 
 const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pads', 'wide'];
 
@@ -57,7 +58,7 @@ export function createUI(rootElement, bus) {
   const r = refs(root);
 
   const env = {
-    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
+    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), pads: loadPads(), keysVersion: 0,
     learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, /* where the picture is free below and above the score */ bugBottom: 100, bugTop: 844, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
@@ -66,11 +67,11 @@ export function createUI(rootElement, bus) {
     },
   };
 
-  const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const bug = createScorebug(env), markers = createMarkers(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
-  const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el); // the booth writes its captions into the same line (src/audio/caption.js)
-  r.hud.prepend(markers.el, callouts.el);
+  const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
+  r.hud.prepend(markers.el, reads.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe });
 
@@ -136,11 +137,11 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt);
+    markers.update(m, dt); reads.update(m, quiet);
     callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', markers.boxes); // a broadcast shows its numbers after the play, not on top of it
   }
 
-  const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
+  const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand, env.pads));
 
   function setLayout(l) {
     env.layout = l;
@@ -169,7 +170,7 @@ export function createUI(rootElement, bus) {
     if (name === 'pause') bus.emit('pause');
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
-    else if (name === 'adjust') bus.emit('adjust', { open: model?.mode === 'defPre' ? 'coverage' : 'protection' });
+    else if (name === 'hot') panels.pickHot();
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
     else if (name === 'timeout') bus.emit('timeout');
     else if (name === 'film') bus.emit('film', { on: true });
@@ -203,11 +204,11 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }),
+    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
       tips.did(name);
-      if (name === 'look' && model?.mode === 'offPre' && !model.school) panels.openHot(id);
+      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad') panels.openHot(id); // with a pad the right stick only looks; a button opens the routes
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')),
     bus.on('nav', ({ dir, btn }) => {

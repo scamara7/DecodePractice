@@ -97,6 +97,38 @@
 [data-layout=wide] .moment { inset: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); height: 4.6rem; box-shadow: var(--lift); }
 [data-layout=wide] .moment b { font-size: 3.4rem; font-stretch: 116%; letter-spacing: -.01em; }
 
+/* ---- receivers: the button that throws to him, a ring that closes as he comes open, a name for the one he looks at ---- */
+.mk-bt, .mk-who, .reads, .prog { display: none; }
+[data-layout=wide] :is(.jaw, .mk-n, .mk-sub, .mk-ch) { display: none !important; }
+[data-layout=wide] .mk-in, [data-layout=wide] .mk.pre .mk-in { display: flex; flex-direction: column; align-items: center; width: max-content; background: none; box-shadow: none; transform: translate(-50%, -100%); text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); }
+[data-layout=wide] .mk.pre .mk-in { flex-direction: row-reverse; gap: .35rem; }
+[data-layout=wide] .mk-bt { display: block; position: relative; --gs: 1.7rem; margin: .3rem; line-height: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); } [data-layout=wide] .mk.pre .mk-bt { --gs: 1.55rem; margin: 0; }
+[data-layout=wide] .mk-bt .kb, .rd .kb, .cue .kb { min-width: 1.7rem; height: 1.7rem; line-height: 1.45rem; font-size: 1.1rem; margin: 0; }
+.mk-bt::before { content: ''; position: absolute; inset: -.34rem; border-radius: 50%; background: conic-gradient(#fff calc(var(--o, 0) * 1turn), rgba(10, 11, 13, .55) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - .2rem), #000 calc(100% - .17rem)); mask: radial-gradient(farthest-side, transparent calc(100% - .2rem), #000 calc(100% - .17rem)); }
+.mk.pre .mk-bt::before { display: none; } .mk.on:not(.pre) .mk-bt { transform: scale(1.18); transform-origin: 50% 100%; } .mk.on .mk-bt::before { background: conic-gradient(var(--flag) calc(var(--o, 0) * 1turn), rgba(10, 11, 13, .6) 0); }
+[data-layout=wide] .mk-who { display: flex; gap: .4rem; font-size: 1rem; line-height: 1.2; font-weight: 760; font-stretch: 90%; color: #fff; white-space: nowrap; pointer-events: none; } [data-layout=wide] .mk-who:empty { display: none; } .mk-who em { font-style: normal; font-weight: 600; color: var(--flag); font-variant-numeric: tabular-nums; } .mk-who em::after { content: ' yd'; }
+[data-layout=wide] .mk .mk-hit { left: 50%; top: auto; bottom: -.6rem; right: auto; width: 3.4rem; height: 3.6rem; transform: translateX(-50%); } [data-layout=wide] .mk-ln { opacity: .55; }
+[data-layout=wide] .mk[data-off] .mk-ar { top: auto; bottom: 1rem; } [data-layout=wide] .mk[data-off=l] .mk-ar { left: -.7rem; } [data-layout=wide] .mk[data-off=r] .mk-ar { left: auto; right: -.7rem; }
+.rd-n { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #14161a; color: #fff; font-size: 1.1rem; font-weight: 800; line-height: 1; }
+
+/* ---- his reads in order, on top of the bar ---- */
+[data-layout=wide] .prog.show { display: flex; align-items: stretch; gap: .2rem; width: var(--bug-w); height: 2.05rem; } .prog + *, .prog { flex: none; }
+.rd-s { flex: none; display: grid; place-items: center; width: 2.6rem; --gs: 1.45rem; filter: drop-shadow(0 1px 2px #000); } .rd-s .kb { margin: 0; }
+.rd { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .8rem 0 .75rem; --gs: 1.35rem; background: rgba(13, 14, 17, .82); color: #fff; clip-path: polygon(.4rem 0, 100% 0, calc(100% - .4rem) 100%, 0 100%); }
+.rd p { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .98rem; line-height: 1.2; } .rd b { font-weight: 760; font-stretch: 88%; } .rd p span { margin-left: .4rem; color: var(--dim); font-weight: 560; font-stretch: 86%; } .rd .kb { min-width: 1.35rem; height: 1.35rem; line-height: 1.15rem; font-size: .95rem; } .rd .rd-n { width: 1.35rem; height: 1.35rem; font-size: .95rem; }
+.rd-t { position: absolute; left: 0; right: 0; bottom: 0; height: .16rem; background: rgba(255, 255, 255, .1); } .rd-t u { position: absolute; inset: 0; background: rgba(255, 255, 255, .5); transform-origin: 0 0; transform: scaleX(0); } .rd.ripe .rd-t u { background: #fff; }
+.rd.on { background: linear-gradient(180deg, #ffd21f, #f5bf00); color: #101114; } .rd.on p span { color: rgba(16, 17, 20, .72); } .rd.on .rd-t u { background: #101114; }
+
+/* ---- the throw, beside the man who throws it ---- */
+[data-layout=wide] .reads { display: block; position: absolute; inset: 0; pointer-events: none; }
+.meter { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: .5rem auto; column-gap: .55rem; width: max-content; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .8); } .meter[hidden], .cue[hidden] { display: none; }
+.meter i { grid-row: 1 / 3; position: relative; height: 5.6rem; border-radius: .25rem; overflow: hidden; background: linear-gradient(0deg, transparent 32.5%, rgba(255, 255, 255, .6) 32.5% 34%, transparent 34% 77%, rgba(255, 255, 255, .6) 77% 78.5%, transparent 78.5%), rgba(10, 11, 13, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .4), 0 2px 8px rgba(0, 0, 0, .5); } .meter u { position: absolute; inset: 0; background: linear-gradient(0deg, #ffe37a, var(--flag) 45%, #ff8a1f); transform-origin: 0 100%; mix-blend-mode: normal; }
+.meter b { align-self: end; font-size: 1.15rem; line-height: 1.1; font-weight: 820; font-stretch: 100%; } .meter span { font-size: .95rem; font-weight: 620; font-stretch: 86%; font-variant-numeric: tabular-nums; }
+
+/* ---- one prompt beside the player's man ---- */
+.cue { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; --gs: 1.8rem; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); animation: cue .16s ease-out; } .cue b { font-size: 1.12rem; font-weight: 780; font-stretch: 94%; } .cue span { line-height: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
+@keyframes cue { from { opacity: 0; } }
+
 /* ---- the call sheet: three cards, and the huddle above them ---- */
 [data-layout=wide] .sheet { left: calc(50% - 31.5rem); right: auto; bottom: var(--over); width: 63rem; max-height: none; padding: 0; background: none; color: var(--paper); grid-template: 'tabs tabs' auto 'grid grid' auto 'leaf tools' 2rem / minmax(0, 1fr) auto; gap: .5rem 1.5rem; }
 [data-layout=wide] .sheet-h { grid-area: tools; padding: 0; border: 0; gap: 1.2rem; } [data-layout=wide] .sheet-h h2 { display: none; }

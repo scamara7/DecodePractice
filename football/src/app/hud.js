@@ -11,9 +11,11 @@ import { playCard } from './cards.js';
 import { CARD } from './show.js';
 import { overall } from '../football/roster.js';
 import { meterModel } from '../football/special.js';
-import { turned } from '../sim/user.js';
+import { turned, bestMoves } from '../sim/user.js';
+import { untilBreak } from '../football/ai/routes.js';
+import { hands } from '../input/bindings.js';
 
-const _v = new THREE.Vector3(), _q = {};
+const _v = new THREE.Vector3(), _q = {}, _u = {};
 const TITLE = {
   go: 'Go', fade: 'Fade', post: 'Post', skinny: 'Skinny post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', choice: 'Choice', spot: 'Spot', dig: 'Dig', deepDig: 'Dig', basic: 'Dig', in5: 'Quick in', curl: 'Curl', comeback: 'Comeback', drag: 'Drag', mesh: 'Crosser', over: 'Over', deepOver: 'Deep over',
   out: 'Out', speedOut: 'Quick out', sail: 'Sail', flat: 'Flat', arrow: 'Arrow', swing: 'Swing', wheel: 'Wheel', slotWheel: 'Wheel', seam: 'Seam', bender: 'Bender', sluggo: 'Slant and go', whip: 'Whip', check: 'Check down', angle: 'Angle', leak: 'Leak', slip: 'Screen', bubble: 'Bubble', tunnel: 'Tunnel', block: 'Block', stalk: 'Block',
@@ -30,7 +32,7 @@ export function spotText(g, teams) {
 
 export class Hud {
   constructor(app) {
-    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0;
+    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; this.hands = new Map(); this.said = null;
     // The same call again, straight from the card. On offense nobody huddles, and the clock loses only what a hurry costs.
     app.bus?.on('again', ({ id, flip, side }) => { app.bus.emit('next', {}); const g = app.session.sim.game; if (g.phase !== 'playcall') return; g.callPlay(side, id, flip); if (side === 'O') g.rush = true; });
   }
@@ -55,7 +57,7 @@ export class Hud {
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
     G.kick = play.special && (g.phase === 'presnap' || g.phase === 'live' || g.phase === 'dead') ? play.special.kind : ''; if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
-    this.passing(session, m); app.school.quiet(m); this.runner(sim, m, e);
+    this.passing(session, m); app.school.quiet(m); this.runner(sim, m, e); this.prompt(session, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
@@ -117,14 +119,35 @@ export class Hud {
     if (user === null || play.offTeam !== user || play.special || !play.off || play.off.kind === 'run' || !['offPre', 'pass', 'air'].includes(m.mode)) { m.passing = null; return; }
     const P = m.passing || (m.passing = { receivers: [] }), qb = sim.players[play.qb];
     P.focusId = play.focus; P.t = play.snapped ? play.t : 0; P.pressure = play.pressure || 0; P.charging = !!play.charge; P.charge = play.charge ? clamp01(play.charge.power ?? play.charge.t / 0.55) : 0; P.mph = play.charge?.mph ?? null;
-    if (play.snapped && sim.t > this.openAt) { this.openAt = sim.t + 0.1; for (const id of play.reads) this.open.set(id, app.separation(sim, sim.players[id])); }
-    P.receivers.length = 0;
+    if (sim.t > this.openAt || sim.t < this.openAt - 0.2) {
+      this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
+      if (!play.snapped) hands(play.reads.map((id) => { const r = sim.players[id], h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); return { id, u: q.u, back: r.slot === 'RB' && q.d < -3 * YD }; }), this.hands); // whose button is whose: settled when the ball is snapped
+    }
+    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null;
     play.reads.forEach((id, i) => {
       const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
-      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, open: play.snapped && o ? o.open : 0.5, sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
+      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
     });
     const W = session.out[qb.id], s = this.project(W.p[33], W.p[34], W.p[35], _q), Q = P.qb || (P.qb = {}); Q.x = s.x; Q.y = s.y;
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
+  }
+
+  /**
+   * The one button worth pressing now, beside the man who can press it: which move a good back would make about the man in front
+   * of him, when a tackler is close enough, how to go for the ball in the air. It stays a moment, so that it can be read.
+   */
+  prompt(session, m, e) {
+    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
+    let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
+    if (m.mode === 'run' && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    else if (m.mode === 'def' && !m.loose) { const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
+    else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
+      const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
+        if (e.team === sim.play.offTeam) { let d = 9; for (const q of sim.defense()) d = Math.min(d, Math.hypot(q.p.x - b.target.x, q.p.z - b.target.z)); id = d > 4 ? 'catchRun' : b.target.y > 1.75 && d < 2.2 ? 'catchHigh' : 'catchSecure'; } else if (D < 4 + left * 6) { const r = sim.players[b.to]; id = r && Math.hypot(r.p.x - b.target.x, r.p.z - b.target.z) + 0.6 < D ? 'swat' : 'pick'; }
+      }
+    }
+    if (id && (!S || S.id !== id && now - S.at > 0.45)) this.said = { id, at: now, seen: now }; else if (S && (!id || S.id !== id)) { if (now - S.seen > 0.3) this.said = null; } else if (S) S.seen = now;
+    if (!this.said) return; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.2, W[17], _q), P = this.pr || (this.pr = {}); P.id = this.said.id; P.x = top.x; P.y = top.y; const foot = this.project(W[15], 0, W[17], _q); P.foot = foot.y; P.at = this.said.at; if (foot.front) m.prompt = P;
   }
 
   runner(sim, m, e) {

@@ -141,12 +141,32 @@ export class Game {
       const s = (e.side === 'O' ? A : B)[e.slot]; if (!s) continue; const w = sim.toWorld(s.u * YD, s.d * YD, _q), f = e.side === 'O' ? dir : -dir;
       e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; if (e.side === 'D') e.assign = s.assign;
     }
-    this.assignOffense();
+    sim.play.motion = null; this.assignOffense();
   }
   /** Press or give ground: moves the corners and the nickel before the snap. */
   leverage(B, A) {
     if (this.cov !== 'press' && this.cov !== 'off') return;
     for (const s of ['CB1', 'CB2', 'NB']) { const b = B[s]; if (!b || b.assign.do === 'rush') continue; b.d = this.cov === 'press' ? 1.5 : s === 'NB' ? 6.5 : 8; }
+  }
+  /**
+   * One man trots across the formation before the snap. Whoever has him man for man has to go along, and that is how a
+   * quarterback finds out what they play. Asked a second time he goes back.
+   */
+  motion(id) {
+    const sim = this.sim, p = sim.play, off = (e) => { const s = e && this.align[e.slot]; return s && ['X', 'Y', 'Z', 'H'].includes(e.slot) && s.d < -1.2 && s.d > -3 ? s : null; };
+    if (this.phase !== 'presnap' || p.special || p.quick) return false; const e = off(sim.players[id]) ? sim.players[id] : ['H', 'Z', 'Y'].map((s) => sim.slot(s)).find(off); if (!e) return false; // only one who stands off the line may
+    const s = this.align[e.slot], back = p.motion && p.motion.id === e.id ? p.motion : null, side = -Math.sign(s.u) || 1, busy = Object.keys(this.align).filter((k) => k !== e.slot).map((k) => this.align[k].u), to = back ? back.from : side * ([7.8, 10.4, 5.9, 13].find((u) => busy.every((q) => Math.abs(q - side * u) > 2.4)) ?? 8.8);
+    const man = sim.defense().find((d) => d.assign && d.assign.do === 'man' && d.assign.on === e.slot); p.motion = { id: e.id, from: s.u, to, man: man ? man.id : -1, x: e.p.x, told: false }; s.u = to;
+    const w = sim.toWorld(to * YD, -3.1 * YD, _q); e.ai.home = { x: w.x, z: w.z, yaw: this.dir > 0 ? 0 : Math.PI, stance: null }; e.stance = null;
+    if (man) { const q = sim.toPlay(man.p.x, man.p.z, _q), d = Math.max(q.d / YD, 6), h = sim.toWorld((to - Math.sign(to) * 0.7) * YD, d * YD, _q); man.ai.home = { x: h.x, z: h.z, yaw: this.dir > 0 ? Math.PI : 0, stance: man.stance || 'db' }; man.stance = null; }
+    const spec = this.call.off.routes[e.slot]; if (e.ai.legs) this.giveRoute(e, spec && routeSpec(spec, to, this.call.flip).name === e.ai.routeName ? spec : e.ai.routeName);
+    if (this.call.off.kind === 'run') { const by = {}; for (const q of sim.players) by[q.slot] = q; this.protection(this.call.off, by); }
+    sim.emit('motion', { by: e.id }); return true;
+  }
+  /** On his way he keeps behind the line; when he is over there he steps up. By then everybody has seen who went with him. */
+  moving() {
+    const m = this.sim.play.motion, e = this.sim.players[m.id]; if (Math.abs(e.p.x - e.ai.home.x) < 2 && !e.ai.home.stance) { const w = this.sim.toWorld(m.to * YD, -1.6 * YD, _q); e.ai.home.z = w.z; e.ai.home.stance = 'wr'; }
+    if (!m.told && Math.abs(e.p.x - m.x) > 5 * YD) { m.told = true; this.sim.emit('motionSeen', { by: e.id, with: m.man }); }
   }
   hotRoute(id, route) {
     const e = this.sim.players[id]; if (this.phase !== 'presnap' || !e || e.team !== this.possession || !(e.ai.legs || e.ai.pickup)) return false;
@@ -170,7 +190,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base'; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false;
-    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { special: null, quick: null, motion: null, caught: null, faked: undefined, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir); this.place(1 - o, B, -dir);
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -251,6 +271,7 @@ export class Game {
       }
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
+      if (sim.play.motion) this.moving();
       if (this.playClock <= 0 && this.mine(this.possession) && !s.practice && !sim.play.quick && !(sim.play.special && isFree(sim.play.special.kind))) return deadFoul(this, 'delay', sim.play.qb);
       const cpu = user !== this.possession || s.auto, sp = sim.play.special;
       if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();

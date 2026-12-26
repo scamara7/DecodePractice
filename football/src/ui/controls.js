@@ -33,13 +33,13 @@ const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre', 'field', 
 
 // What the prompt list shows, most useful first.
 const PROMPTS = {
-  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['adjust', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
-  pass: [['charge', 'Hold to throw'], ['nextRead', 'Next read'], ['pumpfake', 'Pump fake'], ['tuck', 'Tuck and run'], ['throwAway', 'Throw away']],
+  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['hot', 'Hot route'], ['motion', 'Motion'], ['protect', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read']],
+  pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
   run: [['sprint', 'Sprint'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
   airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']],
   airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
-  defPre: [['preSwitch', 'Switch'], ['adjust', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout']],
-  def: [['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['switch', 'Switch'], ['swat', 'Swat'], ['pick', 'Play the ball'], ['defDive', 'Dive']],
+  defPre: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible']],
+  def: [['switch', 'Switch'], ['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['strip', 'Go for the ball'], ['defDive', 'Dive']],
   loose: [['sprint', 'Run to the ball'], ['switch', 'Switch']],
   kick: [['kick', 'Start, set, strike']],
   field: [['fairCatch', 'Fair catch']],
@@ -75,7 +75,7 @@ export function createControls(env) {
       const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}`;
       if (k !== legendKey) {
         legendKey = k;
-        c.legend((PROMPTS[key] || []).map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand)}${label}</span>`).join(''));
+        c.legend((PROMPTS[key] || []).map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand, env.pads)}${label}</span>`).join(''));
       }
     }
     // Whose place the lower corners are: the thumbs', as round as the buttons are.

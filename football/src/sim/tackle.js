@@ -117,7 +117,7 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   const off = Math.abs(dx * L.z - dz * L.x), flush = clamp01(1.18 - off / 0.62), low = L.style === 'dive' || L.style === 'ankle', hard = L.style === 'hit';
   // heights: a man's shoulder comes down with his pads; the contact lies between the two shoulders
   const shD = d.height * (0.80 - 0.26 * clamp01(d.padLevel ?? 0.4)), shC = c.height * (0.80 - 0.26 * clamp01(c.padLevel ?? 0.3)), h = low ? 0.42 + 0.25 * R(d, 'tackle') : clamp((shD + Math.min(shC, shD + 0.12)) / 2, 0.55, 1.45);
-  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? 0.66 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
+  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? 0.66 : L.style === 'strip' ? 0.55 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
   // the free arm: he meets it before he meets the man
   const g = c.guard, arm = g && g.push > 0.3 && (g.x * -nx + g.z * -nz) > 0.55 ? g.push * R(c, 'stiffArm', 70) : 0;
   if (arm > 0) { const j = 85 + 130 * arm; shove(d, -nx * j * -1 * -1, -nz * j * -1 * -1, 1.35); shove(c, nx * j * 0.6, nz * j * 0.6, 1.2); q *= 1 - 0.78 * arm; sim.emit('stiffarm', { by: c.id, on: d.id }); }
@@ -126,7 +126,7 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * 1.12 * pad * (1 - 0.5 * arm);
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
   if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: J / 0.085 / 4.448, x, y: h, z, big });
-  loosen(sim, d, c, J, hard, q);
+  loosen(sim, d, c, J, hard, L.style === 'strip');
   c.touched = sim.t; c.touchedBy = d.id;
   // would this take him off his feet at once? then let the bodies collide for real
   const wc = J / c.mass, share = clamp(0.5 + (h / (0.56 * c.height) - 1) * 0.95, -0.35, 1), stay = footing(c), jolt = offFeet2(c, nx * wc * share, nz * wc * share);
@@ -198,13 +198,13 @@ function hands(d, c, H) {
 }
 
 /** Does the ball come out? Mostly not. Hard hits on a badly carried ball sometimes. */
-function loosen(sim, d, c, J, hard, q) {
+function loosen(sim, d, c, J, hard, strip) {
   if (!c.hasBall || sim.play.special === 'dead') return; const loose = c.carry ? c.carry.loose : 0.1, caught = sim.play.caught && sim.play.t - sim.play.caught.t < 0.35 && sim.play.caught.by === c.id;
   if (caught) { // still securing it: a hit now is a breakup, not a fumble
     const p = clamp01((J - 60) / 420) * (0.9 - 0.55 * R(c, 'contested')) * (hard ? 1.25 : 1); if (sim.rng.phys.chance(p)) { spill(sim, c, d, J, 'jarred'); return; }
     return;
   }
-  const p = (0.0022 + 0.026 * Math.pow(clamp01(J / 650), 2) + 0.014 * loose) * lerp(1.9, 0.45, R(c, 'carrying', 80)) * (hard ? 1.7 : 1) * (c.slot === 'QB' ? 2.4 : 1);
+  const p = (0.0022 + 0.026 * Math.pow(clamp01(J / 650), 2) + 0.014 * loose) * lerp(1.9, 0.45, R(c, 'carrying', 80)) * (hard ? 1.7 : strip ? 7 : 1) * (c.slot === 'QB' ? 2.4 : 1); // hands at the ball and not round the man: now and then it works, mostly he is gone
   if (sim.rng.phys.chance(p)) spill(sim, c, d, J, 'fumble');
 }
 export function spill(sim, c, d, J, how) {

@@ -37,6 +37,8 @@ export function stepTackles(sim, dt) {
   for (const e of sim.players) if (e.holds && e.holds.length) held(sim, e, dt);
   // a man who left his feet for a tackle and got nothing lands on his chest
   if (live) for (const d of sim.players) if (d.act && d.act.name === 'tackleDive' && d.act.t > 0.24 && d.p.y <= 0 && !d.hold && !d.body && d.state === 'up') { d.lunge = null; fall(sim, d); }
+  // so does one who has thrown himself after a pass, with the ball in his hands or without it
+  for (const e of sim.players) if (e.act && e.act.name === 'diveCatch' && e.act.t > 0.3 && e.p.y <= 0.02 && !e.body && e.onField && (e.state === 'up' || e.state === 'air')) { makeBody(sim, e); setState(e, 'falling'); e.hurry = 1.0; brace(e.body, e); }
   // everyone on his feet has to stay there
   for (const e of sim.players) if (e.onField && !e.body && e.state !== 'down' && e.p.y <= 0 && stepBalance(e, dt, sim.env)) fall(sim, e);
   bodies(sim, dt);

@@ -1,0 +1,22 @@
+/* The controller on the screen (src/ui/pad-view.js). It stands in the corner like a second picture on television: dark glass,
+   thin white lines, and the penalty flag for whatever is being pressed. */
+.padv { position: absolute; right: calc(var(--sr) + 1.5rem); bottom: calc(var(--sb) + 1.1rem); width: 17rem; z-index: 3; filter: drop-shadow(0 .3rem 1rem rgb(0 0 0 / .35)); }
+.padv svg { display: block; width: 100%; overflow: visible; }
+.pv-body { fill: rgb(12 12 13 / .8); stroke: #fff; stroke-width: 2.4; }
+.pv-plate { fill: rgb(255 255 255 / .07); stroke: rgb(255 255 255 / .45); stroke-width: 1.4; }
+.pv-ticks { fill: none; stroke: rgb(255 255 255 / .6); stroke-width: 1.4; }
+.pv-t path { fill: rgb(12 12 13 / .8); stroke: #fff; stroke-width: 2.4; }
+.pv-f { fill: var(--flag); transform: translateY(38px); }
+.pv-b > :first-child { fill: rgb(12 12 13 / .8); stroke: rgb(255 255 255 / .85); stroke-width: 2; }
+.pv-b.face path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.pv-b text { fill: #fff; font: 800 17px Archivo, sans-serif; text-anchor: middle; }
+.pv-b.on > :first-child { fill: var(--flag); stroke: var(--flag); }
+.pv-b.on.face path { stroke: var(--ink); } .pv-b.on text { fill: var(--ink); }
+.pv-well { fill: rgb(0 0 0 / .55); stroke: rgb(255 255 255 / .5); stroke-width: 1.6; }
+.pv-knob circle { fill: #2a2b2e; stroke: #fff; stroke-width: 2.2; } .pv-knob .pv-dish { fill: #17181a; stroke: rgb(255 255 255 / .28); stroke-width: 1.4; }
+.pv-knob.on circle { fill: var(--flag); }
+.pv-dir { stroke: var(--flag); stroke-width: 7; stroke-linecap: round; }
+.padv-w { position: absolute; bottom: calc(100% + .35rem); display: flex; align-items: center; gap: .35rem; padding: .25rem .6rem .25rem .3rem; background: var(--ink); font-weight: 700; font-stretch: 88%; font-size: .95rem; white-space: nowrap; opacity: 0; transform: translateY(.3rem); transition: opacity .12s, transform .12s; }
+.padv-w.on { opacity: 1; transform: none; }
+.padv-w.l { right: 52%; } .padv-w.r { left: 52%; }
+.ui[data-layout=tall] .padv { width: 11rem; right: calc(var(--sr) + .75rem); bottom: calc(var(--sb) + 1rem); }

@@ -102,7 +102,7 @@ export const DEFAULT_SETTINGS = {
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
   throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false,
-  haptics: true, leftHanded: false,
+  haptics: true, leftHanded: false, showPad: false,
   master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,
   draw: null,
 };

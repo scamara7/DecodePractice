@@ -1,0 +1,129 @@
+// Two hands on a gamepad. He sees what a person sees (who is open, who is coming, where the grass is), needs a moment to
+// react, and can do nothing but move two sticks, pull two triggers and press buttons: everything he does goes through the
+// same input code as a real controller. Runs in the page (see page.js), one think() per picture. Used by tools/play.mjs.
+import { openness, pressure } from '../../src/football/ai/qb.js';
+import { canMove } from '../../src/sim/moves.js';
+import { speedOf } from '../../src/sim/player.js';
+import { PAD } from '../../src/input/bindings.js';
+import { YD, FIELD } from '../../src/core/units.js';
+import { clamp, clamp01, hypot2 } from '../../src/core/math.js';
+
+const REACT = 0.2;
+
+export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], show = [] } = {}) {
+  const pad = PLAY.pad, root = app.ui.root, $ = (s) => root.querySelector(s); let s0 = seed >>> 0, t = 0;
+  const rnd = () => { s0 = (s0 + 0x6d2b79f5) >>> 0; let x = Math.imul(s0 ^ (s0 >>> 15), s0 | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+
+  // ---------------------------------------------------------------- the hands
+  const thumb = [{ x: 0, y: 0, gx: 0, gy: 0 }, { x: 0, y: 0, gx: 0, gy: 0 }], pull = { LT: 0, RT: 0 }, busy = {}, todo = []; // where a thumb wants to be, and where it is
+  const later = (s, f) => todo.push({ at: t + s, f });
+  const press = (b, s = 0.10) => { if ((busy[b] ?? -1) > t) return false; busy[b] = t + s; return true; };
+  const flick = (x, y, s = 0.12) => { thumb[1].gx = x; thumb[1].gy = y; later(s, () => { thumb[1].gx = thumb[1].gy = 0; }); };
+  function hands(dt) {
+    for (const [i, h] of thumb.entries()) {
+      const home = !h.gx && !h.gy, k = 1 - Math.exp(-dt / (i ? 0.022 : home ? 0.030 : 0.042)); h.x += (h.gx - h.x) * k; h.y += (h.gy - h.y) * k; if (home && Math.hypot(h.x, h.y) < 0.02) h.x = h.y = 0;
+      const shiver = home || i ? 0 : 0.012 * Math.sin(t * 23 + i); pad.axes[i * 2] = clamp(h.x + shiver, -1, 1); pad.axes[i * 2 + 1] = clamp(h.y - shiver, -1, 1);
+    }
+    for (const [b, i] of Object.entries(PAD)) {
+      const q = pad.buttons[i]; if (b === 'LT' || b === 'RT') { q.value += clamp(pull[b] - q.value, -dt / 0.05, dt / 0.075); if (q.value < 0.004) q.value = 0; } else q.value = (busy[b] ?? -1) > t ? 1 : 0;
+      q.pressed = q.value > 0.3; q.touched = q.value > 0;
+    }
+  }
+  /** Left thumb: a direction in the world, as the camera sees it. */
+  function steer(x, z, how = 1) { const cy = app.director.yaw, s = Math.sin(cy), c = Math.cos(cy), up = x * s + z * c, right = -x * c + z * s, m = Math.hypot(up, right) || 1; thumb[0].gx = right / m * how; thumb[0].gy = -up / m * how; }
+  const rest = () => { thumb[0].gx = thumb[0].gy = 0; };
+
+  // ---------------------------------------------------------------- the head
+  let key = '', since = 0, P = null; const log = [], note = (what, o = {}) => log.push({ frame, t: +t.toFixed(2), what, ...o }); let frame = 0, done = { off: 0, def: 0 };
+  /** Walk the marker to a button with the cross, then press it. */
+  function pick(want, dt) {
+    P.wait = (P.wait ?? 0.35) - dt; if (P.wait > 0) return; const e = typeof want === 'function' ? want() : $(want); if (!e) { P.wait = 0.1; return; }
+    const a = document.activeElement; if (a === e || (P.steps = (P.steps || 0) + 1) > 14) { if (a !== e) e.focus(); press('A'); P.wait = 0.6; P.steps = 0; return; }
+    const A = a && root.contains(a) ? a.getBoundingClientRect() : { left: 0, top: 0, width: 0, height: 0 }, B = e.getBoundingClientRect(), dx = B.left + B.width / 2 - A.left - A.width / 2, dy = B.top + B.height / 2 - A.top - A.height / 2;
+    press(Math.abs(dx) > Math.abs(dy) * 1.2 ? (dx > 0 ? 'RIGHT' : 'LEFT') : dy > 0 ? 'DOWN' : 'UP', 0.07); P.wait = 0.17;
+  }
+  const at = () => { const g = app.session.sim.game, m = app.hud.m; return app.ui.screen !== 'game' && app.ui.screen !== undefined ? 'menu' : app.replay ? 'replay' : app.show.scene ? 'scene' : g.choice ? 'choice' : g.phase === 'playcall' ? 'playcall' : m.result ? 'card' : m.mode; };
+
+  function think(dt) {
+    t += dt; frame++; for (let i = todo.length - 1; i >= 0; i--) if (todo[i].at <= t) todo.splice(i, 1)[0].f();
+    const sim = app.session.sim, g = sim.game, where = at(), k = `${where}|${g.playNo}|${g.phase}`;
+    if (k !== key) { if (key.split('|')[0] !== where) { rest(); pull.RT = 0; } key = k; since = 0; P = { r: [rnd(), rnd(), rnd(), rnd()], n: 0 }; } since += dt;
+    const off = g.possession === sim.settings.user;
+    if (where === 'scene') { if (since > (show.includes('scene') ? 99 : 0.5) && !P.n) { P.n = 1; press('A'); } }
+    else if (where === 'replay') { if (since > (show.includes('replay') ? 99 : 0.8) && !P.n) { P.n = 1; press('A'); } }
+    else if (where === 'choice') { if (since > 0.8 && !P.n) { P.n = 1; press('A'); } }
+    else if (where === 'playcall') callIt(dt, off, g);
+    else if (where === 'card' || where === 'watch' && g.phase === 'dead') { rest(); pull.RT = 0; if (g.phaseT > (show.includes('card') ? 3.2 : 2.4) && !P.n) { P.n = 1; press('A'); } }
+    else if (where === 'kick') kick(sim);
+    else if (where === 'offPre') { const wait = 1.15 + P.r[0] * 0.7 + (show.includes('look') && P.r[1] < 0.5 ? 0.6 : 0); if (P.n === 0 && P.r[1] < 0.5 && since > 0.7 && sim.play.off?.kind === 'pass') { P.n = 1; press('LB'); } if (since > wait && P.n < 2) { P.n = 2; press('A'); } }
+    else if (where === 'defPre') { if (since > 0.6 && P.n < 1 + (P.r[0] < 0.6 ? 1 : 0)) { P.n++; since = 0.2; press('B'); } }
+    else if (where === 'pass') pocket(sim, dt);
+    else if (where === 'air') air(sim);
+    else if (where === 'run') run(sim, dt);
+    else if (where === 'def') chase(sim, dt);
+    else if (where === 'field') chase(sim, dt);
+    hands(dt);
+  }
+
+  function callIt(dt, off, g) {
+    if (since < 0.5) return; const want = off ? calls[done.off] : defense[done.def]; if (P.called) return;
+    const e = want ? $(`.sheet [data-play="${want}"]`) : $('.sheet .row, .sheet .card');
+    if (want && !e) { if ((P.tab = (P.tab || 0) - dt) <= 0) { P.tab = 0.28; if ((P.tabs = (P.tabs || 0) + 1) > 9) { app.bus.emit('callPlay', { id: want }); note('called without the sheet', { want }); P.called = true; done[off ? 'off' : 'def']++; } else press('RB', 0.07); } return; }
+    pick(() => e, dt); if (document.activeElement === e && (busy.A ?? -1) > t) { P.called = true; done[off ? 'off' : 'def']++; }
+  }
+  function kick(sim) { const K = app.hud.m.kick; if (!K) return; if (K.stage === 'aim') { if (since > 0.9 && P.n === 0) { P.n = 1; press('A'); } } else if (K.stage === 'power') { if (P.n === 1 && K.power > Math.min(0.96, (K.need || 0.75) + 0.1)) { P.n = 2; press('A', 0.05); } } else if (K.stage === 'accuracy' && P.n === 2 && Math.abs(K.accuracy ?? K.swing ?? 0) < 0.12) { P.n = 3; press('A', 0.05); } }
+
+  // ---------------------------------------------------------------- the quarterback
+  function pocket(sim, dt) {
+    const play = sim.play, qb = sim.players[play.qb], T = play.t, list = play.reads.map((id) => sim.players[id]).filter((r) => r.ai.legs), press0 = pressure(sim, qb); pull.RT = P.hold > t ? 1 : 0;
+    if (P.hold !== undefined) { if (P.lead) { thumb[0].gx = P.lead; } return; } if (play.throwing) return;
+    P.see = (P.see ?? 0.4) - dt; if (play.off.pa && play.faked === undefined || P.see > 0) return;
+    const f = sim.players[play.focus], o = f && f.ai.legs ? openness(sim, qb, f) : null, hot = clamp01((press0.p - 0.25) / 0.4), need = 7.2 - 1.6 * clamp01((T - 2) / 1.2) - 2.6 * hot;
+    const long = show.includes('deep') && f && (f.ai.kind === 'deep'); // he has something to prove
+    if (o && o.ready && (o.value > need || long && o.gap > -0.4 && T > 1.9) && o.gap > -0.6 && play.focusT > REACT) return release(qb, f, o);
+    // the next man: the one who will be open soonest, with the stick or with the shoulder button
+    if (play.focusT > 0.34 + 0.2 * P.r[2] && (!o || o.ready || T > 1.6)) {
+      let best = null, bv = -1; for (const r of list) { if (r === f) continue; const q = openness(sim, qb, r), v = q.value + (q.ready ? 1.5 : 0); if (v > bv) { bv = v; best = r; } }
+      if (best && (bv > (o?.value ?? 0) + 0.4 || o?.ready)) { P.see = 0.2; const n = play.reads.length, i = play.reads.indexOf(play.focus), j = play.reads.indexOf(best.id), step = (j - i + n) % n; if (step === 1 && P.r[3] < 0.75 || step > 0 && P.r[3] < 0.35) press('LB', 0.08); else if (step === n - 1 && P.r[3] < 0.75) press('RB', 0.08); else lookAt(best.id); }
+    }
+    if (T > 3.6 || hot > 0.85) { const best = list.map((r) => ({ r, q: openness(sim, qb, r) })).filter((x) => x.q.gap > -0.5).sort((a, b) => b.q.value - a.q.value)[0]; if (best && best.r === f) return release(qb, f, best.q); if (best && T < 4.6) { P.see = 0.12; lookAt(best.r.id); return; } if (!P.off) { P.off = true; press(rnd() < 0.5 ? 'A' : 'B'); } }
+    if (press0.p > 0.4 && press0.from) steer(qb.p.x - press0.from.p.x, (qb.p.z - press0.from.p.z) * 0.3 + play.dir * 1.2, 0.8); else if (press0.p < 0.2) rest(); // slide away, step up
+  }
+  function lookAt(id) { const m = app.hud.m.passing?.receivers || [], a = m.find((r) => r.id === app.session.sim.play.focus), b = m.find((r) => r.id === id); if (!b) return; const dx = b.x - (a?.x ?? app.width / 2), dy = b.y - (a?.y ?? app.height / 2), d = Math.hypot(dx, dy) || 1; flick(dx / d, dy / d, 0.14); }
+  function release(qb, r, o) {
+    const D = hypot2(o.at.x - qb.p.x, o.at.z - qb.p.z), max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, v = D > 30 || r.ai.kind === 'deep' ? clamp(17 + D * 0.24, 19, max) : clamp(15.5 + D * 0.42, 15, max * 0.98);
+    P.hold = t + clamp((v - 14.5) / (max - 14.5), 0.05, 1) * 0.55 + 0.02; note('throw', { to: r.last, air: +o.air.toFixed(1), gap: +o.gap.toFixed(1) });
+  }
+  function air(sim) {
+    const u = app.userId >= 0 ? sim.players[app.userId] : null, b = sim.ball; if (!u || !b.target) return; const dx = b.target.x - u.p.x, dz = b.target.z - u.p.z; if (sim.play.offTeam !== u.team) { steer(dx, dz); if (!P.n && Math.hypot(dx, dz) < 3) { P.n = 1; press(P.r[0] < 0.7 ? 'Y' : 'RB'); } return; }
+    if (!P.n && since > REACT + 0.1) { P.n = 1; let near = 9; for (const d of sim.players) if (d.team !== u.team && d.state === 'up') near = Math.min(near, hypot2(d.p.x - b.target.x, d.p.z - b.target.z)); press(near < 2.4 ? (b.flight > 1.5 ? 'Y' : 'A') : 'X'); }
+  }
+
+  // ---------------------------------------------------------------- the runner
+  function run(sim) {
+    const e = app.userId >= 0 ? sim.players[app.userId] : null; if (!e || !e.hasBall) return; const play = sim.play, dir = e.team === play.offTeam ? play.dir : -play.dir, h = e.ai.h ?? (dir > 0 ? 0 : Math.PI), s = speedOf(e);
+    pull.RT = (e.p.z - play.losZ) * dir > -1.5 || s > 4 ? 1 : 0; steer(Math.sin(h), Math.cos(h)); if (since < REACT) return;
+    if (e.slot === 'QB' && (e.p.z - play.losZ) * dir > 1 && !P.slide) { let near = 9; for (const d of sim.players) if (d.team !== e.team && d.state === 'up') near = Math.min(near, hypot2(d.p.x - e.p.x, d.p.z - e.p.z)); if (near < 3.4) { P.slide = true; press('RB'); return; } }
+    if ((P.next ?? 0) > t) return; let who = null, best = 0.62;
+    for (const q of sim.players) { if (q.team === e.team || q.engaged || q.state !== 'up' || !q.onField) continue; const dx = q.p.x - e.p.x, dz = q.p.z - e.p.z, D = hypot2(dx, dz), close = -((q.v.x - e.v.x) * dx + (q.v.z - e.v.z) * dz) / (D || 1), T = (D - 0.9) / Math.max(1, close); if (close > 1 && T < best) { best = T; who = q; } }
+    const togo = Math.abs(dir * FIELD.GOAL_Z - e.p.z); if (togo < 2.4 && who) { P.next = t + 2; press('X'); return; } if (!who || e.holds && e.holds.length) return;
+    const fx = e.v.x / (s || 1), fz = e.v.z / (s || 1), dx = who.p.x - e.p.x, dz = who.p.z - e.p.z, D = hypot2(dx, dz) || 1, ahead = (dx * fx + dz * fz) / D, left = dx * fz - dz * fx > 0, big = (e.rt.trucking ?? 60) + (e.mass - who.mass) * 0.6 > (e.rt.elusive ?? 65) + 4;
+    const cy = app.director.yaw, across = -Math.cos(cy) * fz + Math.sin(cy) * -fx, on = (left ? 1 : -1) * (across > 0 ? 1 : 1), side = Math.cos(cy) * fz + Math.sin(cy) * fx > 0 ? on : -on; // +1: he comes from the left of the picture
+    P.next = t + 0.75; let what;
+    if (ahead < 0.72) what = P.moves === 'arm' ? 'spin' : 'arm'; else if (big && P.moves !== 'truck') what = 'truck'; else what = P.r[P.n++ % 4] < 0.62 || P.moves === 'spin' ? 'juke' : 'spin';
+    if (!canMove(e, { arm: 'stiffarm', truck: 'truck', juke: 'juke', spin: 'spin' }[what])) { P.next = t + 0.1; return; } P.moves = what; note(what, { d: +D.toFixed(1), on: who.last });
+    if (what === 'arm') press('A'); else if (what === 'truck') flick(0, -1); else if (what === 'spin') press('B'); else flick(side > 0 ? 1 : -1, 0);
+  }
+
+  // ---------------------------------------------------------------- the defender
+  function chase(sim) {
+    const e = app.userId >= 0 ? sim.players[app.userId] : null; if (!e || sim.game.phase !== 'live') return; const c = sim.carrier(), play = sim.play; if (sim.play.special && !c && at() === 'field') { return; }
+    if (!c) { steer(sim.ball.p.x - e.p.x, sim.ball.p.z - e.p.z); return; } if (since < REACT + 0.15) return;
+    const free = c.ai.runner || (c.p.z - play.losZ) * play.dir > 0; if (!free && e.assign && e.assign.do !== 'rush') { rest(); return; } // he keeps to his coverage until somebody runs
+    let T = 0.4; for (let i = 0; i < 4; i++) T = Math.min(3, hypot2(c.p.x + c.v.x * T - e.p.x, c.p.z + c.v.z * T - e.p.z) / (e.ph.vmax * 0.97)); const x = c.p.x + c.v.x * T * 0.9, z = c.p.z + c.v.z * T * 0.9, D = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
+    if (e.engaged) { if (!P.shed) { P.shed = true; press('A'); } } steer(x - e.p.x, z - e.p.z); pull.RT = D > 2 ? 1 : 0.4;
+    if (D > 11 && since > 0.9 && (P.sw ?? 0) < t && free) { P.sw = t + 1.2; press('B'); }
+    const close = -((c.v.x - e.v.x) * (c.p.x - e.p.x) + (c.v.z - e.v.z) * (c.p.z - e.p.z)) / (D || 1); if (free && (P.hit ?? 0) < t && (D - 0.8) / Math.max(2, close) < 0.32) { P.hit = t + 0.9; const square = close > 6.5 && D < 3.4; note(square ? 'hit stick' : 'wrap up', { on: c.last, close: +close.toFixed(1) }); if (square) flick(0, -1); else press('A'); }
+  }
+  return { think, log, get frame() { return frame; }, get where() { return key; }, done, note };
+}

@@ -22,6 +22,7 @@ import { createSchool } from './school.js';
 import { createLearned, createTips } from './learned.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
+import { createPadView } from './pad-view.js';
 import { glyph } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
@@ -29,7 +30,7 @@ import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { loadKeys } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad'];
 
 function loadStyles() {
   return Promise.all(SHEETS.map((name) => {
@@ -72,7 +73,7 @@ export function createUI(rootElement, bus) {
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
-  const screens = createScreens(r.screens, env, bus, { wipe });
+  const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
   const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
@@ -89,7 +90,7 @@ export function createUI(rootElement, bus) {
   /** Everything per frame. Cheap by construction: each piece compares before it writes. */
   function update(m, dt = 1 / 60) {
     if (disposed) return;
-    draw(m, dt);
+    draw(m, dt); pad.update(m, dt, m.settings?.showPad, api.menuOpen);
     const s = scope();
     if (s !== scopeWas) { scopeWas = s; if (!screens.open) { focus.reset(); if (s && env.device !== 'touch') focus.home(); } }
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.

@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 7502916;
+export const TOTAL = 7513497;
 export const FILES = {
  "src/anim/action-times.js": 2338,
  "src/anim/actions.js": 1996,
@@ -161,7 +161,8 @@ export const FILES = {
  "src/ui/layout.js": 1588,
  "src/ui/learned.js": 8574,
  "src/ui/markers.js": 8506,
- "src/ui/model.js": 8718,
+ "src/ui/model.js": 8734,
+ "src/ui/pad-view.js": 8074,
  "src/ui/panels.js": 6043,
  "src/ui/places.js": 5480,
  "src/ui/playart.js": 10970,
@@ -186,12 +187,12 @@ export const FILES = {
  "src/ui/screens/season-week.js": 11998,
  "src/ui/screens/season-year.js": 11612,
  "src/ui/screens/season.js": 7716,
- "src/ui/screens/settings.js": 8662,
+ "src/ui/screens/settings.js": 8836,
  "src/ui/screens/teams.js": 7916,
  "src/ui/screens/title.js": 3629,
  "src/ui/setup.js": 2030,
  "src/ui/talk.js": 2205,
- "src/ui/ui.js": 14998,
+ "src/ui/ui.js": 15162,
  "src/ui/widgets.js": 2851,
  "src/ui/wordmark.js": 578,
  "vendor/three/three.core.min.js": 395915,
@@ -227,6 +228,7 @@ export const FILES = {
  "css/art.css": 2604,
  "css/hud.css": 26485,
  "css/menus.css": 29584,
+ "css/pad.css": 2153,
  "css/paper.css": 11385,
  "css/say.css": 828,
  "css/school.css": 8478,

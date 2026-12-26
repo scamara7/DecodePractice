@@ -11,7 +11,7 @@ import { footer } from '../screens.js';
 
 const TABS = [['picture', 'Picture'], ['game', 'Game'], ['sound', 'Sound'], ['controls', 'Controls']];
 const TIERS = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
-const BOOLS = new Set(['dynamicRes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded']);
+const BOOLS = new Set(['dynamicRes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded', 'showPad']);
 const NUMBERS = new Set(['fps']);
 
 export function createSettings(env, bus) {
@@ -57,6 +57,7 @@ export function createSettings(env, bus) {
     controls() {
       row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
       row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
+      row('Show the controller', toggle('showPad', s.showPad), 'Draws your gamepad in the corner with every press. For streams, clips and learning the buttons.');
       row('Tips you have had', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
       r.fields.append(node('<h3 class="keys-h">Keyboard and gamepad</h3>'));
       for (const g of GROUPS) {

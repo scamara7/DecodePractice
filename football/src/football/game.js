@@ -232,7 +232,7 @@ export class Game {
     if (sim.play.special) { this.snapClock = this.clock; this.clockRunning = !isFree(sim.play.special.kind) && this.trying === null; startKick(this); this.setPhase('live'); this.playNo++; for (const e of sim.players) if (!['hold', 'kick', 'punt', 'cover', 'wall', 'return', 'hands'].includes(e.assign.role)) e.stance = null; if (sim.play.special.center >= 0) sim.emit('snap', { by: sim.play.special.center }); return; }
     sim.play.snapped = true; sim.play.t = 0; this.snapClock = this.clock; this.clockRunning = this.trying === null;
     sim.giveBall(qb); this.setPhase('live'); this.playNo++;
-    for (const e of sim.players) e.stance = null;
+    for (const e of sim.players) { e.stance = null; e.cue = e.slot === 'C' ? 'snap' : e === qb && e.ai.gun ? 'take' : ''; }
     sim.emit('snap', { by: qb.id });
   }
 

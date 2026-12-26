@@ -14,7 +14,7 @@
 import { B, N, PARENT, OFFSET, REST, TIP, makeWorldPose, poseFromWorld } from './skeleton.js';
 import { LEG, ARM, solveLimb, bulge, frameQuat } from './ik.js';
 import { F, FRAME, QUATS, readLibrary, mirrorFrames } from './library.js';
-import { findClip } from './actions.js';
+import { ACTIONS, findClip } from './actions.js';
 import { makeWait, takeStance, stepWait, lifted } from './waiting.js';
 import { clamp, clamp01, damp, headingOf, lerp, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
 
@@ -47,7 +47,7 @@ export function makeAnim(e) {
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0), M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
-    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
+    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, win: 0, lean: 0, tall: 0, outer: 0, feet: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -367,13 +367,16 @@ function finish(e, a, jumped, dt) {
 
 /** Works out a.clip, a.actT and whether it is mirrored. a.actKey names the current choice, so a change can be noticed. */
 function chooseAction(e, a, dt) {
-  const lies = e.state === 'down' || e.state === 'falling', rises = e.state === 'getup';
-  if (e.act && !(lies && !e.act.name.startsWith('getup') && a.lying) && !(e.act.name === 'bull' && !e.engaged && a.act === e.act)) { // (nobody bull rushes the air)
-    findClip(e.act, e.id, found);
+  const lies = e.state === 'down' || e.state === 'falling', rises = e.state === 'getup', q = a.cue;
+  if (e.cue) { q.name = e.cue; q.t = -dt; q.dur = ACTIONS[e.cue].dur; e.cue = ''; a.act = null; } // small things the simulation only hints at
+  if (q.name && ((q.t += dt) >= q.dur || e.act || e.state !== 'up' || e.body || q.name === 'take' && !e.hasBall)) q.name = '';
+  const act = e.act || (q.name ? q : null);
+  if (act && !(lies && !act.name.startsWith('getup') && a.lying) && !(act.name === 'bull' && !e.engaged && a.act === act)) { // (nobody bull rushes the air)
+    findClip(act, e.id, found);
     if (found.clip) {
-      const c = LIB.clips[found.clip], fresh = a.act !== e.act;
-      a.act = e.act; a.clip = c; a.mirrored = found.mirrored;
-      a.actT = c.loop && e.act.dur > c.dur * 1.25 ? e.act.t % c.dur : c.ends ? Math.min(e.act.t, c.dur) : e.act.t * c.dur / e.act.dur;
+      const c = LIB.clips[found.clip], fresh = a.act !== act;
+      a.act = act; a.clip = c; a.mirrored = found.mirrored;
+      a.actT = c.loop && act.dur > c.dur * 1.25 ? act.t % c.dur : c.ends ? Math.min(act.t, c.dur) : act.t * c.dur / act.dur;
       if (fresh) { a.actKey = `${found.clip}${(a.serial = (a.serial + 1) % 1000)}`; if (c.name === 'getupFront' || c.name === 'getupBack') face(a, e, c.name === 'getupFront'); a.lying = ''; }
       if (c.ends === 'down' && a.actT > c.dur * 0.45) a.lying = c.name === 'slide' ? 'back' : 'front';
       return;

@@ -17,6 +17,7 @@ export function makeEntity(id, team, entry) {
 
     state: 'up', stateT: 0,
     act: null, stance: null, flank: 0,                // which side of his own ball he lines up on: 1 right, -1 left
+    cue: '',                                          // something only the picture needs: the snap out of the centre's hand, the catch in the gun
     engaged: null,
     hasBall: false,
     stamina: 1,

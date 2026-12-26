@@ -76,13 +76,24 @@ def('pumpfake', [
   [0.55, QB],
 ], { base: QB, marks: { sell: 0.30 }, ...upper(), blend: 0.09 });
 
+// The ball goes back between his legs with a locked wrist, and before it has arrived he is up with both hands in front of him.
 def('snap', [
   [0, STANCES.center],
-  [0.10, { hips: [0, 0.76, 0.02], R: { hand: [-0.03, 0.56, 0.08], elbow: [-1, 0.3, 0.3], fingers: [0.1, -0.8, -0.7], palm: [0.6, 0.2, -0.9] } }],
-  [0.16, { hips: [0, 0.78, 0.04], turn: [56, 0, 0], R: { hand: [-0.03, 0.62, -0.12], elbow: [-1, 0.4, 0.2], fingers: [0.05, -0.4, -1], palm: [0.4, 0.6, -0.8] }, L: { hand: [0.24, 0.92, 0.72], elbow: [1, -0.4, -0.3], fingers: [-0.1, 0.6, 1], palm: [-0.4, -0.5, 1] } }],
-  [0.36, { hips: [0, 0.80, 0.02], turn: [36, 0, 0], spine: [16, 0, 0], look: [0, 1.35, 8], curl: [0.25, 0.25],
-    L: { hand: [0.14, 1.20, 0.86], in: 'body', elbow: [0.8, -1, -0.4], fingers: [-0.1, 0.8, 0.8], palm: [-0.4, -0.6, 1] }, R: { hand: [-0.14, 1.18, 0.86], in: 'body', elbow: [-0.8, -1, -0.4], fingers: [0.1, 0.8, 0.8], palm: [0.4, -0.6, 1] } }],
-], { base: STANCES.center, marks: { release: 0.15 }, blend: 0.05, ...upper() });
+  [0.07, { hips: [0, 0.735, 0.03], turn: [78, 0, 0], R: { hand: [-0.02, 0.40, 0.02], elbow: [-1, 0.5, 0.2], fingers: [0.05, -0.85, -0.55], palm: [0.3, 0.55, -0.85] } }],
+  [0.13, { hips: [0, 0.75, 0.06], turn: [68, 0, 0], curl: [0.3, 0.08], R: { hand: [-0.03, 0.50, -0.16], elbow: [-1, 0.6, 0.2], fingers: [0.05, -0.35, -1], palm: [0.2, 0.9, -0.4] }, L: { hand: [0.24, 0.84, 0.74], elbow: [1, -0.4, -0.3], fingers: [-0.1, 0.6, 1], palm: [-0.4, -0.5, 1] } }],
+  [0.36, { hips: [0, 0.77, 0.02], turn: [36, 0, 0], spine: [12, 0, 0], look: [0, 1.35, 8], curl: [0.25, 0.25],
+    L: { hand: [0.15, 1.12, 0.84], in: 'body', elbow: [0.8, -1, -0.4], fingers: [-0.1, 0.8, 0.8], palm: [-0.4, -0.6, 1] }, R: { hand: [-0.15, 1.10, 0.84], in: 'body', elbow: [-0.8, -1, -0.4], fingers: [0.1, 0.8, 0.8], palm: [0.4, -0.6, 1] } }],
+], { base: STANCES.center, marks: { release: 0.10 }, blend: 0.03, ...upper() });
+
+// The passer in the gun watches the ball into his hands, takes it out in front of him and brings it to his chest while his feet already move.
+def('take', [
+  [0, { ...STANCES.qbGun, look: [0, 0.5, 4] }],
+  [0.12, { hips: [0, 0.875, 0], turn: [17, 0, 0], spine: [10, 0, 0], look: [0, 0.8, 3], curl: [0.10, 0.10],
+    L: { hand: [0.115, 1.22, 0.55], elbow: [0.9, -0.9, -0.2], fingers: [-0.22, 0.75, 0.75], palm: [-0.35, -0.35, 1], shrug: [2, 8] }, R: { hand: [-0.115, 1.20, 0.55], elbow: [-0.9, -0.9, -0.2], fingers: [0.22, 0.75, 0.75], palm: [0.35, -0.35, 1], shrug: [2, 8] } }],
+  [0.30, { look: [0, 1.1, 1.6], L: { hand: [0.115, 1.25, 0.56] }, R: { hand: [-0.115, 1.23, 0.56] } }],
+  [0.37, { look: [0, 1.0, 0.9], curl: [0.35, 0.35], L: { hand: [0.10, 1.22, 0.48], palm: [-0.9, -0.3, 0.5] }, R: { hand: [-0.10, 1.20, 0.48], palm: [0.9, -0.3, 0.5] } }],
+  [0.60, { ...QB, look: [0, 1.5, 9] }],
+], { base: STANCES.qbGun, marks: { contact: 0.34 }, ...upper(), blend: 0.08 });
 
 // The ball is at the back's belly: ride along with him, then pull the empty hands to the far hip and turn away, eyes still on him.
 // (He goes by on the passer's left. How the arms get there is the pose 'give', laid on while the back comes.)

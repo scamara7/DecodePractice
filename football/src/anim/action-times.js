@@ -2,7 +2,8 @@
 export const TIMES = {
   throw: { dur: 0.85, release: 0.285, strike: 0.175 },
   pumpfake: { dur: 0.55, sell: 0.3 },
-  snap: { dur: 0.36, release: 0.15 },
+  snap: { dur: 0.36, release: 0.1 },
+  take: { dur: 0.6, contact: 0.34 },
   handoff: { dur: 0.9, exchange: 0.01 },
   takeHandoff: { dur: 0.4, exchange: 0.02, tucked: 0.36 },
   pitch: { dur: 0.48, release: 0.23 },

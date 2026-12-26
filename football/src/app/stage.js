@@ -5,6 +5,7 @@ import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
 import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
 import { facesOf } from '../football/scouting.js';
 
+const COVERED = new Set(['match', 'practice', 'howto', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
 const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
 
@@ -71,17 +72,17 @@ const AT = { x: 3, z: -9 };                             // on the field, off the
 
 export class Stage {
   constructor(app) {
-    this.app = app; this.on = false; this.scene = 'title'; this.W = Array.from({ length: MAX }, makeWorldPose); this.men = []; this.key = ''; this.t = 0; this.side = 0;
+    this.app = app; this.on = false; this.scene = 'title'; this.W = Array.from({ length: MAX }, makeWorldPose); this.men = []; this.key = ''; this.t = 0; this.side = 0; this.hidden = false;
     this.cam = { x: 0, y: 1.3, z: 5, tx: 0, ty: 1.1, tz: 0, fov: 30, sx: 0, sy: 0, fresh: true }; this.window = null; this.picked = { home: null, away: null, kits: ['home', 'away'], user: 0 };
   }
   /** Which menu is open. name null = none, the game has the picture. */
   open(name) {
     const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
     if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
-    this.on = on; if (on) this.scene = name;
+    this.on = on; if (on) { this.scene = name === 'teams' ? 'teams' : 'title'; this.hidden = COVERED.has(name); }
   }
   /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
-  pick(o) { Object.assign(this.picked, o); if (o.window) this.window = o.window; }
+  pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; } }
 
   cast() {
     const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene === 'title', w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
@@ -93,7 +94,7 @@ export class Stage {
     });
   }
   render(dt) {
-    const { app, cam: C } = this, a = app.athletes, solo = this.scene === 'title', w = this.window || [0, 0, 1, 1]; this.t += dt; this.cast();
+    const { app, cam: C } = this, a = app.athletes, solo = this.scene === 'title', w = this.window || [0, 0, 1, 1]; this.t += dt; if (this.hidden) { app.after(dt, 0); return; } this.cast();
     // the lens: the men fill the free part of the screen, whatever shape it has
     const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
     const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in

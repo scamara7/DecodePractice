@@ -15,7 +15,7 @@ const BOOLS = new Set(['dynamicRes', 'readClock', 'openness', 'art', 'autoSprint
 const NUMBERS = new Set(['fps']);
 
 export function createSettings(env, bus) {
-  const el = node(`<section class="settings"><header class="page-h"><h2>Settings</h2></header><nav class="tabs" data-ref="tabs"></nav><div class="fields" data-ref="fields"></div></section>`);
+  const el = node(`<section class="settings"><header class="page-h"><h2>Settings</h2><button class="tool" data-go="credits" data-focus>Credits</button></header><nav class="tabs" data-ref="tabs"></nav><div class="fields" data-ref="fields"></div></section>`);
   el.append(footer('<button class="btn flag" data-go="back" data-focus data-default>Done</button>', 'Back'));
   el.querySelector('.back').remove();
   const r = refs(el), tabs = htmlCell(r.tabs);

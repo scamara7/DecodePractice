@@ -12,9 +12,9 @@ export function createFilms(env, bus) {
     el, covers: true,
     enter(params, model) {
       const films = params.films || model?.films || [];
-      sub(films.length ? 'The plays that decided it. Watch any of them from any seat.' : 'Finish a game and every play of it is kept here, to watch from any seat at any speed.');
+      sub(films.length ? 'The plays that decided it. Watch any of them from any seat.' : 'Every play of your last game, from any seat, at any speed.');
       list(films.map((f, i) => `<button data-id="${esc(f.id)}" data-focus ${i ? '' : 'data-default'}><i class="n">${esc(f.yards ?? '')}</i><div><b>${esc(f.title)}</b><span>${esc(f.detail || '')}</span></div><em>${esc(f.when || '')}</em>${icon('play')}</button>`).join('') ||
-        '<button class="empty" data-go="teams" data-focus data-default>Play a game</button>');
+        `<div class="film-no">${Array.from({ length: 5 }, () => '<i></i>').join('')}<b>No game on film yet</b><button class="btn flag" data-go="teams" data-focus data-default>Play a game</button></div>`);
     },
   };
 }

@@ -200,18 +200,25 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; color: #f5f5f1; font-family: Archivo, system-ui, sans-serif; overscroll-behavior: none; }
   #field { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #ui { position: fixed; inset: 0; }
-  #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #0b0d10; transition: opacity .35s; z-index: 10; }
+  /* The first thing anybody sees: the lamps of the stadium come on from left to right, and the yellow line runs a hundred yards. */
+  #boot { --p: .02; position: fixed; inset: 0; background: #0b0d10; transition: opacity .35s; z-index: 10; overflow: hidden; }
   #boot.done { opacity: 0; pointer-events: none; }
-  #boot h1 { font-size: clamp(34px, 11vw, 92px); line-height: .9; margin: 0; font-weight: 900; font-stretch: 125%; transform: skewX(-8deg); }
-  #boot .bar { width: min(62vw, 420px); height: 6px; background: #2a2d31; }
-  #boot .bar i { display: block; height: 100%; width: 100%; background: #ffd21f; transform-origin: 0 50%; transform: scaleX(.02); }
-  #boot p { margin: 0; font-size: 15px; color: #b9bdb9; font-variant-numeric: tabular-nums; min-height: 1.4em; text-align: center; max-width: 80vw; }
+  #boot .lamps { position: absolute; left: 0; right: 0; top: max(7vh, env(safe-area-inset-top)); height: 78px; background: radial-gradient(circle, #23272d 0 7px, transparent 8px) 0 0 / 26px 26px; }
+  #boot .lamps i { position: absolute; inset: 0; background: radial-gradient(circle, #fff 0 5px, #dbe7ff 8px, rgba(190, 212, 255, .28) 9px, transparent 13px) 0 0 / 26px 26px; clip-path: inset(0 calc(100% - var(--p) * 100%) 0 0); }
+  #boot .glow { position: absolute; left: 0; top: 0; width: 100%; height: 62vh; background: linear-gradient(#8fb0e8, transparent); opacity: .3; transform-origin: 0 0; transform: scaleX(var(--p)); }
+  #boot .lock { position: absolute; left: max(18px, env(safe-area-inset-left)); bottom: 27vh; width: min(58vw, 38vh, 420px); }
+  #boot svg { display: block; width: 100%; height: auto; fill: #fff; }
+  #boot .bar { position: relative; height: 26px; margin: 10px -100vw 10px; background: none; }
+  #boot .bar::before { content: ''; position: absolute; left: calc(100vw - 18px); width: 100vw; top: 0; height: 26px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .55) 0 2px, transparent 2px 10vw) 0 0 / 100vw 100% no-repeat, repeating-linear-gradient(90deg, rgba(255, 255, 255, .28) 0 1px, transparent 1px 2vw) 0 100% / 100vw 45% no-repeat; }
+  #boot .bar i { position: absolute; left: calc(100vw - 18px); width: 100vw; bottom: 0; height: 8px; background: #fc0; transform-origin: 0 50%; transform: scaleX(var(--p)); }
+  #boot p { position: absolute; left: max(18px, env(safe-area-inset-left)); right: 18px; bottom: calc(27vh - 48px); margin: 0; font-size: 16px; font-weight: 600; color: #c5c7ca; font-variant-numeric: tabular-nums; }
+  @media (max-height: 500px) { #boot .lock { bottom: 80px; } #boot p { bottom: 34px; } #boot .lamps { top: 22px; height: 52px; } }
 </style>
 </head>
 <body>
 <canvas id="field" aria-label="The football field"></canvas>
 <div id="ui"></div>
-<div id="boot"><h1 id="brand">PAD LEVEL</h1><div class="bar"><i id="bar"></i></div><p id="status">Loading</p></div>
+<div id="boot"><div class="glow"></div><div class="lamps"><i></i></div><div class="lock" role="img" aria-label="Pad Level"><svg viewBox="0 0 1000 496"><path d="M0 496.4V-1.4H188.9Q235.9 -1.4 264.5 19.2Q293.1 39.8 305.7 77.4Q318.4 115.1 318.4 165.7Q318.4 217.8 304.6 257.2Q290.9 296.7 261.9 319.1Q233 341.5 186.7 341.5H132.4V496.4ZM132.4 233.7H159.2Q175.1 233.7 180.2 215.3Q185.2 196.8 185.2 170Q185.2 152 183.4 137.8Q181.6 123.7 175.8 115.8Q170 107.8 159.2 107.8H132.4ZM291.6 496.4 390.7 -1.4H576L675.1 496.4H535.5L525.3 423.3H437L427.6 496.4ZM452.2 313.3H510.9L495.7 201.9Q494.9 195.4 493.8 184.5Q492.8 173.7 491.3 160.3Q489.9 146.9 488.1 133.5Q486.3 120.1 484.8 109.3H478.3Q476.8 123 475 140Q473.2 157 471.4 173.3Q469.6 189.6 467.4 201.9ZM682.3 496.4V-1.4H845.9Q906.7 -1.4 939.9 25Q973.2 51.4 986.6 105.6Q1000 159.9 1000 245.3Q1000 330 985.9 385.7Q971.8 441.4 937.8 468.9Q903.8 496.4 843 496.4ZM814.8 382.1H835Q845.9 382.1 852.4 377.4Q858.9 372.6 861.4 362.2Q864 351.7 864.7 335.4Q865.4 319.1 865.4 296.7V209.1Q865.4 186 864.7 168.2Q864 150.5 861.4 138.2Q858.9 125.9 852.4 119.4Q845.9 112.9 835 112.9H814.8Z"/></svg><div class="bar"><i id="bar"></i></div><svg viewBox="0 0 1000 170"><path d="M0 169.9V-0.5H61.2V123.1H171.7V169.9ZM192.2 169.9V-0.5H374.3V41.9H253.7V63.9H357.7V104H253.7V127.6H376.3V169.9ZM462 169.9 379 -0.5H446.9L478.1 71.1Q479.8 74.8 482.5 81.9Q485.3 88.9 488.2 96.7Q491.2 104.5 493.4 111H495.2Q497.2 105.3 499.9 97.8Q502.6 90.4 505.4 83.2Q508.3 76 510.5 71.1L542.2 -0.5H607.4L524.4 169.9ZM617.8 169.9V-0.5H799.9V41.9H679.2V63.9H783.3V104H679.2V127.6H801.8V169.9ZM828.3 169.9V-0.5H889.5V123.1H1000V169.9Z"/></svg></div><p id="status">Loading</p></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

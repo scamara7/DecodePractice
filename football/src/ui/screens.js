@@ -11,6 +11,7 @@ import { createPractice } from './screens/practice.js';
 import { createFilms } from './screens/films.js';
 import { createHowto } from './screens/howto.js';
 import { createSettings } from './screens/settings.js';
+import { createCredits } from './screens/credits.js';
 import { createPause } from './screens/pause.js';
 import { createPost } from './screens/post.js';
 import { createSeason } from './screens/season.js';
@@ -18,7 +19,7 @@ import { createSchoolScreen } from './screens/school.js';
 
 const FACTORY = {
   loading: createLoading, title: createTitle, teams: createTeams, match: createMatch, practice: createPractice, films: createFilms,
-  howto: createHowto, settings: createSettings, pause: createPause, post: createPost, season: createSeason, school: createSchoolScreen,
+  howto: createHowto, settings: createSettings, credits: createCredits, pause: createPause, post: createPost, season: createSeason, school: createSchoolScreen,
 };
 const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'game', 'season']); // "back" never goes past one of these
 // Moves big enough to deserve the stripes. Everything else just slides.

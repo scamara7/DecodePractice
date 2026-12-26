@@ -53,6 +53,7 @@ export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
   let modeAt = 0, keys = loadKeys(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
   let aim = 0, charging = null;                       // who is holding the throw: 'key' 'mouse' 'pad' or a pointer id
+  let steered = false;
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, camYaw: 0, actions: [] };
 
@@ -322,7 +323,7 @@ export function createInput(canvas, uiRoot, bus) {
     const t = now(), dt = last ? Math.min(0.1, (t - last) / 1000) : 1 / 60;
     last = t;
     if (m !== mode && m !== 'menu') {
-      mode = m; modeAt = t;
+      mode = m; modeAt = t; steered = false;
       if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass') side = 'O';
       if (m !== 'pass') uncharge();
       if (m === 'kick') aim = 0;
@@ -344,6 +345,7 @@ export function createInput(canvas, uiRoot, bus) {
         // A button that can be flicked waits a moment for the flick. Held still, it means the plain action.
         else if (p.act && !p.done && t - p.at > HOLD_MS) { p.done = true; act(p.act); }
       }
+      if (!steered && Math.hypot(x, y) > 0.3 && STICKY.has(mode)) { steered = true; bus.emit('act', { name: 'stick', device }); }
       if (set.autoSprint && (x || y)) sprint = sprint > 0 ? 0 : 1;
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }

@@ -13,11 +13,12 @@ export function createKick() {
   const r = refs(el);
   const c = { show: classCell(el, 'show'), say: textCell(r.say), dist: textCell(r.dist), fill: scaleCell(r.fill), marks: htmlCell(r.marks), ptr: slideCell(r.ptr) };
 
+  let key = '';
   return {
-    el,
+    el, get key() { return key; },
     update(m, blocked) {
       const k = blocked || m.mode !== 'kick' ? null : m.kick;
-      c.show(!!k);
+      c.show(!!k); key = k ? 'kick' : '';
       if (!k) return;
       const strike = k.stage === 'accuracy', aim = k.stage === 'aim';
       c.say(`${NAME[k.type] ? `${NAME[k.type]}. ` : ''}${SAY[k.stage] || ''}`);

@@ -18,10 +18,11 @@ export function createCaption(parent) {
   return {
     show(text, who, seconds) {
       if (!place()) return; const root = home.closest('[data-layout]'), kind = root ? root.dataset.layout : 'tall', wide = kind === 'wide' || kind === 'short' && !home.closest('.calling');
-      parts = lines(text, wide ? 50 : 39); total = parts.reduce((a, p) => a + p.length + 3, 0); t = 0; end = seconds; len = Math.max(0.4, seconds - 1); k = -1; el.dataset.who = who; write(); if (!on) { on = true; el.classList.add('on'); }
+      parts = lines(text, wide ? 50 : 39); total = parts.reduce((a, p) => a + p.length + 3, 0); t = 0; end = seconds; len = Math.max(0.4, seconds - 1); k = -1; el.dataset.who = who; write(); el.classList.remove('cut'); if (!on) { on = true; el.classList.add('on'); }
     },
     update(dt) { if (!on) return; t += dt; if (t > end) this.hide(); else write(); },
-    hide() { if (on) { on = false; el.classList.remove('on'); } },
+    /** at once: without the fade, because the next play is on. */
+    hide(at_once = false) { el.classList.toggle('cut', at_once); if (on) { on = false; el.classList.remove('on'); } },
     el,
   };
 }

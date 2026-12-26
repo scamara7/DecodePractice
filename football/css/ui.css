@@ -85,8 +85,6 @@
 
 /* ---- small notices, and the official's stripes that carry you from place to place ---- */
 .toasts { position: absolute; left: 50%; bottom: calc(var(--sb) + 5.5rem); transform: translateX(-50%); display: grid; gap: .4rem; justify-items: center; width: max-content; max-width: calc(100% - 2rem); }
-.toasts.mid { bottom: auto; top: calc(var(--st, 0px) + 12.5rem); }
-@media (orientation: landscape) { .toasts.mid { top: calc(var(--st, 0px) + 5.4rem); } }
 .toast { background: var(--paper); color: var(--ink); padding: .7rem 1rem; font-weight: 650; animation: rise .18s ease-out; }
 .toast.bye { opacity: 0; transition: opacity .2s; }
 @keyframes rise { from { transform: translateY(1rem); opacity: 0; } }

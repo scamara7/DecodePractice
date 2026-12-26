@@ -44,6 +44,7 @@ export class Hud {
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
+    if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.at = this.moment(sim, user, m.mode);
     m.user = e ? { id, num: e.num, last: e.last, pos: e.pos, side: e.side } : null;
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
@@ -54,7 +55,7 @@ export class Hud {
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
     const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > 0.55 ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null;
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
-    m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.air = app.show.air();
+    m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;
     m.settings.draw = app.quality.draw || m.settings.draw;
@@ -74,7 +75,13 @@ export class Hud {
     for (let i = out.length - 1; i >= 0; i--) { const c = out[i]; if (now - c.at > c.life || now < c.at) { out.splice(i, 1); continue; } if (!c.w) continue; const p = this.project(c.w.x, c.w.y, c.w.z, _q); c.x = p.x; c.y = p.y; if (!p.front) out.splice(i, 1); }
     return out;
   }
-  pin(id, label, value, unit, max, w, life, t) { const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: w ? 0 : undefined, y: w ? 0 : undefined }); if (list.length > 3) list.shift(); }
+  /** The men nothing may stand on, as boxes on the glass: the user's own, and the one with the ball. */
+  kept(session) {
+    const list = this.keep || (this.keep = []), c = session.sim.carrier(), own = this.app.userId; list.length = 0;
+    for (const id of c && c.id !== own ? [own, c.id] : [own]) { if (id < 0) continue; const W = session.out[id].p, top = this.project(W[15], W[16] + 0.28, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.max(8, Math.abs(foot - top) * 0.24); list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
+    return list;
+  }
+  pin(id, label, value, unit, max, w, life, t) { const b = this.app.session?.sim.ball.p; if (id === 'hit' && b && w && Math.hypot(w.x - b.x, w.z - b.z) > 2.4) return; /* a block at the other side of the field is nobody's business */ const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: w ? 0 : undefined, y: w ? 0 : undefined }); if (list.length > 3) list.shift(); }
 
   mode(sim, user) {
     const g = sim.game, play = sim.play, c = sim.carrier();
@@ -90,6 +97,13 @@ export class Hud {
     if (c && c.team === user) return play.offTeam === user && c.id === play.qb && !c.ai.runner && play.off.kind !== 'run' ? 'pass' : 'run';
     if (sim.ball.state === 'air' && sim.ball.kind === 'pass') return 'air';
     return play.offTeam === user ? 'watch' : 'def';
+  }
+
+  /** What the player is about to need: a tip can only be read while nothing moves (src/ui/learned.js). */
+  moment(sim, user, mode) {
+    const g = sim.game, play = sim.play, sp = play.special; if (user === null || this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.school.on || this.app.show.scene || g.choice || play.quick) return '';
+    if (mode === 'offPre') return play.off.kind === 'run' ? 'run' : 'pass'; if (mode === 'defPre') return 'defense'; if (mode === 'kick') return this.kick && this.kick.stage === 'aim' ? 'kick' : '';
+    return sp && play.offTeam !== user && (sp.kind === 'kickoff' || sp.kind === 'safetykick' || sp.kind === 'punt') && (g.phase === 'presnap' || g.phase === 'live' && !sim.carrier()) ? 'return' : '';
   }
 
   passing(session, m) {

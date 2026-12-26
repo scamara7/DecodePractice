@@ -1,8 +1,11 @@
-// What the player has already shown he knows. A hint is retired once its action has been done a few times,
-// and stays retired between visits.
+// What the player has already shown he knows, and when he is told something he does not.
+//
+// A tip is given at the line, while nothing moves: nobody can read with a rusher in his face. It is one short sentence, it
+// leaves after a few seconds or with the snap, and it is given once, at most one a play. It comes back in plainer words only
+// when the plays that followed showed that it did not arrive, and never more than three times.
 import { safeStore } from '../input/bindings.js';
 
-const KEY = 'padlevel.learned';
+const KEY = 'padlevel.learned', MOST = 3;
 
 export function createLearned(store = safeStore()) {
   let n = {};
@@ -15,42 +18,85 @@ export function createLearned(store = safeStore()) {
   };
 }
 
-// In order of importance: the first one that applies is the one shown.
-//   mode, side: when it applies.  after: hints that must be retired first.  by: actions that count.  times: how many.
-//   text: { touch, pad, keys }, where {id} is replaced by the picture of that control.
-export const HINTS = [
-  { id: 'snap', mode: 'offPre', by: ['snap'], times: 2, text: {
-    touch: 'Read the defense, then tap Snap. Tap a receiver first if you want to change his route.',
-    pad: '{snap} snaps the ball. {adjust} changes the protection.', keys: '{snap} snaps the ball. Click a receiver to change his route.' } },
-  { id: 'look', mode: 'pass', by: ['look', 'nextRead', 'prevRead'], times: 4, text: {
-    touch: 'Tap a receiver to look at him. The safeties are watching your eyes.',
-    pad: 'Right stick moves your eyes. {nextRead} goes to the next read. The safeties are watching.', keys: 'Point at a receiver to look at him, or press {nextRead}. The safeties are watching.' } },
-  { id: 'charge', mode: 'pass', after: ['look'], by: ['chargeEnd'], times: 4, text: {
-    touch: 'Hold Throw, let go as he makes his cut. Short hold is touch, long hold is a bullet.',
-    pad: 'Hold {charge}, let go as he makes his cut. Short hold is touch, long hold is a bullet.', keys: 'Hold {charge} or the mouse button, let go as he makes his cut. Longer is harder.' } },
-  { id: 'jaws', mode: 'pass', after: ['charge'], by: ['chargeEnd'], times: 7, text: {
-    all: 'The brackets on a receiver are his space. Wide apart, he is open. Shut, he is covered.' } },
-  { id: 'escape', mode: 'pass', after: ['jaws'], by: ['throwAway', 'tuck', 'pumpfake'], times: 2, text: {
-    touch: 'Slide off Throw while you hold it: down throws it away, left tucks and runs, up is a pump fake.',
-    pad: '{throwAway} throws it away. {tuck} tucks and runs. {pumpfake} is a pump fake.', keys: '{throwAway} throws it away. {tuck} tucks and runs. {pumpfake} is a pump fake.' } },
-  { id: 'moves', mode: 'run', by: ['skill', 'jukeL', 'jukeR', 'truck', 'spin', 'stiffarm', 'hurdle', 'dive'], times: 6, text: {
-    touch: 'Push the stick to its edge to sprint. Flick on the right: sideways to juke, up to lower your pads, down to spin.',
-    pad: 'Flick the right stick: sideways to juke, up to lower your pads, down to spin. {hurdle} hurdles.', keys: '{jukeL} {jukeR} juke, {truck} lowers your pads, {spin} spins, {hurdle} hurdles.' } },
-  { id: 'air', mode: 'air', side: 'O', by: ['catchHigh', 'catchSecure', 'catchRun'], times: 3, text: {
-    touch: 'You are the receiver now. High point it in a crowd, secure it over the middle.',
-    all: 'You are the receiver now. {catchHigh} goes up for it, {catchSecure} protects it, {catchRun} keeps running.' } },
-  { id: 'defpre', mode: 'defPre', by: ['switch', 'adjust'], times: 2, text: {
-    touch: 'Tap Switch until you have the man you want. Coverage changes how he plays.',
-    all: '{preSwitch} picks your man. {adjust} changes the coverage.' } },
-  { id: 'tackle', mode: 'def', by: ['tackle', 'hitstick', 'dive', 'swat', 'pick'], times: 5, text: {
-    touch: 'Wrap up is safe. Flick up on it for the big hit: miss and he is gone.',
-    pad: '{tackle} wraps up. Right stick up is the big hit: miss and he is gone.', keys: '{tackle} wraps up. {hitstick} is the big hit: miss and he is gone.' } },
-  { id: 'kick', mode: 'kick', by: ['kickSwing', 'kick'], times: 3, text: {
-    touch: 'Drag to aim. Tap Kick to start, tap at the power you want, tap again on the center line.',
-    all: 'Aim left or right. {kick} starts it, {kick} sets the power, {kick} on the center line strikes it.' } },
+const MOVES = ['skill', 'jukeL', 'jukeR', 'truck', 'spin', 'stiffarm', 'hurdle', 'dive'], STOPS = ['tackle', 'hitstick', 'dive', 'swat', 'pick'], EYES = ['look', 'nextRead', 'prevRead'];
+
+// In order of importance: the first one that is due is the one given.
+//   at: the moments it is for. 'pass' 'run' 'defense': at the line, with that kind of play called. 'return': waiting for their kick. 'kick'
+//   knows: [actions, how often]: he has done it himself, so there is nothing to tell.   after: only once he has done that so often
+//   lost(did, saw): the play that followed shows he did not get it. did: his actions, saw: seconds spent in each mode.   slack: how many such plays
+//   idle: only when he has stood there for so many seconds.
+//   touch, pad, keys: the words, {id} is the picture of that control.   again: the plainer words for the second time
+export const TIPS = [
+  { id: 'steer', at: ['return', 'run'], knows: [['stick'], 4], lost: (did, saw) => saw.run > 0.8 && !did.has('stick'),
+    touch: 'The yellow ring is you. Left thumb runs, all the way is a sprint.', again: 'Put your left thumb on the grass and push where he should run.',
+    pad: 'The yellow ring is you. Left stick runs, {sprint} sprints.', keys: 'The yellow ring is you. {up}{left}{down}{right} run, {sprint} sprints.' },
+  { id: 'throw', at: ['pass'], knows: [['chargeEnd'], 3], lost: (did, saw) => saw.pass > 1.5 && !['chargeEnd', 'throwAway', 'tuck'].some((a) => did.has(a)),
+    touch: 'Tap a number to look at him. Hold Throw, let go to pass.', again: 'Hold the yellow button. The ball leaves when you let go.',
+    pad: 'Right stick looks at a receiver. Hold {charge}, let go to pass.', keys: 'Point at a receiver. Hold {charge}, let go to pass.' },
+  { id: 'look', at: ['pass'], after: ['chargeEnd', 3], knows: [EYES, 2],
+    touch: 'He throws where he looks. Tap another number first.', pad: 'He throws where he looks. {nextRead} is the next man.', keys: 'He throws where he looks. {nextRead} is the next man.' },
+  { id: 'jaws', at: ['pass'], after: ['chargeEnd', 1], all: 'Brackets wide apart: he is open. Shut: he is covered.' },
+  { id: 'touch', at: ['pass'], after: ['chargeEnd', 2], all: 'A short hold floats the ball. A long hold drills it.' },
+  { id: 'away', at: ['pass'], after: ['chargeEnd', 3], knows: [['throwAway', 'tuck'], 1],
+    touch: 'Nobody open? Slide off Throw: down is away, left is run.', pad: 'Nobody open? {throwAway} throws it away, {tuck} runs.', keys: 'Nobody open? {throwAway} throws it away, {tuck} runs.' },
+  { id: 'catch', at: ['pass'], after: ['chargeEnd', 4], knows: [['catchHigh', 'catchSecure', 'catchRun'], 2],
+    touch: 'In the air you are the receiver. Secure holds on in a crowd.', all: 'In the air you are the receiver. {catchSecure} holds on in a crowd.' },
+  { id: 'route', at: ['pass'], after: ['chargeEnd', 6], knows: [['hotRoute'], 1],
+    touch: 'Before the snap, tap a receiver to change his route.', all: 'Before the snap you can change a route: point at the man.' },
+  { id: 'moves', at: ['run'], after: ['stick', 1], knows: [MOVES, 6], slack: 2, lost: (did, saw) => saw.run > 1.2 && !MOVES.some((a) => did.has(a)),
+    touch: 'Flick Move: sideways jukes, up runs him over, down spins.', again: 'A man in the way? Tap Move and he picks the right one.',
+    pad: 'Right stick: sideways jukes, up runs him over, down spins.', keys: '{jukeL} {jukeR} juke, {truck} runs him over, {spin} spins.' },
+  { id: 'tackle', at: ['defense'], knows: [STOPS, 5], slack: 3, lost: (did, saw) => saw.def > 1.5 && !STOPS.some((a) => did.has(a)),
+    touch: 'Get close, then Wrap up. Flick it up for the big hit.', again: 'Run at the ball. When you can touch him, tap Wrap up.',
+    pad: 'Get close, then {tackle}. Right stick up is the big hit.', keys: 'Get close, then {tackle}. {hitstick} is the big hit.' },
+  { id: 'switch', at: ['defense'], knows: [['switch'], 2], touch: 'You are the ring. Switch picks another man.', all: 'You are the ring. {preSwitch} picks another man.' },
+  { id: 'ball', at: ['defense'], after: ['tackle', 2], knows: [['pick', 'swat'], 2],
+    touch: 'When they throw, Play it goes for the ball, Swat bats it down.', all: 'When they throw, {pick} goes for the ball, {swat} bats it down.' },
+  { id: 'kick', at: ['kick'], knows: [['kickSwing', 'kick'], 4],
+    touch: 'Drag to aim. Tap to start, tap for power, tap on the line.', all: 'Aim left or right. {kick} starts, sets the power, and strikes.' },
+  { id: 'snap', at: ['pass', 'run'], idle: 9, knows: [['snap'], 3], touch: 'Tap Snap when you are ready.', all: '{snap} snaps the ball.' },
 ];
 
-export function pickHint(mode, side, learned) {
-  const done = (id) => { const h = HINTS.find((x) => x.id === id); return h.by.reduce((s, a) => s + learned.count(a), 0) >= h.times; };
-  return HINTS.find((h) => h.mode === mode && (!h.side || h.side === side) && !done(h.id) && (h.after || []).every(done)) || null;
+/** Seconds a sentence stays: time to notice it, and to read it at an easy pace. */
+export const stay = (text) => Math.max(3.2, Math.min(6.5, 1.6 + text.replace(/\{\w+\}/g, 'xx').length * 0.062));
+
+const sum = (learned, ids) => ids.reduce((s, a) => s + learned.count(a), 0);
+const knows = (t, learned) => !!t.knows && sum(learned, t.knows[0]) >= t.knows[1];
+/** The tip for this moment, or null. lost: ids of tips that clearly did not arrive. */
+export function dueTip(at, learned, { lost = new Set(), idle = 0 } = {}) {
+  for (const t of TIPS) {
+    if (!t.at.includes(at) || knows(t, learned) || (t.idle || 0) > idle || t.after && sum(learned, [t.after[0]]) < t.after[1]) continue;
+    const n = learned.count(`tip.${t.id}`); if (n === 0 || n < MOST && (lost.has(t.id) || t.idle)) return t;
+  }
+  return null;
+}
+
+/** Hands out the tips of a game. update() once a frame, with the moment and the play it belongs to. */
+export function createTips(learned) {
+  let at = '', play = null, wait = 0, stood = 0, now = null, left = 0, gave = null, live = false, turn = 0; const did = new Set(), saw = {}, lost = new Set(), missed = {};
+  const give = (t) => { const n = learned.count(`tip.${t.id}`); now = t; now.plain = n > 0 && !!t.again; left = null; gave = play; lost.delete(t.id); learned.did(`tip.${t.id}`); };
+  return {
+    did(name) { did.add(name); learned.did(name); stood = 0; if (now?.knows?.[0].includes(name)) now = null; },
+    /** m: { at: moment or '', mode, live, play: any number that changes with the play, how: 'auto' | 'on' | 'off', device } -> { id, text } or null. busy: its place is taken. */
+    update(m, dt, busy = false) {
+      if (m.play !== play) { play = m.play; did.clear(); for (const k in saw) delete saw[k]; }
+      if (m.live) saw[m.mode] = (saw[m.mode] || 0) + dt;
+      if (live && !m.live) for (const t of TIPS) if (t.lost && learned.count(`tip.${t.id}`) > 0 && t.lost(did, saw)) { missed[t.id] = (missed[t.id] || 0) + 1; if (missed[t.id] >= (t.slack || 1)) { missed[t.id] = 0; lost.add(t.id); } }
+      live = !!m.live;
+      if (m.at !== at) { at = m.at; now = null; wait = 0.35; stood = 0; }
+      if (!at || m.how === 'off') { now = null; return null; }
+      wait -= dt; stood += dt;
+      if (!now && wait <= 0 && !busy) {
+        if (m.how === 'on') { if (gave !== play) { const all = TIPS.filter((t) => t.at.includes(at) && !t.idle); if (all.length) give(all[turn++ % all.length]); } }
+        else { const t = dueTip(at, learned, { lost, idle: stood }); if (t && (gave !== play || t.idle)) give(t); }
+      }
+      if (!now) return null;
+      const text = now.plain && m.device === 'touch' ? now.again : now[m.device] || now.all || now.touch;
+      if (left === null) left = stay(text); if (!busy) left -= dt; if (left <= 0) { now = null; return null; }
+      return { id: now.id, text };
+    },
+    /** For the settings page: everything may be told again. */
+    reset() { learned.reset(); lost.clear(); gave = null; now = null; },
+    get now() { return now?.id || ''; },
+  };
 }

@@ -5,7 +5,7 @@
 
 const DT = 1 / 60;
 const PIECES = [ // every kind of thing the interface puts over a game
-  ['bug', '.bug'], ['pause', '.pause-b'], ['call', '.call'], ['strip', '.under .air-in'], ['lower', '.hud > .air .air-in'], ['skip', '.hud > .air .air-skip'], ['measure', '.hud > .air .air-gauge'], ['hint', '.hint'], ['caption', '.say'], ['toast', '.toast'], ['callout', '.co-box'],
+  ['bug', '.bug'], ['pause', '.pause-b'], ['call', '.call'], ['strip', '.under .air-in'], ['lower', '.hud > .air .air-in'], ['skip', '.hud > .air .air-skip'], ['measure', '.hud > .air .air-gauge'], ['hint', '.hint'], ['caption', '.say'], ['toast', '.toast, .note'], ['callout', '.co-box'],
   ['result', '.result'], ['kick', '.kickm'], ['panel', '.panel'], ['sheet', '.sheet'], ['stick', '.stick'], ['button', '.rb'], ['marker', '.mk.pre .mk-in, .mk:not(.pre) .mk-n, .mk:not(.pre) .mk-sub'], ['charge', '.charge-f, .charge-t, .charge-l span, .charge-p b'], ['legend', '.legend'],
 ];
 const INSIDE = [['ruler label', '.idx b', '.scale.tape .nums b'], ['read tag', '.tag b', '.scale.secs .nums b']]; // type on type inside the scorebug
@@ -85,6 +85,7 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
   const note = (kind, what) => { const x = R[kind]; x[what] = (x[what] || 0) + 1; return x[what] === 1; };
   const rects = [], box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; }, meet = (a, b) => { const w = Math.min(a.r, b.r) - Math.max(a.x, b.x), h = Math.min(a.b, b.b) - Math.max(a.y, b.y); return w > 1.2 && h > 1.2 ? w * h : 0; };
   const round = (a, b) => Math.max(0, (a.r - a.x + b.r - b.x) / 2 - 1 - Math.hypot((a.x + a.r - b.x - b.r) / 2, (a.y + a.b - b.y - b.b) / 2)); // two round buttons
+  const disc = (c, a) => { const r = (c.r - c.x) / 2, x = (c.x + c.r) / 2, y = (c.y + c.b) / 2, dx = x - Math.max(a.x, Math.min(x, a.r)), dy = y - Math.max(a.y, Math.min(y, a.b)); return Math.max(0, r - 1 - Math.hypot(dx, dy)); }; // a round button and a box
   const V = {}, man = (id) => { const p = app.spots[id], h = app.session.out[id].p, a = app.hud.project(h[15], h[16] + 0.25, h[17], V), top = a.y, x = a.x, f = a.front, b = app.hud.project(p.x, 0, p.z, V), H = Math.max(b.y - top, 6); return { x: x - H * 0.24, r: x + H * 0.24, y: top, b: b.y, h: b.y - top, f }; };
   let said = null, saidPlay = 0, lastPhase = '', deadAt = 0, tipOn = '', tipPlay = -1, cardAt = 0, cardSeen = false, shape = '';
   function inspect(dt) {
@@ -94,7 +95,7 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
     for (const [kind, sel] of PIECES) for (const e of root.querySelectorAll(sel)) { if (!shown(e)) continue; const b = box(e); if (b.r - b.x < 1 || b.b - b.y < 1) continue; rects.push({ kind, e, ...b, of: e.closest('.mk, .co, .charge') || e, text: e.textContent.slice(0, 40) }); }
     let bad = false;
     for (let i = 0; i < rects.length; i++) { const a = rects[i];
-      for (let j = i + 1; j < rects.length; j++) { const b = rects[j]; if (a.of === b.of || a.e.contains(b.e) || b.e.contains(a.e)) continue; const k = a.kind === 'button' && b.kind === 'button' ? round(a, b) : meet(a, b); if (k) { bad = true; if (note('pairs', `${a.kind} / ${b.kind}`)) fresh.push(`${a.kind}-${b.kind}`); } }
+      for (let j = i + 1; j < rects.length; j++) { const b = rects[j]; if (a.of === b.of || a.e.contains(b.e) || b.e.contains(a.e)) continue; const k = a.kind === 'button' && b.kind === 'button' ? round(a, b) : a.kind === 'button' ? disc(a, b) : b.kind === 'button' ? disc(b, a) : meet(a, b); if (k) { bad = true; if (note('pairs', `${a.kind} / ${b.kind}`)) fresh.push(`${a.kind}-${b.kind}`); } }
       if (a.kind !== 'stick' && a.kind !== 'sheet' && (a.x < safe.x || a.r > safe.r || a.y < safe.y || a.b > safe.b)) { bad = true; if (note('out', a.kind)) fresh.push(`out-${a.kind}`); }
       if (['call', 'hint', 'caption', 'toast', 'strip', 'lower', 'kick'].includes(a.kind) && a.e.scrollWidth > a.e.clientWidth + 2) { bad = true; if (note('cut', `${a.kind}: ${a.text}`)) fresh.push(`cut-${a.kind}`); }
     }
@@ -110,7 +111,7 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
       for (const { d } of ahead) { const b = man(d.id), q = ((R.men[S] ||= {}).threat ||= { n: 0, h: 0, off: 0, hid: 0, edge: 0 }), cx = (b.x + b.r) / 2; q.n++; if (!b.f || b.h > o.bottom * 3 || cx < 0 || cx > o.right || b.y > o.bottom || b.b < 0) q.off++; else q.h += b.h; }
     }
     // tips
-    const tip = $('.hint.show'), text = tip && shown(tip) ? tip.textContent : ''; if (g.phase === 'live') R.liveS += dt; if (text) { R.tipS += dt; if (g.phase === 'live') R.liveTipS += dt; if (tipPlay !== g.playNo) { tipPlay = g.playNo; R.tipPlays++; } if (text !== tipOn) R.tips[text] = (R.tips[text] || 0) + 1; } tipOn = text;
+    const tip = $('.lines .hint'), text = tip && shown(tip) ? tip.textContent : ''; if (g.phase === 'live') R.liveS += dt; if (text) { R.tipS += dt; if (g.phase === 'live') R.liveTipS += dt; if (tipPlay !== g.playNo) { tipPlay = g.playNo; R.tipPlays++; } if (text !== tipOn) R.tips[text] = (R.tips[text] || 0) + 1; } tipOn = text;
     // captions: which play do they belong to?
     const line = app.talk.state.text, cap = $('.say'), seen = shown(cap); if (line && line !== said) { said = line; saidPlay = g.playNo + (g.phase === 'playcall' || g.phase === 'presnap' ? 1 : 0); R.says++; const k = line.replace(/\d+/g, '#').replace(/\b[A-Z][a-z]+\b/g, '@'); R.saidText[k] = (R.saidText[k] || 0) + 1; }
     if (seen && (g.phase === 'presnap' || g.phase === 'live') && saidPlay && saidPlay < g.playNo + (g.phase === 'presnap' ? 1 : 0)) { R.carriedS += dt; if (said !== carriedLine) { carriedLine = said; R.carried++; if (R.carried === 1) fresh.push('caption-of-the-last-play'); } }

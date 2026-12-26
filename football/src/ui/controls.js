@@ -12,7 +12,6 @@
 import { node, refs, classCell, textCell, htmlCell, attrCell } from './dom.js';
 import { icon } from './icons.js';
 import { glyph } from './prompts.js';
-import { HINTS, pickHint } from './learned.js';
 
 const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
 const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
@@ -53,28 +52,17 @@ export function createControls(env) {
     cluster: htmlCell(r.cluster), clusterMode: attrCell(r.cluster, 'data-mode'), legend: htmlCell(r.legend),
     stick: classCell(r.stick, 'show'), touch: classCell(r.touch, 'show'), leg: classCell(r.legend, 'show'), kickLabel: null,
   };
-  let legendKey = '';
+  let legendKey = '', taken = null;
 
   function modeKey(m) {
     if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
     return m.mode;
   }
 
-  /** Text of the hint for this moment, or ''. */
-  function hint(m) {
-    const how = m.settings?.hints || 'auto';
-    if (how === 'off' || m.school || m.film || m.playSheet || m.result) return '';
-    const key = modeKey(m);
-    const h = how === 'on' ? HINTS.find((x) => x.mode === m.mode && (!x.side || x.side === key.slice(3))) : pickHint(m.mode, key === 'airD' ? 'D' : 'O', env.learned);
-    if (!h) return '';
-    const text = h.text[env.device] || h.text.all || h.text.touch;
-    return text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
-  }
-
   function update(m, blocked) {
     const key = modeKey(m), has = CLUSTERS[key] && !blocked && m.userTeam !== null;
-    const touch = env.device === 'touch';
-    c.touch(has && touch); c.stick(has && touch && STICK.has(key));
+    const touch = env.device === 'touch', stick = has && touch && STICK.has(key);
+    c.touch(has && touch); c.stick(stick);
     if (has && touch) {
       if (c.cluster(CLUSTERS[key])) { c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null; }
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
@@ -88,6 +76,10 @@ export function createControls(env) {
         c.legend((PROMPTS[key] || []).map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand)}${label}</span>`).join(''));
       }
     }
+    // Whose place the lower corners are: the thumbs', as round as the buttons are.
+    const hand = m.settings?.leftHanded ? 'L' : 'R', on = has && touch ? `${key}${hand}${m.school ? 's' : ''}` : ''; let i = 0;
+    if (on !== taken) { taken = on; for (const b of r.cluster.querySelectorAll('.rb')) env.places.round(`b${i++}`, on, b); for (; i < 4; i++) env.places.round(`b${i}`, ''); }
+    env.places.round('stick', stick ? hand : '', r.stick); env.places.set('legend', has && !touch && how !== 'off' ? legendKey : '', r.legend);
   }
-  return { el, update, hint };
+  return { el, update, /** Another size of screen: measure the buttons again. */ relayout() { taken = null; } };
 }

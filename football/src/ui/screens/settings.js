@@ -47,7 +47,7 @@ export function createSettings(env, bus) {
       row('Read clock', toggle('readClock', s.readClock), 'When each receiver makes his cut.');
       row('Brackets show who is open', toggle('openness', s.openness), 'Off: only on the man you are looking at.');
       row('Routes on the field', toggle('art', s.art), 'Drawn on the grass until the ball is snapped.');
-      row('Hints', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Always' }, { id: 'off', label: 'Never' }], s.hints));
+      row('Tips', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Every play' }, { id: 'off', label: 'Never' }], s.hints));
       row('Sprint without holding', toggle('autoSprint', s.autoSprint));
     },
     sound() {
@@ -57,7 +57,7 @@ export function createSettings(env, bus) {
     controls() {
       row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
       row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
-      row('Hints you have learned', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
+      row('Tips you have had', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
       r.fields.append(node('<h3 class="keys-h">Keyboard and gamepad</h3>'));
       for (const g of GROUPS) {
         const list = CONTROLS.filter((c) => c.group === g.id);
@@ -104,7 +104,7 @@ export function createSettings(env, bus) {
     const d = b.dataset;
     if (d.tab) { tab = d.tab; asking = null; r.fields.scrollTop = 0; } else if (d.set) send(d.set, BOOLS.has(d.set) ? d.val === '1' : NUMBERS.has(d.set) ? +d.val : d.val);
     else if (d.key) asking = asking === d.key ? null : d.key;
-    else if (d.cmd === 'keys') { setKeys(defaultKeys()); return; } else if (d.cmd === 'hints') { env.learned.reset(); b.textContent = 'They are back'; return; } else return;
+    else if (d.cmd === 'keys') { setKeys(defaultKeys()); return; } else if (d.cmd === 'hints') { env.tips.reset(); b.textContent = 'They are back'; return; } else return;
     bus.emit('sound', { name: 'move' });
     draw();
   });

@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, htmlCell, moveCell, attrCell } from './dom.js';
+import { node, refs, classCell, attrCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -19,7 +19,10 @@ import { createCallSheet } from './callsheet.js';
 import { createKick } from './kick.js';
 import { createFilm } from './film.js';
 import { createSchool } from './school.js';
-import { createLearned } from './learned.js';
+import { createLearned, createTips } from './learned.js';
+import { createTalk } from './talk.js';
+import { createPlaces, box } from './places.js';
+import { glyph } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
@@ -41,6 +44,7 @@ function loadStyles() {
 
 export function createUI(rootElement, bus) {
   const root = node(`<div class="ui" data-device="touch" data-layout="tall">
+    <i class="edge" data-ref="edge"></i>
     <div class="hud" data-ref="hud">
       <div class="under" data-ref="under"></div>
       <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
@@ -53,8 +57,8 @@ export function createUI(rootElement, bus) {
   const r = refs(root);
 
   const env = {
-    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
-    learned: createLearned(), bugBottom: 100, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), keysVersion: 0,
+    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, bugBottom: 100, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
       el.style.setProperty('--team', inkOn('#ffffff', team.colors));
@@ -65,13 +69,12 @@ export function createUI(rootElement, bus) {
   const bug = createScorebug(env), markers = createMarkers(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
-  const lines = node('<div class="lines"></div>'), hint = node('<div class="hint"></div>'), hintIn = htmlCell(hint), hintOn = classCell(hint, 'show');
-  lines.append(hint); r.under.append(strip.el, panels.strip, lines); // the booth puts its captions below the hint (src/audio/caption.js)
+  const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe });
 
-  const hudOn = classCell(r.hud, 'show'), underMove = moveCell(r.under);
+  const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
   const pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
@@ -121,23 +124,29 @@ export function createUI(rootElement, bus) {
     sheet.update(m, covered);
     panels.update(m, covered || !!m.playSheet);
     post.update(m, dt, covered || !!m.playSheet || panels.modal);
-    const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low);
-    markers.update(m, dt);
-    callouts.update(m, covered || !!m.playSheet);
+    const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
-    const text = covered || panels.open ? '' : controls.hint(m);
-    if (text) hintIn(text);
-    hintOn(!!text);
-    pauseOn(!covered && !(panels.open && env.layout.kind === 'short')); // a panel fills the right of a phone on its side
+    pauseOn(!covered);
+    const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
+    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
+    // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
+    const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
+    P.set('card', panels.key || post.key || air.key, panels.key ? panels.shown : post.key ? post.card : air.el); P.set('kick', kick.key, kick.el);
+    const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
+    markers.update(m, dt);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result, markers.boxes);
   }
+
+  const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand));
 
   function setLayout(l) {
     env.layout = l;
     root.style.setProperty('--w', `${l.w}px`); root.style.setProperty('--h', `${l.h}px`);
     // Where the scorebug ends, in CSS pixels. Read once per resize, never per frame.
     requestAnimationFrame(() => {
-      const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect();
-      env.bugBottom = b.bottom - o.top || 100; env.bugRight = b.right - o.left; underMove(0, env.bugBottom);
+      const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
+      env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
+      env.bugBottom = b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = `${env.bugBottom}px`; P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }
@@ -186,9 +195,10 @@ export function createUI(rootElement, bus) {
     bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
-      env.learned.did(name);
+      tips.did(name);
       if (name === 'look' && model?.mode === 'offPre' && !model.school) panels.openHot(id);
     }),
+    bus.on('hotRoute', () => tips.did('hotRoute')),
     bus.on('nav', ({ dir }) => {
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();
@@ -204,10 +214,11 @@ export function createUI(rootElement, bus) {
     else if (sheet.open) bus.emit('pause');
   }
 
+  /** A short notice. During a game it is spoken in the one line of talk, in a menu it stands at the lower edge. */
   function toast(text, seconds = 2.6) {
+    if (screens.name === 'game' || !screens.open) { talk.notice(text, seconds); return; }
     const t = node('<div class="toast"></div>');
     t.textContent = text;
-    r.toasts.classList.toggle('mid', screens.name === 'game' || !screens.open); // not under the thumbs, not over the cards
     r.toasts.append(t);
     while (r.toasts.children.length > 2) r.toasts.firstElementChild.remove();
     setTimeout(() => { t.classList.add('bye'); setTimeout(() => t.remove(), 220); }, seconds * 1000);

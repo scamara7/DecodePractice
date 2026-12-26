@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createBus } from '../src/ui/bus.js';
 import { awake, conflicts, defaultKeys, CONTROLS, CONTROL, PAD } from '../src/input/bindings.js';
-import { HINTS, createLearned, pickHint } from '../src/ui/learned.js';
+import { TIPS, createLearned, createTips, dueTip, stay } from '../src/ui/learned.js';
 import { pickLayout } from '../src/ui/layout.js';
 import { bookOf, findIn } from '../src/ui/book.js';
 import { playArt } from '../src/ui/playart.js';
@@ -23,12 +23,43 @@ test('no two controls fire together on the default keys or on a pad', () => {
   }
 });
 
-test('hints name real controls and retire once learned', () => {
-  for (const h of HINTS) for (const t of Object.values(h.text)) for (const [, id] of t.matchAll(/\{(\w+)\}/g)) assert.ok(CONTROL[id], `${h.id}: ${id}`);
-  const box = new Map(), learned = createLearned({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) });
-  assert.equal(pickHint('pass', 'O', learned).id, 'look');
-  for (let i = 0; i < 4; i++) learned.did('nextRead');
-  assert.equal(pickHint('pass', 'O', learned).id, 'charge');
+const memory = () => { const box = new Map(); return createLearned({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }); };
+test('tips name real controls, are short, and are gone before anybody is bored', () => {
+  for (const t of TIPS) for (const words of [t.touch, t.pad, t.keys, t.all, t.again]) {
+    if (!words) continue; for (const [, id] of words.matchAll(/\{(\w+)\}/g)) assert.ok(CONTROL[id], `${t.id}: ${id}`);
+    assert.ok(words.replace(/\{\w+\}/g, 'xx').length <= 74, `${t.id} is ${words.length} letters`); assert.ok(stay(words) <= 6.5 && stay(words) >= 3.2);
+  }
+  for (const t of TIPS) assert.ok(t.touch || t.all, t.id);
+});
+
+/** Plays one down the way the model describes it: at the line, the play, the whistle. Returns what was shown and for how long. */
+const down = (tips, play, at, acts = [], { pre = 8, mode = at === 'defense' ? 'def' : at === 'return' ? 'run' : at, live = 4, how = 'auto', device = 'touch' } = {}) => {
+  const seen = {}, step = 1 / 30, tick = (m) => { const t = tips.update({ how, device, play, ...m }, step); if (t) { seen[t.id] = (seen[t.id] || 0) + step; seen.text = t.text; seen.live ||= m.live; } };
+  for (let s = 0; s < pre; s += step) tick({ at, mode: at === 'defense' ? 'defPre' : 'offPre', live: false }); for (const a of acts) tips.did(a);
+  for (let s = 0; s < live; s += step) tick({ at: '', mode, live: true }); for (let s = 0; s < 2; s += step) tick({ at: '', mode: 'watch', live: false }); return seen;
+};
+const kinds = (seen) => Object.keys(seen).filter((k) => k !== 'text' && k !== 'live');
+
+test('a tip comes at the line, once, one a play, never while the ball is live, and leaves by itself', () => {
+  const tips = createTips(memory()), had = [];
+  for (let n = 0; n < 30; n++) {
+    const s = down(tips, n, 'pass', ['snap', 'look', 'chargeStart', 'chargeEnd'], { pre: 8.5 }), k = kinds(s); assert.ok(k.length <= 1, `play ${n}: ${k}`); assert.ok(!s.live, 'nothing to read while it is live');
+    for (const id of k) { assert.ok(!had.includes(id), `${id} a second time although he has shown that he knows`); had.push(id); assert.ok(s[id] < 6.6, `${id} stood ${s[id].toFixed(1)} s`); }
+  }
+  assert.ok(had.length >= 3 && had.length <= 8, had.join()); assert.equal(had[0], 'throw');
+  assert.ok(down(createTips(memory()), 1, 'run', [], { pre: 14 }).snap, 'only he who stands at the line for ever is told how to begin');
+});
+test('it comes back in plainer words only when he clearly did not get it, and not for ever', () => {
+  const tips = createTips(memory()), first = TIPS.find((t) => t.id === 'throw'); let shown = [];
+  for (let n = 0; n < 14; n++) { const s = down(tips, n, 'pass', ['snap']); if (s.throw) shown.push(s.text); }  // he holds the ball and never lets go of it
+  assert.equal(shown.length, 3); assert.equal(shown[0], first.touch); assert.equal(shown[1], first.again);
+  const other = createTips(memory()); let n = 0; down(other, n++, 'pass', ['snap', 'chargeStart', 'chargeEnd']); for (; n < 8; n++) assert.ok(!down(other, n, 'pass', ['snap', 'chargeStart', 'chargeEnd']).throw, 'he threw it: no need to say it again');
+});
+test('doing it takes the tip away at once; never means never, every play means one a play', () => {
+  const tips = createTips(memory()); for (let i = 0; i < 40; i++) tips.update({ at: 'pass', mode: 'offPre', play: 1, how: 'auto', device: 'touch' }, 1 / 30); assert.equal(tips.now, 'throw'); tips.did('chargeEnd'); assert.equal(tips.now, '');
+  const never = createTips(memory()), always = createTips(memory()); let some = 0; for (let n = 0; n < 6; n++) { assert.deepEqual(kinds(down(never, n, 'run', [], { how: 'off' })), []); some += kinds(down(always, n, 'run', ['stick'], { how: 'on' })).length; } assert.equal(some, 6);
+  const learned = memory(); for (let i = 0; i < 9; i++) for (const a of ['stick', 'chargeEnd', 'look', 'tackle', 'switch', 'skill', 'throwAway', 'catchHigh', 'pick', 'hotRoute', 'kick', 'snap']) learned.did(a);
+  for (const at of ['run', 'defense', 'return', 'kick']) assert.equal(dueTip(at, learned), null, `${at}: he knows all that`);
 });
 
 test('three layouts', () => {

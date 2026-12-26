@@ -103,7 +103,7 @@ void paintSkin(inout Paint o, inout Where w) {
     o.slope = rise; o.open = hollow; o.color = skin.rgb * 2.0 * tint * tint * mix(0.94, 1.06, mottle);
     if (wear.z > 0.0 && l.s < 0.28) {   // ink.webp: a sleeve, horns or single pieces; some men have it on one arm only
       vec3 art = textureGrad(uInk, vec2(0.5 + 0.484375 * l.at.x, (l.at.y + 0.30) / 0.59), l.dx * vec2(0.484375, 1.0 / 0.59), l.dy * vec2(0.484375, 1.0 / 0.59)).rgb; float kind = fract(seed * 53.0 + (p.x > 0.0 ? 0.0 : 0.41));
-      float ink = smoothstep(0.06, 0.80, kind < 0.45 ? art.r : kind < 0.62 ? art.g : art.b) * step(p.x > 0.0 ? 0.0 : 0.72, wear.z);
+      float ink = smoothstep(0.06, 0.80, kind < 0.45 ? art.r : kind < 0.53 ? art.g : art.b) * step(p.x > 0.0 ? 0.0 : 0.72, wear.z);
       o.color = mix(o.color, o.color * vec3(0.16, 0.20, 0.235), ink * 0.86);
     }
     float card = 0.0, cloth = on == ${ARM.sleeve} ? 1.0 - above(u, 0.545) : on == ${ARM.elbow} ? band(u, 0.225, 0.385) : on == ${ARM.wrist} ? band(u, 0.492, 0.545) : on == ${ARM.fore} ? band(u, 0.275, 0.545) : on == ${ARM.biceps} ? band(u, 0.188, 0.208) : on == ${ARM.tape} ? band(u, 0.488, 0.590) : on == ${ARM.card} ? band(u, 0.445, 0.545) : 0.0;
@@ -250,7 +250,9 @@ void paintStrap(inout Paint o, inout Where w) {
 
 void paintVisor(inout Paint o, inout Where w) {
   ${OPEN}
-  o.color = mix(vec3(0.012, 0.014, 0.018), slot(${SLOT.shell}).rgb * 0.25, 0.2); o.rough = 0.05; o.metal = 0.35;
+  // a dark mirror: it shows the stands and the lamps; on some the coating shimmers from blue over violet to gold
+  float film = step(0.55, fract(seed * 19.0)), wave = p.y * 26.0 + ax * 9.0 + 3.0 * dot(bn, vec3(0.0, 0.4, 0.6)); vec3 shimmer = 0.5 + 0.5 * cos(6.2832 * (wave * 0.35 + vec3(0.62, 0.42, 0.10)));
+  o.color = mix(vec3(0.15, 0.16, 0.19), shimmer * vec3(0.42, 0.34, 0.50) + 0.05, film); o.rough = 0.07; o.metal = 1.0;
   ${SHUT}
 }
 

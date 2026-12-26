@@ -52,7 +52,7 @@ export function makeAnim(e) {
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
     leg: new Float64Array(6), corr: new Float64Array(6), lock: new Float64Array(4), down: Uint8Array.of(0, 0), stepT: Float64Array.of(-1, -1), stepC: new Float64Array(4),
-    arm: new Float64Array(32), arm0: new Float64Array(32), leg0: new Float64Array(32), held: Uint8Array.of(0, 0), curl: new Float64Array(2), bodyW: makeWorldPose(), hadBody: false,
+    arm: new Float64Array(32), arm0: new Float64Array(32), leg0: new Float64Array(32), curl: new Float64Array(2), bodyW: makeWorldPose(), hadBody: false,
     idle: IDLES[Math.abs(Math.floor(e.id * 2.7)) % 4],
   };
   e.anim = a;
@@ -290,14 +290,13 @@ export function stepAnim(e, dt) {
 }
 
 const MAX_ARM = 21 * DEG, MAX_LEG = 24 * DEG; // the most a joint may turn in one tick
-/** Moves quaternion o of want back toward last until the step is no larger than max. Returns true when it had to. */
+/** Moves quaternion o of want back toward last until the step is no larger than max. */
 function hold(want, o, last, lo, max) {
   const d = want[o] * last[lo] + want[o + 1] * last[lo + 1] + want[o + 2] * last[lo + 2] + want[o + 3] * last[lo + 3], c = Math.abs(d);
-  if (c > 0.99) return false; // under 16 degrees
-  const h = Math.acos(Math.min(1, c)); if (2 * h <= max) return false;
+  if (c > 0.99) return; // under 16 degrees
+  const h = Math.acos(Math.min(1, c)); if (2 * h <= max) return;
   const t = max / (2 * h), sh = Math.sin(h), p = Math.sin((1 - t) * h) / sh, n = Math.sin(t * h) / sh * (d < 0 ? -1 : 1);
   for (let k = 0; k < 4; k++) want[o + k] = last[lo + k] * p + want[o + k] * n;
-  return true;
 }
 const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, o, tq, 0, W.q, b * 4); qNorm(out, o); };
 
@@ -307,7 +306,7 @@ const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, 
  */
 function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
-  a.held[0] = a.held[1] = 0; build(e, V, jumped ? -1 : dt);
+  build(e, V, jumped ? -1 : dt);
   const yaw = e.yaw + a.turn;
   for (let i = 0; i < 2; i++) {
     if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw)); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
@@ -315,7 +314,7 @@ function finish(e, a, jumped, dt) {
     a.curl[i] = jumped ? a.f[F.curl + i] : a.curl[i] + clamp(a.f[F.curl + i] - a.curl[i], -0.14, 0.14);
   }
   const leg = a.clip && (a.clip.name === 'kick' || a.clip.name === 'punt') ? MAX_LEG * 1.5 : MAX_LEG; // nothing a man does is as fast as a kick
-  if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, MAX_ARM); if (hold(wantLeg, o, a.leg0, o, leg)) a.held[o >> 4] = 1; }
+  if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, MAX_ARM); hold(wantLeg, o, a.leg0, o, leg); }
   a.arm.set(want); a.arm0.set(want); a.leg0.set(wantLeg);
 }
 
@@ -451,8 +450,8 @@ function place(W, i, s) { const p = PARENT[i] * 3, i3 = i * 3; qRot(W.p, i3, W.q
 function part(out, o, r, ro, t) { out[o] = r[ro] * t; out[o + 1] = r[ro + 1] * t; out[o + 2] = r[ro + 2] * t; out[o + 3] = 1 - t + r[ro + 3] * t; qNorm(out, o); }
 
 /**
- * The animated body in world space. dt: 0 only draws; a tick moves the few things that have a speed of their own along, a negative
- * one sets them at once.
+ * The animated body in world space. dt: 0 only draws, with the legs finish() settled on; a tick moves the few things that have a
+ * speed of their own along, a negative one sets them at once. A tick needs no head, no fingers and only the arms that reach.
  */
 function build(e, W, dt = 0) {
   const a = e.anim, f = a.f, s = e.ph.scale || 1, yaw = e.yaw + a.turn, sy = Math.sin(yaw), cy = Math.cos(yaw), P = W.p, Q = W.q;
@@ -482,7 +481,7 @@ function build(e, W, dt = 0) {
   P[0] = e.p.x + rx * cy + rz * sy; P[2] = e.p.z + rz * cy - rx * sy;
   // A planted leg is never longer than it is: sink until both reach.
   let sink = 0;
-  for (let i = 0; i < 2; i++) {
+  if (dt !== 0) for (let i = 0; i < 2; i++) {
     const L = LEG[i], foot = L.end, l = F.leg + i * F.legSize, o = i * 3, fx = a.leg[o], fz = a.leg[o + 2];
     qMul(Q, foot * 4, q, 0, f, l + 3); qNorm(Q, foot * 4);
     const tx = e.p.x + fx * cy + fz * sy + a.corr[o], tz = e.p.z + fz * cy - fx * sy + a.corr[o + 2], ty = e.p.y + Math.max(BALL_Y * s, a.leg[o + 1] + a.corr[o + 1]);
@@ -505,19 +504,19 @@ function build(e, W, dt = 0) {
   qConj(q, 36, q, 20); qMul(q, 40, q, 36, q, 32); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k];
   const bend = 2 * Math.acos(Math.min(1, q[43])); if (bend > 1.35) { part(q, 44, q, 40, 1.35 / bend); qCopy(q, 40, q, 44); }
   if (dt === 0) qCopy(q, 40, a.neck, 0); else { if (dt > 0) hold(q, 40, a.neck, 0, 0.3); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k]; qCopy(a.neck, 0, q, 40); }
-  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); place(W, B.neck, s); place(W, B.head, s);
+  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); if (dt === 0) { place(W, B.neck, s); place(W, B.head, s); }
 
   // arms
   for (let i = 0; i < 2; i++) {
-    const first = i ? B.clavicleR : B.clavicleL;
+    if (dt !== 0 && a.handW[i] <= 0) continue; const first = i ? B.clavicleR : B.clavicleL;
     for (let j = 0; j < 4; j++) { const b = first + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.arm, i * 16 + j * 4); qNorm(Q, b * 4); place(W, b, s); }
-    fingers(W, i, a.curl[i], s);
+    if (dt === 0) fingers(W, i, a.curl[i], s);
   }
   // legs
   for (let i = 0; i < 2; i++) {
     const L = LEG[i], foot = L.end, l = F.leg + i * F.legSize, kx = f[l + 7], kz = f[l + 9];
     place(W, L.upper, s);
-    if (a.held[i]) { for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.leg0, i * 16 + j * 4); place(W, b, s); } continue; }
+    if (dt === 0) { for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(Q, b * 4, Q, PARENT[b] * 4, a.leg0, i * 16 + j * 4); place(W, b, s); } continue; }
     const fx = P[foot * 3], fy = P[foot * 3 + 1], fz = P[foot * 3 + 2];
     solveLimb(W, L, fx, fy, fz, kx * cy + kz * sy, f[l + 8], kz * cy - kx * sy);
     // toes stay flat while the heel comes up

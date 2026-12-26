@@ -39,6 +39,8 @@ const CAP = [
   [[-0.095, 0.92, 0], [-0.097, 0.53, 0.01], 0.085], [[-0.097, 0.5, 0.012], [-0.097, 0.11, -0.02], 0.062], [[-0.098, 0.047, -0.055], [-0.1, 0.032, 0.185], 0.036],
 ];
 const CA = Float64Array.from(CAP.flatMap((c, i) => c[0].map((v, k) => v - COM[i * 3 + k]))), CB = Float64Array.from(CAP.flatMap((c, i) => c[1].map((v, k) => v - COM[i * 3 + k]))), CR = Float64Array.from(CAP.map((c) => c[2]));
+/** How far from a part's centre its capsule reaches, without the radius: what lies further apart than that cannot touch. */
+const CF = Float64Array.from(CAP.map((c, i) => Math.max(Math.hypot(CA[i * 3], CA[i * 3 + 1], CA[i * 3 + 2]), Math.hypot(CB[i * 3], CB[i * 3 + 1], CB[i * 3 + 2]))));
 /** Touching the ground with one of these ends the run. Hands and feet do not count, the forearm from the elbow does. */
 const DOWN = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0];
 const n3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
@@ -67,14 +69,14 @@ for (const j of J) { j.ac = j.a.map((v, k) => v - COM[j.c * 3 + k]); j.ap = j.a.
 const SELF = [[4, 1], [6, 1], [4, 0], [6, 0], [7, 10], [8, 11], [8, 10], [11, 7], [4, 6], [2, 4], [2, 6], [9, 12]];
 
 // ---- scratch results of the little helpers below (this is the hot loop: no objects) ----
-let rx = 0, ry = 0, rz = 0;
+const _r = new Float64Array(3); // not three plain variables: those would each cost a heap number on every write
 function rot(q, o, x, y, z) {
   const a = q[o], b = q[o + 1], c = q[o + 2], w = q[o + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
-  rx = x + w * tx + b * tz - c * ty; ry = y + w * ty + c * tx - a * tz; rz = z + w * tz + a * ty - b * tx;
+  _r[0] = x + w * tx + b * tz - c * ty; _r[1] = y + w * ty + c * tx - a * tz; _r[2] = z + w * tz + a * ty - b * tx;
 }
 function unrot(q, o, x, y, z) {
   const a = -q[o], b = -q[o + 1], c = -q[o + 2], w = q[o + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
-  rx = x + w * tx + b * tz - c * ty; ry = y + w * ty + c * tx - a * tz; rz = z + w * tz + a * ty - b * tx;
+  _r[0] = x + w * tx + b * tz - c * ty; _r[1] = y + w * ty + c * tx - a * tz; _r[2] = z + w * tz + a * ty - b * tx;
 }
 
 export class Body {
@@ -103,16 +105,16 @@ export class Body {
       for (let k = 0; k < 4; k++) this.Q[i4 + k] = W.q[b * 4 + k];
       norm(this.Q, i4);
       rot(this.Q, i4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
-      const x = W.p[b * 3] + rx, y = W.p[b * 3 + 1] + ry, z = W.p[b * 3 + 2] + rz; this.X[i3] = x; this.X[i3 + 1] = y; this.X[i3 + 2] = z;
+      const x = W.p[b * 3] + _r[0], y = W.p[b * 3 + 1] + _r[1], z = W.p[b * 3 + 2] + _r[2]; this.X[i3] = x; this.X[i3 + 1] = y; this.X[i3 + 2] = z;
       let vx = v.x, vy = v.y || 0, vz = v.z, ox = 0, oy = 0, oz = 0;
       if (before) {
         rot(before.q, b * 4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
-        const px = before.p[b * 3] + rx, py = before.p[b * 3 + 1] + ry, pz = before.p[b * 3 + 2] + rz;
+        const px = before.p[b * 3] + _r[0], py = before.p[b * 3 + 1] + _r[1], pz = before.p[b * 3 + 2] + _r[2];
         const dx = (x - px) / dt, dy = (y - py) / dt, dz = (z - pz) / dt;
         // a pose that jumped is not a motion: trust it only near what the man himself is doing
         const ox2 = dx - vx, oz2 = dz - vz, l = Math.sqrt(ox2 * ox2 + dy * dy + oz2 * oz2), f = l > 7 ? 7 / l : 1;
         vx += ox2 * f; vy += dy * f; vz += oz2 * f;
-        angular(this.Q, i4, before.q, b * 4, dt); const w = Math.sqrt(rx * rx + ry * ry + rz * rz), g = w > 14 ? 14 / w : 1; ox = rx * g; oy = ry * g; oz = rz * g;
+        angular(this.Q, i4, before.q, b * 4, dt); const w = Math.sqrt(_r[0] * _r[0] + _r[1] * _r[1] + _r[2] * _r[2]), g = w > 14 ? 14 / w : 1; ox = _r[0] * g; oy = _r[1] * g; oz = _r[2] * g;
       }
       this.V[i3] = vx; this.V[i3 + 1] = vy; this.V[i3 + 2] = vz; this.O[i3] = ox; this.O[i3 + 1] = oy; this.O[i3 + 2] = oz;
     }
@@ -130,8 +132,8 @@ export class Body {
   strike(i, x, y, z, jx, jy, jz) {
     const i3 = i * 3, im = this.im[i]; this.V[i3] += jx * im; this.V[i3 + 1] += jy * im; this.V[i3 + 2] += jz * im;
     const ax = x - this.X[i3], ay = y - this.X[i3 + 1], az = z - this.X[i3 + 2];
-    unrot(this.Q, i * 4, ay * jz - az * jy, az * jx - ax * jz, ax * jy - ay * jx); rot(this.Q, i * 4, rx * this.ii[i3], ry * this.ii[i3 + 1], rz * this.ii[i3 + 2]);
-    this.O[i3] += rx; this.O[i3 + 1] += ry; this.O[i3 + 2] += rz;
+    unrot(this.Q, i * 4, ay * jz - az * jy, az * jx - ax * jz, ax * jy - ay * jx); rot(this.Q, i * 4, _r[0] * this.ii[i3], _r[1] * this.ii[i3 + 1], _r[2] * this.ii[i3 + 2]);
+    this.O[i3] += _r[0]; this.O[i3 + 1] += _r[1]; this.O[i3 + 2] += _r[2];
   }
   /** The same impulse shared by the whole body: turns him about his own centre like a rigid man, height above ground given. */
   shove(jx, jy, jz, height, stiff = 0.6) {
@@ -148,8 +150,8 @@ export class Body {
   /** Hold on: a point of my part to a point of another body's part. force = newtons before the hand opens. */
   grip(part, lx, ly, lz, other, opart, ox, oy, oz, force, slack = 0.03) { const g = { part, l: [lx, ly, lz], other, opart, o: [ox, oy, oz], force, slack, load: 0, slip: 0, gone: false }; this.grips.push(g); return g; }
   /** Point of a part given at rest coordinates, in world space. out {x,y,z}. */
-  point(i, x, y, z, out) { rot(this.Q, i * 4, (x - COM[i * 3]) * this.s, (y - COM[i * 3 + 1]) * this.s, (z - COM[i * 3 + 2]) * this.s); out.x = this.X[i * 3] + rx; out.y = this.X[i * 3 + 1] + ry; out.z = this.X[i * 3 + 2] + rz; return out; }
-  localOf(i, x, y, z) { unrot(this.Q, i * 4, x - this.X[i * 3], y - this.X[i * 3 + 1], z - this.X[i * 3 + 2]); return [rx, ry, rz]; }
+  point(i, x, y, z, out) { rot(this.Q, i * 4, (x - COM[i * 3]) * this.s, (y - COM[i * 3 + 1]) * this.s, (z - COM[i * 3 + 2]) * this.s); out.x = this.X[i * 3] + _r[0]; out.y = this.X[i * 3 + 1] + _r[1]; out.z = this.X[i * 3 + 2] + _r[2]; return out; }
+  localOf(i, x, y, z) { unrot(this.Q, i * 4, x - this.X[i * 3], y - this.X[i * 3 + 1], z - this.X[i * 3 + 2]); return [_r[0], _r[1], _r[2]]; }
 
   // ---- the solver ----
   begin(h) {
@@ -164,7 +166,7 @@ export class Body {
     const { X, Q, V, O, X0, Q0 } = this, f = 1 / h;
     for (let i = 0; i < NP; i++) {
       const i3 = i * 3; V[i3] = (X[i3] - X0[i3]) * f; V[i3 + 1] = (X[i3 + 1] - X0[i3 + 1]) * f; V[i3 + 2] = (X[i3 + 2] - X0[i3 + 2]) * f;
-      norm(Q, i * 4); angular(Q, i * 4, Q0, i * 4, h); O[i3] = rx; O[i3 + 1] = ry; O[i3 + 2] = rz;
+      norm(Q, i * 4); angular(Q, i * 4, Q0, i * 4, h); O[i3] = _r[0]; O[i3 + 1] = _r[1]; O[i3 + 2] = _r[2];
     }
     // joints are not frictionless: damp the motion between neighbours, without changing the pair's total spin
     for (let j = 0; j < NJ; j++) {
@@ -174,15 +176,15 @@ export class Body {
     for (let i = 0; i < NP * 3; i++) { V[i] = clamp(V[i], -16, 16); O[i] = clamp(O[i], -28, 28); }
   }
   /** Turn part i by the world rotation vector v = Iinv * (r x p). */
-  turnBy(i, tx, ty, tz) { const o = i * 4, i3 = i * 3; unrot(this.Q, o, tx, ty, tz); rot(this.Q, o, rx * this.ii[i3], ry * this.ii[i3 + 1], rz * this.ii[i3 + 2]); spin(this.Q, o, rx, ry, rz); }
+  turnBy(i, tx, ty, tz) { const o = i * 4, i3 = i * 3; unrot(this.Q, o, tx, ty, tz); rot(this.Q, o, _r[0] * this.ii[i3], _r[1] * this.ii[i3 + 1], _r[2] * this.ii[i3 + 2]); spin(this.Q, o, _r[0], _r[1], _r[2]); }
   /** Inverse mass felt at offset r along the unit vector n. */
-  soft(i, ax, ay, az, nx, ny, nz) { const i3 = i * 3; unrot(this.Q, i * 4, ay * nz - az * ny, az * nx - ax * nz, ax * ny - ay * nx); return this.im[i] + rx * rx * this.ii[i3] + ry * ry * this.ii[i3 + 1] + rz * rz * this.ii[i3 + 2]; }
+  soft(i, ax, ay, az, nx, ny, nz) { const i3 = i * 3; unrot(this.Q, i * 4, ay * nz - az * ny, az * nx - ax * nz, ax * ny - ay * nx); return this.im[i] + _r[0] * _r[0] * this.ii[i3] + _r[1] * _r[1] * this.ii[i3 + 1] + _r[2] * _r[2] * this.ii[i3 + 2]; }
   push(i, ax, ay, az, px, py, pz) { const i3 = i * 3, m = this.im[i]; this.X[i3] += px * m; this.X[i3 + 1] += py * m; this.X[i3 + 2] += pz * m; this.turnBy(i, ay * pz - az * py, az * px - ax * pz, ax * py - ay * px); }
   /** Rotate child against parent by the vector (x, y, z), sharing it by inertia. soft = extra compliance over h^2. */
   twistPair(c, p, x, y, z, comp) {
     const l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-7) return; const nx = x / l, ny = y / l, nz = z / l, c3 = c * 3, p3 = p * 3;
-    unrot(this.Q, c * 4, nx, ny, nz); const wc = rx * rx * this.ii[c3] + ry * ry * this.ii[c3 + 1] + rz * rz * this.ii[c3 + 2];
-    unrot(this.Q, p * 4, nx, ny, nz); const wp = rx * rx * this.ii[p3] + ry * ry * this.ii[p3 + 1] + rz * rz * this.ii[p3 + 2];
+    unrot(this.Q, c * 4, nx, ny, nz); const wc = _r[0] * _r[0] * this.ii[c3] + _r[1] * _r[1] * this.ii[c3 + 1] + _r[2] * _r[2] * this.ii[c3 + 2];
+    unrot(this.Q, p * 4, nx, ny, nz); const wp = _r[0] * _r[0] * this.ii[p3] + _r[1] * _r[1] * this.ii[p3 + 1] + _r[2] * _r[2] * this.ii[p3 + 2];
     const L = l / (wc + wp + comp); this.turnBy(c, nx * L, ny * L, nz * L); this.turnBy(p, -nx * L, -ny * L, -nz * L);
   }
 
@@ -191,17 +193,17 @@ export class Body {
     for (let j = 0; j < NJ; j++) {
       const q = J[j], c = q.c, p = q.p, c3 = c * 3, p3 = p * 3, c4 = c * 4, p4 = p * 4;
       // muscle
-      const k = q.k * mass * this.k[j] * this.tone; if (k > 0.5) { mulErr(Q, c4, Q, p4, this.tq, j * 4); this.twistPair(c, p, -rx, -ry, -rz, hh / k); }
+      const k = q.k * mass * this.k[j] * this.tone; if (k > 0.5) { mulErr(Q, c4, Q, p4, this.tq, j * 4); this.twistPair(c, p, -_r[0], -_r[1], -_r[2], hh / k); }
       // limits
       if (q.axis) {
-        rot(Q, c4, q.axis[0], q.axis[1], q.axis[2]); const ax = rx, ay = ry, az = rz; rot(Q, p4, q.axis[0], q.axis[1], q.axis[2]); const bx = rx, by = ry, bz = rz;
+        rot(Q, c4, q.axis[0], q.axis[1], q.axis[2]); const ax = _r[0], ay = _r[1], az = _r[2]; rot(Q, p4, q.axis[0], q.axis[1], q.axis[2]); const bx = _r[0], by = _r[1], bz = _r[2];
         this.twistPair(c, p, ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx, 2);
-        rot(Q, p4, q.axis[0], q.axis[1], q.axis[2]); const ux = rx, uy = ry, uz = rz; rot(Q, p4, q.ref[0], q.ref[1], q.ref[2]); const fx = rx, fy = ry, fz = rz; rot(Q, c4, q.ref[0], q.ref[1], q.ref[2]);
-        const ang = Math.atan2((fy * rz - fz * ry) * ux + (fz * rx - fx * rz) * uy + (fx * ry - fy * rx) * uz, fx * rx + fy * ry + fz * rz), d = ang < q.lo ? q.lo - ang : ang > q.hi ? q.hi - ang : 0;
+        rot(Q, p4, q.axis[0], q.axis[1], q.axis[2]); const ux = _r[0], uy = _r[1], uz = _r[2]; rot(Q, p4, q.ref[0], q.ref[1], q.ref[2]); const fx = _r[0], fy = _r[1], fz = _r[2]; rot(Q, c4, q.ref[0], q.ref[1], q.ref[2]);
+        const ang = Math.atan2((fy * _r[2] - fz * _r[1]) * ux + (fz * _r[0] - fx * _r[2]) * uy + (fx * _r[1] - fy * _r[0]) * uz, fx * _r[0] + fy * _r[1] + fz * _r[2]), d = ang < q.lo ? q.lo - ang : ang > q.hi ? q.hi - ang : 0;
         // past straight and bent the wrong way by more than half a turn never happens in one step: the short way is the right way
         if (d !== 0) this.twistPair(c, p, ux * d, uy * d, uz * d, 1);
       } else {
-        rot(Q, p4, q.cone[0], q.cone[1], q.cone[2]); const ux = rx, uy = ry, uz = rz; rot(Q, c4, q.dir[0], q.dir[1], q.dir[2]); const fx = rx, fy = ry, fz = rz, dot = ux * fx + uy * fy + uz * fz;
+        rot(Q, p4, q.cone[0], q.cone[1], q.cone[2]); const ux = _r[0], uy = _r[1], uz = _r[2]; rot(Q, c4, q.dir[0], q.dir[1], q.dir[2]); const fx = _r[0], fy = _r[1], fz = _r[2], dot = ux * fx + uy * fy + uz * fz;
         if (dot < q.cosSwing) {
           const a = Math.acos(clamp(dot, -1, 1)) - q.swing; let nx = fy * uz - fz * uy, ny = fz * ux - fx * uz, nz = fx * uy - fy * ux; const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
           this.twistPair(c, p, nx / l * a, ny / l * a, nz / l * a, 1);
@@ -210,10 +212,10 @@ export class Body {
         const a = -Q[p4], b = -Q[p4 + 1], d = -Q[p4 + 2], w = Q[p4 + 3], e = Q[c4], f = Q[c4 + 1], g = Q[c4 + 2], v = Q[c4 + 3];
         const vx = w * e + a * v + b * g - d * f, vy = w * f - a * g + b * v + d * e, vz = w * g + a * f - b * e + d * v, vw = w * v - a * e - b * f - d * g;
         let tw = 2 * Math.atan2(vx * q.dir[0] + vy * q.dir[1] + vz * q.dir[2], vw); if (tw > Math.PI) tw -= 2 * Math.PI; else if (tw < -Math.PI) tw += 2 * Math.PI;
-        const over = tw > q.twist ? q.twist - tw : tw < -q.twist ? -q.twist - tw : 0; if (over !== 0) { rot(Q, c4, q.dir[0], q.dir[1], q.dir[2]); this.twistPair(c, p, rx * over, ry * over, rz * over, 1); }
+        const over = tw > q.twist ? q.twist - tw : tw < -q.twist ? -q.twist - tw : 0; if (over !== 0) { rot(Q, c4, q.dir[0], q.dir[1], q.dir[2]); this.twistPair(c, p, _r[0] * over, _r[1] * over, _r[2] * over, 1); }
       }
       // the bones stay together
-      rot(Q, c4, q.ac[0] * s, q.ac[1] * s, q.ac[2] * s); const cx = rx, cy = ry, cz = rz; rot(Q, p4, q.ap[0] * s, q.ap[1] * s, q.ap[2] * s); const px = rx, py = ry, pz = rz;
+      rot(Q, c4, q.ac[0] * s, q.ac[1] * s, q.ac[2] * s); const cx = _r[0], cy = _r[1], cz = _r[2]; rot(Q, p4, q.ap[0] * s, q.ap[1] * s, q.ap[2] * s); const px = _r[0], py = _r[1], pz = _r[2];
       const dx = X[p3] + px - X[c3] - cx, dy = X[p3 + 1] + py - X[c3 + 1] - cy, dz = X[p3 + 2] + pz - X[c3 + 2] - cz, l = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (l > 1e-6) { const nx = dx / l, ny = dy / l, nz = dz / l, L = l / (this.soft(c, cx, cy, cz, nx, ny, nz) + this.soft(p, px, py, pz, nx, ny, nz)); this.push(c, cx, cy, cz, nx * L, ny * L, nz * L); this.push(p, px, py, pz, -nx * L, -ny * L, -nz * L); }
     }
@@ -224,14 +226,14 @@ export class Body {
     for (let i = 0; i < NP; i++) {
       const i3 = i * 3, i4 = i * 4, r = CR[i] * s; if (X[i3 + 1] > r + 0.34 * s) continue;
       for (let k = 0; k < 2; k++) {
-        const C = k ? CB : CA; rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const ax = rx, ay = ry - r, az = rz, deep = -(X[i3 + 1] + ay);
+        const C = k ? CB : CA; rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const ax = _r[0], ay = _r[1] - r, az = _r[2], deep = -(X[i3 + 1] + ay);
         if (deep <= 0) continue;
         if (DOWN[i]) { if (!this.down) this.down = { part: i, t: this.t, x: X[i3] + ax, z: X[i3 + 2] + az }; this.touch = 0.1; } else feet++;
         const L = Math.min(deep, 0.02) / this.soft(i, ax, ay, az, 0, 1, 0);
         this.push(i, ax, ay, az, 0, L, 0);
         // friction: undo this step's slide of the contact point as far as the load allows
-        rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const bx = rx, by = ry - r, bz = rz, wx = X[i3] + bx, wz = X[i3 + 2] + bz; rot(Q0, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s);
-        const dx = X0[i3] + rx - wx, dz = X0[i3 + 2] + rz - wz, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-7) continue;
+        rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const bx = _r[0], by = _r[1] - r, bz = _r[2], wx = X[i3] + bx, wz = X[i3 + 2] + bz; rot(Q0, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s);
+        const dx = X0[i3] + _r[0] - wx, dz = X0[i3 + 2] + _r[2] - wz, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-7) continue;
         const nx = dx / d, nz = dz / d, F = Math.min(d / this.soft(i, bx, by, bz, nx, 0, nz), mu * L * (DOWN[i] ? 0.62 : 1)); this.push(i, bx, by, bz, nx * F, 0, nz * F);
       }
     }
@@ -243,7 +245,7 @@ export class Body {
   solveGrips(h) {
     for (const g of this.grips) {
       if (g.gone) continue; const o = g.other, i = g.part, j = g.opart;
-      rot(this.Q, i * 4, g.l[0], g.l[1], g.l[2]); const ax = rx, ay = ry, az = rz; rot(o.Q, j * 4, g.o[0], g.o[1], g.o[2]); const bx = rx, by = ry, bz = rz;
+      rot(this.Q, i * 4, g.l[0], g.l[1], g.l[2]); const ax = _r[0], ay = _r[1], az = _r[2]; rot(o.Q, j * 4, g.o[0], g.o[1], g.o[2]); const bx = _r[0], by = _r[1], bz = _r[2];
       const dx = o.X[j * 3] + bx - this.X[i * 3] - ax, dy = o.X[j * 3 + 1] + by - this.X[i * 3 + 1] - ay, dz = o.X[j * 3 + 2] + bz - this.X[i * 3 + 2] - az, l = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (l > 0.75) { g.gone = true; continue; }
       if (l <= g.slack) { g.load *= 0.9; continue; }
@@ -266,8 +268,8 @@ export class Body {
     for (let i = 0; i < NP; i++) { const b = BONE[i] * 4, o = i * 4; q[b] = Q[o]; q[b + 1] = Q[o + 1]; q[b + 2] = Q[o + 2]; q[b + 3] = Q[o + 3]; }
     mix(q, B.spine1, Q, 0, 4, 0.33); mix(q, B.spine2, Q, 0, 4, 0.67); mix(q, B.neck, Q, 4, 8, 0.5);
     for (const b of KEPT) { const p = PARENT[b] * 4, o = b * 4, k = this.keep; quatMul(q, o, q, p, k, o); }
-    rot(Q, 0, (REST[0] - COM[0]) * s, (REST[1] - COM[1]) * s, (REST[2] - COM[2]) * s); W.p[0] = X[0] + rx; W.p[1] = X[1] + ry; W.p[2] = X[2] + rz;
-    for (let i = 1; i < N; i++) { const p = PARENT[i]; rot(q, p * 4, OFFSET[i * 3] * s, OFFSET[i * 3 + 1] * s, OFFSET[i * 3 + 2] * s); W.p[i * 3] = W.p[p * 3] + rx; W.p[i * 3 + 1] = W.p[p * 3 + 1] + ry; W.p[i * 3 + 2] = W.p[p * 3 + 2] + rz; }
+    rot(Q, 0, (REST[0] - COM[0]) * s, (REST[1] - COM[1]) * s, (REST[2] - COM[2]) * s); W.p[0] = X[0] + _r[0]; W.p[1] = X[1] + _r[1]; W.p[2] = X[2] + _r[2];
+    for (let i = 1; i < N; i++) { const p = PARENT[i]; rot(q, p * 4, OFFSET[i * 3] * s, OFFSET[i * 3 + 1] * s, OFFSET[i * 3 + 2] * s); W.p[i * 3] = W.p[p * 3] + _r[0]; W.p[i * 3 + 1] = W.p[p * 3 + 1] + _r[1]; W.p[i * 3 + 2] = W.p[p * 3 + 2] + _r[2]; }
     let M = 0, cx = 0, cy = 0, cz = 0, vx = 0, vy = 0, vz = 0, e = 0;
     for (let i = 0; i < NP; i++) { const m = this.m[i], a = i * 3; M += m; cx += m * X[a]; cy += m * X[a + 1]; cz += m * X[a + 2]; vx += m * V[a]; vy += m * V[a + 1]; vz += m * V[a + 2]; e += m * (V[a] * V[a] + V[a + 1] * V[a + 1] + V[a + 2] * V[a + 2]); }
     const c = this.com, v = this.vel; c.x = cx / M; c.y = cy / M; c.z = cz / M; v.x = vx / M; v.y = vy / M; v.z = vz / M; this.energy = e / M;
@@ -282,10 +284,10 @@ function spin(q, o, x, y, z) {
   const a = q[o], b = q[o + 1], c = q[o + 2], w = q[o + 3], l2 = x * x + y * y + z * z, h = l2 > 0.36 ? 0.3 / Math.sqrt(l2) : 0.5; x *= h; y *= h; z *= h;
   q[o] = a + x * w + y * c - z * b; q[o + 1] = b + y * w + z * a - x * c; q[o + 2] = c + z * w + x * b - y * a; q[o + 3] = w - x * a - y * b - z * c; norm(q, o);
 }
-/** Angular velocity that takes q0 to q in time h, into rx ry rz. */
+/** Angular velocity that takes q0 to q in time h, into _r[0] _r[1] _r[2]. */
 function angular(q, o, q0, p, h) {
   const a = q[o], b = q[o + 1], c = q[o + 2], w = q[o + 3], e = -q0[p], f = -q0[p + 1], g = -q0[p + 2], v = q0[p + 3], s = (w * v - a * e - b * f - c * g) < 0 ? -2 / h : 2 / h;
-  rx = (w * e + a * v + b * g - c * f) * s; ry = (w * f - a * g + b * v + c * e) * s; rz = (w * g + a * f - b * e + c * v) * s;
+  _r[0] = (w * e + a * v + b * g - c * f) * s; _r[1] = (w * f - a * g + b * v + c * e) * s; _r[2] = (w * g + a * f - b * e + c * v) * s;
 }
 /** out = conj(p) * c: the child's rotation seen from the parent. */
 function rel(out, o, P, p, C, c) {
@@ -296,11 +298,11 @@ function quatMul(out, o, A, i, C, j) {
   const a = A[i], b = A[i + 1], d = A[i + 2], w = A[i + 3], e = C[j], f = C[j + 1], g = C[j + 2], v = C[j + 3];
   out[o] = w * e + a * v + b * g - d * f; out[o + 1] = w * f - a * g + b * v + d * e; out[o + 2] = w * g + a * f - b * e + d * v; out[o + 3] = w * v - a * e - b * f - d * g;
 }
-/** World rotation vector from (parent * target) to child, into rx ry rz. */
+/** World rotation vector from (parent * target) to child, into _r[0] _r[1] _r[2]. */
 const _e = new Float64Array(4);
 function mulErr(C, c, P, p, Tq, t) {
   quatMul(_e, 0, P, p, Tq, t); const a = C[c], b = C[c + 1], d = C[c + 2], w = C[c + 3], e = -_e[0], f = -_e[1], g = -_e[2], v = _e[3], s = (w * v - a * e - b * f - d * g) < 0 ? -2 : 2;
-  rx = (w * e + a * v + b * g - d * f) * s; ry = (w * f - a * g + b * v + d * e) * s; rz = (w * g + a * f - b * e + d * v) * s;
+  _r[0] = (w * e + a * v + b * g - d * f) * s; _r[1] = (w * f - a * g + b * v + d * e) * s; _r[2] = (w * g + a * f - b * e + d * v) * s;
 }
 function nlerp(a, o, b, p, t) { const s = a[o] * b[p] + a[o + 1] * b[p + 1] + a[o + 2] * b[p + 2] + a[o + 3] * b[p + 3] < 0 ? -t : t; for (let k = 0; k < 4; k++) a[o + k] = a[o + k] * (1 - t) + b[p + k] * s; norm(a, o); }
 function mix(q, bone, Q, i, j, t) { const o = bone * 4, s = Q[i] * Q[j] + Q[i + 1] * Q[j + 1] + Q[i + 2] * Q[j + 2] + Q[i + 3] * Q[j + 3] < 0 ? -t : t; for (let k = 0; k < 4; k++) q[o + k] = Q[i + k] * (1 - t) + Q[j + k] * s; norm(q, o); }
@@ -308,11 +310,11 @@ function mix(q, bone, Q, i, j, t) { const o = bone * 4, s = Q[i] * Q[j] + Q[i + 
 /** Keep two capsules apart: part i of A and part j of B. depth = how much overlap to let be, mu = friction between them. */
 function touch(A, i, C, j, h, share = 1, mu = 0.35) {
   const sa = A.s, sb = C.s, i3 = i * 3, j3 = j * 3, R = (CR[i] * sa + CR[j] * sb) * share;
-  const dx0 = A.X[i3] - C.X[j3], dy0 = A.X[i3 + 1] - C.X[j3 + 1], dz0 = A.X[i3 + 2] - C.X[j3 + 2], reach = R + 0.27; if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > reach * reach * 2.2) return 0;
-  rot(A.Q, i * 4, CA[i3] * sa, CA[i3 + 1] * sa, CA[i3 + 2] * sa); const p1x = A.X[i3] + rx, p1y = A.X[i3 + 1] + ry, p1z = A.X[i3 + 2] + rz; rot(A.Q, i * 4, CB[i3] * sa, CB[i3 + 1] * sa, CB[i3 + 2] * sa);
-  const d1x = A.X[i3] + rx - p1x, d1y = A.X[i3 + 1] + ry - p1y, d1z = A.X[i3 + 2] + rz - p1z;
-  rot(C.Q, j * 4, CA[j3] * sb, CA[j3 + 1] * sb, CA[j3 + 2] * sb); const p2x = C.X[j3] + rx, p2y = C.X[j3 + 1] + ry, p2z = C.X[j3 + 2] + rz; rot(C.Q, j * 4, CB[j3] * sb, CB[j3 + 1] * sb, CB[j3 + 2] * sb);
-  const d2x = C.X[j3] + rx - p2x, d2y = C.X[j3 + 1] + ry - p2y, d2z = C.X[j3 + 2] + rz - p2z;
+  const dx0 = A.X[i3] - C.X[j3], dy0 = A.X[i3 + 1] - C.X[j3 + 1], dz0 = A.X[i3 + 2] - C.X[j3 + 2], reach = R + CF[i] * sa + CF[j] * sb; if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > reach * reach) return 0;
+  rot(A.Q, i * 4, CA[i3] * sa, CA[i3 + 1] * sa, CA[i3 + 2] * sa); const p1x = A.X[i3] + _r[0], p1y = A.X[i3 + 1] + _r[1], p1z = A.X[i3 + 2] + _r[2]; rot(A.Q, i * 4, CB[i3] * sa, CB[i3 + 1] * sa, CB[i3 + 2] * sa);
+  const d1x = A.X[i3] + _r[0] - p1x, d1y = A.X[i3 + 1] + _r[1] - p1y, d1z = A.X[i3 + 2] + _r[2] - p1z;
+  rot(C.Q, j * 4, CA[j3] * sb, CA[j3 + 1] * sb, CA[j3 + 2] * sb); const p2x = C.X[j3] + _r[0], p2y = C.X[j3 + 1] + _r[1], p2z = C.X[j3 + 2] + _r[2]; rot(C.Q, j * 4, CB[j3] * sb, CB[j3 + 1] * sb, CB[j3 + 2] * sb);
+  const d2x = C.X[j3] + _r[0] - p2x, d2y = C.X[j3 + 1] + _r[1] - p2y, d2z = C.X[j3 + 2] + _r[2] - p2z;
   // closest points of two segments
   const qx = p1x - p2x, qy = p1y - p2y, qz = p1z - p2z, a = d1x * d1x + d1y * d1y + d1z * d1z + 1e-9, e = d2x * d2x + d2y * d2y + d2z * d2z + 1e-9, f = d2x * qx + d2y * qy + d2z * qz, c = d1x * qx + d1y * qy + d1z * qz, b = d1x * d2x + d1y * d2y + d1z * d2z, den = a * e - b * b;
   let u = den > 1e-9 ? clamp((b * f - c * e) / den, 0, 1) : 0.5, v = (b * u + f) / e; if (v < 0) { v = 0; u = clamp(-c / a, 0, 1); } else if (v > 1) { v = 1; u = clamp((b - c) / a, 0, 1); }
@@ -320,8 +322,8 @@ function touch(A, i, C, j, h, share = 1, mu = 0.35) {
   let nx = ax - bx, ny = ay - by, nz = az - bz, l = Math.sqrt(nx * nx + ny * ny + nz * nz); if (l >= R) return 0; if (l < 1e-5) { nx = 0; ny = 1; nz = 0; l = 1; } else { nx /= l; ny /= l; nz /= l; } const deep = R - (l === 1 && ny === 1 ? 0 : l);
   const rax = ax - A.X[i3], ray = ay - A.X[i3 + 1], raz = az - A.X[i3 + 2], rbx = bx - C.X[j3], rby = by - C.X[j3 + 1], rbz = bz - C.X[j3 + 2];
   // where these two points were at the start of the step: what they moved is this step's business, old overlap only bleeds off
-  unrot(A.Q, i * 4, rax, ray, raz); rot(A.Q0, i * 4, rx, ry, rz); const oax = A.X0[i3] + rx - ax, oay = A.X0[i3 + 1] + ry - ay, oaz = A.X0[i3 + 2] + rz - az;
-  unrot(C.Q, j * 4, rbx, rby, rbz); rot(C.Q0, j * 4, rx, ry, rz); const mx = oax - (C.X0[j3] + rx - bx), my = oay - (C.X0[j3 + 1] + ry - by), mz = oaz - (C.X0[j3 + 2] + rz - bz), closing = mx * nx + my * ny + mz * nz;
+  unrot(A.Q, i * 4, rax, ray, raz); rot(A.Q0, i * 4, _r[0], _r[1], _r[2]); const oax = A.X0[i3] + _r[0] - ax, oay = A.X0[i3 + 1] + _r[1] - ay, oaz = A.X0[i3 + 2] + _r[2] - az;
+  unrot(C.Q, j * 4, rbx, rby, rbz); rot(C.Q0, j * 4, _r[0], _r[1], _r[2]); const mx = oax - (C.X0[j3] + _r[0] - bx), my = oay - (C.X0[j3 + 1] + _r[1] - by), mz = oaz - (C.X0[j3 + 2] + _r[2] - bz), closing = mx * nx + my * ny + mz * nz;
   const fix = Math.min(deep, Math.max(0, closing) + 0.9 * h); if (fix <= 0) return 0;
   const L = fix / (A.soft(i, rax, ray, raz, nx, ny, nz) + C.soft(j, rbx, rby, rbz, nx, ny, nz)); A.push(i, rax, ray, raz, nx * L, ny * L, nz * L); C.push(j, rbx, rby, rbz, -nx * L, -ny * L, -nz * L);
   const tx = mx - closing * nx, ty = my - closing * ny, tz = mz - closing * nz, tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
@@ -329,7 +331,7 @@ function touch(A, i, C, j, h, share = 1, mu = 0.35) {
   return L / h;
 }
 /** Which parts of two men are worth testing against each other. Feet against feet are not. */
-const ORDER = []; for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) if (!((i === 9 || i === 12) && (j === 9 || j === 12))) ORDER.push([i, j]);
+const PI = [], PJ = [], PR = []; for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) if (!((i === 9 || i === 12) && (j === 9 || j === 12))) { PI.push(i); PJ.push(j); PR.push(CR[i] + CR[j] + CF[i] + CF[j] + 0.2); }
 
 const _pairs = [];
 /** One tick for every body on the field at once, so that they push each other. onHit(a, b, impulse) reports hard contact. */
@@ -338,7 +340,7 @@ export function stepBodies(bodies, dt, env, onHit = null) {
   for (const b of bodies) if (!b.asleep) b.flex(dt);
   for (let x = 0; x < bodies.length; x++) for (let y = x + 1; y < bodies.length; y++) {
     const A = bodies[x], C = bodies[y]; if (A.asleep && C.asleep) continue; const dx = A.com.x - C.com.x, dz = A.com.z - C.com.z; if (dx * dx + dz * dz > 5.3) continue;
-    for (const o of ORDER) { const a = o[0] * 3, c = o[1] * 3, ex = A.X[a] - C.X[c], ey = A.X[a + 1] - C.X[c + 1], ez = A.X[a + 2] - C.X[c + 2], r = CR[o[0]] + CR[o[1]] + 0.62; if (ex * ex + ey * ey + ez * ez < r * r) { const p = _pairs[np] || (_pairs[np] = { A, C, i: 0, j: 0, J: 0 }); p.A = A; p.C = C; p.i = o[0]; p.j = o[1]; p.J = 0; np++; } }
+    for (let k = 0; k < PI.length; k++) { const a = PI[k] * 3, c = PJ[k] * 3, ex = A.X[a] - C.X[c], ey = A.X[a + 1] - C.X[c + 1], ez = A.X[a + 2] - C.X[c + 2], r = PR[k]; if (ex * ex + ey * ey + ez * ez < r * r) { const p = _pairs[np] || (_pairs[np] = { A, C, i: 0, j: 0, J: 0 }); p.A = A; p.C = C; p.i = PI[k]; p.j = PJ[k]; p.J = 0; np++; } }
     if (A.asleep) A.asleep = false; if (C.asleep) C.asleep = false;
   }
   for (let k = 0; k < SUB; k++) {

@@ -1,6 +1,6 @@
 /* The controller on the screen (src/ui/pad-view.js). It stands in the corner like a second picture on television: dark glass,
    thin white lines, and the penalty flag for whatever is being pressed. */
-.padv { position: absolute; right: calc(var(--sr) + 1.5rem); bottom: calc(var(--sb) + 1.1rem); width: 17rem; z-index: 3; filter: drop-shadow(0 .3rem 1rem rgb(0 0 0 / .35)); }
+.padv { position: absolute; right: calc(var(--sr) + 1.5rem); bottom: calc(var(--sb) + 1.1rem); width: 17rem; z-index: 3; transform-origin: 100% 100%; transition: transform .16s ease-out, opacity .12s; filter: drop-shadow(0 .3rem 1rem rgb(0 0 0 / .35)); }
 .padv svg { display: block; width: 100%; overflow: visible; }
 .pv-body { fill: rgb(12 12 13 / .8); stroke: #fff; stroke-width: 2.4; }
 .pv-plate { fill: rgb(255 255 255 / .07); stroke: rgb(255 255 255 / .45); stroke-width: 1.4; }
@@ -19,6 +19,4 @@
 .padv-w { position: absolute; bottom: calc(100% + .4rem); display: flex; align-items: center; gap: .35rem; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); color: #fff; font-weight: 700; font-stretch: 88%; font-size: .95rem; white-space: nowrap; opacity: 0; transform: translateY(.3rem); transition: opacity .12s, transform .12s; }
 .padv-w.on { opacity: 1; transform: none; }
 .padv-w.l { left: .6rem; } .padv-w.r { right: .6rem; flex-direction: row-reverse; }
-.padv[data-at=sheet] { right: auto; left: calc(var(--sl) + 3.4rem); bottom: calc(var(--sb) + 2.2rem); } /* the call sheet has the right side */
 .ui[data-layout=tall] .padv { width: 11rem; right: calc(var(--sr) + .75rem); bottom: calc(var(--sb) + 1rem); }
-.ui[data-layout=tall] .padv[data-at=sheet] { display: none; }

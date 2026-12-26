@@ -7,6 +7,7 @@ import { f, v3, WHERE } from './athlete-parts.js';
 import { clothPaint } from './athlete-cloth.js';
 import { foldPaint } from './athlete-folds.js';
 import { TEXELS } from './athlete-rig.js';
+import { looseCloth } from './athlete-mesh.js';
 import { headPaint } from './athlete-head.js';
 
 
@@ -66,6 +67,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     }
   }
 }
+${looseCloth(paint)}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
@@ -76,6 +78,7 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
+  loose(p, n, who, part);
   athTurn = n;
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
@@ -161,7 +164,7 @@ void uniformPaint(inout Paint o) {
 
   Where w = Where(p, bn, q0, u, v, side, ax, seed, near, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
   if (part == ${P.SKIN}) paintSkin(o, w); else if (part == ${P.JERSEY}) paintJersey(o, w); else if (part == ${P.PANTS} || part == ${P.SLACKS}) paintPants(o, w);
-  else if (part == ${P.SOCK}) paintSock(o, w); else if (part == ${P.SHOE}) paintShoe(o, w); else if (part == ${P.SHELL}) paintShell(o, w);
+  else if (part == ${P.SOCK}) paintSock(o, w); else if (part == ${P.SHOE}) paintCleat(o, w); else if (part == ${P.SHELL}) paintShell(o, w);
   else if (part == ${P.MASK}) paintMask(o, w); else if (part == ${P.STRAP}) paintStrap(o, w); else if (part == ${P.VISOR}) paintVisor(o, w);
   else if (part == ${P.BELT}) paintBelt(o, w); else if (part == ${P.EYE}) paintEye(o, w); else if (part == ${P.TOWEL}) paintTowel(o, w);
   else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w);

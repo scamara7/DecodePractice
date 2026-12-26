@@ -55,7 +55,7 @@ def body_sdf(grid, v, faces):
 
 # Half width of the shells beside the neck, their height, half depth, size of the cup over the deltoid, how thick the plates are:
 # receivers and corners wear small tight pads, linemen high and round ones.
-SIZES = dict(lean=(0.214, 1.612, 0.092, 0.90, 0.015), athletic=(0.226, 1.622, 0.102, 1.0, 0.020), heavy=(0.247, 1.634, 0.118, 1.12, 0.026))
+SIZES = dict(lean=(0.204, 1.606, 0.086, 0.86, 0.012), athletic=(0.224, 1.622, 0.102, 1.0, 0.020), heavy=(0.258, 1.644, 0.124, 1.18, 0.030))
 
 
 def add_pads(grid, d, kind='athletic'):

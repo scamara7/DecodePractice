@@ -1,6 +1,8 @@
 // Reads assets/models/athlete.bin (written by tools/model/export.py) into three.js geometry. Everything stays in the
 // compact integer formats of the file; the GPU expands it.
 import * as THREE from 'three';
+import { SLOT } from './athlete-look.js';
+import { TEXELS } from './athlete-rig.js';
 
 const TYPES = { position: [Int16Array, 4, true], normal: [Int8Array, 4, true], bones: [Uint8Array, 4, false], weights: [Uint8Array, 4, true], paint: [Int16Array, 4, false], lean: [Int8Array, 4, true], heavy: [Int8Array, 4, true] };
 const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy' };
@@ -38,3 +40,31 @@ export function crowdGeometry(shared, max) {
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   return g;
 }
+
+/** GLSL for the vertex shader: what loose cloth does to the outline of a man, worked out on the undeformed body from how he
+ *  stands (stance() in athlete-folds.js). The fine folds inside the outline are painted there; here they are big enough to be seen
+ *  against the grass: cloth that bellies out between the shoulder blades and rolls over the belt when he bends, sleeves that
+ *  open when an arm goes up, wrinkles behind a bent knee, and a tail that has come out of the pants on some men. */
+export const looseCloth = (paint) => /* glsl */`
+float hump(float x, float at, float wide) { float t = (x - at) / wide; return exp(-t * t); }
+void loose(inout vec3 p, inout vec3 n, int who, int part) {
+  if (part != ${paint.JERSEY} && part != ${paint.PANTS}) return;
+  vec4 w0 = texelFetch(uBones, ivec2(${TEXELS}, who), 0), w1 = texelFetch(uBones, ivec2(${TEXELS + 1}, who), 0);
+  float seed = texelFetch(uLook, ivec2(${SLOT.extra}, who), 0).y, ax = abs(p.x); vec3 q = athBind;
+  if (part == ${paint.JERSEY}) {
+    float bend = w0.x, around = atan(q.x, q.z), front = smoothstep(-0.02, 0.06, q.z), back = 1.0 - front, up = q.x > 0.0 ? w0.z : w0.w, trunk = 1.0 - smoothstep(0.20, 0.25, ax);
+    float roll = sin((q.y + 0.010 * sin(around * 3.0 + seed * 9.0)) * 112.0) * hump(q.y, 1.135, 0.065) * trunk;
+    float off = bend * (0.026 * back * hump(q.y, 1.285, 0.075) * smoothstep(0.17, 0.05, ax) + front * (0.010 * hump(q.y, 1.10, 0.05) + 0.0085 * roll) - 0.003 * back * roll);
+    off += abs(w0.y) * 0.0055 * trunk * hump(q.y, 1.17, 0.08) * sin((q.y * 1.2 + sign(w0.y) * around * 0.11) * 78.0);
+    off += (0.003 + 0.007 * fract(seed * 5.1)) * trunk * hump(q.y, 1.085, 0.035) * (0.65 + 0.35 * sin(around * 5.0 + seed * 20.0));
+    p += n * off;
+    // the end of the shirt: over the belt on one side of him, never all around
+    float out_ = step(0.80, fract(seed * 11.7)) * smoothstep(-0.25, 0.45, cos(around - (seed - 0.5) * 9.0)), t = out_ * smoothstep(1.105, 1.030, q.y);
+    p.xz += normalize(vec2(q.x, q.z + 0.01)) * t * (0.034 + 0.007 * sin(around * 9.0 + seed * 30.0)); p.y -= t * (0.052 + 0.012 * sin(around * 4.0 + seed * 12.0));
+    if (aPaint.y > 300.0) { float open = smoothstep(0.050, 0.110, aPaint.y * 1e-4) * smoothstep(0.35, 0.90, up); p += n * open * 0.012; }
+  } else {
+    bool left = q.x > 0.0; float hip = left ? w1.x : w1.y, knee = left ? w1.z : w1.w, u = aPaint.y * 1e-4, back = smoothstep(0.02, -0.06, q.z);
+    p += n * (knee * back * hump(u, 0.445, 0.070) * (0.004 + 0.006 * sin(u * 190.0 + q.x * 25.0)) + hip * (1.0 - back) * hump(u, 0.075, 0.055) * 0.005 * sin(u * 170.0 + ax * 45.0));
+  }
+}
+`;

@@ -371,8 +371,9 @@ def shoes():
     d = foot_field(g, BODY)
     s = F.blur(F.close(d, 0.012, g.step), 0.0050, g.step)
     upper = s - 0.0045
-    # The toe box is narrow and low and leans toward the big toe
-    upper = F.smin(upper, F.ellipsoid(P, (-0.003, G + 0.031, 0.166), (0.041, 0.027, 0.063)), 0.016)
+    # The toe box: round and low, longest at the big toe
+    upper = F.smin(upper, F.ellipsoid(P, (-0.002, G + 0.034, 0.156), (0.047, 0.030, 0.060)), 0.018)
+    upper = F.smax(upper, (g.Z + 0.25 * g.X - 0.212) * 0.9, 0.022)
     tongue = F.rbox(P, (0.000, -0.012, 0.060), (0.021, 0.007, 0.060), 0.006, rig._e([1, 0, 0], 35))
     heel = F.ellipsoid(P, (0.0, -0.034, -0.057), (0.025, 0.040, 0.018))
     upper = F.smin(upper, heel, 0.014)
@@ -384,11 +385,11 @@ def shoes():
     # Sole plate: the outline of the foot from below, thin and springy, raised under the arch, with a rim that grips the upper.
     spring = 0.011 * np.clip((g.Z - 0.12) / 0.10, 0, 1) ** 2 + 0.0055 * np.exp(-((g.Z - 0.045) / 0.026) ** 2)
     lowest = upper[:, (np.abs(g.Y[0, :, 0] - (G + 0.026)) < 0.004), :].min(1)
-    outline = F.gaussian_filter(lowest, 1.2)[:, None, :] - 0.0020
-    plate = F.smax(np.broadcast_to(outline, upper.shape), np.abs(g.Y - (G + 0.0150 + spring)) - 0.0060, 0.0025)
+    outline = F.gaussian_filter(lowest, 1.2)[:, None, :] - 0.0032
+    plate = F.smax(np.broadcast_to(outline, upper.shape), np.abs(g.Y - (G + 0.0155 + spring)) - 0.0070, 0.0025)
     body = F.smax(upper, (G + 0.012 + spring) - g.Y, 0.002)
     studs = np.full(upper.shape, 1.0)
-    for x, z in ((-0.022, 0.184), (0.024, 0.176), (-0.032, 0.152), (0.036, 0.142), (-0.032, 0.116), (0.039, 0.106), (0.002, 0.204), (0.003, 0.140), (-0.021, -0.050), (0.021, -0.052), (-0.022, -0.012), (0.025, -0.010)):
+    for x, z in ((-0.022, 0.182), (0.022, 0.172), (-0.032, 0.152), (0.036, 0.142), (-0.032, 0.116), (0.039, 0.106), (-0.004, 0.196), (0.003, 0.140), (-0.021, -0.050), (0.021, -0.052), (-0.022, -0.012), (0.025, -0.010)):
         up = 0.011 * np.clip((z - 0.12) / 0.10, 0, 1) ** 2
         rad = np.hypot(g.X - x, (g.Z - z) * 0.8) - (0.0045 + 0.22 * np.clip(g.Y - G - up * 0.7, 0, 0.02))       # moulded blades, wide where they leave the plate
         studs = np.minimum(studs, F.smax(rad, np.abs(g.Y - (G + 0.004 + up * 0.7)) - 0.010, 0.0015))

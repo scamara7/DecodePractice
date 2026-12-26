@@ -27,7 +27,7 @@ export const SLOT = {
   hair: 23,      // hair, sweat 0..1
   figure: 24,    // lean weight, heavy weight, part switches, kind (0 player 1 official 2 coach)
   logo: 25,      // atlas cell u v w h, w = 0 without a mark
-  extra: 26,     // name row v, seed 0..1, eye black, tint of the visor
+  extra: 26,     // name row v, seed 0..1, 1 eye black + 2 plaster on the nose, tint of the visor
   build: 27,     // belly, thick limbs, neck, hair that stands off the head in metres
   face: 28,      // jaw, nose, chin, cheeks: -1..1, moved in the vertex shader
   gear: 29,      // left arm, right arm (ARM below), knees (0 none 1 brace 2 sleeve), socks (0 as designed 1 white below 2 worn low 3 taped shoes)
@@ -51,7 +51,7 @@ export const ARM = { bare: 0, sleeve: 1, elbow: 2, wrist: 3, fore: 4, biceps: 5,
 const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4, locks: 5, rows: 6 }, VOLUME = [0, 0.011, 0.009, 0.030, 0.006, 0.007, 0.003];      // how far it stands off, metres
 
 /** Switches for whole parts, packed into figure.z as bits. */
-export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, headset: 16 };
+export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, headset: 16, open: 32 };
 
 const SKIN = ['#DDB195', '#C99A78', '#B08260', '#93694A', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
 const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
@@ -127,7 +127,7 @@ export class LookTable {
 
     // bulk 0 lean, 0.4 athletic, 1 lineman: the mesh is the athletic man plus a share of one of two differences
     const bulk = Math.max(0, Math.min(1, look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
-    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0) | (kind === 2 && look.cap !== false && rnd(27) < 0.65 ? PARTS.headset : 0);
+    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0) | (kind === 2 && look.cap !== false && rnd(27) < 0.65 ? PARTS.headset : 0) | (look.strap === 'open' ? PARTS.open : 0);
     raw(SLOT.figure, lean, heavy, parts, kind);
     const hair = this.style(raw, look, { kind, bulk, sleeves, rnd, tone: tone / (SKIN.length - 1) }), bare = !(parts & (PARTS.helmet | PARTS.cap));
     this.hair[i] = hair === HAIR.locks ? 2 : bare && VOLUME[hair] > 0.004 ? 1 : 0;
@@ -136,7 +136,7 @@ export class LookTable {
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
     const name = kind === 0 && look.name ? String(look.name) : '';
     d[row + SLOT.collar * 4 + 3] = name ? this.atlas.drawName(i, name) : 0;
-    raw(SLOT.extra, i, seed, kind === 0 && seed > 0.62 ? 1 : 0, typeof look.visor === 'number' ? look.visor : 1);
+    raw(SLOT.extra, i, seed, kind ? 0 : (seed > 0.62 ? 1 : 0) + (look.nose ?? rnd(28) < 0.10 ? 2 : 0), typeof look.visor === 'number' ? look.visor : 1);
     this.texture.needsUpdate = true;
   }
 

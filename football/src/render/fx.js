@@ -77,6 +77,6 @@ export class Effects {
     for (let i = 0; i < 16 * k * this.amount; i++) this.parts.spawn(x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.2), z + rnd(-0.15, 0.15), rnd(-2, 2) * k, rnd(0.2, 2.2) * k, rnd(-2, 2) * k, { life: rnd(0.25, 0.55), size: rnd(0.005, 0.012), color: [0.8, 0.85, 0.9], alpha: 0.5, shape: 2, drag: 2 });
     if (k > 0.5) for (let i = 0; i < 5 * this.amount; i++) this.parts.spawn(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.5, 0.5), rnd(0, 0.4), rnd(-0.5, 0.5), { life: rnd(0.35, 0.7), size: 0.08, grow: 0.7, gravity: 0, drag: 2.5, color: [0.8, 0.82, 0.86], alpha: 0.10 * k, shape: 0 });
   }
-  breath(x, y, z, fx, fz) { this.parts.spawn(x, y, z, fx * 0.7, 0.12, fz * 0.7, { life: 1.1, size: 0.05, grow: 0.28, gravity: -0.05, drag: 1.2, color: [0.85, 0.88, 0.95], alpha: 0.10, shape: 0 }); }
+  breath(x, y, z, fx, fz) { this.parts.spawn(x, y, z, fx * 0.7, 0.12, fz * 0.7, { life: 1.1, size: 0.035, grow: 0.30, gravity: -0.05, drag: 1.8, color: [0.85, 0.88, 0.95], alpha: 0.13, shape: 0 }); }
   update(dt) { this.parts.update(dt); }
 }

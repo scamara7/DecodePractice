@@ -205,7 +205,7 @@ export class App {
   dress() {
     const sim = this.session.sim; this.dressed = this.session.dressed; this.adj = null; if (this.hud) this.hud.m.adjust = null;
     for (const e of sim.players) this.athletes.setLook(e.id, { kind: 'player', team: sim.teams[e.team], kit: this.kits[e.team], number: e.num, name: e.last, pos: e.pos, height: e.height, bulk: e.ph.bulk, ...e.appearance });
-    this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: this.kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0 }));
+    this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: this.kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0, strap: 'open' }));
   }
   onEvent(e, sim) {
     const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud;
@@ -240,7 +240,7 @@ export class App {
       const L = film?.layers, pre = s && s.phase === 'presnap', art = mine && !(this.school.on && this.school.holdsCamera()) && this.settings.art !== false && s.phase !== 'dead' ? Math.max(0, Math.min(1, 1.6 - (s.phase === 'live' ? s.t : 0))) : 0;
       this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null });
     }
-    this.fx.update(film ? 0 : dt); athletes.update(this.camera);
+    this.fx.update(film ? 0 : dt); athletes.update(this.camera); athletes.breathe(film ? 0 : dt, this.fx);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score });
     this.after(dt, director.yaw, ex, home);

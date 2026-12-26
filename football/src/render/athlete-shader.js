@@ -60,6 +60,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     p.x *= 1.0 + 0.30 * f.y * nose; p.z += (0.004 - 0.0045 * f.y) * nose;
     float chin = smoothstep(1.682, 1.655, y) * smoothstep(0.035, 0.075, p.z);
     p.z += 0.0055 * f.z * chin; p.y -= 0.0060 * (f.z + 0.4 * f.w) * chin;
+    p.y += (0.0022 + 0.0008 * f.w) * smoothstep(0.010, 0.026, q.x) * (1.0 - smoothstep(0.030, 0.046, q.x)) * smoothstep(1.680, 1.692, y) * (1.0 - smoothstep(1.697, 1.712, y)) * smoothstep(0.05, 0.08, p.z);      // the scans pull their mouths down
     p.z += 0.0035 * f.z * smoothstep(1.752, 1.766, y) * (1.0 - smoothstep(1.775, 1.795, y)) * smoothstep(0.07, 0.10, p.z);      // brow
     if ((int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.helmet | PARTS.cap}) == 0 && b.w > 0.0) {
       float line = mix(1.700, 1.836, smoothstep(-0.03, 0.095, athBind.z)), hair = smoothstep(line, line + 0.012 + b.w * 1.4, athBind.y) * (1.0 - smoothstep(0.074, 0.080, q.x) * (1.0 - smoothstep(1.785, 1.80, athBind.y)));
@@ -82,6 +83,13 @@ void relax(inout vec3 p, inout vec3 n, int who) {
   }
   p = HAND_AXES * h + WRIST; p.x *= side; n = HAND_AXES * m; n.x *= side;
 }
+// The strap of a helmet nobody plays in: undone on the left, it hangs from the right ear. Unrolled around the cup first, then dropped.
+vec3 swing(vec3 v, vec3 a, float w) { return v * cos(w) + cross(a, v) * sin(w) + a * dot(a, v) * (1.0 - cos(w)); }
+void unbutton(inout vec3 p, inout vec3 n) {
+  const vec3 CUP = vec3(0.034, 1.660, 0.136), EAR = vec3(-0.090, 1.674, 0.102), UP = vec3(0.0, 1.0, 0.0), DROP = vec3(-0.306, 0.0, 0.952);
+  float w = -1.75 * smoothstep(-0.004, 0.012, p.x - CUP.x); p = CUP + swing(p - CUP, UP, w); n = swing(n, UP, w);
+  w = 1.35 * smoothstep(-0.012, 0.016, p.x - EAR.x + 0.4 * (p.z - EAR.z)); p = EAR + swing(p - EAR, DROP, -w); n = swing(n, DROP, -w);
+}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
@@ -92,6 +100,7 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
+  if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);
   athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {

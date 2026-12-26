@@ -62,7 +62,7 @@ export class AthleteRenderer {
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
     this.centre = new Float32Array(max * 4);                  // pelvis and size
-    this.order = []; this.distance = new Float32Array(max);
+    this.head = assets.header.bones.indexOf('head'); this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
     for (const [kind, levels] of Object.entries(assets.levels)) {
       this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
@@ -88,7 +88,7 @@ export class AthleteRenderer {
     return m;
   }
 
-  /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet }. */
+  /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet, strap: 'open', hair, nose }. */
   setLook(i, look) {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
     const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
@@ -113,6 +113,16 @@ export class AthleteRenderer {
       const low = W.p[1] < 0.46 * s; if (low) this.soil(i, this.down[i] ? Math.min(0.4, Math.hypot(W.p[0] - was0, W.p[2] - was2) * 0.5) : 0.8); this.down[i] = low ? 1 : 0;
     }
     this.posed[i] = 1;
+  }
+
+  /** Breath in the cold: every man near the camera breathes out every other second. */
+  breathe(dt, fx) {
+    if (fx.weather !== 'snow' || !dt) return; this.air = (this.air || 0) + dt; if ((this.puff = (this.puff || 0) - dt) > 0) return; this.puff = 0.07;
+    for (let i = 0; i < this.max; i++) {
+      if (this.level[i] < 0 || this.distance[i] > 28 || (this.air * 0.45 + i * 0.37) % 1 > 0.30) continue;
+      const o = (i * ROW + this.head * 3) * 4, b = this.bones, at = (r) => b[o + r * 4 + 1] * 1.692 + b[o + r * 4 + 2] * 0.185 + b[o + r * 4 + 3];
+      fx.breath(at(0), at(1), at(2), b[o + 2], b[o + 10]);
+    }
   }
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }

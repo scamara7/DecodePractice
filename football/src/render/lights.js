@@ -15,7 +15,7 @@ const rgb = (r, g, b) => new THREE.Color(r, g, b);
 const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
-const RING = [[238, 43, 1.25], [58, 39, 0.8], [148, 37, 0.95], [328, 37, 0.95]];
+const RING = [[250, 42, 1.3], [66, 38, 0.8], [158, 37, 0.95], [336, 37, 0.95]];
 
 // Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
 // below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
@@ -29,9 +29,9 @@ const RING = [[238, 43, 1.25], [58, 39, 0.8], [148, 37, 0.95], [328, 37, 0.95]];
 const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 3.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.9, flood: true, star: 1, turf: [0.88, 1.35], ambient: rgb(0.98, 1.0, 0.90),
-    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.36, 0.56, 0.12), power: 0.46 }, envPower: 0.62, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
-    env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.105, 0.180, 0.036), lamps: 36, sun: 0 },
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.4 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.6 }, rim: 1.7, flood: true, star: 1, turf: [0.92, 2.05], ambient: rgb(0.98, 1.0, 0.90),
+    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.40, 0.64, 0.13), power: 0.24 }, envPower: 0.42, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
+    env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.135, 0.225, 0.045), lamps: 34, sun: 0 },
     look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
   dusk: { // the last sun comes in low through the open end: long shadows down the field, a burning edge on everybody, and the lamps are already on
@@ -86,7 +86,7 @@ void main() {
   if (el < 0.) c = uTurfLight * mix(1.25, .8, smoothstep(0., -50., el));                   // lit grass
   // banks of lamps under the edge of the roof
   float n = 20., k = az / 6.2831853 * n, w = abs(fract(k) - .5) / n * 360., h = abs(el - roof - 1.6);
-  c += uLamps * vec3(1., .98, .94) * smoothstep(4.6, 3.6, w) * smoothstep(1.3, .8, h) * (1. - open);
+  c += uLamps * vec3(1., .98, .94) * smoothstep(3.2, 2.2, w) * smoothstep(1.1, .6, h) * (1. - open);
   c += uSunColor * uSun * smoothstep(.9975, .9992, dot(d, uSunDir));
   gl_FragColor = vec4(c, 1.);
 }`;

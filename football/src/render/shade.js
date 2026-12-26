@@ -52,7 +52,7 @@ export function castersIn(roots, out = []) { out.length = 0; for (const r of roo
 /** For the turf shader: how firmly something rests on the grass around a spot of the map, 0 to 1. scale: texels per metre there. */
 export const TOUCH = /* glsl */`
 uniform sampler2D uSlabs;
-float touching(vec2 uv, float scale) { return 1. - (1. - .84 * smoothstep(0., .62, textureLod(uSlabs, uv, log2(scale * .06)).a)) * (1. - .62 * smoothstep(0., .42, textureLod(uSlabs, uv, log2(scale * .24)).a)); }`;
+float touching(vec2 uv, float scale) { return 1. - (1. - .84 * smoothstep(0., .62, textureLod(uSlabs, uv, log2(scale * .07)).a)) * (1. - .66 * smoothstep(0., .34, textureLod(uSlabs, uv, log2(scale * .30)).a)); }`;
 
 // red: highest, green: lowest (upside down), blue: something is here, alpha: it is down in the grass
 const SLAB_FRAGMENT = `varying float vTall; void main() { float v = sqrt(clamp(vTall / ${TOP.toFixed(2)}, 0., 1.)); gl_FragColor = vec4(v, 1. - v, 1., smoothstep(.0, 1., (.15 - vTall) / .12)); }`;
@@ -116,14 +116,14 @@ void main() {
   for (int i = 0; i < 6; i++) {                                                               // all round: the sky hidden by slabs near by
     float a = float(i) * 1.0471976 + .4; vec3 d = shift(vec2(cos(a), sin(a))); over += max(hides(slab(here + d * .22, -2.3), .22), .9 * hides(slab(here + d * .62, -1.2), .62));
   }
-  over = 1. - exp(-over * .62);
-  light = pow(light / total, 1.9) * (1. - .58 * over);                                        // the lamps between the groups are hidden like the sky is
+  over = 1. - exp(-over * .95);
+  light = pow(light / total, 2.1) * (1. - .72 * over);                                        // the lamps between the groups are hidden like the sky is
   if (uSunSteps > 0) {
     vec3 up = shift(uSunArm.xy); float a = 0.;
     for (int j = 1; j <= uSunSteps; j++) { float b = rise(float(j) / float(uSunSteps)); float h = (a + b) * .5; sun *= 1. - blocks(slab(here + up * h, log2(.02 + .035 * h)), a, b); a = b; }
     sun = 1. - (1. - sun) * uSunArm.z;
   } else sun = light;
-  vec3 c = vec3(light, 1. - .82 * over, sun);                                      // never black: grass passes light on
+  vec3 c = vec3(light, 1. - .88 * over, sun);                                      // never black: grass passes light on
   vec2 e = abs(vUv - .5) * 2.; gl_FragColor = vec4(mix(vec3(1.), c, smoothstep(1., .96, max(e.x, e.y))), 1.);                    // nothing pops at the border
 }`;
 

@@ -18,7 +18,7 @@ const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (
 export const encodeSRGB = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 
 /** Film curve: a soft toe, a straight middle so that team colours stay true, a long shoulder. 1 = display white. */
-export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.38 } = {}) {
+export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.5 } = {}) {
   if (x <= 0) return 0;
   const l0 = ((1 - from) * length) / slope, s0 = from + l0, s1 = from + slope * l0, k = slope / (1 - s1);
   const low = 1 - smooth(0, from, x), high = x > s0 ? 1 : 0;
@@ -126,9 +126,9 @@ void main() {
     float f = (float(i) + start) / float(TAPS), a = turn + float(i) * 2.39996323;
     vec3 v = viewAt(vUv + vec2(cos(a), sin(a)) * reach * mix(.12, 1., f)) - p;
     float k = dot(v, v), c = dot(v, n) * inversesqrt(k + 1e-6);
-    sum += max(0., c - .12) * max(0., 1. - k / (uRadius * uRadius));
+    sum += max(0., c - .10) * max(0., 1. - k / (uRadius * uRadius));
   }
-  outColor = vec4(clamp(1. - sum * 2.3 / float(TAPS), 0., 1.));
+  float open = clamp(1. - sum * 2.6 / float(TAPS), 0., 1.); outColor = vec4(open * mix(open, 1., .35));
 }`;
 const AO_BLUR = /* glsl */`${HEAD}${DEPTH}
 uniform sampler2D tMap; uniform vec2 uTexel;
@@ -376,7 +376,7 @@ export function createPost(renderer, scene, camera, quality) {
   };
   const lens = { tDepth: null, uProj: V4(), uNearFar: V2() };
   const optional = {                                            // built the first time they are needed
-    ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.55 }, { defines: { TAPS: q.config.ao } }),
+    ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.62 }, { defines: { TAPS: q.config.ao } }),
     aoBlur: () => new Pass(AO_BLUR, { ...lens, uProj: V4(), uNearFar: V2(), tMap: null, uTexel: V2() }),
     first: () => new Pass(LENS_FIRST, { ...lens, uProj: V4(), uNearFar: V2(), uLens: V4(), tMap: null, uTexel: V2() }),
     speed: () => new Pass(SPEED, { ...lens, uProj: V4(), uNearFar: V2(), uBack: motion.back.value, uOpen: motion.open.value }),

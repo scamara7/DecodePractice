@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { FIELD, YD, IN, FT } from '../core/units.js';
 import { WALL } from './stadium-shape.js';
 import { logoSVG } from '../football/logos.js';
+import { TOUCH } from './shade.js';
 
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
@@ -127,12 +128,13 @@ const FRAGMENT = /* glsl */`
 #include <shadowmask_pars_fragment>
 varying vec3 vWorld; varying vec3 vToEye;
 uniform sampler2D uTurf, uLetters, uLogo, uWear, uShade;
-uniform mat3 uShadeTo; uniform float uSunMap; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
+uniform mat3 uShadeTo; uniform float uSunMap, uSlabSize; uniform vec3 uKeyDir, uKey, uFillDir, uFill, uAmbient, uPrimary, uSecondary, uAccent;
 uniform vec3 uMirror, uGlow; uniform float uWet, uSnow, uAge;
 
 /** Share of a pixel of width w centred on x that lies inside [a, b]. */
 float span(float x, float w, float a, float b) { return clamp((min(x + w * .5, b) - max(x - w * .5, a)) / w, 0., 1.); }
 float letter(vec2 uv) { return textureLod(uLetters, uv, 0.).r; }
+${TOUCH}
 
 void main() {
   vec2 p = vWorld.xz, w = max(fwidth(p), vec2(1e-4)), a = abs(p); float eye = length(vToEye); vec3 V = vToEye / eye;
@@ -243,14 +245,15 @@ void main() {
   }
 
   // ---- light ------------------------------------------------------------------------------------------------------
-  vec3 at = uShadeTo * vec3(p, 1.); at.xy /= at.z; vec3 shade = at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.5))) ? texture(uShade, at.xy).rgb : vec3(1.);
+  vec3 at = uShadeTo * vec3(p, 1.), shade = vec3(1.); at.xy /= at.z; float open = 1.;           // open: no shoe, knee or ball resting here
+  if (at.z > 0. && all(lessThan(abs(at.xy - .5), vec2(.495)))) { shade = texture(uShade, at.xy).rgb; open = 1. - touching(at.xy, uSlabSize * .5 / at.z); }
   float key = mix(shade.b, getShadowMask(), uSunMap);
   float fall = 1. - .16 * smoothstep(10., 60., length(p * vec2(1.3, 1.)));                         // the banks aim at the middle
   // Blades stand upright: a low light finds their sides, so turf stays bright where a floor would go dark. And they let light
   // through: against the sun the whole field glows.
   vec2 way = V.xz / max(length(V.xz), 1e-3), sun = uKeyDir.xz / max(length(uKeyDir.xz), 1e-3); float against = uSunMap * max(0., -dot(way, sun)) * (1. - V.y);
   float kd = .74 * max(0., dot(N, uKeyDir)) + .34 * length(uKeyDir.xz) * (1. + 1.1 * against), fd = .74 * max(0., dot(N, uFillDir)) + .34 * length(uFillDir.xz);
-  vec3 light = (uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g;
+  vec3 light = ((uKey * kd * key + uFill * fd * shade.r) * fall + uAmbient * shade.g) * open;
   col *= light * RECIPROCAL_PI * mix(vec3(1.), vec3(1.16, 1.06, .70), against * (1. - white));
   // sheen: grass is a forest of tiny waxy mirrors
   vec3 H1 = normalize(uKeyDir + V), H2 = normalize(uFillDir + V); float grazing = pow(1. - V.y, 4.);

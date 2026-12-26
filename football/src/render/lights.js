@@ -106,7 +106,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
   const field = {
     uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uFillDir: { value: new THREE.Vector3(0, 1, 0) }, uFill: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() },
     uMirror: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-    uShade: { value: shade.texture }, uShadeTo: { value: shade.to }, uSunMap: { value: 0 },
+    uShade: { value: shade.texture }, uSlabs: { value: shade.slabs }, uSlabSize: { value: shade.size }, uShadeTo: { value: shade.to }, uSunMap: { value: 0 },
   };
 
   // ---- what shiny things reflect ----

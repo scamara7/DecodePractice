@@ -9,7 +9,9 @@
 // The picture does not cover a square of the field but the part the camera sees, stretched the way the camera stretches
 // it: a texel is one to three centimetres next to the camera and grows with the distance, like the pixels do.
 //
-// The result is read by the turf: red = floodlight that arrives, green = open sky, blue = sun (the key light).
+// The result is read by the turf: red = floodlight that arrives, green = open sky, blue = sun (the key light). It is soft,
+// so half the size of the slab picture is enough. What has to be sharp, the dark line right under a sole, the turf reads
+// from the slab picture itself (TOUCH).
 import * as THREE from 'three';
 import { B } from '../anim/skeleton.js';
 
@@ -44,7 +46,16 @@ export function stripMatrices(s, to, from, clip) {
   clip.set(side[0], 0, side[1], side[2], v[0], 0, v[1], v[2], 0, -1e-3, 0, 0, w[0], 0, w[1], w[2]);
 }
 
-const SLAB_FRAGMENT = `varying float vTall; void main() { float v = sqrt(clamp(vTall / ${TOP.toFixed(2)}, 0., 1.)); gl_FragColor = vec4(v, 1. - v, 1., 1.); }`;
+/** Everything in sight under these objects that throws a shadow. */
+export function castersIn(roots, out = []) { out.length = 0; for (const r of roots) r.traverseVisible((o) => { if (o.isMesh && o.castShadow) out.push(o); }); return out; }
+
+/** For the turf shader: how firmly something rests on the grass around a spot of the map, 0 to 1. scale: texels per metre there. */
+export const TOUCH = /* glsl */`
+uniform sampler2D uSlabs;
+float touching(vec2 uv, float scale) { return 1. - (1. - .80 * textureLod(uSlabs, uv, log2(scale * .05)).a) * (1. - .50 * textureLod(uSlabs, uv, log2(scale * .22)).a); }`;
+
+// red: highest, green: lowest (upside down), blue: something is here, alpha: it is down in the grass
+const SLAB_FRAGMENT = `varying float vTall; void main() { float v = sqrt(clamp(vTall / ${TOP.toFixed(2)}, 0., 1.)); gl_FragColor = vec4(v, 1. - v, 1., smoothstep(.0, 1., (.15 - vTall) / .12)); }`;
 const SLAB = { side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false };
 let serial = 0;
 /** The caster's own shadow material (it knows how the body bends), rewritten to leave lowest and highest point behind. */
@@ -93,7 +104,7 @@ void main() {
   vec3 world = uFrom * vec3(vUv, 1.); here = uTo * vec3(world.xy / world.z, 1.); fine = log2(uSize * .5 / here.z);
   float near = 0.; for (int i = 0; i < 4; i++) near += slab(here + shift((vec2(i & 1, i >> 1) - .5) * uReach), log2(uReach)).z;
   if (near < .004) { gl_FragColor = vec4(1.); return; }                                       // most of the field: nobody stands near enough
-  float light = uOpen, total = uOpen, over = 0., touch = 0., sun = 1.;
+  float light = uOpen, total = uOpen, over = 0., sun = 1.;
   for (int i = 0; i < ${ARMS}; i++) {                                                         // toward each group of lamps
     vec3 up = shift(uArms[i].xy); float through = 1., a = 0.;
     for (int j = 1; j <= STEPS; j++) {
@@ -102,31 +113,30 @@ void main() {
     }
     light += uArms[i].z * through; total += uArms[i].z;
   }
-  for (int i = 0; i < 6; i++) {                                                               // all round: the sky hidden by slabs near by, and touch
-    float a = float(i) * 1.0471976 + .4; vec3 d = shift(vec2(cos(a), sin(a))), s = slab(here + d * .045, -5.);
-    touch += s.z * smoothstep(.110, .015, s.y); over += max(hides(slab(here + d * .22, -2.3), .22), .9 * hides(slab(here + d * .62, -1.2), .62));
+  for (int i = 0; i < 6; i++) {                                                               // all round: the sky hidden by slabs near by
+    float a = float(i) * 1.0471976 + .4; vec3 d = shift(vec2(cos(a), sin(a))); over += max(hides(slab(here + d * .22, -2.3), .22), .9 * hides(slab(here + d * .62, -1.2), .62));
   }
-  over = min(1., over * .36); touch = min(1., touch * .36);
-  light = pow(light / total, 2.1) * (1. - .55 * over);                                        // the lamps between the groups are hidden like the sky is
+  over = min(1., over * .36);
+  light = pow(light / total, 1.45) * (1. - .50 * over);                                        // the lamps between the groups are hidden like the sky is
   if (uSunSteps > 0) {
     vec3 up = shift(uSunArm.xy); float a = 0.;
     for (int j = 1; j <= uSunSteps; j++) { float b = rise(float(j) / float(uSunSteps)); float h = (a + b) * .5; sun *= 1. - blocks(slab(here + up * h, log2(.02 + .035 * h)), a, b); a = b; }
     sun = 1. - (1. - sun) * uSunArm.z;
   } else sun = light;
-  vec3 c = vec3(light * (1. - .95 * touch), mix(.28, 1., (1. - .80 * over) * (1. - .90 * touch)), sun * (1. - .95 * touch));     // touch: the thin dark line right at a shoe. Never black: grass passes light on
+  vec3 c = vec3(light, mix(.25, 1., 1. - .85 * over), sun);                                      // never black: grass passes light on
   vec2 e = abs(vUv - .5) * 2.; gl_FragColor = vec4(mix(vec3(1.), c, smoothstep(1., .96, max(e.x, e.y))), 1.);                    // nothing pops at the border
 }`;
 
 /**
  * const shade = createShade(renderer, { size, steps });
- *   texture, to          the picture and the matrix from the turf (x, z, 1) into it, shared by reference
+ *   texture, slabs, to   both pictures and the matrix from the turf (x, z, 1) into them, shared by reference
  *   setLamps(arms, sun, open)      arms: four of [x, z, share], metres toward each bank per metre of height, all round;
  *                        sun: [x, z, strength] or null; open: share of the lamps' light that throws no shadow
  *   draw(camera, focus, roots)     once per frame; roots: the objects that may cast shadows
  */
 export function createShade(renderer, { size, steps }) {
   const options = { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
-  const slabs = new THREE.WebGLRenderTarget(size, size, { ...options, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }), target = new THREE.WebGLRenderTarget(size, size, options);
+  const slabs = new THREE.WebGLRenderTarget(size, size, { ...options, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true }), target = new THREE.WebGLRenderTarget(size >> 1, size >> 1, options);
   const to = new THREE.Matrix3(), from = new THREE.Matrix3(), strip = {};
   const above = new THREE.Camera(); above.matrixAutoUpdate = above.matrixWorldAutoUpdate = false;                 // its projection does everything
   const uniforms = { uMap: { value: slabs.texture }, uTo: { value: to }, uFrom: { value: from }, uArms: { value: Array.from({ length: ARMS }, () => new THREE.Vector3()) }, uSunArm: { value: new THREE.Vector3() }, uSunSteps: { value: 0 }, uOpen: { value: 1 }, uSize: { value: size }, uReach: { value: 1 } };
@@ -140,9 +150,8 @@ export function createShade(renderer, { size, steps }) {
     let n = 0; for (const o of found) { const who = o.customDepthMaterial && o.geometry.attributes.aWho, m = who ? Math.min(o.userData.count || 0, PEOPLE - n / 2) : 0; for (let i = 0; i < m; i++) for (let side = 0; side < 2; side++, n++) { feet.array[n * 2] = who.array[i * 2]; feet.array[n * 2 + 1] = side; } }
     shoes.geometry.instanceCount = shoes.material.uniforms.uBones.value ? n : 0; feet.needsUpdate = n > 0;
   }
-  const look = (o) => { if (o.isMesh && o.castShadow) found.push(o); };
   return {
-    texture: target.texture, to, strip, targets: { slabs, shade: target }, shoes,
+    texture: target.texture, slabs: slabs.texture, size, to, strip, targets: { slabs, shade: target }, shoes,
     setLamps(arms, sun, open = 0) {
       let total = 0; arms.forEach((v, i) => { uniforms.uArms.value[i].set(...v); total += v[2]; });
       uniforms.uReach.value = TALL * Math.max(...arms.map((v) => Math.hypot(v[0], v[1])), sun ? Math.hypot(sun[0], sun[1]) : 0);
@@ -151,7 +160,7 @@ export function createShade(renderer, { size, steps }) {
     },
     draw(camera, focus, roots) {
       stripMatrices(fitStrip(camera, focus, strip), to, from, above.projectionMatrix);
-      found.length = own.length = 0; for (const r of roots) r.traverseVisible(look);
+      castersIn(roots, found); own.length = 0;
       // The casters stay children of the real scene; this list only lets one pass find them, in another material.
       for (const o of found) { const m = materialOf(o); own.push(o.material); o.onBeforeShadow(renderer, o, camera, above, o.geometry, m, null); o.material = m; }
       lace(); stage.children = [...found, shoes];

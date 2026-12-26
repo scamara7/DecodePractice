@@ -70,7 +70,7 @@ const SHOTS = {
     }
     if (!tall) {
       const fov = lerp(47, 40, clamp01((c.aspect - 1.3) / 0.9)), k = clamp((f.x - qb.x) * (pre ? 0.006 : 0.011), -0.2, 0.2); F.clear().man(qb, G.low).man(f, G.high);
-      for (const r of c.receivers) F.man(r, G.high); return hold(c, s, d > 0 ? k : Math.PI - k, pre ? -0.225 : -0.215, fov, pre ? 9.8 : 8.2, pre ? 17 : 12.5, 4.6, ZERO, { keep: 4, most: 19, hy: 0.85 });
+      for (const r of c.receivers) F.man(r, G.high); return hold(c, s, d > 0 ? k : Math.PI - k, pre ? -0.225 : -0.215, fov, pre ? 9.8 : 8.2, pre ? 14 : 12, 4.6, ZERO, { keep: 4, most: 19, hy: 0.85 });
     }
     // An upright phone is narrow: the camera swings away from the man he looks at until both are in the picture. The closest
     // place is known for every heading, so a few headings are tried; the others count as company.

@@ -128,9 +128,13 @@ function explain(sim, r, f, to) {
   const zone = call.group !== 'Man' && call.group !== 'Pressure';
   if (th && !th.away) {
     const open = (play.reads || []).map((id) => ({ id, o: f.openAtThrow?.get(id) })).filter((x) => x.o).sort((a, b) => b.o.open - a.o.open), best = open[0], mine = th.to >= 0 ? f.openAtThrow?.get(th.to) : null;
+    if (r.turnover && th.sep > 2.4 && f.stare <= 1.3) return `${nameOf(to)} was open when the ball left. ${nameOf(sim.players[r.by])} read the throw and got there first.`;
     if (r.turnover) return f.stare > 1.3 ? `He looked at ${nameOf(to)} for ${f.stare.toFixed(1)} seconds before the throw. The defense read his eyes.` : `${call.name} had ${nameOf(to)} covered: ${th.sep !== undefined ? th.sep.toFixed(1) : 'under two'} yards of space when the ball left his hand.`;
-    if (mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
-    if (f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
+    const won = r.why === 'touchdown' || r.first || r.yards >= 6; // it worked: then say why, not what else there was
+    const C = f.cleared, under = C && (!won && mine && best && best.id !== th.to && best.id !== C.by && best.o.open - mine.open > 0.3 ? best : mine && mine.sep > 2 ? { id: th.to, o: mine } : null), U = under && sim.players[under.id]; // the deep man is never there to catch it: say what he did for the others
+    if (U && C) return `${call.name}: ${nameOf(sim.players[C.by])} went deep and took ${sim.players[C.took].num} with him. The ${routeTitle(U.ai.routeName).toLowerCase() || 'man'} under it ${under.o.sep > 9 ? 'had nobody near' : `${under.id === th.to ? 'had' : 'was open:'} ${under.o.sep.toFixed(1)} yards of space`}.`;
+    if (!won && mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
+    if (!won && f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
     if (r.why !== 'incomplete') return zone ? `Good window in ${call.name}: ${off.tip}` : `${nameOf(to)} beat his man against ${call.name}.`;
     return th.sep !== undefined && th.sep < 1.5 ? `Only ${th.sep.toFixed(1)} yards of space against ${call.name}. ${off.tip}` : `The space was there against ${call.name}. The throw has to be on time.`;
   }
@@ -154,10 +158,17 @@ export function filmNotes(sim, facts) {
   return n.sort((a, b) => a.t - b.t);
 }
 
+/** Who cleared the way: a receiver who ran deep and has a safety with him while the ball leaves the hand. { by, took } or null. */
+function clearedBy(sim, to) {
+  const play = sim.play, deep = (e) => (e.p.z - play.losZ) * play.dir / YD; let best = null;
+  for (const id of play.reads || []) { const r = sim.players[id], R = deep(r); if (id === to || R < 11) continue; for (const d of sim.defense()) { if (d.slot !== 'FS' && d.slot !== 'SS' || deep(d) < 10) continue; const gap = Math.hypot(d.p.x - r.p.x, d.p.z - r.p.z) / YD; if (gap < 7 && (!best || gap < best.gap)) best = { by: id, took: d.id, gap, deep: R }; } }
+  return best;
+}
+
 /** Collects what the cards and the film notes need while a play runs. */
 export class Facts {
   constructor() { this.reset(); }
-  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; }
+  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; this.cleared = null; }
   tick(sim, openness) {
     const g = sim.game, play = sim.play; if (g.phase !== 'live') return;
     const c = sim.carrier(); if (c && c.ai.runner) { const v = toMph(speedOf(c)); if (v > this.top) this.top = v; const B = g.box.best; if (!B.speed || v > B.speed.v) B.speed = { v, who: c.last, team: c.team }; }
@@ -167,7 +178,7 @@ export class Facts {
   }
   event(e, sim, openness) {
     const play = sim.play;
-    if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
+    if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.cleared = clearedBy(sim, e.to); this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
     else if (e.type === 'drop') this.drop = true; else if (e.type === 'breakup') this.breakup = e.by; else if (e.type === 'sack') this.sack = e; else if (e.type === 'tackle') this.tackle = e.by;
     else if (e.type === 'hit') { const c = sim.carrier(); if (c && c.ai.runner && (e.a === c.id || e.b === c.id) && this.contactAt === undefined) this.contactAt = (c.p.z - play.losZ) * play.dir / YD; if (e.impulse > this.hit) { this.hit = e.impulse; this.force = e.force || e.impulse / 0.085 / 4.448; this.hitT = play.t; this.hitBy = e.a; } }
     else if (e.type === 'breakTackle') { this.broken++; this.breakT.push({ t: play.t, by: e.by, from: e.from }); }

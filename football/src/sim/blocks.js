@@ -27,7 +27,7 @@ export function stepBlocks(sim, dt) {
 function join(sim, o) {
   if (o.state !== 'up' || o.body || (o.ai.beatUntil ?? 0) > sim.t) return;
   const d = sim.players[o.block.on]; if (!d || d.state !== 'up' || d.body || d.lunge || d.hold || !d.onField) return;
-  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist > 1.0) return;
+  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist < 2.4) { const k = clamp01((2.4 - dist) / 1.2); o.crouch = k; if (!d.engaged) d.crouch = Math.max(d.crouch, 0.8 * k); } if (dist > 1.0) return;
   const nx = dx / dist, nz = dz / dist, face = Math.sin(o.yaw) * nx + Math.cos(o.yaw) * nz, back = Math.sin(d.yaw) * nx + Math.cos(d.yaw) * nz;
   if (face < 0.1 || back > 0.55) return;         // not in front of him, or it would be a block in the back
   const pass = o.block.kind === 'pass';

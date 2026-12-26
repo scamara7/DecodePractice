@@ -13,12 +13,15 @@ import { qAxis } from '../core/math.js';
 
 const ARM = 1.02;                 // metres from his spine to where his hands still hold something
 const CHEST = 0.62;               // pads on pads
+// the men who join in once he is falling: how many bodies may lie there, from how far they come and how fast, how hard they hold,
+// how long a man may be held up before he is stopped, and how close the others come
+const PILE = globalThis.PILE = { men: 4, far: 1.9, speed: 3.6, grip: 0.75, up: 0.95, stall: 0.5, room: 0.62 };
 const _n = { x: 0, y: 0, z: 0 };
 const R = (e, k, d = 65) => ((e.rt && e.rt[k]) ?? d) / 100;
 
 export function stepTackles(sim, dt) {
   const c = sim.carrier(), live = sim.play.snapped && !sim.play.dead;
-  if (live) for (const d of sim.players) if (d.lunge) lunge(sim, d, c, dt);
+  for (const d of sim.players) if (d.lunge) { if (d.lunge.pile) dropOn(sim, d, dt); else if (live) lunge(sim, d, c, dt); }
   if (live && c && c.state === 'up' && !c.body) {
     for (const d of sim.players) {
       if (d.team === c.team || !d.onField || d.state !== 'up' || d.body || d.lunge || d.hold || (d.ai.missUntil ?? 0) > sim.t) continue;
@@ -28,12 +31,23 @@ export function stepTackles(sim, dt) {
       if (d.tackle || dist < 0.95) if (dist < (d.tackle && d.tackle.style === 'dive' ? 1.5 : d.tackle && d.tackle.now ? 1.3 : 0.85) + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
     }
   }
+  if (live && c) sinkIn(sim, c);
+  if (c && c.body) pile(sim, c, live, dt);
   for (const e of sim.players) if (e.holds && e.holds.length) held(sim, e, dt);
   // a man who left his feet for a tackle and got nothing lands on his chest
   if (live) for (const d of sim.players) if (d.act && d.act.name === 'tackleDive' && d.act.t > 0.24 && d.p.y <= 0 && !d.hold && !d.body && d.state === 'up') { d.lunge = null; fall(sim, d); }
   // everyone on his feet has to stay there
   for (const e of sim.players) if (e.onField && !e.body && e.state !== 'down' && e.p.y <= 0 && stepBalance(e, dt, sim.env)) fall(sim, e);
   bodies(sim, dt);
+}
+
+/** The nearer the contact the lower they get, the runner as well. For the eye: the pads that count are padLevel. */
+function sinkIn(sim, c) {
+  let first = 9; for (const d of sim.players) {
+    if (d.team === c.team || !d.onField || d.body || d.engaged || d.state !== 'up') continue; const x = c.p.x - d.p.x, z = c.p.z - d.p.z; if (Math.abs(x) > 3.6 || Math.abs(z) > 3.6) continue;
+    const q = hypot2(x, z); if (q < first) first = q; d.crouch = Math.max(d.crouch, clamp01((3.4 - q) / 1.9));
+  }
+  if (!c.body && c.ai.runner) c.crouch = 0.7 * clamp01((2.3 - first) / 1.2);
 }
 
 /** He picks his line and throws his weight along it. From here on he can hardly change his mind. */
@@ -64,6 +78,37 @@ function lunge(sim, d, c, dt) {
 /** Nothing but air. How long it costs him depends on how much he had thrown into it. */
 function whiff(sim, d) {
   sim.emit('miss', { by: d.id }); const s = hypot2(d.v.x, d.v.z); d.ai.missUntil = sim.t + 0.55 + 0.07 * s; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72;
+}
+
+// ---------------------------------------------------------------- the second and the third man
+const TRUNK = [PART.chest, PART.pelvis, PART.thighL, PART.thighR], AIM = { part: 0, d: 0, x: 0, z: 0 };
+/** What of him is nearest to d, the higher parts first: a man on his feet goes for the pads, not for the shoes. */
+function nearest(b, d) {
+  AIM.d = 9; for (const i of TRUNK) { const x = b.X[i * 3] - d.p.x, z = b.X[i * 3 + 2] - d.p.z, q = hypot2(x, z), w = q - 0.3 * Math.min(1, b.X[i * 3 + 1]); if (i === PART.chest || w < AIM.w) { AIM.w = w; AIM.part = i; AIM.d = q; AIM.x = x / (q || 1); AIM.z = z / (q || 1); } }
+  return AIM;
+}
+/** The runner is on his way down. Whoever is close lowers his shoulder and falls on what is left of him; the others pull up. */
+function pile(sim, c, live, dt) {
+  const b = c.body; let n = 0; for (const d of sim.players) if (d.team !== c.team && (d.lunge && d.lunge.pile || d.body && hypot2(d.body.com.x - b.com.x, d.body.com.z - b.com.z) < 1.5)) n++;
+  for (const d of sim.players) {
+    if (d === c || !d.onField || d.body || d.lunge || d.hold || d.state !== 'up' || d.p.y > 0) continue;
+    if (Math.abs(b.com.x - d.p.x) > 2.6 || Math.abs(b.com.z - d.p.z) > 2.6) continue;
+    const A = nearest(b, d), D = A.d, vn = (d.v.x - b.vel.x) * A.x + (d.v.z - b.vel.z) * A.z;
+    if (live && d.team !== c.team && n < PILE.men && D < PILE.far && b.t < 0.7 && (d.ai.missUntil ?? 0) < sim.t && (d.engaged ? D < 0.95 && !d.ai.reached : D < 1.05 || vn > 1.2 && D < 0.7 + 0.24 * vn)) {
+      if (d.engaged) { d.ai.reached = true; release(d); }
+      n++; d.lunge = { t: 0, on: c.id, x: A.x, z: A.z, s: clamp(hypot2(d.v.x, d.v.z) + 0.6, 2.4, 6), style: 'wrap', best: D, dur: 0.32, pile: true }; d.tackle = null; d.padLevel = Math.max(d.padLevel ?? 0.3, 0.75); startAct(d, 'tackle', 0.6); continue;
+    }
+    if (d.engaged) continue;
+    // room for the pile: nobody runs into it on his feet
+    const cap = Math.max(0, (D - PILE.room - 0.06 * (d.id % 4)) * 3.2); if (vn > cap) { const k = (vn - cap) * Math.min(1, dt * 14); d.v.x -= A.x * k; d.v.z -= A.z * k; }
+  }
+}
+/** Low, arms out, and then the whole of him on top. From the first touch on he is a physical body like the others. */
+function dropOn(sim, d, dt) {
+  const L = d.lunge, c = sim.players[L.on], b = c.body; L.t += dt; if (!b || d.body || d.state !== 'up') { d.lunge = null; return; }
+  const A = nearest(b, d), k = Math.min(1, dt * 10); d.v.x += (A.x * L.s + b.vel.x * 0.5 - d.v.x) * k; d.v.z += (A.z * L.s + b.vel.z * 0.5 - d.v.z) * k; d.cmd.x = A.x * L.s; d.cmd.z = A.z * L.s; d.cmd.yaw = null; d.cmd.sprint = 1;
+  if (A.d > 0.7 && L.t < L.dur) return; d.lunge = null; if (A.d > 1.0) return;
+  balanceOf(d); d.tipV.x += A.x * 1.1; d.tipV.z += A.z * 1.1; const a = makeBody(sim, d); setState(d, 'falling'); wrapUp(a, d); d.hurry = 0; b.point(A.part, ...REACH[A.part], _n); clasp(a, b, A.part, A.x, A.z, PILE.grip * (900 + 1500 * R(d, 'strength')), 0.75);
 }
 
 /** Pads meet. Impulse from the closing speed, height from who is lower, grip from what the arms can get around. */
@@ -146,7 +191,7 @@ function held(sim, c, dt) {
 }
 /** Tackler's hands reach around the runner at the height he has him. */
 function hands(d, c, H) {
-  const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, y = clamp(H.h, 0.45, 1.3), out = 0.17, deep = 0.10, k = clamp01(H.t / 0.12);
+  const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, y = clamp(H.h, 0.45, 1.3), out = lerp(0.20, 0.26, clamp01((y - 0.7) / 0.5)), deep = 0.09, k = clamp01(H.t / 0.12); // round him, not through him
   // his left hand goes round the runner's side that is on his own left: left of facing n is (nz, -nx)
   d.hands.L.x = c.p.x + nz * out + nx * deep + c.tip.x * y; d.hands.L.z = c.p.z - nx * out + nz * deep + c.tip.z * y; d.hands.L.y = y; d.hands.L.w = k;
   d.hands.R.x = c.p.x - nz * out + nx * deep + c.tip.x * y; d.hands.R.z = c.p.z + nx * out + nz * deep + c.tip.z * y; d.hands.R.y = y - 0.05; d.hands.R.w = k;
@@ -205,14 +250,17 @@ export function drop(sim, c, why) {
   for (const H of holds) {
     const d = H.d, a = makeBody(sim, d); setState(d, 'falling'); wrapUp(a, d);
     const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, part = H.h > 1.12 ? PART.chest : H.h > 0.72 ? PART.pelvis : (dx * Math.cos(c.yaw) - dz * Math.sin(c.yaw)) > 0 ? PART.thighR : PART.thighL, f = H.q * (900 + 1500 * R(d, 'strength')) * 1.25;
-    b.point(part, ...REACH[part], _n);
-    for (const s of [1, -1]) { // each hand to the far side of what he has
-      const out = part >= PART.thighL ? 0.07 : 0.16, gx = _n.x + nz * out * s + nx * 0.05, gz = _n.z - nx * out * s + nz * 0.05, L = b.localOf(part, gx, _n.y + 0.03 * s, gz), hand = s > 0 ? PART.foreL : PART.foreR, x = s > 0 ? 0.86 : -0.86;
-      a.point(hand, x, 1.51, -0.01, HAND); if (Math.hypot(HAND.x - gx, HAND.y - _n.y, HAND.z - gz) < 0.6) a.grip(hand, ...a.localOf(hand, HAND.x, HAND.y, HAND.z), b, part, ...L, f, 0.05);
-    }
+    b.point(part, ...REACH[part], _n); clasp(a, b, part, nx, nz, f, 0.6);
     d.hold = null;
   }
   if (c.holds) c.holds.length = 0; c.free = 1; c.gripped = 0; c.stuck = 0; c.towing = 0; void why;
+}
+/** Each hand of a goes to the far side of the part of b whose middle is in _n; n = the way a faces it. What is out of reach is not held. */
+function clasp(a, b, part, nx, nz, force, far) {
+  for (const s of [1, -1]) {
+    const out = part >= PART.thighL ? 0.07 : 0.16, gx = _n.x + nz * out * s + nx * 0.05, gz = _n.z - nx * out * s + nz * 0.05, L = b.localOf(part, gx, _n.y + 0.03 * s, gz), hand = s > 0 ? PART.foreL : PART.foreR, x = s > 0 ? 0.86 : -0.86;
+    a.point(hand, x, 1.51, -0.01, HAND); if (Math.hypot(HAND.x - gx, HAND.y - _n.y, HAND.z - gz) < far) a.grip(hand, ...a.localOf(hand, HAND.x, HAND.y, HAND.z), b, part, ...L, force, 0.05);
+  }
 }
 const HAND = { x: 0, y: 0, z: 0 }, REACH = { [PART.chest]: [0, 1.32, 0], [PART.pelvis]: [0, 1.02, 0], [PART.thighL]: [0.096, 0.72, 0], [PART.thighR]: [-0.096, 0.72, 0] };
 
@@ -237,7 +285,11 @@ function bodies(sim, dt) {
   for (const b of active) {
     const e = b.e; b.where(e.p); e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
     if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); }                         // the ground took over
-    if (e.hasBall && b.down && !sim.play.dead) { groundedCarrier(sim, e, b); }
+    if (e.hasBall && !sim.play.dead) {
+      const at = e.p.z * (e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir); if (e.best === undefined || at > e.best) e.best = at; e.stall = at < e.best - 0.15 ? (e.stall || 0) + dt : 0;
+      // on the grass, or held up by so many men that nothing goes forward any more
+      if (b.down) groundedCarrier(sim, e, b); else if (e.fellBy >= 0 && (b.t > PILE.up || e.stall > PILE.stall)) groundedCarrier(sim, e, b);
+    }
     if (b.t > 0.5 && b.tone > 0.35) b.tone = Math.max(0.35, b.tone - dt * 0.8);
     const settled = b.asleep || b.still > 0.12 || b.t > 2.6; if (settled && (sim.play.dead ? b.t > 0.9 : b.t > (e.hurry || 0.8))) rise(sim, e, b);
   }

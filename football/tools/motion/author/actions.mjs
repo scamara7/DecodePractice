@@ -472,4 +472,13 @@ export const POSES = {
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),
   engage: extend(SET, { hips: [0, 0.80, 0], turn: [30, 0, 0], spine: [8, 0, 0], ...punch(0.36, 1.60, 0.13) }),
+  // Closing in: hips sunk, back flat, hands apart in front of the hips, eyes up. Laid over the run the nearer he gets.
+  crouch: extend(READY, { hips: [0, 0.77, 0], turn: [36, 0, 0], spine: [12, 0, 0], look: [0, 1.25, 7], curl: [0.15, 0.15],
+    L: { hand: [0.29, 1.17, 0.31], elbow: [1, -0.3, -0.7], fingers: [-0.05, 0.1, 1], palm: [-0.75, 0.5, 0.2], shrug: [0, 6] }, R: { hand: [-0.29, 1.17, 0.31], elbow: [-1, -0.3, -0.7], fingers: [0.05, 0.1, 1], palm: [0.75, 0.5, 0.2], shrug: [0, 6] } }),
+  // Arms round him and all of his weight on them: at the waist, and sunk down to the thighs.
+  clinch: extend(READY, { hips: [0, 0.76, 0], turn: [42, 0, 0], spine: [12, 0, 0], look: [0, 1.25, 7], ...wrap(0.36, 0.08, 1.46), curl: [0.6, 0.6] }),
+  clinchLow: extend(READY, { hips: [0, 0.55, 0], turn: [64, 0, 0], spine: [10, 0, 0], look: [0, 0.9, 6], ...wrap(0.36, 0.08, 1.56), curl: [0.7, 0.7] }),
+  // The runner with somebody on his back: pads down, both arms over the ball, chest over the driving knee.
+  fightL: mirror(extend(CARRY, { hips: [0, 0.80, 0], turn: [36, 0, 0], spine: [18, 0, 0], look: [0, 1.1, 7], L: ARM.coverL })),
+  fightR: extend(CARRY, { hips: [0, 0.80, 0], turn: [36, 0, 0], spine: [18, 0, 0], look: [0, 1.1, 7], L: ARM.coverL }),
 };

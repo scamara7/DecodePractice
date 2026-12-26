@@ -1,5 +1,5 @@
 // Close-ups of men at work: a lens at chest height, three to six metres away, and a strip of moments of one play on one sheet.
-//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--off izr,duo] [--def c3sky] [--at ticks] [--az degrees] [--r metres] [--h metres]
+//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--az degrees] [--r metres] [--h metres]
 // kinds: tackle  the runner from just before the first contact until the pile has settled
 //        run     a blocker and his man at the point of attack, from the snap on       rush  a rusher and his blocker on a pass
 //        after   everybody round the ball from the whistle until the huddle           hand  the hand-off      throw  the passer
@@ -24,7 +24,8 @@ try {
       a.open({ seed: o.seed, settings: { user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }); a.practice = true; a.enter('pass'); const s = a.session, sim = s.sim, rec = new Recorder(20), T = { rec, facts: [], ev: [], snap: 0, dead: -1, sim };
       Object.assign(sim.env, { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } }); scenario({ sim, off: o.off, def: o.def, flip: o.flip, spot: o.spot, hash: o.hash }); const g = sim.game, say = sim.emit.bind(sim); sim.emit = (type, e) => { T.ev.push({ type, ...e, k: T.facts.length }); return say(type, e); };
       for (let i = 0; i < 40; i++) a.tick(); g.snap(); let n = 0; for (let i = 0; i < 1200; i++) {
-        a.tick(); if (T.dead < 0 && g.phase !== 'live') T.dead = T.facts.length; if (T.dead >= 0 && n++ > (o.after ?? 2.6) * 60) break; if (T.dead >= 0 && g.phase !== 'dead' && g.phase !== 'playcall') break; rec.push(s.cur, s.ballCur, 0); const c = sim.carrier();
+        a.tick(); if (T.dead < 0 && g.phase !== 'live') { T.dead = T.facts.length; if (o.linger) { sim.settings.user = 0; sim.settings.auto = false; } } // with somebody to wait for, the men have the time a user gives them
+        if (T.dead >= 0 && n++ > (o.after ?? 2.6) * 60) break; if (T.dead >= 0 && g.phase !== 'dead' && g.phase !== 'playcall') break; rec.push(s.cur, s.ballCur, 0); const c = sim.carrier();
         T.facts.push({ c: c ? c.id : -1, men: sim.players.map((e) => ({ x: e.p.x, z: e.p.z, s: e.state, on: e.onField, team: e.team, body: !!e.body, hold: e.hold ? e.hold.c.id : -1, holds: e.holds ? e.holds.length : 0, eng: e.engaged ? (e.engaged.o === e ? e.engaged.d.id : e.engaged.o.id) : -1, act: e.act ? e.act.name : '' })) });
       }
       for (const e of sim.players) for (let i = 0; i < 22; i++) rec.scale[i] = sim.players[i].ph.scale; if (T.dead < 0) T.dead = T.facts.length - 1; T.slot = sim.players.map((e) => e.slot); T.qb = sim.play.qb; T.dir = sim.play.dir; T.losZ = sim.play.losZ; T.result = g.result; return T;
@@ -42,9 +43,10 @@ try {
     };
     window.CLOSE = { play, paint, near };
   }, opt('tier', 'medium'));
-  say('ready'); let made = 0;
-  for (let i = 0; made < count && i < count * 12; i++) {
-    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5, after: kind === 'after' ? 7 : 2.6 };
+  say('ready'); let made = 0; const pick = opt('pick') ? opt('pick').split(',').map(Number) : null; // the same numbers as on the sheets
+  for (let n = 0; made < (pick ? pick.length : count) && n < (pick ? pick.length : count * 12); n++) {
+    const i = pick ? pick[n] : n;
+    const seed = seed0 + i, o = { seed, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: 30 + (i * 13) % 40, hash: ((i % 3) - 1) * 2.5, after: kind === 'after' ? 9 : 2.6, linger: kind === 'after' };
     const r = await tab.evaluate(({ o, kind, i, V }) => {
       const { play, paint } = CLOSE, T = play(o), F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
       const own = T.ev.find((e) => e.type === 'tackle'), turned = T.ev.find((e) => e.type === 'intercept' || e.type === 'recover'), man = (id) => (k) => { const q = T.rec.where(k / 60, id, {}); return { x: q.x, y: q.y, z: q.z }; }, soft = (f) => (k) => { let x = 0, y = 0, z = 0; for (let j = -6; j <= 6; j++) { const q = f(Math.max(0, Math.min(end, k + j * 2))); x += q.x; y += q.y; z += q.z; } return { x: x / 13, y: y / 13, z: z / 13 }; };
@@ -65,7 +67,7 @@ try {
       if (V.at) ks = at(V.at); const P = paint(T, ks, who, view); return { ...P, tell: view.tell };
     }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null } });
     if (r.skip) { say('seed', seed, o.off, o.def, r.skip); continue; }
-    const f = `${OUT}/${name}-${String(made++).padStart(2, '0')}.jpg`; fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); say(f, `seed ${seed} ${o.off} v ${o.def}`, r.tell, `az ${r.az}`);
+    const f = `${OUT}/${name}-${String(pick ? i : made).padStart(2, '0')}.jpg`; made++; fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); say(f, `seed ${seed} ${o.off} v ${o.def}`, r.tell, `az ${r.az}`);
   }
 } catch (e) { say('FAILED', e.message.slice(0, 900)); }
 console.log('errors', errors.length, errors.slice(0, 5)); await close(); process.exit(0);

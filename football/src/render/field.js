@@ -32,9 +32,9 @@ export function turfTile(size, seed = 7) {
   // the blades: scattered evenly (one per square of a fine grid, in mixed order), the last ones on top and lightest
   const grid = Math.round(TILE * 175), count = grid * grid, stride = 7919;
   for (let i = 0; i < count; i++) {
-    const g = (i * stride) % count, x = (g % grid + rnd()) / grid * size, y = (Math.floor(g / grid) + rnd()) / grid * size, b = bunch(x, y), len = (0.010 + rnd() * 0.017) * px, w = Math.max(0.55, (0.0009 + rnd() * 0.0010) * px), age = i / count;
-    const vx = b.lx * 1.5 + (rnd() + rnd() - 1) * 1.5, vy = (rnd() < 0.5 ? -0.5 : 0.5) + b.ly * 1.5 + (rnd() + rnd() - 1) * 1.1, l = Math.hypot(vx, vy) || 1;
-    const tone = (0.62 + 0.42 * age) * (0.72 + 0.56 * rnd()) * (1 + 0.26 * b.t), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    const g = (i * stride) % count, x = (g % grid + rnd()) / grid * size, y = (Math.floor(g / grid) + rnd()) / grid * size, b = bunch(x, y), len = (0.014 + rnd() * 0.022) * px, w = Math.max(0.55, (0.0008 + rnd() * 0.0009) * px), age = i / count;
+    const vx = b.lx * 0.7 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.35 ? -1 : 1) + b.ly * 0.7 + (rnd() + rnd() - 1) * 0.6, l = Math.hypot(vx, vy) || 1;
+    const tone = (0.62 + 0.42 * age) * (0.70 + 0.60 * rnd()) * (1 + 0.10 * b.t), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
     for (let j = 0; j < steps; j++) {
       const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
       for (let q = -n; q <= n; q++) {
@@ -49,7 +49,7 @@ export function turfTile(size, seed = 7) {
   const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length, byte = (v) => Math.max(0, Math.min(255, v));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, b = bunch(x, y);
-    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + b.lx * 44); out[o * 4 + 2] = byte(128 - dy * 110 + b.ly * 44);
+    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + b.lx * 18); out[o * 4 + 2] = byte(128 - dy * 110 + b.ly * 18);
     out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
   }
   return out;
@@ -141,13 +141,15 @@ void main() {
   float px = max(w.x, w.y);
 
   // ---- grass -------------------------------------------------------------------------------------------------
-  // the tile once as blades, and once more turned, three times as large and without its blades: bunches of bunches
+  // The tile once as blades, drawn as they look from behind the play and, for a camera at the side, turned with it; and once
+  // more three times as large without its blades: bunches of bunches.
   const mat2 TURN = mat2(.857, .515, -.515, .857);
-  vec4 blades = texture(uTurf, p / ${f(TILE)}), wide = texture(uTurf, TURN * p / 4.37 + .37, 2.);
+  float across = smoothstep(.35, .65, abs(V.x) / (abs(V.x) + abs(V.z) + 1e-4));
+  vec4 blades = mix(texture(uTurf, p / ${f(TILE)}), texture(uTurf, p.yx / ${f(TILE)} + .5), across), wide = texture(uTurf, TURN * p / 4.37 + .37, 2.);
   float blotch = texture(uTurf, p / 23.).a * .55 + texture(uTurf, p.yx / 71. + .2).a * .45, fine = wide.a;
   float close = smoothstep(.02, .003, px);                                     // the tile is only read as blades when it is near
-  float tone = mix(1., blades.r * 2.32, .84) * mix(1., wide.r * 2.32, .16);
-  vec2 lie = (blades.gb - .5) * 1.1 + ((wide.gb - .5) * TURN) * .5;            // blades, their bunches, and the uneven ground under them
+  float tone = mix(1., blades.r * 2.32, .84) * mix(1., wide.r * 2.32, .06);
+  vec2 lie = (blades.gb - .5) * 1.1 + ((wide.gb - .5) * TURN) * .3;            // blades, their bunches, and the uneven ground under them
   vec3 N = normalize(vec3(lie.x, 1., lie.y));
 
   bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
@@ -157,19 +159,21 @@ void main() {
   float lean = band * V.z; float mow = band * .050 - lean * .075 * smoothstep(.95, .4, V.y);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 deep = vec3(.100, .182, .042), pale = vec3(.186, .270, .064);
-  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .60 + (fine - .5) * .22, 0., 1.)) * tone;
+  vec3 deep = vec3(.094, .172, .036), pale = vec3(.150, .236, .050);
+  vec3 col = mix(deep, pale, clamp(.50 + mow * 2.4 + (blotch - .5) * .50 + (fine - .5) * .16, 0., 1.)) * tone;
   col *= mix(vec3(.86, .98, 1.10), vec3(1.12, 1.02, .90), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in, a little at kickoff, plenty at the end -------
-  // It thins and yellows the grass, and it leaves flecks of soil the size of a cleat, not stains the size of a rug.
+  // Worn grass is thin and dry: single blades turn to straw, more and more of them stand together, and only where men have
+  // really dug in does the soil show, with torn blades lying across it.
   vec4 marks = texture(uWear, p / vec2(${f(WEAR.x * 2)}, ${f(WEAR.z * 2)}) + .5);
-  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.16, .80, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.08, .50, uAge);
+  float used = smoothstep(9., 1.5, a.x) * smoothstep(${f(FIELD.GOAL_Z)}, 26., a.y) * mix(.20, .80, uAge) + smoothstep(8., 2., a.x) * smoothstep(5., .5, abs(a.y - ${f(FIELD.GOAL_Z - 3)})) * mix(.10, .55, uAge);
   used = clamp(used * (.55 + .9 * blotch) + marks.r * .45, 0., 1.);
-  float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, straw = used * smoothstep(.34, .66, fine * .6 + heap * .4);
-  float torn = marks.r * smoothstep(.10, .55, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .05, chip + (heap - .5) * .55 + used * .14 - .875 + (blades.r - .43) * .10) * step(.02, used) + torn, 0., 1.);
-  col = mix(col, vec3(.250, .262, .086) * (.35 + 1.4 * blades.r), straw * .50);
-  col = mix(col, vec3(.158, .116, .058) * (.30 + 1.6 * blades.r), worn * .78);
+  float chip = texture(uTurf, TURN * p / .61 + .71).a, heap = texture(uTurf, p / 5.3 + .13).a, single = (blades.g * 1.6 + blades.b * 1.2 - .9);     // single: another number for every blade
+  float thin = used * smoothstep(.38, .74, fine * .42 + heap * .30 + chip * .40), straw = smoothstep(-.20, .20, thin * 1.05 + (chip - .5) * .30 * min(1., used * 3.) - .27 - (single - .5) * .8);
+  float torn = marks.r * smoothstep(.16, .60, marks.r + (chip + blades.r * .4 - .62) * .9), worn = clamp(smoothstep(.0, .10, chip * .6 + heap * .4 + used * .30 - .87 + (blades.r - .43) * .22) * step(.05, used) + torn, 0., 1.);
+  col = mix(col, vec3(.300, .262, .092) * (.25 + 1.6 * blades.r), straw * mix(.50, .62, close));
+  col = mix(col, vec3(.200, .128, .058) * (.30 + 1.6 * blades.r), worn * (1. - .45 * step(.52, blades.r) * close) * .72);
   N = normalize(mix(N, vec3(0., 1., 0.), worn * .4));
 
   // ---- paint ---------------------------------------------------------------------------------------------------

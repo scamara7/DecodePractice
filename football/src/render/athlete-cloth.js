@@ -41,7 +41,7 @@ void paintJersey(inout Paint o, inout Where w) {
   vec2 c = vec2(0.0);
   if (n1.a > -0.5) {
     if (abs(bn.z) > 0.30 && p.y > 1.13) c = back > 0.5 ? number(q - vec2(0.0, 1.335), 0.350, n0.a, n1.a, yoke.a) : number(q - vec2(0.0, 1.345), 0.300, n0.a, n1.a, yoke.a);
-    if (bn.y > 0.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.014), (0.196 - ax)), 0.125, n0.a, n1.a, yoke.a));
+    if (bn.y > 0.45 && p.y > 1.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.014), (0.196 - ax)), 0.125, n0.a, n1.a, yoke.a));
   }
   o.color = mix(o.color, n1.rgb, c.y); o.color = mix(o.color, n0.rgb, c.x);
   float print = c.y;
@@ -172,4 +172,7 @@ void paintCleat(inout Paint o, inout Where w) {
   soil = 0.8;
   ${SHUT}
 }
+
+// The headset of a coach
+void paintHeadset(inout Paint o, inout Where w) { o.color = vec3(0.018); o.rough = 0.38; }
 `;

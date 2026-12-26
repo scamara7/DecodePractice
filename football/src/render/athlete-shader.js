@@ -73,7 +73,7 @@ void athlete() {
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
   int part = int(aPaint.x + 0.5), on = int(figure.z + 0.5);
   bool hidden = ((part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP}) && (on & ${PARTS.helmet}) == 0)
-    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5)
+    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5) || (part == ${paint.BULL} && figure.w < 1.5)
     || (part == ${paint.MASK} && (int(aPaint.y * 0.01 + 0.5) & int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).y + 0.5)) == 0);      // wires of other cages
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
@@ -167,7 +167,7 @@ void uniformPaint(inout Paint o) {
   else if (part == ${P.SOCK}) paintSock(o, w); else if (part == ${P.SHOE}) paintCleat(o, w); else if (part == ${P.SHELL}) paintShell(o, w);
   else if (part == ${P.MASK}) paintMask(o, w); else if (part == ${P.STRAP}) paintStrap(o, w); else if (part == ${P.VISOR}) paintVisor(o, w);
   else if (part == ${P.BELT}) paintBelt(o, w); else if (part == ${P.EYE}) paintEye(o, w); else if (part == ${P.TOWEL}) paintTowel(o, w);
-  else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w);
+  else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w); else if (part == ${P.BULL}) paintHeadset(o, w);
   float soil = w.soil, spot = w.spot;
 
   // grass and mud: caught on the parts that hit the ground first, more with every fall

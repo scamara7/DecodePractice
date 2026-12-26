@@ -318,7 +318,7 @@ def socks():
     f = np.where((np.abs(v[:, 0]) < 0.05) | (v[:, 1] > 0.6), -1, f)
     v, tri = cut(v, BTRI, f)
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v = v - F.vertex_normals(v, tri) * (0.007 * pads.ramp(s, HEM + 0.014, HEM))[:, None]
+    v = v - F.vertex_normals(v, tri) * (0.013 * pads.ramp(s, HEM + 0.012, HEM - 0.010))[:, None]     # its top disappears under the hem of the pants
     for _ in range(2):
         tri, (v,) = cloth.finer(tri, v)
     A, rim = cloth.neighbours(tri, len(v)), cloth.boundary_vertices(tri, len(v))
@@ -652,48 +652,90 @@ def visor():
 
 # --- officials and coaches ------------------------------------------------------------------------------------------
 def shirt():
+    """A polo: it hangs from the shoulders and the belly, not on every muscle, with a turned-down collar and sleeves to the elbow."""
     g = pads.torso_grid(0.006)
     d = pads.body_sdf(g, BODY, QUADS)
-    s = F.blur(F.close(d, 0.035, g.step), 0.010, g.step)
+    s = F.blur(F.close(d, 0.055, g.step), 0.016, g.step)
     p = np.stack([np.abs(g.X), g.Y, g.Z], -1)
-    # A loose short sleeve and a shirt that blouses a little over the belt
-    sl = F.capsule(p, pads.SHO, pads.SHO + pads.ARM * 0.30, 0.070, 0.074)
-    out = s - 0.010 - 0.012 * pads.ramp(g.Y, 1.30, 1.12) * pads.ramp(g.Y, 1.05, 1.10)
-    out = F.smin(out, np.where(np.abs(g.X) > 0.16, sl, 1.0), 0.02)
+    sl = F.capsule(p, pads.SHO, pads.SHO + pads.ARM * 0.34, 0.066, 0.079)
+    out = s - 0.009 - 0.016 * pads.ramp(g.Y, 1.34, 1.14) * pads.ramp(g.Y, 1.045, 1.09)
+    out = F.smin(out, np.where(np.abs(g.X) > 0.16, sl, 1.0), 0.03)
     v, tri = g.mesh(out)
-    x, z = np.abs(v[:, 0]), v[:, 2]
+
+    def neckline(v):
+        x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
+        ring, vee = (pads._ring(x, z, 0.074, 0.083, 0.076) - 1) * 0.075, (1.520 + 1.8 * x - y) * 0.5
+        return np.where((x < 0.14) & (y > 1.46), np.where(z > 0.0, np.minimum(ring, vee + 10 * (ring > 0.045)), ring), 1.0)
+    x = np.abs(v[:, 0])
     al = pads_along(v)
     f = v[:, 1] - 1.000
-    f = np.where((x > 0.2) & (v[:, 1] < 1.62) & ((x - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0] < 0.115), np.minimum(f, 0.200 - al), f)
-    neck = np.where(x < 0.14, 1.548 - 0.42 * z + 1.6 * np.maximum(x - 0.055, 0) - v[:, 1], 1.0)
-    v, tri = cut(v, tri, np.minimum(f, neck))
+    f = np.where((x > 0.2) & (v[:, 1] < 1.62) & ((x - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0] < 0.120), np.minimum(f, 0.226 - al), f)
+    v, tri = cut(v, tri, np.minimum(f, neckline(v)))
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
-    fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 120 + v[:, 2] * 25) * 0.0022 * pads.ramp(v[:, 1], 1.32, 1.12)
+    fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 90 + v[:, 2] * 25) * 0.0026 * pads.ramp(v[:, 1], 1.30, 1.12)
     v = v + n * fold[:, None]
     v = tuck(v, waist(v) + 0.004)
-    neck = np.where(np.abs(v[:, 0]) < 0.14, np.clip(1.548 - 0.42 * v[:, 2] + 1.6 * np.maximum(np.abs(v[:, 0]) - 0.055, 0) - v[:, 1], 0, 0.05), 0.05)
-    return Part(v, tri, SHIRT, np.stack([pads_along(v), neck], 1), (2000, 800, 330), 'shirt', hem=0.012)
+    p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 800, 330), 'shirt', hem=0.012)
+    # the collar: up along the neck and turned down, open in front, its points lying on the chest
+    a = np.radians(np.linspace(9, 351, 37))
+    rows = []
+    for out_, up in ((0.003, -0.016), (0.001, 0.016), (0.004, 0.022), (0.009, 0.020), (0.017, -0.003), (0.022, -0.016)):
+        front = np.cos(a) > 0
+        r = np.stack([0.073 * np.sin(a), np.where(front, 0.082, 0.075) * np.cos(a) - 0.004], 1)
+        r += np.stack([np.sin(a), np.cos(a)], 1) * out_
+        tip = np.clip((np.cos(a) - 0.75) / 0.25, 0, 1) * (up < 0) * (out_ > 0.01)
+        y = 1.576 - 0.62 * r[:, 1] * np.where(front, 1, 0.35) + up - 0.020 * tip
+        rows.append(np.stack([r[:, 0], y, r[:, 1] + 0.010 * tip], 1))
+    m, w = len(a), np.concatenate(rows)
+    t = np.array([q for k in range(len(rows) - 1) for i in range(m - 1) for q in ([k * m + i, k * m + i + 1, (k + 1) * m + i], [k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i])])
+    p.collar = w, t[:, ::-1], np.tile([-0.2, 0.010], (len(w), 1))
+    return p
 
 
 def slacks():
+    """Straight trousers with a break over the shoe."""
     g, d = _legs()
     P = np.stack([np.abs(g.X), g.Y, g.Z], -1)
     T, K, A = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
-    s = F.blur(F.close(d, 0.020, g.step), 0.008, g.step) - 0.007
-    leg = F.smin(F.capsule(P, T + (K - T) * 0.35, K + [0, 0, -0.012], 0.088, 0.076), F.capsule(P, K + [0, 0, -0.012], A + (K - A) * 0.02, 0.076, 0.072), 0.02)
-    out = F.smin(s, leg, 0.02)
+    s = F.blur(F.close(d, 0.030, g.step), 0.012, g.step) - 0.007
+    leg = F.smin(F.capsule(P, T + (K - T) * 0.30, K + [0, 0, -0.012], 0.096, 0.086), F.capsule(P, K + [0, 0, -0.012], A + (K - A) * 0.02 + [0, 0, 0.004], 0.086, 0.080), 0.03)
+    out = F.smin(s, leg, 0.035)
+    out = np.where(g.Y < PN.FORK - 0.02, F.smax(out, 0.004 - np.abs(g.X), 0.004), out)
     v, tri = g.mesh(out)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.452 - a, 1), waist(v) + 0.012 - v[:, 1]))
+    v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, 0.462 - a, 1), waist(v) + 0.012 - v[:, 1]))
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
     p = np.abs(v[:, 0])
-    f = np.sin(a * 95 + v[:, 2] * 30) * 0.0035 * np.exp(-((a - 0.40) / 0.06) ** 2) + np.sin(a * 80 + p * 40) * 0.003 * np.exp(-(a / 0.07) ** 2)
+    f = np.sin(a * 85 + v[:, 2] * 30) * 0.0050 * np.exp(-((a - 0.41) / 0.05) ** 2) + np.sin(a * 80 + p * 40) * 0.0030 * np.exp(-(a / 0.07) ** 2)
     v = v + n * f[:, None]
     u, seam = leg_coord(v)
     return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012)
+
+
+def ball(c, r, nu=10, nv=6):
+    """An ellipsoid of quads, as triangles."""
+    v = [[np.cos(b) * np.cos(a), np.sin(b), np.cos(b) * np.sin(a)] for b in np.linspace(-np.pi / 2, np.pi / 2, nv) for a in np.arange(nu) * 2 * np.pi / nu]
+    t = [q for j in range(nv - 1) for i in range(nu) for q in ([j * nu + i, (j + 1) * nu + i, j * nu + (i + 1) % nu], [j * nu + (i + 1) % nu, (j + 1) * nu + i, (j + 1) * nu + (i + 1) % nu])]
+    return np.array(v) * r + c, np.array(t)
+
+
+def headset():
+    """What a coach talks into: a bow over the cap, a cup on one ear, the microphone and the cable down to the box on his belt."""
+    lv = []
+    for l, (n, k) in enumerate(((5, 20), (4, 9), (3, 5))):
+        bow = tube([[0.097, 1.748, 0.004], [0.101, 1.800, 0.002], [0.090, 1.868, 0.000], [0.050, 1.915, -0.002], [0, 1.927, -0.002], [-0.050, 1.915, -0.002], [-0.090, 1.868, 0.000], [-0.100, 1.800, 0.002]], 0.0050, n, k, flat=0.5)
+        out = [bow, ball([0.100, 1.748, 0.004], [0.017, 0.036, 0.031], (12, 8, 5)[l], (7, 5, 4)[l]), ball([-0.098, 1.790, 0.002], [0.008, 0.022, 0.014], (8, 6, 4)[l], (5, 4, 3)[l])]
+        if l < 2:
+            out.append(tube([[0.108, 1.738, 0.020], [0.100, 1.712, 0.070], [0.066, 1.694, 0.112], [0.030, 1.690, 0.128]], 0.0024, n, (10, 5)[l]))
+            out.append(ball([0.026, 1.690, 0.129], [0.012, 0.008, 0.008], 6, 5))
+            out.append(tube([[0.108, 1.722, -0.004], [0.112, 1.660, -0.030], [0.118, 1.605, -0.070], [0.122, 1.520, -0.148], [0.112, 1.400, -0.176], [0.110, 1.250, -0.150], [0.125, 1.120, -0.128], [0.130, 1.060, -0.128]], 0.0022, n, (18, 8)[l], out=[[0, 0.1, -1]] * 8))
+            out.append(ball([0.128, 1.028, -0.128], [0.036, 0.050, 0.018], (10, 6)[l], (6, 4)[l]))
+        v, t, uv = join(out)
+        lv.append((v, t, uv))
+    return Part(*lv[0][:2], BULL, lv[0][2], None, 'headset', levels=lv, morph=0)
 
 
 def cap():
@@ -756,7 +798,7 @@ def thin(v, tri, count, keep=None):
 
 
 PLAYER = ['head', 'arms', 'eyes', 'jersey', 'pants', 'belt', 'towel', 'socks', 'shoes', 'shell', 'mask', 'strap', 'visor']
-STAFF = ['head', 'arms', 'eyes', 'shirt', 'slacks', 'belt', 'shoes', 'cap']
+STAFF = ['head', 'arms', 'eyes', 'shirt', 'slacks', 'belt', 'shoes', 'cap', 'headset']
 
 
 def cached(name):
@@ -764,7 +806,7 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels)) + repr((WIRES, UPRIGHT, STRAPS))
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, ball)) + repr((WIRES, UPRIGHT, STRAPS))
     files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [H.__file__ if name in ('shell', 'mask', 'strap', 'visor') else pads.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')

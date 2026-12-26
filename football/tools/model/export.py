@@ -107,7 +107,7 @@ class Binder:
             W[:, I['chest']] = (1 - t) * c
             W[:, I['neck']] = (1 - t) * (1 - c)
             return W
-        blur = 0.030 if part.bind in ('jersey', 'shirt', 'legs') else 0.012
+        blur = 0.030 if part.bind in ('jersey', 'shirt', 'legs', 'headset') else 0.012
         W = wt.skeleton_weights(v, self.src.at(v, k=32 if blur > 0.02 else 12, blur=blur))
         W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         if part.bind == 'legs':
@@ -120,6 +120,10 @@ class Binder:
                 W = W * (1 - t[:, None]) + on * t[:, None]
         if part.bind == 'shirt':
             W = wt.smooth_on(tri, W, 25)
+        if part.bind == 'headset':     # his head carries it, the cable hangs down his back, the box sits on the belt
+            t, low = wt.ss(v[:, 1], 1.60, 1.70)[:, None], wt.ss(v[:, 1], 1.09, 1.07)[:, None]
+            head, hips = np.eye(NA)[I['head']], np.eye(NA)[I['hips']]
+            W = (W * (1 - t) + head * t) * (1 - low) + hips * low
         if part.bind == 'jersey':
             W = wt.smooth_on(tri, W, 40)
             # Over the plates the cloth goes where the pads go: chest in the middle, half with the shoulder outside.
@@ -217,6 +221,10 @@ def level(part, l, binder, fine=0):
         n2 = n[src]
         n2[inside > 0.5] *= -1
         n, uv, W, m, v = n2, uv[src], W[src], m[:, src], v2
+    if hasattr(part, 'collar') and l < 2:
+        ev, et, eu = part.collar
+        v, tri, n, uv, W, m, inside = np.concatenate([v, ev]), np.concatenate([tri, et + len(v)]), np.concatenate([n, F.vertex_normals(ev, et)]), np.concatenate([uv, eu]), \
+            np.concatenate([W, binder.weights(part, ev, et)]), np.concatenate([m, binder.morphs(part, ev)], 1), np.concatenate([inside, np.zeros(len(ev))])
     if fine and hasattr(part, 'extra'):     # laces
         uv = uv + [1, 0]
         ev, et, eu = part.extra

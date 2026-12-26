@@ -64,7 +64,7 @@ void loose(inout vec3 p, inout vec3 n, int who, int part) {
     if (aPaint.y > 300.0) { float open = smoothstep(0.050, 0.110, aPaint.y * 1e-4) * smoothstep(0.35, 0.90, up); p += n * open * 0.012; }
   } else {
     bool left = q.x > 0.0; float hip = left ? w1.x : w1.y, knee = left ? w1.z : w1.w, u = aPaint.y * 1e-4, back = smoothstep(0.02, -0.06, q.z);
-    p += n * (knee * back * hump(u, 0.445, 0.070) * (0.004 + 0.006 * sin(u * 190.0 + q.x * 25.0)) + hip * (1.0 - back) * hump(u, 0.075, 0.055) * 0.005 * sin(u * 170.0 + ax * 45.0));
+    p += n * (knee * back * hump(u, 0.445, 0.070) * (0.006 + 0.006 * sin(u * 190.0 + q.x * 25.0)) + hip * (1.0 - back) * hump(u, 0.075, 0.055) * 0.005 * sin(u * 170.0 + ax * 45.0));
   }
 }
 `;

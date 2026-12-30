@@ -1,7 +1,7 @@
 // The voice in the headset: which calls fit the moment and why, what just happened, and what to learn from it.
 // Everything it says comes from what the simulation really did; nothing here changes the game.
 import { OFFENSE, DEFENSE } from '../football/playbook/index.js';
-import { suggest, HAND } from '../football/advice.js';
+import { suggest, withKick } from '../football/advice.js';
 import { YD, toMph, toLb } from '../core/units.js';
 import { speedOf } from '../sim/player.js';
 import { playCard, callCard } from './cards.js';
@@ -24,7 +24,7 @@ export function playSheet(sim) {
   const groups = side === 'O' ? offenseGroups() : defenseGroups(), best = g.lined && g.advice || suggest(sim, side); // the men stand in the look of the first of them already
   const kicks = side === 'O' && g.kicks ? g.kicks() : [];
   if (kicks.length) groups.unshift({ name: g.down === 4 ? 'Kick' : 'Clock', plays: kicks.map((k) => ({ id: k.id, name: k.name, formation: k.note, personnel: '', group: 'Kick', type: 'kick', note: k.note, why: k.why, players: k.players || {} })) });
-  const pick = kicks.length ? [...kicks.filter((k) => k.best).map((k) => ({ id: k.id, why: k.why })), ...best].slice(0, HAND) : best;
+  const pick = withKick(g, kicks, best);
   return { side, groups, suggested: pick, flip: false, title: `${NTH[g.down][0].toUpperCase()}${NTH[g.down].slice(1)} and ${goal ? 'goal' : Math.max(1, Math.round(long))}` };
 }
 

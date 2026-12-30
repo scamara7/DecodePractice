@@ -546,7 +546,7 @@ function plant(e, a, sc, sy, cy, dt, active) {
   // Whatever moves a foot (a new stance, a gait that begins, two feet pulled at once): as long as it travels it is off the grass.
   for (let s = 0; s < 2; s++) {
     const i = s * 3, x = e.p.x + a.leg[i] * cy + a.leg[i + 2] * sy + a.corr[i], z = e.p.z + a.leg[i + 2] * cy - a.leg[i] * sy + a.corr[i + 2], v = dt > 0 ? Math.hypot(x - a.track[s * 2], z - a.track[s * 2 + 1]) / dt : 0;
-    a.track[s * 2] = x; a.track[s * 2 + 1] = z; a.skim[s] = active && v < 20 ? a.skim[s] + clamp(0.06 * smoothstep(0.25, 1.4, v) - a.skim[s], -0.012, 0.024) : 0;
+    a.track[s * 2] = x; a.track[s * 2 + 1] = z; a.skim[s] = active && v < 20 ? a.skim[s] + clamp(0.06 * smoothstep(0.25, 1.4, v) * (1 - smoothstep(0.012, 0.04, a.leg[i + 1] / sc - BALL_Y)) - a.skim[s], -0.015, 0.024) : 0;
     a.leg[i + 1] = Math.max(a.leg[i + 1], (BALL_Y + a.skim[s]) * sc - a.corr[i + 1]);
   }
 }

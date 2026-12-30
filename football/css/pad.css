@@ -19,4 +19,5 @@
 .padv-w { position: absolute; bottom: calc(100% + .4rem); display: flex; align-items: center; gap: .35rem; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); color: #fff; font-weight: 700; font-stretch: 88%; font-size: .95rem; word-spacing: .12em; white-space: nowrap; opacity: 0; transform: translateY(.3rem); transition: opacity .12s, transform .12s; }
 .padv-w.on { opacity: 1; transform: none; }
 .padv-w.l { left: .6rem; } .padv-w.r { bottom: calc(100% + 1.9rem); right: .6rem; flex-direction: row-reverse; }
+.ui[data-layout=wide] .padv { right: calc(var(--sr) + 1.3rem); bottom: calc(var(--over) + .8rem); }       /* above the score strip */
 .ui[data-layout=tall] .padv { width: 11rem; right: calc(var(--sr) + .75rem); bottom: calc(var(--sb) + 1rem); }

@@ -21,15 +21,17 @@ const COVERED = [
   [FASCIA.upper.d, FASCIA.upper.y0, GLASS.d, FASCIA.upper.y0], [FASCIA.upper.d, FASCIA.upper.y0, FASCIA.upper.d, FASCIA.upper.y1],
   ...rake(UPPER, FASCIA.upper.d), [UPPER.d1, UPPER.y1, ROOF.d1, UPPER.y1],
 ];
-const CANOPY = [ROOF.d0, ROOF.y0, ROOF.d1, ROOF.y1];
+const CANOPY = [[ROOF.d0, ROOF.y0, ROOF.d1, ROOF.y1]];
 const OPEN = [...rake(LOWER), [TERRACE.d0, TERRACE.y, TERRACE.d1, TERRACE.y]];
 
-/** Distance along the ray (d,y)+(cd,cy)t to a segment, or Infinity. */
-function cross(d, y, cd, cy, s) {
-  const ex = s[2] - s[0], ey = s[3] - s[1], den = cd * ey - cy * ex;
-  if (Math.abs(den) < 1e-9) return Infinity;
-  const fx = s[0] - d, fy = s[1] - y, t = (fx * ey - fy * ex) / den, u = (fx * cy - fy * cd) / den;
-  return t > 1e-3 && u >= 0 && u <= 1 ? t : Infinity;
+/** Whether one of the segments stands in the way from (d, y) to (d + cd * far, y + cy * far). Asked two million times while somebody waits for the game. */
+function blocked(d, y, cd, cy, segments, far = Infinity) {
+  for (let i = 0; i < segments.length; i++) {
+    const s = segments[i], ex = s[2] - s[0], ey = s[3] - s[1], den = cd * ey - cy * ex; if (den < 1e-9 && den > -1e-9) continue;
+    const fx = s[0] - d, fy = s[1] - y, t = (fx * ey - fy * ex) / den; if (t <= 1e-3 || t >= far) continue;
+    const u = (fx * cy - fy * cd) / den; if (u >= 0 && u <= 1) return true;
+  }
+  return false;
 }
 
 const DIRS = (() => { // even directions over the sphere
@@ -61,16 +63,15 @@ const HOUSE = [[30.5, FASCIA.club.y0 - 0.15, 9], [35.5, FASCIA.club.y0 - 0.15, 9
 const cache = new Map();
 /** [sky, bounce, spill, house] at (d, y) for a surface with section normal (nd, ny). open = the +z end. */
 export function bakeLight(d, y, nd, ny, open = false) {
-  const key = `${d.toFixed(1)},${y.toFixed(1)},${nd.toFixed(1)},${ny.toFixed(1)},${open ? 1 : 0}`;
+  const key = (((Math.round(d * 10) + 500) * 2048 + Math.round(y * 10) + 500) * 32 + Math.round(nd * 10) + 16) * 64 + Math.round(ny * 10) + 16 + (open ? 32 : 0);
   const hit = cache.get(key); if (hit) return hit;
   const l = Math.hypot(nd, ny) || 1; nd /= l; ny /= l;
   const walls = open ? OPEN : COVERED;
   let sky = 0, bounce = 0;
-  for (const [dx, dy, dz] of DIRS) {
-    const w = dx * nd + dy * ny; if (w <= 0) continue;
-    let t = Infinity; for (const s of walls) t = Math.min(t, cross(d, y, dx, dy, s));
-    if (t < Infinity) { bounce += w * 0.10; continue; }                  // concrete and crowd nearby: a dim fill
-    if (!open && dy > 0 && cross(d, y, dx, dy, CANOPY) < Infinity) { sky += w * 0.16; bounce += w * 0.12; continue; }
+  for (let i = 0; i < DIRS.length; i++) {
+    const v = DIRS[i], dx = v[0], dy = v[1], dz = v[2], w = dx * nd + dy * ny; if (w <= 0) continue;
+    if (blocked(d, y, dx, dy, walls)) { bounce += w * 0.10; continue; }                  // concrete and crowd nearby: a dim fill
+    if (!open && dy > 0 && blocked(d, y, dx, dy, CANOPY)) { sky += w * 0.16; bounce += w * 0.12; continue; }
     if (dy <= 0) { if (dx < 0) bounce += w; continue; }
     const across = Math.hypot(1, dz / Math.min(-0.05, dx)) * (d + WALL.A * 2 + ROOF.d0);
     if (dx < 0 && dy / Math.hypot(dx, dz) < (ROOF.y0 - y) / across) { bounce += w * 0.45; continue; }   // the stand across
@@ -80,16 +81,13 @@ export function bakeLight(d, y, nd, ny, open = false) {
   let spill = 0;
   for (const L of LAMPS) {
     const x = WALL.A + d, e = lampAt(L, x, y, 0, nd, ny); if (!e) continue;
-    const cd = L.x - x, cy = L.y - y; let blocked = false;
-    for (const s of walls) if (cross(d, y, cd, cy, s) < 1) { blocked = true; break; }
-    if (!blocked) spill += e;
+    if (!blocked(d, y, L.x - x, L.y - y, walls, 1)) spill += e;
   }
   let house = 0;
   if (!open) for (const [hd, hy, s] of HOUSE) {
     const cd = hd - d, cy = hy - y, r2 = cd * cd + cy * cy + 1.5, cos = (cd * nd + cy * ny) / Math.sqrt(r2), down = cy / Math.sqrt(r2);
     if (cos <= 0 || down <= 0) continue;
-    let blocked = false; for (const w of walls) if (cross(d, y, cd, cy, w) < 0.98) { blocked = true; break; }
-    if (!blocked) house += s * cos * (0.3 + 0.7 * down) / r2;
+    if (!blocked(d, y, cd, cy, walls, 0.98)) house += s * cos * (0.3 + 0.7 * down) / r2;
   }
   const out = [Math.min(1, sky * k), Math.min(1, bounce * k), Math.min(1, 1.6 * spill / FIELD_LEVEL), Math.min(1, house)];
   cache.set(key, out);

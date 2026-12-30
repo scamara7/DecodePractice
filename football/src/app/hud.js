@@ -140,6 +140,11 @@ export class Hud {
     for (const id of c && c.id !== own ? [own, c.id] : [own]) { if (id < 0) continue; const W = session.out[id].p, top = this.project(W[15], W[16] + 0.28, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.max(8, Math.abs(foot - top) * 0.24); list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
     return list;
   }
+  /** A man as a box on the glass: all his joints and as much again as a helmet is thick. */
+  boxOf(W) {
+    const p = W.p, b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, low = this.project(p[0], p[1], p[2], _q).y, r = Math.abs(low - this.project(p[0], p[1] + 0.22, p[2], _q).y);
+    for (let i = 0; i < p.length; i += 3) { if (!this.project(p[i], p[i + 1], p[i + 2], _q).front) continue; b.x0 = Math.min(b.x0, _q.x - r); b.x1 = Math.max(b.x1, _q.x + r); b.y0 = Math.min(b.y0, _q.y - r); b.y1 = Math.max(b.y1, _q.y + r); } return b;
+  }
   pin(id, label, value, unit, max, w, life, t) { const b = this.app.session?.sim.ball.p; if (id === 'hit' && b && w && Math.hypot(w.x - b.x, w.z - b.z) > 2.4) return; /* a block at the other side of the field is nobody's business */ const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: w ? 0 : undefined, y: w ? 0 : undefined }); if (list.length > 3) list.shift(); }
 
   mode(sim, user) {

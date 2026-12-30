@@ -198,7 +198,8 @@ const FLY = 5.2; // m/s: nobody is thrown back faster than this, however hard it
 function blast(sim, d, c, H) {
   const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = Math.min(H.J * (1 + more * win), c.mass * (FLY - c.v.x * H.nx - c.v.z * H.nz)), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (H.low ? 1 : 0.35 + 0.65 * win); // (hit in the legs his own speed carries him up and over)
   const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass) > 0.9 && !H.low, vc = c.v.x * H.nx + c.v.z * H.nz, vd = d.v.x * H.nx + d.v.z * H.nz;
-  const fly = H.low ? 0.25 * hypot2(c.v.x, c.v.z) : apart ? vc + push / c.mass : (c.mass * vc + d.mass * vd) / (c.mass + d.mass); // how fast he leaves the place; hit in the legs he goes on, over the man
+  const one = c.mass + (apart ? 0 : d.mass), hung = (c.holds || []).reduce((m, q) => m + (q.d === d ? 0 : q.d.mass), 0); // who hangs on him already comes along
+  const fly = (H.low ? 0.25 * hypot2(c.v.x, c.v.z) : apart ? vc + push / c.mass : (c.mass * vc + d.mass * vd) / one) * one / (one + hung); // how fast he leaves the place; hit in the legs he goes on, over the man
   // the one whose hit it was may well keep his feet, and then he stands over the man
   const stands = apart && H.edge > 0.1 && d.p.y <= 0 && !d.engaged && jolted(d, -H.nx * back, -H.nz * back, H.h) < 0.85;
   if (stands) { d.over = c.id; d.lunge = null; shove(d, -H.nx * back, -H.nz * back, H.h); jar(d, -H.nx * back / d.mass * 0.7, -H.nz * back / d.mass * 0.7); } else hold(sim, d, c, H.q, H.h);

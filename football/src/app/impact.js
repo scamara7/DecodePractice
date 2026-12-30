@@ -48,10 +48,14 @@ export class Impact {
   /** The biggest hit of this play, or null. */
   of(playNo) { return this.play === playNo ? this.best : null; }
 
-  /** The names that stand in the picture now, for src/ui/hits.js. In a replay it is one, in the corner, from the contact on. */
+  /** The names that stand in the picture now, for src/ui/hits.js. In a replay it is one, over the two men, from the contact to the end of the piece of film. */
   model(hud) {
     const out = this.tags, { replay: R, film, screen } = this.app; out.length = 0; if (film || screen !== 'game') return out;
-    if (R) { const h = R.hit; if (h && R.clips[R.i]?.hit && R.t >= h.at) out.push(h.tag ||= { corner: true, name: h.name, n: 1, value: Math.round(h.force), unit: `lb at ${Math.round(h.mph)} mph`, left: 9 }); return out; }
+    if (R) {
+      const h = R.hit, c = R.clips[R.i]; if (!h || !c?.hit || R.t < h.at) return out; let T = this.again; // a new one for every piece: the camera stands somewhere else
+      if (!T || T.clip !== c) { const q = hud.project(h.x, h.y + 1.25, h.z, {}); T = this.again = { clip: c, name: h.name, n: 1, value: Math.round(h.force), unit: `lb at ${Math.round(h.mph)} mph`, sx: q.x, sy: q.y, or: 'nowhere' }; hud.m.keep = [h.on, h.by].map((i) => hud.boxOf(R.W[i])); }
+      T.left = (c.to - R.t) / (R.speed || 1); out.push(T); return out;
+    }
     for (const h of this.list) { const q = hud.project(h.x, h.y + 1.25, h.z, h.q ||= {}); if (q.front) { h.sx = q.x; h.sy = q.y; h.left = h.life - (this.clock - h.at); out.push(h); } }
     if (out.length) hud.m.keep = hud.kept(this.app.session); return out;
   }

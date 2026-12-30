@@ -3,6 +3,7 @@ import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
 import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, tripsOf, tripsCheck, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
 import { callOffense, callDefense } from './callsheet.js';
+import { suggest } from './advice.js';
 import { convoy } from './ai/screens.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup, overall } from './roster.js';
@@ -16,7 +17,7 @@ import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 import * as Motion from './motion.js';
 
-const _q = {};
+const _q = {}, STEP = 1.9; // metres somebody may still have to go when the picture cuts to the new look
 /** The formation for a knee or a spike: under center, everybody tight. */
 const KNEE = { ...OFFENSE.find((p) => FORMATIONS[p.formation].spots.QB[1] > -3 && p.kind === 'run'), id: 'knee', name: 'Take a knee', routes: {}, reads: [], hole: 0 };
 /** What a man in the backfield runs when he is given a receiver's route. */
@@ -34,6 +35,7 @@ export class Game {
     this.result = null; this.playNo = 0; this.log = [];
     this.box = newBox();
     this.call = { off: null, def: null, flip: false, auto: false };
+    this.lined = false; this.advice = null; this.placed = 0; // both teams stand at the line while he chooses; how often men were put somewhere at once
     this.motion = null; this.planned = null;  // the receiver who runs across before the snap (motion.js), and the computer's wish to send one
     this.up = null;                        // the ruling on the last play: what happens next (rules.js)
     this.trying = null;                    // the team that is trying for the extra point or two
@@ -45,9 +47,11 @@ export class Game {
   yardsToGoal() { return Math.abs(this.goalZ - this.los) / YD; }
 
   start() {
-    if (this.sim.settings.practice) return this.drill();
-    this.toss();
+    const s = this.sim.settings; if (s.practice) return this.drill(); if (!s.quick) return this.toss();
+    this.receiving2 = s.user === 0 ? 1 : 0; this.takeOver(1 - this.receiving2, 25); // no toss and no kickoff: his team has the ball at its own 25
   }
+  /** The ball belongs to t at its own yard line, without a kick. */
+  takeOver(t, own) { this.possession = t; this.trying = null; this.clockRunning = false; this.playClock = 40; this.newDrive(own); }
   /** Nobody has to be asked when no user plays for this team. */
   mine(team) { const s = this.sim.settings; return s.user === team && !s.auto; }
   ask(choice) { this.choice = choice; this.phaseT = 0; }
@@ -87,7 +91,15 @@ export class Game {
     this.playCall();
   }
   setSticks() { this.first = this.los + this.dir * 10 * YD; if ((this.goalZ - this.first) * this.dir <= 0) this.first = this.goalZ; }
-  playCall() { const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = this.call.auto = false; this.setPhase('playcall'); }
+  playCall() {
+    const p = this.sim.play; if (p.special) { p.special = null; p.off = p.def = null; } this.call.off = this.call.def = null; this.call.flip = this.call.auto = false; this.lined = false; this.setPhase('playcall');
+    const s = this.sim.settings; if (s.user !== null && s.user !== undefined && !s.auto && !s.fast && !s.practice) this.lineUp();
+  }
+  /** Whoever plays does not wait in a huddle: both teams are at the line, the other side in what it has called, his own in the look of the first card. He chooses from there. */
+  lineUp() {
+    const O = this.mine(this.possession), c = this.call; this.advice = suggest(this.sim, O ? 'O' : 'D'); this.autoCall(O ? 'D' : 'O'); if (O) c.off = OFF[this.advice[0].id]; else c.def = DEF[this.advice[0].id];
+    this.deploy(); if (O) c.off = null; else c.def = null; this.lined = true;
+  }
 
   callPlay(side, id, flip) {
     if (side === 'O' && (id === 'punt' || id === 'fg' || id === 'kneel' || id === 'spike')) { if (this.phase === 'playcall') this.kickCalled = id; return; }
@@ -174,14 +186,21 @@ export class Game {
   skip() { if (this.choice) return; if (this.phase === 'dead' && this.phaseT > 0.3) this.next(); else if (this.phase === 'halftime' && this.phaseT > 0.5) this.secondHalf(); }
   toGoYards() { return Math.max(0, (this.first - this.los) * this.dir / YD); }
 
-  /** Put both elevens on the field for the called plays. */
+  /** The calls are in: both elevens to the line for them, or from the look they stand in already into the one he wants. */
   setPlay() {
-    const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir;
+    const sim = this.sim; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false; this.deploy(this.lined); this.shifting = this.lined; this.hasty = false; this.lined = false;
+    this.result = null; this.setPhase('presnap');
+    sim.emit('playCalled', { off: this.call.off.id, def: this.call.def.id });
+    this.motion = null; this.planned = this.call.auto ? Motion.plan(this) : null; if (this.planned && sim.settings.fast) { if (this.move(this.planned.side, this.planned.kind)) Motion.atOnce(this); this.planned = null; }
+  }
+  /** Where everybody stands for the two calls. shift: they are at the line already; who stands near walks over, the others come in a step away. */
+  deploy(shift = false) {
+    const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir; this.jumped = !shift; this.motion = null;
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
-    this.cov = 'base'; this.prot = 'base'; this.runoff(this.rush ? 'hurry' : undefined); this.rush = false;
+    this.cov = 'base'; this.prot = 'base';
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
-    this.place(o, A, dir); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir);
+    this.place(o, A, dir, shift); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir, shift); if (this.jumped) this.placed++;
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
     p.qb = by.QB.id; p.cov = this.cov; p.pump = null;
@@ -191,9 +210,6 @@ export class Game {
     // defense: the user controls the middle linebacker by default
     p.userDef = by.MLB ? by.MLB.id : by.FS.id;
     const b = sim.ball; b.state = 'dead'; b.holder = -1; b.p.x = this.ballX; b.p.y = 0.1; b.p.z = this.los; b.v.x = b.v.y = b.v.z = 0;
-    this.result = null; this.setPhase('presnap');
-    sim.emit('playCalled', { off: off.id, def: def.id });
-    this.motion = null; this.planned = this.call.auto ? Motion.plan(this) : null; if (this.planned && sim.settings.fast) { if (this.move(this.planned.side, this.planned.kind)) Motion.atOnce(this); this.planned = null; }
   }
   /** Sends a receiver in motion: side 1 = to the offense's right. */
   move(side, kind) { return this.phase === 'presnap' && Motion.send(this, side, kind); }
@@ -214,15 +230,16 @@ export class Game {
     e.ai.legs = routePoints(name, a.u, a.d, side).map((q) => { const w = sim.toWorld(q.u * YD, q.d * YD); w.x = clamp(w.x, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9); w.z = clamp(w.z, -FIELD.END_Z + 1, FIELD.END_Z - 1); return { x: w.x, z: w.z, how: q.how }; });
     e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
   }
-  place(team, spots, face) {
-    const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos));
+  place(team, spots, face, shift = false) {
+    const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos)), eleven = sim.players.slice(team * 11, team * 11 + 11), yaw = face > 0 ? 0 : Math.PI, who = shift ? eleven.map((e) => men.indexOf(e.entry)) : null; // who stays on the field keeps his body
     slots.forEach((slot, i) => {
-      const e = sim.players[team * 11 + i];
-      if (e.entry) e.entry.stamina = Math.min(1, e.stamina + 0.12);
-      dressEntity(e, men[i]); resetForPlay(e);
-      e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = spots[slot].stance; e.flank = Math.sign(spots[slot].u) * (e.side === 'O' ? 1 : -1);
-      sim.toWorld(spots[slot].u * YD, spots[slot].d * YD, _q);
-      e.p.x = _q.x; e.p.z = _q.z; e.yaw = face > 0 ? 0 : Math.PI; e.onField = true;
+      let k = i, same = false; if (shift) { k = who.indexOf(i); same = k >= 0; if (!same) { k = who.indexOf(-1); who[k] = i; } } const e = eleven[k], s = spots[slot];
+      if (e.entry && !shift) e.entry.stamina = Math.min(1, e.stamina + 0.12);
+      if (!same) dressEntity(e, men[i]); resetForPlay(e);
+      e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = s.stance; e.flank = Math.sign(s.u) * (e.side === 'O' ? 1 : -1); e.onField = true;
+      sim.toWorld(s.u * YD, s.d * YD, _q); if (!shift) { e.p.x = _q.x; e.p.z = _q.z; e.yaw = yaw; return; }
+      const dx = e.p.x - _q.x, dz = e.p.z - _q.z, far = hypot2(dx, dz); e.ai.home = { x: _q.x, z: _q.z, yaw, stance: s.stance, v: 6.5 }; if (far > 0.12) e.stance = null; if (same && far < STEP) return;
+      const r = Math.min(1, STEP * 0.8 / (far || 1)); e.p.x = _q.x + dx * r; e.p.z = _q.z + dz * r; e.v.x = -dx / (far || 1) * 4 * r; e.v.z = -dz / (far || 1) * 4 * r; e.yaw = yaw; this.jumped = true;
     });
   }
   /** Who blocks whom: linemen take the nearest rusher in order, a back takes the man left over. */
@@ -241,8 +258,11 @@ export class Game {
   }
   uOf(e) { const h = e.ai.home || e.p; return this.sim.toPlay(h.x, h.z, _q).u; }
 
+  /** Still on his way to where the play wants him. */
+  restless() { if (!this.shifting) return false; if (this.phaseT > 0.12 && this.sim.players.every((e) => !e.ai.home || hypot2(e.ai.home.x - e.p.x, e.ai.home.z - e.p.z) < 0.3) || this.phaseT > 0.9) this.shifting = false; return this.shifting; }
   snap() {
-    if (this.phase !== 'presnap' || atSnap(this)) return;
+    if (this.phase !== 'presnap') return; if (this.restless()) { this.hasty = true; return; } // he is quicker than his men: the ball comes as soon as they are set
+    if (atSnap(this)) return;
     const sim = this.sim, qb = sim.players[sim.play.qb]; this.notice = null;
     if (sim.play.special) { this.snapClock = this.clock; this.clockRunning = !isFree(sim.play.special.kind) && this.trying === null; startKick(this); this.setPhase('live'); this.playNo++; for (const e of sim.players) if (!['hold', 'kick', 'punt', 'cover', 'wall', 'return', 'hands'].includes(e.assign.role)) e.stance = null; if (sim.play.special.center >= 0) sim.emit('snap', { by: sim.play.special.center }); return; }
     Motion.snap(this); sim.play.snapped = true; sim.play.t = 0; this.snapClock = this.clock; this.clockRunning = this.trying === null;
@@ -258,7 +278,7 @@ export class Game {
     if (this.choice) { if (this.phaseT > 30) this.choose((this.choice.options.find((o) => o.primary) || this.choice.options[0]).id); return; }
     if (this.phase === 'playcall' || this.phase === 'presnap') { if (!s.practice) this.playClock = Math.max(0, this.playClock - dt); }
     if (this.phase === 'playcall') {
-      const wait = s.fast ? 0 : 0.4, late = this.playClock < 9;
+      const wait = s.fast || this.lined ? 0 : 0.4, late = this.playClock < 9;
       if (this.kickCalled) { const k = this.kickCalled; this.kickCalled = null; return this.unusual(k); }
       for (const [side, team] of [['O', this.possession], ['D', 1 - this.possession]]) {
         const key = side === 'O' ? 'off' : 'def';
@@ -266,13 +286,19 @@ export class Game {
       }
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
+      if (this.hasty && !this.restless()) { this.hasty = false; return this.snap(); }
       if (this.playClock <= 0 && this.mine(this.possession) && !s.practice && !sim.play.quick && !(sim.play.special && isFree(sim.play.special.kind))) return deadFoul(this, 'delay', sim.play.qb);
       const cpu = user !== this.possession || s.auto, sp = sim.play.special, moving = Motion.step(this, dt) || !!this.planned; if (this.planned && this.phaseT > 0.9) { this.move(this.planned.side, this.planned.kind); this.planned = null; }
       if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : 2.2) && !(moving && this.playClock > 2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
     } else if (this.phase === 'live') {
       sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this); else if (sim.play.quick) this.quick(); if (this.phase === 'live') officials(this, dt);
     } else if (this.phase === 'halftime') { if (this.phaseT > (s.fast ? 0 : 7)) this.secondHalf(); }
-    else if (this.phase === 'dead' && this.phaseT > (s.fast ? 0 : s.practice ? 2.2 : user === null || s.auto ? 2.6 : 5)) this.next();
+    else if (this.phase === 'dead' && this.phaseT > this.rest()) this.next();
+  }
+  /** Seconds the picture stays on the end of a play: long enough to see who is under there and what it was worth. hold: somebody shows it again. */
+  rest() {
+    const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; if (s.user === null || s.auto) return 2.6; if (this.hold) return 9;
+    return !r ? 1.2 : r.why === 'touchdown' ? 2.8 : r.turnover || r.why === 'safety' ? 2.2 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {

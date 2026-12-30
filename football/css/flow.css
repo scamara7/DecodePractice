@@ -1,0 +1,67 @@
+/* How a game flows: the cards for the next play over the living field, the Snap button where the card was, and what the last play
+   was worth. White like a coach's wristband, black ink, the pick in the yellow of a flag. Never more than the lower third. */
+.sheet { display: none; position: absolute; left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); bottom: calc(var(--sb) + .4rem); grid-template: 'tabs tools' auto 'hand hand' auto / minmax(0, 1fr) auto; gap: .3rem .3rem; pointer-events: auto; }
+.sheet.show { display: grid; }
+.sheet .tabs { grid-area: tabs; display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; border: 0; background: rgba(12, 12, 13, .78); touch-action: pan-x; }
+.sheet .tabs button { flex: 0 0 auto; min-height: max(2.6rem, 42px); padding: 0 .8rem; border: 0; color: var(--dim); font-size: .98rem; font-weight: 720; font-stretch: 84%; white-space: nowrap; }
+.sheet .tabs button.on { background: none; color: var(--paper); box-shadow: inset 0 -.2rem 0 var(--flag); }
+.sheet-t { grid-area: tools; display: flex; background: rgba(12, 12, 13, .78); }
+.sheet-t .tool { min-height: max(2.6rem, 42px); padding: 0 .7rem; color: var(--paper); font-size: .95rem; } .sheet-t .tool + .tool { padding-left: .1rem; }
+.sheet-t .tool.on { color: var(--flag); } .sheet-t .tos s { width: .32rem; height: .85rem; }
+.hand { grid-area: hand; display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; touch-action: none; }
+.pick { --paper: #fff; --ink: #0c0c0d; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; height: 6.15rem; background: var(--paper); color: var(--ink); overflow: hidden; box-shadow: 0 .1rem .7rem rgba(0, 0, 0, .45); touch-action: none; }
+.pick .art { height: 100%; min-height: 0; padding: .15rem .2rem 0; }
+.pick > span { display: block; padding: .1rem .55rem .42rem; min-width: 0; }
+.pick b { display: block; font-size: 1.14rem; line-height: 1.05; font-weight: 870; font-stretch: 96%; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick i:not(.pk) { display: block; margin-top: .06rem; font-size: .86rem; line-height: 1.1; font-weight: 600; font-stretch: 86%; color: #3b3d41; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick.hl { --paper: var(--flag); } .pick.hl i { color: #2c2600; }
+.pick:active { --paper: var(--flag); transform: scale(.97); }
+.pick > .pk { position: absolute; left: .35rem; top: .35rem; z-index: 1; }
+.sheet .turn, .sheet .leaf { display: none; }
+.sheet.show .pick { animation: deal .2s cubic-bezier(.2, .8, .2, 1) backwards; } .pick:nth-child(2) { animation-delay: .025s !important; } .pick:nth-child(3) { animation-delay: .05s !important; } .pick:nth-child(4) { animation-delay: .075s !important; }
+.hand[data-from=l] { --deal: -3rem; } .hand[data-from=r] { --deal: 3rem; }
+@keyframes deal { from { transform: translate(var(--deal, 0), 1.4rem); opacity: 0; } }
+
+/* The card he tapped is the Snap button now: the same place, the same thumb. */
+.go { display: none; position: absolute; place-content: center; text-align: center; background: var(--flag); color: var(--ink); pointer-events: auto; touch-action: none; box-shadow: 0 .1rem .9rem rgba(0, 0, 0, .5); }
+.go.show { display: grid; animation: ready .16s cubic-bezier(.2, .8, .2, 1.4); }
+.go b { font-size: 2.3rem; line-height: .95; font-weight: 900; font-stretch: 104%; letter-spacing: -.02em; }
+.go span { font-size: .95rem; line-height: 1.1; font-weight: 700; font-stretch: 88%; }
+.go:active { background: #fff; }
+@keyframes ready { from { transform: scale(.9); } }
+.snapping .cluster[data-mode=offPre] { bottom: calc(var(--sb) + 13.6rem); height: 4rem; } .snapping .cluster[data-mode=offPre] .rb:not(.s1) { display: none; } .snapping .cluster[data-mode=offPre] .s1 { right: 0; bottom: 0; }
+
+/* ======== a phone held sideways: four in a row ======== */
+[data-layout=short] .sheet { gap: .25rem .3rem; } [data-layout=short] .hand { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+[data-layout=short] .pick { height: 5.5rem; } [data-layout=short] .sheet :is(.tabs button, .tool) { min-height: 2.2rem; }
+[data-layout=short] .snapping .cluster[data-mode=offPre] { bottom: calc(var(--sb) + 6.5rem); }
+
+/* ======== a big screen: four in a row on the score ======== */
+[data-layout=wide] .sheet { left: calc(50% - 33rem); right: auto; bottom: var(--over); width: 66rem; grid-template: 'hand hand' auto 'tabs tools' auto / minmax(0, 1fr) auto; gap: .45rem 1.5rem; }
+[data-layout=wide] .hand { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+[data-layout=wide] .pick { height: 9.4rem; } [data-layout=wide] .pick b { font-size: 1.36rem; } [data-layout=wide] .pick i:not(.pk) { font-size: 1rem; } [data-layout=wide] .pick > span { padding: .15rem .8rem .55rem; }
+[data-layout=wide] .sheet .tabs { align-items: center; gap: .2rem; background: none; } [data-layout=wide] .sheet-t { background: none; }
+[data-layout=wide] .sheet :is(.tabs button, .tool) { min-height: 2rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); }
+.ui[data-layout=wide]:not([data-device=touch]) .pick:is(:hover, :focus) { --paper: var(--flag); outline: 0; transform: translateY(-.3rem); }
+[data-layout=wide] .turn { display: grid; place-items: center; position: absolute; top: 0; height: 9.4rem; width: 3rem; color: rgba(255, 255, 255, .85); } [data-layout=wide] .turn.l { right: 100%; } [data-layout=wide] .turn.r { left: 100%; } [data-layout=wide] .sheet:not(.many) .turn { visibility: hidden; }
+.tablet .sheet { left: 50%; right: auto; width: 32rem; margin-left: -16rem; }
+
+/* ---- what it was worth: a moment after the whistle, on the edge where the next cards will lie ---- */
+.result.brief { border-top: 0; } .result.brief :is(.res-gauges, .res-coach, .res-who, .res-rows) { display: none; }
+.result.brief .res-act :is([data-ui=film], .again) { display: none; }
+.ui:not([data-layout=wide]) .result.brief.show { display: grid; grid-template: 'head act' auto / minmax(0, 1fr) auto; background: rgba(12, 12, 13, .86); box-shadow: inset .4rem 0 0 var(--team); animation: worth .16s cubic-bezier(.2, .8, .2, 1); }
+.ui:not([data-layout=wide]) .brief .res-head { grid-area: head; gap: .8rem; padding: .7rem .4rem .75rem 1.1rem; } .ui:not([data-layout=wide]) .brief .res-fig { font-size: 5rem; } .ui:not([data-layout=wide]) .brief .res-head h2 { font-size: 1.75rem; line-height: 1; }
+.ui:not([data-layout=wide]) .brief .res-act { grid-area: act; display: flex; width: auto; } .ui:not([data-layout=wide]) .brief .res-act .btn { min-height: 100%; background: none; padding: 0 .9rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .85rem; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
+.brief[data-tone=flag] { box-shadow: inset .4rem 0 0 var(--flag) !important; }
+[data-layout=short] .result.brief.show { right: auto; min-width: 26rem; } [data-layout=short] .brief .res-fig { font-size: 4.2rem !important; } [data-layout=short] .brief .res-head { padding: .45rem .4rem .5rem 1.1rem !important; }
+@keyframes worth { from { transform: translateX(-1.5rem); opacity: 0; } }
+/* ... and one line of it over the next cards. */
+.sheet { grid-template: 'was was' auto 'tabs tools' auto 'hand hand' auto / minmax(0, 1fr) auto; }
+.was { grid-area: was; display: none; align-items: center; gap: .5rem; min-width: 0; padding: .1rem .1rem .1rem .2rem; margin-top: -1rem; padding-top: 1rem; color: var(--paper); text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); }
+.was.on { display: flex; animation: worth .2s ease-out; }
+.was b { font-size: 1.7rem; line-height: 1; } .was[data-tone=good] b { color: #7dff9a; } .was[data-tone=bad] b { color: #ff8a7a; }
+.was > span { font-size: 1.1rem; line-height: 1.1; font-weight: 800; font-stretch: 96%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .was > i { display: none; }
+.was em { display: flex; align-items: center; gap: .1rem; margin-left: auto; padding: .28rem .35rem .3rem .65rem; background: rgba(12, 12, 13, .78); font-size: .95rem; line-height: 1; font-weight: 740; text-shadow: none; } .was em .ic { width: 1.05rem; height: 1.05rem; }
+[data-layout=wide] .sheet { grid-template: 'was was' auto 'hand hand' auto 'tabs tools' auto / minmax(0, 1fr) auto; }
+[data-layout=wide] .was > i { display: block; flex: 1; min-width: 0; margin-left: .5rem; font-size: 1.02rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-layout=wide] .was > span { flex: none; }
+[data-layout=wide] .turn { top: auto; bottom: 2.45rem; }

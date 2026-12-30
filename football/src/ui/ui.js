@@ -31,7 +31,7 @@ import { inkOn } from './color.js';
 import { createReads } from './reads.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'flow'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -74,11 +74,11 @@ export function createUI(rootElement, bus) {
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, reads.el, callouts.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -121,12 +121,12 @@ export function createUI(rootElement, bus) {
 
     schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
-    env.sheetOpen = !!m.playSheet && !covered;
+    if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
     bug.update(m);
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
-    sheet.update(m, covered);
+    sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet || panels.modal);
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
@@ -178,13 +178,13 @@ export function createUI(rootElement, bus) {
     else if (name === 'timeout') bus.emit('timeout');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
-    else if (name === 'next') bus.emit('next', {});
-    else if (name === 'again') { const a = model?.result?.again; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
+    else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
+    else if (name === 'again') { const a = (env.why ? model?.last : model?.result)?.again; env.why = false; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-ui]'); if (b) command(b.dataset.ui); });
 
   // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
-  const onward = (e) => { if (still > 0.9 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
+  const onward = (e) => { if (still > 0.45 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
   addEventListener('pointerdown', onward, { passive: true });
   // The mouse brings out what only a mouse needs, and takes it away again.
   let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
@@ -197,7 +197,7 @@ export function createUI(rootElement, bus) {
     if (school.open) return school.el;
     if (sheet.open) return sheet.el;
     if (panels.open) return panels.el;
-    return model?.result ? post.el : null;
+    return model?.result || env.why ? post.el : null;
   };
   const focus = createFocus(scope);
 
@@ -229,7 +229,7 @@ export function createUI(rootElement, bus) {
     else if (film.open) bus.emit('film', { on: false });
     else if (school.open) bus.emit('school', { act: 'leave' });
     else if (panels.open && !panels.modal) panels.close();
-    else if (sheet.open) bus.emit('pause');
+    else if (env.why) env.why = false; else if (sheet.open) bus.emit('pause');
   }
 
   /** A short notice. During a game it is spoken in the one line of talk, in a menu it stands at the lower edge. */
@@ -254,7 +254,7 @@ export function createUI(rootElement, bus) {
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),
-    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
+    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
     ready, env, root,
     dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },

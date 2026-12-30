@@ -14,7 +14,7 @@ import { headPaint, HAND } from './athlete-head.js';
 /** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
 const vertexHead = (paint, header) => /* glsl */`
 attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
-attribute vec2 aWho;       // row of this person, how tall he stands in the picture in pixels
+attribute vec2 aWho;       // row of this person, how far he lets the light through 0..1
 uniform highp sampler2D uBones, uLook, uHeads;
 vec3 athNormal, athPosition, athBind, athTurn; float athSky = -1.0;      // athSky: open sky when it differs from the file
 // How far the belly stands out at height y of the trunk
@@ -125,7 +125,7 @@ varying vec3 vBind, vBindNormal;
 varying vec4 vPaint;            // two painting coordinates, open sky 0..1, inside of the garment 0..1
 // The same at all corners of a triangle, and still not "flat": with flat ones the browsers on Macs, iPhones and Windows take
 // every draw call apart (they rewrite the index list or add a geometry shader), which costs more than everything else here.
-varying vec2 vWho;              // part, person
+varying vec2 vWho;              // part, person (and how far he lets the light through, as a fraction)
 varying vec4 vWork0, vWork1;    // how he stands, see stance() in athlete-folds.js
 `;
 
@@ -226,19 +226,24 @@ const skinned = {
 };
 const swap = (source, table) => Object.entries(table).reduce((s, [a, b]) => { if (!s.includes(a)) throw new Error(`three.js shader has no ${a}`); return s.replace(a, b); }, source);
 
-/** Material for the picture. uniforms is shared by all levels of detail. hair: the same for the meshes of hair, the only ones with holes. */
-export function athleteMaterial(header, uniforms, hair = false) {
+/** Material for the picture. uniforms is shared by all levels of detail. kind: 'HAIR_MESH' for the meshes of hair, the only ones with holes; 'THIN' for a man who stands in the lens and is drawn in dots. */
+export function athleteMaterial(header, uniforms, kind = '') {
   const P = header.paint, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide });   // both sides: a lifted arm shows the inside of the jersey
-  if (hair) m.defines.HAIR_MESH = '';
+  if (kind) m.defines[kind] = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = swap(s.vertexShader, {
       '#include <common>': '#include <common>\n' + vertexHead(P, header) + vertexVaryings, ...skinned,
-      '#include <project_vertex>': `#include <project_vertex>\n vBind = athBind; vBindNormal = athTurn; vPaint = vec4(aPaint.yz * 1e-4, athSky < 0.0 ? mod(aPaint.w, 256.0) / 255.0 : athSky, floor(aPaint.w / 256.0) * 0.01); vWho = vec2(aPaint.x, aWho.x); vWork0 = texelFetch(uBones, ivec2(${TEXELS}, int(aWho.x + 0.5)), 0); vWork1 = texelFetch(uBones, ivec2(${TEXELS + 1}, int(aWho.x + 0.5)), 0);`,
+      '#include <project_vertex>': `#include <project_vertex>\n vBind = athBind; vBindNormal = athTurn; vPaint = vec4(aPaint.yz * 1e-4, athSky < 0.0 ? mod(aPaint.w, 256.0) / 255.0 : athSky, floor(aPaint.w / 256.0) * 0.01); vWho = vec2(aPaint.x, aWho.x + aWho.y * 0.45); vWork0 = texelFetch(uBones, ivec2(${TEXELS}, int(aWho.x + 0.5)), 0); vWork1 = texelFetch(uBones, ivec2(${TEXELS + 1}, int(aWho.x + 0.5)), 0);`,
     });
     s.fragmentShader = swap(s.fragmentShader, {
       '#include <common>': '#include <common>\n' + fragmentHead(P, header.joints, header.bones.indexOf('head') * 3),
       '#include <color_fragment>': 'Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt); diffuseColor.rgb = pt.color;',
+      // last of all, so that the slopes of what is painted are still those of a whole surface
+      '#include <dithering_fragment>': `#include <dithering_fragment>
+        #ifdef THIN
+        if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < (fract(vWho.y + 0.02) - 0.02) / 0.45) discard;
+        #endif`,
       '#include <roughnessmap_fragment>': 'float roughnessFactor = clamp(pt.rough, 0.04, 1.0);',
       '#include <metalnessmap_fragment>': 'float metalnessFactor = pt.metal;',
       // A side counts as the inside only when the smooth normal says so too: thinned meshes have a few folded slivers.

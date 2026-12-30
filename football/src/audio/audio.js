@@ -16,7 +16,6 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   let lastPads = 0, padsIn = 0, lastPhase = '', tick = 0, chantOn = null, flagSeen = null, scatter = 0, tune = false, warm = 0;
   const rand = () => { x = (x + 0x6d2b79f5) >>> 0; let y = Math.imul(x ^ (x >>> 15), x | 1); y ^= y + Math.imul(y ^ (y >>> 7), y | 61); return ((y ^ (y >>> 14)) >>> 0) / 4294967296; }, rnd = (a, b) => a + rand() * (b - a), chance = (p) => rand() < p;
   const awake = () => (!!desk && ctx.state === 'running' && !closed) || !!reelOf;
-  if (typeof fetch === 'function' && typeof window !== 'undefined') setTimeout(prefetch, 400);
 
   // ---------------------------------------------------------------- cues
   function cue(c) { if (reelOf) reelOf.push({ at: r3(T - from), ...c }); if (desk && !closed && ctx.state === 'running') desk.cue(c, ctx.currentTime); }
@@ -144,7 +143,11 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   function people(b) { if (T < scatter) return; const L = b.L || 0; scatter = T + rnd(0.5, 2.6) * (1.3 - 0.8 * L); if (b.hush > 0.5 && chance(0.6)) return; play('crowd', chance(0.7) ? 'whoop' : 'clap', { gain: rnd(0.05, 0.16) * (0.6 + L), pan: rnd(-1, 1), rate: rnd(0.82, 1.22), bus: 'crowd', rank: 0 }); }
 
   const api = {
-    unlock() { closed = false; const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
+    /** Fetch the files before anybody taps, once nothing more urgent is on the line. */
+    load: prefetch,
+    unlock() {
+      closed = false; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* an iPhone plays pages softly like a key click otherwise: silent whenever its ring switch is off */ }
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
     suspend() { closed = true; ctx?.suspend?.(); }, resume() { closed = false; ctx?.resume?.()?.catch?.(() => {}); },
     setVolumes(v) { for (const k in v) if (Number.isFinite(v[k])) lvl[k] = v[k]; if (ctx || reelOf) cue({ k: 'v', ...lvl }); },
     /** Take everything down from now on: what is sounding already is written at second 0. */

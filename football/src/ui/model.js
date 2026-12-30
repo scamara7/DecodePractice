@@ -102,6 +102,7 @@ export const CAMERAS = [
 export const DEFAULT_SETTINGS = {
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60, speedNotes: true,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
+  passing: 'tap', moves: 'swipe', handling: 'quick',
   throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false, deadZone: 0.35,
   haptics: true, leftHanded: false, showPad: false,
   master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,
@@ -117,7 +118,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, kick: '', spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', lineup: 0, live: false, loose: false, alarm: '', at: '', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, callouts: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
+    passing: null, runner: null, kick: null, result: null, last: null, callouts: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
     choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

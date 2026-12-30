@@ -86,7 +86,8 @@ void paintArm(inout Paint o, inout Where w) {
   sheet = mix(vec3(0.70), vec3(0.64, 0.56, 0.30), step(fract(line.y * 0.5), 0.5)) * (1.0 - 0.6 * words);
   cc.rgb *= (1.0 - 0.18 * smoothstep(0.75, 1.0, abs(sin(u * 260.0 + p.x * 40.0))) * step(abs((p.x > 0.0 ? w.gear.x : w.gear.y) - ${f(ARM.tape)}), 0.5)) * (1.0 - 0.25 * clamp(1.0 - edge * 167.0, 0.0, 1.0));
   o.height = cloth * grit(vec3(p.x * 1.25, u * 2.97, p.z * 1.25)) * (0.0009 + 0.0026 * clamp(1.22 - abs(u - 0.305) * 11.1, 0.0, 1.0)) * min(w.wide / (abs(dot(d, w.gx)) + abs(dot(d, w.gy)) + 1e-6), 1.0);      // where a bent arm presses them together they would be scribble`}
-  o.color = mix(o.color, mix(cc.rgb, sheet, card), cloth); o.rough = mix(o.rough, mix(0.70, 0.30, card), cloth); o.sheen = cloth * 0.35; o.skin = 1.0 - cloth; o.slope *= 1.0 - 0.45 * cloth;
+  float pale = cc.g * cloth;      // a white sleeve under the lamps burnt out and lost the arm in it: it is painted darker, gleams less and shows more of the muscles
+  o.color = mix(o.color, mix(min(cc.rgb, vec3(0.62)), sheet, card), cloth); o.rough = mix(o.rough, mix(0.70, 0.30, card), cloth); o.sheen = 0.35 * cloth - 0.28 * pale; o.skin = 1.0 - cloth; o.slope *= 1.0 - 0.45 * cloth + 0.35 * pale;
   // gloves: the back in the glove's colour with a second one in the seams, the palm in leather
   float make = fract(w.seed * 41.0); vec3 second = slot(${SLOT.number}).rgb, skin_ = mix(glove.rgb * 0.86, make > 0.62 ? glove.rgb * 0.72 : glove.rgb * 0.30 + 0.012, palm);
   ${fine`skin_ = mix(skin_, palm < 0.5 && make < 0.40 ? glove.rgb * 0.55 + 0.02 : second, seam.y * mix(step(0.2, make), 0.85, palm)); skin_ = mix(skin_, dot(glove.rgb, vec3(0.3, 0.6, 0.1)) < 0.10 ? skin_ + 0.035 : skin_ * 0.42, seam.x * 0.8) * seam.z;`}

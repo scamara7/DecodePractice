@@ -116,7 +116,7 @@ export const START = {
  "src/render/athlete-cloth.js": 23145,
  "src/render/athlete-cuts.js": 14029,
  "src/render/athlete-folds.js": 4916,
- "src/render/athlete-head.js": 26890,
+ "src/render/athlete-head.js": 27101,
  "src/render/athlete-look.js": 20720,
  "src/render/athlete-mesh.js": 10139,
  "src/render/athlete-parts.js": 4124,

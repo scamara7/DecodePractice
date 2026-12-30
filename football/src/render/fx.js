@@ -99,8 +99,8 @@ export class Effects {
   thud(x, z, vx, vz, v) {
     const k = Math.min(1, Math.max(0.1, (v - 1) / 2.6)), f = this.amount, wet = this.weather === 'rain', snow = this.weather === 'snow', plastic = this.group.userData.plastic, u = vx * 0.35, w = vz * 0.35;
     if (!this.film) this.group.userData.marks.push({ x, z, r: 0.55 + 0.25 * k, kind: 'slide', strength: 0.35 + 0.15 * k });
-    this.spray(Math.round((10 + 62 * k) * f), x, z, u, w, { r: 0.32, out: 1.1 + 1.9 * k, up: 1.4 + 2.3 * k, size: 0.011 });            // a crown of it, thrown outwards from under him
-    this.spray(Math.round((1 + 17 * k) * f), x, z, u, w, { r: 0.26, out: 0.7 + 1.1 * k, up: 1.8 + 2.3 * k, size: 0.022 + 0.018 * k, clods: true });
+    this.spray(Math.round((14 + 80 * k) * f), x, z, u, w, { r: 0.32, out: 1.1 + 1.9 * k, up: 1.4 + 2.3 * k, size: 0.011 });            // a crown of it, thrown outwards from under him
+    this.spray(Math.round((2 + 24 * k) * f), x, z, u, w, { r: 0.26, out: 0.7 + 1.1 * k, up: 1.8 + 2.3 * k, size: 0.022 + 0.018 * k, clods: true });
     const dust = snow ? [0.92, 0.95, 1] : wet ? [0.72, 0.78, 0.82] : plastic ? [0.20, 0.20, 0.20] : [0.50, 0.44, 0.31];
     for (let i = 0, n = Math.round((2 + 9 * k) * Math.min(1, 0.4 + f)); i < n; i++) { const a = rnd(0, 6.28), s = rnd(0.4, 1.5) * (0.5 + k); this.haze.spawn(x + Math.cos(a) * 0.25, rnd(0.06, 0.18), z + Math.sin(a) * 0.25, vx * 0.22 + Math.cos(a) * s, rnd(0.2, 0.7), vz * 0.22 + Math.sin(a) * s, { life: rnd(0.7, 1.4), size: rnd(0.09, 0.18), grow: rnd(0.4, 0.8), gravity: 0.05, drag: 2.6, color: dust, alpha: (snow ? 0.32 : wet ? 0.18 : 0.20) * (0.4 + 0.6 * k), shape: 0 }); }
   }

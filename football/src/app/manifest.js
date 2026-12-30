@@ -151,7 +151,7 @@ export const START = {
  "src/sim/body.js": 32109,
  "src/sim/contact.js": 4796,
  "src/sim/kick.js": 9160,
- "src/sim/move.js": 16283,
+ "src/sim/move.js": 16278,
  "src/sim/moves.js": 13364,
  "src/sim/play-ball.js": 12189,
  "src/sim/player.js": 2617,

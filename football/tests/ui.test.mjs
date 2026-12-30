@@ -2,7 +2,6 @@
 // controls, which run here against a stand-in document made of plain event targets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBus } from '../src/ui/bus.js';
 import { awake, conflicts, defaultKeys, CONTROLS, CONTROL, PAD } from '../src/input/bindings.js';
 import { TIPS, createLearned, createTips, dueTip, stay } from '../src/ui/learned.js';
 import { pickLayout } from '../src/ui/layout.js';
@@ -12,7 +11,8 @@ import { gaugeHTML } from '../src/ui/ruler.js';
 import { clockText, ordinal, quarterText } from '../src/ui/dom.js';
 import { TEAMS } from '../src/football/teams.js';
 import { inkOn, contrast } from '../src/ui/color.js';
-import { createInput, shape, flickDir } from '../src/input/input.js';
+import { shape, flickDir } from '../src/input/input.js';
+import { createGlass, El } from '../tools/play/glass.js';
 import { feelOf } from '../src/input/feel.js';
 
 test('no two controls fire together on the default keys or on a pad', () => {
@@ -94,31 +94,7 @@ test('stick shaping', () => {
 });
 
 // ---------------------------------------------------------------- controls
-class El extends EventTarget {
-  constructor(data = {}) { super(); this.dataset = data; this.style = {}; const c = new Set(); this.classList = { add: (...x) => x.forEach((i) => c.add(i)), remove: (...x) => x.forEach((i) => c.delete(i)), toggle: (x, on) => (on ? c.add(x) : c.delete(x)), contains: (x) => c.has(x) }; }
-  closest(sel) { return (sel.includes('data-act') && (this.dataset.act || this.dataset.hold)) || (sel.includes('data-look') && !sel.includes('data-act') && this.dataset.look) ? this : null; }
-  contains() { return true; }
-  querySelector() { return null; } querySelectorAll() { return []; }
-  getBoundingClientRect() { return { left: 0, top: 0, width: 390, height: 844 }; }
-  setPointerCapture() {}
-}
-function rig(pads = []) {
-  const win = new EventTarget(), doc = new El(), root = new El(), canvas = new El(), bus = createBus(), heard = [];
-  doc.documentElement = new El(); doc.body = new El();
-  let t = 1000;
-  const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
-  set('window', win); set('document', doc); set('innerWidth', 390); set('innerHeight', 844); set('matchMedia', () => ({ matches: true })); set('getComputedStyle', () => ({ fontSize: '16px' }));
-  set('navigator', { getGamepads: () => pads }); let next = null; set('requestAnimationFrame', (f) => { next = f; return 1; }); set('cancelAnimationFrame', () => {}); set('performance', { now: () => t });
-  bus.on('*', (p, name) => heard.push([name, p]));
-  const input = createInput(canvas, root, bus);
-  const fire = (target, type, o = {}) => { const e = new Event(type, { cancelable: true }); for (const k in o) Object.defineProperty(e, k, { value: o[k] }); target.dispatchEvent(e); return e; };
-  const key = (type, code, o) => fire(win, type, { code, ...o });
-  const touch = (type, id, x, y, on = canvas) => fire(type === 'pointerdown' ? doc : win, type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', ...(type === 'pointerdown' ? { target: on } : {}) });
-  /** One tick of the simulation: read the actions, then empty them, exactly as Sim.step does. */
-  const take = (mode) => { const c = input.poll(mode), a = c.actions; c.actions = []; return a; };
-  const frame = () => { const f = next; next = null; f?.(); };
-  return { frame, input, bus, heard, key, touch, take, fire, win, wait: (ms) => { t += ms; } };
-}
+const rig = (pads = []) => createGlass({ pads });
 
 test('a key press is one action, however many frames or repeats it lasts', () => {
   const r = rig();

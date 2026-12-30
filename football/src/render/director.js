@@ -82,8 +82,8 @@ const SHOTS = {
   pass(c, s) {
     const big = BIG(c), G = glass(c), qb = c.qb || c.ball, d = c.dir, pre = !c.live, f = c.focus || c.receivers[0] || c.ball, o = pre ? 0 : smooth((c.t - 0.3) / 1.4);
     if (c.aspect >= 1.25) { // a longer lens at the snap: big men, the line in the lower third. It opens as the routes run out
-      const fov = lerp(big ? 40 : 46, big ? 48 : 52, o), k = clamp((f.x - qb.x) * lerp(0.005, 0.010, o), -0.2, 0.2); F.clear().man(qb, big ? GLASS.passer : G.low).man(f, big ? GLASS.read : G.high); for (const r of c.receivers) F.man(r, G.high);
-      return hold(c, s, d > 0 ? k : Math.PI - k, -lerp(0.20, 0.19, o), fov, stand(fov, 0.255), stand(fov, 0.235), 4.4, ZERO, { keep: 4, most: stand(fov, 0.22), hy: big ? 1 : 0.85 });
+      const fov = lerp(big ? 40 : 46, big ? 48 : 52, o), k = clamp((f.x - qb.x) * lerp(0.005, 0.010, o), -0.2, 0.2), back = pre && c.deep ? (qb.z - c.deep.z) * d : 0, from = back > 1 ? back + stand(fov, 0.36) : 0; F.clear().man(qb, big ? GLASS.passer : G.low).man(f, big ? GLASS.read : G.high); for (const r of c.receivers) F.man(r, G.high); // (until the snap a back who stands behind the passer does not stand in the lens)
+      return hold(c, s, d > 0 ? k : Math.PI - k, -lerp(0.20, 0.19, o), fov, Math.max(from, stand(fov, 0.255)), Math.max(from, stand(fov, 0.235)), 4.4, ZERO, { keep: 4, most: Math.max(from, stand(fov, 0.22)), hy: big ? 1 : 0.85 });
     }
     // A picture that is not wide: the camera swings away from the man he looks at until both are in it, and falls back as the routes run out. The closest
     // place is known for every heading, so a few headings are tried; the others count as company, the next one he should look at most.
@@ -106,7 +106,7 @@ const SHOTS = {
   line(c, s) {
     const tall = c.aspect < 1, square = SQUARE(c), near = tall && c.chosen, w = tall ? (square ? (near ? PICK.nigh : PICK.square) : near ? PICK.near : PICK.tall) : BIG(c) ? PICK.wide : PICK.short, d = c.dir * s.side, mine = s.side > 0, q = c.qb || c.ball, b = mine && c.deep && Math.abs(c.deep.x - q.x) + Math.abs(c.deep.z - q.z) > 0.3 ? c.deep : null;
     const k = Math.min(12, s.t) * 0.006 + (b ? behind(b, q) : 0);
-    _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(mine ? q : c.user || c.ball, !tall || square ? w : near ? PICK.midst : PICK.mid); if (b) F.man(b, w); F.man(_h, w);
+    _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(mine ? q : c.user || c.ball, !tall || square ? w : near ? PICK.midst : PICK.mid); if (b) F.man(b, tall && !square ? w : PICK.back); F.man(_h, w);
     return hold(c, s, d > 0 ? k : Math.PI - k, -by(c, 0.30, 0.17, 0.20), by(c, 58, 38, 42), near ? 6.6 : square ? 7.4 : tall ? 8.4 : 8.2, near ? 10.5 : tall ? 13 : 14, 3, ZERO, { keep: b ? 6 : 4, most: 17, hy: square ? 0.8 : tall ? 0.3 : 0.4 });
   },
   // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.
@@ -174,7 +174,7 @@ const SHOTS = {
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
     const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
-    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0.25); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
     return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },
   // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.
@@ -217,6 +217,7 @@ const PICK = {                                              // what the cards le
   tall: [-0.80, 0.80, -0.30, 0.50], near: [-0.80, 0.80, -0.54, 0.50],                                              // the cards are gone: the camera moves in until the snap
   mid: [-0.36, 0.36, -0.30, 0.50], midst: [-0.36, 0.36, -0.54, 0.50],                                              // the passer stays in the middle
   square: [-0.86, 0.86, -0.48, 0.66], nigh: [-0.86, 0.86, -0.66, 0.66], short: [-0.80, 0.80, -0.30, 0.47], wide: [-0.80, 0.80, -0.32, 0.74],
+  back: [-0.86, 0.86, -0.66, 0.08],                                                                                // a back deep behind them is the nearest man, and no more than three eighths of the picture
 };
 const behind = (b, q) => 0.16 * smooth(clamp01((1 - Math.abs(b.x - q.x)) / 0.5)) * smooth(clamp01((Math.abs(b.z - q.z) - 1) / 1.8)); // a back straight behind the quarterback: a step to the side, and both are seen
 const lies = (m) => clamp((m.y ?? 1) * 2, 0.9, 1.9); // how high he reaches now: a man on the ground is no two metres tall

@@ -10,7 +10,7 @@ import { clamp } from './dom.js';
 export function pickLayout(w, h) {
   if (h > w * 1.02) {
     const tablet = w >= 600;
-    return { kind: 'tall', tablet, u: tablet ? clamp(Math.min(w / 540, h / 820), 1, 4) : clamp(w / 390, 0.82, 1.2) };
+    return { kind: 'tall', tablet, u: tablet ? clamp(Math.min(w / 690, h / 820), 0.87, 4) : clamp(w / 390, 0.82, 1.2) };
   }
   if (h < 520) return { kind: 'short', tablet: false, u: clamp(Math.min(h / 380, w / 760), 0.84, 1.3) };
   return { kind: 'wide', tablet: false, u: clamp(Math.min(w / 1440, h / 810), 0.94, 6) };

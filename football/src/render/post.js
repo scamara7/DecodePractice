@@ -364,7 +364,7 @@ class Buffers {
  *   post.setSize(innerWidth, innerHeight);               // CSS pixels, again on every resize
  *   post.render(dt, { focusDist: 12, dof: 0 });          // once per frame, instead of renderer.render
  *
- * Options of render: camera (another one than usual), dof 0..1 with focusDist in metres, fade 0..1 (to black),
+ * Options of render: camera (another one than usual), shot (another number after a cut: nothing is smeared then), dof 0..1 with focusDist in metres, fade 0..1 (to black),
  * exposure (a multiplier), vignette, grain, sharpen (overrides). quality is the object from createQuality, or a tier name.
  */
 export function createPost(renderer, scene, camera, quality) {
@@ -452,7 +452,7 @@ export function createPost(renderer, scene, camera, quality) {
     setLens(f, cam, b); f.uniforms.uLens.value.set(...l); f.uniforms.tMap.value = b.scene.texture; f.uniforms.uTexel.value.set(1 / b.width, 1 / b.height); f.draw(renderer, first);
     if (moves) {
       const m = b.moving, v = pass('speed'), t = pass('fastest'), p = pass('move'), u = p.uniforms;
-      motion.aim(cam, o.dt, m.speed, b.scene.depthTexture); setLens(v, cam, b); v.draw(renderer, m.speed); motion.draw(m.speed, cam);
+      motion.aim(cam, o.dt, m.speed, b.scene.depthTexture, o.shot); setLens(v, cam, b); v.draw(renderer, m.speed); motion.draw(m.speed, cam);
       t.uniforms.tMap.value = m.speed.texture; t.uniforms.uStep.value = TILE; t.draw(renderer, m.tile); t.uniforms.tMap.value = m.tile.texture; t.uniforms.uStep.value = 1; t.draw(renderer, m.around);
       u.tMap.value = color; u.tSpeed.value = m.speed.texture; u.tFastest.value = m.around.texture; u.uTexel.value.set(tx, ty); p.draw(renderer, m.moved); color = moved = m.moved.texture;
     }

@@ -41,10 +41,10 @@ const BIG = (c) => !TALL(c) && !c.thumbs; // a television: low and close behind 
 const F = new Framing(), HEADINGS = 29, STEP = 3 * DEG, COST = new Float64Array(HEADINGS), heading = (i) => (i - (HEADINGS - 1) / 2) * STEP; // the headings the passing camera chooses from
 /** From how far off a man at play takes up that share of the height of the picture, metres: bent a little, and seen from above. The shots say how large he is to be, not where the camera stands. */
 const stand = (fov, share) => 0.8 / (Math.tan(fov * DEG / 2) * share);
-/** The closest camera for the men in F, looking along yaw and pitch, through the lens as it is now (it may still be on its way). near, far: metres from the first of them. v: how fast he moves. */
+/** The closest camera for the men in F, looking along yaw and pitch, through the lens as it is now (it may still be on its way). near, far: metres from the first of them. v: how fast he moves. depth: the point the rig is hung on is no further in front of the lens than that. */
 function hold(c, s, yaw, pitch, fov, near, far, w, v = ZERO, opt = {}) {
-  const back = room(F.a[0], F.a[2], yaw, pitch); if (opt.most > back) opt.most = Math.max(back, near * s.zoom); const o = F.solve(yaw, pitch, Math.tan((s.fresh ? fov : s.fov) * DEG / 2), c.aspect, near * s.zoom, Math.max(Math.min(far, back), near * s.zoom), opt), k = Math.cos(pitch) * o.d;
-  out(o.x, o.y, o.z, o.x + Math.sin(yaw) * k, o.y + Math.sin(pitch) * o.d, o.z + Math.cos(yaw) * k, fov, w, v.x, v.z); O.on = 1; O.rush = s.fresh ? 0 : lost(s, F.a[0], F.a[2], c.aspect); return O;
+  const back = room(F.a[0], F.a[2], yaw, pitch); if (opt.most > back) opt.most = Math.max(back, near * s.zoom); const o = F.solve(yaw, pitch, Math.tan((s.fresh ? fov : s.fov) * DEG / 2), c.aspect, near * s.zoom, Math.max(Math.min(far, back), near * s.zoom), opt), D = Math.min(o.d, opt.depth ?? 99), k = Math.cos(pitch) * D;
+  out(o.x, o.y, o.z, o.x + Math.sin(yaw) * k, o.y + Math.sin(pitch) * D, o.z + Math.cos(yaw) * k, fov, w, v.x, v.z); O.on = 1; O.rush = s.fresh ? 0 : lost(s, F.a[0], F.a[2], c.aspect); return O;
 }
 /** Is the man the shot is about outside the picture as it is now (the ball went to somebody else)? Then there is no time to be gentle: 0..1. */
 function lost(s, x, z, aspect) {
@@ -109,12 +109,15 @@ const SHOTS = {
     _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(mine ? q : c.user || c.ball, !tall || square ? w : near ? PICK.midst : PICK.mid); if (b) F.man(b, tall && !square ? w : PICK.back); F.man(_h, w);
     return hold(c, s, d > 0 ? k : Math.PI - k, -by(c, 0.30, 0.17, 0.20), by(c, 58, 38, 42), near ? 6.6 : square ? 7.4 : tall ? 8.4 : 8.2, near ? 10.5 : tall ? 13 : 14, 3, ZERO, { keep: b ? 6 : 4, most: 17, hy: square ? 0.8 : tall ? 0.3 : 0.4 });
   },
-  // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.
+  // The ball is in the air, and the camera flies with it: behind the ball until a long one has a third of its way, against the lights, the
+  // men small below it; then it passes under it to the man who runs for it, where it comes down, who goes with him. Large when it is there.
   air(c, s) {
-    const tall = c.aspect < 1.25, big = BIG(c), G = glass(c), L = c.landing || c.ball, d = c.dir, k = smooth(1 - (c.landing ? c.landing.left / Math.max(0.5, c.landing.flight) : 0)), who = c.target || c.user || L, q = c.qb || c.ball, v = c.targetV || ZERO, fov = by(c, 60, 45, 46);
-    const turn = clamp(Math.atan2((L.x - q.x) * 1, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5); F.clear().man(who, tall ? G.low : AIR).man(L, tall ? G.low : AIR); company(c, s, who, G.high);
-    const u = (1 - k) * (1 - k); F.add(lerp(L.x, c.ball.x, u), lerp(1.5, c.ball.y, u), lerp(L.z, c.ball.z, u), G.high);
-    return hold(c, s, d > 0 ? turn : Math.PI - turn, -by(c, 0.36, lerp(0.15, 0.19, k), 0.23), fov, stand(fov, by(c, lerp(0.14, 0.21, k), lerp(0.20, 0.32, k))), stand(fov, by(c, lerp(0.10, 0.165, k), lerp(0.14, 0.25, k))), clamp((tall ? 6.5 : 5) / Math.max(0.4, c.landing ? c.landing.flight : 1), big ? 5.8 : 7.2, tall ? 14 : 11), v, { hy: big ? 0.75 : 0.45, keep: 4, most: stand(fov, by(c, 0.095, 0.13)) });
+    const tall = c.aspect < 1.25, big = BIG(c), G = glass(c), b = c.ball, L = c.landing || b, d = c.dir, part = c.landing ? 1 - c.landing.left / Math.max(0.5, c.landing.flight) : 1, k = smooth(part), who = c.target || c.user || L, q = c.qb || b, v = c.targetV || ZERO, fov = by(c, 60, 45, 46);
+    const chase = c.landing ? 1 - smooth(clamp01((part - lerp(0.02, 0.34, clamp01((c.landing.flight - 0.7) / 1.3))) / 0.3)) : 0, turn = clamp(Math.atan2(L.x - q.x, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5), yaw = d > 0 ? turn : Math.PI - turn, lag = by(c, 10, 8, 9);
+    F.clear().man(who, tall ? G.low : AIR).man(L, tall ? G.low : AIR).add(lerp(L.x, b.x, chase), lerp(1.5, b.y, chase), lerp(L.z, b.z, chase), G.high); company(c, s, who, G.high);
+    const near = stand(fov, by(c, lerp(0.14, 0.21, k), lerp(0.20, 0.32, k))), far = stand(fov, by(c, lerp(0.10, 0.165, k), lerp(0.14, 0.25, k))), after = lerp(near, Math.max(near, (who.x - b.x) * Math.sin(yaw) + (who.z - b.z) * Math.cos(yaw) + lag), chase);
+    const o = hold(c, s, yaw, lerp(-by(c, 0.36, lerp(0.15, 0.19, k), 0.23), -by(c, 0.16, 0.05, 0.08), chase), fov, after, Math.max(far, after), clamp((tall ? 6.5 : 5) / Math.max(0.4, c.landing ? c.landing.flight : 1), big ? 5.8 : 7.2, tall ? 14 : 11), v, { hy: big ? 0.75 : 0.45, keep: 5, most: Math.max(stand(fov, by(c, 0.095, 0.13)), after + 4), depth: lag });
+    o.rush *= 1 - chase; return o;
   },
   // Behind the man with the ball, low and close: himself, and the first two who can stop him. It looks into the cut before it happens, goes round whoever stands between, and falls back when the field is open: then the end zone comes.
   run(c, s) {

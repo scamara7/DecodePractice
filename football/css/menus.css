@@ -178,7 +178,7 @@
 
 /* ---- practice ---- */
 .prac-art { position: relative; flex: none; padding: .5rem .5rem 0; border-bottom: 2px solid var(--ink); }
-.prac-art .art { width: 100%; }
+.prac-art .art { width: 100%; } .tablet :is(.prac-art, .how-art) .art { height: 36vh; } /* (in a window as wide as it is high the drawing left no room for what one can choose) */
 .prac-art .tool { position: absolute; right: 0; bottom: 0; background: var(--ink); color: #fff; }
 .prac-art .tool.on { background: var(--flag); color: var(--ink); }
 .prac-which { display: flex; flex: none; border-bottom: 1px solid var(--ink); }
@@ -189,7 +189,7 @@
 .prac-lists { flex: 1 1 0; min-height: 0; display: flex; }
 .prac-list { display: none; flex: 1; min-width: 0; flex-direction: column; }
 .prac-list.on { display: flex; }
-.prac-list .grid { flex: 1; min-height: 0; }
+.prac-list .grid { flex: 1; min-height: 0; } .tablet .prac-list .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tablet .prac-list .card:not(:nth-child(4n)) { border-right: 1px solid var(--ink); }
 .prac-list .tabs { flex: none; }
 .prac-opts { flex: none; border-top: 2px solid var(--ink); padding: .5rem .8rem .6rem; display: grid; gap: .4rem; }
 .prac-opts > div { display: grid; grid-template-columns: 4.4rem 1fr; align-items: center; }
@@ -288,10 +288,11 @@
 [data-layout=short] .match .field-row:nth-child(n+3) p { display: none; }
 [data-layout=short] .match .seg.pics button { flex-direction: row; min-height: 44px; }
 [data-layout=short] .vs b { font-size: 1.45rem; }
-[data-layout=short] .pause { flex-direction: column; align-items: flex-end; justify-content: stretch; }
-[data-layout=short] .pause header, [data-layout=short] .pause .items { width: 23rem; }
-[data-layout=short] .pause .items { flex: 1; }
-[data-layout=short] .pause .item { min-height: 0; }
+/* a phone held sideways: two in a row, so that all of it lies under the score */
+[data-layout=short] .pause { align-items: flex-end; padding-right: var(--sr); }
+[data-layout=short] .pause header, [data-layout=short] .pause .items { width: 38rem; }
+[data-layout=short] .pause .items { grid-template-columns: 1fr 1fr; }
+[data-layout=short] .pause .item { min-height: 3.6rem; } [data-layout=short] .pause .item:nth-child(even) { border-left: 1px solid var(--line); } [data-layout=short] .pause .item:nth-child(2) { border-top: 0; }
 [data-layout=short] .page-h { padding: .5rem 1rem .4rem; }
 [data-layout=short] .page-h h2 { font-size: 1.4rem; }
 [data-layout=short] .prac, [data-layout=short] .howto { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

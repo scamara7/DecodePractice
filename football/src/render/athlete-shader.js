@@ -57,6 +57,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
     p.xz += (p.xz - vec2(0.0, -0.012)) * vec2(0.26, 0.14) * b.z * neck;
+    float deep = smoothstep(0.90, 1.06, length(vec2(p.x / 0.108, (p.z + 0.004) / 0.112))) * (1.0 - smoothstep(1.585, 1.615, y)) * (1.0 - smoothstep(0.02, 0.06, p.z)); p.xz *= 1.0 - 0.32 * deep; p.y -= 0.110 * deep;      // under the collar the skin goes down, not out: when he blocks and his shoulder comes up it showed through the jersey beside his name
     float face = smoothstep(-0.01, 0.05, p.z);
     p.x *= 1.0 + 0.085 * f.x * smoothstep(1.625, 1.66, y) * (1.0 - smoothstep(1.695, 1.745, y)) + 0.055 * f.w * smoothstep(1.67, 1.705, y) * (1.0 - smoothstep(1.735, 1.77, y)) * face;
     float nose = smoothstep(0.034, 0.010, q.x) * smoothstep(1.693, 1.708, y) * (1.0 - smoothstep(1.742, 1.762, y)) * smoothstep(0.075, 0.100, p.z);

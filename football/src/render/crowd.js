@@ -19,14 +19,16 @@ const STANDING = 255;                   // value of the "passion" byte for peopl
 // ---- who sits where, in what ---------------------------------------------------------------------------------------
 const hex = (h) => new THREE.Color(h);
 // what people wear who did not dress for their team: shirt, how often
-const PLAIN = [['#cfcdc6', 11], ['#1c1e22', 11], ['#3b3e44', 8], ['#83878d', 10], ['#27314c', 8], ['#4a6a92', 6], ['#5e4c39', 4], ['#94825f', 4], ['#742325', 4], ['#a8402f', 3], ['#55603f', 4], ['#a4b8ca', 4], ['#cfa3a6', 2.5], ['#d9cfa9', 3], ['#b9772f', 2], ['#5f3f69', 1.5]];
+const PLAIN = [['#cfcdc6', 6], ['#1c1e22', 12], ['#3b3e44', 9], ['#83878d', 7], ['#27314c', 9], ['#4a6a92', 6], ['#5e4c39', 4], ['#94825f', 4], ['#742325', 4], ['#a8402f', 3], ['#55603f', 4], ['#a4b8ca', 4], ['#cfa3a6', 2.5], ['#d9cfa9', 3], ['#b9772f', 2], ['#5f3f69', 1.5]];
 /** Gives out clothes: main and second colour for a person, who wears either a jersey or something that comes in any colour. */
 function wardrobe(team, rng) {
   const c = team.colors, { home, away, alt = home } = Object.fromEntries(Object.entries(team.uniforms).map(([k, u]) => [k, u.jersey]));
-  const jerseys = [[home.base, home.number, 64], [away.base, away.number, 14], [alt.base, alt.number, 14], [c.dark, c.secondary, 8]];
-  const loyal = [[c.primary, c.secondary, 26], [c.dark, c.primary, 13], [c.secondary, c.primary, 10], ['#cfcdc6', c.primary, 9], ['#2a2d33', c.primary, 9], ['#8b8f95', c.primary, 9], [home.base, c.accent, 14]];
+  // what the shop sells is livelier than what the team wears: a very dark colour would leave a hole in the stand
+  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s, Math.max(0.21, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
+  const jerseys = [[shop(home.base), home.number, 66], [away.base, away.number, 9], [shop(alt.base), alt.number, 17], [c.dark, c.secondary, 8]];
+  const loyal = [[main, c.secondary, 36], [extra, main, 17], [c.dark, main, 10], [c.secondary, main, 7], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
   const pick = (list) => rng.weighted(list, list.map((x) => x[x.length - 1])), plain = () => pick(PLAIN)[0];
-  return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.56) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
+  return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.72) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
 }
 
 /** Lays out every seat, block by block, and decides who sits there. */
@@ -45,7 +47,7 @@ function seatTable({ home, away, people }) {
   /** Nobody looks like his neighbours or the people right in front of him. j counts seats along the row. */
   const someone = (j) => { let w; for (let i = 0; i < 9; i++) { w = rng.weighted(fans, often); if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; } row[j] = w; return w; };
   const dress = (s, visitor, passion, j) => {
-    s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.14), gain = rng.range(0.78, 1.02), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
+    s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.55, 1.08), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
     s.shirt = [w.shirt.r, w.shirt.g, w.shirt.b].map((v) => lerp(v, g, worn) * gain + 0.012); s.trim = [w.trim.r, w.trim.g, w.trim.b].map((v) => v * 0.94 + 0.01); s.visitor = visitor; s.passion = passion;
   };
   for (const t of TIERS) {
@@ -155,27 +157,27 @@ function fanMaterial(shared, uniforms, smooth) {
         vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vOn = on; vMean = mix(uCrowdHome, uCrowdAway, away);
         // after dark: a telephone held up here and there, more when something happens, and the flash of a camera
         float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
-        vLamp = vec4(0.); if (uDark > .5) { if (own < .008 + .045 * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0006 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
+        vLamp = vec4(0.); if (uDark > .5) { if (own < .003 + .040 * uWave.w * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0006 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
         if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
-        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI * (1. + uDark * vec3(1.12, .96, .78));      // a lens open for a night game finds them bright and warm
+        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z + uHouse * L.w * mix(.8, .34, uDark)) * RECIPROCAL_PI;      // after dark the lamps on the field reach the front rows, and the building goes dark behind them
         vSunny = uSun.x > 0. ? uSun * sunReach(p + vec3(0., 1., 0.), uSunDir) * RECIPROCAL_PI : vec3(0.); vToSun = vec3(dot(uSunDir, right) * (flip ? -1. : 1.), uSunDir.y, dot(uSunDir, to));
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv, vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
+      uniform sampler2D uOwn, uDyeLight; uniform float uDark; varying vec2 vUv, vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       void main() {
         // how many centimetres of the stand one pixel shows: a lens focused on the players softens the rows behind them, the farther the more
-        float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.5, 14., coarse);
-        vec4 own = texture(uOwn, vUv, soft * 1.1), dye = texture(uDyeLight, vUv, soft * 1.1); float a = own.a;
+        float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.2, 9., coarse);
+        vec4 own = texture(uOwn, vUv, soft * 1.8), dye = texture(uDyeLight, vUv, soft * 1.8); float a = own.a;
         #ifdef SMOOTH
-          a = clamp((a - .5) / max(fwidth(a), .08 + .5 * soft) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
+          a = clamp((a - .5 + .22 * soft) / max(fwidth(a), .08 + .3 * soft) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
         #else
           if (a < .5) discard;
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .10 + .40 * smoothstep(3., 30., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .30) * 1.1;   // far rows melt together, white never burns
+        color = mix(color, vMean, .10 + mix(.32, .46, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .24) * 1.6;   // far rows melt together, white never burns
         color *= vAround + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);

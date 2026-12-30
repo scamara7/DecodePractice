@@ -36,7 +36,7 @@ export function sharedUniforms() {
   const v = () => ({ value: new THREE.Vector3() });
   return {
     uTime: { value: 0 }, uPlan: { value: planTexture() },
-    uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSun: v(), uSky: v(), uBounce: v(), uSpill: v(), uHouse: v(),
+    uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSun: v(), uSky: v(), uBounce: v(), uSpill: v(), uHouse: v(), uHaze: { value: new THREE.Vector4() },
     uRoof: { value: 1 },                                     // 0 where the bowl has no canopy
     uDark: { value: 0 },                                     // 0 full daylight .. 1 night: lamps, screens and windows follow it
   };
@@ -86,13 +86,14 @@ export function stadiumMaterial(shared, { vertex, fragment, uniforms = {}, defin
     fog: true, defines,
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...uniforms },
     vertexShader: `precision highp sampler2D;\n#include <common>\n#include <fog_pars_vertex>\n${vertex}`,
-    fragmentShader: `precision highp sampler2D;\n#include <common>\n#include <fog_pars_fragment>\n${fragment}`,
+    fragmentShader: `precision highp sampler2D;\n#include <common>\n#include <fog_pars_fragment>\nuniform vec4 uHaze;\n${fragment}`,
     ...rest,
   });
   Object.assign(m.uniforms, shared);                         // by reference: one write reaches every material
   return m;
 }
 export const FRAGMENT_END = /* glsl */`
+gl_FragColor.rgb = mix(uHaze.rgb, gl_FragColor.rgb, exp(-uHaze.w * vFogDepth));
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 #include <fog_fragment>

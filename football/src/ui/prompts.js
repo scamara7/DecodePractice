@@ -45,4 +45,6 @@ export function glyph(id, device, keys, brand, pads = null) {
   if (device !== 'pad') return keyGlyph(keys[id]);
   const b = pads?.[id] || c.pad; return padGlyph(b === 'RSTICK' && PUSH[id] ? b + PUSH[id] : b, brand);
 }
+/** Do the men carry the buttons that throw to them (src/ui/badges.js)? On a big screen without touch the markers do (src/ui/markers.js); "Pro passing" has one button for all of them. */
+export const badged = (env, m) => m.settings?.passing !== 'pro' && (env.device === 'touch' || env.layout.kind !== 'wide');
 export const hint = (btn, code = '') => `<i class="pk" aria-hidden="true">${padGlyph(btn, 'ps')}${padGlyph(btn, 'xbox').replace('class="pg', 'class="pg xb')}${code ? keyGlyph(code) : ''}</i>`;

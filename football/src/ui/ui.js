@@ -23,15 +23,16 @@ import { createLearned, createTips } from './learned.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
 import { createPadView } from './pad-view.js';
-import { glyph } from './prompts.js';
+import { glyph, badged } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { createReads } from './reads.js';
+import { createBadges } from './badges.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -69,11 +70,11 @@ export function createUI(rootElement, bus) {
     },
   };
 
-  const bug = createScorebug(env), markers = createMarkers(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
-  r.hud.prepend(markers.el, reads.el, callouts.el);
+  r.hud.prepend(markers.el, badges.el, reads.el, callouts.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
@@ -139,8 +140,8 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); reads.update(m, quiet, markers.boxes);
-    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', markers.boxes); // a broadcast shows its numbers after the play, not on top of it
+    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
 
   const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand, env.pads));
@@ -171,6 +172,7 @@ export function createUI(rootElement, bus) {
   function command(name) {
     tips.did(name);
     if (name === 'pause') bus.emit('pause');
+    else if (name === 'more') env.more = !env.more;                                            // everything else that can be done at the line, for those who want it
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
@@ -210,8 +212,8 @@ export function createUI(rootElement, bus) {
     bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
-      tips.did(name);
-      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad') panels.openHot(id); // with a pad the right stick only looks; a button opens the routes
+      tips.did(name); controls.did(name);
+      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad' && (env.more || !badged(env, model))) panels.openHot(id); // a man touched before the snap shows his route; with "Change" open it is changed. With a pad a button opens the routes
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')),
     bus.on('nav', ({ dir, btn }) => {

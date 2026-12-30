@@ -145,7 +145,9 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const api = {
     /** Fetch the files before anybody taps, once nothing more urgent is on the line. */
     load: prefetch,
-    unlock() { closed = false; const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
+    unlock() {
+      closed = false; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* an iPhone plays pages softly like a key click otherwise: silent whenever its ring switch is off */ }
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
     suspend() { closed = true; ctx?.suspend?.(); }, resume() { closed = false; ctx?.resume?.()?.catch?.(() => {}); },
     setVolumes(v) { for (const k in v) if (Number.isFinite(v[k])) lvl[k] = v[k]; if (ctx || reelOf) cue({ k: 'v', ...lvl }); },
     /** Take everything down from now on: what is sounding already is written at second 0. */

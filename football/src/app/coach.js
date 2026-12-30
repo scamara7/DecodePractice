@@ -70,7 +70,13 @@ export function resultCard(sim, facts) {
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  return { title, detail, up: next(g, r, off), tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+}
+
+/** What stands under the big number for the second in which it is seen: the next down, or who made the new one. */
+function next(g, r, off) {
+  const n = g.up, by = r.by >= 0 ? nameOf(g.sim.players[r.by]) : ''; if (!n || n.next !== 'scrimmage' || n.t !== off || r.kick || r.turnover) return ''; if (r.first) return r.thrown ? `Caught by ${by}` : `${by} runs`;
+  const to = n.line - n.spot; return `${['', '1st', '2nd', '3rd', '4th'][n.down]} & ${n.line >= 100 ? 'goal' : to < 0.5 ? 'inches' : Math.max(1, Math.round(to))}`;
 }
 
 /** The same call once more, when the same men line up again: on offense that is a no-huddle, on defense it saves a look at the sheet. */

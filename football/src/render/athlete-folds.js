@@ -60,7 +60,7 @@ vec3 foldTile(Cloth c, float layer, float tall) {
 void lay(inout Paint o, Cloth c, vec3 t, float strength) {
   vec2 s = t.xy / sqrt(max(1.0 - dot(t.xy, t.xy), 0.12)); float far = 1.0 + 1.1 * smoothstep(0.0025, 0.0130, length(c.down));      // from the stands only the big folds are left, and they must still show
   o.slope += strength * far * (s.x * c.around + s.y * c.down);
-  o.open *= clamp(mix(1.0, t.z * 0.5 + 0.5, min(strength, 1.0) * far), 0.0, 1.0);
+  o.open *= max(1.0 - (0.5 - 0.5 * t.z) * min(strength, 1.0) * (0.75 + 0.25 * far), 0.42);      // ... but a hollow must not turn into a stain
 }
 Cloth trunkCloth(vec3 p) {
   Cloth c; vec2 q = vec2(p.x, p.z - ${f(TRUNK.z)}); float rr = max(dot(q, q), 1e-4), r = sqrt(rr), up = p.y - ${f(TRUNK.dome)};

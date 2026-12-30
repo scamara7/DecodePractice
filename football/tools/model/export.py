@@ -198,7 +198,8 @@ def level(part, l, binder, fine=0):
     if not (fine or part.tris[l]):
         return None
     shape = getattr(part, 'loose', part.v) if fine else part.v
-    v, tri = PT.thin(shape, part.tri, fine or part.tris[l])
+    dome = PT.dome(l) if l and part.paint == PT.SHELL else None
+    v, tri = dome[:2] if dome else PT.thin(shape, part.tri, fine or part.tris[l])
     good = np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1) > 1e-10
     v, tri = cloth.compact(v, tri[good])
     own = F.vertex_normals(v, tri)
@@ -216,6 +217,7 @@ def level(part, l, binder, fine=0):
     if part.paint in (PT.SHOE, PT.SHELL):
         uw = np.exp(-(d / 0.004) ** 2) + 1e-12
         uv = np.einsum('ij,ijk->ik', uw / uw.sum(1, keepdims=True), part.uv[i])
+        uv = dome[2] if dome else uv
     if part.paint == PT.SHELL:   # openings must not dent the reflections around them: the outer skin knows its own normal
         e = 0.0015 * np.eye(3)
         g = np.stack([helmet.outer(*(v + e[k]).T) - helmet.outer(*(v - e[k]).T) for k in range(3)], 1)

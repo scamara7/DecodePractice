@@ -93,6 +93,7 @@ export class Hud {
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     // how far they have come on this play, in yards: while somebody runs with it, and after the whistle; null while nobody has made anything yet
     const c = sim.carrier(), res = g.result; G.now = play.special ? null : g.phase === 'live' ? (c && c.ai.runner && c.team === play.offTeam ? (c.p.z - play.losZ) * play.dir / YD : null) : g.phase === 'dead' && res && !res.turnover && res.why !== 'penalty' && res.why !== 'incomplete' ? res.yards : null;
+    const up = g.phase === 'dead' && res?.why === 'penalty' && g.up?.next === 'scrimmage' ? g.up : null; G.wiped = !!up; if (up) { G.down = up.down; G.toGo = up.line - up.spot; G.goalToGo = up.line > 99.9; } // a foul took the play back: what he gained is no news, where they go on is
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
     if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.loose = m.live && sim.ball.state === 'loose' && !!sim.ball.live; m.alarm = user === null || !m.live || app.screen !== 'game' ? '' : m.loose ? 'Loose ball. Run onto it.' : m.mode === 'def' && play.offTeam === user && !play.special ? 'They have it. Bring him down.' : ''; m.at = this.moment(sim, user, m.mode);

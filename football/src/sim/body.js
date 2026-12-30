@@ -99,17 +99,23 @@ export class Body {
     const k = Math.max(0, 1 - this.t / 0.3); p.x = this.com.x + this.off.x * k * k; p.z = this.com.z + this.off.z * k * k; p.y = 0;
   }
 
+  /** Every part to where the bones of the pose W are. */
+  pose(W) {
+    const s = this.s; for (let i = 0; i < NP; i++) {
+      const b = BONE[i], i3 = i * 3, i4 = i * 4; for (let k = 0; k < 4; k++) this.Q[i4 + k] = W.q[b * 4 + k]; norm(this.Q, i4);
+      rot(this.Q, i4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
+      this.X[i3] = W.p[b * 3] + _r[0]; this.X[i3 + 1] = W.p[b * 3 + 1] + _r[1]; this.X[i3 + 2] = W.p[b * 3 + 2] + _r[2];
+    }
+  }
+
   /** Take over from animation. W = the pose now, v = how fast he moves. A runner's legs keep their stride: the foot on the turf stands still, the other one swings through. */
   start(e, W, v) {
     this.reset(); this.e = e; const s = this.s = e.ph.scale, M = e.mass, go = Math.sqrt(v.x * v.x + v.z * v.z) > 1.5 && e.p.y < 0.05;
+    this.pose(W);
     for (let i = 0; i < NP; i++) {
-      const b = BONE[i], i3 = i * 3, i4 = i * 4, h = T[i][4], m = this.m[i] = M * SHARE[i] / SUM;
+      const i3 = i * 3, h = T[i][4], m = this.m[i] = M * SHARE[i] / SUM;
       this.im[i] = 1 / m;
       for (let k = 0; k < 3; k++) { const a = h[(k + 1) % 3] * s, c = h[(k + 2) % 3] * s; this.ii[i3 + k] = 1 / Math.max(0.022 * M / 100, m / 3 * (a * a + c * c)); }
-      for (let k = 0; k < 4; k++) this.Q[i4 + k] = W.q[b * 4 + k];
-      norm(this.Q, i4);
-      rot(this.Q, i4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
-      this.X[i3] = W.p[b * 3] + _r[0]; this.X[i3 + 1] = W.p[b * 3 + 1] + _r[1]; this.X[i3 + 2] = W.p[b * 3 + 2] + _r[2];
       this.V[i3] = v.x; this.V[i3 + 1] = v.y || 0; this.V[i3 + 2] = v.z; this.O[i3] = this.O[i3 + 1] = this.O[i3 + 2] = 0;
     }
     if (go) for (const leg of [LEFT, RIGHT]) {
@@ -276,6 +282,28 @@ export class Body {
     const c = this.com, v = this.vel; c.x = cx / M; c.y = cy / M; c.z = cz / M; v.x = vx / M; v.y = vy / M; v.z = vz / M; this.energy = e / M;
   }
 }
+
+/**
+ * The stand-in for a man who is still on his feet: the same parts, but the animation moves them and nothing else can. Others hold on
+ * to him and are kicked along by his legs, and he notes what they do to him: J = the push of this tick (N s), at = how high it was.
+ */
+export class Ghost extends Body {
+  constructor() { super(); this.J = { x: 0, y: 0, z: 0 }; this.at = 0; this.sum = new Float64Array(5); }
+  /** Before every tick: W = how he is drawn now. fresh: he was not there a tick ago. */
+  follow(e, W, dt, fresh) {
+    const { X, Q, V, O, X0, Q0 } = this; this.e = e; this.s = e.ph.scale; this.sum.fill(0);
+    if (fresh) { this.pose(W); for (let i = 0; i < NP; i++) { const a = i * 3; V[a] = e.v.x; V[a + 1] = 0; V[a + 2] = e.v.z; O[a] = O[a + 1] = O[a + 2] = 0; } }
+    else {
+      X0.set(X); Q0.set(Q); this.pose(W);
+      for (let i = 0; i < NP; i++) { const a = i * 3; angular(Q, i * 4, Q0, i * 4, dt); for (let k = 0; k < 3; k++) { V[a + k] = clamp((X[a + k] - X0[a + k]) / dt, -9, 9); O[a + k] = clamp(_r[k], -14, 14); X[a + k] -= V[a + k] * dt; } spin(Q, i * 4, -O[a] * dt, -O[a + 1] * dt, -O[a + 2] * dt); }
+    }
+    this.com.x = X[0]; this.com.y = X[1]; this.com.z = X[2];
+  }
+  begin(h) { const { X, Q, V, O } = this; this.X0.set(X); this.Q0.set(Q); for (let i = 0; i < NP; i++) { const a = i * 3; X[a] += V[a] * h; X[a + 1] += V[a + 1] * h; X[a + 2] += V[a + 2] * h; spin(Q, i * 4, O[a] * h, O[a + 1] * h, O[a + 2] * h); } }
+  push(i, ax, ay, az, px, py, pz) { const S = this.sum, f = Math.sqrt(px * px + pz * pz); S[0] += px; S[1] += py; S[2] += pz; S[3] += f * (this.X[i * 3 + 1] + ay); S[4] += f; }
+  /** After the tick: what all of it comes to. h = one small step. */
+  felt(h) { const S = this.sum, J = this.J; J.x = S[0] / h; J.y = S[1] / h; J.z = S[2] / h; this.at = S[4] > 1e-9 ? S[3] / S[4] : 1; }
+}
 const KEPT = [B.clavicleL, B.clavicleR, B.handL, B.handR, B.toeL, B.toeR, B.fingersL, B.fingers2L, B.thumbL, B.fingersR, B.fingers2R, B.thumbR];
 
 // ---- small quaternion work on flat arrays -------------------------------------------------------------------------
@@ -334,9 +362,12 @@ function touch(A, i, C, j, h, share = 1, mu = 0.35) {
 /** Which parts of two men are worth testing against each other. Feet against feet are not. */
 const PI = [], PJ = [], PR = []; for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) if (!((i === 9 || i === 12) && (j === 9 || j === 12))) { PI.push(i); PJ.push(j); PR.push(CR[i] + CR[j] + CF[i] + CF[j] + 0.2); }
 
+/** What of a man on his feet is worth running into: his trunk and his thighs. */
+const SOLID = [0, 1, 7, 10];
+
 const _pairs = [];
-/** One tick for every body on the field at once, so that they push each other. onHit(a, b, impulse) reports hard contact. */
-export function stepBodies(bodies, dt, env, onHit = null) {
+/** One tick for every body on the field at once, so that they push each other. onHit(a, b, impulse) reports hard contact; ghosts: men on their feet whom somebody holds. */
+export function stepBodies(bodies, dt, env, onHit = null, ghosts = []) {
   const h = dt / SUB, mu = 0.95 * (env ? env.traction : 1); let np = 0;
   for (const b of bodies) if (!b.asleep) b.flex(dt);
   for (let x = 0; x < bodies.length; x++) for (let y = x + 1; y < bodies.length; y++) {
@@ -344,12 +375,18 @@ export function stepBodies(bodies, dt, env, onHit = null) {
     for (let k = 0; k < PI.length; k++) { const a = PI[k] * 3, c = PJ[k] * 3, ex = A.X[a] - C.X[c], ey = A.X[a + 1] - C.X[c + 1], ez = A.X[a + 2] - C.X[c + 2], r = PR[k]; if (ex * ex + ey * ey + ez * ez < r * r) { const p = _pairs[np] || (_pairs[np] = { A, C, i: 0, j: 0, J: 0 }); p.A = A; p.C = C; p.i = PI[k]; p.j = PJ[k]; p.J = 0; np++; } }
     if (A.asleep) A.asleep = false; if (C.asleep) C.asleep = false;
   }
+  for (const C of ghosts) for (const A of bodies) {
+    const dx = A.com.x - C.com.x, dz = A.com.z - C.com.z; if (dx * dx + dz * dz > 5.3) continue; A.asleep = false;
+    for (let i = 0; i < NP; i++) for (const j of SOLID) { if (j > 1 && i > 2 && i < 7) continue; const a = i * 3, c = j * 3, ex = A.X[a] - C.X[c], ey = A.X[a + 1] - C.X[c + 1], ez = A.X[a + 2] - C.X[c + 2], r = CR[i] + CR[j] + CF[i] + CF[j] + 0.3; if (ex * ex + ey * ey + ez * ez < r * r) { const p = _pairs[np] || (_pairs[np] = { A, C, i: 0, j: 0, J: 0 }); p.A = A; p.C = C; p.i = i; p.j = j; p.J = 0; np++; } }
+  }
   for (let k = 0; k < SUB; k++) {
+    for (const g of ghosts) g.begin(h);
     for (const b of bodies) if (!b.asleep) b.begin(h);
     for (const b of bodies) if (!b.asleep) { b.joints(h); if (b.grips.length) b.solveGrips(h); if (k & 1) b.self(h); }
     for (let i = 0; i < np; i++) { const p = _pairs[i]; p.J += touch(p.A, p.i, p.C, p.j, h); }
     for (const b of bodies) if (!b.asleep) { b.ground(h, mu); b.end(h); }
   }
+  for (const g of ghosts) g.felt(h);
   if (onHit) for (let i = 0; i < np; i++) if (_pairs[i].J > 40) onHit(_pairs[i].A, _pairs[i].C, _pairs[i].J, _pairs[i].i, _pairs[i].j);
   for (const b of bodies) if (!b.asleep) { b.out(); b.still = b.energy < 0.035 ? b.still + dt : 0; if (b.still > 0.5 && b.down) b.asleep = true; }
 }

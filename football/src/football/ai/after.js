@@ -4,14 +4,14 @@ import { TIMES } from '../../anim/action-times.js';
 import { hold, seek, eyes, skirt } from './common.js';
 import { dressEntity, resetForPlay, setState, startAct } from '../../sim/player.js';
 import { part } from '../../sim/blocks.js';
-import { letGo } from '../../sim/tackle.js';
+import { letGo, BEATEN } from '../../sim/tackle.js';
 import { PART } from '../../sim/body.js';
 import { headingOf, hypot2, clamp, clamp01, lerp, smoothstep, wrap } from '../../core/math.js';
 import { BALL, FIELD } from '../../core/units.js';
 
 const _p = { x: 0, z: 0 };
 
-/** What there is to celebrate: { by, kind } or null. kind: 'td' 'turnover' 'sack' 'stop' 'first' 'big'. */
+/** What there is to celebrate: { by, kind } or null. kind: 'td' 'turnover' 'sack' 'stop' 'first' 'big', 'hit' for a man who has thrown another through the air. */
 export function honour(sim) {
   const p = sim.play, r = sim.game.result; if (!r) return null; if (p.honourOf === r) return p.honour; p.honourOf = r; const by = r.by >= 0 ? r.by : -1, T = p.tackler ?? -1; let h = null;
   if (r.kick && r.why !== 'touchdown') h = p.special?.good && p.special.kind === 'fieldgoal' ? { by, kind: 'big' } : null;
@@ -20,6 +20,7 @@ export function honour(sim) {
   else if (T >= 0 && r.why === 'down' && !p.thrown && by === p.qb && r.yards < 0 && p.off?.kind !== 'run') h = { by: T, kind: 'sack' };
   else if (T >= 0 && r.why === 'down' && !r.first && (r.yards < -1.5 || sim.game.down > 3)) h = { by: T, kind: 'stop' };
   else if (by >= 0 && r.yards >= 15) h = { by, kind: 'big' };
+  else if (p.struck && p.struck.on === by && p.struck.J > BEATEN && r.why === 'down') h = { by: p.struck.by, kind: 'hit' };
   else if (by >= 0 && r.first) h = { by, kind: 'first' };
   if (h && h.by >= 0) h.team = sim.players[h.by].team; else h = null;
   return p.honour = h;
@@ -29,12 +30,12 @@ export function honour(sim) {
 /** The joy of each occasion. A touchdown has ten of them and goes through them all before one comes again; those that begin with td have the ball in the hand. */
 const JOY = {
   td: ['tdSpike', 'joyFlex', 'tdSlide', 'tdLift', 'joyBump', 'tdGift', 'joyDance', 'joyLoud', 'tdShow', 'joyHammer'], turnover: ['tdShow', 'joyLoud', 'joyDance', 'joyFlex', 'joyJump'],
-  sack: ['joyStomp', 'joyFlex', 'joyHammer', 'joyLoud', 'joyDance', 'joyPound'], stop: ['joyPump', 'joyLoud', 'joyStomp', 'joyPound'], big: ['joyPound', 'joyPump', 'joyFlex', 'joyLoud'], first: ['firstDown'],
+  sack: ['joyStomp', 'joyFlex', 'joyHammer', 'joyLoud', 'joyDance', 'joyPound'], stop: ['joyPump', 'joyLoud', 'joyStomp', 'joyPound'], hit: ['joyFlex', 'joyLoud', 'joyStomp', 'joyHammer'], big: ['joyPound', 'joyPump', 'joyFlex', 'joyLoud'], first: ['firstDown'],
 };
-const WORTH = { td: 3, turnover: 3, sack: 2, stop: 2, big: 2, first: 1 };
+const WORTH = { td: 3, turnover: 3, sack: 2, stop: 2, hit: 2, big: 2, first: 1 };
 /** These only need his arms: he goes on with where he is going. */
 const WALKING = new Set(['armsUp', 'clapping', 'pointing', 'noFlag']);
-function cheer(e, clip, o) { const b = clip.startsWith('td') && e.hasBall; e.ai.cheered = true; e.stance = null; startAct(e, 'celebrate', TIMES[clip].dur, { clip, side: b ? e.ai.ballArm === 'L' ? 'R' : 'L' : (e.id + (o?.turn || 0)) % 2 ? 'R' : 'L', yaw: e.yaw, v0: hypot2(e.v.x, e.v.z), ...o }); }
+function cheer(e, clip, o) { const b = clip.startsWith('td') && e.hasBall; e.ai.cheered = true; e.ai.strut = false; e.stance = null; startAct(e, 'celebrate', TIMES[clip].dur, { clip, side: b ? e.ai.ballArm === 'L' ? 'R' : 'L' : (e.id + (o?.turn || 0)) % 2 ? 'R' : 'L', yaw: e.yaw, v0: hypot2(e.v.x, e.v.z), ...o }); }
 /** The ball leaves the hand of a man who has no more use for it. (a, b, y: ahead of him, to his left and up, from his feet; the rest is speed.) */
 function release(sim, e, a, b, y, va, vb, vy, kind = 'fumble') {
   const B = sim.ball, s = Math.sin(e.yaw), c = Math.cos(e.yaw); if (B.state !== 'held' || B.holder !== e.id) return; e.hasBall = false; B.state = 'loose'; B.live = false; B.holder = B.to = -1; B.kind = kind; B.bounces = 0; B.tumble = 9;
@@ -117,12 +118,12 @@ function runOut(sim, e, bx, bz, rate, dt) {
   _p.x = clamp(e.p.x + Math.sin(h) * 3, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); _p.z = clamp(e.p.z + Math.cos(h) * 3, -lim, lim); if (v > 2) skirt(sim, e, _p, -1, 1.0); seek(e, _p.x, _p.z, v, { sprint: 0 }); return true;
 }
 
-/** Who pulls whom up: the nearest man on his feet goes to a team mate lying there, to the one with the ball first. [{ on, by, done }] */
+/** Who pulls whom up: the nearest man on his feet goes to a team mate lying there, to the one who took the big hit first, then to the one with the ball. [{ on, by, done }] */
 function pairs(sim, g) {
-  const p = sim.play; if (p.liftOf === g.result) return p.lift; p.liftOf = g.result; const L = p.lift = [], by = g.result.by, busy = new Set();
-  for (const o of sim.players.filter((e) => e.onField && lies(e)).sort((a, b) => (b.id === by) - (a.id === by) || a.id - b.id)) {
+  const p = sim.play; if (p.liftOf === g.result) return p.lift; p.liftOf = g.result; const L = p.lift = [], by = g.result.by, hurt = p.struck && p.struck.J > BEATEN ? p.struck.on : -1, busy = new Set();
+  for (const o of sim.players.filter((e) => e.onField && lies(e)).sort((a, b) => (b.id === hurt) - (a.id === hurt) || (b.id === by) - (a.id === by) || a.id - b.id)) {
     if (L.length > 2 || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
-    for (const q of sim.players) { if (q.team !== o.team || !q.onField || q.state !== 'up' || q.body || busy.has(q.id)) continue; const d = away(q, o) + own(q, g, 6) * 2; if (d < near) { near = d; best = q; } }
+    for (const q of sim.players) { if (q.team !== o.team || !q.onField || q.state !== 'up' || q.body || busy.has(q.id)) continue; const d = hypot2(q.p.x + q.v.x * 0.6 - o.p.x, q.p.z + q.v.z * 0.6 - o.p.z) + own(q, g, 6) * 2; /* where he will be when he has slowed down */ if (d < near) { near = d; best = q; } }
     if (best) { busy.add(best.id); L.push({ on: o.id, by: best.id, done: 0 }); }
   }
   return L;

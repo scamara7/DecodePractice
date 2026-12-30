@@ -21,7 +21,7 @@ import { clamp, hypot2 } from '../core/math.js';
 const PADS = 0.62;                // spine to spine when they touch (tackle.js)
 /** Seconds before they would meet: later than the first is too late, between the middle two it is just right, before the last too early. */
 const WINDOW = { juke: [0.07, 0.14, 0.34, 0.45], spin: [0.03, 0.09, 0.30, 0.41], stiffarm: [0.03, 0.10, 0.36, 0.55], truck: [0.02, 0.07, 0.28, 0.42], hurdle: [0.17, 0.23, 0.46, 0.56] };
-const EASY = { rookie: 1.45, pro: 1.18, real: 0.88 }; // how much wider that is
+const EASY = { rookie: 1.45, pro: 1, real: 0.88 }; // how much wider that is
 const SAME = { jumpcut: 'juke', deadleg: 'juke' };
 
 const A = { on: null, t: 9, ahead: 0, D: 0 };
@@ -52,7 +52,7 @@ export function judge(sim, e) {
   const L = sim.moveLog || (sim.moveLog = { key: '', n: 0 }), key = kind === 'juke' ? `juke${mv.side}` : kind; L.n = L.key === key ? L.n + 1 : 1; L.key = key;
   const how = a.t > W[3] * k ? 'early' : a.t < W[0] / k ? 'late' : L.n > 2 ? 'read' : fits(kind, e, a) ? '' : 'wrong';
   if (how) { if (how !== 'late') mv.gain = 0.88; if (how !== 'wrong') sim.emit('timing', { by: e.id, on: a.on.id, move: kind, how }); return; }
-  const grade = a.t <= W[2] * k && a.t >= W[1] / k ? 2 : 1, d = a.on; mv.gain = grade > 1 ? 1.16 : 1.06; const lo = W[1] / k, hi = W[2] * k; d.fooled = { by: e.id, move: kind, grade, exact: 1 - Math.min(1, Math.abs(2 * a.t - lo - hi) / (hi - lo)), till: sim.t + a.t + 0.6 }; if (kind === 'juke' || kind === 'spin' || kind === 'hurdle') bite(sim, e, d, a, kind, mv.side);
+  const grade = a.t <= W[2] * k && a.t >= W[1] / k ? 2 : 1, d = a.on; mv.gain = grade > 1 ? 1.06 : 1; const lo = W[1] / k, hi = W[2] * k; d.fooled = { by: e.id, move: kind, grade, exact: 1 - Math.min(1, Math.abs(2 * a.t - lo - hi) / (hi - lo)), till: sim.t + a.t + 0.6 }; if (kind === 'juke' || kind === 'spin' || kind === 'hurdle') bite(sim, e, d, a, kind, mv.side);
 }
 /** He throws himself at it now: at the way the runner was on, and at the first step of a cut, which is a lie. For a hurdle he goes low. */
 function bite(sim, e, d, a, kind, side) {
@@ -98,5 +98,5 @@ export function beaten(sim, d, down = false) {
     const k = 0.45 + 0.35 * f.exact + 0.06 * s + 0.7 * ((c.rt.elusive ?? 70) - (d.rt.agility ?? 70)) / 100, x = c.p.x - d.p.x, z = c.p.z - d.p.z, l = hypot2(x, z) || 1, m = 1.12 * footing(d) * Math.sqrt(G / (COM_Y * d.height));
     if (k > 0.85) { fell = true; balanceOf(d); d.tipV.x = (d.v.x / (s || 1) * 0.8 - x / l * 0.6) * m; d.tipV.z = (d.v.z / (s || 1) * 0.8 - z / l * 0.6) * m; } // he wants back to where the runner went, and his feet do not
   }
-  const free = !c.body && !(c.holds && c.holds.length) && hypot2(c.v.x, c.v.z) > 4; c.burst = sim.t + 0.5; sim.emit('beat', { by: f.by, on: d.id, move: f.move, t: sim.play.t, sweet: free && f.grade > 1, fell, runner: true }); if (free && fell) nameDodge(sim, c, d, f.move); // in the arms of the next one nobody is proud of it
+  const free = !c.body && !(c.holds && c.holds.length) && hypot2(c.v.x, c.v.z) > 4; c.burst = sim.t + 0.15; sim.emit('beat', { by: f.by, on: d.id, move: f.move, t: sim.play.t, sweet: free && f.grade > 1, fell, runner: true }); if (free && fell) nameDodge(sim, c, d, f.move); // in the arms of the next one nobody is proud of it
 }

@@ -24,7 +24,7 @@ import { createSpot } from './spot.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
 import { createPadView } from './pad-view.js';
-import { glyph, badged } from './prompts.js';
+import { glyph, hint, badged } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
@@ -32,6 +32,7 @@ import { inkOn } from './color.js';
 import { gameLogoSVG } from '../football/logos.js';
 import { createReads } from './reads.js';
 import { createTicker } from './ticker.js';
+import { createTracer } from './tracer.js';
 import { createBadges } from './badges.js';
 import { createHits } from './hits.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
@@ -56,7 +57,7 @@ export function createUI(rootElement, bus) {
     <div class="hud" data-ref="hud">
       <div class="under" data-ref="under"></div>
       <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
-      <button class="back-b" data-ref="backB" data-ui="giveback"><span data-ref="backT"></span>${icon('next')}</button>
+      <button class="back-b" data-ref="backB" data-ui="giveback">${hint('Y', 'Digit4')}<span data-ref="backT"></span>${icon('next')}</button>
     </div>
     <div class="screens" data-ref="screens"></div>
     <div class="wipe" data-ref="wipe" aria-hidden="true"><div><i></i><i></i><i></i><u></u><b>${gameLogoSVG()}</b><u></u><i></i><i></i><i></i></div></div>
@@ -80,11 +81,11 @@ export function createUI(rootElement, bus) {
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
-  const spot = createSpot(env, bus); r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
+  const spot = createSpot(env, bus); const tracer = createTracer(); r.hud.append(tracer.el, bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), giving = (s) => { backOn(!!s); if (s) backT(s === 'set' ? 'After this play' : 'Get the ball back'); }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), giving = (s) => { backOn(!!s); if (s) { backT(s === 'two' ? 'Go for two' : s === 'set' ? 'After this play' : 'Get the ball back'); r.backB.dataset.ui = s === 'two' ? 'two' : 'giveback'; } }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -132,7 +133,7 @@ export function createUI(rootElement, bus) {
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); giving(!covered && !m.playSheet && m.giveBack || '');
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); tracer.update(covered ? null : m.tracer); giving(covered ? '' : m.two ? 'two' : !m.playSheet && m.giveBack || '');
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
@@ -186,7 +187,7 @@ export function createUI(rootElement, bus) {
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
     else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack'); else if (name === 'two') bus.emit('goForTwo');
     else if (name === 'film') bus.emit('film', { on: true });
-    else if (name === 'replay') bus.emit('replay');
+    else if (name === 'replay') { env.why = false; bus.emit('replay'); }
     else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
     else if (name === 'again') { const a = (env.why ? model?.last : model?.result)?.again; env.why = false; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }
@@ -224,6 +225,7 @@ export function createUI(rootElement, bus) {
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')), bus.on('callPlay', () => tips.did('call')),
     bus.on('nav', ({ dir, btn }) => {
+      if (model?.two && !screens.open) { command(btn === 'Y' ? 'two' : 'next'); return; } // his touchdown is shown again: Y asks for two, everything else goes on
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
       if (sheet.open && sheet.nav(dir)) return;
@@ -263,7 +265,7 @@ export function createUI(rootElement, bus) {
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),
-    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch') || !!env.why; },
+    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || ((!!model?.result || !!model?.two) && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
     /** How often he has done something himself ('snap', 'stick', 'call' ...). */ done: (id) => env.learned.count(id),
     ready, env, root,

@@ -60,7 +60,7 @@ export function resultCard(sim, facts) {
   else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
   else if (facts.sack) { title = 'Sack'; detail = `${nameOf(sim.players[facts.sack.by])} brings down ${nameOf(qb)}`; tone = good(false); }
   else if (th) { title = r.first ? 'First down' : `Complete to ${nameOf(by)}`; detail = `${nameOf(qb)} to ${nameOf(by)} on the ${routeTitle(by?.ai.routeName).toLowerCase() || 'route'}`; tone = good(y > 0 && (r.first || y >= 4)); }
-  else { title = r.first ? 'First down' : y < 0.5 ? 'Stopped' : `${nameOf(by)} for ${Math.round(y)}`; detail = `${play.off.name}${facts.tackle !== undefined && facts.tackle >= 0 ? `, tackled by ${nameOf(sim.players[facts.tackle])}` : ''}`; tone = good(r.first || y >= 4); }
+  else { title = r.first ? 'First down' : y < 0.5 ? 'Stopped' : `${nameOf(by)} runs`; detail = `${play.off.name}${facts.tackle !== undefined && facts.tackle >= 0 ? `, tackled by ${nameOf(sim.players[facts.tackle])}` : ''}`; tone = good(r.first || y >= 4); }
   if (th && !th.away && th.sep !== undefined) G('Separation', +th.sep.toFixed(1), 'yd', 0, 6);
   if (th && !th.away && facts.mph) G('Ball speed', Math.round(facts.mph), 'mph', 0, 65);
   if (th && !th.away) G('Time to throw', +th.t.toFixed(1), 's', 0, 5);
@@ -70,7 +70,13 @@ export function resultCard(sim, facts) {
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  return { title, detail, up: next(g, r, off), tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+}
+
+/** What stands under the big number for the second in which it is seen: the next down, or who made the new one. */
+function next(g, r, off) {
+  const n = g.up, by = r.by >= 0 ? nameOf(g.sim.players[r.by]) : ''; if (!n || n.next !== 'scrimmage' || n.t !== off || r.kick || r.turnover) return ''; if (r.first) return r.thrown ? `Caught by ${by}` : `${by} runs`;
+  const to = n.line - n.spot; return `${['', '1st', '2nd', '3rd', '4th'][n.down]} & ${n.line >= 100 ? 'goal' : to < 0.5 ? 'inches' : Math.max(1, Math.round(to))}`;
 }
 
 /** The same call once more, when the same men line up again: on offense that is a no-huddle, on defense it saves a look at the sheet. */

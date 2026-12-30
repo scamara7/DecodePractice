@@ -31,7 +31,8 @@ function timeGame(app) {
   }
 }
 
-async function build(app, log) {
+/** Every shader ready, and one picture drawn with each of them. */
+export async function build(app, log) {
   const t = performance.now();
   await Promise.race([Promise.resolve(app.post.compile?.()).catch(() => {}), soon(LONGEST)]); log.compile = Math.round((log.compile || 0) + performance.now() - t);
   const w = performance.now(), q = app.quality; q.begin(0); app.render(1 / 60); wake(app); q.begin(1); log.wake = Math.round((log.wake || 0) + performance.now() - w);      // the smallest picture will do

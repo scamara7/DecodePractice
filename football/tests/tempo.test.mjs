@@ -1,0 +1,75 @@
+// Tap, snap, play, hit, next. Counts taps and seconds of a quick game the way a person has them: he needs 0.6 seconds to look at the
+// cards and 0.6 more for his thumb. The seconds are the simulation's; on the screen a quick game runs FAST times as fast (src/app/app.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Sim } from '../src/sim/sim.js';
+import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
+import { playCard, callCard } from '../src/app/cards.js';
+import { firstSteps } from '../src/football/advice.js';
+
+const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
+const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settings: { user: HIM, auto: false, quarterLen: 120, difficulty: 'pro', quick: true, defense: 'big', ...o } });
+
+/**
+ * Somebody plays until stop() says so. The computer has the thumbs once the ball is snapped, everything before and after is his:
+ * he takes the first card (or pick(g)), snaps, and tap: seconds after the whistle at which he taps the grass, if he does.
+ * Returns what happened: [{ at, what: 'cards' | 'call' | 'snap' | 'whistle' | 'told' | 'final', mine, taps, ... }]
+ */
+function person(sim, { stop = () => false, pick = null, tap = 0, most = 900, eye = EYE } = {}) {
+  const g = sim.game, log = []; let t = 0, taps = 0, last = ''; const note = (what, more = {}) => log.push({ at: t, what, mine: g.possession === HIM, taps, no: g.playNo, ...more });
+  while (g.phase !== 'final' && t < most && !stop(g, log)) {
+    if (g.phase !== last) { if (g.phase === 'playcall') note('cards', { down: g.down, ytg: g.yardsToGoal() }); else if (g.phase === 'dead') note('whistle', { why: g.result?.why, turnover: !!g.result?.turnover, kick: !!g.result?.kick, score: g.score.join() }); else if (g.phase === 'paper') note('told', { rows: g.paper.rows.length }); else if (g.phase === 'live') note('snap', { down: g.down, ytg: g.yardsToGoal(), kick: !!sim.play.special }); last = g.phase; }
+    if (g.choice) { taps++; g.choose((g.choice.options.find((o) => o.primary) || g.choice.options[0]).id); }
+    if (g.phase === 'playcall' && g.phaseT >= eye) { taps++; const O = g.possession === HIM, kick = O && g.kicks().find((k) => k.best); g.callPlay(O ? 'O' : 'D', kick ? kick.id : pick ? pick(g) : g.advice[0].id, false); note('call'); last = g.phase; }
+    if (g.phase === 'presnap' && g.possession === HIM && g.phaseT >= THUMB && !sim.play.special && !sim.play.snapped && !g.hasty) { taps++; g.snap(); }
+    if (tap && g.phase === 'dead' && g.phaseT >= tap && last === 'dead') { taps++; g.skip(); last = 'tapped'; }
+    const away = g.phase === 'live' || g.phase === 'presnap'; sim.settings.user = away ? null : HIM; sim.step(); sim.settings.user = HIM; sim.takeEvents(); t += D;
+  }
+  if (g.phase === 'final') note('final'); return log;
+}
+/** Seconds and taps from every whistle after a play of his own to the next event of that kind, while he keeps the ball. */
+const after = (log, what) => log.flatMap((x, i) => { if (x.what !== 'whistle' || !x.mine || x.kick || x.why === 'touchdown' || x.turnover) return []; const n = log.slice(i + 1).find((y) => y.what === what || y.what === 'whistle' || y.what === 'told' || y.what === 'final'); return n && n.what === what && n.mine && !n.kick ? [{ s: n.at - x.at, taps: n.taps - x.taps, why: x.why }] : []; });
+const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1), most = (a) => Math.max(...a);
+
+test('One tap to football: his men stand at the line with the ball, four plays lie there, and two taps later it is snapped', () => {
+  for (let card = 0; card < 4; card++) {
+    const sim = quick(5 + card), g = sim.game; sim.step(); assert.equal(g.phase, 'playcall'); assert.ok(g.lined && g.mine(g.possession), 'his ball, and nobody has to walk anywhere');
+    assert.equal(Math.round(g.yardsToGoal()), 75); assert.deepEqual([g.down, Math.round(g.toGoYards())], [1, 10]); assert.equal(g.advice.length, 4); assert.equal(new Set(g.advice.map((x) => x.id)).size, 4);
+    for (const e of sim.players) assert.ok(e.onField && Math.hypot(e.p.x - e.ai.home.x, e.p.z - e.ai.home.z) < 3, `${e.slot} is at his place, or takes the last step to it`);
+    const log = person(sim, { pick: (G) => G.advice[card].id, stop: (G) => G.phase === 'live' }); assert.equal(g.phase, 'live'); const snap = log[0].at + sim.t; assert.ok(snap < 2, `the ball is snapped after ${snap.toFixed(2)} s`); assert.equal(log.filter((x) => x.what === 'call').length + 1, 2);
+  }
+});
+
+test('Between plays: the cards are there before two and a half seconds are over, the ball can be snapped before four, two taps', () => {
+  const cards = [], snaps = []; for (const seed of [2, 7]) { const log = person(quick(seed, { defense: 'none' }), { most: 230 }); cards.push(...after(log, 'cards')); snaps.push(...after(log, 'snap')); }
+  assert.ok(cards.length > 18, `${cards.length} plays`); assert.ok(most(cards.map((x) => x.s)) <= 2.5, `cards after ${most(cards.map((x) => x.s)).toFixed(2)} s at most`); assert.ok(mean(cards.map((x) => x.s)) < 1.7, `${mean(cards.map((x) => x.s)).toFixed(2)} s on average`);
+  assert.ok(most(snaps.map((x) => x.s)) <= 4, `snap after ${most(snaps.map((x) => x.s)).toFixed(2)} s at most`); assert.ok(snaps.every((x) => x.taps === 2), 'a card and the snap');
+  const quicker = after(person(quick(2, { defense: 'none' }), { most: 90, tap: 0.35 }), 'cards'); assert.ok(quicker.length > 5 && most(quicker.map((x) => x.s)) < 0.6, 'a tap on the grass and the cards are there');
+});
+
+test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
+  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => { if (x.what !== 'told' || told[i - 1]?.what === 'told') return []; const n = told.slice(i + 1).find((y) => y.what === 'cards'); return n ? [(n.at - x.at) / FAST] : []; });
+  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 7.2 && mean(waits) < 5.2, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
+  const big = person(quick(3), { most: 300 }).filter((x) => x.what === 'cards' && !x.mine); assert.ok(big.length >= 2, 'he does defend'); assert.ok(big.every((x) => x.down >= 3 || x.ytg <= 20.5), 'third and fourth down, or inside the twenty');
+  const sim = quick(4, { defense: 'all' }), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' && G.possession !== HIM }); assert.equal(g.phase, 'playcall'); const from = sim.t; g.giveBack(); person(sim, { stop: (G) => G.phase === 'playcall' && G.possession === HIM }); assert.ok(sim.t - from < 7.5, `one tap, and it is his ball ${(sim.t - from).toFixed(1)} s later`);
+});
+
+test('A quick game lasts six to eight minutes, has a half and an end, and overtime gives each side one drive', () => {
+  // somebody who looks two seconds at the cards; the replays of its best moments (half a minute to a minute) come on top
+  for (const seed of [1, 6]) { const sim = quick(seed), log = person(sim, { eye: 2 }), min = log[log.length - 1].at / 60 / FAST, own = log.filter((x) => x.what === 'snap' && x.mine).length; assert.equal(sim.game.phase, 'final'); assert.ok(min > 4.9 && min < 7.8, `${min.toFixed(1)} minutes`); assert.ok(own >= 15, `${own} plays of his own`); }
+  const sim = quick(8), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' }); g.quarter = 4; g.clock = 0.5; g.score[0] = g.score[1] = 10;
+  const log = person(sim, { most: 400 }), extra = []; for (const x of log) if ((x.what === 'cards' || x.what === 'told') && extra[extra.length - 1] !== x.mine) extra.push(x.mine); assert.equal(g.phase, 'final'); assert.ok(g.quarter > 4, 'there was an overtime'); assert.ok(g.untimed() && g.clock === 0, 'without a clock'); assert.ok(extra.includes(false) && extra.includes(true), 'both had the ball');
+});
+
+test('Somebody new: plays that work against a defense that sits back, no flags, and after four plays he is one like everybody', () => {
+  let gained = 0, won = 0; const N = 6; for (let seed = 1; seed <= N; seed++) {
+    const sim = quick(seed * 11, { first: true, defense: 'none' }), g = sim.game, seen = []; let before = 0;
+    person(sim, { most: 60, stop: (G) => { if (G.phase === 'playcall' && G.possession === HIM && G.playNo !== before) { before = G.playNo; if (firstSteps(G)) { seen.push(G.call.def?.id); assert.ok(G.easy); } } return G.possession !== HIM || G.box.plays.length >= 4; } });
+    assert.ok(seen.length >= 1 && seen.every((id) => ['c4', 'c3sky', undefined].includes(id)), seen.join()); assert.ok(!(g.box.flags || []).length, 'no flag'); const two = g.box.plays.slice(0, 2).reduce((s, x) => s + (x.yards || 0), 0); gained += two; if (two >= 10) won++;
+  }
+  assert.ok(gained / N > 9, `the first two plays gain ${(gained / N).toFixed(1)} yards`); assert.ok(won >= N / 2, `${won} of ${N} have a first down after two plays`); assert.equal(firstSteps(quick(3).game), null);
+});
+
+test('The cards say what a play is in a few plain words', () => {
+  for (const c of [...OFFENSE.map((p) => playCard(p)), ...DEFENSE.map((d) => callCard(DEF[d.id]))]) { assert.ok(c.note && c.note.length <= 28, `${c.name}: "${c.note}"`); assert.ok(!/cover \d|personnel|shell|coverage/i.test(c.note), `${c.name}: "${c.note}"`); }
+});

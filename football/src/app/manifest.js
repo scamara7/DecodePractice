@@ -1,14 +1,14 @@
 // Written by tools/manifest.mjs. Do not edit. What the start waits for, with its size in bytes, and everything there is.
 export const START = {
  "src/anim/action-times.js": 3087,
- "src/anim/actions.js": 2038,
+ "src/anim/actions.js": 1694,
  "src/anim/crook.js": 3337,
  "src/anim/grapple.js": 9074,
- "src/anim/ik.js": 4489,
+ "src/anim/ik.js": 4351,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 76937,
+ "src/anim/motion.js": 77727,
  "src/anim/skeleton-data.js": 3129,
- "src/anim/skeleton.js": 3661,
+ "src/anim/skeleton.js": 3246,
  "src/anim/waiting.js": 6975,
  "src/app/airtime.js": 5755,
  "src/app/app.js": 32347,

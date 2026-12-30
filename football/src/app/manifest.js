@@ -1,6 +1,6 @@
 // Written by tools/manifest.mjs. Do not edit. What the start waits for, with its size in bytes, and everything there is.
 export const START = {
- "src/anim/action-times.js": 2476,
+ "src/anim/action-times.js": 2474,
  "src/anim/actions.js": 1996,
  "src/anim/grapple.js": 5639,
  "src/anim/ik.js": 4489,
@@ -212,7 +212,7 @@ export const START = {
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 442964,
+ "assets/anim/motion.json": 442956,
  "assets/look/digits.webp": 164370,
  "assets/look/fonts/POR.woff2": 2392,
  "assets/look/fonts/numerals.woff2": 1120,

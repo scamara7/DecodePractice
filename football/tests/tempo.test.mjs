@@ -7,7 +7,7 @@ import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
 import { playCard, callCard } from '../src/app/cards.js';
 import { firstSteps, suggest, withKick } from '../src/football/advice.js';
 import { headline, storyOf } from '../src/app/story.js';
-import { kickoffOf, promote, changeSetup } from '../src/ui/setup.js';
+import { kickoffOf, book, record, changeSetup } from '../src/ui/setup.js';
 
 const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
 const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settings: { user: HIM, auto: false, quarterLen: 120, difficulty: 'pro', quick: true, defense: 'big', ...o } });
@@ -85,7 +85,8 @@ test('The coach has more than one idea, does not repeat what has just failed, an
 });
 
 test('Everybody begins as a rookie, his second win makes him a pro, and the drives he does not play know the level', () => {
-  assert.equal(kickoffOf({}).difficulty, 'rookie'); assert.ok(!promote(), 'one win'); assert.equal(kickoffOf({}).difficulty, 'rookie'); assert.ok(promote(), 'two'); assert.equal(kickoffOf({}).difficulty, 'pro'); assert.ok(!promote(), 'once'); changeSetup('difficulty', 'rookie'); assert.ok(!promote(), 'he wants it that way');
+  const level = () => kickoffOf({}).difficulty; assert.equal(level(), 'rookie'); assert.equal(record(), ''); assert.equal(book(true), 'You are 1-0'); assert.equal(level(), 'rookie'); assert.equal(book(false), 'You are 1-1');
+  assert.match(book(true), /Pro/); assert.equal(level(), 'pro'); assert.equal(book(true), '2 wins in a row'); changeSetup('difficulty', 'rookie'); book(true); assert.equal(level(), 'rookie', 'he wants it that way'); assert.equal(record(), '4-1');
   const theirs = (difficulty) => { const sim = quick(9, { defense: 'none', difficulty }), g = sim.game; let points = 0; sim.step(); for (let i = 0; i < 60; i++) { g.quarter = 1; g.clock = 110; g.score[0] = g.score[1] = 0; g.takeOver(1, 29); for (let k = 0; g.phase === 'paper' && k < 200; k++) { g.skip(); sim.step(); } points += g.score[1]; } return points / 60; };
   const easy = theirs('rookie'), pro = theirs('pro'), hard = theirs('real'); assert.ok(easy < pro && pro < hard, `${easy.toFixed(1)}, ${pro.toFixed(1)}, ${hard.toFixed(1)} points a drive`); assert.ok(easy < 2.1 && pro > 1.6 && pro < 2.8, `${easy.toFixed(1)}, ${pro.toFixed(1)}`);
 });

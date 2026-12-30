@@ -149,7 +149,7 @@ def('jumpCatch', [
   [0.60, { hips: [0, 0.95, 0], turn: [8, 0, 0], spine: [14, -4, 0], look: [0, 1.4, 1.5], ...reach(1.42, 0.24, 0.105), FL: { at: [0.17, 0.12, 0.15], heel: 24 }, FR: { at: [-0.16, 0.12, 0.02], heel: 30 } }],
   [0.74, { ...CARRY, hips: [0, 0.80, 0], turn: [24, 0, 0], FL: { at: [0.18, 0.20], heel: 4 }, FR: { at: [-0.17, 0.07], heel: 8 } }],
   [0.90, CARRY],
-], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.9 } });
+], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.95 }, legs: [[0, 0.5], [0.10, 1], [0.56, 1], [0.72, 0]] }); // he lands running
 
 // ---- the other ways a ball arrives. Contact always 0.12 s in, like the plain catch.
 const basket = (y, z, w = 0.075) => ({
@@ -622,6 +622,8 @@ export const POSES = {
   give: extend(READY, give), pocket: extend(READY, pocket),                               // just before a hand-off: he who gives, he who takes
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),
+  // A passer with a man in front of his face who has not let go of it: both arms round the ball, chin down, shoulders up, knees bent for what is coming.
+  cover: extend(QB, { hips: [0, 0.79, -0.05], turn: [20, -40, 0], spine: [27, 6, 0], look: [0, 1.2, 5], curl: [0.55, 0.55], L: { hand: [-0.075, 1.225, 0.245], in: 'chest', elbow: [1, -0.75, 0], fingers: [-1, 0.15, 0.1], palm: [0, -0.1, -1], shrug: [10, 14] }, R: { hand: [0.055, 1.165, 0.215], in: 'chest', elbow: [-1, -0.75, 0], fingers: [1, 0.05, 0.1], palm: [0, -0.1, -1], shrug: [10, 14] } }),
   // The trenches. Sitting on his man: hips sunk, chest up, hands inside. Driving him: hips under low pads, back flat. Beaten: stood up, back on his heels, elbows flying.
   engage: extend(SET, { hips: [0, 0.73, -0.01], turn: [31, 0, 0], spine: [3, 0, 0], ...punch(0.38, 1.55, 0.115) }),
   push: extend(SET, { hips: [0, 0.775, 0.02], turn: [49, 0, 0], spine: [2, 0, 0], look: [0, 1.35, 8], ...punch(0.33, 1.58, 0.12) }),

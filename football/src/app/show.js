@@ -91,18 +91,19 @@ export class Show {
     if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
     if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
     if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
+    if (g.phase === 'playcall' && this.seenNo !== g.playNo) { this.seenNo = g.playNo; const c = this.app.session.card, w = c && c.who; if (w && !(this.strip && this.stripT > 0) && (c.yards >= 7 || c.tone === 'big' || w.team !== s.play.offTeam)) { this.strip = { type: 'strip', team: w.team, num: w.num, last: w.name, name: w.name, line: w.line }; this.stripT = 4.5; } } // he did something: what he has done today
     if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
   }
   /** Full-width stripes, and the picture changes behind them. */
-  wipe(change) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f); else f(); }
+  wipe(change, hold) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f, hold); else f(); }
   /** Show the play again. asked: the player wants it, so any play will do. */
   replay(asked) {
     const { app } = this, s = app.session, g = s.sim.game; if (g.phase !== 'dead' || app.replay || app.film || this.wiping) return; this.shown = g.playNo;
     const plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
-    this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } });
+    this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } }, 180);
   }
   /** The graphic that is on the air now, or null. */
-  air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) a.gauge = app.width > app.height ? this.found?.[0] || null : null; return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
+  air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) { a.gauge = app.width > app.height ? this.found?.[0] || null : null; a.speed = app.replay.speed; } return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
   /** One tap, and the next play is on. */
   skip() { if (this.scene) { this.scene.leaving = false; this.endScene(false); return true; } this.app.replay = null; this.shown = this.app.session.sim.game.playNo; }
   graphics(time) { const { app } = this; this.found = measure(app.replay, app.replay.tape, app.ground, INK, time); }

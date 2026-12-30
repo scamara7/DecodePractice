@@ -167,7 +167,7 @@ export class Hud {
   tags(session, m, e) {
     const sim = session.sim, play = sim.play, g = sim.game, P = sim.players, out = this.tag || (this.tag = []), mine = m.userTeam !== null && play.offTeam === m.userTeam && !play.special, now = sim.t; out.length = 0;
     if (this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.show.scene || m.school || g.phase !== 'presnap' && g.phase !== 'live') { this.eyed = null; return out; }
-    const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, q = low ? this.project(W[0], 0, W[2], {}) : this.project(W[15], W[16] + 0.34, W[17], {}); if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
+    const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, L = this.app.camera.position, dx = L.x - W[0], dz = L.z - W[2], k = low ? 1.02 / (Math.hypot(dx, dz) || 1) : 0, q = low ? this.project(W[0] + dx * k, 0, W[2] + dz * k, {}) : this.project(W[15], W[16] + 0.34, W[17], {}); /* a name lies before his ring, not on his feet */ if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
     const T = this.moved; if (T && now - T.at < 0.8 && now >= T.at && T.id === e?.id) put('moved', T.id, '', T.text, T.tone);
     const M = m.mesh, w = g.motion; if (M) put('read', M.key, P[M.key].num, M.live && M.comes ? 'comes' : 'is your read', M.comes ? 'hot' : 'key');
     if (!w) this.told = null; else if (mine && w.told && g.phase === 'presnap') { const k = `${w.id}${w.side}`; if (this.told?.k !== k) this.told = { k, at: now }; if (now - this.told.at < 4) { if (w.chaser >= 0) put('tell', w.chaser, P[w.chaser].num, 'ran with him: man coverage', 'man'); else put('tell', w.id, '', 'Nobody followed: zone', 'zone'); } }

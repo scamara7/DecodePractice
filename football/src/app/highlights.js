@@ -83,7 +83,7 @@ export function measure(rep, tape, ground, ink, time) {
     const pts = [], to = Math.min(t, F.got?.at ?? t); for (let s = F.throwAt + 0.05; s < to; s += 0.04) { tape.ballAt(s, _ball); pts.push({ x: _ball.p.x, y: _ball.p.y, z: _ball.p.z }); }
     if (pts.length > 2) ground.path(pts, ink.gain, 0.85, { width: 0.12 });
   }
-  if (show.includes('throw') && F.got && t > F.got.at - 0.1 && F.from) { const g = where(tape, F.got.at, F.got.by); pins.push({ id: 'throw', label: 'Throw, measured through the air', value: Math.round(Math.hypot(g.x - F.from.x, g.z - F.from.z) / YD), unit: 'yd', min: 0, max: 60, w: { x: h.x, y: 2.3, z: h.z } }); }
+  if (show.includes('throw') && F.got && t > F.got.at - 0.1 && F.from) { const g = where(tape, F.got.at, F.got.by); pins.push({ id: 'throw', label: 'Through the air', value: Math.round(Math.hypot(g.x - F.from.x, g.z - F.from.z) / YD), unit: 'yd', min: 0, max: 60, w: { x: h.x, y: 2.3, z: h.z } }); }
   if (show.includes('sep') && F.got && t < F.got.at + 0.45) {
     let best = null, bd = 99; for (let i = 0; i < MEN; i++) if ((i < 11) !== (c.hero < 11)) { const p = where(tape, t, i), d = Math.hypot(p.x - h.x, p.z - h.z); if (d < bd) { bd = d; best = p; } }
     if (best && bd < 9) { ground.line(h.x, h.z, best.x, best.z, ink.gain, 0.95, { width: 0.1 }); ground.ring(h.x, h.z, 0.55, ink.gain, 0.9, { width: 0.07 }); ground.ring(best.x, best.z, 0.55, '#ffffff', 0.8, { width: 0.07 }); pins.push({ id: 'sep', label: 'Separation', value: Math.max(0, bd / YD - 0.4).toFixed(1), unit: 'yd', min: 0, max: 6, w: { x: h.x, y: 2.25, z: h.z } }); }

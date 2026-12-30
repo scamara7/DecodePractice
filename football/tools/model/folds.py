@@ -190,15 +190,17 @@ def main(only=()):
         j = np.load(os.path.join(WORK, kind + '_sim.npz'))
         tri, smooth = j['tri'], cloth.relaxed(j['v'], j['tri'])
         mid = smooth[tri].mean(1)
+        # beside the collar the puckers of a seam: at full strength they look like smudges on dark cloth
+        neck = np.exp(-(np.hypot(smooth[:, 0], smooth[:, 2] - 0.03) / 0.125) ** 6) * ramp(smooth[:, 1], 1.40, 1.46)
         for n in names:
             v = j['v'] if n in ('stand', 'legs') else drape(n, binder)
             if kind == 'pants':
                 # a tight crotch pulls into a few long folds, not into a bundle of small ones
                 fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - 0.845) / 0.075) ** 2)
-                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.55, 1 - 0.65 * fork)
+                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.25, 1 - 0.65 * fork)
                 continue
             along, ribs = J.along(mid), J.toward_ribs(mid)
-            tiles[n] = heights(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL, 1.5, 0.5)
+            tiles[n] = heights(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL, 1.5, 0.5, 1 - 0.8 * neck)
             if n in ('stand', 'reach'):
                 tiles['sleeve ' + n] = heights(smooth, v, tri[(mid[:, 0] > 0.12) & (along > -0.02) & (ribs < 0.11) & (mid[:, 1] > 1.33)], sleeve, SLEEVE[1], 1.3, 0.35)
         print(kind, 'unrolled', flush=True)

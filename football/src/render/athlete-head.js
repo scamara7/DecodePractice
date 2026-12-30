@@ -101,7 +101,7 @@ void paintSkin(inout Paint o, inout Where w) {
       rise = mix(rise, vec2(dot(g, l.hx), dot(g, l.hy)), l.hand); hollow = mix(hollow, r.z, l.hand); tint = mix(tint, mix(pale, dark, smoothstep(0.30, 0.10, skin.g)), l.hand);
     }
     o.slope = rise; o.open = hollow; o.color = skin.rgb * 2.0 * tint * tint * mix(0.94, 1.06, mottle);
-    if (wear.z > 0.0 && l.s < 0.28) {   // ink.webp: a sleeve, horns or single pieces; some men have it on one arm only
+    if (wear.z > 0.0 && l.s < 0.28 && px < 0.015) {   // ink.webp: a sleeve, horns or single pieces; some men have it on one arm only
       vec3 art = textureGrad(uInk, vec2(0.5 + 0.484375 * l.at.x, (l.at.y + 0.30) / 0.59), l.dx * vec2(0.484375, 1.0 / 0.59), l.dy * vec2(0.484375, 1.0 / 0.59)).rgb; float kind = fract(seed * 53.0 + (p.x > 0.0 ? 0.0 : 0.41));
       float ink = smoothstep(0.06, 0.80, kind < 0.45 ? art.r : kind < 0.53 ? art.g : art.b) * step(p.x > 0.0 ? 0.0 : 0.72, wear.z);
       o.color = mix(o.color, o.color * vec3(0.16, 0.20, 0.235), ink * 0.86);
@@ -194,7 +194,7 @@ void paintShell(inout Paint o, inout Where w) {
   }
   // the pictures of tools/model/helmet.py, seen from the ear; the right side is the mirror image
   vec3 d = normalize(q0 - SHELL), n = shellNormal(q0), e = n + vec3(1.0, 0.0, 0.0);
-  vec2 at = d.zy * 0.485 / (1.0 + d.x); vec3 r = texture2D(uRelief, 0.5 + at).rgb; vec2 m = texture2D(uMarks, 0.5 + at).rg, g = (r.xy * 255.0 - 128.0) / 127.0;
+  vec2 at = d.zy * 0.485 / (1.0 + d.x); vec3 r = texture2D(uRelief, 0.5 + at).rgb; bool marked = px < 0.015; vec2 m = marked ? texture2D(uMarks, 0.5 + at).rg : vec2(0.0), g = (r.xy * 255.0 - 128.0) / 127.0;
   n = normalize(n + (vec3(0.0, 1.0, 0.0) - e * (n.y / e.x)) * g.x + (vec3(0.0, 0.0, 1.0) - e * (n.z / e.x)) * g.y); n.x *= side;
   o.turn = mix(bn, n, smoothstep(0.35, 0.75, dot(bn, n)));                  // on the cut edges the mesh knows better
   o.color = shell.rgb; o.rough = shell.a; o.metal = metal;
@@ -213,7 +213,7 @@ void paintShell(inout Paint o, inout Where w) {
   if (p.z < -0.05 && abs(p.y - 1.7420) < 0.020 && word.a > -0.5) { vec4 n0 = slot(${SLOT.number}), n1 = slot(${SLOT.outline}); o.color = mix(o.color, mix(vec3(0.02), vec3(0.80), pale), number(vec2(side * 0.0730 - p.x, p.y - 1.7420), 0.0350, n0.a, n1.a, slot(${SLOT.yoke}).a).x); }
   // rubber bumpers: the team's word at the brow and at the nape
   o.color = mix(o.color, plate.rgb, m.x); o.metal *= 1.0 - m.x; float coat = 1.0 - m.x;
-  if (m.x > 0.5) {
+  if (m.x > 0.5 && px < 0.006) {
     vec2 q = p.z > 0.0 ? vec2(p.x / 0.0760, (p.y - 1.8085 + 0.9 * ax * ax) / 0.0190) : vec2(-p.x / 0.0800, (p.y - 1.6990 - 1.0 * ax * ax) / 0.0170); q = vec2(q.x + 0.5, 0.5 - q.y);
     if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { float s = (texture2D(uWords, vec2(q.x, (plate.a + clamp(q.y, 0.03, 0.97)) / ${f(WORDS)})).r - 0.50196) * ${f(NAME.reach * 2)}, px = clamp(fwidth(q.y) * ${f(NAME.h)}, 0.4, 3.0); o.color = mix(o.color, word.rgb, smoothstep(-px, px, s)); }
   }
@@ -222,7 +222,7 @@ void paintShell(inout Paint o, inout Where w) {
   float steel = m.y; o.color = mix(o.color, vec3(0.55, 0.56, 0.58), steel); o.metal = mix(o.metal, 0.9, steel); o.rough = mix(o.rough, 0.32, steel);
   // paint of other helmets, more with every hit
   float roll = (fract(seed * 13.0) - 0.5) * 0.9 + 0.25 * side, hit = slot(${SLOT.head}).w; vec2 q = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * at;
-  float scar = smoothstep(1.0 - hit, 1.03 - hit, texture2D(uMarks, 0.5 + q).b) * (1.0 - steel);
+  float scar = marked ? smoothstep(1.0 - hit, 1.03 - hit, texture2D(uMarks, 0.5 + q).b) * (1.0 - steel) : 0.0;
   o.color = mix(o.color, mix(vec3(0.05), vec3(0.62, 0.61, 0.58), pale), scar * 0.62); o.rough = mix(o.rough, 0.55, scar); o.metal *= 1.0 - scar;
   o.color *= smoothstep(0.02, 0.55, r.z); o.rough = mix(0.9, o.rough, smoothstep(0.0, 0.4, r.z)); o.coat = metal * coat * smoothstep(0.1, 0.5, r.z);
   soil = 0.12;

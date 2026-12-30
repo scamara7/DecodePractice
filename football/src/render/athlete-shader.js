@@ -303,7 +303,7 @@ function material(header, uniforms, o) {
 }
 /** The materials of a level of detail, one for each program, in the order of drawing. how: 'close', 'near', 'far' (see PAINTERS and FEW), 'thin'. */
 export function athleteMaterials(header, uniforms, how) {
-  const px = { close: 0, near: 0.01, thin: 0.01, far: 0.02 }[how], few = how === 'far' || how === 'thin', sets = few ? FEW.map((l) => l.flatMap((k) => PAINTERS[k])) : PAINTERS;
+  const px = { close: 0, near: 0.01, thin: 0.02, far: 0.02 }[how], few = how === 'far' || how === 'thin', sets = few ? FEW.map((l) => l.flatMap((k) => PAINTERS[k])) : PAINTERS;
   return sets.map((parts) => material(header, uniforms, { parts, px, detail: how === 'far' ? 0 : 1, thin: how === 'thin', name: `men ${how} ${parts[0].toLowerCase()}` }));
 }
 export const hairMaterial = (header, uniforms) => material(header, uniforms, { parts: ['HAIR', 'LOCKS'], px: 0, detail: 1, thin: false, name: 'men hair' });

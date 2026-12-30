@@ -3,7 +3,7 @@
 // beside whoever the player is, at the moment when a button is worth pressing, and on a read option what can still be done with the ball.
 import { node, refs, htmlCell, textCell, classCell, moveCell, scaleCell, attrCell, varCell, esc, clamp } from './dom.js';
 import { CONTROL } from '../input/bindings.js';
-import { glyph } from './prompts.js';
+import { caps, glyph } from './prompts.js';
 import { manGlyph } from './markers.js';
 import { nearest } from './places.js';
 
@@ -17,7 +17,7 @@ export function createReads(env) {
     <div class="cue" data-ref="cue" hidden><span data-ref="cueG"></span><b data-ref="cueT"></b></div>
     <div class="opt" data-ref="opt" hidden></div></div>`);
   const strip = node('<div class="prog" aria-hidden="true"></div>'), r = refs(el);
-  const c = { meter: attrCell(r.meter, 'hidden'), at: moveCell(r.meter), fill: scaleCell(r.fill, 'Y'), how: textCell(r.how), mph: textCell(r.mph), cue: attrCell(r.cue, 'hidden'), cueAt: moveCell(r.cue), cueG: htmlCell(r.cueG), cueT: htmlCell(r.cueT), html: htmlCell(strip), show: classCell(strip, 'show') };
+  const c = { meter: attrCell(r.meter, 'hidden'), at: moveCell(r.meter), fill: scaleCell(r.fill, 'Y'), how: textCell(r.how), mph: textCell(r.mph), cue: attrCell(r.cue, 'hidden'), cueAt: moveCell(r.cue), cueHot: classCell(r.cue, 'hot'), cueG: htmlCell(r.cueG), cueT: htmlCell(r.cueT), html: htmlCell(strip), show: classCell(strip, 'show') };
   const opt = { show: attrCell(r.opt, 'hidden'), at: moveCell(r.opt), html: htmlCell(r.opt), hot: classCell(r.opt, 'hot'), left: classCell(r.opt, 'l') };
   const tags = Array.from({ length: 3 }, () => { const e = node('<div class="tg" hidden></div>'); el.append(e); return { e, key: null, show: attrCell(e, 'hidden'), at: moveCell(e), html: htmlCell(e), tone: attrCell(e, 'data-tone'), w: 0, h: 0, was: { x: 0, y: 0 } }; }), blocks = [];
   let key = '', chips = [], wide = 0;
@@ -55,13 +55,14 @@ export function createReads(env) {
     const M = m.mesh, now = M && M.live && env.device !== 'touch' && !quiet && M.foot > M.top; opt.show(now ? null : '');
     if (now) {
       const H = M.foot - M.top, who = m.passing?.receivers.find((x) => x.id === m.passing.focusId); opt.left(M.side < 0); opt.hot(M.comes);
-      opt.html(`<p>${M.keep ? glyph('keep', env.device, env.keys, env.brand, env.pads) : who ? manGlyph(env, who) : glyph('charge', env.device, env.keys, env.brand, env.pads)}<b>${M.keep ? 'Keep' : 'Throw'}</b></p><p class="no"><b>Give</b><span>hands off</span></p>`);
+      opt.html(`<p>${M.keep ? caps(env, 'keep') : who ? manGlyph(env, who) : glyph('charge', env.device, env.keys, env.brand, env.pads)}<b>${M.keep ? 'Keep' : 'Throw'}</b></p><p class="no"><b>Give</b><span>hands off</span></p>`);
       opt.at(M.mid + M.side * H * 0.42, clamp(M.top + H * 0.12, env.inside.y0, env.bugTop - 8 * rem));
     }
     // One prompt, to the right of him, as long as he has not shown that he knows it.
     const s = m.prompt, one = s && (env.device === 'keys' && MOVES.has(s.id) ? 'skill' : s.id), how = m.settings?.hints || 'auto', due = env.device !== 'touch' && !quiet && s && CONTROL[one] && how !== 'off' && (how === 'on' || env.learned.count(one) < ENOUGH); c.cue(due ? null : '');
-    if (due) { // on his right, and on his left when the picture ends there
-      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(glyph(one, env.device, env.keys, env.brand, env.pads))) wide = r.cue.offsetWidth;
+    if (due) { // on his right, and on his left when the picture ends there. It lights up at the moment itself
+      c.cueHot(!!s.hot);
+      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) wide = r.cue.offsetWidth;
       c.cueAt(s.x + off + wide < env.inside.x1 ? s.x + off : Math.max(env.inside.x0, s.x - off - wide), clamp(s.y + H * 0.22, env.inside.y0, env.bugTop - 4 * rem));
     }
   }

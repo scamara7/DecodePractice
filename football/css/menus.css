@@ -182,6 +182,16 @@
 .prac-opts > div > span { font-weight: 650; font-size: .95rem; }
 
 /* ---- the drills ---- */
+/* ---- controls: what is in the hand on the left, what it does on the right ---- */
+.hands-l { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: .2rem 1rem 1.2rem; --gs: 1.75rem; }
+.hands h3 { margin: 0 0 .15rem; font-size: 1.3rem; line-height: 1.1; font-weight: 870; font-stretch: 112%; letter-spacing: -.015em; }
+.hd { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr); gap: .8rem; align-items: center; min-height: 2.7rem; padding: .32rem 0; border-top: 1px solid #c9c9c6; }
+.hd > span { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem; } .hd > span > b { font-size: .98rem; line-height: 1.15; font-weight: 700; }
+.hd .kb { margin: 0; background: var(--ink); color: var(--paper); } .hd .pg.g-mo { margin: 0 0 0 .15rem; color: var(--ink); }
+.hd p { line-height: 1.2; } .hd p b { font-weight: 760; } .hd p i { display: block; margin-top: .1rem; font-size: .92rem; font-style: normal; color: #45474c; }
+.hands .foot .btn.flag { margin-left: auto; }
+.hands-l section { break-inside: avoid; padding-top: .7rem; }
+.tablet .hands-l { padding: .3rem 1.6rem 1.4rem; } .tablet .hands-l > div { columns: 2; column-gap: 2rem; } .tablet .hd { grid-template-columns: 7.3rem minmax(0, 1fr); min-height: 2.5rem; padding: .26rem 0; }
 .how-art { flex: none; padding: .5rem .5rem 0; border-bottom: 2px solid var(--ink); }
 .how-text { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; padding: .9rem 1rem; }
 .how-ask { font-size: 1.2rem; line-height: 1.25; font-weight: 700; }
@@ -370,6 +380,7 @@
 [data-layout=wide] .prac-which b { font-size: 1.7rem; font-weight: 850; font-stretch: 110%; }
 [data-layout=wide] .prac-opts { grid-column: 2; grid-row: 3; border-top: 1px solid #c9c9c6; padding: .8rem 1.5rem 1rem; }
 [data-layout=wide] .prac .foot { grid-column: 1 / -1; grid-row: 4; }
+[data-layout=wide] .hands-l { padding: 1rem 2rem 2rem; --gs: 2rem; } [data-layout=wide] .hands-l > div { columns: 3; column-gap: 3.4rem; } [data-layout=wide] .hands h3 { font-size: 1.7rem; } [data-layout=wide] .hd { min-height: 3.1rem; } [data-layout=short] .hands-l > div { columns: 2; column-gap: 1.6rem; }
 [data-layout=wide] .howto.on { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
 [data-layout=wide] .howto .page-h, [data-layout=wide] .howto .foot { grid-column: 1 / -1; }
 [data-layout=wide] .how-art { border: 0; border-right: 2px solid var(--ink); padding: 1.5rem; min-height: 0; }

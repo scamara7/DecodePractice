@@ -4,7 +4,7 @@
 // numbers instead of from a guess.
 import { TIERS, fitPicture, timePicture } from '../render/quality.js';
 import { VERSION } from '../config.js';
-import { breath } from './warm.js';
+import { breath } from '../core/breath.js';
 
 const KEY = 'padlevel.pace';
 

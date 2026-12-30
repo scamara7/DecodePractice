@@ -12,9 +12,12 @@ import { loadFont } from './field.js';
 import { clamp } from '../core/math.js';
 import { YD } from '../core/units.js';
 
-const W = 2048, H = 1280, BOARD = 768, LANE = 64;             // the big screen on top, eight lanes below it
-const LANES = { ads: 0, slogans: 3, numbers: 4, shout: 5, print: 6, scores: 7 }, METRES = 64;   // how much of a ribbon one lane fills
+const W = 2048, H = 1344, BOARD = 768, LANE = 64;             // the big screen on top, nine lanes below it
+const LANES = { ads: 0, slogans: 3, numbers: 4, shout: 5, print: 6, scores: 7, more: 8 }, METRES = 64;   // how much of a ribbon one lane fills
 const VIDEO = [0.012, 0.225, 0.640, 0.975];                    // where on the big screen the live picture is
+// The clock has a small canvas of its own. It changes every second, everything else between two plays: a phone that sends the whole
+// canvas to the graphics card again loses a picture each time. Its place on the big screen and in the lane of numbers: x, y, width, height.
+const CLOCK = { board: [505, 622, 300, 131], lane: [532, 0, 128, 64] };
 
 // ---- the companies ---------------------------------------------------------------------------------------------------
 // name, small line, ground, letters, second colour, how it is lettered [weight, stretch %, slant, tracking], mark
@@ -41,7 +44,11 @@ const MARKS = {
   rotor(g, x, y, r) { for (let i = 0; i < 3; i++) { g.save(); g.translate(x, y); g.rotate(i * 2.094 + 0.3); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.5, -r * 0.5, r * 0.08, -r * 1.1); g.quadraticCurveTo(-r * 0.2, -r * 0.5, 0, 0); g.fill(); g.restore(); } }, box(g, x, y, r) { g.lineWidth = r * 0.2; g.strokeRect(x - r * 0.85, y - r * 0.75, r * 1.7, r * 1.6); g.fillRect(x - r * 0.18, y - r * 0.75, r * 0.36, r * 0.75); },
   boot(g, x, y, r) { g.beginPath(); g.moveTo(x - r * 0.6, y - r); g.lineTo(x + r * 0.15, y - r); g.lineTo(x + r * 0.15, y); g.quadraticCurveTo(x + r, y + r * 0.1, x + r, y + r * 0.7); g.lineTo(x - r * 0.6, y + r * 0.7); g.fill(); g.fillRect(x - r * 0.65, y + r * 0.78, r * 1.7, r * 0.18); },
 };
-const SLOGANS = { POR: ['SAW IT DOWN', 'TIMBER!'], ORL: ['RIDE THE STORM', 'HEAR THE THUNDER'], SAT: ['RUN WITH THE HERD', 'DUST EM'], SLC: ['HOLD THE RIDGE', 'ALTITUDE WINS'], STL: ['THE RIVER RISES', 'ROLL ON'], COL: ['FORGED HERE', 'STRIKE WHILE HOT'], MEM: ['ALL HAIL', 'LONG LIVE LOUD'], SAC: ['GOLD OR NOTHING', 'STAKE YOUR CLAIM'] };
+// what the house shouts: two lanes of five follow each other round the building
+const CRIES = {
+  POR: ['SAW IT DOWN', 'TIMBER!', 'RAIN OR SHINE', 'SHARP TEETH', 'LOUD AS A MILL'], ORL: ['RIDE THE STORM', 'HEAR THE THUNDER', 'NO SHELTER', 'STRIKE TWICE', 'COUNT THE SECONDS'], SAT: ['RUN WITH THE HERD', 'DUST EM', 'HOOVES DOWN', 'NO FENCES', 'MOVE EM OUT'], SLC: ['HOLD THE RIDGE', 'ALTITUDE WINS', 'THIN AIR', 'CLIMB ON', 'STONE COLD'],
+  STL: ['THE RIVER RISES', 'ROLL ON', 'FULL STEAM', 'DEEP WATER', 'ALL HANDS'], COL: ['FORGED HERE', 'STRIKE WHILE HOT', 'FEEL THE HEAT', 'HARD AS IRON', 'SPARKS FLY'], MEM: ['ALL HAIL', 'LONG LIVE LOUD', 'BOW DOWN', 'RAISE THE CROWN', 'NO SMALL THRONES'], SAC: ['GOLD OR NOTHING', 'STAKE YOUR CLAIM', 'DIG DEEP', 'RICH IN NOISE', 'HANDS OFF OUR GOLD'],
+};
 
 const A = {}, B = {};
 
@@ -83,7 +90,8 @@ export async function createBoards({ shared, home, away, quality, renderer, open
 
   // ---- the canvas behind the screens ----
   const c = document.createElement('canvas'), scale = small ? 0.25 : fine ? 1 : 0.5; c.width = W * scale; c.height = H * scale; const g = c.getContext('2d'); g.scale(scale, scale);
-  const texture = new THREE.CanvasTexture(c); texture.colorSpace = THREE.SRGBColorSpace; texture.wrapS = THREE.RepeatWrapping; texture.anisotropy = Math.min(fine ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
+  const canvasTexture = (canvas) => { const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = Math.min(fine ? 8 : 4, renderer.capabilities.getMaxAnisotropy()); return t; }, texture = canvasTexture(c);
+  const hand = document.createElement('canvas'); hand.width = 256; hand.height = 128; const clockTexture = canvasTexture(hand);
   const face = await loadFont('board-face', new URL('../../assets/ui/archivo.woff2', import.meta.url).href, { weight: '100 900', stretch: '62% 125%' });
   const mark = async (team) => { const i = new Image(), url = URL.createObjectURL(new Blob([logoSVG(team.id, { size: 256 })], { type: 'image/svg+xml' })); try { i.src = url; await i.decode(); return i; } catch { return null; } finally { URL.revokeObjectURL(url); } };
   const marks = await Promise.all([mark(home), mark(away)]);
@@ -101,21 +109,25 @@ export async function createBoards({ shared, home, away, quality, renderer, open
   }
   function lanes() {
     const wide = W / 5; for (let i = 0; i < 15; i++) company(COMPANIES[i], (i % 5) * wide, lane(LANES.ads + Math.floor(i / 5)), wide, LANE);
-    const words = [`${home.city} ${home.nick}`, ...(SLOGANS[home.id] || ['LOUDER']), home.stadium]; const part = W / words.length, y = lane(LANES.slogans); // the team
-    words.forEach((t, i) => { g.fillStyle = i % 2 ? home.colors.dark : home.colors.primary; g.fillRect(i * part, y, part, LANE); g.fillStyle = home.colors.accent; g.fillRect(i * part, y + LANE - 5, part, 5); font(42, 850, i % 2 ? 125 : 75, 2); g.fillStyle = i % 2 ? home.colors.secondary : home.colors.onPrimary; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.toUpperCase(), (i + 0.5) * part, y + 31, part * 0.72); if (marks[0]) for (const e of [0.055, 0.945]) g.drawImage(marks[0], (i + e) * part - 21, y + 8, 42, 42); });
+    const [a, b, c1, d, e] = CRIES[home.id] || ['LOUDER', 'HIGHER', 'FASTER', 'STRONGER', 'TOGETHER'], part = W / 5, k = home.colors, tint = new THREE.Color(), pale = [k.secondary, k.onPrimary, k.accent].find((h) => { tint.set(h); return tint.r * 0.3 + tint.g * 0.6 + tint.b * 0.1 > 0.25; }) || '#ffffff';      // the team
+    for (const [l, words] of [[LANES.slogans, [`${home.city} ${home.nick}`, a, home.stadium, b, 'Make some noise']], [LANES.more, [c1, `${home.nick} football`, d, 'On your feet', e]]]) words.forEach((t, i) => {
+      const y = lane(l), dark = (i + l) % 2 < 1; g.fillStyle = dark ? k.dark : k.primary; g.fillRect(i * part, y, part + 1, LANE); g.fillStyle = k.accent; g.fillRect(i * part, y + LANE - 5, part + 1, 5); font(42, 850, dark ? 100 : 75, 2); g.fillStyle = dark ? pale : k.onPrimary; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const badge = marks[0] && i === 2, text = t.toUpperCase(); g.fillText(text, (i + 0.5) * part + (badge ? 26 : 0), y + 31, part - (badge ? 110 : 44)); if (badge) g.drawImage(marks[0], i * part + 10, y + 5, 52, 52);
+    });
     // printed on the padding of the wall: light letters on the colour of the pads, with air between them
-    const p = lane(LANES.print), pad = new THREE.Color(home.colors.primary).multiplyScalar(0.75).getStyle(), pale = home.colors.secondary; g.fillStyle = pad; g.fillRect(0, p, W, LANE); font(46, 900, 125, 3); g.fillStyle = pale; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const p = lane(LANES.print), pad = new THREE.Color(home.colors.primary).multiplyScalar(0.75).getStyle(), letters = home.colors.secondary; g.fillStyle = pad; g.fillRect(0, p, W, LANE); font(46, 900, 125, 3); g.fillStyle = letters; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(home.nick.toUpperCase(), W * 0.10, p + 34, W * 0.17); company(COMPANIES[15], W * 0.24, p + 4, W * 0.18, LANE - 8, '#e9e9e4'); g.fillText(home.city.toUpperCase(), W * 0.52, p + 34, W * 0.17); company(COMPANIES[16], W * 0.66, p + 4, W * 0.18, LANE - 8, '#e9e9e4'); if (marks[0]) g.drawImage(marks[0], W * 0.93 - 28, p + 4, 56, 56);
     // what happens in the other stadiums tonight
     const y1 = lane(LANES.scores), rest = TEAMS.filter((t) => t !== home && t !== away), pairs = []; for (let i = 0; i + 1 < rest.length; i += 2) pairs.push([rest[i], rest[i + 1]]); g.fillStyle = '#0a0d12'; g.fillRect(0, y1, W, LANE); font(34, 700, 75, 3); g.textAlign = 'left'; g.fillStyle = '#8f98a4'; g.fillText('AROUND THE LEAGUE', 30, y1 + 33);
     pairs.forEach(([a, b], i) => { const x = 420 + i * 550, s = (t) => [0, 3, 7, 10, 13, 14, 17, 20, 21][(t.id.charCodeAt(0) * 5 + t.id.charCodeAt(1) * 3 + home.id.charCodeAt(1)) % 9]; [a, b].forEach((t, j) => { const u = x + j * 215; g.fillStyle = t.colors.primary; g.fillRect(u, y1 + 10, 118, 44); g.fillStyle = t.colors.onPrimary; font(34, 850, 75, 1); g.textAlign = 'center'; g.fillText(t.abbr, u + 59, y1 + 34); g.fillStyle = '#ffffff'; font(40, 850, 100, 0); g.fillText(String(s(t)), u + 162, y1 + 34); }); font(28, 700, 75, 1); g.textAlign = 'left'; g.fillStyle = '#ffd25a'; g.fillText(['2nd', '3rd', 'FINAL'][i % 3], x + 432, y1 + 33); });
   }
   const time = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, nth = (n) => ['1st', '2nd', '3rd', '4th'][n - 1] || 'OT';
+  const hands = hand.getContext('2d'); function clockFace(seconds) { hands.fillStyle = '#06080d'; hands.fillRect(0, 0, 256, 128); hands.font = `850 104px "${face}", "Arial Black", sans-serif`; hands.textAlign = 'center'; hands.textBaseline = 'middle'; hands.fillStyle = '#ffd25a'; hands.fillText(time(seconds), 128, 70, 246); clockTexture.needsUpdate = true; }
   /** What the game says about itself, as pairs of label and the numbers of both teams. */
   const stats = (box) => { const t = box?.team; if (!t || !(t[0].plays + t[1].plays)) return [['FIRST DOWNS', 0, 0], ['RUSHING', 0, 0], ['PASSING', 0, 0], ['TURNOVERS', 0, 0]]; const f = (k) => [Math.round(t[0][k] || 0), Math.round(t[1][k] || 0)]; return [['FIRST DOWNS', ...f('first')], ['RUSHING', ...f('rushYds')], ['PASSING', ...f('passYds')], ['TURNOVERS', (t[0].ints || 0) + (t[0].fumblesLost || 0), (t[1].ints || 0) + (t[1].fumblesLost || 0)]]; };
   function numbers(s) {
     const y = lane(LANES.numbers); g.fillStyle = '#080b10'; g.fillRect(0, y, W, LANE); g.textBaseline = 'middle';
-    for (const x of [0, W / 2]) { [home, away].forEach((t, i) => { const u = x + 14 + i * 205; g.fillStyle = t.colors.primary; g.fillRect(u, y + 8, 110, 48); g.fillStyle = t.colors.onPrimary; font(36, 850, 75, 1); g.textAlign = 'center'; g.fillText(t.abbr, u + 55, y + 34); g.fillStyle = '#fff'; font(46, 900); g.fillText(String(s.score[i]), u + 155, y + 34); }); g.fillStyle = '#ffd25a'; font(44, 850, 100, 1); g.fillText(`${nth(s.quarter)} ${time(s.clock)}`, x + 545, y + 34, 220); g.fillStyle = home.colors.accent; g.fillRect(x + 670, y + 8, 5, 48); g.fillStyle = '#fff'; font(44, 850, 75, 2); g.fillText(s.down, x + 845, y + 34, 320); }
+    for (const x of [0, W / 2]) { [home, away].forEach((t, i) => { const u = x + 14 + i * 205; g.fillStyle = t.colors.primary; g.fillRect(u, y + 8, 110, 48); g.fillStyle = t.colors.onPrimary; font(36, 850, 75, 1); g.textAlign = 'center'; g.fillText(t.abbr, u + 55, y + 34); g.fillStyle = '#fff'; font(46, 900); g.fillText(String(s.score[i]), u + 155, y + 34); }); g.fillStyle = '#ffd25a'; font(44, 850, 100, 1); g.textAlign = 'right'; g.fillText(nth(s.quarter), x + CLOCK.lane[0] - 6, y + 34, 100); g.textAlign = 'center'; g.fillStyle = home.colors.accent; g.fillRect(x + 670, y + 8, 5, 48); g.fillStyle = '#fff'; font(44, 850, 75, 2); g.fillText(s.down, x + 845, y + 34, 320); }
   }
   /** The lane that shouts, and the full screen that goes with it. */
   function shoutLane(text, team) {
@@ -125,42 +137,56 @@ export async function createBoards({ shared, home, away, quality, renderer, open
   function board(s) {
     g.textBaseline = 'middle'; g.textAlign = 'center';
     if (flash?.full) {
-      const k = flash.team.colors; g.fillStyle = k.primary; g.fillRect(0, 0, W, BOARD); g.fillStyle = k.dark; for (let i = -4; i < 24; i += 2) { g.beginPath(); g.moveTo(i * 100, BOARD); g.lineTo(i * 100 + 90, BOARD); g.lineTo(i * 100 + 390, 0); g.lineTo(i * 100 + 300, 0); g.fill(); }
+      const k = flash.team.colors, tone = new THREE.Color(k.primary), night = new THREE.Color(k.onPrimary).getHSL({}).l < 0.45; g.fillStyle = k.primary; g.fillRect(0, 0, W, BOARD); g.fillStyle = night ? tone.multiplyScalar(0.78).getStyle() : k.dark; for (let i = -4; i < 24; i += 2) { g.beginPath(); g.moveTo(i * 100, BOARD); g.lineTo(i * 100 + 90, BOARD); g.lineTo(i * 100 + 390, 0); g.lineTo(i * 100 + 300, 0); g.fill(); }
       const m = marks[flash.team === home ? 0 : 1]; if (m) for (const x of [0.12, 0.88]) g.drawImage(m, W * x - 190, 90, 380, 380);
-      g.save(); g.translate(W / 2, 400); g.transform(1, 0, -0.18, 1, 0, 0); font(330, 900, 100, 0); g.lineWidth = 26; g.strokeStyle = k.dark; g.lineJoin = 'round'; g.strokeText(flash.text, 0, 0, W * 0.92); g.fillStyle = k.onPrimary; g.fillText(flash.text, 0, 0, W * 0.92); g.restore();
-      font(74, 850, 125, 8); g.fillStyle = k.secondary; g.fillText(`${flash.team.city} ${flash.team.nick}`.toUpperCase(), W / 2, 660, W * 0.8); return;
+      g.save(); g.translate(W / 2, 400); g.transform(1, 0, -0.18, 1, 0, 0); font(330, 900, 100, 0); g.lineWidth = 26; g.strokeStyle = night ? '#ffffff' : k.dark; g.lineJoin = 'round'; g.strokeText(flash.text, 0, 0, W * 0.92); g.fillStyle = k.onPrimary; g.fillText(flash.text, 0, 0, W * 0.92); g.restore();
+      font(74, 850, 125, 8); g.fillStyle = night ? k.onPrimary : k.secondary; g.fillText(`${flash.team.city} ${flash.team.nick}`.toUpperCase(), W / 2, 660, W * 0.8); return;
     }
     g.fillStyle = '#0b0e14'; g.fillRect(0, 0, W, BOARD);
     // on the left the picture from the field, or the team's mark where a device cannot afford it
     const [x0, y0, x1, y1] = VIDEO, vx = x0 * W, vy = (1 - y1) * BOARD, vw = (x1 - x0) * W, vh = (y1 - y0) * BOARD, wash = g.createLinearGradient(vx, vy, vx + vw, vy + vh); wash.addColorStop(0, home.colors.primary); wash.addColorStop(1, home.colors.dark); g.fillStyle = wash; g.fillRect(vx, vy, vw, vh);
-    if (marks[0]) { const z = vh * 0.72; g.drawImage(marks[0], vx + vw * 0.5 - z / 2, vy + vh * 0.42 - z / 2, z, z); } font(64, 900, 125, 6); g.fillStyle = home.colors.onPrimary; g.fillText((SLOGANS[home.id]?.[0] || home.nick).toUpperCase(), vx + vw / 2, vy + vh * 0.89, vw * 0.9);
+    if (marks[0]) { const z = vh * 0.72; g.drawImage(marks[0], vx + vw * 0.5 - z / 2, vy + vh * 0.42 - z / 2, z, z); } font(64, 900, 125, 6); g.fillStyle = home.colors.onPrimary; g.fillText((CRIES[home.id]?.[0] || home.nick).toUpperCase(), vx + vw / 2, vy + vh * 0.89, vw * 0.9);
     // on the right the score and the numbers
     const rx = (x1 + 0.014) * W, rw = W - rx - 24;
     [home, away].forEach((t, i) => { const y = 20 + i * 166; const sheen = g.createLinearGradient(rx, 0, rx + rw, 0); sheen.addColorStop(0, t.colors.primary); sheen.addColorStop(1, t.colors.dark); g.fillStyle = sheen; g.fillRect(rx, y, rw, 154); if (marks[i]) g.drawImage(marks[i], rx + 14, y + 12, 130, 130); g.textAlign = 'left'; font(72, 850, 75, 1); g.fillStyle = t.colors.onPrimary; g.fillText(t.nick.toUpperCase(), rx + 160, y + 80, rw - 330); g.textAlign = 'right'; font(140, 900, 75, 0); g.fillStyle = '#fff'; g.fillText(String(s.score[i]), rx + rw - 26, y + 86); if (s.ball === i) { g.beginPath(); g.ellipse(rx + rw - 190, y + 80, 20, 12, -0.5, 0, 7); g.fillStyle = '#ffd25a'; g.fill(); } });
     s.stats.forEach(([label, a, b], i) => { const y = 392 + i * 50; g.fillStyle = i % 2 ? '#10141c' : '#161b25'; g.fillRect(rx, y - 24, rw, 47); g.textAlign = 'center'; font(32, 700, 75, 3); g.fillStyle = '#9aa4b2'; g.fillText(label, rx + rw / 2, y + 2); font(38, 850); g.fillStyle = '#fff'; g.fillText(String(a), rx + 66, y + 2); g.fillText(String(b), rx + rw - 66, y + 2); });
     // the line below: quarter, clock, down and distance
-    const by = BOARD * (1 - y0) + 18, bh = BOARD - by - 14; g.fillStyle = '#04060a'; g.fillRect(vx, by, W - vx * 2, bh); g.fillStyle = home.colors.accent; g.fillRect(vx, by, W - vx * 2, 6); g.textAlign = 'center'; font(104, 850, 100, 2); g.fillStyle = '#ffd25a'; g.fillText(time(s.clock), W * 0.32, by + bh / 2 + 8); font(84, 850, 75, 3); g.fillStyle = '#fff'; g.fillText(nth(s.quarter), W * 0.10, by + bh / 2 + 8); g.fillText(s.down, W * 0.66, by + bh / 2 + 8, W * 0.36); font(38, 700, 75, 2); g.fillStyle = '#9aa4b2'; g.fillText('TIMEOUTS', W * 0.90, by + 40); s.timeouts.forEach((n, i) => { for (let k = 0; k < 3; k++) { g.fillStyle = k < n ? '#ffd25a' : '#2a3038'; g.fillRect(W * 0.856 + i * 100 + k * 28, by + 76, 22, 22); } });
+    const by = BOARD * (1 - y0) + 18, bh = BOARD - by - 14; g.fillStyle = '#04060a'; g.fillRect(vx, by, W - vx * 2, bh); g.fillStyle = home.colors.accent; g.fillRect(vx, by, W - vx * 2, 6); g.textAlign = 'center'; font(104, 850, 100, 2); font(84, 850, 75, 3); g.fillStyle = '#fff'; g.fillText(nth(s.quarter), W * 0.10, by + bh / 2 + 8); g.fillText(s.down, W * 0.66, by + bh / 2 + 8, W * 0.36); font(38, 700, 75, 2); g.fillStyle = '#9aa4b2'; g.fillText('TIMEOUTS', W * 0.90, by + 40); s.timeouts.forEach((n, i) => { for (let k = 0; k < 3; k++) { g.fillStyle = k < n ? '#ffd25a' : '#2a3038'; g.fillRect(W * 0.856 + i * 100 + k * 28, by + 76, 22, 22); } });
   }
 
-  // ---- the live picture on the big screens: a second, small look at the same scene from the touchline ----
-  const live = fine ? new THREE.WebGLRenderTarget(quality === 'ultra' ? 640 : 448, quality === 'ultra' ? 280 : 196, { type: THREE.HalfFloatType, samples: 2 }) : null, lens = new THREE.PerspectiveCamera(13, 2.27, 0.5, 260), aim = new THREE.Vector3(), eye = new THREE.Vector3(-21, 4.2, 0), frustum = new THREE.Frustum(), M = new THREE.Matrix4(); let since = 1, on = 0;
+  // ---- the live picture on the big screens. A big machine looks at the same scene once more, from the touchline; the others show
+  // what the building really shows: the broadcast. That is the picture of a moment ago, cut to the man with the ball, and costs next to nothing. ----
+  let live = null, cut = null, since = 1; const lens = new THREE.PerspectiveCamera(13, 2.27, 0.5, 260), aim = new THREE.Vector3(), eye = new THREE.Vector3(-21, 4.2, 0), frustum = new THREE.Frustum(), M = new THREE.Matrix4(), RATE = { ultra: 1 / 30, high: 1 / 15, medium: 1 / 24, low: 1 / 15 }[quality] || 1 / 15;
   const places = [12, 36].map((b) => { plan(b, 50, A); return new THREE.Sphere(new THREE.Vector3(A.x, b === 12 ? 28 : 40, A.z), 20); });
   function film(dt, scene, camera, focus) {
-    if (!live || !scene || !camera) return; since += dt;
-    aim.x += (focus.x - aim.x) * (1 - Math.exp(-5 * dt)); aim.z += (focus.z - aim.z) * (1 - Math.exp(-5 * dt)); aim.y = 1.05; eye.z += (clamp(aim.z, -46, 46) - 4 - eye.z) * (1 - Math.exp(-1.5 * dt)); eye.x = aim.x > 4 ? -20 : -24.5;
-    if (since < (quality === 'ultra' ? 1 / 30 : 1 / 15)) return; frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); if (!places.some((p) => frustum.intersectsSphere(p))) return; since = 0;
-    lens.position.copy(eye); lens.lookAt(aim); lens.fov = clamp(2 * Math.atan(2.6 / Math.max(6, eye.distanceTo(aim))) * 57.3, 8, 26); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
-    const shadows = renderer.shadowMap.autoUpdate, back = renderer.getRenderTarget(), auto = renderer.autoClear; group.visible = false; renderer.shadowMap.autoUpdate = false; renderer.autoClear = true;
-    renderer.setRenderTarget(live); renderer.render(scene, lens); renderer.setRenderTarget(back); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = auto; group.visible = true; on = 1;
+    if (!scene || !camera) return; since += dt; const small = scene.userData.picture; if (!fine && !small) return;
+    if (fine) { aim.x += (focus.x - aim.x) * (1 - Math.exp(-5 * dt)); aim.z += (focus.z - aim.z) * (1 - Math.exp(-5 * dt)); aim.y = 1.05; eye.z += (clamp(aim.z, -46, 46) - 4 - eye.z) * (1 - Math.exp(-1.5 * dt)); eye.x = aim.x > 4 ? -20 : -24.5; }
+    if (since < RATE) return; frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); if (!places.some((p) => frustum.intersectsSphere(p))) return;
+    const u = screens.material.uniforms, back = renderer.getRenderTarget(), auto = renderer.autoClear, before = renderer.info.render.frame; renderer.autoClear = true;
+    if (fine) {
+      live ||= new THREE.WebGLRenderTarget(quality === 'ultra' ? 640 : 448, quality === 'ultra' ? 280 : 196, { type: THREE.HalfFloatType, samples: 2 });
+      lens.position.copy(eye); lens.lookAt(aim); lens.fov = clamp(2 * Math.atan(2.6 / Math.max(6, eye.distanceTo(aim))) * 57.3, 8, 26); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
+      const shadows = renderer.shadowMap.autoUpdate; group.visible = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(live); renderer.render(scene, lens); renderer.shadowMap.autoUpdate = shadows; group.visible = true;
+    } else {
+      if (!cut) {
+        live = new THREE.WebGLRenderTarget(320, 144, { type: small.type, format: small.format, depthBuffer: false });
+        const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uCut: { value: new THREE.Vector4(0.5, 0.5, 0.2, 0.2) } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; uniform vec4 uCut; void main() { vUv = uCut.xy + position.xy * uCut.zw; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D tMap; void main() { gl_FragColor = vec4(min(texture2D(tMap, vUv).rgb, vec3(8.)), 1.); }' });
+        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); sheet.frustumCulled = false; cut = { scene: new THREE.Scene().add(sheet), uniforms: m.uniforms, lens: new THREE.Camera(), dispose() { m.dispose(); sheet.geometry.dispose(); } };
+      }
+      const v = cut.uniforms.uCut.value, wide = camera.aspect > 1.2 ? 0.20 : 0.5, high = Math.min(0.5, wide * camera.aspect / 2.23), k = 1 - Math.exp(-5 * since); aim.set(focus.x, 1, focus.z).project(camera);
+      if (aim.z < 1) { v.x += (clamp(aim.x * 0.5 + 0.5, wide, 1 - wide) - v.x) * k; v.y += (clamp(aim.y * 0.5 + 0.5, high, 1 - high) - v.y) * k; } v.z = wide; v.w = high;
+      cut.uniforms.tMap.value = small; renderer.setRenderTarget(live); renderer.render(cut.scene, cut.lens);
+    }
+    renderer.setRenderTarget(back); renderer.autoClear = auto; if (renderer.info.render.frame === before) return; u.uLive.value = live.texture; u.uOn.value = 1; since = 0;      // (tools that step quickly switch the renderer off)
   }
 
   const show = { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] };       // for wall, club and upper deck: lane now, lane next, how far it has rolled over
   const screens = new THREE.Mesh(q.build(), stadiumMaterial(shared, {
-    side: THREE.DoubleSide, uniforms: { uCanvas: { value: texture }, uShow: show, uShout: { value: 0 }, uLive: { value: live?.texture || null }, uOn: { value: 0 } },
+    side: THREE.DoubleSide, uniforms: { uCanvas: { value: texture }, uShow: show, uShout: { value: 0 }, uLive: { value: null }, uOn: { value: 0 }, uClock: { value: clockTexture } },
     vertex: `attribute vec3 aKind; varying vec2 vUv; varying vec3 vPos; varying vec3 vKind; void main() { vUv = uv; vKind = aKind; vPos = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-    fragment: `varying vec2 vUv; varying vec3 vPos; varying vec3 vKind; uniform sampler2D uCanvas, uLive; uniform float uTime, uDark, uShout, uOn; uniform vec4 uShow[3]; uniform vec3 uSky, uSpill;
+    fragment: `varying vec2 vUv; varying vec3 vPos; varying vec3 vKind; uniform sampler2D uCanvas, uLive, uClock; uniform float uTime, uDark, uShout, uOn; uniform vec4 uShow[3]; uniform vec3 uSky, uSpill;
       /** The dots a screen is made of, seen only from close by. */
       float dots(vec2 metres, vec2 wide, float pitch) { vec2 p = metres / pitch, w = wide / pitch; float k = 1. - clamp(max(w.x, w.y) * 1.8 - .25, 0., 1.); vec2 c = abs(fract(p) - .5); return mix(1., smoothstep(.62, .20, length(c)) * 1.5, k * .8); }
       void main() {
@@ -170,14 +196,18 @@ export async function createBoards({ shared, home, away, quality, renderer, open
           vec2 uv = vUv; vec3 t = textureGrad(uCanvas, vec2(uv.x, 1. - ${(BOARD / H).toFixed(4)} * (1. - uv.y)), ddx * vec2(1., ${(BOARD / H).toFixed(4)}), ddy * vec2(1., ${(BOARD / H).toFixed(4)})).rgb;
           vec2 v = (uv - vec2(${VIDEO[0]}, ${VIDEO[1]})) / vec2(${(VIDEO[2] - VIDEO[0]).toFixed(4)}, ${(VIDEO[3] - VIDEO[1]).toFixed(4)});
           if (uOn > .5 && uShout < 1.5 && v.x > 0. && v.x < 1. && v.y > 0. && v.y < 1.) { t = textureLod(uLive, v, 0.).rgb; t = t / (1. + t * .35); }
+          vec2 at = (vec2(uv.x * ${W}., (1. - uv.y) * ${BOARD}.) - vec2(${CLOCK.board[0]}., ${CLOCK.board[1]}.)) / vec2(${CLOCK.board[2]}., ${CLOCK.board[3]}.), much = vec2(${(W / CLOCK.board[2]).toFixed(4)}, ${(BOARD / CLOCK.board[3]).toFixed(4)});
+          if (uShout < 1.5 && at.x > 0. && at.x < 1. && at.y > 0. && at.y < 1.) t = textureGrad(uClock, vec2(at.x, 1. - at.y), ddx * much, ddy * much).rgb;
           c = t * 1.45 * dots(uv * vec2(40., 15.), wide * vec2(40., 15.), .06) + .006;
         } else {
           bool print = kind > 3.5; int which = int(kind + .5) - 1; vec4 show = print ? vec4(${LANES.print}., 0., 0., 0.) : uShow[which]; float metres = ${METRES}. * vKind.z / (print ? .86 : kind > 1.5 ? 1.45 : .62), u = vUv.x / metres, y = vUv.y;
           float lane = show.x; y += smoothstep(0., 1., show.z); if (y > 1.) { lane = show.y; y -= 1.; }
           vec2 grad = vec2(1. / metres, ${(LANE / H).toFixed(5)}), dx = ddx * grad, dy = ddy * grad;
-          if (lane < 2.5) lane = mod(lane + floor(u), 3.);                                    // three different lanes of companies follow each other round the building
           if (!print) u += uTime * vKind.y * (lane > 4.5 && lane < 5.5 ? 9. : 1.) / metres;
-          c = textureGrad(uCanvas, vec2(u, 1. - (${(BOARD / H).toFixed(4)} + ${(LANE / H).toFixed(5)} * (lane + 1. - clamp(y, .03, .97)))), dx, dy).rgb;
+          if (lane < 2.5) lane = mod(lane + floor(u), 3.); else if (abs(lane - ${LANES.slogans}.) < .5 && mod(floor(u), 2.) > .5) lane = ${LANES.more}.;      // different lanes follow each other round the building
+          float at = (fract(u * 2.) * ${W / 2}. - ${CLOCK.lane[0]}.) / ${CLOCK.lane[2]}.;
+          if (abs(lane - ${LANES.numbers}.) < .5 && at > 0. && at < 1.) c = textureGrad(uClock, vec2(at, y), vec2(dx.x * ${W / CLOCK.lane[2]}., ddx.y), vec2(dy.x * ${W / CLOCK.lane[2]}., ddy.y)).rgb;
+          else c = textureGrad(uCanvas, vec2(u, 1. - (${(BOARD / H).toFixed(4)} + ${(LANE / H).toFixed(5)} * (lane + 1. - clamp(y, .03, .97)))), dx, dy).rgb;
           if (print) c *= (uSky * .5 + uSpill * .62) * .3183 + .004;
           else { c = c * mix(1.35, 1.0, uDark) * dots(vec2(vUv.x, vPos.y), vec2(wide.x, tall), kind > 1.5 ? .05 : .03) + .006; if (lane > 4.5 && lane < 5.5) c *= .75 + .45 * step(.5, fract(uTime * 2.5)); }
         }
@@ -190,9 +220,9 @@ export async function createBoards({ shared, home, away, quality, renderer, open
     vertex: `varying vec2 vUv; void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-    fragment: `varying vec2 vUv; uniform float uDark; void main() {
+    fragment: `varying vec2 vUv; uniform float uDark, uLamps; void main() {
         vec2 c = fract(vUv) - .5, w = fwidth(vUv); float far = clamp(max(w.x, w.y) * 1.6 - .3, 0., 1.), r = length(c), lens = mix(smoothstep(.40, .26, r), .32, far), rim = smoothstep(.47, .44, r) * smoothstep(.38, .41, r) * (1. - far);
-        gl_FragColor = vec4(mix(vec3(.05) + rim * .25 + .10 * (1. - far) * smoothstep(.40, .1, r), vec3(1., .985, .95) * 46., lens * smoothstep(.1, .5, uDark)), 1.);
+        gl_FragColor = vec4(mix(vec3(.05) + rim * .25 + .10 * (1. - far) * smoothstep(.40, .1, r), vec3(1., .985, .95) * 46. * uLamps * uLamps, lens * smoothstep(.1, .5, uDark)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -201,7 +231,7 @@ export async function createBoards({ shared, home, away, quality, renderer, open
 
   // ---- who shows what, and for how long ----
   const PLAN = [[[0, 14], [LANES.slogans, 8], [1, 14], [2, 14], [LANES.numbers, 8]], [[LANES.slogans, 11], [1, 9], [LANES.numbers, 12], [2, 9], [LANES.scores, 10], [0, 9]], [[LANES.numbers, 12], [LANES.slogans, 10], [LANES.scores, 11], [2, 10]]];
-  const at = [0, 0, 0], left = [14, 8, 10]; let flash = null, seconds = 0, shown = '', said = '', chain = null;
+  const at = [0, 0, 0], left = [14, 8, 10]; let flash = null, seconds = 0, shown = '', ticked = -1, said = '', chain = null;
   function turn(i, dt) {
     const v = show.value[i], list = PLAN[i], shout = flash && (i || flash.full) ? LANES.shout : -1; left[i] -= dt;
     if (shout >= 0) { if (v.x !== shout || v.z) { v.set(shout, shout, 0, 0); left[i] = 0.2; } return; }
@@ -217,13 +247,14 @@ export async function createBoards({ shared, home, away, quality, renderer, open
       const s = { clock, score, down, quarter: game?.quarter || 1, ball: game ? game.possession : -1, timeouts: game?.timeouts || [3, 3], stats: stats(game?.box) };
       // a new set of downs, or a third down the crowd should hear about
       if (game && !special) { const k = `${game.possession} ${game.first?.toFixed?.(1)} ${game.quarter}`; if (chain !== null && k !== chain && k[0] === chain[0] && game.down === 1 && !flash) api.shout('FIRST DOWN', game.possession ? away : home, 3.2, false); chain = k; if (game.down === 3 && game.possession === 1 && said !== `${game.playNo}` && game.phase === 'presnap' && !flash) { said = `${game.playNo}`; api.shout('NOISE', home, 5, false); } }
-      const now = JSON.stringify([Math.ceil(s.clock), s.score, s.down, s.quarter, s.ball, s.timeouts, s.stats, flash?.text]);
+      const tick = Math.max(0, Math.ceil(s.clock)); if (tick !== ticked) { ticked = tick; clockFace(tick); }
+      const now = JSON.stringify([s.score, s.down, s.quarter, s.ball, s.timeouts, s.stats, flash?.text]);
       if (now !== shown) { shown = now; board(s); numbers(s); if (flash) shoutLane(flash.text, flash.team); texture.needsUpdate = true; }
-      film(dt, scene, camera, focus); const u = screens.material.uniforms; u.uOn.value = on; u.uShout.value = flash ? (flash.full ? 2 : 1) : 0;
+      film(dt, scene, camera, focus); const u = screens.material.uniforms; u.uShout.value = flash ? (flash.full ? 2 : 1) : 0;
     },
     /** full: the big screens show nothing else either. */
     shout(text, team, time = 5, full = true) { flash = { text, team, full }; seconds = time; shown = ''; },
-    dispose() { texture.dispose(); live?.dispose(); for (const m of [screens, lights]) { m.geometry.dispose(); m.material.dispose(); } },
+    dispose() { texture.dispose(); clockTexture.dispose(); live?.dispose(); cut?.dispose(); for (const m of [screens, lights]) { m.geometry.dispose(); m.material.dispose(); } },
   };
   return api;
 }

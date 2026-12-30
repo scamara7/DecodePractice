@@ -38,9 +38,12 @@ function step(g) {
   const P = g.paper, x = P.rows[++P.i]; P.t = 0;
   if (x.q > g.quarter && x.q <= 4 && g.quarter !== 2) { g.quarter = x.q; g.attack = -g.attack; } if (g.quarter <= 4) g.clock = Math.max(0, x.clock);
   if (x.points) for (const i of [0, 1]) if (x.points[i]) addScore(g, i, x.points[i]);
-  if (x.how !== 'try') { const own = 100 - x.ytg; g.los = g.dir * (own - 50) * YD; g.down = x.down; g.first = g.dir * Math.min(FIELD.GOAL_Z, (own + x.togo - 50) * YD); g.ballX = 0; }
-  if (x.off) { g.call.off = OFF[x.off]; g.call.def = DEF[x.def]; g.call.flip = P.i % 2 === 1; g.deploy(); }
-  else if (x.how === 'punt' || x.how === 'fg') { const L = alignSpecial(x.how === 'fg' ? 'fieldgoal' : 'punt', { roomL: FIELD.HALF_W / YD, roomR: FIELD.HALF_W / YD, toGoal: x.ytg }); g.place(g.possession, L.A, g.dir); g.place(1 - g.possession, L.D, -g.dir); g.sim.ball.p.x = 0; g.sim.ball.p.z = g.los; g.placed++; }
+  const own = x.how === 'try' ? (x.two ? 98 : 85) : 100 - x.ytg; g.los = g.dir * (own - 50) * YD; g.ballX = 0; if (x.how !== 'try') { g.down = x.down; g.first = g.dir * Math.min(FIELD.GOAL_Z, (own + x.togo - 50) * YD); }
+  if (x.off || x.two) { g.call.off = OFF[x.off || 'glflat']; g.call.def = DEF[x.def || 'goal']; g.call.flip = P.i % 2 === 1; g.deploy(); }
+  else if (KICK[x.how]) { // the kicking teams on their places; where that is, the play has to know first
+    const b = g.sim.ball, L = alignSpecial(KICK[x.how], { roomL: FIELD.HALF_W / YD, roomR: FIELD.HALF_W / YD, toGoal: 100 - own }); Object.assign(g.sim.play, { dir: g.dir, losZ: g.los, ballX: 0, offTeam: g.possession });
+    g.place(g.possession, L.A, g.dir); g.place(1 - g.possession, L.D, -g.dir); b.p.x = 0; b.p.z = g.los; g.placed++;
+  }
   g.sim.emit('paper', { how: x.how, y: x.y, td: x.td, team: P.team, last: P.i === P.rows.length - 1 });
 }
 export function stepPaper(g, dt) {
@@ -63,7 +66,7 @@ function credit(g, r) {
   for (const x of r.players.values()) { const R = rowOf(g.box, { team: x.team, num: x.num, first: x.man.first, last: x.man.last, pos: x.pos }); for (const k in x) if (typeof R[k] === 'number' && k !== 'team' && k !== 'num') R[k] = k.endsWith('Long') ? Math.max(R[k], x[k]) : R[k] + x[k]; }
 }
 
-const NTH = ['', '1st', '2nd', '3rd', '4th'], yd = (n) => `${Math.abs(n)} yard${Math.abs(n) === 1 ? '' : 's'}`;
+const KICK = { punt: 'punt', fg: 'fieldgoal', try: 'pat' }, NTH = ['', '1st', '2nd', '3rd', '4th'], yd = (n) => `${Math.abs(n)} yard${Math.abs(n) === 1 ? '' : 's'}`;
 const spot = (sim, t, ytg, the = '') => { const own = Math.round(100 - ytg); return own === 50 ? 'midfield' : own < 50 ? `${the}${sim.teams[t].abbr} ${Math.max(1, own)}` : `${the}${sim.teams[1 - t].abbr} ${Math.max(1, 100 - own)}`; };
 /** One line, as short as on a scoreboard. */
 function words(sim, x, his) {

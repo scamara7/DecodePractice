@@ -25,15 +25,23 @@ export function createBadges(env) {
     aside.x0 = I.x0; aside.x1 = I.x1; aside.y0 = I.y0; aside.y1 = low;
     blocks.push(...env.places.blocks); const Q = p.qb; if (Q && Q.foot > Q.top) { const half = (Q.foot - Q.top) * 0.26; blocks.push(box(Q.mid - half, Q.top, Q.mid + half, Q.foot)); } for (const b of p.rush || []) blocks.push(b);
     const colour = EASY.has(m.settings?.difficulty) && m.settings?.openness !== false && !pre;
+    for (let k = 0; k < 2; k++) for (const x of list) { // whoever is out of the picture first: the edge is his, the others stand beside him
+      if ((x.onScreen === false) !== (k === 0)) continue; let c = pool.find((q) => q.id === x.id), fresh = false; if (!c) { c = pool.find((q) => q.id === null); if (!c) break; c.id = x.id; fresh = true; c.was.x = c.was.y = 0; c.show(null); c.look(x.id); c.read(x.order); c.name(`Throw to ${x.last || x.slot}`); }
+      const off = c.away = x.onScreen === false, J = off ? aside : I, room = c.room = r + (off ? 0.85 * rem : 0), lx = c.lx = clamp(x.x, J.x0 + room, J.x1 - room), ly = c.ly = clamp(x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
+      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) || { x: lx - r, y: ly - r }; blocks.push(around(s.x + r, s.y + r, r));
+      c.was.x = s.x + r - lx; c.was.y = s.y + r - ly; const go = fresh ? 1 : Math.min(1, dt * 14); c.dx += (c.was.x - c.dx) * go; c.dy += (c.was.y - c.dy) * go;   // it glides aside; the man himself it follows at once
+    }
+    // Two men who cross: on their way past each other the badges push each other aside, so that a finger never lies on both.
+    const gap = 2 * r + 0.3 * rem; for (let n = 0; n < 3; n++) for (let i = 1; i < POOL; i++) for (let j = 0; j < i; j++) {
+      const a = pool[i], b = pool[j]; if (a.id === null || b.id === null) continue; const ex = a.lx + a.dx - b.lx - b.dx, ey = a.ly + a.dy - b.ly - b.dy, D = Math.hypot(ex, ey) || 0.01; if (D >= gap) continue;
+      const q = (gap - D) / 2 / D; a.dx += ex * q; a.dy += ey * q; b.dx -= ex * q; b.dy -= ey * q;
+    }
     for (const x of list) {
-      let c = pool.find((q) => q.id === x.id), fresh = false; if (!c) { c = pool.find((q) => q.id === null); if (!c) break; c.id = x.id; fresh = true; c.was.x = c.was.y = 0; c.show(null); c.look(x.id); c.read(x.order); c.name(`Throw to ${x.last || x.slot}`); }
-      const off = x.onScreen === false, J = off ? aside : I, lx = clamp(x.x, J.x0 + r, J.x1 - r), ly = clamp(x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
-      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) || { x: lx - r, y: ly - r };
-      c.was.x = s.x + r - lx; c.was.y = s.y + r - ly; const k = fresh ? 1 : Math.min(1, dt * 14); c.dx += (c.was.x - c.dx) * k; c.dy += (c.was.y - c.dy) * k;   // it glides aside; the man himself it follows at once
-      const mx = clamp(lx + c.dx, I.x0 + r, I.x1 - r), my = clamp(ly + c.dy, I.y0 + r, I.y1 - r); c.move(mx, my); blocks.push(around(mx, my, r)); boxes.push(box(mx - r, my - r, mx + r, my + r));
-      const ex = x.x - mx, ey = x.y - my, D = Math.hypot(ex, ey) || 1; if (D > r + 0.55 * rem) c.stem(ex / D * r, ey / D * r, off ? ex / D * (r + 0.6 * rem) : ex, off ? ey / D * (r + 0.6 * rem) : ey); else c.stem(0, 0, 0, 0);
+      const c = pool.find((q) => q.id === x.id); if (!c) continue; const mx = clamp(c.lx + c.dx, I.x0 + c.room, I.x1 - c.room), my = clamp(c.ly + c.dy, I.y0 + r, I.y1 - r); c.move(mx, my); boxes.push(box(mx - r, my - r, mx + r, my + r));
+      const off = c.away, ex = x.x - mx, ey = x.y - my, D = Math.hypot(ex, ey) || 1; if (!off && D > r + 0.55 * rem) c.stem(ex / D * r, ey / D * r, ex, ey); else c.stem(0, 0, 0, 0);
       const on = p.charging && p.to === x.id, lead = on && p.pull && Math.hypot(p.pull.x, p.pull.y) > 0.15;
-      c.man(x.man || null); c.text(touch ? String(x.num) : manGlyph(env, x)); c.on(on); c.dim(!!p.charging && !on); c.off(off); c.power(on ? p.charge.toFixed(2) : '0'); c.led(lead); if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`);
+      c.man(x.man || null); c.text(touch ? String(x.num) : manGlyph(env, x)); c.on(on); c.dim(!!p.charging && !on); c.off(off && !lead); c.power(on ? p.charge.toFixed(2) : '0'); c.led(lead);
+      if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`); else if (off) c.way(`${Math.atan2(ex, -ey).toFixed(1)}rad`);
       c.open(!colour ? null : x.open > 0.6 ? 'yes' : x.open > 0.3 ? 'some' : 'no');
     }
   }

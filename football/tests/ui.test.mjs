@@ -2,7 +2,6 @@
 // controls, which run here against a stand-in document made of plain event targets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBus } from '../src/ui/bus.js';
 import { awake, conflicts, defaultKeys, CONTROLS, CONTROL, PAD } from '../src/input/bindings.js';
 import { TIPS, createLearned, createTips, dueTip, stay } from '../src/ui/learned.js';
 import { pickLayout } from '../src/ui/layout.js';
@@ -12,7 +11,8 @@ import { gaugeHTML } from '../src/ui/ruler.js';
 import { clockText, ordinal, quarterText } from '../src/ui/dom.js';
 import { TEAMS } from '../src/football/teams.js';
 import { inkOn, contrast } from '../src/ui/color.js';
-import { createInput, shape, flickDir } from '../src/input/input.js';
+import { shape, flickDir } from '../src/input/input.js';
+import { createGlass, El } from '../tools/play/glass.js';
 import { feelOf } from '../src/input/feel.js';
 
 test('no two controls fire together on the default keys or on a pad', () => {
@@ -26,11 +26,11 @@ test('no two controls fire together on the default keys or on a pad', () => {
 
 const memory = () => { const box = new Map(); return createLearned({ getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, v) }); };
 test('tips name real controls, are short, and are gone before anybody is bored', () => {
-  for (const t of TIPS) for (const words of [t.touch, t.pad, t.keys, t.all, t.again]) {
+  for (const t of TIPS) for (const w of [t, t.pro || {}]) for (const words of [w.touch, w.pad, w.keys, w.all, w.again]) {
     if (!words) continue; for (const [, id] of words.matchAll(/\{(\w+)\}/g)) assert.ok(CONTROL[id], `${t.id}: ${id}`);
     assert.ok(words.replace(/\{\w+\}/g, 'xx').length <= 74, `${t.id} is ${words.length} letters`); assert.ok(stay(words) <= 6.5 && stay(words) >= 3.2);
   }
-  for (const t of TIPS) assert.ok(t.touch || t.all, t.id);
+  for (const t of TIPS) assert.ok(t.touch || t.all || t.pro?.touch || t.pro?.all, t.id);
 });
 
 /** Plays one down the way the model describes it: at the line, the play, the whistle. Returns what was shown and for how long. */
@@ -94,31 +94,7 @@ test('stick shaping', () => {
 });
 
 // ---------------------------------------------------------------- controls
-class El extends EventTarget {
-  constructor(data = {}) { super(); this.dataset = data; this.style = {}; const c = new Set(); this.classList = { add: (...x) => x.forEach((i) => c.add(i)), remove: (...x) => x.forEach((i) => c.delete(i)), toggle: (x, on) => (on ? c.add(x) : c.delete(x)), contains: (x) => c.has(x) }; }
-  closest(sel) { return (sel.includes('data-act') && (this.dataset.act || this.dataset.hold)) || (sel.includes('data-look') && !sel.includes('data-act') && this.dataset.look) ? this : null; }
-  contains() { return true; }
-  querySelector() { return null; } querySelectorAll() { return []; }
-  getBoundingClientRect() { return { left: 0, top: 0, width: 390, height: 844 }; }
-  setPointerCapture() {}
-}
-function rig(pads = []) {
-  const win = new EventTarget(), doc = new El(), root = new El(), canvas = new El(), bus = createBus(), heard = [];
-  doc.documentElement = new El(); doc.body = new El();
-  let t = 1000;
-  const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
-  set('window', win); set('document', doc); set('innerWidth', 390); set('innerHeight', 844); set('matchMedia', () => ({ matches: true })); set('getComputedStyle', () => ({ fontSize: '16px' }));
-  set('navigator', { getGamepads: () => pads }); let next = null; set('requestAnimationFrame', (f) => { next = f; return 1; }); set('cancelAnimationFrame', () => {}); set('performance', { now: () => t });
-  bus.on('*', (p, name) => heard.push([name, p]));
-  const input = createInput(canvas, root, bus);
-  const fire = (target, type, o = {}) => { const e = new Event(type, { cancelable: true }); for (const k in o) Object.defineProperty(e, k, { value: o[k] }); target.dispatchEvent(e); return e; };
-  const key = (type, code, o) => fire(win, type, { code, ...o });
-  const touch = (type, id, x, y, on = canvas) => fire(type === 'pointerdown' ? doc : win, type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', ...(type === 'pointerdown' ? { target: on } : {}) });
-  /** One tick of the simulation: read the actions, then empty them, exactly as Sim.step does. */
-  const take = (mode) => { const c = input.poll(mode), a = c.actions; c.actions = []; return a; };
-  const frame = () => { const f = next; next = null; f?.(); };
-  return { frame, input, bus, heard, key, touch, take, fire, win, wait: (ms) => { t += ms; } };
-}
+const rig = (pads = []) => createGlass({ pads });
 
 test('a key press is one action, however many frames or repeats it lasts', () => {
   const r = rig();
@@ -184,18 +160,25 @@ test('menus take the keys, and what was pressed in them never reaches the field'
   r.bus.emit('menu', { open: false }); assert.deepEqual(r.take('offPre'), []);
 });
 
-test('a gamepad: edges once, the right trigger throws from the pocket and sprints elsewhere', () => {
-  const pad = { connected: true, id: 'DualSense Wireless Controller', axes: [0, -1, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) };
-  const press = (name, v = 1) => { pad.buttons[PAD[name]].value = v; };
-  const r = rig([pad]);
+const aPad = () => { const pad = { connected: true, id: 'DualSense Wireless Controller', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }; return { pad, press: (name, v = 1) => { pad.buttons[PAD[name]].value = v; } }; };
+test('a gamepad: every man has a button, a tap floats and a hold drills, the right trigger sprints; edges once', () => {
+  const { pad, press } = aPad(), r = createGlass({ pads: [pad] }); pad.axes[1] = -1;
+  r.root.kids = [new El({ look: '7', man: '1', read: '2' }, { x: 100, y: 300, r: 24 }), new El({ look: '9', man: '5', read: '1' }, { x: 300, y: 300, r: 24 })];
   r.frame(); r.input.poll('pass');
-  press('RT'); r.frame(); assert.deepEqual(r.take('pass'), ['chargeStart']); assert.equal(r.input.poll('pass').sprint, 0); assert.ok(r.input.poll('pass').moveY > 0.99);
-  press('RT', 0); r.frame(); r.frame(); assert.deepEqual(r.take('pass'), ['chargeEnd']);
+  press('RT'); r.frame(); assert.deepEqual(r.take('pass'), []); assert.equal(r.input.poll('pass').sprint, 1, 'in the pocket too: he runs with it'); assert.ok(r.input.poll('pass').moveY > 0.99); press('RT', 0); r.frame();
+  press('X'); r.frame(); r.frame(); let a = r.take('pass'); assert.equal(a.length, 1); assert.equal(a[0].chargeTo, 7); assert.equal(a[0].tap, true); press('X', 0); r.frame(); assert.deepEqual(r.take('pass'), ['chargeEnd']);
+  press('RB'); r.frame(); a = r.take('pass'); assert.equal(a[0].chargeTo, 9, 'the fifth man is on the shoulder'); press('RB', 0); r.frame(); r.take('pass');
   r.input.poll('run'); press('RT'); r.frame(); assert.equal(r.input.poll('run').sprint, 1); assert.deepEqual(r.take('run'), []);
   pad.axes[2] = -1; r.frame(); r.frame(); assert.deepEqual(r.take('run'), ['jukeL']);
   assert.equal(r.input.lastDevice, 'pad'); assert.equal(r.heard.filter((x) => x[0] === 'device').pop()[1].brand, 'ps');
   r.bus.emit('menu', { open: true }); press('A'); r.frame(); r.frame();
   assert.deepEqual(r.heard.filter((x) => x[0] === 'nav').map((x) => x[1].dir), ['up', 'ok']);
+});
+test('with "Pro passing" the right trigger throws where he looks, and does not sprint in the pocket', () => {
+  const { pad, press } = aPad(), r = createGlass({ pads: [pad], settings: { passing: 'pro' } }); pad.axes[1] = -1;
+  r.frame(); r.input.poll('pass');
+  press('RT'); r.frame(); assert.deepEqual(r.take('pass'), ['chargeStart']); assert.equal(r.input.poll('pass').sprint, 0); assert.ok(r.input.poll('pass').moveY > 0.99);
+  press('RT', 0); r.frame(); r.frame(); assert.deepEqual(r.take('pass'), ['chargeEnd']);
 });
 
 test('the pad shakes for his own man only, and harder for a harder hit', () => {

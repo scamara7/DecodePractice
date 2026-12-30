@@ -18,7 +18,9 @@ import { glyph } from './prompts.js';
 
 const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
 const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
-const chev = (dirs) => dirs.map((d) => `<i class="cv ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}</i>`).join('');
+const WAY = { u: 'up', d: 'down', l: 'back', r: 'next', s: 'spin' }, chev = (dirs, say = {}) => dirs.map((d) => `<i class="cv ${d}${say[d] ? ' flk' : ''}">${icon(WAY[d])}${say[d] ? `<b>${say[d]}</b>` : ''}</i>`).join('');
+/** Which way to swipe for what. It takes no touch itself: the whole open half of the screen does. */
+const ring = (ways, mid) => `<div class="ring">${ways.map(([d, t]) => `<i class="rg ${d}">${icon(WAY[d])}<b>${t}</b></i>`).join('')}${mid ? `<i class="rg c">${mid}</i>` : ''}</div>`;
 
 const CLUSTERS = {
   offPre: main('Snap', 'data-act="snap"') + side(1, 'Change', 'data-ui="more"'),
@@ -28,18 +30,21 @@ const CLUSTERS = {
   mesh: main('Keep', 'data-act="keep"'),
   rpo: '<div class="nomain"></div>',
   rpoPro: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
-  run: `<div class="ring">${[['u', 'Hurdle'], ['l', 'Juke'], ['r', 'Juke'], ['d', 'Truck']].map(([d, t]) => `<i class="rg ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}<b>${t}</b></i>`).join('')}<i class="rg c"><b>Hold</b><span>Stiff arm</span></i></div>`,
+  run: ring([['u', 'Hurdle'], ['l', 'Juke'], ['r', 'Juke'], ['d', 'Truck'], ['s', 'Spin']], '<b>Hold</b><span>Stiff arm</span>'),
   runButtons: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
-  airO: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
-  airD: main('Play it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
+  airO: ring([['u', 'Jump'], ['l', 'Run on'], ['r', 'Run on'], ['d', 'Secure it']], ''),
+  airOButtons: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
+  airD: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'], { u: 'Swat' })) + side(1, 'Switch', 'data-act="switch"'),
+  airDButtons: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
   defPre: `<div class="nomain"></div>${side(0, 'Switch', 'data-act="switch"')}${side(1, 'Change', 'data-ui="more"')}`,
   defMore: `<div class="nomain"></div>${side(0, 'Switch', 'data-act="switch"')}${side(1, 'Coverage', 'data-ui="coverage"')}${side(2, 'Audible', 'data-ui="audible"')}`,
-  def: main('Wrap up', 'data-act="tackle" data-up="hitstick"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Dive', 'data-act="dive"'),
+  def: main('Tackle', 'data-act="tackle" data-up="hitstick" data-down="dive"', chev(['u', 'd'], { u: 'Big hit', d: 'Dive' })) + side(1, 'Switch', 'data-act="switch"'),
+  defButtons: main('Tackle', 'data-act="tackle" data-up="hitstick"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Dive', 'data-act="dive"'),
   loose: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}`, // it lies there: run
   kick: main('Kick', 'data-act="kick"'),
   field: main('Fair catch', 'data-act="fairCatch"'),
 };
-const STICK = new Set(['pass', 'passPro', 'mesh', 'rpo', 'rpoPro', 'run', 'runButtons', 'airO', 'airD', 'def', 'defPre', 'defMore', 'field', 'loose']);
+const STICK = new Set(['pass', 'passPro', 'mesh', 'rpo', 'rpoPro', 'run', 'runButtons', 'airO', 'airOButtons', 'airD', 'airDButtons', 'def', 'defButtons', 'defPre', 'defMore', 'field', 'loose']);
 
 // What the prompt list shows, most useful first. While the ball is live the one that matters now stands beside the man himself
 // (src/ui/reads.js), so the list is for the line, and for what a quarterback has never tried.
@@ -59,7 +64,7 @@ const PROMPTS = {
 };
 
 /** Which arrow of the ring a move belongs to. */
-const ARROW = { hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'];
+const ARROW = { hitstick: 'u', catchHigh: 'u', catchSecure: 'd', hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c', spin: 's', spinL: 's', spinR: 's' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'], HANDS = ['catchHigh', 'catchSecure', 'catchRun'];
 const LIVE = new Set(['mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
@@ -73,7 +78,7 @@ export function createControls(env) {
     cluster: htmlCell(r.cluster), clusterMode: attrCell(r.cluster, 'data-mode'), legend: htmlCell(r.legend),
     stick: classCell(r.stick, 'show'), touch: classCell(r.touch, 'show'), leg: classCell(r.legend, 'show'), kickLabel: null,
   };
-  let legendKey = '', taken = null;
+  let legendKey = '', taken = null, lit = '';
 
   function modeKey(m) {
     if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
@@ -84,7 +89,7 @@ export function createControls(env) {
   function thumbKey(key, m) {
     if (key !== 'offPre' && key !== 'defPre') env.more = false;
     if (key === 'offPre') return env.more ? 'offMore' : key; if (key === 'defPre') return env.more ? 'defMore' : key;
-    if (key === 'pass' || key === 'rpo') return m.settings?.passing === 'pro' ? `${key}Pro` : key; return key === 'run' && m.settings?.moves === 'buttons' ? 'runButtons' : key;
+    if (key === 'pass' || key === 'rpo') return m.settings?.passing === 'pro' ? `${key}Pro` : key; return m.settings?.moves === 'buttons' && CLUSTERS[`${key}Buttons`] ? `${key}Buttons` : key;
   }
 
   function update(m, blocked) {
@@ -93,9 +98,10 @@ export function createControls(env) {
     c.touch(has && touch); c.stick(stick);
     if (has && touch) {
       if (c.cluster(CLUSTERS[key])) {
-        c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
-        if (key === 'run') r.cluster.firstElementChild.classList.toggle('known', SWUNG.reduce((n, id) => n + env.learned.count(id), 0) > 12);
+        lit = ''; c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
+        if (key === 'run' || key === 'airO') r.cluster.firstElementChild.classList.toggle('known', (key === 'run' ? SWUNG : HANDS).reduce((n, id) => n + env.learned.count(id), 0) > 12);
       }
+      if (key === 'run' || key === 'def') { const a = ARROW[m.ripe] || ''; if (a !== lit) { r.cluster.querySelector('.now')?.classList.remove('now'); lit = a; if (a) r.cluster.querySelector(`.rg.${a}, .cv.${a}`)?.classList.add('now'); } }
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
     }
     const how = m.settings?.hints || 'auto';

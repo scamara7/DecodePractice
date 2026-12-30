@@ -13,6 +13,7 @@ import { overall, rosterOf } from '../football/roster.js';
 import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
+import { ripe } from '../sim/timing.js';
 import { untilBreak } from '../football/ai/routes.js';
 import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
@@ -24,7 +25,7 @@ const TITLE = {
 };
 export const routeTitle = (n) => (n ? TITLE[n] || n.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) : '');
 
-const NONE = [];
+const NONE = [], EASY = new Set(['rookie', 'pro']); // the levels that show when the moment has come
 export function spotText(g, teams) {
   const own = g.yardsToGoal() > 50, y = Math.round(own ? 100 - g.yardsToGoal() : g.yardsToGoal());
   if (y === 50) return { yard: 50, half: 0, text: '50' };
@@ -34,7 +35,7 @@ export function spotText(g, teams) {
 
 export class Hud {
   constructor(app) {
-    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; this.hands = new Map(); this.said = null;
+    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; this.hands = new Map(); this.said = null; this.glow = { id: '', till: 0 };
     // The same call again, straight from the card. On offense nobody huddles, and the clock loses only what a hurry costs.
     app.bus?.on('again', ({ id, flip, side }) => { app.bus.emit('next', {}); const g = app.session.sim.game; if (g.phase !== 'playcall') return; g.callPlay(side, id, flip); if (side === 'O') g.rush = true; });
   }
@@ -47,6 +48,11 @@ export class Hud {
     return out;
   }
 
+  /** Does this place on the glass lie beyond the sideline? The grass under it does, or it is higher than any grass. */
+  beyond(x, y) {
+    const cam = this.app.camera, o = cam.position, d = _v.set(x / this.app.width * 2 - 1, 1 - y / this.app.height * 2, 0.5).unproject(cam).sub(o), t = d.y < -1e-4 ? -o.y / d.y : 0; return t > 0 && Math.abs(o.x + d.x * t) > FIELD.HALF_W + 0.5;
+  }
+
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
   idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; this.books(); return m; }
   books() { const { m } = this; m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
@@ -54,7 +60,7 @@ export class Hud {
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
-    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = sim.settings.quick ? 0 : g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
+    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = sim.settings.quick ? 0 : g.playClock; G.clockRunning = g.clockRunning; G.untimed = g.untimed(); G.score = g.score; G.timeouts = g.timeouts;
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     // how far they have come on this play, in yards: while somebody runs with it, and after the whistle; null while nobody has made anything yet
     const c = sim.carrier(), res = g.result; G.now = play.special ? null : g.phase === 'live' ? (c && c.ai.runner && c.team === play.offTeam ? (c.p.z - play.losZ) * play.dir / YD : null) : g.phase === 'dead' && res && !res.turnover && res.why !== 'penalty' && res.why !== 'incomplete' ? res.yards : null;
@@ -161,7 +167,8 @@ export class Hud {
   tags(session, m, e) {
     const sim = session.sim, play = sim.play, g = sim.game, P = sim.players, out = this.tag || (this.tag = []), mine = m.userTeam !== null && play.offTeam === m.userTeam && !play.special, now = sim.t; out.length = 0;
     if (this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.show.scene || m.school || g.phase !== 'presnap' && g.phase !== 'live') { this.eyed = null; return out; }
-    const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, q = low ? this.project(W[0], 0, W[2], {}) : this.project(W[15], W[16] + 0.34, W[17], {}); if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
+    const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, L = this.app.camera.position, dx = L.x - W[0], dz = L.z - W[2], k = low ? 1.02 / (Math.hypot(dx, dz) || 1) : 0, q = low ? this.project(W[0] + dx * k, 0, W[2] + dz * k, {}) : this.project(W[15], W[16] + 0.34, W[17], {}); /* a name lies before his ring, not on his feet */ if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
+    const T = this.moved; if (T && now - T.at < 0.8 && now >= T.at && T.id === e?.id) put('moved', T.id, '', T.text, T.tone);
     const M = m.mesh, w = g.motion; if (M) put('read', M.key, P[M.key].num, M.live && M.comes ? 'comes' : 'is your read', M.comes ? 'hot' : 'key');
     if (!w) this.told = null; else if (mine && w.told && g.phase === 'presnap') { const k = `${w.id}${w.side}`; if (this.told?.k !== k) this.told = { k, at: now }; if (now - this.told.at < 4) { if (w.chaser >= 0) put('tell', w.chaser, P[w.chaser].num, 'ran with him: man coverage', 'man'); else put('tell', w.id, '', 'Nobody followed: zone', 'zone'); } }
     if (m.mode === 'pass' && !play.charge) { // underneath defenders lean toward the man he stares at; one who has clearly started is named
@@ -173,23 +180,32 @@ export class Hud {
     return out;
   }
 
+  /** What became of a move the player made: a word over his man, so that he learns when the moment is (src/sim/timing.js). */
+  graded(e, now) {
+    const text = e.type === 'timing' ? { early: 'Too early', late: 'Too late', read: 'He was waiting for it' }[e.how] : e.fell ? '' : e.sweet ? 'Perfect' : ''; if (text) this.moved = { id: e.by, at: now, text, tone: e.type === 'beat' ? 'good' : 'cold' };
+  }
+
   /**
    * The one button worth pressing now, beside the man who can press it: which move a good back would make about the man in front
    * of him, when a tackler is close enough, how to go for the ball in the air. It stays a moment, so that it can be read.
    */
   prompt(session, m, e) {
-    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
+    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; this.glow.till = 0; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
-    if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
-    else if (m.mode === 'def' && !m.loose) { const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
+    const L = this.glow; if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) this.glows(B.order[0], now); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
         if (e.team === sim.play.offTeam) { let d = 9; for (const q of sim.defense()) d = Math.min(d, Math.hypot(q.p.x - b.target.x, q.p.z - b.target.z)); id = d > 4 ? 'catchRun' : b.target.y > 1.75 && d < 2.2 ? 'catchHigh' : 'catchSecure'; } else if (D < 4 + left * 6) { const r = sim.players[b.to]; id = r && Math.hypot(r.p.x - b.target.x, r.p.z - b.target.z) + 0.6 < D ? 'swat' : 'pick'; }
       }
     }
+    if (now < L.till && !e.mv && !e.lunge) m.ripe = L.id;
     if (id && (!S || S.id !== id && now - S.at > 0.45)) this.said = { id, at: now, seen: now }; else if (S && (!id || S.id !== id)) { if (now - S.seen > 0.3) this.said = null; } else if (S) S.seen = now;
     if (!this.said) return; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.2, W[17], _q), P = this.pr || (this.pr = {}); P.id = this.said.id; P.x = top.x; P.y = top.y; const foot = this.project(W[15], 0, W[17], _q); P.foot = foot.y; P.at = this.said.at; if (foot.front) m.prompt = P;
   }
+
+  /** Now is the moment for it. The light stays a little: one that flickers tells a thumb nothing. */
+  glows(id, now) { const L = this.glow; if (now < L.till && L.id !== id) return; L.id = id; L.till = now + 0.2; }
 
   runner(sim, m, e) {
     const c = sim.carrier();

@@ -39,7 +39,7 @@ export function createSettings(env, bus) {
       bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.');
       row('Hold the frame rate', toggle('dynamicRes', s.dynamicRes), 'Softens the picture for a moment instead of dropping frames.');
       row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps));
-      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how fast it runs here: graphics chip, picture size, time per picture. Nothing about you, and only the owner of this page can read it.');
+      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how it runs here: graphics chip, picture size, time per picture, one small picture of the field. Nothing about you, and only the owner of this page can read it.');
       row('Camera', segment('camera', CAMERAS, s.camera, 'cams'), (CAMERAS.find((c) => c.id === s.camera) || CAMERAS[0]).detail);
       bar('Camera height', 'camHeight'); bar('Camera shake', 'shake');
     },
@@ -54,7 +54,7 @@ export function createSettings(env, bus) {
       row('Sprint without holding', toggle('autoSprint', s.autoSprint));
     },
     sound() {
-      row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. What they say is also written under the score.');
+      row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. Words only writes what they say under the score.');
       for (const [k, l] of [['master', 'Everything'], ['crowd', 'Crowd'], ['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials'], ['booth', 'Announcers'], ['music', 'Music']]) bar(l, k);
     },
     controls() {

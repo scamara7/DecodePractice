@@ -34,7 +34,7 @@ export const mayOnside = (g) => g.quarter >= 4 && g.score[g.possession] < g.scor
 
 // ---- the clock ----------------------------------------------------------------------------------------------------
 /** Seconds left in this half on a sixty-minute scale; a large number in the first and third quarter. */
-export const halfLeft = (g) => (g.quarter === 2 || g.quarter >= 4 ? g.clock / g.sim.settings.quarterLen * 900 : 999);
+export const halfLeft = (g) => (g.quarter === 2 || g.quarter >= 4 && !g.untimed() ? g.clock / g.sim.settings.quarterLen * 900 : 999);
 /** How much of the clock a coach understands: rookies forget about it, the best ones start to think earlier. */
 const WISE = { rookie: 0.55, easy: 0.55, pro: 1, hard: 1.15, allpro: 1.15, legend: 1.3 };
 const wise = (g) => WISE[g.sim.settings.difficulty] ?? 1;

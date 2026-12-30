@@ -29,7 +29,7 @@ export function createReads(env) {
       let t = tags.find((q) => q.key === x.key), fresh = !t; if (fresh) { t = tags.find((q) => q.key === null); if (!t) continue; t.key = x.key; t.was.x = t.was.y = 0; }
       const out = x.x < 0 ? '\u25c2 ' : x.x > env.layout.w ? ' \u25b8' : ''; if (out && x.key !== 'read') { t.show(''); continue; } // he stands beyond the edge: only the man to read is worth an arrow
       if (t.html(`${x.num === '' ? '' : `<b class="n">${x.x < 0 ? out : ''}${x.num}${x.x < 0 ? '' : out}</b>`}<span>${esc(x.text)}</span>`) || fresh) { t.tone(x.tone); t.show(null); t.w = t.e.offsetWidth; t.h = t.e.offsetHeight; }
-      const px = x.x - t.w / 2, py = x.low ? x.y + 0.45 * rem : x.y - t.h - 0.5 * rem, s = nearest(px, py, t.w, t.h, blocks, env.inside, { air: 3, was: t.was, far: 9 * rem }); if (!s) { t.show(''); continue; }
+      const px = x.x - t.w / 2, py = x.low ? x.y + 0.1 * rem : x.y - t.h - 0.5 * rem, s = nearest(px, py, t.w, t.h, blocks, env.inside, { air: 3, was: t.was, far: 9 * rem }); if (!s) { t.show(''); continue; }
       t.show(null); t.was.x = s.x - px; t.was.y = s.y - py; t.at(s.x, s.y); blocks.push({ x0: s.x, y0: s.y, x1: s.x + t.w, y1: s.y + t.h });
     }
   }

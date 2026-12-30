@@ -39,7 +39,7 @@ export function createPost(env, bus, nav) {
   }
   const show = () => {
     const S = m?.story, b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(); if (!S || !b.height) return;
-    bus.emit('stage', { home: m.teams[0], away: m.teams[1], star: S.star && { ...S.star, won: S.won !== false }, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] });
+    bus.emit('stage', { home: m.teams[0], away: m.teams[1], user: m.userTeam, star: S.star && { ...S.star, won: S.won !== false }, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] });
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !m) return; const what = b === r.on ? (m.career?.on ? 'quit' : 'on') : b.dataset.fin; if (!what) return; bus.emit('sound', { name: 'select' });

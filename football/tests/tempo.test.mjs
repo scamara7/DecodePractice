@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Sim } from '../src/sim/sim.js';
 import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
 import { playCard, callCard } from '../src/app/cards.js';
-import { firstSteps } from '../src/football/advice.js';
+import { firstSteps, suggest, withKick } from '../src/football/advice.js';
 import { headline, storyOf } from '../src/app/story.js';
 
 const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
@@ -49,8 +49,8 @@ test('Between plays: the cards are there before two and a half seconds are over,
 });
 
 test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
-  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => { if (x.what !== 'told' || told[i - 1]?.what === 'told') return []; const n = told.slice(i + 1).find((y) => y.what === 'cards'); return n ? [(n.at - x.at) / FAST] : []; });
-  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 7.2 && mean(waits) < 5.2, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
+  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [(told[i + 1].at - x.at) / FAST] : [])); // (around the half two of theirs can follow each other)
+  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
   const big = person(quick(3), { most: 300 }).filter((x) => x.what === 'cards' && !x.mine); assert.ok(big.length >= 2, 'he does defend'); assert.ok(big.every((x) => x.down >= 3 || x.ytg <= 20.5), 'third and fourth down, or inside the twenty');
   const sim = quick(4, { defense: 'all' }), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' && G.possession !== HIM }); assert.equal(g.phase, 'playcall'); const from = sim.t; g.giveBack(); person(sim, { stop: (G) => G.phase === 'playcall' && G.possession === HIM }); assert.ok(sim.t - from < 7.5, `one tap, and it is his ball ${(sim.t - from).toFixed(1)} s later`);
 });
@@ -70,6 +70,17 @@ test('Somebody new: plays that work against a defense that sits back, no flags, 
     assert.ok(seen.length >= 1 && seen.every((id) => ['c4', 'c3sky', undefined].includes(id)), seen.join()); assert.ok(!(g.box.flags || []).length, 'no flag'); const two = g.box.plays.slice(0, 2).reduce((s, x) => s + (x.yards || 0), 0); gained += two; if (two >= 10) won++;
   }
   assert.ok(gained / N > 9, `the first two plays gain ${(gained / N).toFixed(1)} yards`); assert.ok(won >= N / 2, `${won} of ${N} have a first down after two plays`); assert.equal(firstSteps(quick(3).game), null);
+});
+
+test('The coach has more than one idea, does not repeat what has just failed, and knows when to go for it', () => {
+  const sim = quick(3), g = sim.game; sim.step(); const at = (down, togo, own, o = {}) => { g.down = down; g.los = g.dir * (own - 50) * 0.9144; g.first = g.los + g.dir * togo * 0.9144; Object.assign(g, { quarter: 1, clock: 100 }, o); };
+  for (const [name, set, least] of [['first and ten', () => at(1, 10, 40), 6], ['third and long', () => at(3, 9, 40), 4], ['third and short', () => at(3, 1, 40), 3], ['the last minute, behind', () => at(1, 10, 40, { quarter: 4, clock: 25, score: [0, 5] }), 4]]) {
+    set(); const seen = new Set(); let was = null; g.box.plays.length = 0;
+    for (g.playNo = 1; g.playNo <= 15; g.playNo++) { const S = suggest(sim, 'O'); assert.equal(new Set(S.map((x) => x.id)).size, 4, `${name}: four plays`); assert.notEqual(S[0].id, was, `${name}: ${was} has just failed`); was = S[0].id; seen.add(was); g.box.plays.push({ team: g.possession, off: was, def: 'c3sky', kind: 'pass', yards: 1, air: 5 }); }
+    assert.ok(seen.size >= least, `${name}: ${[...seen].join()}`);
+  }
+  g.box.plays.length = 0; const table = () => withKick(g, g.kicks(), suggest(sim, 'O')).map((x) => x.id), kick = (l) => l.findIndex((id) => id === 'fg' || id === 'punt');
+  at(4, 8, 25); assert.equal(kick(table()), 0, 'fourth and eight at his own 25: away with it'); at(4, 8, 80); assert.equal(table()[0], 'fg'); at(4, 8, 45, { quarter: 4, clock: 30, score: [0, 5] }); assert.equal(kick(table()), 3, 'no time left: a kick would be the end of it');
 });
 
 test('The cards say what a play is in a few plain words', () => {

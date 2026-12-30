@@ -7,7 +7,8 @@ import { FIELD, toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
 import { timeToReach } from './move.js';
-import { judge, threat } from './timing.js';
+import { judge, launch, threat } from './timing.js';
+import { playBall } from '../football/ai/receivers.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
@@ -91,6 +92,8 @@ export function applyUser(sim, cmd, dt) {
     if (!c.from) c.from = W.t > 0.3 ? { x: mx, y: my, m } : { x: 0, y: 0, m: 0 }; const f = c.from, same = f.m > 0.35 && m > NUDGE && mx * f.x + my * f.y > 0.8 * f.m * m, placed = m > 0.3 && !same;
     c.lead = placed ? { x: sx * my - cz * mx, z: cz * my + sx * mx } : null; if (placed) { mx = f.x; my = f.y; m = f.m; }
   }
+  if (!off && !e.hasBall && (e.ai.launch > sim.t ? launch(sim, e, true) : cmd.chase && launch(sim, e, false, 0.17))) { e.ai.launch = 0; return; }
+  if (!off && e.ai.ballMode && !e.hasBall && sim.ball.state === 'air' && sim.ball.kind === 'pass' && playBall(sim, e) > -0.2) { W.off = 0; return; } // he has been told to go for the ball and can get there: he finds the way himself
   if (!off && !e.hasBall && cmd.chase) { W.off = 0; return; }                        // the button is held: he takes the shortest way to the man with the ball, better than a thumb could, and gets him when he is there
   const took = play.took; if (took && took.id === e.id && m > NUDGE) { if (sim.t - took.at < TAKEN && mx * took.x + my * took.y > 0.8 * m * hypot2(took.x, took.y)) return; play.took = null; }
   if (m > NUDGE) {
@@ -108,6 +111,7 @@ export function applyUser(sim, cmd, dt) {
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
 function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
 
+const SURE = 0.4;                // seconds before the pads meet in which a tackle that is asked for holds better
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
 const EARLY = 0.16;
 function move(sim, e, name) {
@@ -147,9 +151,10 @@ function pocket(sim, e, name, a, yaw = 0) {
 }
 
 function defend(sim, e, name) {
-  if (name === 'skill' || name === 'tackle') e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true };
-  else if (name === 'dive' || name === 'hitstick' || name === 'strip') e.tackle = { on: sim.ball.holder, style: name === 'hitstick' ? 'hit' : name, asked: true };
-  else if (name === 'swat' || name === 'pick') e.ai.ballMode = name;
+  if (name === 'skill' || name === 'tackle') { e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true }; e.ai.sure = sim.t + SURE; launch(sim, e, false, 0.3); }
+  else if (name === 'dive' || name === 'strip') e.tackle = { on: sim.ball.holder, style: name, asked: true };
+  else if (name === 'hitstick') e.ai.launch = sim.t + EARLY;
+  else if (name === 'swat' || name === 'pick') { e.ai.ballMode = name; e.ai.ballAt = sim.t; e.ai.seeBall = Math.min(e.ai.seeBall ?? sim.t, sim.t); }
 }
 
 /** The nearest free defender he could run into in the next moment. */

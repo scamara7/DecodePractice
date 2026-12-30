@@ -18,7 +18,7 @@ import { glyph } from './prompts.js';
 
 const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
 const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
-const WAY = { u: 'up', d: 'down', l: 'back', r: 'next', s: 'spin' }, chev = (dirs, say = {}) => dirs.map((d) => `<i class="cv ${d}">${icon(WAY[d])}${say[d] ? `<b>${say[d]}</b>` : ''}</i>`).join('');
+const WAY = { u: 'up', d: 'down', l: 'back', r: 'next', s: 'spin' }, chev = (dirs, say = {}) => dirs.map((d) => `<i class="cv ${d}${say[d] ? ' flk' : ''}">${icon(WAY[d])}${say[d] ? `<b>${say[d]}</b>` : ''}</i>`).join('');
 /** Which way to swipe for what. It takes no touch itself: the whole open half of the screen does. */
 const ring = (ways, mid) => `<div class="ring">${ways.map(([d, t]) => `<i class="rg ${d}">${icon(WAY[d])}<b>${t}</b></i>`).join('')}${mid ? `<i class="rg c">${mid}</i>` : ''}</div>`;
 
@@ -32,7 +32,7 @@ const CLUSTERS = {
   rpoPro: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
   run: ring([['u', 'Hurdle'], ['l', 'Juke'], ['r', 'Juke'], ['d', 'Truck'], ['s', 'Spin']], '<b>Hold</b><span>Stiff arm</span>'),
   runButtons: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
-  airO: ring([['u', 'Jump for it'], ['l', 'Run on'], ['r', 'Run on'], ['d', 'Hold on']], ''),
+  airO: ring([['u', 'Jump'], ['l', 'Run on'], ['r', 'Run on'], ['d', 'Secure it']], ''),
   airOButtons: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
   airD: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'], { u: 'Swat' })) + side(1, 'Switch', 'data-act="switch"'),
   airDButtons: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
@@ -64,7 +64,7 @@ const PROMPTS = {
 };
 
 /** Which arrow of the ring a move belongs to. */
-const ARROW = { catchHigh: 'u', catchSecure: 'd', hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c', spin: 's', spinL: 's', spinR: 's' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'], HANDS = ['catchHigh', 'catchSecure', 'catchRun'];
+const ARROW = { hitstick: 'u', catchHigh: 'u', catchSecure: 'd', hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c', spin: 's', spinL: 's', spinR: 's' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'], HANDS = ['catchHigh', 'catchSecure', 'catchRun'];
 const LIVE = new Set(['mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
@@ -98,10 +98,10 @@ export function createControls(env) {
     c.touch(has && touch); c.stick(stick);
     if (has && touch) {
       if (c.cluster(CLUSTERS[key])) {
-        c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
+        lit = ''; c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
         if (key === 'run' || key === 'airO') r.cluster.firstElementChild.classList.toggle('known', (key === 'run' ? SWUNG : HANDS).reduce((n, id) => n + env.learned.count(id), 0) > 12);
       }
-      if (key === 'run') { const a = ARROW[m.ripe] || ''; if (a !== lit) { r.cluster.querySelector('.rg.now')?.classList.remove('now'); lit = a; if (a) r.cluster.querySelector(`.rg.${a}`)?.classList.add('now'); } } else lit = '';
+      if (key === 'run' || key === 'def') { const a = ARROW[m.ripe] || ''; if (a !== lit) { r.cluster.querySelector('.now')?.classList.remove('now'); lit = a; if (a) r.cluster.querySelector(`.rg.${a}, .cv.${a}`)?.classList.add('now'); } }
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
     }
     const how = m.settings?.hints || 'auto';

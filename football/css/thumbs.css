@@ -22,6 +22,11 @@
 .rb { background: rgba(12, 12, 13, .72); border-color: rgba(255, 255, 255, .7); transition: transform .06s ease-out; }
 .rb.main { background: var(--flag); }
 .rb.down { transform: scale(.9); background: var(--paper); color: var(--ink); } [data-hand=left] .rb.down { transform: scale(.9); }
+/* what a flick on a button does stands outside of it, at the end of its arrow */
+.cv.flk { display: grid; justify-items: center; gap: .15rem; left: 50%; width: 6rem; margin-left: -3rem; color: var(--paper); text-shadow: 0 1px 2px #000; } .cv.flk .ic { width: 1.15rem; height: 1.15rem; } .rb.main .cv.flk b { font-size: .96rem; font-weight: 750; font-stretch: 80%; letter-spacing: 0; }
+.cv.flk.u { top: auto; bottom: calc(100% + .25rem); } .cv.flk.u .ic { order: 2; } .cv.flk.d { bottom: auto; top: calc(100% + .25rem); }
+.cv.flk.now { color: var(--ink); text-shadow: none; } .cv.flk.now::before { content: ''; position: absolute; inset: -.4rem 1rem; z-index: -1; border-radius: 1.3rem; background: var(--flag); }
+.cluster[data-mode=def] .main { bottom: 1.9rem; } .cluster[data-mode=def] .s1 { bottom: 2.9rem; }
 .rb.s0 { right: .2rem; bottom: .2rem; width: 4.3rem; height: 4.3rem; }
 .cluster[data-mode=offPre] .s1, .cluster[data-mode=defPre] .s1 { width: 3.5rem; height: 3.5rem; } .cluster[data-mode=offPre] .s1 { bottom: 1.2rem; }
 .cluster[data-mode=defPre] .s1 { right: 5rem; bottom: .6rem; }
@@ -29,7 +34,7 @@
 /* ---- the moves: which way is which ----
    The ring takes no touch itself: the whole right half of the screen does. It says less and less as he gets to know it. */
 .ring { position: absolute; right: .1rem; bottom: .1rem; width: 10rem; height: 10rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .42); background: radial-gradient(closest-side, rgba(12, 12, 13, .5) 0 42%, rgba(12, 12, 13, .22) 43% 100%); }
-.rg { position: absolute; display: grid; justify-items: center; align-content: center; gap: .1rem; width: 3.6rem; height: 2.6rem; color: var(--paper); font-size: .92rem; font-weight: 750; font-stretch: 80%; line-height: 1; text-shadow: 0 1px 2px #000; }
+.rg { position: absolute; display: grid; justify-items: center; align-content: center; gap: .1rem; width: 3.6rem; height: 2.6rem; color: var(--paper); font-size: .92rem; font-weight: 750; font-stretch: 80%; line-height: 1; white-space: nowrap; text-shadow: 0 1px 2px #000; }
 .rg .ic { width: 1.15rem; height: 1.15rem; }
 .rg.u { left: 3.1rem; top: .15rem; } .rg.d { left: 3.1rem; bottom: .15rem; } .rg.d .ic { order: 2; } .rg.l { left: -.35rem; top: 3.7rem; } .rg.r { right: -.35rem; top: 3.7rem; }
 .rg.c { left: 3.1rem; top: 3.7rem; white-space: nowrap; } .rg.c b { font-size: .82rem; color: var(--flag); } .rg.c span { font-size: .86rem; }
@@ -38,3 +43,6 @@
 .rg { transition: transform .22s ease-out, color .22s; }
 .rg.hit { color: var(--flag); transform: scale(1.35); transition: none; }
 .rg.now { color: var(--ink); opacity: 1; } .rg.now::before { content: ''; position: absolute; inset: -.1rem .1rem; z-index: -1; border-radius: 1.3rem; background: var(--flag); } .rg.now b, .ring.known .rg.now b { display: block; text-shadow: none; } /* this one, now */
+/* Nobody holds the stick: a quiet ring that shows where the thumb goes. Under the thumb it is there. */
+.stick:not(.held) { border-color: rgba(255, 255, 255, .42); background: rgba(12, 12, 13, .16); }
+.stick:not(.held) .knob { background: rgba(255, 255, 255, .34); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }

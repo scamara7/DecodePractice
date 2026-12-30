@@ -102,7 +102,7 @@ void paintJersey(inout Paint o, inout Where w) {
   vec2 mesh = vec2(p.x + p.z * 0.7, p.y) * 340.0; mesh.x += 0.5 * mod(floor(mesh.y), 2.0); float hole = (1.0 - smoothstep(0.18, 0.34, length(fract(mesh) - 0.5))) * w.near * (1.0 - print), stitch = w.near * (1.0 - smoothstep(0.5, 1.0, sew)) * step(0.35, fract((p.x + p.y) * 420.0));
   o.color *= (1.0 - 0.34 * hole) * (1.0 - 0.30 * stitch); o.height = print * 0.0007 - 0.00025 * hole - 0.0003 * stitch;`}
   o.color *= 1.0 - 0.72 * vPaint.w; o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
-  // folds: around the trunk, over the dome of the shoulders, or around the sleeve; flat in the seam between them, in the armpit and under the twill of the numbers
+  // folds: around the trunk, over the dome of the shoulders, or around the sleeve; even in the seam between them, in the armpit and under the twill of the numbers
   vec3 q = w.q0 - ARM0; float along = dot(q, ARMWAY), ribs = dot(q, ${v3([L.arm[1], -L.arm[0], 0])}), cap = min(min(clamp(along * 28.6 - 0.57, 0.0, 1.0), clamp(3.33 - ribs * 33.3, 0.0, 1.0)), step(0.16, ax)), up = p.x > 0.0 ? vWork0.z : vWork0.w; bool arm = cap > 0.5;
   vec2 c = arm ? vec2(q.z - along * ARMWAY.z, -ribs) : vec2(p.x, p.z - ${f(TRUNK.z)}); float h = max(p.y - ${f(TRUNK.dome)}, 0.0), rr = max(dot(c, c), 1.2e-3), r = sqrt(rr), s_ = (h - r) / (h + r), all_ = 1.0 / (rr + h * h);
   vec3 way = (arm ? ${v3([-L.arm[0] * L.arm[2], -L.arm[1] * L.arm[2], 1 - L.arm[2] ** 2])} : vec3(w.side, 0.0, 0.0)) * c.y - (arm ? ${v3([-L.arm[1], L.arm[0], 0])} : vec3(0.0, 0.0, 1.0)) * c.x; float reach = up * clamp(ax * 12.5 - 0.25, 0.0, 1.0), turn = abs(vWork0.y); vec4 much = vec4(max(0.15, 1.0 - vWork0.x - turn - reach), vWork0.x, reach, turn);

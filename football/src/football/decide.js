@@ -3,13 +3,15 @@
 // round the numbers off, the best ones follow them.
 import { fourthDownChances, twoPointGain } from './odds.js';
 
+/** What c seconds on the clock are in a sixty-minute game: time for as many plays. A short quarter takes less off between two plays, but a play lasts as long as ever. */
+const real = (g, c) => (c <= 5 ? c : 5 + (c - 5) * 38 / (33 * g.sim.settings.quarterLen / 900 + 5));
 /** Seconds left in the game on a sixty-minute scale, whatever the quarters are set to. */
-export function left(g) { const Q = g.sim.settings.quarterLen; return g.quarter > 4 ? g.clock / Q * 600 : (Math.max(0, 4 - g.quarter) * Q + g.clock) / Q * 900; }
+export function left(g) { const Q = g.sim.settings.quarterLen; return g.quarter > 4 ? g.clock / Q * 600 : Math.max(0, 4 - g.quarter) * real(g, Q) + real(g, g.clock); }
 const NERVE = { rookie: 0.045, easy: 0.045, pro: 0.022, hard: 0.012, allpro: 0.012, legend: 0.004 };
 
 /** Fourth down: 'go' 'fg' or 'punt'. */
 export function fourth(g) {
-  const t = g.possession, togoal = g.yardsToGoal(), need = Math.max(0.3, g.toGoYards()), diff = g.score[t] - g.score[1 - t], T = left(g), half = g.quarter === 2 ? g.clock / g.sim.settings.quarterLen * 900 : 999;
+  const t = g.possession, togoal = g.yardsToGoal(), need = Math.max(0.3, g.toGoYards()), diff = g.score[t] - g.score[1 - t], T = left(g), half = g.quarter === 2 ? halfLeft(g) : 999;
   const leg = ((g.sim.rosters[t].by.K[0]?.rt.kickPower ?? 84) - 86) * 0.25, c = fourthDownChances(need, togoal, diff, T, { leg });
   if (half < 14 && togoal + 17.5 < 60 + leg) return 'fg';
   if (g.quarter >= 4 && T < 150 && diff < -3 || g.quarter >= 4 && T < 60 && diff < 0 && togoal + 17.5 > 62) return 'go'; // a punt would be the end of it
@@ -34,7 +36,7 @@ export const mayOnside = (g) => g.quarter >= 4 && g.score[g.possession] < g.scor
 
 // ---- the clock ----------------------------------------------------------------------------------------------------
 /** Seconds left in this half on a sixty-minute scale; a large number in the first and third quarter. */
-export const halfLeft = (g) => (g.quarter === 2 || g.quarter >= 4 && !g.untimed() ? g.clock / g.sim.settings.quarterLen * 900 : 999);
+export const halfLeft = (g) => (g.quarter === 2 || g.quarter >= 4 && !g.untimed() ? real(g, g.clock) : 999);
 /** How much of the clock a coach understands: rookies forget about it, the best ones start to think earlier. */
 const WISE = { rookie: 0.55, easy: 0.55, pro: 1, hard: 1.15, allpro: 1.15, legend: 1.3 };
 const wise = (g) => WISE[g.sim.settings.difficulty] ?? 1;
@@ -64,7 +66,7 @@ export function stops(g) {
 export function endgame(g) {
   const o = g.possession, d = g.score[o] - g.score[1 - o], H = halfLeft(g); if (g.trying !== null || g.down < 1 || H > 170) return null;
   const left = 5 - g.down, waits = Math.max(0, left - 1 - g.timeouts[1 - o]); // the last one needs no wait
-  if (g.quarter >= 4 && d > 0 && H <= left * 2 + waits * 39 + 0.5 && g.yardsToGoal() < 97) return 'kneel';
+  if (g.quarter >= 4 && d > 0 && g.clock / g.sim.settings.quarterLen * 900 <= left * 2 + waits * 39 + 0.5 && g.yardsToGoal() < 97) return 'kneel'; // (nothing but waiting: all of it is shorter in a short quarter)
   if (g.quarter === 2 && H < 22 && g.yardsToGoal() > 72) return 'kneel';
   const dist = g.yardsToGoal() + 17.5, need = g.quarter === 2 || (d <= 0 && d >= -3), stop = g.timeouts[o] > 0 || !g.clockRunning;
   if (need && dist < 58 && H < (stop ? 9 : 18)) return 'fg';

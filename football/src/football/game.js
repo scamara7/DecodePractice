@@ -121,11 +121,10 @@ export class Game {
   /** The kicks on offer on fourth down, best first, and what ends a half on any down. */
   kicks() {
     if (this.trying !== null) return []; if (this.down < 4) return this.endings();
-    const togoal = this.yardsToGoal(), dist = Math.round(togoal + 17.5), need = this.toGoYards(), out = [];
-    const make = kickChance(dist);
-    if (dist <= 63) out.push({ id: 'fg', name: 'Field goal', note: `${dist} yards`, best: dist <= 56 && need > 1.2, why: `${dist} yards. Good about ${Math.round(make * 100)} times in a hundred.` });
-    if (togoal > 32) out.push({ id: 'punt', name: 'Punt', note: 'Change the field', best: dist > 56 && need > 1.2, why: 'Give up the ball and forty yards of grass with it.' });
-    return out;
+    const togoal = this.yardsToGoal(), dist = Math.round(togoal + 17.5), want = Coach.fourth(this);
+    const fg = dist <= 63 && { id: 'fg', name: 'Field goal', note: `${dist} yards`, best: want === 'fg', why: `${dist} yards. Good about ${Math.round(kickChance(dist) * 100)} times in a hundred.` };
+    const punt = togoal > 32 && { id: 'punt', name: 'Punt', note: 'Change the field', best: want === 'punt', why: 'Give up the ball and forty yards of grass with it.' };
+    return (dist > 56 ? [punt, fg] : [fg, punt]).filter(Boolean);
   }
   endings() {
     const o = this.possession, d = this.score[o] - this.score[1 - o], H = Coach.halfLeft(this), want = Coach.endgame(this), out = [], dist = Math.round(this.yardsToGoal() + 17.5); if (H > 125) return out;

@@ -152,6 +152,7 @@
 <link rel="modulepreload" href="./src/render/stadium-boards.js">
 <link rel="modulepreload" href="./src/render/stadium-bowl.js">
 <link rel="modulepreload" href="./src/render/stadium-city.js">
+<link rel="modulepreload" href="./src/render/stadium-fire.js">
 <link rel="modulepreload" href="./src/render/stadium-geo.js">
 <link rel="modulepreload" href="./src/render/stadium-light.js">
 <link rel="modulepreload" href="./src/render/stadium-shaders.js">
@@ -252,7 +253,8 @@
   #boot .bar i { display: block; height: 100%; background: #fc0; transform-origin: 0 50%; transform: scaleX(var(--p)); transition: transform .25s; }
   @media (min-aspect-ratio: 1/1) { #boot .lock { left: calc(env(safe-area-inset-left, 0px)); top: auto; bottom: 25vh; width: calc(63.6vh + 7.2vh); padding-left: 7.2vh; } #boot .bar { height: 1.65vh; margin: 2.05vh 0 2.05vh -7.2vh; } }
   @media (min-aspect-ratio: 1/1) and (min-height: 520px) { #boot .lock { left: 0; bottom: auto; top: 5vh; width: 43.5vh; padding-left: 7.9vh; } #boot .bar { height: 1.5vh; margin: 2vh 0 2vh; } }
-  #boot.broken { pointer-events: auto; background: rgba(11, 13, 16, .8); }
+  #boot.broken { z-index: 91; pointer-events: auto; background: rgba(11, 13, 16, .8); }
+  .chip { position: fixed; z-index: 90; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; background: #0b0d10; color: #fff; font: 750 20px Archivo, system-ui, sans-serif; }
   .sorry { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; padding: 24px 24px calc(24px + env(safe-area-inset-bottom, 0px)); background: #0c0c0d; }
   .sorry b { font-size: 26px; font-weight: 850; } .sorry p { margin: 8px 0 18px; font-size: 17px; line-height: 1.35; max-width: 34em; }
   .sorry button { width: 100%; max-width: 26em; min-height: 60px; border: 0; background: #fc0; color: #0c0c0d; font: 850 20px Archivo, system-ui, sans-serif; }

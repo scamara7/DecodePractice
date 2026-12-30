@@ -817,8 +817,8 @@ def hair():
     return Part(lv[0], lv[1], HAIR, lv[2], None, 'head', levels=[lv])
 
 
-def _out(p, mesh, gap):
-    """Pushes points out of a closed surface until they are gap away from it."""
+def _out(p, mesh, gap, hug=0.0):
+    """Pushes points out of a closed surface until they are gap away from it, and draws those that stand off back to it by up to hug."""
     v, n, tree = mesh
     d, i = tree.query(p, k=6)
     w = np.exp(-(d / 0.010) ** 2) + 1e-9
@@ -826,7 +826,7 @@ def _out(p, mesh, gap):
     h = np.einsum('ij,ij->i', w, np.einsum('ijk,ijk->ij', p[:, None] - v[i], n[i]))
     m = np.einsum('ij,ijk->ik', w, n[i])
     m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
-    return p + m * np.where(np.abs(h) < 0.05, np.maximum(gap - h, 0), 0)[:, None]
+    return p + m * np.where(np.abs(h) < 0.05, np.maximum(gap - h, -hug), 0)[:, None]
 
 
 def locks():
@@ -843,26 +843,32 @@ def locks():
     for crown, count in ((0, 64), (1, 84)):
         for k in range(count):
             side = 1 if k % 2 else -1
-            if crown:
-                a, y = side * (0.95 + 2.15 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.05)), 1.785 + 0.093 * rng.uniform(0, 1) ** 0.7
+            if crown:                             # rooted all over the scalp, combed back from the brow and lying on it
+                a, up = side * np.pi * ((k // 2 * 0.618) % 1.0), ((k // 2 + 0.5) / (count // 2)) ** 0.75
+                y = (low := hairline(np.abs(a)) + 0.008) + (1.8755 - low) * up
             else:
                 a, y = side * (1.95 + 1.18 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.03)), rng.uniform(1.700, 1.735)
             d = np.array([np.sin(a), 0, np.cos(a)])
-            p = S[tree.query([0.09 * d[0] * (1 - 0.6 * (y > 1.84)), y, 0.02 + 0.11 * d[2] * (1 - 0.6 * (y > 1.84))])[1]].copy()
-            size, steps = (rng.uniform(0.17, 0.26) if crown else rng.uniform(0.10, 0.19) + 0.03 * (np.abs(a) > 2.6)), 14
-            sway, wave = np.array([0.25 * d[0], 0, -0.30]), rng.uniform(0, 6.28, 2)
-            path, go = [p], d * 0.5 + rng.normal(0, 0.12, 3) + [0, -0.3 if crown else -1, 0]
+            flat = np.sqrt(max(1 - ((y - 1.775) / 0.106) ** 2, 0.02)) if crown else 1 - 0.6 * (y > 1.84)
+            p = S[tree.query([0.09 * d[0] * flat, y, 0.02 + 0.11 * d[2] * flat])[1]].copy()
+            front = np.interp(p[2], [-0.03, 0.07], [0, 1]) if crown else 0
+            size, steps = (rng.uniform(0.17, 0.24) + 0.10 * front if crown else rng.uniform(0.10, 0.19) + 0.03 * (np.abs(a) > 2.6)), 14 + 6 * crown
+            sway, wave = np.array([0.12 * d[0], 0, -0.55]), rng.uniform(0, 6.28, 2)
+            comb = np.array([side * rng.uniform(-0.10, 0.50), 0.0, -1.0]) * (0.35 + front)
+            path, go = [p], (comb if crown else d * 0.5 + [0, -1, 0]) + rng.normal(0, 0.12, 3)
             for _ in range(steps):
-                go = go * 0.70 + np.array([0.10 * np.sin(wave[0] + 0.9 * _), -0.55, 0.06 * np.sin(wave[1] + 0.8 * _)]) + sway * 0.25 + rng.normal(0, 0.05, 3)
+                lies = np.interp(path[-1][1], [1.765, 1.80], [0, 1]) if crown else 0
+                go = go * 0.70 + np.array([0.10 * np.sin(wave[0] + 0.9 * _), -0.55, 0.06 * np.sin(wave[1] + 0.8 * _)]) + sway * 0.25 * (1 - lies) + comb * 0.6 * lies * np.interp(path[-1][2], [-0.07, 0.0], [0, 1]) + rng.normal(0, 0.05, 3)
                 go /= np.linalg.norm(go)
                 q = (path[-1] + go * size / steps)[None]
+                rest = 0.0040 + 0.0045 * (k // 2 % 3) if crown else 0.0070 + 0.0050 * (k % 3)
                 for _ in range(2):
-                    q = _out(_out(q, solid[1], 0.0070 + 0.0050 * (k % 3)), solid[0], 0.0085 + 0.0060 * (k % 3))
+                    q = _out(_out(q, solid[1], rest, 0.010 * lies), solid[0], 0.0085 + 0.0060 * (k % 3))
                 go = q[0] - path[-1]
                 go /= np.linalg.norm(go)
                 path.append(q[0])
             path = np.array(path)
-            r = rng.uniform(0.0046, 0.0066)
+            r = rng.uniform(0.0056, 0.0076) if crown else rng.uniform(0.0046, 0.0066)
             for l, (sides, segs, wide) in enumerate(((4, 6, 1.0), (3, 3, 1.7))):
                 if l and (crown or k % 2 != (k // 2) % 2):
                     continue

@@ -149,7 +149,7 @@ def('jumpCatch', [
   [0.60, { hips: [0, 0.95, 0], turn: [8, 0, 0], spine: [14, -4, 0], look: [0, 1.4, 1.5], ...reach(1.42, 0.24, 0.105), FL: { at: [0.17, 0.12, 0.15], heel: 24 }, FR: { at: [-0.16, 0.12, 0.02], heel: 30 } }],
   [0.74, { ...CARRY, hips: [0, 0.80, 0], turn: [24, 0, 0], FL: { at: [0.18, 0.20], heel: 4 }, FR: { at: [-0.17, 0.07], heel: 8 } }],
   [0.90, CARRY],
-], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.9 } });
+], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.95 }, legs: [[0, 0.5], [0.10, 1], [0.56, 1], [0.72, 0]] }); // he lands running
 
 // ---- the other ways a ball arrives. Contact always 0.12 s in, like the plain catch.
 const basket = (y, z, w = 0.075) => ({

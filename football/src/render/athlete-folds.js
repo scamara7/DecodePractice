@@ -71,7 +71,7 @@ Cloth trunkCloth(vec3 p) {
   return c;
 }
 Cloth wrapped(float across, float out_, float along, float start, float tall) {
-  Cloth c; float a = max(across * across + out_ * out_, 1e-6);
+  Cloth c; float a = max(across * across + out_ * out_, 1.2e-3);      // near the axis the tile would shrink to a point
   c.around = ${f(TRUNK.r)} * (out_ * vec2(dFdx(across), dFdy(across)) - across * vec2(dFdx(out_), dFdy(out_))) / a;
   c.down = vec2(dFdx(along), dFdy(along)); c.at = vec2(atan(across, out_) * ${f(1 / (2 * Math.PI))} + 0.5, (along - start) / tall);
   return c;
@@ -89,7 +89,7 @@ void jerseyFolds(inout Paint o, vec3 p, float strength) {
   }
   if (cap > 0.005) {
     vec3 r = q - along * ${v3(arm)}; Cloth c = wrapped(r.z, -ribs, along, ${f(SLEEVE[0])}, ${f(SLEEVE[1])});
-    lay(o, c, mix(foldTile(c, ${f(TILE.sleeve)}, ${f(SLEEVE[1])}), foldTile(c, ${f(TILE.sleeveUp)}, ${f(SLEEVE[1])}), up), strength * cap);
+    lay(o, c, mix(foldTile(c, ${f(TILE.sleeve)}, ${f(SLEEVE[1])}), foldTile(c, ${f(TILE.sleeveUp)}, ${f(SLEEVE[1])}), up), strength * cap * smoothstep(0.018, 0.050, length(vec2(r.z, ribs))) * smoothstep(0.99, 0.93, c.at.y));      // in the armpit the cloth is pressed flat; past the end of a tile its last row would be smeared
   }
 }
 void pantsFolds(inout Paint o, vec3 p, float strength) {
@@ -98,7 +98,7 @@ void pantsFolds(inout Paint o, vec3 p, float strength) {
   Cloth c = wrapped(r.z - 0.10 * r.x, r.x + 0.10 * r.z, u, ${f(LEG[0])}, ${f(LEG[1])});
   float left = step(0.0, p.x), bent = mix(mix(vWork1.y, vWork1.x, left), mix(vWork1.w, vWork1.z, left), smoothstep(0.17, 0.33, u));
   vec3 t = foldTile(c, ${f(TILE.legs)}, ${f(LEG[1])}); if (bent > 0.02) t = mix(t, foldTile(c, ${f(TILE.stride)}, ${f(LEG[1])}), bent);
-  lay(o, c, t, strength);
+  lay(o, c, t, strength * smoothstep(0.995, 0.965, c.at.y));
 }
 `;
 };

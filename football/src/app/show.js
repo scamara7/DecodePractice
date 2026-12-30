@@ -6,6 +6,7 @@ import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
 import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
 import { INK } from './paint.js';
+import { stakes } from './coach.js';
 import { Replay } from './film.js';
 import { honour } from '../football/ai/after.js';
 
@@ -21,10 +22,10 @@ export class Show {
     this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
     // what the camera operator is told, one object for the whole evening
     const c = this.ctx = { dir: 1, losZ: 0, ballX: 0, aspect: 1, t: 0, live: false, runPlay: false, holeX: 0, ball: null, qb: null, focus: null, carrier: null, carrierV: null, runDir: 1, receivers: [], landing: null, target: null, targetV: null, user: null, userV: null, duty: null, heroes: [null], men: Array.from({ length: 22 }, P), rivals: [], thumbs: false, left: false };
-    this.box = { qb: P(), back: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
+    this.box = { qb: P(), back: P(), deep: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.lastPhase = ''; this.blocked = 0; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.stake = ''; this.lastPhase = ''; this.blocked = 0; }
 
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
@@ -90,6 +91,7 @@ export class Show {
   news(g, dt) {
     if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
     if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
+    const now = g.phase === 'playcall' ? stakes(s) : null; if (now && this.stake !== `${D.length}${now.line}`) { this.stake = `${D.length}${now.line}`; this.strip = now; this.stripT = 7; }
     if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
     if (g.phase === 'playcall' && this.seenNo !== g.playNo) { this.seenNo = g.playNo; const c = this.app.session.card, w = c && c.who; if (w && !(this.strip && this.stripT > 0) && (c.yards >= 7 || c.tone === 'big' || w.team !== s.play.offTeam)) { this.strip = { type: 'strip', team: w.team, num: w.num, last: w.name, name: w.name, line: w.line }; this.stripT = 4.5; } } // he did something: what he has done today
     if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
@@ -111,9 +113,9 @@ export class Show {
 
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
-    const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
-    c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
+    const { app, ctx: c, box: B } = this, d = app.director, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line') for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep);
+    c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who && d.shot !== 'line' ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
     c.landing = null; if (b.state === 'air' && b.target) { const L = B.landing; L.x = b.target.x; L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
@@ -155,11 +157,12 @@ export class Show {
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'coin') { if (d.shot !== 'scene') this.captains(); return undefined; }
     if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
-    if (g.lined) { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); } if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
+    const line = () => { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); };
+    if (g.lined) return line(); if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
-    if (g.phase === 'presnap') return d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // men who came on from somewhere else are a cut, a small shift is a glide
+    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
     if (g.phase === 'live') {
       if (fixed) return d.go(base);
       const runs = c && c.ai.runner; if (b.state === 'loose' && b.live) return d.go('loose');

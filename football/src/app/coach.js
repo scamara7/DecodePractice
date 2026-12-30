@@ -34,6 +34,15 @@ export function toldCard(g) {
   return { title: P.end.stopped ? `${x.text}${x.y > 0 && x.how !== 'flag' ? ` for ${Math.round(x.y)}` : ''}` : x.text, detail: '', tone: pts ? (mine ? 'good' : 'bad') : P.end.stopped ? 'info' : 'good', team: P.team, gauges: [], coach: '', note: n > 1 ? `${n} plays, ${Math.round(P.yards)} yards` : '' };
 }
 
+/** The end of a half is near: what this drive has to do. Yellow, over the first cards of it. */
+export function stakes(sim) {
+  const g = sim.game, u = sim.settings.user, over = g.quarter > 4; if (u === null || sim.settings.practice || g.trying !== null || !over && (g.quarter !== 4 || g.clock > (sim.settings.quick ? 60 : 120))) return null;
+  const mine = g.possession === u, d = g.score[u] - g.score[1 - u], tie = over ? 'keeps you in it' : 'ties it';
+  const line = mine ? d < -8 ? `You need ${d < -16 ? 'three' : 'two'} scores.` : d === -8 ? `A touchdown and two points ${over ? 'keep you in it' : 'tie it'}.` : d === -7 ? `A touchdown ${tie}.` : d < -3 ? 'Only a touchdown wins it.' : d === -3 ? `A field goal ${tie}. A touchdown wins it.` : d < 0 ? 'A field goal wins it.' : d === 0 ? 'Any score wins it.' : d < 9 ? 'Keep the ball and it is over.' : ''
+    : d > 0 && d < 9 ? 'One stop wins it.' : d === 0 ? 'Stop them here.' : d < 0 && d > -17 ? 'You need the ball back.' : '';
+  return line ? { type: 'strip', hot: true, team: u, title: over ? 'Overtime' : `${Math.floor(g.clock / 60)}:${String(Math.floor(g.clock % 60)).padStart(2, '0')} left`, line } : null;
+}
+
 // ---- after the whistle --------------------------------------------------------------------------------------------
 const nameOf = (e) => (e ? e.last : '');
 
@@ -42,10 +51,10 @@ export function resultCard(sim, facts) {
   const g = sim.game, r = g.result, play = sim.play, user = sim.settings.user; if (!r) return null;
   const by = r.by >= 0 ? sim.players[r.by] : null, off = play.offTeam, y = r.yards, mineO = user === off, neutral = user === null, th = r.thrown, to = th && th.to >= 0 ? sim.players[th.to] : null, qb = sim.players[play.qb];
   const good = (v) => (neutral ? 'info' : v === mineO ? 'good' : 'bad'), gauges = [], G = (label, value, unit, min, max) => gauges.push({ label, value, unit, min, max });
-  let title = '', detail = '', tone = 'info', team = off, coach = '', yd = y;
+  let title = '', detail = '', tone = 'info', team = off, coach = '', yd = y, two = false;
   if (r.kick) { title = r.kick.title; detail = r.kick.detail; tone = r.kick.tone === 'big' || r.kick.tone === 'flag' ? r.kick.tone : r.kick.tone === 'good' ? good(true) : r.kick.tone === 'bad' ? good(false) : 'info'; yd = undefined; if (r.kick.gauges) gauges.push(...r.kick.gauges); return { title, detail, tone, team: r.kick.team ?? off, gauges, coach: r.kick.coach || '' }; }
   if (play.quick) return play.quick === 'kneel' ? { title: 'He takes a knee', detail: g.clock > 0 ? 'The clock keeps running' : 'That is the half', tone: 'info', team: off, gauges, coach: '' } : { title: 'Spiked', detail: 'The clock stops', tone: 'info', team: off, gauges, coach: '' };
-  if (r.why === 'touchdown') { title = 'Touchdown'; tone = 'big'; team = by ? by.team : off; detail = r.turnover ? `${nameOf(by)} takes it all the way back` : th ? `${nameOf(qb)} to ${nameOf(by)}, ${yards(y)}` : `${nameOf(by)}, ${yards(y)}`; }
+  if (r.why === 'touchdown') { title = 'Touchdown'; tone = 'big'; team = by ? by.team : off; two = !!sim.settings.quick && team === user; detail = r.turnover ? `${nameOf(by)} takes it all the way back` : th ? `${nameOf(qb)} to ${nameOf(by)}, ${yards(y)}` : `${nameOf(by)}, ${yards(y)}`; }
   else if (r.why === 'safety') { title = 'Safety'; tone = 'big'; team = 1 - off; detail = `${nameOf(by)} goes down in his own end zone`; }
   else if (r.turnover) { title = r.fumble || !th ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].city}`; yd = undefined; }
   else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
@@ -61,7 +70,7 @@ export function resultCard(sim, facts) {
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, tone, yards: yd, team, gauges, coach, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  return { title, detail, tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
 }
 
 /** The same call once more, when the same men line up again: on offense that is a no-huddle, on defense it saves a look at the sheet. */

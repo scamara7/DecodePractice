@@ -20,6 +20,7 @@ import { createKick } from './kick.js';
 import { createFilm } from './film.js';
 import { createSchool } from './school.js';
 import { createLearned, createTips } from './learned.js';
+import { createSpot } from './spot.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
 import { createPadView } from './pad-view.js';
@@ -79,7 +80,7 @@ export function createUI(rootElement, bus) {
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
+  const spot = createSpot(env, bus); r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
@@ -138,13 +139,13 @@ export function createUI(rootElement, bus) {
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
     still = (m.game.phase === 'dead' || m.game.phase === 'paper') && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
-    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
+    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy || spot.on), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
+    markers.update(m, dt); badges.update(m, dt); spot.update(m, dt, covered || panels.open || !!m.result); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
     hits.update(m, covered || !!m.playSheet);
     callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
@@ -183,7 +184,7 @@ export function createUI(rootElement, bus) {
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
-    else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack');
+    else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack'); else if (name === 'two') bus.emit('goForTwo');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
     else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
@@ -221,7 +222,7 @@ export function createUI(rootElement, bus) {
       tips.did(name); controls.did(name);
       if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad' && (env.more || !badged(env, model))) panels.openHot(id); // a man touched before the snap shows his route; with "Change" open it is changed. With a pad a button opens the routes
     }),
-    bus.on('hotRoute', () => tips.did('hotRoute')),
+    bus.on('hotRoute', () => tips.did('hotRoute')), bus.on('callPlay', () => tips.did('call')),
     bus.on('nav', ({ dir, btn }) => {
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
@@ -264,6 +265,7 @@ export function createUI(rootElement, bus) {
     progress: (f, label) => screens.progress(f, label),
     get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
+    /** How often he has done something himself ('snap', 'stick', 'call' ...). */ done: (id) => env.learned.count(id),
     ready, env, root,
     dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };

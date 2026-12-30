@@ -25,6 +25,10 @@ const P = {
   cloud: '<path d="M7 19a5 5 0 0 1-.6-9.96A6.5 6.5 0 0 1 19 10.6 4.3 4.3 0 0 1 18.2 19z"/>',
   rain: '<path d="M7 14a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18.2 6.3 3.9 3.9 0 0 1 17.6 14zM6.5 16h2.4l-1.5 5.5H5zM11.3 16h2.4l-1.5 5.5H9.8zM16 16h2.4l-1.5 5.5h-2.4z"/>',
   snow: '<path d="M10.7 1h2.6v5.2l3.7-3.7 1.8 1.8-4.5 4.5v0H23v2.6h-5.2l3.2 3.2-1.8 1.8-5-5h-.9v11.6h-2.6V11.4h-.9l-5 5L3 14.6l3.2-3.2H1V8.8h8.7L5.2 4.3 7 2.5l3.7 3.7z"/>',
+  trophy: '<path d="M6 2h12v2h4v3.2c0 3-2 5.2-4.9 5.6a6 6 0 0 1-3.7 2.2v3H17V22H7v-4h3.6v-3a6 6 0 0 1-3.7-2.2C4 12.4 2 10.2 2 7.2V4h4zm0 4.3H4.3v.9c0 1.4.8 2.5 2 3A8 8 0 0 1 6 8.6zm12 0v2.3a8 8 0 0 1-.3 1.6c1.2-.5 2-1.6 2-3v-.9z" fill-rule="evenodd"/>',
+  cone: '<path d="M10.2 2h3.6l1.4 4.8H8.8zM8 9.3h8l1.3 4.5H6.7zM6 16.3h12l.2.7H22v4.5H2V17h3.8z"/>',
+  board: '<path d="M1.5 3h21v15h-21zM4 5.5v10h16v-10zM5 19.5h14V22H5z" fill-rule="evenodd"/><path d="M5.7 8.6 7 7.3l1.5 1.5L10 7.3l1.3 1.3-1.5 1.5 1.5 1.5-1.3 1.3-1.5-1.5L7 12.9l-1.3-1.3 1.5-1.5zM16 6.7l2.9 3.3h-1.7v4.2h-2.4V10h-1.7z"/>',
+  dials: '<path d="M2 5h8.5V3h3.5v7h-3.5V8H2zM15.5 5H22v3h-6.5zM2 16h13v-2h3.5v7H15v-2H2zM20 16h2v3h-2z"/>',
   key: '<path d="M2 5h20v14H2zm3 3v2.5h2.5V8zm4 0v2.5h2.5V8zm4 0v2.5h2.5V8zm4 0v2.5h2V8zM5 13v3h14v-3z" fill-rule="evenodd"/>',
 };
 export const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[name] || ''}</svg>`;

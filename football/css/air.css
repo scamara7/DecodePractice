@@ -68,6 +68,8 @@
 [data-layout=short] .air-p { padding: .42rem 1rem .46rem; }
 [data-layout=short] .gauged .air-gauge { display: grid; }
 [data-layout=short] .air[data-type=strip] { flex: 0 1 auto; min-width: 0; }
+/* the last minute: what it takes, in yellow */
+.air.hot .air-b { background: var(--flag); color: var(--ink); } .air.hot .air-b p { color: var(--ink); font-weight: 700; }
 
 /* ======== a television or a desk: over the bar ======== */
 [data-layout=wide] .air { left: var(--bug-x); right: auto; bottom: var(--over); width: var(--bug-w); }

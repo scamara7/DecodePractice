@@ -4,16 +4,16 @@ import { FORMATIONS, OFFENSE, DEF, ZONES, alignOffense, alignDefense, routePoint
 import { blockRun } from '../football/playbook/blocking.js';
 import { convoy } from '../football/ai/screens.js';
 
-/** What each call is for, in a few words. */
+/** What each call is, in words that somebody understands who has never played: what he sees, or when it is good. */
 const FOR = {
-  izr: 'Good on any down', ozr: 'Stretch them, one cut', split: 'Cutback behind the end', duo: 'Short yardage, straight ahead', powero: 'Short yardage, strong side', counter: 'Fools fast linebackers', iso: 'Straight at the linebacker', stretch: 'Against a light box', toss: 'Outside in a hurry', draw: 'Punishes a hard rush',
-  stick: 'Short and safe', slantflat: 'Beats Cover 3', dslant: 'Beats man and Cover 4', spacing: 'Three depths, one side', hitches: 'Against soft corners', outs: 'Open grass outside', choice: 'He reads his own man',
-  rbscreen: 'Punishes the blitz', bubble: 'When the slot is alone', tunnel: 'Punishes the blitz', paboot: 'Three depths on the move', padig: 'Behind the linebackers', pacross: 'Behind the middle linebacker', papost: 'One big shot', leak: 'Once or twice a game',
-  zread: 'One man is yours to read', rpoglance: 'Behind the linebacker who bites', rpobubble: 'One man, two jobs',
-  mesh: 'Beats man', drive: 'High and low inside', texas: 'Back against a linebacker', whip: 'Beats tight man', smash: 'Beats Cover 2', flood: 'Beats Cover 3', curlflat: 'Beats Cover 3', levels: 'Two men, one linebacker', ycross: 'Beats soft zones', deepouts: 'On time, to the sideline', scissors: 'Beats Cover 4',
-  dagger: 'Beats two deep safeties', mills: 'Beats Cover 4', verts: 'Beats one deep safety', tverts: 'Overloads one side', sluggo: 'After they jump the slant', postwheel: 'Wheel up the sideline', sneak: 'One yard', dive: 'One or two yards', glpower: 'Goal line', glflat: 'Looks like the run',
-  c1: 'Man, one safety deep', c2man: 'Man, two safeties deep', c3sky: 'Extra man against the run', c3buzz: 'Shows two deep, plays one', c2: 'Takes the flats away', tampa2: 'Closes the deep middle', c4: 'Nothing over the top', c6: 'Two coverages in one', palms: 'Traps the quick out', blitz1: 'Five rush, man behind', mike: 'Through the middle',
-  fire3: 'Five rush, zone behind', creep: 'Four rush, but which four?', zero: 'Six rush, nobody deep', drop8: 'Three rush, eight cover', prevent: 'Protects a late lead', goal: 'Everyone up front',
+  izr: 'Up the middle, any down', ozr: 'Run wide, then cut up', split: 'Run, look for the way back', duo: 'Short yards, straight on', powero: 'Follow the pulling guard', counter: 'Fakes one way, runs back', iso: 'Follow the fullback', stretch: 'Race around the end', toss: 'Outside in a hurry', draw: 'Looks like a pass, is a run',
+  stick: 'Short and safe', slantflat: 'Quick throw, two choices', dslant: 'Quick throws inside', spacing: 'Three men, short and close', hitches: 'He stops and turns. Throw', outs: 'Quick throws outside', choice: 'He goes where nobody is',
+  rbscreen: 'Let them rush, dump it off', bubble: 'Quick throw wide, then run', tunnel: 'Catch it behind blockers', paboot: 'Fake the run, roll out', padig: 'Fake the run, throw over it', pacross: 'Fake it, hit the tight end', papost: 'Fake the run, throw it deep', leak: 'One man sneaks out deep',
+  zread: 'Hand it off or keep it', rpoglance: 'Run it or throw the slant', rpobubble: 'Run it or throw it wide',
+  mesh: 'Two men cross and get free', drive: 'Two men cross, one deeper', texas: 'The back slips inside', whip: 'In, and out again', smash: 'Short man, corner behind', flood: 'Three men to one side', curlflat: 'Medium throw or a short one', levels: 'Two men cut in, one deeper', ycross: 'Tight end comes across', deepouts: 'Sideline. Stops the clock', scissors: 'Two deep men cross',
+  dagger: 'Deep over the middle', mills: 'Deep, behind the safety', verts: 'Four men go deep', tverts: 'Deep, all on one side', sluggo: 'Fake short, go deep', postwheel: 'The back goes deep outside', sneak: 'One yard. Push', dive: 'One or two yards', glpower: 'Big men at the goal line', glflat: 'Looks like a run. Throw',
+  c1: 'Man to man, one man deep', c2man: 'Man to man, two men deep', c3sky: 'Strong against the run', c3buzz: 'Looks open, then closes', c2: 'Stops short throws outside', tampa2: 'Closes the deep middle', c4: 'Nobody gets deep', c6: 'One side deep, one tight', palms: 'Traps the quick throw', blitz1: 'Five rush the passer', mike: 'Rush through the middle',
+  fire3: 'Five rush, six wait', creep: 'Four rush. Guess which four', zero: 'Everybody rushes. Risky', drop8: 'Three rush, eight wait', prevent: 'Protects a late lead', goal: 'Big men up front',
 };
 const typeOf = (p) => (p.kind === 'run' ? 'run' : p.screen ? 'screen' : p.pa ? 'pa' : 'pass');
 const cache = new Map(), r1 = (v) => Math.round(v * 10) / 10;

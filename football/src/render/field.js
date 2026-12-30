@@ -406,8 +406,8 @@ const paintOf = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); 
 
 export async function createField(renderer, { home, config, light, group }) {
   const size = config.turf, tile = new THREE.DataTexture(null, size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.generateMipmaps = false; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy());
-  const [letters, logo, copies] = await Promise.all([lettering(home, config), midfield(renderer, home, config.logo), beside(turfTile, size, TILE)]); tile.image = copies[0]; tile.mipmaps = copies; tile.needsUpdate = true;
-  const plastic = PLASTIC.has(home.id), wear = wearMap(renderer, config.stamp, tile, CUT[home.id] || 'bands'), defines = plastic ? { PLASTIC: '1.', FIBRE: 1 } : { PLASTIC: '0.' };
+  const [copies, letters, logo] = await Promise.all([beside(turfTile, size, TILE), lettering(home, config), midfield(renderer, home, config.logo)]), plastic = PLASTIC.has(home.id), wear = wearMap(renderer, config.stamp, tile, CUT[home.id] || 'bands'), defines = plastic ? { PLASTIC: '1.', FIBRE: 1 } : { PLASTIC: '0.' };
+  tile.image = copies[0]; tile.mipmaps = copies; tile.needsUpdate = true;
   const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 }, uAge: { value: 0 }, uAcross: { value: 0 } };
   const material = new THREE.ShaderMaterial({ lights: true, fog: true, defines, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
   Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads

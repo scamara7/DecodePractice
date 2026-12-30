@@ -78,7 +78,7 @@ export function createUI(rootElement, bus) {
 
   const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env), hits = createHits(env);
   const air = createBroadcast(), strip = createBroadcast();
-  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
+  const kick = createKick(env), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
   const spot = createSpot(env, bus); const tracer = createTracer(); r.hud.append(tracer.el, bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
@@ -116,7 +116,7 @@ export function createUI(rootElement, bus) {
     }
     if (m.screen === 'game' && !!m.paused !== lastPaused) {
       lastPaused = !!m.paused;
-      if (lastPaused) { if (!screens.open) screens.show('pause'); } else if (screens.name === 'pause' || screens.name === 'settings' || screens.name === 'howto') screens.show('game');
+      if (lastPaused) { if (!screens.open) screens.show('pause'); } else if (screens.name === 'pause' || screens.name === 'settings' || screens.name === 'howto' || screens.name === 'controls') screens.show('game');
     }
     // The box score follows the final whistle once the last banner has been read.
     if (m.screen === 'game' && m.game.phase === 'final' && m.stats && !m.scene) { finalAt += dt; if (finalAt > 0.1 && finalAt - dt <= 0.1 && !screens.open) screens.show('post'); } else finalAt = 0;
@@ -140,7 +140,7 @@ export function createUI(rootElement, bus) {
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
     still = (m.game.phase === 'dead' || m.game.phase === 'paper') && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
-    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy || spot.on), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
+    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, badged: badged(env, m), pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy || spot.on), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
@@ -217,7 +217,7 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
+    bus.on('hand', ({ mouse }) => { env.mouse = mouse; }), bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
       tips.did(name); controls.did(name);
@@ -261,7 +261,7 @@ export function createUI(rootElement, bus) {
 
   const api = {
     update,
-    /** 'loading' 'title' 'teams' 'match' 'practice' 'films' 'howto' 'settings' 'pause' 'post' 'game' */
+    /** 'loading' 'title' 'teams' 'match' 'practice' 'films' 'howto' 'controls' 'settings' 'pause' 'post' 'game' */
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),

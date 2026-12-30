@@ -5,7 +5,7 @@ import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
 import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
 import { facesOf } from '../football/scouting.js';
 
-const COVERED = new Set(['match', 'practice', 'howto', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
+const COVERED = new Set(['match', 'practice', 'howto', 'controls', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
 const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
 

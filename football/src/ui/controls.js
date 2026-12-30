@@ -15,7 +15,7 @@
 import { node, refs, classCell, textCell, htmlCell, attrCell, esc } from './dom.js';
 import { CONTROL } from '../input/bindings.js';
 import { icon } from './icons.js';
-import { glyph, padGlyph } from './prompts.js';
+import { caps, padGlyph } from './prompts.js';
 
 const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
 const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
@@ -57,13 +57,13 @@ const FEW = {
   run: [['skill', 'Make him miss'], ['jukeL', 'Juke'], ['spin', 'Spin'], ['truck', 'Lower the pads']],
   airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['switch', 'Switch']],
   defPre: [['preSwitch', 'Switch'], ['more', 'Change']], defMore: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout'], ['more', 'Close']],
-  def: [['tackle', 'Tackle (hold: after him)'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
-  loose: [['switch', 'Switch']], kick: [['kick', 'Start, set, strike']], field: [['fairCatch', 'Fair catch']],
+  def: [['tackle', 'Hold: after him'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
+  loose: [['switch', 'Switch']], field: [['fairCatch', 'Fair catch']],
 }, ALL = {
   offPre: FEW.offMore.slice(0, -1), pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
   run: [['skill', 'Best move'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower the pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
   airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']], defPre: FEW.defMore.slice(0, -1), def: [...FEW.def, ['strip', 'Go for the ball'], ['defDive', 'Dive']],
-}, STAY = new Set(['snap', 'more', 'kick', 'fairCatch', 'keep']);
+}, STAY = new Set(['snap', 'more', 'fairCatch', 'keep']);
 
 /** Which arrow of the ring a move belongs to. */
 const ARROW = { hitstick: 'u', catchHigh: 'u', catchSecure: 'd', hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c', spin: 's', spinL: 's', spinR: 's' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'], HANDS = ['catchHigh', 'catchSecure', 'catchRun'];
@@ -71,7 +71,7 @@ const KNOWN = 4;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
 /** A key, what it does, and the same for a click. */
-const chip = (env, [id, label]) => { const c = CONTROL[id], ui = c.ui || c.bus; return `<button class="kc${id === 'snap' || id === 'kick' ? ' main' : ''}"${c.action ? ` data-act="${c.action}"` : ui ? ` data-ui="${ui}"` : ''} tabindex="-1">${env.device === 'pad' && label === 'Juke' ? padGlyph('RSTICK:h', env.brand) : glyph(id, env.device, env.keys, env.brand, env.pads)}${label}</button>`; };
+const chip = (env, [id, label]) => { const c = CONTROL[id], ui = c.ui || c.bus; return `<button class="kc${id === 'snap' ? ' main' : ''}"${c.action ? ` data-act="${c.action}"` : ui ? ` data-ui="${ui}"` : ''} tabindex="-1">${env.device === 'pad' && label === 'Juke' ? padGlyph('RSTICK:h', env.brand) : caps(env, id)}${label}</button>`; };
 
 export function createControls(env) {
   const el = node(`<div class="controls">
@@ -113,7 +113,7 @@ export function createControls(env) {
     list = list.filter(([id]) => (pad ? id !== 'skill' : key !== 'run' || how === 'on' || id === 'skill') && !(id === 'snap' && env.snapAt) && (how === 'on' || env.more || STAY.has(id) || done(env, id) < KNOWN)); // a hand on a pad has the moves on a stick; keys need to know one: it makes the right move by itself
     c.leg(list.length > 0 || !!call);
     if (list.length || call) {
-      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}|${call?.name}|${env.snapAt}|${list.map((x) => x[0])}`;
+      const k = `${key}|${env.device}|${env.mouse}|${env.brand}|${env.keysVersion}|${call?.name}|${env.snapAt}|${list.map((x) => x[0])}`;
       if (k !== legendKey) {
         legendKey = k;
         c.legend((call ? `<header><b>${esc(call.name)}</b><i>${esc(call.formation || call.front || '')}</i></header>` : '') + `<div>${list.map((x) => chip(env, x)).join('')}</div>`);

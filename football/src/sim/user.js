@@ -9,6 +9,7 @@ import { runnerMove, canMove, carryOf } from './moves.js';
 import { timeToReach } from './move.js';
 import { judge, launch, threat } from './timing.js';
 import { playBall } from '../football/ai/receivers.js';
+import { eyes, seek, skirt } from '../football/ai/common.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
@@ -95,7 +96,7 @@ export function applyUser(sim, cmd, dt) {
   }
   if (!off && !e.hasBall && (e.ai.launch > sim.t ? launch(sim, e, true) : cmd.chase && launch(sim, e, false, 0.17))) { e.ai.launch = 0; return; }
   if (!off && e.ai.ballMode && !e.hasBall && sim.ball.state === 'air' && sim.ball.kind === 'pass' && playBall(sim, e) > -0.2) { W.off = 0; return; } // he has been told to go for the ball and can get there: he finds the way himself
-  if (!off && !e.hasBall && cmd.chase) { W.off = 0; return; }                        // the button is held: he takes the shortest way to the man with the ball, better than a thumb could, and gets him when he is there
+  if (!off && !e.hasBall && cmd.chase) { W.off = 0; if (!sp) after(sim, e); return; }
   const took = play.took; if (took && took.id === e.id && m > NUDGE) { if (sim.t - took.at < TAKEN && mx * took.x + my * took.y > 0.8 * m * hypot2(took.x, took.y)) return; play.took = null; }
   if (m > NUDGE) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet
@@ -109,6 +110,15 @@ export function applyUser(sim, cmd, dt) {
     if (cmd.glass && W.off > LET_GO) e.ai.steered = false;
   }
 }
+/**
+ * The button is held: he goes for the man with the ball, by a better way than a thumb could find, and gets him when he is there. As soon as
+ * somebody runs with it his own head does just that. While the passer still has it he forgets whom he was told to cover, and comes through the next gap.
+ */
+function after(sim, e) {
+  const c = sim.carrier(); if (!c || c.team === e.team || c.ai.runner || e.assign?.do === 'rush') return;
+  _p.x = c.p.x + c.v.x * 0.2; _p.z = c.p.z + c.v.z * 0.2; skirt(sim, e, _p, c.id); seek(e, _p.x, _p.z); eyes(e, c.p.x, 1.4, c.p.z); e.tackle = hypot2(c.p.x - e.p.x, c.p.z - e.p.z) < 1.6 ? { on: c.id, style: 'wrap' } : null;
+}
+const _p = { x: 0, z: 0 };
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
 function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
 

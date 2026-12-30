@@ -260,7 +260,7 @@ export class Director {
     if (s.fresh) this.dof = W.dof || 0; // a new picture is sharp at once
     if (s.fresh) { f.x.set(W.t.x, W.vx); f.y.set(W.t.y); f.z.set(W.t.z, W.vz); f.yaw.set(yaw); f.pitch.set(pitch); f.dist.set(dist); f.fov.set(W.fov); f.sx.set(wx); f.sy.set(wy); s.fresh = false; } else if (dt > 0) {
       // a new shot takes hold gently: the crane has to get moving first
-      const rush = W.rush || 0, w = W.w * lerp(this.shot === 'air' ? 0.8 : 0.6, 1, Math.max(clamp01(s.t / 0.7), rush)) * (1 + 0.9 * rush), now = f.yaw.x, on = this.shot === 'replay' || this.shot === 'hero' ? 1 : 0;
+      const rush = W.rush || 0, w = W.w * lerp(this.shot === 'air' ? 0.8 : 0.6, 1, Math.max(clamp01(s.t / 0.7), rush)) * (1 + 1.4 * rush), now = f.yaw.x, on = this.shot === 'replay' || this.shot === 'hero' ? 1 : 0;
       if (W.on) { f.x.after(W.t.x, w, dt, 16); f.z.after(W.t.z, w, dt, 16); f.yaw.after(now + wrap(yaw - now), w * 0.72, dt, 2.5); f.dist.after(dist, w * 0.72, dt, 12); }
       else { f.x.to(W.t.x, w, dt, W.vx, on); f.z.to(W.t.z, w, dt, W.vz, on); f.yaw.to(now + wrap(yaw - now), w * 0.72, dt); f.dist.to(dist, w * 0.72, dt); f.x.goal = W.t.x; f.z.goal = W.t.z; f.yaw.goal = yaw; f.dist.goal = dist; f.x.g = f.x.v; f.z.g = f.z.v; f.yaw.g = f.dist.g = 0; }
       f.y.to(W.t.y, w * 0.8, dt); f.pitch.to(pitch, w * 0.72, dt); f.fov.to(W.fov, 3, dt); f.sx.to(wx, 5, dt); f.sy.to(wy, 5, dt);

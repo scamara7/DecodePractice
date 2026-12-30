@@ -68,10 +68,10 @@ const FROM_ABOVE = /* glsl */`vec4 mvPosition = vec4(transformed, 1.);
   mvPosition = modelMatrix * mvPosition; vTall = mvPosition.y;
   gl_Position = vec4(${[0, 1, 3].map((r) => `projectionMatrix[0][${r}] * mvPosition.x + projectionMatrix[2][${r}] * mvPosition.z + projectionMatrix[3][${r}]`).join(', ').replace(/, (?=[^,]*$)/, ', 0., ')});`;
 /** The caster's own shadow material (it knows how the body bends), rewritten to leave lowest and highest point behind. */
-function slabMaterial(source, shoes) {
+function slabMaterial(source) {
   const m = new THREE.MeshDepthMaterial(SLAB); m.defines = { OWN_CAMERA: 1 };
   m.onBeforeCompile = (s, r) => {
-    source?.onBeforeCompile(s, r); if (s.uniforms.uBones) shoes.uniforms.uBones.value = s.uniforms.uBones.value;
+    source?.onBeforeCompile(s, r); if (s.uniforms.uBones) source.userData.bones = s.uniforms.uBones;
     s.vertexShader = 'varying float vTall;\n' + s.vertexShader.replace('#include <project_vertex>', FROM_ABOVE).replace(/varying vec2 vHighPrecisionZW;|vHighPrecisionZW = gl_Position.zw;/g, ''); s.fragmentShader = SLAB_FRAGMENT;
   };
   const key = `slab ${source?.customProgramCacheKey() || ''}`; m.customProgramCacheKey = () => key; return m;                    // the next stadium paints its shadows with the same shaders
@@ -152,16 +152,19 @@ export function createShade(renderer, { size, steps }) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, defines: { STEPS: steps }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAGMENT }));
   quad.frustumCulled = false; const page = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); page.add(quad);
   const stage = new THREE.Scene(), materials = new Map(), found = [], own = [], clear = new THREE.Color(), PEOPLE = 64;
-  const shoes = shoeMesh(PEOPLE), feet = shoes.geometry.attributes.aFoot;
+  const shoes = [shoeMesh(PEOPLE)];                                  // one mesh for each picture of bones: the men on the field, the people at the sideline
   // a material that is lent to two kinds of mesh in turn is looked up anew at every change, by a text of a hundred words: one for each kind
-  const materialOf = (o) => { const key = o.customDepthMaterial || (o.isInstancedMesh ? 'instanced' : o.isBatchedMesh ? 'batched' : 'plain'); let m = materials.get(key); if (!m) materials.set(key, m = slabMaterial(o.customDepthMaterial, shoes.material)); return m; };
+  const materialOf = (o) => { const key = o.customDepthMaterial || (o.isInstancedMesh ? 'instanced' : o.isBatchedMesh ? 'batched' : 'plain'); let m = materials.get(key); if (!m) materials.set(key, m = slabMaterial(o.customDepthMaterial)); return m; };
   /** Everybody who is about to throw a shadow gets a pair of shoes: the bodies' own list says which rows of bones are in use. */
   function lace() {
-    let n = 0; for (const o of found) { const who = o.customDepthMaterial && o.geometry.attributes.aWho, m = who ? Math.min(o.userData.count || 0, PEOPLE - n / 2) : 0; for (let i = 0; i < m; i++) for (let side = 0; side < 2; side++, n++) { feet.array[n * 2] = who.array[i * 2]; feet.array[n * 2 + 1] = side; } }
-    shoes.geometry.instanceCount = shoes.material.uniforms.uBones.value ? n : 0; feet.needsUpdate = n > 0;
+    for (const s of shoes) s.geometry.instanceCount = 0;
+    for (const o of found) {
+      const who = o.customDepthMaterial && o.geometry.attributes.aWho, bones = who && o.customDepthMaterial.userData.bones; if (!bones) continue; let s = shoes.find((q) => q.geometry.instanceCount && q.material.uniforms.uBones.value === bones.value) || shoes.find((q) => !q.geometry.instanceCount); if (!s) shoes.push(s = shoeMesh(PEOPLE)); s.material.uniforms.uBones.value = bones.value;
+      const feet = s.geometry.attributes.aFoot, m = Math.min(o.userData.count || 0, PEOPLE - s.geometry.instanceCount / 2); for (let i = 0; i < m; i++) for (let side = 0; side < 2; side++) { const n = s.geometry.instanceCount++; feet.array[n * 2] = who.array[i * 2]; feet.array[n * 2 + 1] = side; } feet.needsUpdate = true;
+    }
   }
   return {
-    texture: target.texture, slabs: slabs.texture, size, to, strip, targets: { slabs, shade: target }, shoes,
+    texture: target.texture, slabs: slabs.texture, size, to, strip, targets: { slabs, shade: target },
     setLamps(arms, sun, open = 0) {
       let total = 0; arms.forEach((v, i) => { uniforms.uArms.value[i].set(...v); total += v[2]; });
       uniforms.uReach.value = TALL * Math.max(...arms.map((v) => Math.hypot(v[0], v[1])), sun ? Math.hypot(sun[0], sun[1]) : 0);
@@ -173,13 +176,13 @@ export function createShade(renderer, { size, steps }) {
       castersIn(roots, found); own.length = 0;
       // The casters stay children of the real scene; this list only lets one pass find them, in another material.
       for (const o of found) { const m = materialOf(o); own.push(o.material); o.onBeforeShadow(renderer, o, camera, above, o.geometry, m, null); o.material = m; }
-      lace(); stage.children = [...found, shoes];
+      lace(); stage.children = [...found, ...shoes];
       const was = renderer.shadowMap.enabled, back = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear; renderer.getClearColor(clear);
       renderer.shadowMap.enabled = false; renderer.autoClear = true; renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(slabs); renderer.render(stage, above); renderer.setRenderTarget(target); renderer.render(page, eye);
       renderer.setRenderTarget(back); renderer.setClearColor(clear, alpha); renderer.autoClear = auto; renderer.shadowMap.enabled = was; stage.children = [];
       found.forEach((o, i) => { o.material = own[i]; o.onAfterShadow(renderer, o, camera, above, o.geometry, null, null); });
     },
-    dispose() { slabs.dispose(); target.dispose(); quad.geometry.dispose(); quad.material.dispose(); shoes.geometry.dispose(); shoes.material.dispose(); for (const m of materials.values()) m.dispose(); materials.clear(); },
+    dispose() { slabs.dispose(); target.dispose(); quad.geometry.dispose(); quad.material.dispose(); for (const s of shoes) { s.geometry.dispose(); s.material.dispose(); } for (const m of materials.values()) m.dispose(); materials.clear(); },
   };
 }

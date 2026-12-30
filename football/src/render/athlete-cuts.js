@@ -57,7 +57,7 @@ function draw(size, reach, names, frame, repeat, weaves) {
     fanBack: [(x, y) => y - NAPE - 0.012, (x, y) => { const d = y - NAPE - 0.012; return Math.max(box(d, -0.0060, 0), box(d, -0.0165, -0.0105)); }, none, sleeve],
     western: trunk((x, y) => (y - west(x)) * 0.90, 0.0062, 0.0092), westernBack: trunk((x, y) => y - NAPE, 0.0062, 0.0092),
     check: [none, none, none, both(seam, armpit)], checkBack: [none, none, none, both(seam, armpit)],
-    official: [(x, y) => Math.max(Math.min(upright(x), -arm(x, y)), patch(x, y, 0.075, 1.385, 0.034, 0.040)), none, none, arm], officialBack: [(x, y) => Math.max(Math.min(upright(x), -arm(x, y)), patch(x, y, 0, 1.400, 0.055, 0.075)), none, none, arm], coach: [none, none, none, arm], coachBack: [none, none, none, arm],
+    official: [(x, y) => Math.max(Math.min(upright(x), -arm(x, y)), patch(x, y, 0.075, 1.385, 0.034, 0.040)), none, none, arm], officialBack: [(x, y) => Math.max(Math.min(upright(x), -arm(x, y)), patch(x, y, 0, 1.400, 0.085, 0.070)), none, none, arm], coach: [none, none, none, arm], coachBack: [none, none, none, arm],
     sleeve: [none, none, none, (h) => 0.0035 - h], sleeveBands: [(h) => box(h, -0.02, 0.026), (h) => box(h, 0.026, 0.045), (h) => box(h, 0.045, 0.064), none],
     sleeveBlanket: [...blanket(0.040, 0.032), (h) => 0.0035 - h], sleeveWave: [between((h, t) => h + 0.0070 * Math.sin(t * 74), 0.014, 0.041), between((h, t) => h + 0.0060 * Math.sin(t * 74 - 0.9), 0.050, 0.059), none, (h) => 0.0035 - h],
     sleeveWestern: [none, (h) => box(h, 0.006, 0.020), none, (h) => 0.0035 - h], sleeveOfficial: [(h, t) => (wave(t / repeat.sleeveOfficial) - 0.25) * repeat.sleeveOfficial, none, none, (h) => 0.036 - h], sleeveCoach: [none, none, none, (h) => 0.036 - h],

@@ -135,9 +135,9 @@ export class LookTable {
       wears(SOLID.has(J.cut) || !CUT[J.cut] ? 'plain' : J.cut, J.cut === 'bands' || !CUT[J.cut] ? 'sleeveBands' : ['blanket', 'wave', 'western', 'check'].includes(J.cut) ? 'sleeve' + cap(J.cut) : 'sleeve', LEG[u.pants.cut] ? 'leg' + cap(u.pants.cut) : 'leg' + (Math.min(3, ps.length) || ''), ['step', 'ridge', 'wave'].includes(EDGE_OF[J.cut]) ? 'sock' + cap(EDGE_OF[J.cut]) : 'sock');
       put(SLOT.shoe, pick(rnd(33), [u.shoes || '#F4F4F2', 0.42, '#F1F1EE', 0.24, '#141518', 0.26, u.gloves || '#F4F4F2', 0.08]), 1);
     } else if (kind === 1) {   // officials: black and white, white side stripe on black trousers
-      put(SLOT.jersey, '#F1F1EE'); put(SLOT.yoke, '#101113', 3); put(SLOT.collar, '#101113'); put(SLOT.number, '#F1F1EE', -1); put(SLOT.outline, '#F1F1EE', (i * 3) % 10);
+      put(SLOT.jersey, '#F1F1EE'); put(SLOT.yoke, '#101113', 3); put(SLOT.collar, '#101113'); put(SLOT.number, '#F1F1EE', 1 + (i * 5) % 9); put(SLOT.outline, '#F1F1EE', (i * 3) % 10); raw(SLOT.place, -0.30 * DIGIT.h, 0.30 * DIGIT.h, 0, 0);
       put(SLOT.pants, '#121316', 1); put(SLOT.pants0, '#F1F1EE'); put(SLOT.sleeve0, '#101113', 0); put(SLOT.shoe, '#0C0C0E', 0.1);
-      put(SLOT.shell, '#0E0F11', 0.8); put(SLOT.shellA, '#F1F1EE'); wears('official', 'sleeveOfficial', 'legOfficial'); raw(SLOT.print, 0, 1.4, 0.150, 1.400);
+      put(SLOT.shell, '#0E0F11', 0.8); put(SLOT.shellA, '#F1F1EE'); wears('official', 'sleeveOfficial', 'legOfficial'); raw(SLOT.print, 0, 1.4, 0.125, 1.400);
     } else {                   // coaches: team polo or grey top, plain trousers, team cap
       const top = seed < 0.55 ? team.colors.primary : seed < 0.8 ? '#D9DBDD' : team.colors.dark;
       put(SLOT.jersey, top); put(SLOT.yoke, team.colors.secondary); put(SLOT.collar, seed < 0.55 ? team.colors.secondary : team.colors.primary); put(SLOT.number, top, -1); put(SLOT.outline, top, -1);
@@ -201,8 +201,8 @@ export class LookTable {
     return hair;
   }
 
-  /** Stains of one man, 0..1 each; his helmet collects marks with them. */
-  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); this.texture.needsUpdate = true; }
+  /** Stains of one man, 0..1 each; his helmet collects marks with them, and he sweats. */
+  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); const s = (i * SLOTS + SLOT.hair) * 4 + 3; d[s] = Math.max(d[s], Math.min(0.95, 0.35 + 1.4 * grass)); this.texture.needsUpdate = true; }
 
   dispose() { this.texture.dispose(); }
 }

@@ -158,7 +158,7 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
 vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
 void bareLeg(inout Paint o, vec3 q, vec4 skin, float k);
 ${clothPaint(P, J, fine)}
-${headPaint(P, head, fine)}
+${headPaint(P, head, fine, close)}
 `; };
 
 const PAINT = { SKIN: 'Skin', JERSEY: 'Jersey', PANTS: 'Pants', SLACKS: 'Pants', SOCK: 'Sock', SHOE: 'Cleat', SHELL: 'Shell', MASK: 'Mask', STRAP: 'Strap', VISOR: 'Visor', BELT: 'Belt', EYE: 'Eye', TOWEL: 'Towel', CAP: 'Cap', SHIRT: 'Jersey', HEADSET: 'Headset', HAIR: 'Hair', LOCKS: 'Locks' };
@@ -212,7 +212,7 @@ function write(header, s, { parts, close, name }) {
   const table = {
     // The inside of a sleeve, of a hem, of the shell is dark. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too.
     '#include <color_fragment>': `
-        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) pt.color *= 0.3; diffuseColor.rgb = pt.color;`,
+        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) ${hair ? 'discard' : 'pt.color *= 0.3'}; diffuseColor.rgb = pt.color;`,
     // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
     '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     '#include <dithering_fragment>': `#include <dithering_fragment>\n${GLASS}`,

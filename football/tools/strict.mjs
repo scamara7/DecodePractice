@@ -120,8 +120,8 @@ try {
       if (moment !== 'menu' && !window.__game) { window.__game = true; await a.startGame({ home, away, userTeam: 0, time, weather, minutes: 4, difficulty: 'pro', sim: { seed: 7 } }); }
       if (moment !== 'menu') {
         const g = () => PL.sim.game, tap = () => { a.bus.emit('next', {}); const c = g().choice; if (c) a.bus.emit('choose', { id: c.options[0].id }); if (g().phase === 'playcall' || g().phase === 'huddle') a.bus.emit('callPlay', { id: 'izr', flip: false }); };
-        const want = moment === 'line' ? () => g().phase === 'presnap' : moment === 'run' ? () => g().phase === 'live' && g().phaseT > 1.2 : moment === 'replay' ? () => g().phase === 'dead' && g().phaseT > 1.5 : () => g().phase !== 'live';
-        for (let k = 0; k < 400 && !want(); k++) { tap(); if (g().phase === 'presnap' && moment !== 'line') a.bus.emit('act', { name: 'snap', id: 0, device: 'touch' }); quiet(15, want); }
+        const want = moment === 'line' ? () => g().phase === 'presnap' : moment === 'run' ? () => g().phase === 'live' && g().phaseT > 1.2 : moment === 'replay' ? () => g().phase === 'dead' && g().phaseT > 0.5 : () => g().phase !== 'live';
+        for (let k = 0; k < 400 && !want(); k++) { tap(); if (g().phase === 'presnap' && moment !== 'line') a.bus.emit('snap'); quiet(15, want); }
         if (moment === 'replay') { a.bus.emit('replay', {}); quiet(20); }
       } else quiet(30);
       a.update(1 / 60); a.render(1 / 60); return { phase: PL.sim ? PL.sim.game.phase : 'menu', ...await STRICT.check(() => a.render(0)) };

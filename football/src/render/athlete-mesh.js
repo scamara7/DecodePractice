@@ -3,9 +3,11 @@
 import * as THREE from 'three';
 import { SLOT } from './athlete-look.js';
 import { TEXELS } from './athlete-rig.js';
-import { PAINTERS, FEW } from './athlete-parts.js';
+import { PAINTERS } from './athlete-parts.js';
 
-const TYPES = { position: [Int16Array, 4, true], normal: [Int8Array, 4, true], bones: [Uint8Array, 4, false], weights: [Uint8Array, 4, true], paint: [Int16Array, 4, false], lean: [Int8Array, 4, true], heavy: [Int8Array, 4, true] };
+// All of them reach the shader as fractions, also the numbers of the bones and of the paint, which it multiplies back: whole numbers that arrive as
+// such are nothing Direct3D knows, and Chrome on Windows then builds every program a second time, in the middle of the first picture.
+const TYPES = { position: [Int16Array, 4], normal: [Int8Array, 4], bones: [Uint8Array, 4], weights: [Uint8Array, 4], paint: [Int16Array, 4], lean: [Int8Array, 4], heavy: [Int8Array, 4] };
 const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy' };
 
 /** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. A second file with finer cloth says only what is its own: known = header of the first. */
@@ -61,19 +63,19 @@ export function sortTriangles(a, paint) {
 /** Vertex buffers of one level, shared by every mesh that draws it. */
 export function levelAttributes(level) {
   const out = { index: new THREE.BufferAttribute(level.index, 1), attributes: {}, triangles: level.triangles, ranges: level.ranges };
-  for (const [k, [, size, norm]] of Object.entries(TYPES)) out.attributes[NAMES[k]] = new THREE.BufferAttribute(level[k], size, norm);
+  for (const [k, [, size]] of Object.entries(TYPES)) out.attributes[NAMES[k]] = new THREE.BufferAttribute(level[k], size, true);
   return out;
 }
 
 /** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and how far he lets the light through.
- *  programs: how many paint it (athleteMaterials in athlete-shader.js), 0 for one that draws everything. */
-export function crowdGeometry(shared, max, programs = 0) {
+ *  painted: a program for each kind of part (athleteMaterials in athlete-shader.js), or else one that draws everything. */
+export function crowdGeometry(shared, max, painted = false) {
   const g = new THREE.InstancedBufferGeometry();
   g.setIndex(shared.index);
   for (const [k, a] of Object.entries(shared.attributes)) g.setAttribute(k, a);
   const who = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); who.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aWho', who); g.instanceCount = 0;
-  if (programs) (programs === PAINTERS.length ? PAINTERS.map((_, k) => [k]) : FEW).forEach((l, k) => { const from = shared.ranges[l[0]][0], n = l.reduce((a, i) => a + shared.ranges[i][1], 0); if (n) g.addGroup(from, n, k); });
+  if (painted) PAINTERS.forEach((_, k) => { const [from, n] = shared.ranges[k]; if (n) g.addGroup(from, n, k); });
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   return g;
 }

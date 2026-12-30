@@ -76,7 +76,7 @@
 .tick-n > .n { font-size: 4.6rem; line-height: .82; font-weight: 900; font-stretch: 72%; letter-spacing: -.03em; } .tick-n h2 { margin: 0; font-size: 1.75rem; line-height: 1; font-weight: 880; font-stretch: 96%; letter-spacing: -.015em; } .tick-n p { margin: .3rem 0 0; font-size: 1.08rem; font-weight: 650; opacity: .9; }
 .tick-n.in { animation: worth .14s cubic-bezier(.2, .8, .2, 1); } .tick .stripes { flex: none; width: 2.6rem; height: 2.6rem; }
 .tick[data-tone=good] .tick-n > .n { color: #7dff9a; } .tick[data-tone=bad] .tick-n > .n { color: #ff8a7a; }
-.tick > p { position: absolute; right: .8rem; top: -1.7rem; margin: 0; font-size: .95rem; font-weight: 750; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); }
+.tick > p { display: table; margin: 0; padding: .28rem .8rem .3rem 1.1rem; background: var(--team); color: var(--on-team); font-size: .98rem; line-height: 1; font-weight: 820; font-stretch: 92%; }
 [data-layout=short] .tick { right: auto; width: 27rem; } [data-layout=short] .tick-n { min-height: 5rem; } [data-layout=short] .tick-n > .n { font-size: 3.8rem; }
 [data-layout=wide] .tick { left: calc(50% - 20rem); right: auto; width: 40rem; bottom: var(--over); } .tablet .tick { left: 50%; right: auto; width: 32rem; margin-left: -16rem; }
 

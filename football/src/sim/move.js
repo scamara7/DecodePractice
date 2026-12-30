@@ -43,13 +43,14 @@ export const LEGS = {
  * [always, on top of it in the first moment after a new order]: the one is for bends, the other is the dig of a real cut.
  */
 const QUICK = {
-  start: [0.2, 0.35],  // first steps
+  start: [0.06, 0.45],  // first steps
   side: [0.3, 1.2],   // grip in a cut
   brake: [0.4, 0.8],  // grip in a stop
   lean: [1.3, 2.7],     // how fast he throws his weight over
   foot: [0.4, 0.6],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
   turn: [0.5, 0.7],     // his hips
 };
+const TOLL = 0.7;               // of the extra grip in a cut: the body goes where the thumb says at once, and pays for it with speed
 const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
 function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }
 
@@ -161,6 +162,7 @@ export function stepMove(e, dt, env) {
     const lim = al < 0 ? brake : Math.max(fwd, 0.35 * side), q = (al * al) / (lim * lim) + (an * an) / (lat * lat);
     load = Math.sqrt((al * al) / (lim * lim) + (an * an) / (side * side * 1.2));
     if (q > 1) { const s = 1 / Math.sqrt(q); al *= s; an *= s; }
+    if (Q !== PLAIN) { const more = Math.abs(an) - lat / Q.side; if (more > 0 && al > -brake) al = Math.max(-brake, al - TOLL * more); } // what his legs would not have given him costs speed
     if (Math.abs(an) < 0.55 * side) cut = 0;
     ax = al * ux - an * uz; az = al * uz + an * ux;
   } else {

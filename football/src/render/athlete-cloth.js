@@ -183,10 +183,11 @@ void paintPants(inout Paint o, inout Where w) {
   if (part == ${P.PANTS}) {
     float knit = smoothstep(0.455, 0.500, u), cuff = smoothstep(0.516, 0.519, u), fork = smoothstep(0.034, 0.012, ax) * smoothstep(0.850, 0.800, p.y);      // below the knee the cloth is a dull stretch knit with a ribbed cuff
     pantsFolds(o, p, uDetail * (1.0 - 0.45 * knit) * (1.0 - fork)); o.open *= 1.0 - 0.45 * fork; o.rough = mix(o.rough, 0.72, knit); o.metal *= 1.0 - knit; o.color *= 1.0 - 0.10 * cuff - 0.14 * near * cuff * step(0.55, fract(v * 420.0)); o.height -= uDetail * 0.0006 * smoothstep(0.0022, 0.0006, abs(u - 0.5175));
-    if (gear.z > 0.5) {   // a hinged brace: two bars beside the knee, straps around the leg, over the pants
-      float a = abs(v - 0.10), d = u - 0.45, bars = (1.0 - above(abs(a - 0.080), 0.013)) * (1.0 - above(abs(d), 0.10)), hinge = 1.0 - above(length(vec2(a - 0.080, d)), 0.022);
-      float strap = 1.0 - above(abs(abs(d) - 0.086), 0.024), all_ = gear.z > 1.5 ? 1.0 - above(abs(d), 0.105) : max(max(bars, hinge), strap);
-      o.color = mix(o.color, gear.z > 1.5 ? slot(${SLOT.under}).rgb : vec3(0.020), all_); o.rough = mix(o.rough, mix(0.62, 0.34, bars), all_); o.height += uDetail * all_ * 0.003 + hinge * 0.002; o.color = mix(o.color, vec3(0.30), hinge * (1.0 - above(length(vec2(a - 0.080, d)), 0.009)));
+    if (gear.z > 0.5) {   // a hinged brace over the pants: a black sleeve with the kneecap open, a bar with its hinge on either side, straps above and below. Or a plain sleeve
+      bool plain = gear.z > 1.5; float a = abs(v - 0.10), d = u - 0.45, joint = length(vec2(a - 0.080, d)), hard = plain ? 0.0 : max((1.0 - above(abs(a - 0.080), 0.010)) * (1.0 - above(abs(d), 0.10)), 1.0 - above(joint, 0.020)), strap = plain ? 0.0 : 1.0 - above(abs(abs(d) - 0.084), 0.018);
+      float on_ = (1.0 - above(abs(d), 0.105)) * (plain ? 1.0 : smoothstep(0.92, 1.04, length(vec2(a / 0.050, (d + 0.008) / 0.056))));
+      o.color = mix(o.color, plain ? slot(${SLOT.under}).rgb : mix(mix(vec3(0.028), vec3(0.060), hard), mix(vec3(0.012), vec3(0.30), 1.0 - above(joint, 0.007)), max(strap, 1.0 - above(joint, 0.007))), on_);
+      o.rough = mix(o.rough, mix(0.70, 0.36, hard), on_); o.metal *= 1.0 - on_; o.height += uDetail * on_ * (0.0020 + 0.0014 * max(hard, strap));
     }
     spot = max(smoothstep(0.10, 0.03, abs(u - 0.45)) * smoothstep(0.0, 0.05, v), smoothstep(0.07, 0.0, abs(v)) * smoothstep(0.30, 0.10, u) * 0.8); soil *= mix(1.0, 0.12, smoothstep(0.13, 0.06, ax) * smoothstep(0.72, 0.80, p.y));
   } else o.height += uDetail * noise3(vec3(p.x * 16.0, p.y * 52.0 + p.x * 30.0, p.z * 14.0)) * 0.0038 * max(knee * (0.4 + 0.6 * step(bn.z, 0.0)), hip * 0.7);

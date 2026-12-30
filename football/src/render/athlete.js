@@ -70,7 +70,7 @@ export class AthleteRenderer {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
       uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
-    this.material = athleteMaterial(assets.header, this.uniforms); this.hairMaterial = athleteMaterial(assets.header, this.uniforms, true);
+    this.material = athleteMaterial(assets.header, this.uniforms); this.hairMaterial = athleteMaterial(assets.header, this.uniforms, 'HAIR_MESH');
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
@@ -90,7 +90,7 @@ export class AthleteRenderer {
   }
 
   addMesh(name, shared, shadowOnly) {
-    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, /^(hair|locks)/.test(name) ? this.hairMaterial : this.material);
+    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, /^(hair|locks)/.test(name) ? this.hairMaterial : /^thin/.test(name) ? this.thinMaterial : this.material);
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
     m.userData.count = 0; m.userData.triangles = shared.triangles;
     if (shadowOnly) {
@@ -151,6 +151,15 @@ export class AthleteRenderer {
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
 
+  /** Whoever stands in the lens lets the light through: veil[i] is the share of his pixels that is left out (src/render/sight.js).
+   *  A program that can leave out pixels is slower on a phone even where it does not, so those men, and only those, are drawn by a
+   *  second one. It is built while the game already runs, and until it is there everybody is solid. compile: builds what is new in the scene. */
+  async see(veil, compile) {
+    if (this.veil) return; this.veil = veil; this.thinMaterial = athleteMaterial(this.assets.header, this.uniforms, 'THIN'); const thin = {};
+    for (const kind of ['player', 'staff']) thin[`thin ${kind}`] = this.assets.levels[kind].map((shared, l) => this.addMesh(`thin ${kind} ${l}`, shared, false));
+    try { await compile?.(); Object.assign(this.meshes, thin); this.thin = true; } catch (e) { console.warn('nobody can be seen through', e); }
+  }
+
   /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. ball: what everybody looks at, {x, y, z}. */
   update(camera, ball) {
     if (ball) this.uniforms.uBall.value.copy(ball);
@@ -179,9 +188,9 @@ export class AthleteRenderer {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
-      this.level[i] = l;
-      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i, px); else this.put(this.meshes[this.kind[i]][l], i, px);
-      const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i, px); else if (hair && !l) this.put(this.meshes.hair[0], i, px);
+      this.level[i] = l; const gone = this.thin ? this.veil[i] : 0; if (gone > 0.97) continue; if (gone > 0.02) { this.put(this.meshes[`thin ${this.kind[i]}`][l], i, gone); continue; }
+      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(this.meshes[this.kind[i]][l], i);
+      const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
     for (const k in this.meshes) for (const m of this.meshes[k]) {
@@ -192,11 +201,11 @@ export class AthleteRenderer {
     this.boneTexture.needsUpdate = true;
   }
 
-  put(mesh, i, tall = 0) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = tall; }
+  put(mesh, i, gone = 0) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = gone; }
   send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }
 
   dispose() {
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.geometry.dispose();
-    this.material.dispose(); this.hairMaterial.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
+    this.material.dispose(); this.hairMaterial.dispose(); this.thinMaterial?.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
   }
 }

@@ -1,7 +1,8 @@
 """Shoulder pads as a signed distance field around a body in the bind pose: what the jersey is stretched over.
 
-Modern pads sit high and level: beside the neck they reach the chin, they lose about six centimetres to the outer edge and
-drop off there in a cup over the deltoid. Under a tight jersey that box is what makes a man look like a football player."""
+Pads sit high and level: beside the neck they reach the chin cup, run out almost level for twenty four centimetres from the
+middle (measured in photos, docs/PLAYERS.md) and break off there, in a cup over the deltoid. Under a tight jersey that box is
+what makes a man look like a football player."""
 import os
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -55,7 +56,7 @@ def body_sdf(grid, v, faces):
 
 # Half width of the shells beside the neck, their height, half depth, size of the cup over the deltoid, how thick the plates are:
 # receivers and corners wear small tight pads, linemen high and round ones.
-SIZES = dict(lean=(0.204, 1.606, 0.086, 0.86, 0.012), athletic=(0.224, 1.622, 0.102, 1.0, 0.020), heavy=(0.258, 1.644, 0.124, 1.18, 0.030))
+SIZES = dict(lean=(0.216, 1.612, 0.088, 0.90, 0.014), athletic=(0.238, 1.628, 0.104, 1.04, 0.022), heavy=(0.268, 1.648, 0.126, 1.20, 0.030))
 
 
 def add_pads(grid, d, kind='athletic'):
@@ -78,16 +79,16 @@ def add_pads(grid, d, kind='athletic'):
     # Plates are flat: they bridge the chest and the hollow of the back instead of copying the muscles
     s = F.blur(np.minimum(F.close(d, 0.070, grid.step), F.blur(d, 0.012, grid.step)), 0.010, grid.step)
     out = np.where(m > 1e-3, F.smin(d, s - thick * m, 0.004), d)
-    # The arch: a stiff shell, nearly level from the neck to its outer edge, where it breaks off.
-    tilt = R.from_euler('z', -6.5, degrees=True)
+    # The arch: a stiff shell, level from the neck to its outer edge, where it breaks off.
+    tilt = R.from_euler('z', -2.0, degrees=True)
     mid, wide = (0.070 + half) / 2, (half - 0.070) / 2
-    arch = F.rbox(p, (mid, top - 0.062, -0.010), (wide, 0.052, deep), 0.034, tilt)
+    arch = F.rbox(p, (mid, top - 0.062, -0.010), (wide, 0.056, deep), 0.030, tilt)
     arch = F.smax(arch, (1.0 - nk) * 0.09, 0.008)
     # The flap lies on it like a shingle and stands out over the shoulder; the cup under it follows the deltoid.
     bow = 0.55 * np.maximum(np.abs(Z + 0.010) - 0.030, 0) ** 2 / 0.070          # both hang down a little to the front and the back
     q = p + np.stack([0 * bow, bow, 0 * bow], -1)
-    flap = F.rbox(q, (half - 0.022, top - 0.026, -0.010), (0.052, 0.0100, deep * 0.80), 0.007, R.from_euler('z', -17.0, degrees=True))
-    cup = F.ellipsoid(p, SHO + ARM * 0.034 + UP * (0.030 + 0.012 * cup_size), (0.076 * cup_size, 0.036 * cup_size, 0.086 * cup_size), R.from_euler('z', -52, degrees=True))
+    flap = F.rbox(q, (half - 0.012, top - 0.018, -0.010), (0.056, 0.0105, deep * 0.84), 0.007, R.from_euler('z', -13.0, degrees=True))
+    cup = F.ellipsoid(p, SHO + ARM * 0.030 + UP * (0.036 + 0.014 * cup_size), (0.080 * cup_size, 0.038 * cup_size, 0.088 * cup_size), R.from_euler('z', -56, degrees=True))
     out = F.smin(F.smin(out, arch, 0.016), F.smin(cup, flap, 0.004), 0.010)
     # What shows under a tight jersey is the pads with the hollows between their pieces bridged.
     full = F.blur(F.close(out, 0.020, grid.step), 0.003, grid.step)

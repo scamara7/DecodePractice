@@ -73,7 +73,7 @@ export class AthleteRenderer {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
       uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uPeople: { value: PEOPLE }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
-    const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), far: paint('far'), hair: hairMaterial(assets.header, this.uniforms) };
+    const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), hair: hairMaterial(assets.header, this.uniforms) };
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
@@ -85,7 +85,8 @@ export class AthleteRenderer {
     const { paint: P } = this;
     for (const [kind, levels] of Object.entries(assets.levels)) {
       if (kind === 'hair' || kind === 'locks') { this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, P.hair)); continue; }
-      this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, l < LEVELS - 1 ? P.near : P.far)); this.meshes[`${kind} close`] = [this.addMesh(`${kind} close`, levels[0], P.close)];
+      this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, P.near)); this.meshes[`${kind} close`] = [this.addMesh(`${kind} close`, levels[0], P.close)];
+      this.meshes[`${kind} glass`] = levels.map((shared, l) => this.glass(this.addMesh(`${kind} glass ${l}`, shared, P.near)));
       this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, null));
     }
     this.meshes.fine = [];
@@ -96,7 +97,7 @@ export class AthleteRenderer {
 
   /** paint: a material, a list of them for the parts of a man, or none for a mesh that only throws a shadow. */
   addMesh(name, shared, paint) {
-    const g = crowdGeometry(shared, PEOPLE, Array.isArray(paint) ? paint.length : 0), m = new THREE.Mesh(g, paint || this.paint.far[0]), shadowOnly = !paint;
+    const g = crowdGeometry(shared, PEOPLE, Array.isArray(paint)), m = new THREE.Mesh(g, paint || this.paint.near[0]), shadowOnly = !paint;
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
     m.userData.count = 0; m.userData.triangles = shared.triangles;
     if (shadowOnly) {
@@ -159,13 +160,11 @@ export class AthleteRenderer {
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
 
-  /** Whoever stands in the lens lets the light through: veil[i] is the share of his pixels that is left out (src/render/sight.js).
-   *  A program that can leave out pixels is slower on a phone even where it does not, so those men, and only those, are drawn by a
-   *  second one. It is built while the game already runs, and until it is there everybody is solid. compile: builds what is new in the scene. */
-  async see(veil, compile) {
-    if (this.veil) return; this.veil = veil; this.paint.thin = athleteMaterials(this.assets.header, this.uniforms, 'thin'); const thin = {};
-    for (const kind of ['player', 'staff']) thin[`thin ${kind}`] = this.assets.levels[kind].map((shared, l) => this.addMesh(`thin ${kind} ${l}`, shared, this.paint.thin));
-    try { await compile?.(); Object.assign(this.meshes, thin); this.thin = this.first = true; } catch (e) { console.warn('nobody can be seen through', e); }
+  /** Whoever stands in the lens lets the light through: this.veil[i] is the share of him that is left out (src/render/sight.js). He is painted by the
+   *  programs of everybody else; only a switch of the graphics chip is thrown, and it reads from his alpha how many samples of a pixel he covers.
+   *  (three.js would build programs of their own for that, so the switch is thrown behind its back; it is off again before three.js draws the next mesh.) */
+  glass(mesh) {
+    const gl = this.renderer.getContext(); mesh.onBeforeRender = () => gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); mesh.onAfterRender = () => gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); return mesh;
   }
 
   /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. ball: what everybody looks at, {x, y, z}. */
@@ -179,7 +178,6 @@ export class AthleteRenderer {
     const lens = camera.projectionMatrix.elements[5] * this.size.y * 0.5 * 1.9;     // pixels per man at one metre
     order.length = 0;
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.userData.count = 0;
-    if (this.first) { this.first = false; for (const k of ['thin player', 'thin staff']) for (const m of this.meshes[k]) this.put(m, 0, 0.9); }   // nothing of him is seen, but some drivers finish a program only when something is drawn with it: not in the middle of a play
     for (let i = 0; i < this.max; i++) {
       if (!this.visible[i] || !this.posed[i]) { this.level[i] = -1; continue; }
       const o = i * 4, dx = centre[o] - e[12], dy = centre[o + 1] - e[13], dz = centre[o + 2] - e[14];
@@ -197,7 +195,7 @@ export class AthleteRenderer {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
-      this.level[i] = l; const gone = this.thin ? this.veil[i] : 0; if (gone > 0.97) continue; if (gone > 0.02) { this.put(this.meshes[`thin ${this.kind[i]}`][l], i, gone); continue; }
+      this.level[i] = l; const gone = this.veil ? this.veil[i] : 0; if (gone > 0.94) continue; if (gone > 0.02) { this.put(this.meshes[`${this.kind[i]} glass`][l], i, gone); continue; }
       if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }

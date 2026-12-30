@@ -77,6 +77,4 @@ export function bulge(W, L, out) {
   return out;
 }
 
-export const legLength = (scale) => (LEG[0].l1 + LEG[0].l2) * scale;
-export const armLength = (scale) => (ARM[0].l1 + ARM[0].l2) * scale;
 export { frame as frameQuat };

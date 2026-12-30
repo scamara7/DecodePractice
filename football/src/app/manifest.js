@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 11888026;
+export const TOTAL = 11888228;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -27,7 +27,7 @@ export const FILES = {
  "src/app/session.js": 9856,
  "src/app/show.js": 24197,
  "src/app/stage.js": 13143,
- "src/audio/audio.js": 22152,
+ "src/audio/audio.js": 22354,
  "src/audio/band.js": 3743,
  "src/audio/bank.js": 2872,
  "src/audio/booth.js": 20027,

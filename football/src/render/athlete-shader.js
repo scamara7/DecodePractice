@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { SLOT, PARTS } from './athlete-look.js';
 import { f, v3, WHERE, PAINTERS, pick } from './athlete-parts.js';
 import { clothPaint } from './athlete-cloth.js';
-import { foldPaint } from './athlete-folds.js';
 import { TEXELS } from './athlete-rig.js';
 import { looseCloth } from './athlete-mesh.js';
 import { headPaint, HAND } from './athlete-head.js';
@@ -125,8 +124,8 @@ const VARY = { vBind: 'vec3', vBindNormal: 'vec3', vPaint: 'vec4', vWho: 'vec2',
 // vPaint: two painting coordinates, open sky 0..1, inside of the garment 0..1; vWho: part, person (and how far he lets the light through, as a fraction); vWork: how he stands, see stance() in athlete-folds.js
 const varyings = (used) => Object.entries(VARY).filter(([n]) => used.includes(n)).map(([n, t]) => `varying ${t} ${n};`).join('\n');
 
-/** Everything a paint function may call. */
-const library = (P, J, head) => /* glsl */`
+/** Everything a paint function may call. close: with what only shows on men who fill the picture. */
+const library = (P, J, head, close) => { const fine = close ? (s, ...v) => String.raw({ raw: s }, ...v) : () => ''; return /* glsl */`
 ivec2 vId;                      // part, person
 uniform highp sampler2D uLook, uBones;
 uniform sampler2D uDigits, uNames, uLogos;
@@ -137,30 +136,16 @@ uniform highp sampler3D uNoise;
 struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; float open; vec3 turn; float coat; };
 
 vec4 slot(int k) { return texelFetch(uLook, ivec2(k, vId.y), 0); }
-float hash31(vec3 p) { p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
-// Random numbers on a lattice, smooth in between, 0..1. They lie in a small picture: worked out here they were two thirds of what a man costs.
+// Random numbers on a lattice, smooth in between, 0..1. They lie in a small picture: worked out here they were two thirds of what a man costs. grit() in athlete-cloth.js is the same for a third of the price
 float noise3(vec3 p) { vec3 i = floor(p), u = p - i; u = u * u * (3.0 - 2.0 * u); return textureLod(uNoise, (i + u + 0.5) * ${f(1 / NOISE)}, 0.0).r; }
-// 1 where x is above the edge, one pixel of softness
-float above(float x, float edge) { float w = fwidth(x) * 0.75 + 1e-6; return smoothstep(-w, w, x - edge); }
-float band(float x, float a, float b) { return above(x, a) * (1.0 - above(x, b)); }
-// the same for a stripe that repeats, where x jumps: the softness w is measured on the unbroken coordinate
-float stripe(float x, float w, float a, float b) { return smoothstep(-w, w, x - a) * (1.0 - smoothstep(-w, w, x - b)); }
 ${WHERE}
 
-// Metres down the arm from the shoulder joint and down the leg from the hip joint, following the bend of the joint in
-// the modelling pose. Second number for the leg: metres around it from the outer seam.
 const vec3 ARM0 = ${v3(J.arm[0])}, ARM1 = ${v3(J.arm[1])}, ARM2 = ${v3(J.arm[2])}, LEG0 = ${v3(J.leg[0])}, LEG1 = ${v3(J.leg[1])}, LEG2 = ${v3(J.leg[2])};
+// Metres down the arm from the shoulder joint, following the bend of the joint in the modelling pose.
 // One measure passes into the other over a few centimetres: with a jump the stripes would wiggle there and the light would tear.
 float armCoord(vec3 p) {
   vec3 e = p - ARM1; float s = dot(e, normalize(ARM1 - ARM0)), t = dot(e, normalize(ARM2 - ARM1));
   return distance(ARM0, ARM1) + mix(s, t, smoothstep(-0.06, 0.06, s + t));
-}
-vec2 legCoord(vec3 p) {
-  float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2); vec3 d0 = (LEG1 - LEG0) / a, d1 = (LEG2 - LEG1) / b, e = p - LEG1; float s = dot(e, d0), t = dot(e, d1), k = smoothstep(-0.08, 0.08, s + t), h = mix(s, t, k);
-  vec3 r = e - mix(d0, d1, k) * min(h, b);
-  h += a;
-  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * (0.100 - 0.026 * smoothstep(0.20, 0.44, h) - 0.022 * smoothstep(0.55, 0.85, h));      // by a round leg, not by the bumps of the pads: stripes and straps run smoothly
-  return vec2(h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
 }
 
 // Tilts the normal by a height in metres given at every pixel (Mikkelsen, 'Bump mapping unparametrized surfaces').
@@ -169,50 +154,31 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
   float det = dot(sx, r1); vec2 dh = vec2(dFdx(h), dFdy(h)) + extra;
   return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
 }
-${foldPaint(J)}
 // From the modelling pose to the camera's view, for things that sit on the head.
 vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
 void bareLeg(inout Paint o, vec3 q, vec4 skin, float k);
-${clothPaint(P, J)}
-${headPaint(P, head)}
-`;
+${clothPaint(P, J, fine)}
+${headPaint(P, head, fine)}
+`; };
 
-const PAINT = { SKIN: 'Skin', JERSEY: 'Jersey', PANTS: 'Pants', SLACKS: 'Pants', SOCK: 'Sock', SHOE: 'Cleat', SHELL: 'Shell', MASK: 'Mask', STRAP: 'Strap', VISOR: 'Visor', BELT: 'Belt', EYE: 'Eye', TOWEL: 'Towel', CAP: 'Cap', SHIRT: 'Shirt', HEADSET: 'Headset', HAIR: 'Hair', LOCKS: 'Locks' };
-/** The paint of one program: where on the man the pixel lies, the paint of its part, then dirt and rain.
- *  px: metres of him under a pixel, or 0 to measure it. up: 1 where he faces the sky. A man who is not close has no stitches, and his folds are the only thing on him with a depth. */
-const uniformPaint = (P, parts, px) => /* glsl */`
+const PAINT = { SKIN: 'Skin', JERSEY: 'Jersey', PANTS: 'Pants', SLACKS: 'Pants', SOCK: 'Sock', SHOE: 'Cleat', SHELL: 'Shell', MASK: 'Mask', STRAP: 'Strap', VISOR: 'Visor', BELT: 'Belt', EYE: 'Eye', TOWEL: 'Towel', CAP: 'Cap', SHIRT: 'Jersey', HEADSET: 'Headset', HAIR: 'Hair', LOCKS: 'Locks' };
+/** Calls the paint of the part the pixel belongs to. Every function in one place only: Direct3D writes it out again for each call. */
+const calls = (P, parts) => [...new Set(parts.map((n) => PAINT[n]))].map((name, i, all) => (i < all.length - 1 ? `if (${parts.filter((n) => PAINT[n] === name).map((n) => `part == ${P[n]}`).join(' || ')}) ` : '') + `paint${name}(o, w);`).join(' else ');
+/** The paint of one program: where on the man the pixel lies, the paint of its part, then dirt, rain and snow. up: 1 where he faces the sky. */
+const uniformPaint = (P, parts, close) => /* glsl */`
 void uniformPaint(inout Paint o, float up) {
   vId = ivec2(vWho + 0.5); ${parts.length > 1 ? 'int part = vId.x;' : `const int part = ${P[parts[0]]};`}
-  vec3 p = vBind, bn = normalize(vBindNormal);
-  float u = vPaint.x, v = vPaint.y, side = sign(p.x), ax = abs(p.x), seed = slot(${SLOT.extra}).y;
-  ${px ? `const float px = ${f(px)}, near = 0.0;` : 'float px = length(fwidth(p)), near = clamp(1.25 - px * 900.0, 0.0, 1.0);'}      // near: 1 when a millimetre covers a pixel
-  vec3 q0 = vec3(ax, p.yz);
-  vec4 skin = slot(${SLOT.skin});
-  vec4 gear = slot(${SLOT.gear}), wear = slot(${SLOT.wear});
-  int bits = int(wear.a + 0.5);
-
-  Where w = Where(p, bn, q0, u, v, side, ax, seed, near, px, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
-  ${parts.map((n, i) => (i < parts.length - 1 ? `if (part == ${P[n]}) ` : '') + `paint${PAINT[n]}(o, w);`).join(' else ')}
-  if (o.sheen > 0.0) o.color *= 1.0 - 0.22 * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture
-  float soil = w.soil, spot = w.spot;
-
+  vec3 p = vBind, right = vec3(sign(p.x), 1.0, 1.0); vec4 wear = slot(${SLOT.wear}); int bits = int(wear.a + 0.5);
+  Where w = Where(p, normalize(vBindNormal), vec3(abs(p.x), p.yz), vPaint.x, vPaint.y, sign(p.x), abs(p.x), slot(${SLOT.extra}).y, 0.0, 0.0, 0.0, 0.0, slot(${SLOT.skin}), slot(${SLOT.gear}), wear, part, bits, bits & 7, (bits >> 3) & 7, 0.0, right * dFdx(p), right * dFdy(p));
+  w.soft = 0.75 * sqrt(sqrt(dot(w.gx, w.gx) * dot(w.gy, w.gy))); ${close ? 'w.px = length(fwidth(p)); w.near = clamp(1.25 - w.px * 900.0, 0.0, 1.0);' : ''}
+  ${calls(P, parts)}
+  float cloth = o.sheen > 0.0 ? 1.0 : 0.0; o.color *= 1.0 - 0.22 * cloth * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture
   // grass and mud: caught on the parts that hit the ground first, more with every fall
-  if (soil > 0.0 && wear.x + wear.y > 0.0) {
-    float n = noise3(p * 11.0 + seed * 40.0) * 0.55 + noise3(p * vec3(60.0, 18.0, 60.0) + seed * 9.0) * 0.45, where = soil * (0.30 + 0.90 * spot);
-    vec2 k = wear.xy * where, on = min(k * 7.0, 1.0); float green = on.x * smoothstep(0.92 - k.x, 1.24 - k.x, n + 0.30), brown = on.y * smoothstep(0.94 - k.y, 1.12 - k.y, 1.10 - n + 0.10 * noise3(p * 90.0));
-    o.color = mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);      // he gets up white from a field of snow
-    o.color = mix(o.color, vec3(0.085, 0.052, 0.028) * (0.7 + 0.6 * noise3(p * 70.0)), brown * 0.85); o.rough = mix(o.rough, 0.92, max(green * 0.5, brown)); o.metal *= 1.0 - brown;
-  }
-  // rain: soaked cloth is darker and shines a little, skin and shells run with water. Below 0: snow, which wets a man less
-  if (uWet != 0.0) {
-    float cloth = o.sheen > 0.0 ? 1.0 : 0.0, soak = max(uWet, -0.35 * uWet) * (0.65 + 0.5 * smoothstep(0.35, 0.65, noise3(p * 7.0 + seed * 20.0)));
-    o.color *= 1.0 - 0.36 * soak * cloth; o.rough = mix(o.rough, mix(0.12, 0.40, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak;
-    if (cloth < 0.5) o.height += uDetail * near * soak * smoothstep(0.62, 0.72, noise3(p * 260.0)) * 0.0010;
-    if (uWet < 0.0) {   // a dusting where it falls from above: on shoulders, on the back of a man in his stance, a little on the shell; on skin it melts
-      float lies = smoothstep(0.74, 1.12, up + 0.6 * noise3(p * 24.0 + seed * 5.0) - 0.30) * (0.35 + 0.65 * smoothstep(0.25, 0.80, noise3(p * 95.0 + seed * 30.0))) * mix(0.30, 0.62, cloth) * (1.0 - o.skin) * -uWet;
-      o.color = mix(o.color, vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, 0.85, lies); o.metal *= 1.0 - lies; o.coat *= 1.0 - lies;
-    }
-  }
+  float n = grit(p * 0.344 + w.seed * 1.25) * 0.55 + grit(p * vec3(1.875, 0.5625, 1.875) + w.seed * 0.28) * 0.45; vec2 k = wear.xy * w.soil * (0.30 + 0.90 * w.spot), on = min(k * 7.0, 1.0) * clamp((vec2(n - 0.62, 0.21 - n) + k) * vec2(3.1, 5.5), 0.0, 1.0);
+  o.color = mix(mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), on.x * 0.80), vec3(0.085, 0.052, 0.028), on.y * 0.85); o.rough = mix(o.rough, 0.92, max(on.x * 0.5, on.y)); o.metal *= 1.0 - on.y;      // he gets up white from a field of snow
+  // rain: soaked cloth is darker and shines a little, skin and shells run with water. Below 0: snow, it wets a man less and lies on his shoulders and on the back of a man in his stance
+  float soak = max(uWet, -0.35 * uWet) * (0.65 + 0.5 * n), lies = max(-uWet, 0.0) * clamp((up + 0.6 * n - 1.04) * 3.0, 0.0, 1.0) * mix(0.20, 0.44, cloth) * (1.0 - o.skin);
+  o.color = mix(o.color * (1.0 - 0.36 * soak * cloth), vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, mix(0.12, 0.40, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak; o.metal *= 1.0 - lies; o.coat *= 1.0 - lies;
 }
 `;
 
@@ -240,28 +206,13 @@ const answered = (text, P, parts) => { const has = new Set(parts.map((n) => P[n]
 const GLASS = 'gl_FragColor.a = 1.0 - (fract(vWho.y + 0.02) - 0.02) / 0.45;';
 const texts = new Map();
 /** The text of one program, written once however many meshes it paints. */
-function write(header, s, { parts, px, name }) {
+function write(header, s, { parts, close, name }) {
   const P = header.paint; if (texts.has(name)) return texts.get(name);
-  const hair = parts.includes('HAIR'), all = library(P, header.joints, header.bones.indexOf('head') * 3);
+  const hair = parts.includes('HAIR'), all = library(P, header.joints, header.bones.indexOf('head') * 3, close);
   const table = {
+    // The inside of a sleeve, of a hem, of the shell is dark. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too.
     '#include <color_fragment>': `
-        // The inside of a sleeve, of a hem, of the shell: seen in a few pixels, and soon done. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too.
-        if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) {
-          vId = ivec2(vWho + 0.5); int part = vId.x; vec3 light = ambientLightColor, back = -normalize(vNormal), lining = part == ${P.SHELL} || part == ${P.MASK} || part == ${P.STRAP} || part == ${P.VISOR} || part == ${P.HEADSET} ? vec3(0.02) : part == ${P.TOWEL} ? vec3(0.7)
-            : slot(part == ${P.JERSEY} || part == ${P.SHIRT} ? ${SLOT.jersey} : part == ${P.SOCK} ? ${SLOT.sock} : part == ${P.SHOE} ? ${SLOT.shoe} : part == ${P.CAP} ? ${SLOT.shell} : part == ${P.SKIN} || part == ${P.EYE} ? ${SLOT.skin} : part == ${P.HAIR} || part == ${P.LOCKS} ? ${SLOT.hair} : ${SLOT.pants}).rgb;
-          #if NUM_HEMI_LIGHTS > 0
-          light += getHemisphereLightIrradiance(hemisphereLights[0], back);
-          #endif
-          #ifdef USE_ENVMAP
-          light += getIBLIrradiance(back);
-          #endif
-          gl_FragColor = vec4(lining * light * (0.35 * RECIPROCAL_PI) * mix(clamp(vPaint.z, 0.0, 1.0), 1.0, 0.10), 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          #include <fog_fragment>
-          ${GLASS} return;
-        }
-        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); diffuseColor.rgb = pt.color;`,
+        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) pt.color *= 0.3; diffuseColor.rgb = pt.color;`,
     // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
     '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     '#include <dithering_fragment>': `#include <dithering_fragment>\n${GLASS}`,
@@ -292,7 +243,7 @@ function write(header, s, { parts, px, name }) {
         }
         #endif`,
   };
-  const main = uniformPaint(P, parts, px), asked = pick(all, main + Object.values(table).join('\n')), head = `const float uDetail = 1.0;\n${answered(`${asked}\n${main}`, P, parts)}`, whole = head + Object.values(table).join('\n'), used = Object.keys(VARY).filter((n) => whole.includes(n));
+  const main = uniformPaint(P, parts, close), asked = pick(all, main + Object.values(table).join('\n')), head = answered(`${asked}\n${main}`, P, parts), whole = head + Object.values(table).join('\n'), used = Object.keys(VARY).filter((n) => whole.includes(n));
   const out = {
     fragmentShader: swap(s.fragmentShader, { '#include <common>': `#include <common>\n${varyings(used)}\n${head}`, ...table }),
     vertexShader: swap(s.vertexShader, {
@@ -315,9 +266,9 @@ function material(header, uniforms, o) {
 /** The materials of a level of detail, one for each program, in the order of drawing. how: 'close' or 'near'. Every program that a man needs has to be
  *  built before the first picture, and a graphics driver takes a quarter of a second for each: no third set for men who are small or half seen. */
 export function athleteMaterials(header, uniforms, how) {
-  return PAINTERS.map((parts) => material(header, uniforms, { parts, px: how === 'near' ? 0.01 : 0, name: `men ${how} ${parts[0].toLowerCase()}` }));
+  return PAINTERS.map((parts) => material(header, uniforms, { parts, close: how === 'close', name: `men ${how} ${parts[0].toLowerCase()}` }));
 }
-export const hairMaterial = (header, uniforms) => material(header, uniforms, { parts: ['HAIR', 'LOCKS'], px: 0, name: 'men hair' });
+export const hairMaterial = (header, uniforms) => material(header, uniforms, { parts: ['HAIR', 'LOCKS'], close: true, name: 'men hair' });
 
 /** Material for shadow maps: the same body, no paint. OWN_CAMERA: somebody borrows it for a picture of his own (shade.js, motion.js). */
 export function athleteDepthMaterial(header, uniforms) {

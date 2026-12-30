@@ -57,7 +57,7 @@ export function createCallSheet(env, bus) {
     c.hand(g.items.slice(leaf * HAND, leaf * HAND + HAND).map((x, i) => pickHTML(x, sheet.side, i, flip, g.best)).join(''));
     c.leaf(n > 1 ? Array.from({ length: n }, (_, i) => `<i class="${i === leaf ? 'on' : ''}"></i>`).join('') : ''); c.many(n > 1 || groups.length > 1);
   }
-  function deal(d) { r.hand.dataset.from = d < 0 ? 'l' : d > 0 ? 'r' : ''; replay(r.hand, 'in'); const t = r.tabs.children[tab + 1]; if (t && env.device === 'touch') r.tabs.scrollTo({ left: t.offsetLeft - 60, behavior: 'smooth' }); bus.emit('sound', { name: 'move' }); }
+  function deal(d) { r.hand.dataset.from = d < 0 ? 'l' : d > 0 ? 'r' : ''; replay(r.hand, 'in'); const t = r.tabs.children[tab + 1]; if (t && r.tabs.scrollWidth > r.tabs.clientWidth) r.tabs.scrollTo({ left: t.offsetLeft - 60, behavior: 'smooth' }); bus.emit('sound', { name: 'move' }); }
   /** Sideways through the cards of a group, and on into the next one: every play can be reached with one direction. */
   function turn(d) {
     leaf += d; if (leaf < 0) { tab = (tab - 1 + groups.length) % groups.length; leaf = leaves() - 1; } else if (leaf >= leaves()) { tab = (tab + 1) % groups.length; leaf = 0; }

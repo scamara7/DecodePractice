@@ -3,7 +3,7 @@ import { safeStore } from '../input/bindings.js';
 
 const STORE = 'padlevel.match', store = safeStore();
 export const LEVELS = [
-  { id: 'rookie', label: 'Rookie', note: 'Wider windows, slower rush, and defenders bite on every look.' },
+  { id: 'rookie', label: 'Rookie', note: 'Defenders read late, your runner helps himself, moves have more time.' },
   { id: 'pro', label: 'Pro', note: 'Coverages play their rules. Late throws get punished.' },
   { id: 'allpro', label: 'All-Pro', note: 'They disguise it before the snap and remember what you call.' },
   { id: 'real', label: 'Real', note: 'No help at all. Physics, timing and what you can read.' },

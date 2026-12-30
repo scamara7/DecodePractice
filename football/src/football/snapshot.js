@@ -7,13 +7,13 @@ const copy = (x) => JSON.parse(JSON.stringify(x ?? null));
 export function takeSnapshot(g) {
   if (g.phase !== 'dead' && g.phase !== 'halftime') return null;
   const o = { phase: g.phase }; for (const k of KEEP) o[k] = copy(g[k]); const b = g.box, at = g.drive ? b.drives.indexOf(g.drive) : -1;
-  o.box = copy({ team: b.team, line: b.line, players: [...b.players], drives: b.drives, plays: b.plays, best: b.best }); o.drive = at; return o;
+  o.box = copy({ team: b.team, line: b.line, players: [...b.players], drives: b.drives, plays: b.plays, scores: b.scores, best: b.best }); o.drive = at; return o;
 }
 /** Put a new simulation of the same two teams into the saved situation. The next thing that happens is the next play. */
 export function restore(sim, o) {
   const g = sim.game; g.choice = null; g.kickCalled = null; g.fresh = true; sim.play.special = null; sim.play.quick = null;
   for (const k of KEEP) g[k] = copy(o[k]); g.carry = o.carry || null; g.warned = o.warned || {};
-  g.box = { ...copy(o.box), players: new Map(copy(o.box.players)) }; g.box.kicks = g.box.plays.filter((p) => p.kind === 'special'); g.drive = g.box.drives[o.drive] || null;
+  g.box = { scores: [], ...copy(o.box), players: new Map(copy(o.box.players)) }; g.box.kicks = g.box.plays.filter((p) => p.kind === 'special'); g.drive = g.box.drives[o.drive] || null;
   g.result = null; g.sinceWhistle = 99; g.playClock = 25; sim.takeEvents();
   if (o.phase === 'halftime') g.secondHalf(); else { g.setPhase('dead'); g.next(); }
   return sim;

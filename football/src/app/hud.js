@@ -4,6 +4,7 @@ import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
+import { storyOf } from './story.js';
 import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
@@ -108,7 +109,7 @@ export class Hud {
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
-    m.films = this.filmList(session); if (!m.ratings) this.rate();
+    m.films = this.filmList(session); if (!m.ratings) this.rate(); if (g.phase !== 'final') m.story = null; else if (!m.story) m.story = storyOf(sim, session.films);
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
@@ -231,7 +232,7 @@ export class Hud {
     const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; this.glow.till = 0; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
     const L = this.glow; if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const a = threat(sim, e), B = a && a.t < 0.75 ? bestMoves(sim, e) : null; if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) this.glows(B.order[0], now); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
-    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : sim.userCmd?.chase ? null : 'tackle'; } }
+    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(), g = e.engaged; if (g && g.d === e && g.t > 0.1 && sim.t >= (g.asked ?? 0)) id = 'shed'; else if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : sim.userCmd?.chase ? null : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
         if (e.team === sim.play.offTeam) { let d = 9; for (const q of sim.defense()) d = Math.min(d, Math.hypot(q.p.x - b.target.x, q.p.z - b.target.z)); id = d > 4 ? 'catchRun' : b.target.y > 1.75 && d < 2.2 ? 'catchHigh' : 'catchSecure'; } else if (D < 4 + left * 6) { const r = sim.players[b.to]; id = r && Math.hypot(r.p.x - b.target.x, r.p.z - b.target.z) + 0.6 < D ? 'swat' : 'pick'; }

@@ -231,10 +231,9 @@ void paintShirt(inout Paint o, inout Where w) {
   u = ax > 0.17 ? dot(q0 - ARM0, normalize(ARM1 - ARM0)) : -0.2;
   if (slot(${SLOT.figure}).w < 1.5) {
     float sleeve = above(u, 0.012) * (1.0 - above(dot(q0 - ARM0, vec3(-0.766, -0.643, 0.0)), 0.072));
-    float s = sleeve > 0.5 ? atan(p.z + 0.018, dot(q0 - ARM0, vec3(0.766, 0.643, 0.0))) * 1.432 : p.x / 0.052;    // a quarter turn of the sleeve is 2.25 stripes
-    float w = fwidth(s) * 0.75 + 1e-5, t = abs(fract(s) - 0.5);
-    o.color = mix(o.color, trim, smoothstep(-w, w, t - 0.25) );
-    if (bn.z < -0.3 && n1.a > -0.5) { vec2 q = vec2(-p.x, p.y - 1.40); float box = band(abs(q.x), -1.0, 0.055) * band(abs(q.y), -1.0, 0.075); o.color = mix(o.color, trim, box); o.color = mix(o.color, base.rgb, number(q, 0.150, -1.0, n1.a, 3.0).x); }
+    vec2 s = vec2(atan(p.z + 0.018, dot(q0 - ARM0, vec3(0.766, 0.643, 0.0))) * 1.432, p.x / 0.052), w = fwidth(s) * 0.75 + 1e-5, t = smoothstep(-w, w, abs(fract(s) - 0.5) - 0.25);    // sleeve and body, each with its own measure. A quarter turn of the sleeve is 2.25 stripes
+    o.color = mix(o.color, trim, mix(t.y, t.x, sleeve));
+    if (bn.z < -0.3 && n1.a > -0.5) { vec2 q = vec2(-p.x, p.y - 1.40); float box = band(abs(q.x), -1.0, 0.085) * band(abs(q.y), -1.0, 0.070); o.color = mix(o.color, trim, box); o.color = mix(o.color, base.rgb, number(q, 0.125, slot(${SLOT.number}).a, n1.a, 3.0).x); }
     if (bn.z > 0.3) { vec2 q = vec2(p.x - 0.075, p.y - 1.385); o.color = mix(o.color, trim, band(abs(q.x), -1.0, 0.034) * band(abs(q.y), -1.0, 0.040)); }
   }
   o.height = uDetail * (noise3(vec3(p.x * 22.0 + p.y * 9.0, p.y * 9.0, p.z * 18.0)) * 0.0080 + noise3(p * 45.0) * 0.0020);

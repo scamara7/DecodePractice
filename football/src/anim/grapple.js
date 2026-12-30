@@ -8,7 +8,7 @@ import { clamp, clamp01, damp, lerp, smoothstep } from '../core/math.js';
 
 /** Per man. w: weight of each pose of a block; the names are poses of the motion library. */
 export const HOLDS = ['engage', 'half', 'push', 'anchor', 'beaten'];
-export const makeGrapple = () => ({ w: Float64Array.of(1, 0, 0, 0, 0), win: 0, side: 1, outer: 0, split: 0, feet: 0, yaw: 0, pitch: 0, roll: 0, wide: 0, off: Float64Array.of(0, 0), said: 0, stun: 0, ahead: 0.29 });
+export const makeGrapple = () => ({ w: Float64Array.of(1, 0, 0, 0, 0), win: 0, side: 1, outer: 0, split: 0, feet: 0, yaw: 0, pitch: 0, roll: 0, wide: 0, off: Float64Array.of(0, 0), said: 0, stun: 0, ahead: 0.29, bout: 0, kind: -1, t: 9, way: 1, push: 0, x: 0, turn: 0, tilt: 0, nod: 0, arm: Float64Array.of(0, 0), at: new Float64Array(6) });
 
 // how far his breastplate is ahead of his own hips in each of them, metres
 const AHEAD = [0.29, 0.34, 0.36, 0.20, 0.10], FEET = [-0.02, -0.20, -0.30, 0.06, 0.13], SPLIT = [0.05, 0.20, 0.17, 0.10, 0.12];
@@ -44,14 +44,39 @@ export function stepBlockPose(e, a, dt, slips, rips) {
   b.outer = damp(b.outer, rusher ? smoothstep(-0.2, 0.35, -b.win) : smoothstep(0.1, -0.5, b.win), k, dt);
   // the shoulders work: turned against each other, dipping with every push
   const s = a.time * (rusher ? 4.3 : 3.7) + e.id * 2.1; b.yaw = 0.10 * Math.sin(s) + 0.05 * Math.sin(s * 1.9 + 2); b.pitch = 0.045 * Math.sin(s * 1.33 + 1); b.roll = 0.05 * Math.sin(s * 0.83 + 4);
+  trade(b, h, rusher, dt);
   // a clash of hands: they come off for a moment and are thrown in again
   if (h.clash !== undefined && h.clash !== b.said) { b.said = h.clash; b.stun = 0.30; } b.stun = Math.max(0, b.stun - dt);
   // between the breastplates: arm's length when the blocker has him locked out, nothing when he is run over
   const his = o.anim && o.engaged ? o.anim.grapple.ahead : 0.25, w = rusher ? -b.win : b.win, room = h.pass ? lerp(0.32, 0.56, smoothstep(-0.7, 0.4, w)) : lerp(0.30, 0.42, smoothstep(-0.2, 0.9, Math.abs(w)));
   return clamp((room + ahead + his - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z)) * 0.5, -0.04, 0.36);
 }
+const pulse = (t, a, b, c, d) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t)), put = (b, s, k, x, y, z) => { const i = s * 3; b.arm[s] = k; b.at[i] = x; b.at[i + 1] = y; b.at[i + 2] = z; };
+/**
+ * The exchanges inside a block. Every two thirds of a second or so the simulation lets the hands clash; mostly nothing comes of it, but one sees
+ * it: the blocker pulls his hands back and punches (0), the rusher chops at the outside hand and leans that way (1), somebody drops his pads and
+ * drives (2), the rusher steps one way and goes the other (3). Both men read the same bout, so what one does the other one feels. Hands: metres from his shoulders.
+ */
+function trade(b, h, rusher, dt) {
+  const T = h.t ?? 0, since = T - (h.clash ?? -9), key = since >= 0 && since < 1 ? h.clash : Math.floor(T * 1.2 + h.o.id * 0.37);
+  if (key !== b.bout) { b.bout = key; b.t = 0; const r = Math.sin(key * 127.1 + h.o.id * 311.7 + h.d.id * 74.7) * 43758.5453, k = r - Math.floor(r); b.kind = h.pass ? k < 0.3 ? 0 : k < 0.62 ? 1 : k < 0.8 ? 2 : 3 : k < 0.3 ? 0 : k < 0.5 ? 1 : 2; b.way = h.side || 1; }
+  b.t += dt; const t = b.t, on = h.d.act && h.d.act.t < 0.7 ? 0 : 1, S = b.way, left = S > 0 ? 0 : 1; let push = 0, x = 0, turn = 0, tilt = 0, nod = 0; b.arm[0] = b.arm[1] = 0;
+  if (!on) b.t = 9; // a real move is under way: that one shows itself
+  else if (b.kind === 0) {
+    if (rusher) { push = -1.5 * pulse(t, 0.14, 0.22, 0.30, 0.62); nod = -0.36 * pulse(t, 0.14, 0.21, 0.24, 0.45); turn = 0.14 * S * push; }
+    else { const k = 1 - smoothstep(0.10, 0.16, t); push = 1.5 * pulse(t, 0.09, 0.18, 0.28, 0.6) - 0.9 * pulse(t, 0, 0.06, 0.08, 0.14); for (let s = 0; s < 2; s++) put(b, s, k * smoothstep(0, 0.04, t), s ? -0.17 : 0.17, -0.20, 0.17); }
+  } else if (b.kind === 1) {
+    if (rusher) {
+      const up = smoothstep(0, 0.10, t), cut = smoothstep(0.11, 0.22, t); put(b, left, 1 - smoothstep(0.32, 0.42, t), S * lerp(lerp(0.12, 0.30, up), -0.06, cut), lerp(lerp(-0.05, 0.36, up), -0.34, cut), lerp(lerp(0.36, 0.22, up), 0.46, cut));
+      turn = S * (0.28 * pulse(t, 0, 0.10, 0.11, 0.2) - 0.52 * pulse(t, 0.11, 0.25, 0.36, 0.72)); tilt = S * 0.27 * pulse(t, 0.12, 0.26, 0.38, 0.76); x = S * 0.16 * pulse(t, 0.14, 0.34, 0.48, 0.9); push = 0.5 * pulse(t, 0.12, 0.24, 0.3, 0.6);
+    } else { put(b, left ? 0 : 1, pulse(t, 0.17, 0.22, 0.36, 0.44), S * -0.10, -0.36, 0.34); turn = S * 0.36 * pulse(t, 0.18, 0.28, 0.38, 0.72); tilt = -S * 0.15 * pulse(t, 0.18, 0.28, 0.38, 0.72); x = -S * 0.15 * pulse(t, 0.22, 0.42, 0.54, 0.95); push = -0.4 * pulse(t, 0.18, 0.28, 0.32, 0.6); }
+  } else if (b.kind === 2) push = (rusher === !!h.pass ? 1 : -1) * 1.6 * pulse(t, rusher === !!h.pass ? 0.04 : 0.12, 0.22, 0.42, 0.75);
+  else { const l = rusher ? 0 : 0.07, w = rusher ? S : -S, a1 = pulse(t, l, 0.13 + l, 0.15 + l, 0.3 + l), a2 = pulse(t, 0.17 + l, 0.36 + l, 0.48 + l, 0.85); x = w * (0.17 * a2 - 0.13 * a1); turn = w * (0.40 * a2 - 0.26 * a1); tilt = w * (0.16 * a1 - 0.21 * a2); push = 0.35 * (rusher ? a2 : -a2); }
+  const q = 1 - Math.exp(-24 * dt); b.push = push; b.x += (x - b.x) * q; b.turn += (turn - b.turn) * q; b.tilt += (tilt - b.tilt) * q; b.nod += (nod - b.nod) * q; // a new bout may begin in the middle of the last one
+}
+
 /** What of it is left once he is out of the block fades by itself. */
-export function restBlockPose(a, dt) { const b = a.grapple; b.feet = damp(b.feet, 0, 7, dt); b.split = damp(b.split, 0, 7, dt); b.wide = damp(b.wide, 0, 6, dt); b.stun = 0; b.said = 0; }
+export function restBlockPose(a, dt) { const b = a.grapple; b.arm[0] = b.arm[1] = 0; b.push = b.nod = 0; b.t = 9; b.feet = damp(b.feet, 0, 7, dt); b.split = damp(b.split, 0, 7, dt); b.wide = damp(b.wide, 0, 6, dt); b.stun = 0; b.said = 0; }
 
 /** How firmly hand s (0 left) holds right now, 0..1: a hand that is thrown in again is off him for a moment. */
 export function handHolds(a, s) { const b = a.grapple; if (b.stun <= 0) return 1; const t = 0.30 - b.stun - (s === 0) * (b.side > 0 ? 0 : 0.05) - (s === 1) * (b.side > 0 ? 0.05 : 0); return t < 0 ? 1 : t < 0.12 ? 0.15 : 1; }

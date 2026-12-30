@@ -33,7 +33,7 @@
 .cluster[data-mode=defPre] .s1 { right: 5rem; bottom: .6rem; }
 
 /* ---- keys, pad and mouse: the few keys this moment needs, each of them good for a click too ---- */
-.kc { display: flex; align-items: center; gap: .35rem; min-height: 2.15rem; padding: .28rem .75rem .28rem .35rem; background: rgba(12, 12, 13, .84); color: var(--paper); font-size: 1rem; font-weight: 680; font-stretch: 90%; white-space: nowrap; pointer-events: auto; cursor: pointer; text-shadow: none; }
+.kc { display: flex; align-items: center; gap: .35rem; min-height: 2.28rem; padding: .28rem .75rem .28rem .35rem; background: rgba(12, 12, 13, .84); color: var(--paper); font-size: 1rem; font-weight: 680; font-stretch: 90%; white-space: nowrap; pointer-events: auto; cursor: pointer; text-shadow: none; }
 .kc.main { padding-right: 1.1rem; background: var(--flag); color: var(--ink); font-size: 1.3rem; font-weight: 880; font-stretch: 100%; }
 .ui.mouse .kc:hover { background: #33363d; } .ui.mouse .kc.main:hover { background: #ffd83a; } .kc:active { background: var(--paper); color: var(--ink); }
 [data-layout=wide] .legend .kc:not(.main) { padding-left: .3rem; }

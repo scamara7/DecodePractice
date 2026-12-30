@@ -49,9 +49,27 @@ export class Hud {
     return out;
   }
 
+  /** From the lens through a place on the glass, and how far along it the grass is: 0 above it. */
+  ray(x, y) { const cam = this.app.camera, d = _v.set(x / this.app.width * 2 - 1, 1 - y / this.app.height * 2, 0.5).unproject(cam).sub(cam.position); d.t = d.y < -1e-4 ? -cam.position.y / d.y : 0; return d; }
   /** Does this place on the glass lie beyond the sideline? The grass under it does, or it is higher than any grass. */
-  beyond(x, y) {
-    const cam = this.app.camera, o = cam.position, d = _v.set(x / this.app.width * 2 - 1, 1 - y / this.app.height * 2, 0.5).unproject(cam).sub(o), t = d.y < -1e-4 ? -o.y / d.y : 0; return t > 0 && Math.abs(o.x + d.x * t) > FIELD.HALF_W + 0.5;
+  beyond(x, y) { const d = this.ray(x, y); return d.t > 0 && Math.abs(this.app.camera.position.x + d.x * d.t) > FIELD.HALF_W + 0.5; }
+  /**
+   * For a hand on a mouse: what the pointer means to the man he plays. The way to the grass under it (x to the right, y away from the
+   * lens, as the picture lies), how far that is, and how much to the right of the way he runs now (-1..1).
+   */
+  toward(px, py, out) {
+    const { app } = this, sim = app.session?.sim, e = sim?.players[app.userId]; if (!e) return null; const o = app.camera.position, d = this.ray(px, py), t = d.t > 0 ? d.t : 90 / Math.hypot(d.x, d.z);
+    const X = o.x + d.x * t - e.p.x, Z = o.z + d.z * t - e.p.z, D = Math.hypot(X, Z) || 1, yaw = app.director.yaw, s = Math.sin(yaw), c = Math.cos(yaw), v = Math.hypot(e.v.x, e.v.z);
+    out.x = (s * Z - c * X) / D; out.y = (c * Z + s * X) / D; out.far = D; out.right = v > 1 ? (Z * e.v.x - X * e.v.z) / (D * v) : out.x; return out;
+  }
+  /** Who stands under the pointer: his own man there, or 'ball' for whoever has it. */
+  under(px, py) {
+    const { app } = this, sim = app.session?.sim; if (!sim) return null; const team = sim.settings.user, c = sim.carrier(), off = team === sim.play.offTeam; let best = null, tall = 0;
+    for (const e of sim.players) {
+      const ball = e === c && e.team !== team; if (!e.onField || !ball && (e.team !== team || off || e.id === app.userId)) continue; const W = app.session.out[e.id].p, top = this.project(W[15], W[16] + 0.25, W[17], _q).y; if (!_q.front) continue; const x = _q.x, foot = this.project(W[15], 0, W[17], _q).y, H = foot - top, air = ball ? 26 : 8;
+      if (H > tall && Math.abs(px - x) < H * 0.24 + air && py > top - air && py < foot + air) { tall = H; best = ball ? 'ball' : e.id; }
+    }
+    return best;
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
@@ -147,18 +165,21 @@ export class Hud {
       this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.colour = play.snapped && EASY.has(sim.settings.difficulty) ? colourOf(sim, r, this.open.get(id)?.colour) : ''; o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
       if (!play.snapped) hands(play.reads.map((id) => { const r = sim.players[id], h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); return { id, u: q.u, back: r.slot === 'RB' && q.d < -3 * YD }; }), this.hands); // whose button is whose: settled when the ball is snapped
     }
-    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = play.snapped ? this.rushers(session) : null;
+    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = this.crowd(session, m);
     play.reads.forEach((id, i) => {
       const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
-      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, colour: o?.colour || '', sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
+      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, colour: o?.colour || '', sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen, under: null });
+      // Before the snap a back stands nearer to the lens than the line: over his head is somebody else's. His lies on the grass before his feet.
+      if (!play.snapped && h.onScreen && (r.p.z - play.losZ) * play.dir < -2) { const L = app.camera.position, dx = L.x - W.p[0], dz = L.z - W.p[2], k = 0.6 / (Math.hypot(dx, dz) || 1); P.receivers[i].under = this.project(W.p[0] + dx * k, 0, W.p[2] + dz * k, {}); }
     });
     const W = session.out[qb.id], s = this.project(W.p[33], W.p[34], W.p[35], _q), Q = P.qb || (P.qb = {}); Q.x = s.x; Q.y = s.y;
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
   }
 
-  /** The men who come for the passer, as boxes on the glass: nothing may stand on them, he has to see them. */
-  rushers(session) {
+  /** Whom no badge may cover, as boxes on the glass: at the line everybody's head and number, after the snap the men who come for the passer. */
+  crowd(session, m) {
     const sim = session.sim, play = sim.play, q = sim.players[play.qb], list = this.rush || (this.rush = []); list.length = 0;
+    if (!play.snapped) { for (const e of sim.players) { if (!e.onField) continue; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.22, W[17], _q).y, x = _q.x; if (!_q.onScreen) continue; const h = (this.project(W[0], 0, W[2], _q).y - top) * 0.45; if (h > 0) list.push({ x0: x - h * 0.42, y0: top, x1: x + h * 0.42, y1: top + h }); } return list; }
     for (const d of sim.defense()) { if (d.state !== 'up' || !d.onField || Math.hypot(d.p.x - q.p.x, d.p.z - q.p.z) > 6.5 || d.assign?.do !== 'rush' && (d.p.z - play.losZ) * play.dir > 0) continue; const W = session.out[d.id].p, top = this.project(W[15], W[16] + 0.25, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.abs(foot - top) * 0.2; list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
     return list;
   }

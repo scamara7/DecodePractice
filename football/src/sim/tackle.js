@@ -203,7 +203,7 @@ function release(d) { const g = d.engaged; if (g) { g.o.engaged = null; g.d.enga
 /** The hands come off. */
 export function letGo(sim, H, broke) {
   const { d, c } = H, i = c.holds.indexOf(H); if (i >= 0) c.holds.splice(i, 1); d.hold = null; d.hands.L.w = d.hands.R.w = 0; if (d.state === 'contact') setState(d, 'up');
-  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
+  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { beaten(sim, d, true); sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
   if (broke && !H.arm) lurch(c, (H.h < 0.75 ? 1.7 : 0.9) * (0.5 + 0.8 * H.q)); // the hands on his legs trip him most
   if (broke) { beaten(sim, d); if (H.arms) nameArm(sim, c, d, H.arms); sim.emit('breakTackle', { by: c.id, from: d.id }); d.ai.missUntil = sim.t + 0.85; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += (c.v.x - d.v.x) * 0.35; d.tipV.z += (c.v.z - d.v.z) * 0.35; }
 }

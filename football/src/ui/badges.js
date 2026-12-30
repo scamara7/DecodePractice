@@ -9,7 +9,7 @@ import { box, around, nearest } from './places.js';
 import { manGlyph } from './markers.js';
 import { badged } from './prompts.js';
 
-const POOL = 6, R = 1.6; // rem
+const POOL = 6;
 
 export function createBadges(env) {
   const el = node('<div class="badges"></div>'), pool = [], boxes = [], blocks = [], aside = box(0, 0, 0, 0);
@@ -21,14 +21,14 @@ export function createBadges(env) {
   function update(m, dt) {
     const p = m.passing, pre = m.mode === 'offPre', live = p && badged(env, m) && (pre || m.mode === 'pass' || m.hands === 'rpo') && !m.playSheet && !m.film && !m.result; boxes.length = blocks.length = 0;
     const list = live ? p.receivers : []; for (const c of pool) if (c.id !== null && !list.some((x) => x.id === c.id)) { c.id = null; c.show(''); } if (!live) return;
-    const { w, h, rem } = env.layout, I = env.inside, r = R * rem, touch = env.device === 'touch', low = touch ? h - (h > w ? 14.4 : 11.6) * rem - env.safe.b : I.y1;
+    const { w, h, rem } = env.layout, I = env.inside, touch = env.device === 'touch', r = (touch ? 1.6 : 1.35) * rem, low = touch ? h - (h > w ? 14.4 : 11.6) * rem - env.safe.b : I.y1;
     aside.x0 = I.x0; aside.x1 = I.x1; aside.y0 = I.y0; aside.y1 = low;
     blocks.push(...env.places.blocks); const Q = p.qb; if (Q && Q.foot > Q.top) { const half = (Q.foot - Q.top) * 0.26; blocks.push(box(Q.mid - half, Q.top, Q.mid + half, Q.foot)); } for (const b of p.rush || []) blocks.push(b);
     const colour = m.settings?.openness !== false && !pre;
     for (let k = 0; k < 2; k++) for (const x of list) { // whoever is out of the picture first: the edge is his, the others stand beside him
       if ((x.onScreen === false) !== (k === 0)) continue; let c = pool.find((q) => q.id === x.id), fresh = false; if (!c) { c = pool.find((q) => q.id === null); if (!c) break; c.id = x.id; fresh = true; c.was.x = c.was.y = 0; c.show(null); c.look(x.id); c.read(x.order); c.name(`Throw to ${x.last || x.slot}`); }
-      const off = c.away = x.onScreen === false, J = off ? aside : I, room = c.room = r + (off ? 0.85 * rem : 0), lx = c.lx = clamp(x.x, J.x0 + room, J.x1 - room), ly = c.ly = clamp(x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
-      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) || { x: lx - r, y: ly - r }; blocks.push(around(s.x + r, s.y + r, r));
+      const off = c.away = x.onScreen === false, low = c.low = x.under, J = off ? aside : I, room = c.room = r + (off ? 0.85 * rem : 0), lx = c.lx = clamp(low ? low.x : x.x, J.x0 + room, J.x1 - room), ly = c.ly = clamp(low ? low.y + r + 0.2 * rem : x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
+      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, off ? { air: 0.35 * rem, up: 1, down: 1.2, side: 9, was: c.was } : { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) /* those at the edge stand one above the other: each arrow points out, never at a neighbour */ || { x: lx - r, y: ly - r }; blocks.push(around(s.x + r, s.y + r, r));
       c.was.x = s.x + r - lx; c.was.y = s.y + r - ly; const go = fresh ? 1 : Math.min(1, dt * 14); c.dx += (c.was.x - c.dx) * go; c.dy += (c.was.y - c.dy) * go;   // it glides aside; the man himself it follows at once
     }
     // Two men who cross: on their way past each other the badges push each other aside, so that a finger never lies on both.
@@ -38,10 +38,10 @@ export function createBadges(env) {
     }
     for (const x of list) {
       const c = pool.find((q) => q.id === x.id); if (!c) continue; const mx = clamp(c.lx + c.dx, I.x0 + c.room, I.x1 - c.room), my = clamp(c.ly + c.dy, I.y0 + r, I.y1 - r); c.move(mx, my); boxes.push(box(mx - r, my - r, mx + r, my + r));
-      const off = c.away, ex = x.x - mx, ey = x.y - my, D = Math.hypot(ex, ey) || 1; if (!off && D > r + 0.55 * rem) c.stem(ex / D * r, ey / D * r, ex, ey); else c.stem(0, 0, 0, 0);
+      const off = c.away, ex = (c.low ? c.low.x : x.x) - mx, ey = (c.low ? c.low.y : x.y) - my, D = Math.hypot(ex, ey) || 1; if (!off && D > r + 0.55 * rem) c.stem(ex / D * r, ey / D * r, ex, ey); else c.stem(0, 0, 0, 0);
       const on = p.charging && p.to === x.id, lead = on && p.pull && Math.hypot(p.pull.x, p.pull.y) > 0.15;
       c.man(x.man || null); c.text(touch ? String(x.num) : manGlyph(env, x)); c.on(on); c.dim(!!p.charging && !on); c.off(off && !lead); c.power(on ? p.charge.toFixed(2) : '0'); c.led(lead);
-      if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`); else if (off) c.way(`${Math.atan2(ex, -ey).toFixed(1)}rad`);
+      if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`); else if (off) { const a = Math.atan2(ex, -ey), way = mx > w / 2 ? 1 : -1; c.way(`${(way * clamp(a * way < -1.6 ? 1.57 : Math.abs(a), 0.95, 2.2)).toFixed(1)}rad`); }
       c.open((colour && x.colour) || null);
     }
   }

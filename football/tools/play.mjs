@@ -35,7 +35,8 @@ try {
     const TELL = new Set(['throw', 'catch', 'drop', 'breakup', 'intercept', 'incomplete', 'breakTackle', 'miss', 'juke', 'spin', 'hurdle', 'stiffarm', 'fumble', 'sack', 'hit', 'touchdown']), ear = app.audio && app.audio.event;
     if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
     FILM.begin = async (seed) => {
-      app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60));
+      blind = false;                                  // the light that falls on the men from all around is painted while the stadium is built: muted, they stand there black
+      app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60)); blind = true;
       P.take(); P.plug(); FILM.pilot = createPilot(app, P, { seed: seed * 7 + 1, calls: o.calls, defense: o.defense, show: o.show, diary: o.diary }); FILM.plays.length = 0; FILM.n = 0; FILM.last = -1;
       if (o.start !== 'kickoff') { // straight to the first snap of a drive: the coin and the kick are played by the rules, only faster
         const want = o.start === 'offense'; let guard = 0; while (guard++ < 60000) { const g = window.PL.sim.game; if (g.phase === 'playcall' && (g.possession === o.user) === want && !app.show.scene && !window.PL.sim.play.special?.kind) break; FILM.frame(true); if (FILM.where && false) break; }

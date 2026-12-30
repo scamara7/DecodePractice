@@ -245,7 +245,7 @@ function write(header, s, { parts, px, detail, thin, name }) {
   const table = {
     '#include <color_fragment>': `
         // The inside of a sleeve, of a hem, of the shell: seen in a few pixels, and soon done. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too.
-        if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) {
+        if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) {${hair ? ' discard; }' : `
           vId = ivec2(vWho + 0.5); int part = vId.x; vec3 light = ambientLightColor, back = -normalize(vNormal), lining = part == ${P.SHELL} || part == ${P.MASK} || part == ${P.STRAP} || part == ${P.VISOR} || part == ${P.HEADSET} ? vec3(0.02) : part == ${P.TOWEL} ? vec3(0.7)
             : slot(part == ${P.JERSEY} || part == ${P.SHIRT} ? ${SLOT.jersey} : part == ${P.SOCK} ? ${SLOT.sock} : part == ${P.SHOE} ? ${SLOT.shoe} : part == ${P.CAP} ? ${SLOT.shell} : part == ${P.SKIN} || part == ${P.EYE} ? ${SLOT.skin} : part == ${P.HAIR} || part == ${P.LOCKS} ? ${SLOT.hair} : ${SLOT.pants}).rgb;
           #if NUM_HEMI_LIGHTS > 0
@@ -259,7 +259,7 @@ function write(header, s, { parts, px, detail, thin, name }) {
           #include <colorspace_fragment>
           #include <fog_fragment>
           ${veil} return;
-        }
+        }`}
         Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); diffuseColor.rgb = pt.color;`,
     // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
     '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),

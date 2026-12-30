@@ -746,38 +746,53 @@ def shirt():
     """A polo: it hangs from the shoulders and the belly, not on every muscle, with a turned-down collar and sleeves to the elbow."""
     g = pads.torso_grid(0.006)
     d = pads.body_sdf(g, BODY, QUADS)
+    # wide bridges over chest and belly, narrow ones at the neck: the cloth must not climb up to the ears
+    neck = pads.ramp(np.hypot(g.X, g.Z), 0.17, 0.11) * pads.ramp(g.Y, 1.48, 1.54)
     s = F.blur(F.close(d, 0.055, g.step), 0.016, g.step)
+    s = s + (F.blur(F.close(d, 0.018, g.step), 0.008, g.step) - s) * neck
     p = np.stack([np.abs(g.X), g.Y, g.Z], -1)
     sl = F.capsule(p, pads.SHO, pads.SHO + pads.ARM * 0.34, 0.066, 0.079)
-    out = s - 0.009 - 0.016 * pads.ramp(g.Y, 1.34, 1.14) * pads.ramp(g.Y, 1.045, 1.09)
+    out = s - 0.009 + 0.001 * neck - 0.016 * pads.ramp(g.Y, 1.34, 1.14) * pads.ramp(g.Y, 1.045, 1.09)
     out = F.smin(out, np.where(np.abs(g.X) > 0.16, sl, 1.0), 0.03)
     v, tri = g.mesh(out)
 
-    def neckline(v):
-        x, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
-        ring, vee = (pads._ring(x, z, 0.074, 0.083, 0.076) - 1) * 0.075, (1.542 + 1.8 * x - y) * 0.5
-        return np.where((x < 0.14) & (y > 1.46), np.where(z > 0.0, np.minimum(ring, vee + 10 * (ring > 0.045)), ring), 1.0)
+    # the collar is sewn on where these lines meet the neck: level at the throat, climbing at the sides, or it would lie on the shoulders. a: 0 in front
+    low, climb = 1.546, lambda a: np.interp(a, [0.40, 1.57, 2.30, 2.80, 3.14], [0, 0.75, 0.90, 1.08, 1.15])
     x = np.abs(v[:, 0])
     al = pads_along(v)
     f = v[:, 1] - 1.000
     f = np.where((x > 0.2) & (v[:, 1] < 1.62) & ((x - pads.SHO[0]) * pads.ARM[1] - (v[:, 1] - pads.SHO[1]) * pads.ARM[0] < 0.120), np.minimum(f, 0.226 - al), f)
-    v, tri = cut(v, tri, np.minimum(f, neckline(v)))
+    top = np.minimum(low + 0.004 + climb(np.arctan2(x, v[:, 2])) * np.hypot(x, v[:, 2]) - v[:, 1], np.where(v[:, 2] > 0, (1.512 + 2.0 * x - v[:, 1]) * 0.45, 1.0))
+    v, tri = cut(v, tri, np.where((x < 0.15) & (v[:, 1] > 1.46), np.minimum(f, top), f))
     v, tri = cloth.largest_piece(v, tri)
     n = F.vertex_normals(v, tri)
     fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 90 + v[:, 2] * 25) * 0.0026 * pads.ramp(v[:, 1], 1.30, 1.12)
     v = crumple(v + n * fold[:, None], tri, 0.0012)
     v = tuck(v, waist(v) + 0.004)
     p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 740, 330), 'shirt', hem=0.012, edge=edge_shirt)
-    # the collar: up along the neck and turned down, open in front, its points lying on the chest
-    a = np.radians(np.linspace(9, 351, 37))
+    # the collar: up along the neck and turned down over the shirt, open in front, its points lying on the chest
+    a = np.radians(np.linspace(11, 349, 41))
+    b = np.minimum(a, 2 * np.pi - a)
+    ray = np.stack([np.sin(a), climb(b), np.cos(a)], 1)
+    foot = [0, low, 0] + ray * 0.045
+    for _ in range(60):
+        foot += ray * np.clip(0.003 - g.sample(d, foot), 0, 0.004)[:, None]
+    even = lambda q: np.concatenate([q[:1], q[1:-1] * 0.5 + q[:-2] * 0.25 + q[2:] * 0.25, q[-1:]])
+    for _ in range(4):
+        foot = even(foot)
+    out_ = g.gradient(d, foot) * [1, 0.35, 1]
+    out_ /= np.linalg.norm(out_, axis=1, keepdims=True)
+    up = np.array([0, 1.0, 0]) - out_ * out_[:, 1:2]
+    up /= np.linalg.norm(up, axis=1, keepdims=True)
+    point = pads.ramp(b, 0.62, 0.20)
     rows = []
-    for out_, up in ((0.003, -0.016), (0.001, 0.016), (0.004, 0.022), (0.009, 0.020), (0.019, -0.004), (0.026, -0.018)):
-        front = np.cos(a) > 0
-        r = np.stack([0.073 * np.sin(a), np.where(front, 0.082, 0.075) * np.cos(a) - 0.004], 1)
-        r += np.stack([np.sin(a), np.cos(a)], 1) * out_
-        tip = np.clip((np.cos(a) - 0.75) / 0.25, 0, 1) * (up < 0) * (out_ > 0.01)
-        y = 1.589 - 0.62 * r[:, 1] * np.where(front, 1, 0.35) + up - 0.020 * tip
-        rows.append(np.stack([r[:, 0], y, r[:, 1] + 0.010 * tip], 1))
+    for high, off, lies in ((-0.012, -0.002, 0), (0.012, 0.001, 0), (0.027, 0.002, 0), (0.032, 0.006, 0), (0.026, 0.011, 1), (0.004, 0.015, 1), (-0.016, 0.017, 1)):
+        q = foot + up * (high - 0.022 * point * (high < 0) * lies)[:, None] + out_ * off + np.outer(np.sign(np.sin(a)) * 0.010 * point * (high < 0) * lies, [1, 0, 0])
+        for _ in range(12):
+            if lies:
+                m = 0.0050 - g.sample(out, q)
+                q = q + g.gradient(out, q) * np.clip(m, 0, 0.004)[:, None]
+        rows.append(even(even(q)))
     m, w = len(a), np.concatenate(rows)
     t = np.array([q for k in range(len(rows) - 1) for i in range(m - 1) for q in ([k * m + i, k * m + i + 1, (k + 1) * m + i], [k * m + i + 1, (k + 1) * m + i + 1, (k + 1) * m + i])])
     p.collar = w, t[:, ::-1], np.tile([-0.2, 0.010], (len(w), 1))

@@ -120,7 +120,7 @@ export class LookTable {
       put(SLOT.sock, u.socks.base, Math.min(2, b.length)); put(SLOT.sock0, b[0] || u.socks.base); put(SLOT.sock1, b[1] || u.socks.base);
       put(SLOT.shoe, pick(rnd(33), [u.shoes || '#F4F4F2', 0.42, '#F1F1EE', 0.24, '#141518', 0.26, u.gloves || '#F4F4F2', 0.08]), 1);
     } else if (kind === 1) {   // officials: black and white, white side stripe on black trousers
-      put(SLOT.jersey, '#F1F1EE'); put(SLOT.yoke, '#101113'); put(SLOT.collar, '#101113'); put(SLOT.number, '#101113', -1); put(SLOT.outline, '#F1F1EE', (i * 3) % 10);
+      put(SLOT.jersey, '#F1F1EE'); put(SLOT.yoke, '#101113'); put(SLOT.collar, '#101113'); put(SLOT.number, '#101113', 1 + (i * 5) % 9); put(SLOT.outline, '#F1F1EE', (i * 3) % 10); raw(SLOT.place, -0.30, 0.30, 1, 0);
       put(SLOT.pants, '#121316', 1); put(SLOT.pants0, '#F1F1EE'); put(SLOT.sleeve0, '#101113', 0); put(SLOT.shoe, '#0C0C0E', 0.1);
       put(SLOT.shell, '#0E0F11', 0.8); put(SLOT.shellA, '#F1F1EE');
     } else {                   // coaches: team polo or grey top, plain trousers, team cap
@@ -185,8 +185,8 @@ export class LookTable {
     return hair;
   }
 
-  /** Stains of one man, 0..1 each; his helmet collects marks with them. */
-  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); this.texture.needsUpdate = true; }
+  /** Stains of one man, 0..1 each; his helmet collects marks with them, and he sweats. */
+  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); const s = (i * SLOTS + SLOT.hair) * 4 + 3; d[s] = Math.max(d[s], Math.min(0.95, 0.35 + 1.4 * grass)); this.texture.needsUpdate = true; }
 
   dispose() { this.texture.dispose(); }
 }

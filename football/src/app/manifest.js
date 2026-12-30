@@ -144,7 +144,7 @@ export const START = {
  "src/render/sky.js": 5528,
  "src/render/stadium-boards.js": 36534,
  "src/render/stadium-bowl.js": 41835,
- "src/render/stadium-city.js": 24134,
+ "src/render/stadium-city.js": 24781,
  "src/render/stadium-fire.js": 11443,
  "src/render/stadium-geo.js": 7097,
  "src/render/stadium-light.js": 5598,

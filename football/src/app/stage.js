@@ -112,7 +112,7 @@ export class Stage {
     app.ball.group.visible = ball !== null; if (ball !== null) this.hold(this.men[ball], this.W[ball]);
     app.ground.group.visible = false; app.words.hide(); app.fx.update(dt); a.update(cam);
     app.world.update(dt, { camera: cam, focus: AT, excitement: 0.3, homeBias: 1, clock: 900, score: [0, 0] });
-    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
+    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); if (!app.covered) app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
   }
   /** The ball lies in the bend of the arm: along the forearm, against the ribs, its nose in the hand. */
   hold(m, W) {

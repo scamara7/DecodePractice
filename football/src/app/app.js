@@ -24,7 +24,8 @@ import { Career } from './career.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
-import { Pace, settle, build, keepShaders } from './pace.js';
+import { Pace, settle, recallTier } from './pace.js';
+import { build, early, later, names, keepShaders } from './warm.js';
 import { Impact } from './impact.js';
 
 const MEN = 22;
@@ -37,7 +38,7 @@ export class App {
   /** parts: every module the app needs, already loaded (see main.js), so tests can hand in stand-ins. */
   constructor(canvas, uiRoot, parts) {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
-    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.manual = false;
+    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.manual = false; this.covered = false;       // covered: the start picture lies over the canvas (main.js)
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
     this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
@@ -52,20 +53,21 @@ export class App {
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
-    this.renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1)/.test(location.host);           // four questions to the driver for every program, each of which waits for an answer: pace.js asks one, when all of them are done
+    this.renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1)/.test(location.host);           // four questions to the driver for every program, each of which waits for an answer: warm.js asks one, when all of them are done
     this.firstCorner(); this.pace = new Pace(this); this.watchChip();
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;
     this.quality = parts.createQuality({ renderer: this.renderer, tier: settings.tier, renderScale: settings.renderScale, targetFps: settings.fps, dynamic: settings.dynamicRes });
+    if (!parts.quick) recallTier(this);
+    this.hud.rate(); this.ui?.update(this.hud.idle(), 0);
     report('athletes'); await this.makeMen();
-    report('stadium'); await breath(); await this.buildWorld();
+    report('stadium'); await breath(); this.makePicture(); await this.buildWorld();
     this.ball = createBall(); this.scene.add(this.ball.group);
     this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground); this.words = new TurfWords(this.ground.group);
     this.fx = new Effects({ max: this.quality.tier === 'low' ? 300 : 900, amount: this.quality.config?.particles ?? 1 }); this.scene.add(this.fx.group);
-    this.makePicture();
     report('kickoff'); await breath(); this.demo();
     this.resize(); addEventListener('resize', () => this.resize());
-    if (!parts.quick && this.post.compile) { report('light'); await settle(this); }
-    this.up = true; this.rise(); this.audio?.load?.();
+    if (!parts.quick && this.post.inside) { report('light'); await settle(this, (app, log) => build(app, log, (share) => report('light', share))); }
+    this.up = true; this.rise(); if (!parts.quick) later(this); this.audio?.load?.();
   }
   /** Whoever presses something before everything stands sees how far it is, and what he wanted begins by itself. Play says it on its own button, and
    *  he can still go somewhere else: then nothing begins (false). */
@@ -87,7 +89,7 @@ export class App {
     this.canvas.addEventListener('webglcontextlost', () => { clearTimeout(clock); if (!this.up) return; this.dark = true; document.body.append(note); clock = setTimeout(tooLong, 10000); });
     this.canvas.addEventListener('webglcontextrestored', () => {
       clearTimeout(clock); if (!this.up) return;
-      busy = busy.then(async () => { this.firstCorner(); this.worldKey = ''; await this.makeMen(); if (this.session) this.dress(); await this.buildWorld(); this.makePicture(); this.resize(); await build(this, {}); this.dark = false; this.last = 0; note.remove(); }).catch((e) => this.parts.sorry?.(e));
+      busy = busy.then(async () => { this.firstCorner(); this.worldKey = ''; await this.makeMen(); if (this.session) this.dress(); this.makePicture(); this.resize(); await this.buildWorld(); await build(this); this.dark = false; this.last = 0; note.remove(); later(this); }).catch((e) => this.parts.sorry?.(e));
     });
   }
 
@@ -97,8 +99,8 @@ export class App {
     const { settings, parts } = this, key = [this.teams[0].id, this.teams[1].id, this.quality.tier].join();   // another picture quality is another building: it comes with the next game
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
     let gone = null; if (this.world) { const old = this.world; this.world = null; gone = keepShaders(() => old.dispose()); }      // no picture and no game time until the new one stands: the last picture stays on the screen
-    this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits });
-    this.worldKey = key; if (gone) { this.post?.compile?.(); requestAnimationFrame(() => requestAnimationFrame(gone)); }
+    this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits, atOnce: !!parts.quick, lit: () => { if (this.post.inside) early(this); } });
+    this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
   }
 
   /** Another level of detail: whatever is sized when it is built (stadium, shadows, turf) is built again. The last picture stays on the screen meanwhile. */

@@ -99,7 +99,7 @@ export class AthleteRenderer {
   addMesh(name, shared, paint) {
     const g = crowdGeometry(shared, PEOPLE, Array.isArray(paint)), m = new THREE.Mesh(g, paint || this.paint.near[0]), shadowOnly = !paint;
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
-    m.userData.count = 0; m.userData.triangles = shared.triangles;
+    m.userData.count = 0; m.userData.triangles = shared.triangles; m.userData.closeUp = paint === this.paint.close; m.userData.dark = shadowOnly;
     if (shadowOnly) {
       // People outside the picture still throw shadows into it, and shadows need less detail than the picture: these
       // meshes exist only while a shadow map is being drawn.
@@ -193,13 +193,13 @@ export class AthleteRenderer {
       const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
     }, (e) => console.error('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
-    let finest = b.finest;
+    let finest = b.finest; const sharp = this.assets.sharp !== false;                  // false while the finest paint is still being built (src/app/warm.js)
     for (const i of order) {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l; const gone = this.veil ? this.veil[i] : 0; if (gone > 0.94) continue; if (gone > 0.02) { this.put(this.meshes[`${this.kind[i]} glass`][l], i, gone); continue; }
-      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
+      if (l === 0 && px > b.fine && sharp && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close && sharp ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;

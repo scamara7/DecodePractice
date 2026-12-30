@@ -58,6 +58,7 @@
 //
 //   stats [+]: see BOX SCORE below          settings: see SETTINGS below
 //   playbook [+]: { off: [{ name, plays }], def: [{ name, plays }] }    what practice mode offers
+//   ratings [+]: { POR: { pass, run, coverage, front, special, overall }, ... }  0..99
 //   films [+]: [{ id, title, detail, tone, spot }]    plays the film room can open from the menu
 // }
 //

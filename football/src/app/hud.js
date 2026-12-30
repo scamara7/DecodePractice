@@ -74,8 +74,8 @@ export class Hud {
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
   idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; return m; }
-  /** How good each team is, for the title and the team screen. One team with every picture: all eight at once would hold the first one up. */
-  rate() { const r = this.rated ||= {}, t = TEAMS.find((t) => !r[t.id]); if (t) r[t.id] = teamRatings(rosterOf(t)); else this.m.ratings = r; }
+  /** How strong every team is, for the start and the choice of teams. */
+  rate() { this.m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
 
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;

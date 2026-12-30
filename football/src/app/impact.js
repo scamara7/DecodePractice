@@ -14,10 +14,13 @@ const LIFE = [0.8, 1.75];
 export class Impact {
   constructor(app) { this.app = app; this.list = []; this.tags = []; this.open(); }
   /** A new game, or a new play: nothing hangs in the air. */
-  open() { this.best = null; this.play = -1; this.t = this.lensT = 9; this.k = 0; this.still = this.slow = 0; this.clock = 0; this.rate = 1; this.list.length = 0; this.nx = this.nz = 0; }
+  open() { this.best = null; this.play = -1; this.t = this.lensT = 9; this.k = 0; this.still = this.slow = 0; this.clock = 0; this.rate = 1; this.list.length = 0; this.nx = this.nz = this.near = 0; }
 
   event(e, sim) {
-    if (e.type === 'named') { const h = this.list.find((x) => x.on === e.on); if (h) { h.name = e.name; h.n++; } if (this.best && this.best.on === e.on) this.best.name = e.name; return; }
+    if (e.type === 'named') {
+      const h = this.list.find((x) => x.on === e.on), b = this.best; if (h && h.name !== e.name) { h.name = e.name; h.n++; h.life = Math.max(h.life, this.clock - h.at + 0.9); } if (!b || b.on !== e.on) return; b.name = e.name; b.big = Math.min(1, b.big + e.more);
+      if (h && !this.slow && b.big >= MOMENT && this.t < 1.5 && (sim.players[e.on].hasBall || sim.game.phase !== 'live')) { this.slow = Math.max(0, this.t - this.still) + SLOW[0] + (SLOW[1] - SLOW[0]) * b.big; this.wide = 1; } return; // he turns over in the air: now it is worth looking at
+    }
     if (e.type !== 'impact') return;
     if (this.play !== sim.game.playNo) { this.play = sim.game.playNo; this.best = null; } if (!this.best || e.big >= this.best.big) this.best = { ...e };
     const { app } = this, on = sim.players[e.on], ball = sim.ball, near = Math.hypot(e.x - ball.p.x, e.z - ball.p.z) < 4; if (app.screen !== 'game' || !near) return;
@@ -36,7 +39,7 @@ export class Impact {
 
   /** The lens after the director has placed it: thrown along with the force; as long as it is slow it comes closer and turns to the man who was hit. */
   lens(cam, dt) {
-    if (this.lensT > 1.6) return; const t = this.lensT += dt, shake = this.app.settings.shake ?? 1, kick = this.k * shake * 0.42 * clamp01(t / 0.035) * Math.exp(-7 * t) * Math.cos(9 * t), hold = this.still + this.slow, near = this.k * this.wide * smoothstep(0, 0.1, t) * (1 - smoothstep(hold, hold + 0.6, t));
+    if (this.lensT > this.still + this.slow + 1) return; const t = this.lensT += dt, shake = this.app.settings.shake ?? 1, kick = this.k * shake * 0.42 * clamp01(t / 0.035) * Math.exp(-7 * t) * Math.cos(9 * t), hold = this.still + this.slow, near = this.near += (this.k * this.wide * (1 - smoothstep(hold, hold + 0.6, t)) - this.near) * Math.min(1, 18 * dt);
     cam.position.x += this.nx * kick; cam.position.z += this.nz * kick; cam.position.y -= 0.35 * kick;
     const h = this.best, p = h && this.app.spots[h.on], turn = this.slow && p ? 0.6 * near : 0; if (turn > 0.01) { const q = this.q ||= cam.quaternion.clone(); q.copy(cam.quaternion); cam.lookAt(p.x, Math.max(0.9, p.y), p.z); q.slerp(cam.quaternion, turn); cam.quaternion.copy(q); }
     cam.fov *= 1 - 0.2 * near; cam.updateProjectionMatrix(); cam.updateMatrixWorld();

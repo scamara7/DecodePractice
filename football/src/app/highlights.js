@@ -18,7 +18,7 @@ export function worth(sim, facts, best = null) {
 }
 
 /** The hit of the play: the biggest one that has a name, with the better name if it got one later. */
-function struck(ev, from) { let b = null; for (const e of ev) if (e.at > from) { if (e.type === 'impact' && (!b || e.big >= b.big)) b = { ...e }; else if (e.type === 'named' && b && b.on === e.on) b.name = e.name; } return b; }
+function struck(ev, from) { let b = null; for (const e of ev) if (e.at > from) { if (e.type === 'impact' && (!b || e.big >= b.big)) b = { ...e }; else if (e.type === 'named' && b && b.on === e.on) { b.name = e.name; b.big = Math.min(1, b.big + e.more); } } return b; }
 
 /** kind: 'td' 'turnover' 'hit' 'big' 'play'. sun: direction the light comes from, or null under the lamps. Returns { kind, clips, facts, hit } or null. */
 export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) {

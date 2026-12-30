@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { FIELD, YD, FT } from '../core/units.js';
 import { BALL, Parts } from './sideline-props.js';
 import { createSidelinePeople } from './sideline-people.js';
+import { SPARE, createSquads } from './sideline-squad.js';
 
 const HALF_PI = Math.PI / 2, TAU = Math.PI * 2, X = FIELD.HALF_W;
 const BENCH_X = X + 9.0, STAND_X = X + 4.4;                  // the line of benches; where the men on the sideline stand
@@ -74,7 +75,7 @@ function cameraCart(b, x, z, yaw) {
 }
 
 /** athletes: the renderer of the players, which lends its bodies to everybody beside the field (none without it). */
-export function createSideline({ home, away, group, athletes = null, quality = 'high', scene }) {
+export function createSideline({ renderer, home, away, group, athletes = null, quality = 'high', scene, kits }) {
   const b = new Parts();
   for (const e of [-1, 1]) goal(b, e, home);
   for (const e of [-1, 1]) for (const s of [-1, 1]) for (const z of [FIELD.GOAL_Z + 0.08, FIELD.END_Z + 0.08]) { b.box('#ff6a13', s * (X + 0.08), 0.23, e * z, 0.10, 0.46, 0.10); }
@@ -84,7 +85,7 @@ export function createSideline({ home, away, group, athletes = null, quality = '
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   const props = new THREE.Mesh(b.build(), material); props.castShadow = props.receiveShadow = true; props.name = 'sideline'; group.add(props);
 
-  const people = athletes && createSidelinePeople({ athletes, home, away, quality, scene });
+  const people = athletes && createSidelinePeople({ athletes, home, away, quality, scene, kits, spare: SPARE }), squads = people && createSquads({ renderer, scene, group, people, taken: [...people.men, ...SIDELINE_SPOTS], quality }); let stale = 2;
 
   // ---- the chains. tag 1: stakes and chain, built around their middle, 2: the down box ----
   const c = new Parts(), stake = (tag, x, colour, top, z = 0) => { c.tag = tag; c.tube(colour, x, 1.15, z, 0.035, 2.3); c.tube(top, x, 2.32, z, 0.17, 0.05, 0, 0, HALF_PI); c.tube('#17191c', x, 0.10, z, 0.05, 0.2); };
@@ -99,17 +100,20 @@ export function createSideline({ home, away, group, athletes = null, quality = '
   }
   return {
     props, chains, people,
-    react(kind, good) { people?.react(kind, good); },
+    react(kind, good) { people?.react(kind, good); squads?.react(kind, good); },
+    dress(kits) { people?.dress(kits); stale = 2; },
+    /** The light has changed: the men in the back rows have to be photographed again, as soon as one picture has been drawn with it. */
+    relight(light) { squads?.lit(light); stale = 2; },
     /** World z of the line of scrimmage and of the line to gain, and the way the offence goes. On kicks and with goal to go (first = null) the chain stays where it was. */
     setChains({ los, first = null, dir = Math.sign(first - los) || 1 }) {
       chains.visible = Number.isFinite(los); if (!chains.visible) return;
       want.box = los; if (Number.isFinite(first) && Math.abs(first) < FIELD.GOAL_Z - 0.01) want.chain = first - dir * TEN / 2; else if (!placed) want.chain = los;
       if (!placed || Math.abs(now.box - want.box) > 45) { Object.assign(now, want); placed = true; lay(); }
     },
-    update(dt, view) { // the crew jogs to the new spot
+    update(dt, view, lights) { // the crew jogs to the new spot
       let moved = false; for (const k of ['box', 'chain']) { const d = want[k] - now[k]; if (Math.abs(d) < 0.004) continue; now[k] += Math.sign(d) * Math.min(Math.abs(d), dt * 5.5); moved = true; }
-      if (moved) lay(); people?.update(dt, view);
+      if (moved) lay(); if (squads) { if (stale && !--stale && !squads.photograph(lights)) stale = 1; squads.update(dt, view); } people?.update(dt, view);
     },
-    dispose() { people?.dispose(); props.geometry.dispose(); chainGeometry.dispose(); material.dispose(); },
+    dispose() { squads?.dispose(); people?.dispose(); props.geometry.dispose(); chainGeometry.dispose(); material.dispose(); },
   };
 }

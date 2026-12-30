@@ -17,7 +17,7 @@ const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settin
  * Returns what happened: [{ at, what: 'cards' | 'call' | 'snap' | 'whistle' | 'told' | 'final', mine, taps, ... }]
  */
 function person(sim, { stop = () => false, pick = null, tap = 0, most = 900, eye = EYE } = {}) {
-  const g = sim.game, log = []; let t = 0, taps = 0, last = ''; const note = (what, more = {}) => log.push({ at: t, what, mine: g.possession === HIM, taps, no: g.playNo, ...more });
+  const g = sim.game, log = []; let t = 0, taps = 0, last = ''; const note = (what, more = {}) => log.push({ at: t, what, mine: g.possession === HIM, taps, no: g.playNo, half: g.quarter > 2, ...more });
   while (g.phase !== 'final' && t < most && !stop(g, log)) {
     if (g.phase !== last) { if (g.phase === 'playcall') note('cards', { down: g.down, ytg: g.yardsToGoal() }); else if (g.phase === 'dead') note('whistle', { why: g.result?.why, turnover: !!g.result?.turnover, kick: !!g.result?.kick, score: g.score.join() }); else if (g.phase === 'paper') note('told', { rows: g.paper.rows.length }); else if (g.phase === 'live') note('snap', { down: g.down, ytg: g.yardsToGoal(), kick: !!sim.play.special }); last = g.phase; }
     if (g.choice) { taps++; g.choose((g.choice.options.find((o) => o.primary) || g.choice.options[0]).id); }
@@ -49,8 +49,8 @@ test('Between plays: the cards are there before two and a half seconds are over,
 });
 
 test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
-  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [(told[i + 1].at - x.at) / FAST] : [])); // (around the half two of theirs can follow each other)
-  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
+  const told = person(quick(3, { defense: 'none' }), { most: 260 }), all = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [{ s: (told[i + 1].at - x.at) / FAST, half: told[i + 1].half !== x.half }] : [])), waits = all.filter((x) => !x.half).map((x) => x.s); // (around the half two of theirs can follow each other, and the break itself takes its time)
+  assert.ok(all.length >= 3 && waits.length >= 2, `${all.length} drives`); assert.ok(all.every((x) => x.s < 9), 'with the half between them nine seconds at most'); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
   const big = person(quick(3), { most: 300 }).filter((x) => x.what === 'cards' && !x.mine); assert.ok(big.length >= 2, 'he does defend'); assert.ok(big.every((x) => x.down >= 3 || x.ytg <= 20.5), 'third and fourth down, or inside the twenty');
   const sim = quick(4, { defense: 'all' }), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' && G.possession !== HIM }); assert.equal(g.phase, 'playcall'); const from = sim.t; g.giveBack(); person(sim, { stop: (G) => G.phase === 'playcall' && G.possession === HIM }); assert.ok(sim.t - from < 7.5, `one tap, and it is his ball ${(sim.t - from).toFixed(1)} s later`);
 });

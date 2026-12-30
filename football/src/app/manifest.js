@@ -17,7 +17,7 @@ export const START = {
  "src/app/extras.js": 6942,
  "src/app/film.js": 4653,
  "src/app/highlights.js": 11357,
- "src/app/hud.js": 30861,
+ "src/app/hud.js": 30890,
  "src/app/impact.js": 4826,
  "src/app/kickcam.js": 1699,
  "src/app/pace.js": 10239,

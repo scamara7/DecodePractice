@@ -55,7 +55,7 @@
 .mk-bt, .mk-who, .prog { display: none; }
 [data-layout=wide] :is(.jaw, .mk-n, .mk-sub, .mk-ch) { display: none !important; }
 [data-layout=wide] .mk-in, [data-layout=wide] .mk.pre .mk-in { display: flex; flex-direction: column; align-items: center; width: max-content; background: none; box-shadow: none; transform: translate(-50%, -100%); text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); }
-[data-layout=wide] .mk.pre .mk-in { flex-direction: row-reverse; gap: .4rem; padding: .16rem .55rem .16rem .16rem; background: rgba(9, 10, 12, .78); }
+[data-layout=wide] .mk.pre .mk-in { flex-direction: row-reverse; gap: .4rem; padding: .16rem .55rem .16rem .16rem; background: rgba(9, 10, 12, .78); box-shadow: inset 0 -.2rem 0 var(--lane, transparent); padding-bottom: .34rem; }
 [data-layout=wide] .mk-bt { display: block; position: relative; --gs: 1.7rem; margin: .3rem; line-height: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); } [data-layout=wide] .mk.pre .mk-bt { --gs: 1.55rem; margin: 0; }
 [data-layout=wide] .mk-bt .kb, .rd .kb, .cue .kb { min-width: 1.7rem; height: 1.7rem; line-height: 1.45rem; font-size: 1.1rem; margin: 0; }
 .mk-bt::before { content: ''; position: absolute; inset: -.34rem; border-radius: 50%; background: conic-gradient(var(--c, #fff) calc(var(--o, 0) * 1turn), rgba(10, 11, 13, .55) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - .2rem), #000 calc(100% - .17rem)); mask: radial-gradient(farthest-side, transparent calc(100% - .2rem), #000 calc(100% - .17rem)); }

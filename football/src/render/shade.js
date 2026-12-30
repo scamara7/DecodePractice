@@ -172,7 +172,7 @@ export function createShade(renderer, { size, steps }) {
       let total = 0; arms.forEach((v, i) => { uniforms.uArms.value[i].set(...v); total += v[2]; });
       uniforms.uReach.value = TALL * Math.max(...arms.map((v) => Math.hypot(v[0], v[1])), sun ? Math.hypot(sun[0], sun[1]) : 0);
       uniforms.uOpen.value = Math.max(1e-3, total * open / Math.max(1e-3, 1 - open));
-      if (sun) uniforms.uSunArm.value.set(...sun); uniforms.uSunSteps.value = sun ? Math.min(26, Math.round(8 + 6 * Math.hypot(sun[0], sun[1]))) : 0;   // a low sun throws long shadows
+      if (sun) uniforms.uSunArm.value.set(...sun); uniforms.uSunSteps.value = sun ? Math.min(16, Math.round(8 + 6 * Math.hypot(sun[0], sun[1]))) : 0;   // a low sun throws long shadows
     },
     draw(camera, focus, roots) {
       stripMatrices(fitStrip(camera, focus, strip), to, from, above.projectionMatrix);

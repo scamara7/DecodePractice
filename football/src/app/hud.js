@@ -13,7 +13,7 @@ import { overall, rosterOf } from '../football/roster.js';
 import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
-import { ripe } from '../sim/timing.js';
+import { ripe, threat } from '../sim/timing.js';
 import { untilBreak } from '../football/ai/routes.js';
 import { openness } from '../football/ai/qb.js';
 import { inMesh, coming } from '../football/ai/options.js';
@@ -230,16 +230,16 @@ export class Hud {
   prompt(session, m, e) {
     const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; this.glow.till = 0; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
-    const L = this.glow; if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) this.glows(B.order[0], now); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
-    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
+    const L = this.glow; if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const a = threat(sim, e), B = a && a.t < 0.75 ? bestMoves(sim, e) : null; if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) this.glows(B.order[0], now); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : sim.userCmd?.chase ? null : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
         if (e.team === sim.play.offTeam) { let d = 9; for (const q of sim.defense()) d = Math.min(d, Math.hypot(q.p.x - b.target.x, q.p.z - b.target.z)); id = d > 4 ? 'catchRun' : b.target.y > 1.75 && d < 2.2 ? 'catchHigh' : 'catchSecure'; } else if (D < 4 + left * 6) { const r = sim.players[b.to]; id = r && Math.hypot(r.p.x - b.target.x, r.p.z - b.target.z) + 0.6 < D ? 'swat' : 'pick'; }
       }
     }
-    if (now < L.till && !e.mv && !e.lunge) m.ripe = L.id;
+    if (now < L.till && !e.mv && !e.lunge) m.ripe = L.id; if (m.ripe === 'hitstick') id = m.ripe;
     if (id && (!S || S.id !== id && now - S.at > 0.45)) this.said = { id, at: now, seen: now }; else if (S && (!id || S.id !== id)) { if (now - S.seen > 0.3) this.said = null; } else if (S) S.seen = now;
-    if (!this.said) return; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.2, W[17], _q), P = this.pr || (this.pr = {}); P.id = this.said.id; P.x = top.x; P.y = top.y; const foot = this.project(W[15], 0, W[17], _q); P.foot = foot.y; P.at = this.said.at; if (foot.front) m.prompt = P;
+    if (!this.said) return; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.2, W[17], _q), P = this.pr || (this.pr = {}); P.id = this.said.id; P.x = top.x; P.y = top.y; const foot = this.project(W[15], 0, W[17], _q); P.foot = foot.y; P.at = this.said.at; P.hot = !!m.ripe; if (foot.front) m.prompt = P;
   }
 
   /** Now is the moment for it. The light stays a little: one that flickers tells a thumb nothing. */

@@ -119,7 +119,7 @@
 [data-hand=left] .kickm { left: auto; right: calc(var(--sr) + .5rem); }
 .kickm.show { display: block; }
 .kickm p { display: flex; justify-content: space-between; align-items: flex-end; gap: .5rem; white-space: nowrap; }
-.kickm p span b { display: block; font-weight: 700; font-stretch: 92%; line-height: 1.15; } .kickm p i { display: block; font-size: .82rem; color: var(--dim); line-height: 1.15; }
+.kickm p span b { display: flex; align-items: center; gap: .3rem; margin-top: .15rem; font-weight: 700; font-stretch: 92%; line-height: 1.15; --gs: 1.45rem; } .kickm .kb { margin: 0; } .kickm p i { display: block; font-size: .82rem; color: var(--dim); line-height: 1.15; }
 .kickm p > b { font-size: 1.6rem; line-height: 1; }
 .km { position: relative; height: 1.9rem; margin-top: .35rem; overflow-x: clip; }
 .km .bar { position: absolute; inset: 0; background: #2a2b2f; overflow: hidden; }

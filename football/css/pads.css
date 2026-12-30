@@ -9,6 +9,8 @@
 .pg.ps.A path { stroke: #8fb2ff; } .pg.ps.B circle:not(.g-b) { stroke: #ff7a72; } .pg.ps.X path { stroke: #f2a0dc; } .pg.ps.Y path { stroke: #57dcb0; }
 .pg.xbox.A path { stroke: #86dd5e; } .pg.xbox.B path { stroke: #ff6d62; } .pg.xbox.X path { stroke: #64b0ff; } .pg.xbox.Y path { stroke: #ffd23e; }
 .pg.g-sm path { stroke-width: 1.7 !important; }
+/* the button of a mouse that does the same as the key beside it */
+.pg.g-mo { margin: 0 .1rem 0 .12rem; } .pg.g-mo path.g-mb, .pg.g-mo rect.g-mb { fill: none; stroke: currentColor; stroke-width: 1.7; } .pg.g-mo .g-tip { fill: currentColor; }
 
 /* Markup with all pictures in it: only the one of the device in hand is seen. */
 .pk { display: none; align-items: center; justify-content: center; flex: none; }

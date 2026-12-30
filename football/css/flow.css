@@ -17,7 +17,7 @@
 .pick i:not(.pk) { display: block; margin-top: .06rem; font-size: .86rem; line-height: 1.1; font-weight: 600; font-stretch: 86%; color: #3b3d41; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick.hl { --paper: var(--flag); } .pick.hl i { color: #2c2600; }
 .pick:active { --paper: var(--flag); transform: scale(.97); }
-.pick > .pk { position: absolute; left: .35rem; top: .35rem; z-index: 1; }
+:is(.pick, .go) > .pk { position: absolute; left: .35rem; top: .35rem; z-index: 1; }
 .sheet .turn, .sheet .leaf { display: none; }
 .sheet.show .pick { animation: deal .2s cubic-bezier(.2, .8, .2, 1) backwards; } .pick:nth-child(2) { animation-delay: .025s !important; } .pick:nth-child(3) { animation-delay: .05s !important; } .pick:nth-child(4) { animation-delay: .075s !important; }
 .hand[data-from=l] { --deal: -3rem; } .hand[data-from=r] { --deal: 3rem; }

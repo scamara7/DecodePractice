@@ -44,16 +44,16 @@ void paintHead(inout Paint o, inout Where w) {
   if (p.y > 1.666) { vec3 bump = textureLod(uHair, (at + vec2(2.0, 0.0)) * THIRD, level).rgb - 0.5, across = normalize(vec3(w.bn.z, 0.0, -w.bn.x) + 1e-5); o.turn = normalize(w.bn + (across * bump.x + cross(w.bn, across) * bump.y) * 2.0 * clamp(p.y * 100.0 - 166.5, 0.0, 1.0)); }`}
   // hair and beard: how much of each cut this man wears, from three masks each
   float crown = clamp(p.y * 111.0 - 205.7, 0.0, 1.0); vec3 beards = textureLod(uHair, at * THIRD, level).rgb, scalp = mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, level).rgb, grown, nape), hair = slot(${SLOT.hair}).rgb;
-  ${fine`// near an edge only some of the hairs grow; braids run in rows from the brow to the nape
+  ${fine`// near an edge only some of the hairs grow
   float wide = clamp(soft * 4150.0 - 0.75, 0.0, 1.0); vec3 grow = vec3(mix(grit(p * vec3(28.1, 13.1, 28.1)) * 0.62 + 0.10, 0.20, wide)); hair *= 0.55 + 0.9 * mix(grit(p * vec3(21.9, 15.6, 21.9)), 0.5, wide);      // from further away than a hair is wide it is a shade, not a scribble
-  beards *= smoothstep(grow, grow + mix(0.28, 0.75, wide), textureLod(uHair, at * THIRD, max(level, 3.0)).rgb); scalp *= mix(smoothstep(grow, grow + mix(0.28, 0.75, wide), mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, max(level, 3.0)).rgb, grown, nape)), vec3(1.0), crown);
-  if (w.hairKind == 6) {
-    float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, braid = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
-    scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); hair *= 0.8 + 0.3 * braid; o.height = scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * braid);
-  }`}
+  beards *= smoothstep(grow, grow + mix(0.28, 0.75, wide), textureLod(uHair, at * THIRD, max(level, 3.0)).rgb); scalp *= mix(smoothstep(grow, grow + mix(0.28, 0.75, wide), mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, max(level, 3.0)).rgb, grown, nape)), vec3(1.0), crown);`}
   ${close ? '' : 'beards *= smoothstep(0.20, 0.95, beards);'} scalp = mix(scalp, vec3(1.0, 1.0, 0.45), crown);
+  ${fine`if (w.hairKind == 6) {      // braided in rows from the brow to the nape
+    float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, braid = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
+    scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); hair *= 0.8 + 0.3 * braid; o.height += scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * braid);
+  }`}
   float cut = w.hairKind == 0 ? scalp.r * 0.30 : w.hairKind == 2 ? scalp.g : w.hairKind == 4 ? scalp.b : scalp.r, beard = w.beardKind == 0 ? 0.0 : w.beardKind == 1 ? beards.r * 0.75 : w.beardKind == 2 ? beards.g : w.beardKind == 3 ? beards.b : beards.b * step(1.698, p.y), hairy = max(cut, beard);
-  o.color = mix(o.color, mix(hair * 0.85, w.skin.rgb * 0.22, beard > cut ? 0.6 : 0.0), hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin = 1.0 - hairy;      // a grey man's beard is not white paint: skin shows between the hairs
+  o.color = mix(o.color, mix(hair * 0.85, w.skin.rgb * 0.22, beard > cut ? 0.6 + 0.2 * smoothstep(0.2, 0.5, hair.g) : 0.0), hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin = 1.0 - hairy;      // a grey man's beard is not white paint: skin shows between the hairs
   // black under the eyes, or a plaster across the nose; a guard between the teeth; a tight shirt under the pads closes the neck of the jersey
   float extra = slot(${SLOT.extra}).z, kind = fract(w.seed * 71.0); vec2 e = vec2(ax - 0.0345, p.y - 1.7440 + 0.10 * (ax - 0.0345)); float on = patch_(e, vec2(0.0150, 0.0044), soft);
   ${fine`if (fract(w.seed * 17.0) > 0.5) on = clamp(e.y * 43.5 + 0.957, 0.0, 1.0) * clamp((0.0050 - e.y) * 333.0, 0.0, 1.0) * clamp((0.017 - abs(e.x)) * 125.0, 0.0, 1.0) * clamp((grit(vec3(p.x * 8.1, p.y * 1.9, w.seed * 0.28)) + 0.35 * clamp(e.y * 91.0 + 0.91, 0.0, 1.0)) * 2.5 - 0.625, 0.0, 1.0);      // smeared down the cheek`}

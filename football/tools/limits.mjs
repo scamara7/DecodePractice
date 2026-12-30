@@ -1,12 +1,15 @@
 // Does every shader fit into what a phone promises? WebGL 2 guarantees 16 pictures per stage, 15 vectors between corners
 // and pixels, 16 values per corner; the software renderer used here allows more and says nothing, a phone shows black men.
+// Direct3D 11, which draws WebGL on Windows, has two rules of its own: whole numbers at a corner only when they are normalized
+// (otherwise it builds the program a second time in the middle of the first picture), and no more programs for the men than MEN:
+// its compiler takes longest for them.
 // And, because it once went out black: is the grass in the finished picture green, are the men and the stands neither black nor burnt?
 //
 //   node tools/limits.mjs [--tier low,medium,high] [--weather clear,rain] [--time night,day]
 import { open } from './shoot.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const LIMIT = { pixel: 16, corner: 16, both: 32, vectors: 15, values: 16, flat: 0 };
+const LIMIT = { pixel: 16, corner: 16, both: 32, vectors: 15, values: 16, flat: 0 }, MEN = 11;
 
 /** Runs in the page: what every program of the renderer really uses. */
 function measure() {
@@ -24,7 +27,8 @@ function measure() {
     let floats = 0, vectors = 0, flat = 0; const seen = new Set(); for (const m of F.matchAll(/^\s*(flat\s+)?(?:varying|in)\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/gm)) for (const raw of m[3].split(',')) { const d = /(\w+)\s*(?:\[\s*(\w+)\s*\])?/.exec(raw.trim()); if (!d || seen.has(d[1]) || (F.match(new RegExp(`\\b${d[1]}\\b`, 'g')) || []).length < 2) continue; seen.add(d[1]); const k = (lengths[m[2]] || 4) * (d[2] ? parseInt(d[2]) || 1 : 1); floats += k; vectors += Math.ceil(k / 4); if (m[1]) flat++; }
     out.push({ name: p.name || p.type, pixel: used.pixel.length, corner: used.corner.length, both: new Set([...used.pixel, ...used.corner]).size, vectors: Math.ceil(floats / 4), loose: vectors, values: corner, flat, pictures: used.pixel.join(' ') });
   }
-  return { list: out, has: { pixel: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), corner: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), vectors: gl.getParameter(gl.MAX_VARYING_VECTORS) } };
+  const whole = new Set(); PL.app.scene.traverse((o) => { for (const [k, a] of Object.entries(o.geometry?.attributes || {})) if (!((a.array || a.data.array) instanceof Float32Array) && !a.normalized) whole.add(`${k} of ${o.name || o.parent?.name || o.type}`); });
+  return { list: out, whole: [...whole], has: { pixel: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), corner: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), vectors: gl.getParameter(gl.MAX_VARYING_VECTORS) } };
 }
 
 /** Runs in the page: the first snap of a quick game as a person sees it. The grass to both sides of the passer, how dark and how bright the whole picture gets, and how much of the men is black. */
@@ -45,7 +49,8 @@ try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 60000 }); await tab.evaluate('PL.app.manual = true');
   for (const tier of arg('tier', 'medium,low').split(',')) for (const weather of arg('weather', 'clear').split(',')) for (const time of arg('time', 'night').split(',')) {
     await tab.evaluate(async ({ tier, weather, time }) => { const a = PL.app; await a.setSetting('tier', tier); a.setSetting('dynamicRes', false); a.quality.begin?.(0); a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time, weather, minutes: 4, difficulty: 'pro' }); await a.building; await new Promise((r) => setTimeout(r, 60)); for (let i = 0; i < 100 && a.loading; i++) await new Promise((r) => setTimeout(r, 100)); a.update(1 / 60); a.render(1 / 60); await a.post.compile?.(); }, { tier, weather, time });
-    const { list, has } = await tab.evaluate(measure);
+    const { list, has, whole } = await tab.evaluate(measure), men = new Set(list.map((p) => p.name).filter((n) => /^men /.test(n)));
+    if (whole.length) { bad++; console.log(`WHOLE NUMBERS that are not normalized ${tier}: ${whole.join(', ')}`); } if (men.size > MEN) { bad++; console.log(`TOO MANY programs for the men ${tier}: ${[...men].join(', ')}`); }
     for (const p of list) { const over = Object.keys(LIMIT).filter((k) => p[k] > LIMIT[k]); const key = p.name + p.pixel + p.vectors; if (over.length) bad++; if (over.length || !worst.has(key)) { worst.set(key, 1); if (over.length || p.pixel > 11 || p.vectors > 11) console.log(`${over.length ? 'TOO MUCH ' + over.join('+') : 'fits'}  ${tier} ${weather} ${time}  ${p.name}: ${p.pixel} pictures per pixel, ${p.corner} per corner, ${p.vectors} vectors (${p.loose} loose), ${p.values} values${p.flat ? `, ${p.flat} flat` : ''}\n    ${p.pictures}`); } }
     const c = await tab.evaluate(async (o) => { const a = PL.app; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, minutes: 4, quick: true, ...o }); await a.building; return null; }, { time, weather }).then(() => tab.evaluate(colours)), wrong = !(WANT[weather] || WANT.clear)(c.grass) || c.middle < 40 || c.bright < 130 || c.dark > 90 || c.men < 1 || c.black > 5;
     if (wrong) bad++; console.log(`${wrong ? 'WRONG COLOURS' : 'colours'} ${tier} ${weather} ${time}: grass ${c.grass}, darkest ${c.dark}, middle ${c.middle}, brightest ${c.bright}, men ${c.men} % of it, ${c.black} % of them black`);

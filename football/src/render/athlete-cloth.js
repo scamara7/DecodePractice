@@ -102,13 +102,13 @@ void paintJersey(inout Paint o, inout Where w) {
   vec2 mesh = vec2(p.x + p.z * 0.7, p.y) * 340.0; mesh.x += 0.5 * mod(floor(mesh.y), 2.0); float hole = (1.0 - smoothstep(0.18, 0.34, length(fract(mesh) - 0.5))) * w.near * (1.0 - print), stitch = w.near * (1.0 - smoothstep(0.5, 1.0, sew)) * step(0.35, fract((p.x + p.y) * 420.0));
   o.color *= (1.0 - 0.34 * hole) * (1.0 - 0.30 * stitch); o.height = print * 0.0007 - 0.00025 * hole - 0.0003 * stitch;`}
   o.color *= 1.0 - 0.72 * vPaint.w; o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
-  // folds: around the trunk, over the dome of the shoulders, or around the sleeve; flat in the seam between them, in the armpit and under the twill of the numbers
+  // folds: around the trunk, over the dome of the shoulders, or around the sleeve, which is tight on the pad; flat in the seam between them, in the armpit and under the twill of the numbers
   vec3 q = w.q0 - ARM0; float along = dot(q, ARMWAY), ribs = dot(q, ${v3([L.arm[1], -L.arm[0], 0])}), cap = min(min(clamp(along * 28.6 - 0.57, 0.0, 1.0), clamp(3.33 - ribs * 33.3, 0.0, 1.0)), step(0.16, ax)), up = p.x > 0.0 ? vWork0.z : vWork0.w; bool arm = cap > 0.5;
   vec2 c = arm ? vec2(q.z - along * ARMWAY.z, -ribs) : vec2(p.x, p.z - ${f(TRUNK.z)}); float h = max(p.y - ${f(TRUNK.dome)}, 0.0), rr = max(dot(c, c), 1.2e-3), r = sqrt(rr), s_ = (h - r) / (h + r), all_ = 1.0 / (rr + h * h);
   vec3 way = (arm ? ${v3([-L.arm[0] * L.arm[2], -L.arm[1] * L.arm[2], 1 - L.arm[2] ** 2])} : vec3(w.side, 0.0, 0.0)) * c.y - (arm ? ${v3([-L.arm[1], L.arm[0], 0])} : vec3(0.0, 0.0, 1.0)) * c.x; float reach = up * clamp(ax * 12.5 - 0.25, 0.0, 1.0), turn = abs(vWork0.y); vec4 much = vec4(max(0.15, 1.0 - vWork0.x - turn - reach), vWork0.x, reach, turn);
   crease(o, w, vec2(turnOf(c.x, c.y), arm ? (along + ${f(-SLEEVE[0])}) * ${f(1 / SLEEVE[1])} : ((h > 0.0 ? ${f(TRUNK.dome)} + ${f(TRUNK.round)} * (0.7854 + s_ * (0.9817 - 0.1963 * s_ * s_)) : p.y) - ${f(TRUNK.low)}) * ${f(1 / TRUNK.tall)}), vWork0.y < 0.0 ? -1.0 : 1.0,
     arm ? vec4(${TILE.sleeve}, ${TILE.sleeveUp}, ${TILE.sleeve}, ${TILE.sleeve}) : vec4(${TILE.stand}, ${TILE.bend}, ${TILE.reach}, ${TILE.turn}), arm ? vec4(1.0 - up, up, 0.0, 0.0) : much / dot(much, vec4(1.0)), way * (${f(TRUNK.r)} / rr), arm ? ARMWAY : h > 0.0 ? vec3(-ax * h / r, r, -c.y * h / r) * ${f(TRUNK.round)} * all_ : vec3(0.0, 1.0, 0.0),
-    1.15 * (1.0 - 0.45 * print) * abs(cap * 2.0 - 1.0) * (arm ? clamp(r * 31.0 - 0.56, 0.0, 1.0) * clamp(16.5 - (along + ${f(-SLEEVE[0])}) * ${f(16.7 / SLEEVE[1])}, 0.0, 1.0) : 1.0));
+    1.15 * (1.0 - 0.45 * print) * abs(cap * 2.0 - 1.0) * (arm ? 0.66 * clamp(r * 31.0 - 0.56, 0.0, 1.0) * clamp(16.5 - (along + ${f(-SLEEVE[0])}) * ${f(16.7 / SLEEVE[1])}, 0.0, 1.0) : 1.0));
   w.spot = max(clamp(hem * 8.3 - 0.17, 0.0, 1.0) * clamp(ax * 14.0 - 2.4, 0.0, 1.0), clamp(abs(w.bn.x) * 2.5 - 0.9, 0.0, 1.0) * clamp(10.2 - p.y * 8.3, 0.0, 1.0)); w.soil = 0.45;
 }
 

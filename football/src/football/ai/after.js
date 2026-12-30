@@ -164,7 +164,7 @@ function help(sim, e, o, q, t, dt) {
  */
 function room(sim, e, skip = -1) {
   let x = 0, z = 0; for (const o of sim.players) {
-    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.25, k = 1.5;
+    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.3, k = 2.4;
     if (flat) { // the line from his feet to his helmet
       let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (o.state === 'getup' ? 1 - 0.8 * clamp01(o.stateT) : 1), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
       const ux = bx - ax, uz = bz - az, u = clamp01(((e.p.x - ax) * ux + (e.p.z - az) * uz) / (ux * ux + uz * uz || 1)); px = ax + ux * u; pz = az + uz * u; r = 0.85; k = 4;

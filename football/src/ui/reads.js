@@ -7,7 +7,7 @@ import { caps, glyph } from './prompts.js';
 import { manGlyph } from './markers.js';
 import { nearest } from './places.js';
 
-const SAY = { jukeL: 'Juke', jukeR: 'Juke', spin: 'Spin', truck: 'Lower the pads', stiffarm: 'Stiff arm', tackle: 'Wrap up', hitstick: 'Big hit', strip: 'Go for the ball', catchSecure: 'Secure it', catchHigh: 'High point', catchRun: 'Catch and run', pick: 'Play the ball', swat: 'Swat' };
+const SAY = { jukeL: 'Juke', jukeR: 'Juke', spin: 'Spin', truck: 'Lower the pads', stiffarm: 'Stiff arm', tackle: 'Wrap up', shed: 'Knock him off', hitstick: 'Big hit', strip: 'Go for the ball', catchSecure: 'Secure it', catchHigh: 'High point', catchRun: 'Catch and run', pick: 'Play the ball', swat: 'Swat' };
 const ENOUGH = 9; // times he has done it himself: he does not need to be told any more
 const MOVES = new Set(['jukeL', 'jukeR', 'spin', 'truck', 'stiffarm']); // with keys one of them does them all, and the word says which one it will be
 
@@ -59,7 +59,7 @@ export function createReads(env) {
       opt.at(M.mid + M.side * H * 0.42, clamp(M.top + H * 0.12, env.inside.y0, env.bugTop - 8 * rem));
     }
     // One prompt, to the right of him, as long as he has not shown that he knows it.
-    const s = m.prompt, one = s && (env.device === 'keys' && MOVES.has(s.id) ? 'skill' : s.id), how = m.settings?.hints || 'auto', due = env.device !== 'touch' && !quiet && s && CONTROL[one] && how !== 'off' && (how === 'on' || env.learned.count(one) < ENOUGH); c.cue(due ? null : '');
+    const s = m.prompt, one = s && (s.id === 'shed' ? 'tackle' : env.device === 'keys' && MOVES.has(s.id) ? 'skill' : s.id), how = m.settings?.hints || 'auto', due = env.device !== 'touch' && !quiet && s && CONTROL[one] && how !== 'off' && (how === 'on' || env.learned.count(one) < ENOUGH); c.cue(due ? null : '');
     if (due) { // on his right, and on his left when the picture ends there. It lights up at the moment itself
       c.cueHot(!!s.hot);
       const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) wide = r.cue.offsetWidth;

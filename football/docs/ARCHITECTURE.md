@@ -129,7 +129,7 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
   plays that work against a defense that sits back, no flags, weaker drives told).
 * Phase `paper` (`src/football/paper.js`): the part of their drive that he does not play comes from `quick-game.js` with the state of this game, one row after the other
   in `g.paper`, shown by `src/ui/ticker.js`. `g.giveBack()` tells the rest of a drive that has begun. How good such a drive is goes by the level (`LIFT`).
-* `src/ui/setup.js` keeps what is played next. Everybody begins as a rookie; `promote()` makes him a pro after his second win.
+* `src/ui/setup.js` keeps what is played next and his record. Everybody begins as a rookie; `book(won)` makes him a pro after his second win.
 * `src/ui/spot.js`: the very first times two or three words stand where the thumb has to go, each until he has done it once (`env.learned`).
 * `HASTE` in `src/app/app.js`: how fast the game runs (1, 1.15, 1.25). A pass play gets a third of that, somebody new less.
 * After the game: `src/app/story.js` (headline, three figures, the man of the game, the play worth seeing again) and `src/ui/screens/post.js`.

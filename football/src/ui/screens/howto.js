@@ -25,7 +25,7 @@ const CARD = [
     [['catchRun'], 'Swipe sideways', 'Take it on the run'],
   ]],
   ['Run', [
-    [WASD, 'Left thumb', 'Run', { keys: 'Or hold the mouse there.' }],
+    [WASD, 'Left thumb', 'Run', { keys: 'Or point there with the mouse.', pad: 'All the way he sprints.' }],
     [['skill', 'l'], 'Tap', 'Make him miss', 'Just before he is on you.'],
     [['jukeL', 'jukeR'], 'Swipe sideways', 'Juke'],
     [['spin'], 'Tap twice', 'Spin'],
@@ -48,7 +48,7 @@ export function createControlsPage(env, bus, nav) {
   el.append(footer('<button class="btn ink" data-hand="set" data-focus>Change the keys</button><button class="btn flag" data-go="back" data-focus data-default>Done</button>')); el.querySelector('.back').remove();
   const r = refs(el), tabs = htmlCell(r.tabs), list = htmlCell(r.list); let hand = 'keys';
   /** The pictures of a row for that device. The four directions are one stick. */
-  const pics = (ids) => (hand === 'pad' ? ids === WASD ? padGlyph('LSTICK', env.brand) : ids.map((id) => (id.length > 1 && env.pads[id] ? glyph(id, 'pad', env.keys, env.brand, env.pads) : '')).join('') : ids.map((id) => (id === 'l' || id === 'r' ? mouseGlyph(id) : glyph(id, 'keys', env.keys))).join(''));
+  const pics = (ids) => (hand === 'pad' ? ids === WASD ? padGlyph('LSTICK', env.brand) : [...new Set(ids.map((id) => (id.length > 1 && env.pads[id] ? glyph(id, 'pad', env.keys, env.brand, env.pads) : '')))].join('') : ids.map((id) => (id === 'l' || id === 'r' ? mouseGlyph(id) : glyph(id, 'keys', env.keys))).join(''));
   function draw() {
     tabs(HANDS.map(([id, t]) => `<button data-hand="${id}" data-focus class="${id === hand ? 'on' : ''}">${t}</button>`).join(''));
     list(CARD.map(([head, rows]) => `<section><h3>${head}</h3>${rows.map(([ids, thumb, say, note]) => {

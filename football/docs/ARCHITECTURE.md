@@ -67,7 +67,8 @@ assign          his assignment this play (see Playbook)
 
 Actions `act.name`: `snap throw pumpfake handoff takeHandoff pitch jukeL jukeR spinL spinR stiffarmL stiffarmR truck
 hurdle dive slide catch jumpCatch diveCatch swat tackle tackleDive hitstick passSet drive cutblock swimL swimR rip
-bull kick punt hold fairCatch celebrate* getupFront getupBack stumble signalTD signalFirst signalIncomplete`.
+bull kick punt hold fairCatch celebrate* getupFront getupBack stumble signalTD signalFirst signalIncomplete
+signalDead throwFlag`.
 
 Stances `stance`: `three (3-point) four two (2-point tackle) center qbUnder qbGun back wr slot te lb db safety
 kicker punter holder official`.
@@ -88,6 +89,16 @@ big hit throws a man, not who wins it.
 
 When `player.body` is set, `player.body.W` holds the world pose (same layout as `fk`) and overrides animation.
 `poseWorld(player, W)` in `src/anim/motion.js` returns whichever applies: renderers call only that.
+
+## Movement (src/anim/)
+
+`motion.js` turns what a man does (speed, turning, `act`, `stance`, `engaged`, `crouch`, `meet`) into a pose, 60 times a second. **Legs**: families of
+cycles (`fwd easy strut back side chop set pocket drive`, and `drop burst brake`) are blended by speed and by the way he goes relative to his hips; a foot
+that is down stays down in the world (`plant`) and is let go with a real step, never by sliding. **Trunk**: lean from the acceleration he really has,
+absorbed at every step. **Block**: `grapple.js` lets both men trade blows, `apart` keeps two helmets out of one place, `engaged.past` is the outside of a
+double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The library is written by
+`tools/motion/build.mjs` from mirrored motion capture and `tools/motion/author/*.mjs`; it also writes the times of all actions (`action-times.js`).
+What to run after a change: `tests/motion`, `motion-man`, `after`, `athlete`, and `tools/bodycheck.mjs 16` (sliding feet, limbs in the turf, bodies in each other).
 
 ## Events (`sim.events`, drained once per rendered frame by `sim.takeEvents()`)
 

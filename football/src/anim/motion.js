@@ -370,7 +370,7 @@ export function stepAnim(e, dt) {
   const runs1 = e.hasBall && !!e.ai && !!e.ai.runner && !e.act; a.brace = damp(a.brace, runs1 && !pinned && !e.body ? up * smoothstep(0, 0.6, e.crouch || 0) : 0, runs1 ? 10 : 6, dt);
   a.cover = damp(a.cover, passes && !e.act ? up * (e.crouch || 0) : 0, passes && !e.act ? 13 : 9, dt);
   const low = engaged || grabs || set || e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
-  a.back = damp(a.back, back, 8, dt); const meet = grabs || e.body ? 0 : e.meet || 0; a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0.21 * meet, meet > 0 ? 16 : 8, dt); // the helmets go past each other ear to ear, and they are on their way there before the pads meet
+  a.back = damp(a.back, back, 8, dt); const meet = grabs || e.body ? 0 : e.meet || 0; a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? (0.20 - 0.05 * Math.abs(a.grapple.win)) * (e.engaged.past || 1) : 0.21 * meet, meet ? 16 : 8, dt); // the helmets go past each other ear to ear, and they are on their way there before the pads meet
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
@@ -445,10 +445,6 @@ export function apart(men, dt) {
 }
 
 /**
- * The last word on arms and legs: reaches for hand targets, then holds every joint to a speed a real one can have.
- * This is what makes a flipped elbow, a target that teleports or an impossible change of mind look like a fast move.
- */
-/**
  * The pads sit loose on his shoulders: every hard step throws them up and lets them drop, a heavy man's further and slower. A
  * spring that hangs from his hips; the shoulder blades follow it, and with them pads, sleeves and arms.
  */
@@ -459,6 +455,10 @@ function bounce(e, a, jumped, dt) {
   for (let i = 0; i < 2; i++) { const k = a.bob * 5.5 * (1 - Math.min(1, a.handW[i])); if (Math.abs(k) < 1e-4) continue; qAxis(q, 0, 0, 0, 1, i ? -k : k); qMul(q, 4, q, 0, want, i * 16); qCopy(want, i * 16, q, 4); }
 }
 
+/**
+ * The last word on arms and legs: reaches for hand targets, then holds every joint to a speed a real one can have.
+ * This is what makes a flipped elbow, a target that teleports or an impossible change of mind look like a fast move.
+ */
 function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
   build(e, V, jumped ? -1 : dt);

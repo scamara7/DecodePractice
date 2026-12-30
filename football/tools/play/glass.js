@@ -28,8 +28,10 @@ export function createGlass({ pads = [], w = 390, h = 844, settings = {} } = {})
   const fire = (target, type, o = {}) => { const e = new Event(type, { cancelable: true }); for (const k in o) Object.defineProperty(e, k, { value: o[k] }); target.dispatchEvent(e); return e; };
   const key = (type, code, o) => fire(win, type, { code, ...o });
   const touch = (type, id, x, y, on = canvas) => fire(type === 'pointerdown' ? doc : win, type, { pointerId: id, clientX: x, clientY: y, pointerType: 'touch', ...(type === 'pointerdown' ? { target: on } : {}) });
+  /** A mouse: down and up with one of its buttons (0 left, 2 right), and moved in between. */
+  let held = 0; const mouse = (type, x, y, button = 0, on = canvas) => { const b = button ? 2 : 1; if (type === 'pointerdown') held |= b; else if (type === 'pointerup') held &= ~b; return fire(type === 'pointerdown' ? doc : win, type, { pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', button: type === 'pointermove' ? -1 : button, buttons: held, ...(type === 'pointerdown' ? { target: on } : {}) }); };
   /** One tick of the simulation: read the actions, then empty them, exactly as Sim.step does. */
   const take = (mode) => { const c = input.poll(mode), a = c.actions; c.actions = []; return a; };
   const frame = () => { const f = next; next = null; f?.(); };
-  return { frame, input, bus, heard, key, touch, take, fire, win, root, canvas, wait: (ms) => { t += ms; } };
+  return { frame, input, bus, heard, key, touch, mouse, take, fire, win, root, canvas, wait: (ms) => { t += ms; } };
 }

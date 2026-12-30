@@ -86,12 +86,16 @@ export async function timePicture(gl, draw, { least = 3, most = 16, span = 260, 
 const ROOM = 0.6;             // share of a frame the picture may take: the rest is for the game, the browser and a chip that gets warm
 const FIXED = 0.2;            // share of a picture that costs the same at any size: men's bones, shadow maps
 
+/** The smallest share of the full size worth showing. ratio: pixels of the full picture for each pixel of the page. Where that is one, as on most laptops,
+ *  a smaller picture is soft everywhere, and the next tier down at full size is the better one; on the screen of a phone hardly anybody sees it. */
+const smallest = (tier, ratio, sharp) => (tier === 'low' ? TIERS.low.least : Math.min(1, Math.max(TIERS[tier].least, sharp / ratio)));
+
 /** From what one picture cost to the picture that fits: { tier, scale }. A tier other than the one timed wants to be timed again. */
-export function fitPicture(ms, tier, targetFps = 60, scale = 1) {
-  const room = 1000 / targetFps * ROOM, i = TIER_NAMES.indexOf(tier), least = TIERS[tier].least;
+export function fitPicture(ms, tier, targetFps = 60, scale = 1, ratio = 3) {
+  const room = 1000 / targetFps * ROOM, i = TIER_NAMES.indexOf(tier), least = smallest(tier, ratio, 0.85);
   const fit = scale * Math.sqrt(Math.max(0.01, (room / ms - FIXED) / (1 - FIXED)));
   if (fit < least && i > 0) return { tier: TIER_NAMES[ms > room * 9 ? 0 : i - 1], scale: 1 };
-  return { tier, scale: Math.max(least, Math.min(1, fit)) };
+  return { tier, scale: fit > 0.9 && ratio < 1.5 ? 1 : Math.max(least, Math.min(1, fit)) };      // the room is measured generously: a tenth less of every line is not worth it
 }
 
 /**
@@ -167,7 +171,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
   const known = hints || deviceHints(renderer?.getContext?.()), listeners = new Set();
   let governor, last = 0;
   const q = {
-    hints: known, targetFps, dynamic, version: 0, guess: guessTier(known),
+    hints: known, targetFps, dynamic, version: 0, guess: guessTier(known), ratio: globalThis.devicePixelRatio || 1,      // ratio: see smallest
     hold: false,                                              // true while pictures are timed or built: nothing may change size then
     tier: TIERS[tier] ? tier : guessTier(known),                // guess: what 'auto' means here, corrected by src/app/pace.js
     get config() { return TIERS[q.tier]; },
@@ -175,7 +179,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
     /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. */
     sizeFor(width, height, ratio = globalThis.devicePixelRatio || 1) {
       const c = q.config, dpr = Math.min(ratio, c.dpr), fit = Math.min(1, Math.sqrt(c.pixels / Math.max(1, width * height * dpr * dpr)));
-      const even = (v) => Math.max(2, Math.round(v / 2) * 2), w = even(width * dpr * fit), h = even(height * dpr * fit);
+      const even = (v) => Math.max(2, Math.round(v / 2) * 2), w = even(width * dpr * fit), h = even(height * dpr * fit); q.ratio = w / Math.max(1, width);
       return { width: w, height: h, renderWidth: even(w * governor.scale), renderHeight: even(h * governor.scale) };
     },
     /** Called once per shown frame with performance.now(). Returns true when the render size changed. */
@@ -208,7 +212,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
   };
   function restart(start = Infinity) {
     const max = Math.min(2, Math.max(0.5, renderScale));
-    governor = new Governor({ targetFps: q.targetFps, min: Math.min(TIERS[q.tier].least, max), max, start });
+    governor = new Governor({ targetFps: q.targetFps, min: Math.min(smallest(q.tier, q.ratio, 0.7), max), max, start });
   }
   restart();
   return q;

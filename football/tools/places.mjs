@@ -1,7 +1,7 @@
 // Nothing may ever cover anything else. Plays games in the real page with the player of tools/bot.js and reports every piece
 // of the interface that stood on another one, on a man who matters or outside the safe part of the glass; how long tips stay,
 // captions that outlive their play, how tall the men are, and how long one waits between plays.
-//   node tools/places.mjs [390x844,844x390] [seconds of game time per size] [seed]       THINK=0.3 plays like somebody in a hurry       OUT=folder keeps a picture of every first offence
+//   node tools/places.mjs [390x844,844x390,848x988] [seconds of game time per size] [seed]   (a window on a desk has no thumbs)       THINK=0.3 plays like somebody in a hurry       OUT=folder keeps a picture of every first offence
 import { open } from './shoot.mjs';
 import fs from 'node:fs';
 const A = process.argv, sizes = (A[2] || '390x844,844x390').split(','), seconds = +(A[3] || 120), seed = +(A[4] || 7), OUT = process.env.OUT || '', budget = +(process.env.BUDGET || 85) * 1000;
@@ -10,7 +10,7 @@ export const INSETS = { '390x844': [47, 0, 34, 0], '844x390': [0, 47, 21, 47], '
 export const insetCSS = ([t, r, b, l]) => `.ui { --st: ${t}px !important; --sr: ${r}px !important; --sb: ${b}px !important; --sl: ${l}px !important; }`;
 
 for (const size of sizes) {
-  const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: true, dpr: 1, timeout: 90000, init: `addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(insetCSS(INSETS[size] || [0, 0, 0, 0]))}; document.head.append(s); }); localStorage.setItem('padlevel.settings', '{"tier":"low"}');` });
+  const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: Math.min(...size.split('x')) < 600, dpr: 1, timeout: 90000, init: `addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(insetCSS(INSETS[size] || [0, 0, 0, 0]))}; document.head.append(s); }); localStorage.setItem('padlevel.settings', '{"tier":"low"}');` });
   await tab.waitForFunction('window.READY === true', null, { timeout: 60000 });
   await tab.evaluate(async ({ seed, think }) => {
     const { createBot } = await import('./tools/bot.js'); const a = window.PL.app; a.manual = true; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time: 'night', weather: 'clear', minutes: 2, difficulty: 'pro', sim: { seed } }); await a.building; await new Promise((r) => setTimeout(r, 60));

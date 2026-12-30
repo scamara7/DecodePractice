@@ -252,7 +252,8 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0d10; color: #f5f5f1; font-family: Archivo, system-ui, sans-serif; overscroll-behavior: none; }
   #field { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   #ui { position: fixed; inset: 0; }
-  /* The first thing anybody sees: the title as the game draws it (tools/still.mjs). The menu opens over it, the living picture replaces it. */
+  /* The first thing anybody sees: the title as the game draws it (tools/still.mjs). The menu opens over it, the living picture replaces it. Its letters are the game's own before the style sheets are there. */
+  @font-face { font-family: Archivo; src: url(./assets/ui/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
   #still, #boot { position: fixed; inset: 0; overflow: hidden; pointer-events: none; transition: opacity .45s; }
   #still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
   #still.done, #boot.done { opacity: 0; }

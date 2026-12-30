@@ -95,6 +95,7 @@ test('the physical body hands over without a jump', (t) => {
 test('fast enough for fifty people', (t) => {
   const men = Array.from({ length: 50 }, (_, i) => man({ id: i })), W = makeWorldPose(); men.forEach((e, i) => { e.v.z = i % 9; });
   for (let k = 0; k < 200; k++) for (const e of men) { advance(e); poseWorld(e, W); }
-  let a = 0, b = 0; for (let k = 0; k < 200; k++) { const t0 = performance.now(); for (const e of men) advance(e); const t1 = performance.now(); for (const e of men) poseWorld(e, W); a += t1 - t0; b += performance.now() - t1; }
-  t.diagnostic(`step ${(a / 10).toFixed(2)} us, pose ${(b / 10).toFixed(2)} us per man`); assert.ok(a / 10 < 40 && b / 10 < 60);
+  let a = 0, b = 0; const now = () => process.cpuUsage().user; // time of the processor, not of the clock on the wall: other programs run beside this one
+  for (let k = 0; k < 200; k++) { const t0 = now(); for (const e of men) advance(e); const t1 = now(); for (const e of men) poseWorld(e, W); a += t1 - t0; b += now() - t1; }
+  t.diagnostic(`step ${(a / 1e4).toFixed(2)} us, pose ${(b / 1e4).toFixed(2)} us per man`); assert.ok(a / 1e4 < 40 && b / 1e4 < 60);
 });

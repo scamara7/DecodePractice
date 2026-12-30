@@ -67,7 +67,7 @@
 //   speedNotes boolean (src/app/pace.js)
 //   camera (ids in CAMERAS)   camHeight 0..1   shake 0..1
 //   throwAssist 0..1   readClock boolean   openness boolean   art boolean (routes on the field)   hints 'auto'|'on'|'off'
-//   autoSprint boolean   haptics boolean   leftHanded boolean
+//   haptics boolean   leftHanded boolean
 //   master crowd hits field voices music  0..1   commentary 'voice'|'captions'|'off'   booth 0..1 how loud the announcers are
 //   draw [+] { w, h, fps, tier }  read only: the pixels really being drawn this second
 //
@@ -105,7 +105,7 @@ export const DEFAULT_SETTINGS = {
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60, speedNotes: true,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
   passing: 'tap', moves: 'swipe', handling: 'quick', contact: 'big',   // contact: how far a big hit throws a man, 'real' or 'big'
-  throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false, deadZone: 0.35,
+  throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', deadZone: 0.35,
   haptics: true, leftHanded: false, showPad: false,
   master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,
   draw: null,

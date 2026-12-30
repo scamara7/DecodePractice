@@ -33,7 +33,7 @@ async function choose(app, q, log, auto, build) {
   const { before } = app.pace; await build(app, log); if (!q.dynamic) return;
   let up = false;
   for (let round = 0; round < 4; round++) {
-    const ms = await timeGame(app), fit = fitPicture(ms, q.tier, q.targetFps); log.timed.push([q.tier, +ms.toFixed(1)]);
+    const ms = await timeGame(app), fit = fitPicture(ms, q.tier, q.targetFps, 1, q.ratio); log.timed.push([q.tier, +ms.toFixed(1)]);
     if (fit.tier !== q.tier && auto) { await app.changeTier(fit.tier); await build(app, log); up = true; continue; }
     // far faster than its name let us hope: a desktop card behind a browser that hides it
     if (auto && !up && !before && q.tier === 'medium' && !q.hints.mobile && ms * 7 < 1000 / q.targetFps) { up = true; await app.changeTier('high'); await build(app, log); continue; }
@@ -52,20 +52,21 @@ export class Beat {
   }
 }
 
-/** What the parts of a picture cost on the graphics chip itself, in milliseconds. Chrome and Edge on a computer can tell; elsewhere nothing is noted. */
+/** What a picture costs on the graphics chip itself, whole and part by part, in milliseconds. Chrome and Edge on a computer can tell; elsewhere nothing is noted. */
 class Stopwatch {
-  constructor(app) { this.app = app; this.gl = app.renderer.getContext(); this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.asked = []; this.part = ''; this.off = null; this.left = { line: 6, play: 6 }; }
+  constructor(app) { this.app = app; this.gl = app.renderer.getContext(); this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.asked = []; this.part = ''; this.off = null; this.left = { line: 12, play: 12 }; }
   /** From here on the chip works for this part. */
   to(when, part) {
     if (part === this.part) return; const { gl, ext } = this; if (this.part) gl.endQuery(ext.TIME_ELAPSED_EXT); this.part = part; if (!part) return;
     const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); this.asked.push([when, part, q]);
   }
-  /** Has the next picture timed, a few times at the line and a few in a play. What is drawn into the picture goes by its name; square targets hold shadows, all others belong to the passes after it. */
+  /** Has the next picture timed, a few times at the line and a few in a play, by turns in one piece and in parts: a coarse clock loses the ends of many small parts.
+   *  What is drawn into the picture goes by its name; square targets hold shadows, all others belong to the passes after it. */
   next(when) {
-    this.off?.(); if (!this.ext || !this.left[when]) return; this.left[when]--;
+    this.off?.(); if (!this.ext || !this.left[when]) return; const whole = this.left[when]-- % 2 === 0;
     const { renderer: r, scene } = this.app, { gl } = this, draw = r.renderBufferDirect;
-    r.renderBufferDirect = (...a) => { const t = r.getRenderTarget(); this.to(when, !t ? 'last' : t.texture === scene.userData.picture ? (a[4].name || 'other').split(' ')[0] : t.width === t.height ? 'shadows' : 'passes'); draw.apply(r, a); };
-    gl.blitFramebuffer = (...a) => { this.to(when, 'resolve'); Object.getPrototypeOf(gl).blitFramebuffer.apply(gl, a); };
+    r.renderBufferDirect = (...a) => { const t = r.getRenderTarget(); this.to(when, whole ? 'all' : !t ? 'last' : t.texture === scene.userData.picture ? (a[4].name || a[4].parent?.name || 'other').split(' ')[0] : t.width === t.height ? 'shadows' : 'passes'); draw.apply(r, a); };
+    gl.blitFramebuffer = (...a) => { this.to(when, whole ? 'all' : 'resolve'); Object.getPrototypeOf(gl).blitFramebuffer.apply(gl, a); };
     this.off = () => { this.off = null; this.to('', ''); r.renderBufferDirect = draw; delete gl.blitFramebuffer; };
   }
   /** The answers come some pictures later. */

@@ -9,10 +9,12 @@ import { createCity } from './stadium-city.js';
 import { breath } from '../core/breath.js';
 
 // haze: the air between the lens and the far stand, colour and share per metre. It is what makes a building look big.
+// spill: what the lamps over the field leave for the seats. Measured on a photo of a night game the crowd is (120, 103, 88), as bright as
+// the grass and warmer: the men stand out because they are sharp and clean, not because the house is dark.
 const TIMES = {
   day: { dark: 0, sun: [5.6, 5.15, 4.3], sunDir: [-0.52, 0.72, -0.38], sky: [0.98, 1.26, 1.72], bounce: [0.75, 0.85, 0.6], spill: [0, 0, 0], house: [0.35, 0.3, 0.24], haze: [0.42, 0.53, 0.70, 0.0009] },
-  dusk: { dark: 0.6, sun: [2.3, 1.15, 0.50], sunDir: [-0.75, 0.22, -0.55], sky: [0.27, 0.34, 0.60], bounce: [0.40, 0.33, 0.28], spill: [1.35, 1.32, 1.44], house: [1.0, 0.72, 0.45], haze: [0.24, 0.135, 0.105, 0.0011] },
-  night: { dark: 1, sun: [0, 0, 0], sunDir: [0.2, 0.9, 0.1], sky: [0.02, 0.03, 0.06], bounce: [0.42, 0.50, 0.36], spill: [2.75, 2.58, 2.40], house: [0.95, 0.72, 0.48], haze: [0.050, 0.074, 0.110, 0.0042] },
+  dusk: { dark: 0.6, sun: [2.3, 1.15, 0.50], sunDir: [-0.75, 0.22, -0.55], sky: [0.27, 0.34, 0.60], bounce: [0.52, 0.43, 0.36], spill: [2.70, 2.50, 2.55], house: [1.0, 0.72, 0.45], haze: [0.24, 0.135, 0.105, 0.0011] },
+  night: { dark: 1, sun: [0, 0, 0], sunDir: [0.2, 0.9, 0.1], sky: [0.02, 0.03, 0.06], bounce: [0.56, 0.66, 0.49], spill: [5.3, 4.75, 4.1], house: [1.36, 1.03, 0.70], haze: [0.062, 0.072, 0.088, 0.0027] },
 };
 
 export async function createStadium({ renderer, scene, home, away, quality = 'high', time = 'day' }) {

@@ -53,6 +53,7 @@ const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 const NUDGE = 0.02;              // of the stick's way past its dead zone: from here on he moves
 const DIG = 0.36;                // seconds in which a new direction gets everything his feet can give
 const TAKEN = 0.5;               // seconds in which a man who has just become his does not yet listen to where the thumb still points
+const AT_HIM = 2;               // metres from the man with the ball inside which nobody is taken away from the thumb any more
 const LET_GO = 0.45;             // seconds a runner coasts after the thumb has left the glass, before his own head takes over
 
 export function applyUser(sim, cmd, dt) {
@@ -161,7 +162,12 @@ function pocket(sim, e, name, a, yaw = 0) {
   else if (name === 'tuck') { play.charge = null; e.ai.runner = true; }
 }
 
+/** Hands on him: the same button knocks them away, best of all just when the two have met. Not by hammering on it. */
+const SHED = { every: 0.5, first: 0.45, best: 1.5, later: 0.8 };
+function shed(sim, g) { if (sim.t < (g.asked ?? 0)) return; g.asked = sim.t + SHED.every; g.next = 0; g.push = g.t < SHED.first ? SHED.best : SHED.later; }
+
 function defend(sim, e, name) {
+  if (e.engaged?.d === e && (name === 'tackle' || name === 'hitstick' || name === 'skill')) return shed(sim, e.engaged);
   if (name === 'skill' || name === 'tackle') { e.tackle = { on: sim.ball.holder, style: 'wrap', asked: true }; e.ai.sure = sim.t + SURE; launch(sim, e, false, 0.3); }
   else if (name === 'dive' || name === 'strip') e.tackle = { on: sim.ball.holder, style: name, asked: true };
   else if (name === 'hitstick') e.ai.launch = sim.t + EARLY;
@@ -227,8 +233,9 @@ function switchDefender(sim, cmd, side = 2) {
  * thumb when a pass is thrown that he cannot get to.
  */
 function relieve(sim, e, cmd, idle) {
-  const play = sim.play, c = sim.carrier(), b = sim.ball, A = play.relief || (play.relief = { next: 0, held: 0, ball: '' }); A.held = e.engaged || !fit(e) ? A.held + 1 : 0;
-  const flying = !c && b.state === 'air' && b.kind === 'pass', loose = !c && b.state === 'loose'; if (!flying && !loose && !(c && c.ai.runner) || sim.t < A.next) return; A.next = sim.t + 0.1;
-  const is = c ? `c${c.id}` : b.state, fresh = is !== A.ball; A.ball = is; const out = A.held > 24 || !fit(e), far = out ? 0.1 : fresh ? 0.25 : 0.5; if (!out && idle < 0.35 && !(fresh && flying)) return;
-  const d = chaser(sim, mine(sim), e); if (!d) return; const t = FIRST.t, own = fit(e) ? soon(sim, e) : 9; if (t > own - far || !out && idle < 0.35 && own < 1.6) return; give(sim, d, cmd); A.next = sim.t + 0.9; A.held = 0;
+  const play = sim.play, c = sim.carrier(), b = sim.ball, A = play.relief || (play.relief = { next: 0, held: 0, ball: '' }), flying = !c && b.state === 'air' && b.kind === 'pass', loose = !c && b.state === 'loose', at = c ? c.p : loose ? b.p : null;
+  if (at && (hypot2(at.x - e.p.x, at.z - e.p.z) < AT_HIM || c && c.touchedBy === e.id && sim.t - (c.touched ?? -9) < 0.6)) { A.held = 0; return; } A.held = e.engaged || !fit(e) ? A.held + 1 : 0; // he is where the ball is: this is his tackle, or his miss
+  if (!flying && !loose && !(c && c.ai.runner) || sim.t < A.next) return; A.next = sim.t + 0.1;
+  const is = c ? `c${c.id}` : b.state, fresh = is !== A.ball; A.ball = is; const out = A.held > 24 || !fit(e), free = idle > 0.35 || cmd.chase, far = out ? 0.1 : fresh ? 0.25 : 0.5; if (!out && !free && !(fresh && flying)) return;
+  const d = chaser(sim, mine(sim), e); if (!d) return; const t = FIRST.t, own = fit(e) ? soon(sim, e) : 9; if (t > own - far || !out && !free && own < 1.6) return; give(sim, d, cmd); A.next = sim.t + 0.9; A.held = 0;
 }

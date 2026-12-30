@@ -171,9 +171,9 @@ function composeBase(a, out) {
       const wj = b.w[j]; over += wj; if (wj < 0.004) continue; const k = a.engage * wj / over, src = j === 1 && b.side < 0 ? L.flip : L.data, p = L.poses[HOLDS[j]] * FRAME; mixLayer(out, src, p, POSE_BLOCK, k, 0); mixArm(out, src, p, 0, k); mixArm(out, src, p, 1, k);
     }
     // His weight goes from foot to foot, and in turns they shove: hips and chest go through the other man, who straightens and sinks onto his heels.
-    const beat = TAU * a.phase, legs = a.engage * a.M, over1 = Math.cos(beat - 1.75), hit = a.shove * a.engage; out[0] += 0.035 * over1 * legs; out[1] += (hit > 0 ? 0.015 : 0.055) * hit - 0.020 * Math.cos(2 * beat - 3.4) * legs; out[2] += 0.06 * hit;
+    const beat = TAU * a.phase, legs = a.engage * a.M, over1 = Math.cos(beat - 1.75), hit = a.shove * a.engage; out[0] += 0.035 * over1 * legs + b.x * a.engage; out[1] += (hit > 0 ? 0.015 : 0.055) * hit - 0.020 * Math.cos(2 * beat - 3.4) * legs; out[2] += 0.06 * hit;
     if (hit !== 0) { qAxis(tq, 0, 1, 0, 0, 0.07 * hit); qMul(tq, 4, tq, 0, out, F.pelvis); qCopy(out, F.pelvis, tq, 4); }
-    qAxis(tq, 0, 0, 1, 0, (b.yaw * 1.4 - 0.05 * Math.sin(beat)) * a.engage); qAxis(tq, 4, 1, 0, 0, (b.pitch * 1.4 + 0.045 * Math.sin(2 * beat) * a.M + 0.15 * a.shove) * a.engage); qAxis(tq, 8, 0, 0, 1, (b.roll * 1.4 - 0.05 * over1 * a.M) * a.engage); qMul(tq, 12, tq, 0, tq, 4); qMul(tq, 0, tq, 12, tq, 8); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4);
+    qAxis(tq, 0, 0, 1, 0, (b.yaw * 1.4 + b.turn - 0.05 * Math.sin(beat)) * a.engage); qAxis(tq, 4, 1, 0, 0, (b.pitch * 1.4 + 0.045 * Math.sin(2 * beat) * a.M + 0.15 * a.shove) * a.engage); qAxis(tq, 8, 0, 0, 1, (b.roll * 1.4 + b.tilt - 0.05 * over1 * a.M) * a.engage); qMul(tq, 12, tq, 0, tq, 4); qMul(tq, 0, tq, 12, tq, 8); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4); if (b.nod !== 0) pitch(out, F.head, b.nod * a.engage);
     for (let i = 0; i < 2; i++) { // he pushes off his toes, the back foot most
       const l = F.leg + i * F.legSize, heel = a.engage * clamp01(b.w[2] * 0.42 + b.w[1] * 0.25 + ((i === 0) === (b.side > 0) ? -0.1 : 0.22) * (b.w[1] + b.w[2])); if (heel > 0.004) { qAxis(tq, 0, 1, 0, 0, heel); qMul(tq, 4, tq, 0, out, l + 3); qCopy(out, l + 3, tq, 4); }
     }
@@ -363,7 +363,7 @@ export function stepAnim(e, dt) {
   a.drop = glide(a.sway, 4, (winds ? 0.4 : 1) * up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, Math.max(sp, 0.28 * Math.abs(fx), -0.28 * fz)), 28, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
-  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, shoves(e), 20, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
+  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, a.grapple.push, 26, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
   a.guard = damp(a.guard, set ? 1 : 0, 9, dt);
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.churn = damp(a.churn, digs ? 1 : 0, digs ? 16 : 6, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
   const sv = e.save && !e.body ? smoothstep(0, 0.09, e.save.t) * (1 - smoothstep(SAVE.dur - 0.1, SAVE.dur + 0.24, e.save.t)) : 0; a.save = damp(a.save, sv, 26, dt); if (sv > 0) { a.saveX = e.save.x * cy - e.save.z * sy; a.saveZ = e.save.x * sy + e.save.z * cy; }
@@ -541,12 +541,6 @@ function grip(e, a, sy, cy, dt) {
 }
 
 const opponent = (e) => { const g0 = e.engaged, o = g0.o === e ? g0.d : g0.o; return o && o.p ? o : null; };
-/** Nobody leans on the other man in peace: one throws his weight in, then the other one does. 1: he shoves right now, -1: he is shoved. */
-function shoves(e) {
-  const h = e.engaged.lead || e.engaged; if (!h.o || !h.d) return 0;
-  const t = (h.t ?? 0) * 1.35 + h.o.id * 0.37, u = t - Math.floor(t), k = smoothstep(0, 0.14, u) * (1 - smoothstep(0.22, 0.85, u));
-  return (Math.floor(t) % 2 === 0) === (h.d === e) ? k : -k;
-}
 /** In the middle of a swim or a rip: moves made with the arms, so the hands are off the other man and the feet under him. */
 const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip' || a.clip.spin) && a.actT < a.clip.dur * 0.75;
 
@@ -560,6 +554,7 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
       if (oa) { // palms on his breastplate; whoever is losing gets no further inside than the shoulder pads
         // (each stands half a man to his own left, so it is the left hand that comes to his middle)
         const P = oa.plate, u = a.grapple.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 * handHolds(a, s) : 0;
+        const b = a.grapple, k = b.arm[s]; if (k > 0.004) { const i = s * 3, lx = b.at[i] * sc, lz = fore + b.at[i + 2] * sc; x = lerp(x, e.p.x + lx * cy + lz * sy, k); y = lerp(y, e.p.y + sh + b.at[i + 1] * sc, k); z = lerp(z, e.p.z + lz * cy - lx * sy, k); w = lerp(w, 0.95, k); } // the hand is on its way back or chops
       }
     }
     if (a.save > 0.05 && (s === 0) === (e.ai.ballArm !== 'L')) { const dx = a.saveX * cy + a.saveZ * sy, dz = a.saveZ * cy - a.saveX * sy, k = 0.24 * sign; x = e.p.x + (dx * 0.46 + cy * k) * sc; z = e.p.z + (dz * 0.46 - sy * k) * sc; y = e.p.y + 0.06; w = Math.min(1, a.save * 1.4); } // the free hand goes to the turf

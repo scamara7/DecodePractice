@@ -6,6 +6,7 @@ import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
 import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
 import { INK } from './paint.js';
+import { stakes } from './coach.js';
 import { Replay } from './film.js';
 import { honour } from '../football/ai/after.js';
 
@@ -24,7 +25,7 @@ export class Show {
     this.box = { qb: P(), back: P(), deep: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.lastPhase = ''; this.blocked = 0; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.stake = ''; this.lastPhase = ''; this.blocked = 0; }
 
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
@@ -90,6 +91,7 @@ export class Show {
   news(g, dt) {
     if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
     if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
+    const now = g.phase === 'playcall' ? stakes(s) : null; if (now && this.stake !== `${D.length}${now.line}`) { this.stake = `${D.length}${now.line}`; this.strip = now; this.stripT = 7; }
     if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
     if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
   }
@@ -112,7 +114,7 @@ export class Show {
   context() {
     const { app, ctx: c, box: B } = this, d = app.director, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
     c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead' || !!(who && (who.body || who.state !== 'up')); c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line') for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep);
-    c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
+    c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who && d.shot !== 'line' ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
     c.landing = null; if (b.state === 'air' && b.target) { const L = B.landing; L.x = b.target.x; L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }

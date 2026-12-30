@@ -18,7 +18,7 @@ function habits(g, side) {
 
 /** Up to four calls worth making now, each with its reason. What is special about the moment comes first. */
 export function suggest(sim, side) {
-  const g = sim.game, long = g.toGoYards(), red = g.yardsToGoal(), out = [], h = habits(g, g.possession), often = (k) => h.n > 3 && h[k] / h.n, lead = g.score[g.possession] - g.score[1 - g.possession], late = (g.quarter === 2 || g.quarter >= 4) && g.clock < 120, name = sim.teams[1 - g.possession]?.city;
+  const g = sim.game, long = g.toGoYards(), red = g.yardsToGoal(), out = [], h = habits(g, g.possession), often = (k) => h.n > 3 && h[k] / h.n, lead = g.score[g.possession] - g.score[1 - g.possession], late = (g.quarter === 2 || g.quarter >= 4) && g.clock < 120 && !g.untimed(), name = sim.teams[1 - g.possession]?.city;
   const add = (id, why) => { if ((side === 'O' ? OFF : DEF)[id] && !out.some((x) => x.id === id) && out.length < HAND) out.push({ id, why }); };
   /** One of several that fit, a different one from play to play. */
   const one = (...list) => { for (let i = 0; i < list.length; i++) { const [id, why] = list[(g.playNo + i) % list.length]; if (!out.some((x) => x.id === id)) return add(id, why); } };
@@ -26,7 +26,7 @@ export function suggest(sim, side) {
     if (long <= 1.3) add('sneak', 'One yard. Get low behind the center and push.');
     if (red <= 3) { add('glpower', `Goal to go from the ${Math.max(1, Math.round(red))}. Three tight ends, a fullback and a guard who comes round.`); add('glflat', 'Everybody has to stop the run here. The fullback runs right past them.'); add('dive', 'Pads down, straight ahead.'); }
     else if (red <= 9) one(['spacing', 'Not much field left behind them. Three men close together, one defender in between.'], ['whip', 'He goes in with the traffic and comes back out. There is no safety to help so close to the goal line.'], ['smash', 'The corner of the end zone is the one place nobody can help.']);
-    if (g.quarter >= 4 && g.clock < 240 && lead > 0) { add('duo', 'You are ahead. Every run takes forty seconds off the clock.'); add('powero', 'Follow the guard, stay in bounds, go down with the ball.'); }
+    if (g.quarter >= 4 && g.clock < 240 && lead > 0 && !g.untimed()) { add('duo', 'You are ahead. Every run takes forty seconds off the clock.'); add('powero', 'Follow the guard, stay in bounds, go down with the ball.'); }
     else if (late && lead <= 0 && red > 9) { add('deepouts', 'Catch it, turn, step out. The clock stops at the sideline.'); add('hitches', 'If the corners play off, take the free yards and get up to the line.'); add('verts', 'They have to cover the whole field. Four men going deep.'); }
     if (long <= 3 && red > 3) one(['duo', `${yards(long)} to get. Two double teams push the pile forward.`], ['powero', `${yards(long)} to get. Pull the guard and follow him.`], ['iso', 'The fullback takes the linebacker, you take the yards.']);
     if (g.down === 2 && long <= 4 && red > 25) one(['papost', 'Second and short is a free shot. Miss, and you still have third down.'], ['sluggo', 'Second and short is a free shot. He has seen the slant all day.'], ['leak', 'They expect a run. Somebody they forget slips out of the back door.']);

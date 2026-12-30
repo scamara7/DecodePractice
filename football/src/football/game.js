@@ -314,7 +314,7 @@ export class Game {
   runoff(how = Coach.pace(this)) {
     if (!this.clockRunning) return; const s = this.sim.settings, real = Coach.PACE[how] * s.quarterLen / 900; if (this.sinceWhistle < real) { const c = this.clock, m = this.mark(); this.clock = Math.max(0, c - (real - this.sinceWhistle)); if (c > m && this.clock <= m) this.clock = m; }
   }
-  mark() { return (this.quarter === 2 || this.quarter === 4) && !this.warned[this.quarter] ? twoMinuteMark(this.sim.settings.quarterLen) : -1; }
+  mark() { return !this.sim.settings.quick && (this.quarter === 2 || this.quarter === 4) && !this.warned[this.quarter] ? twoMinuteMark(this.sim.settings.quarterLen) : -1; }
   runClock(dt) {
     const m = this.mark(), was = this.clock; this.clock -= dt;
     if (was > m && this.clock <= m && this.phase !== 'live') { this.clock = m; this.warning(); }
@@ -414,7 +414,7 @@ export class Game {
     const n = this.up; if (this.sim.settings.quick && this.quarter > 4 && n && n.fresh && n.next !== 'try') { this.up = null; return this.shootout(this.sim.play.offTeam); }
     const last = this.quarter >= 4, lead = n && n.next === 'try' ? this.score[n.t] - this.score[1 - n.t] : 0;
     if (this.quarter >= 5 && n && (n.next !== 'try' || lead > 0) && overtimeDecided(this.score, this.had)) return this.over();
-    if (this.clock <= 0 && !(n && n.untimed) && !(n && n.next === 'try' && !(last && (lead > 0 || lead < -2)))) { this.endQuarter(); if (this.phase !== 'dead') return; }
+    if (this.clock <= 0 && !this.untimed() && !(n && n.untimed) && !(n && n.next === 'try' && !(last && (lead > 0 || lead < -2)))) { this.endQuarter(); if (this.phase !== 'dead') return; }
     this.up = null; this.trying = null; this.kickCalled = null; if (n) this.begin(n); else this.playCall();
   }
   /** Set up what the ruling says. Spots are yards from that team's own goal line. */

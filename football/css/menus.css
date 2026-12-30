@@ -250,7 +250,7 @@
 [data-layout=short] .title-top { width: 13.5rem; margin: 0 0 calc(var(--sb) + 1.3rem) calc(var(--sl) + 1.4rem); }
 [data-layout=short] .title-stage { left: 18%; right: calc(21.5rem + var(--sr)); top: .4rem; bottom: 0; }
 [data-layout=short] .menu { align-self: stretch; width: calc(21.5rem + var(--sr)); grid-template-rows: 1fr repeat(3, auto); padding: var(--st) var(--sr) var(--sb) 0; }
-[data-layout=short] .menu .go-now { padding-left: 1.3rem; }
+[data-layout=short] .menu .go-now { padding-left: 1.3rem; } [data-layout=short] .bill-t b { font-size: min(1.2rem, calc(10.6rem / var(--n))); }
 [data-layout=short] .item { min-height: 3.2rem; padding-top: .2rem; padding-bottom: .2rem; }
 [data-layout=short] .item b { font-size: 1.3rem; }
 [data-layout=short] .item span { font-size: .9rem; line-height: 1.1; }

@@ -179,7 +179,7 @@ export function createUI(rootElement, bus) {
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
-    else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack');
+    else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack'); else if (name === 'two') bus.emit('goForTwo');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
     else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }

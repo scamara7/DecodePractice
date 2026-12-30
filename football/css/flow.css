@@ -48,11 +48,16 @@
 
 /* ---- what it was worth: a moment after the whistle, on the edge where the next cards will lie ---- */
 .result.brief { border-top: 0; } .result.brief :is(.res-gauges, .res-coach, .res-who, .res-rows) { display: none; }
-.result.brief .res-act :is([data-ui=film], .again) { display: none; }
+.result.brief .res-act :is([data-ui=film], .again) { display: none; } .res-act .two, .res-act.may2 [data-ui=film] { display: none; } .res-act.may2 .two { display: inline-flex; } .two > .n { font-size: 1.6rem; line-height: .8; color: var(--flag); }
 .ui:not([data-layout=wide]) .result.brief.show { display: grid; grid-template: 'head act' auto / minmax(0, 1fr) auto; background: rgba(12, 12, 13, .86); box-shadow: inset .4rem 0 0 var(--team); animation: worth .16s cubic-bezier(.2, .8, .2, 1); }
 .ui:not([data-layout=wide]) .brief .res-head { grid-area: head; gap: .8rem; padding: .7rem .4rem .75rem 1.1rem; } .ui:not([data-layout=wide]) .brief .res-fig { font-size: 5rem; } .ui:not([data-layout=wide]) .brief .res-head h2 { font-size: 1.75rem; line-height: 1; }
 .ui:not([data-layout=wide]) .brief .res-act { grid-area: act; display: flex; width: auto; } .ui:not([data-layout=wide]) .brief .res-act .btn { min-height: 100%; background: none; padding: 0 .9rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .85rem; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
 .brief[data-tone=flag] { box-shadow: inset .4rem 0 0 var(--flag) !important; }
+/* Points and takeaways get their team's colour, a line of their own for what can be done now, and nothing else. */
+.ui:not([data-layout=wide]) .result.brief.show[data-tone=big] { grid-template: 'head' auto 'act' auto / minmax(0, 1fr); background: var(--team); color: var(--on-team); box-shadow: none; }
+.ui:not([data-layout=wide]) .brief[data-tone=big] .res-head { padding: .8rem 1.1rem .75rem; } .ui:not([data-layout=wide]) .brief[data-tone=big] .res-fig { display: none; }
+.ui:not([data-layout=wide]) .brief[data-tone=big] .res-head h2 { font-size: 3.1rem; font-weight: 900; font-stretch: 100%; letter-spacing: -.035em; } .ui:not([data-layout=wide]) .brief[data-tone=big] .res-head p { margin-top: .2rem; font-size: 1.2rem; font-weight: 700; color: inherit; }
+.ui:not([data-layout=wide]) .brief[data-tone=big] .res-act { gap: 1px; } .ui:not([data-layout=wide]) .brief[data-tone=big] .res-act .btn { flex: 1; flex-direction: row; gap: .55rem; min-height: 3.6rem; background: rgba(12, 12, 13, .82); color: var(--paper); font-size: 1.1rem; }
 [data-layout=short] .result.brief.show { right: auto; min-width: 26rem; } [data-layout=short] .brief .res-fig { font-size: 4.2rem !important; } [data-layout=short] .brief .res-head { padding: .45rem .4rem .5rem 1.1rem !important; }
 @keyframes worth { from { transform: translateX(-1.5rem); opacity: 0; } }
 /* ... and one line of it over the next cards. */

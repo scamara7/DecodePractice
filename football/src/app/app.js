@@ -136,7 +136,7 @@ export class App {
     on('quit', () => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = taught ? 'school' : back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { if (!this.show.skip()) G().skip?.(); }); on('replay', () => this.show.replay(true));
-    on('giveBack', () => { G().giveBack(); if (++this.gave >= 2 && this.settings.defense !== 'none') { this.setSetting('defense', 'none'); this.session.sim.settings.defense = 'none'; this.ui?.toast('Their ball is told from now on. Settings bring it back.', 3); } }); on('snap', () => G().snap()); on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
+    on('goForTwo', () => { G().wants2 = true; b.emit('next', {}); }); on('giveBack', () => { G().giveBack(); if (++this.gave >= 2 && this.settings.defense !== 'none') { this.setSetting('defense', 'none'); this.session.sim.settings.defense = 'none'; this.ui?.toast('Their ball is told from now on. Settings bring it back.', 3); } }); on('snap', () => G().snap()); on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
     on('choose', ({ id }) => G().choose(id));
     on('audible', ({ id }) => G().audible(id)); on('hotRoute', ({ id, route }) => G().hotRoute(id, route));
     on('flipPlay', () => G().flipCall?.());

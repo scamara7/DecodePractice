@@ -25,6 +25,7 @@
 [data-layout=short] .air[data-type=strip] { flex: 0 1 auto; min-width: 0; }
 [data-layout=short] .air[data-type=strip] .air-txt { display: flex; gap: .7rem; align-items: baseline; white-space: nowrap; }
 [data-layout=short] .air[data-type=strip] .air-txt h3 { flex: none; font-size: 1.05rem; } [data-layout=short] .air[data-type=strip] .air-txt p { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.air.hot { --dim: #2c2600; color: var(--ink); } .air.hot .air-in { background: var(--flag); } .air.hot .air-txt h3 { font-weight: 880; } .air.hot .air-txt p { font-weight: 700; }
 .air[data-type=title] .air-in { display: block; background: none; }
 .air-match > div { display: flex; align-items: center; gap: .9rem; padding: .7rem .9rem; }
 .air-match svg { width: 4rem; height: 4rem; flex: none; display: block; }

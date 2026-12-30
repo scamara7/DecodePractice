@@ -7,7 +7,7 @@ import { part } from '../../sim/blocks.js';
 import { letGo, BEATEN } from '../../sim/tackle.js';
 import { PART } from '../../sim/body.js';
 import { headingOf, hypot2, clamp, clamp01, lerp, smoothstep, wrap } from '../../core/math.js';
-import { BALL, FIELD } from '../../core/units.js';
+import { BALL, FIELD, YD } from '../../core/units.js';
 
 const _p = { x: 0, z: 0 };
 
@@ -61,6 +61,8 @@ function cast(sim, g, H) {
   } else if (missed) {
     const to = sim.players[p.thrown?.to], dd = to ? team(1 - off).sort((a, b) => away(a, to) - away(b, to)) : []; if (to && dd[0] && away(dd[0], to) < 3.2) { give(dd[0], 'noGood', 0.12); if (dd[1]) give(dd[1], own(dd[1], g, 16) < 0.5 ? 'pointing' : 'clapping', 0.2); }
     if (to) { const k = own(to, g, 16); give(to, k < 0.4 ? 'noFlag' : 'damn', 0.25); } const q = sim.players[p.qb]; if (own(q, g, 16) < 0.55) give(q, 'damn', 0.2);
+  } else if (r.why === 'penalty') { // everybody looks at the one man; the one across from him has seen it too
+    const q = sim.players[g.lastFlag?.who ?? -1]; if (q) { const A = team(1 - q.team).sort((a, b) => away(a, q) - away(b, q)), M = team(q.team).sort((a, b) => away(a, q) - away(b, q)).filter((e) => e !== q); give(q, own(q, g, 16) < 0.6 ? 'damn' : 'noFlag', 0.35); give(A[0], 'pointing', 0.05); if (A[1]) give(A[1], 'clapping', 0.4); if (M[0]) give(M[0], own(M[0], g, 16) < 0.5 ? 'damn' : 'clapping', 0.7); give(sim.players[p.qb], 'clapping', 0.8); }
   } else { const A = team(off).slice(0, 5), B = team(1 - off).slice(0, 4); for (const e of A) if (own(e, g, 16) < (r.yards > 5 ? 0.5 : 0.2)) give(e, 'clapping', 0.3); if (r.yards < 2.5 && B[0]) give(B[0], own(B[0], g, 16) < 0.6 ? 'joyPump' : 'joyLoud', 0.15); }
   return C;
 }
@@ -74,14 +76,17 @@ function place(sim, e, out) {
 
 /**
  * Where he goes when nobody huddles: to his own side of the ball, spread out, in the order in which they stand now, so that nobody has
- * to go through a team mate. After a kick or when the ball changes hands both teams leave for their benches.
+ * to go through a team mate. After a kick or when the ball changes hands both teams leave for their benches. After a flag before the snap
+ * they line up again as they were, some yards on.
  */
 function home(sim, e, out) {
   const g = sim.game, p = sim.play, r = g.result; if (!sim.settings.quick || !r) return place(sim, e, out);
   if (p.lanesOf !== r) { p.lanesOf = r; p.lanes = []; for (const t of [0, 1]) sim.players.filter((q) => q.onField && q.team === t).sort((a, b) => a.p.x - b.p.x || a.id - b.id).forEach((q, k, all) => { p.lanes[q.id] = k - (all.length - 1) / 2; }); }
   const k = p.lanes[e.id] ?? 0, by = r.by >= 0 ? sim.players[r.by].p : sim.ball.p, lim = FIELD.END_Z - 1.5, side = (e.team === p.offTeam ? -1 : 1) * p.dir;
-  if (r.kick || r.turnover) { out.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W + 1); out.z = clamp(by.z * 0.7 + k * 1.7, -24, 24); out.yaw = headingOf(-out.x, 0); return out; }
-  out.x = clamp(by.x * 0.8 + k * 2.4, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); out.z = clamp(by.z + side * (5 + 3.5 * own(e, g, 13)), -lim, lim); out.yaw = side > 0 ? headingOf(0, -p.dir) : headingOf(0, p.dir); return out;
+  const n = r.why === 'penalty' && g.up?.next === 'scrimmage' && g.up.t === p.offTeam ? g.up : null, los = n ? p.dir * (n.spot - 50) * YD : by.z, was = e.ai.home;
+  if (n && !r.t && was && g.lastFlag?.when === 'dead') { out.x = was.x; out.z = clamp(was.z + los - p.losZ, -lim, lim); out.yaw = was.yaw; return out; }
+  if (!n && (r.kick || r.turnover)) { out.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W + 1); out.z = clamp(by.z * 0.7 + k * 1.7, -24, 24); out.yaw = headingOf(-out.x, 0); return out; }
+  out.x = clamp(by.x * 0.8 + k * 2.4, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); out.z = clamp(los + side * (5 + 3.5 * own(e, g, 13)), -lim, lim); out.yaw = side > 0 ? headingOf(0, -p.dir) : headingOf(0, p.dir); return out;
 }
 
 /** The whistle: everybody lets go of everybody. Two men who were locked up push off each other and take a step back. */

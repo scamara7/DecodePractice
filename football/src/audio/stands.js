@@ -42,6 +42,10 @@ export class Stands {
       case 'safety': return e.team === HOME ? cheer(0, 0.95, 1) : groan(0.95);
       case 'firstDown': return homeBall ? (g.down >= 3 ? cheer(1, 0.7, 0.65) : { clip: g.result && g.result.yards > 14 ? 'cheer' : 'clap', pick: 2, gain: g.result && g.result.yards > 14 ? 0.6 : 0.6, wait: 0.1 }) : g.down >= 3 ? groan(0.6) : null;
       case 'flag': return homeBall === (e.by >= 0 && P[e.by] ? P[e.by].team === HOME : true) ? { clip: 'boo', gain: 0.5, wait: 0.5 } : null;
+      case 'paper': { // a drive that is told in seconds: the stands have seen it all the same
+        const h = e.team === HOME; if (e.td) return h ? cheer(0, 1, 1) : groan(1); if (e.good !== undefined) return e.good === h ? cheer(e.how === 'try' ? 2 : 1, e.how === 'try' ? 0.4 : 0.8, e.how === 'try' ? 0.35 : 0.75) : groan(e.how === 'try' ? 0.3 : 0.7);
+        return e.how === 'int' || e.how === 'fumble' ? (h ? groan(1) : cheer(0, 0.95, 1)) : e.how === 'sack' ? (h ? groan(0.5) : cheer(1, 0.7, 0.6)) : e.how === 'punt' && !h ? cheer(2, 0.5, 0.5) : null;
+      }
       case 'final': return g.score[0] > g.score[1] ? cheer(0, 1, 1) : g.score[0] < g.score[1] ? null : null;
       case 'kickoff': return { clip: 'cheer', pick: 2, gain: 0.45, wait: 0 };
       default: return null;

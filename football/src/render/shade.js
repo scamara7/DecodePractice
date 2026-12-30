@@ -109,7 +109,7 @@ void main() {
     vec3 up = shift(uArms[i].xy); float through = 1., a = 0.;
     for (int j = 1; j <= STEPS; j++) {
       float b = rise(float(j) / float(STEPS)), h = (a + b) * .5;
-      through *= 1. - blocks(slab(here + up * h, log2(.03 + .14 * h)), a, b); a = b;          // lamps stand in long rows: shadows soften away from the feet
+      through *= 1. - blocks(slab(here + up * h, log2(.025 + .085 * h)), a, b); a = b;          // lamps stand in long rows: shadows soften away from the feet
     }
     light += uArms[i].z * through; total += uArms[i].z;
   }

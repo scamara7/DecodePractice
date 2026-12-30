@@ -191,7 +191,7 @@ void main() {
   // mowing: every other five yards the blades lie the other way, light when they lean away from the eye
   float cell = p.y / ${f(5 * YD)}, edge = w.y / ${f(5 * YD)} * .7 + .045, tri = abs(fract((cell + (fine - .5) * .05) * .5) - .5) * 2.;
   float band = smoothstep(.5 - edge * .5, .5 + edge * .5, tri) * 2. - 1.;
-  float lean = band * V.z; float mow = (band * .050 - lean * .075 * smoothstep(.95, .4, V.y)) * (1. - .55 * uPlastic);
+  float lean = band * V.z; float mow = (band * .085 - lean * .115 * smoothstep(.95, .4, V.y)) * (1. - .55 * uPlastic);
   if (!field) mow = -.05;
   // A sports camera sees turf far more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
   vec3 deep = mix(vec3(.094, .166, .042), vec3(.077, .095, .030), uPlastic), pale = mix(vec3(.150, .228, .060), vec3(.122, .144, .049), uPlastic);

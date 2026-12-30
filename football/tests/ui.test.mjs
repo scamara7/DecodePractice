@@ -142,11 +142,12 @@ test('hold and let go to throw; losing the window lets go of everything without 
   assert.deepEqual(r.take('pass'), ['chargeStart', 'chargeCancel']); assert.equal(r.input.poll('pass').moveY, 0);
 });
 
-test('two thumbs: the left one runs and sprints at the edge, the right one flicks', () => {
+test('two thumbs: the left one runs, all out by itself, and the right one swipes; in the pocket a short push is a step and a long one a run', () => {
   const r = rig();
   r.input.poll('run');
   r.touch('pointerdown', 1, 90, 700); r.touch('pointermove', 1, 90, 675);
-  let c = r.input.poll('run'); assert.ok(c.moveY > 0.3 && c.moveY < 0.8 && c.sprint === 0, `${c.moveY}`);
+  let c = r.input.poll('run'); assert.ok(c.moveY > 0.4 && c.moveY < 0.85 && c.sprint === 1, `${c.moveY}`);
+  assert.equal(r.input.poll('pass').sprint, 0); r.touch('pointermove', 1, 90, 650); assert.equal(r.input.poll('pass').sprint, 1);
   r.touch('pointermove', 1, 90, 640); c = r.input.poll('run'); assert.equal(c.sprint, 1); assert.ok(c.moveY > 0.99);
   r.touch('pointerdown', 2, 300, 600); r.touch('pointermove', 2, 250, 605); r.touch('pointermove', 2, 200, 605); r.touch('pointerup', 2, 200, 605);
   assert.deepEqual(r.take('run'), ['jukeL']); assert.equal(r.input.poll('run').sprint, 1);

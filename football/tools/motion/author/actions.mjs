@@ -522,6 +522,6 @@ export const POSES = {
   clinch: extend(READY, { hips: [0, 0.76, 0], turn: [42, 0, 0], spine: [12, 0, 0], look: [0, 1.25, 7], ...wrap(0.36, 0.08, 1.46), curl: [0.6, 0.6] }),
   clinchLow: extend(READY, { hips: [0, 0.55, 0], turn: [64, 0, 0], spine: [10, 0, 0], look: [0, 0.9, 6], ...wrap(0.36, 0.08, 1.56), curl: [0.7, 0.7] }),
   // The runner with somebody on his back: pads down, both arms over the ball, chest over the driving knee.
-  fightL: mirror(extend(CARRY, { hips: [0, 0.80, 0], turn: [36, 0, 0], spine: [18, 0, 0], look: [0, 1.1, 7], L: ARM.coverL })),
-  fightR: extend(CARRY, { hips: [0, 0.80, 0], turn: [36, 0, 0], spine: [18, 0, 0], look: [0, 1.1, 7], L: ARM.coverL }),
+  fightL: mirror(extend(CARRY, { hips: [0, 0.80, 0.02], turn: [22, 0, 0], spine: [16, 0, 0], look: [0, 1.1, 7], L: ARM.coverL })),
+  fightR: extend(CARRY, { hips: [0, 0.80, 0.02], turn: [22, 0, 0], spine: [16, 0, 0], look: [0, 1.1, 7], L: ARM.coverL }),
 };

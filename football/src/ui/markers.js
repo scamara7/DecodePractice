@@ -9,7 +9,7 @@
 
 import { node, refs, textCell, htmlCell, varCell, classCell, moveCell, scaleCell, attrCell, slideCell, lineCell, fixed, clamp } from './dom.js';
 import { box, free, nearest } from './places.js';
-import { padGlyph, keyGlyph } from './prompts.js';
+import { padGlyph, keyGlyph, badged } from './prompts.js';
 
 /** The button that throws to a man, for whatever is in the player's hands. */
 export const manGlyph = (env, x) => { const id = `man${env.device === 'pad' ? x.man : x.order}`; return env.device === 'touch' || env.device === 'pad' && !x.man ? `<b class="rd-n">${x.order || ''}</b>` : env.device === 'pad' ? padGlyph(env.pads[id], env.brand) : keyGlyph(env.keys[id]); };
@@ -45,7 +45,7 @@ export function createMarkers(env) {
 
   const slots = [], blocks = [], boxes = [], aside = box(0, 0, 0, 0);
   function update(m, dt) {
-    const p = m.passing, pre = m.mode === 'offPre', active = p && (pre || m.mode === 'pass' || m.mode === 'air' || m.hands === 'rpo') && !m.playSheet && !m.film && !m.result;
+    const p = m.passing, pre = m.mode === 'offPre', active = p && !badged(env, m) && (pre || m.mode === 'pass' || m.mode === 'air' || m.hands === 'rpo') && !m.playSheet && !m.film && !m.result;
     const { w, h, rem } = env.layout, big = env.layout.kind === 'wide', thumbs = env.device === 'touch' && env.layout.kind !== 'wide', jaw = JAW * rem / 16, I = env.inside;
     // The ruler beside the quarterback. It appears with the first ounce of pressure on the button. Under a thumb it stands
     // above the button that is held, where the buttons for the next read were: nobody can reach them now.

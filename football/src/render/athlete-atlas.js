@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import { TEAMS } from '../football/teams.js';
 import { logoSVG } from '../football/logos.js';
-import { loadTexture } from './pictures.js';
+import { beside } from '../core/beside.js';
+import { alphaOf, loadTexture, signedDistance } from './pictures.js';
 
 export const DIGIT = { w: 96, h: 144, reach: 14, tall: 114, styles: 8, rows: 9 };   // cell size, reach of the distance field, height of a numeral in texels; the last row holds the marks
 export const MARK = { shield: 0, crest: 1, captain: 2, star: 3, maker: 4, patch: 5, season: 6 };
 export const NAME = { w: 288, h: 48, reach: 6 };                // team words on the helmet
-export const PLATE = { w: 320, h: 40, reach: 6, tall: 34, metre: 0.0017 };   // names on the back: capitals 34 texels tall, a texel is 1.7 millimetres of cloth
+export const PLATE = { w: 320, h: 40, rows: 100, reach: 6, tall: 34, metre: 0.0017 };   // names on the back: capitals 34 texels tall, a texel is 1.7 millimetres of cloth; room for two squads
+const short = (name) => name.toUpperCase().slice(0, 16);
 export const LOGO = { size: 480, cols: 4, rows: 2 };
 export const WORDS = TEAMS.length;                              // rows of the team names on the bumpers
 // How wide each numeral is, in texels, so that two of them stand as close as a tailor would sew them: printed by tools/look/make-digits.py
@@ -28,32 +30,6 @@ export function digitPlaces(id, n) {
   return [(a - all) / 2 / DIGIT.h, (all - b) / 2 / DIGIT.h];
 }
 
-const work = {};                                               // buffers to calculate in, kept
-/** Distance to the nearest set cell, squared, in place along both axes (Felzenszwalb and Huttenlocher). */
-function transform(f, w, h) {
-  const n = Math.max(w, h), { v, z, g } = work.line?.v.length >= n ? work.line : work.line = { v: new Int32Array(n), z: new Float64Array(n + 1), g: new Float64Array(n) };
-  const line = (at, step, len) => {
-    for (let i = 0; i < len; i++) g[i] = f[at + i * step];
-    let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
-    for (let q = 1; q < len; q++) {
-      let s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]);
-      while (s <= z[k]) { k--; s = (g[q] + q * q - g[v[k]] - v[k] * v[k]) / (2 * q - 2 * v[k]); }
-      v[++k] = q; z[k] = s; z[k + 1] = 1e20;
-    }
-    for (let q = 0, j = 0; q < len; q++) { while (z[j + 1] < q) j++; f[at + q * step] = (q - v[j]) ** 2 + g[v[j]]; }
-  };
-  for (let x = 0; x < w; x++) line(x, w, h);
-  for (let y = 0; y < h; y++) line(y * w, 1, w);
-}
-
-/** Coverage (0..255 in the alpha channel of a canvas) to a distance field of the same size, 128 on the edge. How far a texel is covered says where in it the edge runs. */
-export function distanceField(rgba, w, h, reach, out, at, stride) {
-  const n = w * h, { inn, outs } = work[n] ||= { inn: new Float64Array(n), outs: new Float64Array(n) };
-  for (let i = 0; i < n; i++) { const a = rgba[i * 4 + 3], d = a / 255 - 0.5; inn[i] = a === 255 ? 1e12 : d > 0 ? d * d : 0; outs[i] = a === 0 ? 1e12 : d < 0 ? d * d : 0; }
-  transform(inn, w, h); transform(outs, w, h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = y * w + x; out[at + y * stride + x] = Math.max(0, Math.min(255, Math.round(128 + (Math.sqrt(inn[k]) - Math.sqrt(outs[k])) / reach * 127))); }
-}
-
 function board(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); }
 function singleChannel(w, h, mips) {
   const t = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat, THREE.UnsignedByteType);
@@ -64,9 +40,9 @@ function singleChannel(w, h, mips) {
 const picture = async (base, name, flip = false) => { const t = await loadTexture(new URL(name, base), flip); t.anisotropy = 4; return t; };
 
 export class Atlas {
-  constructor(people) {
-    this.names = singleChannel(PLATE.w, PLATE.h * people, true);
-    this.rows = people; this.sewn = new Map();                 // name -> { row, width }, the one that has rested longest first
+  constructor() {
+    this.names = singleChannel(PLATE.w, PLATE.h * PLATE.rows, true);
+    this.sewn = new Map(); this.free = Array.from({ length: PLATE.rows }, (_, i) => i);      // name -> { row, width in metres }, the one that has rested longest first; rows nobody needs
     this.words = singleChannel(NAME.w, NAME.h * WORDS, true);
     this.logos = null;
   }
@@ -90,12 +66,27 @@ export class Atlas {
     const both = await Promise.all([picture(base, `faces${size}.webp`), picture(base, `arms${size}.webp`)]); both[0].colorSpace = THREE.SRGBColorSpace; return both;
   }
 
-  /** Sews a name into a row of its own: all capitals the same height, long names in narrower letters. Returns { row, width in metres }.
-   *  It stays there until the room is needed, so that nobody has to be sewn again when he comes back onto the field. */
-  drawName(text) {
-    const up = text.toUpperCase().slice(0, 16), known = this.sewn.get(up); if (known) { this.sewn.delete(up); this.sewn.set(up, known); return known; }
-    let row = this.sewn.size; if (row >= this.rows) { const [longest, plate] = this.sewn.entries().next().value; this.sewn.delete(longest); row = plate.row; }
-    const { w, h, reach, tall } = PLATE, ctx = this.plateBoard ||= board(w, h), most = 0.355 / PLATE.metre;
+  /** The plate with a name: { row, width in metres }. It keeps its row until the room is needed. */
+  plate(text) {
+    const up = short(text), known = this.sewn.get(up); if (known) { this.sewn.delete(up); this.sewn.set(up, known); return known; }
+    if (!this.free.length) { const [longest, old] = this.sewn.entries().next().value; this.sewn.delete(longest); this.free.push(old.row); }
+    const { w, h, reach } = PLATE, ctx = this.plateBoard ||= board(w, h); ctx.clearRect(0, 0, w, h); const plate = { row: this.free.pop(), width: this.letter(ctx, up, 0) };
+    this.names.image.data.set(signedDistance(alphaOf(ctx, w, h), w, h, reach), plate.row * w * h); this.names.needsUpdate = true; this.sewn.set(up, plate); return plate;
+  }
+
+  /** Sews the names of everybody who may come onto the field, before the first of them does: a handful of new men between two plays
+   *  would cost a phone several pictures. The long calculation runs on another core. */
+  async expect(names) {
+    const { w, h, reach } = PLATE, wanted = new Set(names.map(short)), fresh = [...wanted].filter((t) => !this.sewn.has(t)); if (!fresh.length) return;
+    for (const [t, old] of this.sewn) { if (this.free.length >= fresh.length) break; if (!wanted.has(t)) { this.sewn.delete(t); this.free.push(old.row); } }
+    fresh.length = Math.min(fresh.length, this.free.length); const all = h * fresh.length, ctx = board(w, all), plates = fresh.map((t, k) => { const plate = { row: this.free.pop(), width: this.letter(ctx, t, k * h) }; this.sewn.set(t, plate); return plate; });
+    const found = await beside(signedDistance, alphaOf(ctx, w, all), w, all, reach); this.names.needsUpdate = true;
+    plates.forEach((plate, k) => { if (this.sewn.get(fresh[k]) === plate) this.names.image.data.set(found.subarray(k * w * h, (k + 1) * w * h), plate.row * w * h); });
+  }
+
+  /** Writes a name on a canvas, y dots down: all capitals the same height, long names in narrower letters. Returns its width in metres. */
+  letter(ctx, up, y) {
+    const { w, h, tall } = PLATE, most = 0.355 / PLATE.metre;
     let track = 5, wide = 0, letters = [];
     for (const cut of ['condensed', 'extra-condensed']) {                    // set letter by letter, so that the space between them can shrink before they do
       ctx.font = `${cut} 800 100px ${this.font}`; const m = ctx.measureText('H'), size = 100 * tall / (m.actualBoundingBoxAscent || 69);
@@ -103,21 +94,19 @@ export class Atlas {
       wide = letters.reduce((a, b) => a + b, 0); track = Math.max(1.5, Math.min(5, (most - wide) / Math.max(1, up.length - 1))); if (wide + track * (up.length - 1) <= most) break;
     }
     const full = wide + track * (up.length - 1), fit = Math.min(1, most / full); let x = 0;
-    ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.save(); ctx.translate((w - full * fit) / 2, (h + tall) / 2); ctx.scale(fit, 1); letters.forEach((a, k) => { ctx.fillText(up[k], x, 0); x += a + track; }); ctx.restore();
-    distanceField(ctx.getImageData(0, 0, w, h).data, w, h, reach, this.names.image.data, row * w * h, w); this.names.needsUpdate = true;
-    const plate = { row, width: full * fit * PLATE.metre }; this.sewn.set(up, plate); return plate;
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.save(); ctx.translate((w - full * fit) / 2, y + (h + tall) / 2); ctx.scale(fit, 1); letters.forEach((a, k) => { ctx.fillText(up[k], x, 0); x += a + track; }); ctx.restore();
+    return full * fit * PLATE.metre;
   }
 
   /** The word of a team as a distance field in row i of a picture. */
   write(to, i, up) {
-    const { w, h, reach } = NAME, ctx = this.nameBoard ||= board(w, h), data = to.image.data;
+    const { w, h, reach } = NAME, ctx = this.nameBoard ||= board(w, h);
     ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = `condensed 800 ${h * 1.02}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
     const fit = Math.min(1, (w * 0.95) / Math.max(1, ctx.measureText(up).width));
     ctx.save(); ctx.translate(w / 2, h * 0.54); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore();
-    distanceField(ctx.getImageData(0, 0, w, h).data, w, h, reach, data, i * w * h, w);
-    to.needsUpdate = true;
+    to.image.data.set(signedDistance(alphaOf(ctx, w, h), w, h, reach), i * w * h); to.needsUpdate = true;
   }
 
   async drawLogos() {

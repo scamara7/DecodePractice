@@ -12,7 +12,7 @@ const { TEAM } = await import('../src/football/teams.js');
 const { Governor, guessTier, fitPicture, timePicture, tilePlan, createQuality } = await import('../src/render/quality.js');
 const { Beat } = await import('../src/app/pace.js');
 const { gradeColor, filmCurve, lutCoord, lutLight } = await import('../src/render/post.js');
-const { signedDistance, turfTile } = await import('../src/render/field.js');
+const { turfTile } = await import('../src/render/field.js'), { signedDistance } = await import('../src/render/pictures.js');
 const { SIDELINE_SPOTS } = await import('../src/render/sideline.js'), { sidelinePeople } = await import('../src/render/sideline-people.js');
 const { CONDITIONS } = await import('../src/render/weather.js');
 const { insideWall } = await import('../src/render/stadium-shape.js');

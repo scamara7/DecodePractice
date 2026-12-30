@@ -16,6 +16,7 @@ import { makeWorldPose } from '../anim/skeleton.js';
 import { userPlayer } from '../sim/user.js';
 import { TICK, FIELD, YD, toMph } from '../core/units.js';
 import { TEAM, TEAMS } from '../football/teams.js';
+import { rosterOf } from '../football/roster.js';
 import { loadSettings, saveSettings } from '../config.js';
 import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
@@ -114,8 +115,10 @@ export class App {
   demo() {
     this.screen = 'title'; this.paused = false;
     this.open({ seed: DEMO_SEEDS[(performance.now() | 0) % DEMO_SEEDS.length], settings: { user: null, auto: true, quarterLen: 300 } });
-    this.director.go('aerial', { cut: true, force: true });
+    this.sew(this.session.sim.rosters); this.director.go('aerial', { cut: true, force: true });
   }
+  /** The names of both squads, all at once and beside the game. */
+  sew(squads = this.teams.map(rosterOf)) { return this.athletes.expect?.(squads.flatMap((s) => s.men.map((m) => m.last))); }
   match(o) {
     const s = this.settings;
     Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen });
@@ -124,7 +127,7 @@ export class App {
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = pickKits(...this.teams, o.kits || (o.home ? undefined : s.kits) || undefined);
   }
   async startGame(o = {}) {
-    const quick = this.quick = o.again ? !!this.quick : !!o.quick; await this.stands(); const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
+    const quick = this.quick = o.again ? !!this.quick : !!o.quick; await this.stands(); const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all') }, ...o.sim });
     this.enter('huddle'); if (!o.again && !quick) this.show.opening(s, o.note);
   }

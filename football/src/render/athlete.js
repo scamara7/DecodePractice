@@ -40,7 +40,7 @@ export async function loadAthletes(renderer, baseURL) {
   const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
   const [file, atlas, folds] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
-    new Atlas(PEOPLE).load(base),
+    new Atlas().load(base),
     loadFolds(renderer, base, '-half'),
   ]);
   const { header, models } = readAthleteFile(file);
@@ -71,7 +71,7 @@ export class AthleteRenderer {
     this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
-      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uPeople: { value: PEOPLE }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
+      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
     const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), far: paint('far'), hair: hairMaterial(assets.header, this.uniforms) };
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
@@ -114,10 +114,13 @@ export class AthleteRenderer {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
     const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
     if (!s) this.stains.set(who, s = [0, 0, 0.6 + ((i * 37) % 10) * 0.08]);
-    const key = JSON.stringify({ ...look, team: look.team?.id });       // before every play all of them are set again, and most have not changed
-    if (key !== this.worn[i]) { this.worn[i] = key; this.looks.set(i, look); } else if (look.name) this.assets.atlas.drawName(String(look.name));
+    const key = JSON.stringify({ ...look, team: look.team?.id, plate: look.name ? this.assets.atlas.plate(String(look.name)).row : 0 });
+    if (key !== this.worn[i]) { this.worn[i] = key; this.looks.set(i, look); }        // before every play all of them are set again, and most have not changed
     this.looks.soil(i, s[0], s[1]);
   }
+
+  /** names: everybody who may be needed. Resolves when their names are ready to be worn. */
+  expect(names) { return this.assets.atlas.expect(names); }
 
   /** The day the game is played on: wet 1 in rain, -1 in snow. fresh = a new game, clean uniforms. */
   setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? -1 : 0; if (fresh) this.stains.clear(); }

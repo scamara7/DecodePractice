@@ -8,17 +8,17 @@ registerHooks({ resolve(spec, ctx, next) { return next(spec === 'three' ? at('..
 
 const SIT = [[1, 10, 41], [2, 10, 9], [2, 8, 8], [2, 6, 7], [2, 4, 5], [2, 2, 4], [3, 1, 3], [3, 3, 4], [3, 5, 4], [3, 7, 4], [3, 10, 5]]; // down, to go, how often in a hundred
 export async function work({ kind, n, seed = 1, level = 'pro', handling = 'quick', only = null, off = null }) {
-  const [{ scenario }, { callOffense, callDefense }, { YD }, { Hud }, { createGlass }, { createThumbs }] = await Promise.all(['../src/football/scenario.js', '../src/football/callsheet.js', '../src/core/units.js', '../src/app/hud.js', './play/glass.js', './play/thumbs.js'].map((p) => import(at(p))));
+  const [{ scenario }, { callOffense, callDefense }, { YD }, { Hud, separation }, { createGlass }, { createThumbs }] = await Promise.all(['../src/football/scenario.js', '../src/football/callsheet.js', '../src/core/units.js', '../src/app/hud.js', './play/glass.js', './play/thumbs.js'].map((p) => import(at(p))));
   let s0 = seed * 7919 + 13; const rnd = () => { s0 = (Math.imul(s0, 1103515245) + 12345) >>> 0; return (s0 >>> 8) / 16777216; }; for (let i = 0; i < 9; i++) rnd(); let s1 = seed * 31 + 7; const own = () => { s1 = (Math.imul(s1, 1103515245) + 12345) >>> 0; return (s1 >>> 8) / 16777216; };
   const total = SIT.reduce((a, x) => a + x[2], 0), rows = [], G = createGlass({ settings: { handling } }); let sim = null, k = 0;
   while (rows.length < n) {
     let r = rnd() * total, sit = SIT[0]; for (const x of SIT) { r -= x[2]; if (r <= 0) { sit = x; break; } } const spot = Math.round(15 + rnd() * 60), flip = rnd() < 0.5;
     if (!sim || k % 8 === 0) sim = scenario({ seed: seed * 101 + k, off: 'stick', def: 'c1', spot, toGo: sit[1], down: sit[0], flip, settings: { user: 0, auto: false, difficulty: level } }); k++;
     const g = sim.game; g.possession = 0; g.down = sit[0]; g.los = (spot - 50) * YD; g.first = g.los + sit[1] * YD; g.quarter = 2; g.clock = sim.settings.quarterLen * 0.8; const o = callOffense(g), d = callDefense(g); if (only && o.kind !== only || off && o.id !== off) { if (k > n * 60) break; continue; }
-    scenario({ off: o.id, def: d.id, spot, toGo: sit[1], down: sit[0], flip, sim }); const R = { off: o.id, def: d.id, kind: o.kind, down: sit[0], togo: sit[1], broke: 0, miss: 0, beat: 0 }, T = createThumbs(G, sim, kind, own); g.snap();
+    scenario({ off: o.id, def: d.id, spot, toGo: sit[1], down: sit[0], flip, sim }); const R = { off: o.id, def: d.id, kind: o.kind, down: sit[0], togo: sit[1], broke: 0, miss: 0, beat: 0 }, T = createThumbs(G, sim, kind, own, separation); g.snap();
     const no = g.playNo; while (g.phase === 'live' && g.playNo === no && sim.play.t < 16) {
       const mode = Hud.prototype.mode.call(null, sim, 0); T.tick(1 / 60, mode); G.wait(1000 / 60); const cmd = G.input.poll(mode); cmd.team = 0; cmd.camYaw = 0; cmd.assist = 0.5; sim.setUser(cmd); sim.step();
-      for (const e of sim.takeEvents()) { if (e.type === 'throw') { R.throwAt = sim.play.t; R.away = e.to < 0; } else if (e.type === 'catch') R.cmp = true; else if (e.type === 'interception') R.pick = true; else if (e.type === 'sack') R.sack = true; else if (e.type === 'breakTackle') R.broke++; else if (e.type === 'miss') R.miss++; else if (e.type === 'beat') R.beat++; else if (e.type === 'fumble') R.fum = true; }
+      for (const e of sim.takeEvents()) { if (e.type === 'throw') { R.throwAt = sim.play.t; R.away = e.to < 0; } else if (e.type === 'catch') R.cmp = true; else if (e.type === 'intercept') R.pick = true; else if (e.type === 'sack') R.sack = true; else if (e.type === 'breakTackle') R.broke++; else if (e.type === 'miss') R.miss++; else if (e.type === 'beat' && e.runner) { R.beat++; if (e.fell) R.fell = (R.fell || 0) + 1; } else if (e.type === 'fumble') R.fum = true; }
     }
     T.end(); const res = g.result; Object.assign(R, { yards: res?.yards ?? 0, why: res?.why, t: sim.play.t, moves: T.did.moves, td: res?.why === 'td' || res?.td }); rows.push(R); if (g.phase !== 'live') { let q = 0; while (g.phase !== 'playcall' && q++ < 900) sim.step(); }
   }

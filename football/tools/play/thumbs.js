@@ -1,21 +1,24 @@
 // Three people with a phone in their hands, made of code. They see what is on the glass a moment late, have two thumbs, and
 // everything they do goes through the real input code (glass.js): a stick, taps on the men, swipes.
-//   beginner   throws to the first man who looks open, then runs straight ahead. Never does a move.
-//   average    waits a little, takes the better man, runs where the grass is. Does a move now and then, early or late.
-//   expert     throws on the break and in front of his man, follows his blocks, does the right move when the tackler has committed.
+//   beginner   throws to the first man whose badge is green, then runs straight ahead. Never does a move.
+//   average    waits a little, takes the better man by colour and depth, runs where the grass is. Does a move now and then, early or late.
+//   expert     sees who will be open and throws on the break and in front of him, follows his blocks, does the right move when the
+//              tackler has committed.
+// first: seconds before he has found his way among the men. sure: how open one has to look. eye: how wrong he is about it.
 import { El } from './glass.js';
 import { openness } from '../../src/football/ai/qb.js';
 import { speedOf } from '../../src/sim/player.js';
 import { clamp, hypot2 } from '../../src/core/math.js';
 
 export const KINDS = {
-  beginner: { react: 0.34, first: 1.2, sure: 0.52, late: 3.0, lanes: 0, moves: 0, off: 0 },
-  average: { react: 0.27, first: 0.95, sure: 0.50, late: 3.3, lanes: 0.35, moves: 0.55, off: 0.17 },
-  expert: { react: 0.21, first: 0.55, sure: 0.60, late: 3.6, lanes: 0.12, moves: 0.95, off: 0.035 },
+  beginner: { react: 0.46, first: 1.5, sure: 0.60, eye: 0.22, late: 3.4, lanes: 0, moves: 0, off: 0 },
+  average: { react: 0.36, first: 1.15, sure: 0.58, eye: 0.16, late: 3.5, lanes: 0.35, moves: 0.55, off: 0.17 },
+  expert: { react: 0.26, first: 0.75, sure: 0.60, eye: 0.10, late: 3.7, lanes: 0.12, moves: 0.95, off: 0.035 },
 };
 const FAN = [0, 0.2, -0.2, 0.4, -0.4, 0.62, -0.62, 0.86, -0.86, 1.12, -1.12, 1.4, -1.4], R = 49.6; // of the drawn stick, px
 
-export function createThumbs(G, sim, kind, rnd) {
+/** separation: what colours the badges (src/app/hud.js). */
+export function createThumbs(G, sim, kind, rnd, separation) {
   const K = KINDS[kind], todo = [], badge = new Map(), play = sim.play, dir = play.dir; let t = 0, plan = null, stick = null, way = null, wayAt = -1, moved = -1, id = 10; const did = { taps: 0, moves: 0 };
   const later = (s, f) => todo.push({ at: t + s, f }), noise = () => (rnd() + rnd() + rnd() - 1.5) / 0.87; // about one either way
   /** A direction on the field, for the left thumb; the picture looks the way the offense goes. */
@@ -35,7 +38,7 @@ export function createThumbs(G, sim, kind, rnd) {
     const q = sim.players[play.qb]; G.root.kids = [];
     for (const e of sim.offense()) { if (!play.reads.includes(e.id)) continue; let el = badge.get(e.id); if (!el) badge.set(e.id, el = new El({ look: String(e.id) }, { x: 0, y: 0, r: 25 })); const dep = 13 + (e.p.z - q.p.z) * dir; el.at.x = clamp(195 - (e.p.x - q.p.x) * dir / Math.max(4, dep) * 420, 30, 360); el.at.y = clamp(560 - dep * 9, 190, 520); G.root.kids.push(el); }
   }
-  const see = (e) => openness(sim, sim.players[play.qb], e).p;
+  const wrong = new Map(), see = (e) => { if (!wrong.has(e.id)) wrong.set(e.id, noise() * K.eye); return (kind === 'expert' ? openness(sim, sim.players[play.qb], e).p : separation(sim, e).open) + wrong.get(e.id); };
 
   function pocket(q) {
     if (plan || play.throwing) return; const T = play.t; if (T < K.first) return; const men = play.reads.map((i) => sim.players[i]).filter((e) => e.state === 'up' && !e.engaged); if (!men.length) return;

@@ -5,7 +5,7 @@
 // This grades a move the player has asked for and fools the one man it was meant for. What is left of that man's tackle is worked
 // out where the bodies meet (tackle.js), which asks lost().
 //
-//   d.fooled   { by, move, grade 1 good | 2 just right, till }     on the defender
+//   d.fooled   { by, move, grade 1 good | 2 just right, exact 0..1 how near to the middle of the moment, till }     on the defender
 //   e.mv.gain  how much of his speed the move leaves him, 1 = what it usually costs
 //   beat   { by, on, move, t, sweet, fell, runner: true }   he is past him (blocks.js: the same for a rusher who beats a blocker)
 //   timing { by, on, move, how: 'early' | 'late' | 'read' }  nobody was fooled, and why
@@ -16,7 +16,7 @@ import { clamp, hypot2 } from '../core/math.js';
 
 const PADS = 0.62;                // spine to spine when they touch (tackle.js)
 /** Seconds before they would meet: later than the first is too late, between the middle two it is just right, before the last too early. */
-const WINDOW = { juke: [0.07, 0.14, 0.36, 0.54], spin: [0.03, 0.09, 0.30, 0.46], stiffarm: [0.03, 0.10, 0.36, 0.62], truck: [0.02, 0.07, 0.28, 0.44], hurdle: [0.17, 0.23, 0.46, 0.58] };
+const WINDOW = { juke: [0.07, 0.14, 0.34, 0.45], spin: [0.03, 0.09, 0.30, 0.41], stiffarm: [0.03, 0.10, 0.36, 0.55], truck: [0.02, 0.07, 0.28, 0.42], hurdle: [0.17, 0.23, 0.46, 0.56] };
 const EASY = { rookie: 1.45, pro: 1.18, real: 0.88 }; // how much wider that is
 const SAME = { jumpcut: 'juke', deadleg: 'juke' };
 
@@ -48,23 +48,25 @@ export function judge(sim, e) {
   const L = sim.moveLog || (sim.moveLog = { key: '', n: 0 }), key = kind === 'juke' ? `juke${mv.side}` : kind; L.n = L.key === key ? L.n + 1 : 1; L.key = key;
   const how = a.t > W[3] * k ? 'early' : a.t < W[0] / k ? 'late' : L.n > 2 ? 'read' : fits(kind, e, a) ? '' : 'wrong';
   if (how) { if (how !== 'late') mv.gain = 0.88; if (how !== 'wrong') sim.emit('timing', { by: e.id, on: a.on.id, move: kind, how }); return; }
-  const grade = a.t <= W[2] * k && a.t >= W[1] / k ? 2 : 1, d = a.on; mv.gain = grade > 1 ? 1.16 : 1.06; d.fooled = { by: e.id, move: kind, grade, till: sim.t + a.t + 0.6 }; if (kind === 'juke' || kind === 'spin' || kind === 'hurdle') bite(sim, e, d, a, kind, mv.side);
+  const grade = a.t <= W[2] * k && a.t >= W[1] / k ? 2 : 1, d = a.on; mv.gain = grade > 1 ? 1.16 : 1.06; const lo = W[1] / k, hi = W[2] * k; d.fooled = { by: e.id, move: kind, grade, exact: 1 - Math.min(1, Math.abs(2 * a.t - lo - hi) / (hi - lo)), till: sim.t + a.t + 0.6 }; if (kind === 'juke' || kind === 'spin' || kind === 'hurdle') bite(sim, e, d, a, kind, mv.side);
 }
 /** He throws himself at it now: at the way the runner was on, and at the first step of a cut, which is a lie. For a hurdle he goes low. */
 function bite(sim, e, d, a, kind, side) {
-  const mv = e.mv, low = kind === 'hurdle', T = clamp(a.t, 0.12, 0.45), lie = kind === 'juke' ? 0.42 * side : 0, x = e.p.x + e.v.x * T - mv.fz * lie - d.p.x, z = e.p.z + e.v.z * T + mv.fx * lie - d.p.z, l = hypot2(x, z) || 1;
+  const mv = e.mv, low = kind === 'hurdle', T = clamp(a.t, 0.12, 0.45), lie = kind === 'juke' ? 0.55 * side : kind === 'spin' ? 0.2 * side : 0, x = e.p.x + e.v.x * T - mv.fz * lie - d.p.x, z = e.p.z + e.v.z * T + mv.fx * lie - d.p.z, l = hypot2(x, z) || 1;
   d.lunge = { t: 0, on: e.id, x: x / l, z: z / l, s: Math.min(Math.max(hypot2(d.v.x, d.v.z), 2.4) + (low ? 0.9 : 0.4), d.ph.vmax + 0.6), style: low ? 'dive' : 'wrap', legs: false, best: a.D, dur: T + 0.22 };
   d.tackle = null; startAct(d, low ? 'tackleDive' : 'tackle', low ? 0.85 : 0.6); if (low) { d.v.y = 1.1; d.p.y = 0.001; setState(d, 'air'); }
 }
 
 /** How far this man has been fooled by the runner c: 0, 1 or 2. */
 export const lost = (sim, d, c) => { const f = d.fooled; return f && c && f.by === c.id && sim.t < f.till ? f.grade : 0; };
-/** The runner is past him. Whoever was going fast and has less feeling for his feet than the runner goes down over them. */
+/** The same for a move that goes round him and not through him. */
+export const slipped = (sim, d, c) => (d.fooled && (d.fooled.move === 'juke' || d.fooled.move === 'spin') ? lost(sim, d, c) : 0);
+/** The runner is past him. The better the moment and the less feeling the man has for his feet, the surer he goes down over them. */
 export function beaten(sim, d, down = false) {
   const f = d.fooled; if (!f) return; d.fooled = null; if (sim.t > f.till + 0.2) return; const c = sim.players[f.by], s = hypot2(d.v.x, d.v.z); let fell = down;
   if (!down && f.grade > 1 && (f.move === 'juke' || f.move === 'spin')) {
-    const k = 0.52 + 0.1 * s + 0.6 * ((c.rt.elusive ?? 70) - (d.rt.agility ?? 70)) / 100, x = c.p.x - d.p.x, z = c.p.z - d.p.z, l = hypot2(x, z) || 1, m = 1.12 * footing(d) * Math.sqrt(G / (COM_Y * d.height));
-    if (k > 1) { fell = true; balanceOf(d); d.tipV.x = (d.v.x / (s || 1) * 0.8 - x / l * 0.6) * m; d.tipV.z = (d.v.z / (s || 1) * 0.8 - z / l * 0.6) * m; } // he wants back to where the runner went, and his feet do not
+    const k = 0.50 + 0.35 * f.exact + 0.06 * s + 0.7 * ((c.rt.elusive ?? 70) - (d.rt.agility ?? 70)) / 100, x = c.p.x - d.p.x, z = c.p.z - d.p.z, l = hypot2(x, z) || 1, m = 1.12 * footing(d) * Math.sqrt(G / (COM_Y * d.height));
+    if (k > 0.85) { fell = true; balanceOf(d); d.tipV.x = (d.v.x / (s || 1) * 0.8 - x / l * 0.6) * m; d.tipV.z = (d.v.z / (s || 1) * 0.8 - z / l * 0.6) * m; } // he wants back to where the runner went, and his feet do not
   }
   c.burst = sim.t + 0.5; sim.emit('beat', { by: f.by, on: d.id, move: f.move, t: sim.play.t, sweet: f.grade > 1, fell, runner: true });
 }

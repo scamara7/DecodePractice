@@ -1,0 +1,56 @@
+// The man does what the thumb says: a finger on the glass, through the real input code, into a real play.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGlass, El } from '../tools/play/glass.js';
+import { scenario } from '../src/football/scenario.js';
+import { threat } from '../src/sim/timing.js';
+
+const TICK = 1000 / 60, NONE = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, glass: true };
+/** A play that is on, with fingers on it. mode(sim) says what the interface would show. */
+function field(off, def, { level = 'pro', seed = 5 } = {}) {
+  const G = createGlass(), sim = scenario({ seed, off, def, settings: { user: 0, auto: false, difficulty: level } }), seen = [];
+  const step = (n = 1, mode = 'pass') => { for (let i = 0; i < n; i++) { G.wait(TICK); const c = G.input.poll(mode); c.team = 0; c.camYaw = 0; sim.setUser(c); sim.step(); for (const e of sim.takeEvents()) seen.push({ ...e, at: sim.play.t }); } };
+  return { G, sim, seen, step, badge(man) { const e = new El({ look: String(man.id) }, { x: 200, y: 300, r: 25 }); G.root.kids = [e]; return e; } };
+}
+/** One pass to the first man who has come out of his break. The finger stays so many ticks and pulls so far (px). */
+function pass(ticks, pull = [0, 0], seed = 5) {
+  const F = field('stick', 'c3sky', { seed }), { G, sim } = F; G.input.poll('offPre'); sim.game.snap(); F.step(75); const man = sim.players[sim.play.reads[0]], b = F.badge(man), qb = sim.players[sim.play.qb];
+  G.touch('pointerdown', 7, 200, 300, b); F.step(); let arm = qb.act?.name === 'throw' ? 1 : 0; for (let i = 2; i <= ticks; i++) { if (pull[0] || pull[1]) G.touch('pointermove', 7, 200 + pull[0], 300 + pull[1]); F.step(); if (!arm && qb.act?.name === 'throw') arm = i; }
+  G.touch('pointerup', 7, 200 + pull[0], 300 + pull[1]); F.step(40); const e = F.seen.find((x) => x.type === 'throw'); assert.ok(e, 'the ball is on its way'); return { arm, to: e.to, man, speed: e.speed, target: { ...sim.ball.target }, out: e.at };
+}
+test('a tap on a man throws to him: the arm goes back at once, held longer the ball is harder, pulled it leads him', () => {
+  const tap = pass(4), hold = pass(34), lead = pass(10, [40, 0]);
+  assert.equal(tap.to, tap.man.id); assert.ok(tap.arm > 0 && tap.arm <= 3, `the arm starts after ${tap.arm} ticks`);
+  assert.ok(hold.speed > tap.speed + 2, `${tap.speed.toFixed(1)} m/s against ${hold.speed.toFixed(1)}`);
+  const plain = pass(10); assert.ok(plain.target.x - lead.target.x > 0.5, `pulled to the right it goes further to the right: ${plain.target.x.toFixed(1)} ${lead.target.x.toFixed(1)}`); // right in the picture is -x on the field
+});
+
+test('the right thumb: every way of the finger is its own move', () => {
+  const G = createGlass(), go = (pts, last = 60) => { G.input.poll('run'); G.take('run'); G.wait(600); G.touch('pointerdown', 3, ...pts[0]); for (const p of pts.slice(1)) { G.wait(TICK); G.touch('pointermove', 3, ...p); } G.wait(last); const before = G.take('run'); G.touch('pointerup', 3, ...pts.at(-1)); G.wait(20); const a = [...before, ...G.take('run')]; G.wait(200); return [...a, ...G.take('run')]; };
+  const line = (dx, dy) => [0, 1, 2, 3].map((k) => [300 + dx * k * 12, 600 + dy * k * 12]);
+  assert.deepEqual(go(line(-1, 0)), ['jukeL']); assert.deepEqual(go(line(1, 0)), ['jukeR']); assert.deepEqual(go(line(0, -1)), ['hurdle']); assert.deepEqual(go(line(0, 1)), ['lower']);
+  assert.deepEqual(go(Array.from({ length: 12 }, (_, k) => [300 + 26 * Math.sin(k * 0.6), 600 - 26 * Math.cos(k * 0.6)])), ['spin'], 'round and round');
+  assert.deepEqual(go([[300, 600]], 40), ['skill'], 'a tap: he picks the move');
+  assert.deepEqual(go([[300, 600]], 260), ['stiffarm'], 'a thumb that rests holds the arm out');
+  G.wait(600); for (const n of [4, 5]) { G.touch('pointerdown', n, 300, 600); G.wait(40); G.touch('pointerup', n, 300, 600); G.wait(60); } assert.deepEqual(G.take('run'), ['spin'], 'two taps'); G.wait(300); assert.deepEqual(G.take('run'), []);
+});
+
+/** One runner, one man in front of him, nobody else: a move when he is so many seconds away. Did he get by? */
+function duel(seed, move, at, { log = null } = {}) {
+  const sim = scenario({ seed, off: 'duo', def: 'c3sky', settings: { user: 0, auto: false, difficulty: 'pro' } }), cmd = (c = {}) => { sim.setUser({ ...NONE, team: 0, ...c, actions: c.actions || [] }); sim.step(); }; sim.game.snap(); if (log) sim.moveLog = log;
+  for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(); const e = sim.carrier(), dir = sim.play.dir, D = sim.defense().filter((d) => /^(FS|SS|MLB|WLB|NB)/.test(d.slot)), d = D[seed % D.length], a = [0, 0.08, -0.08, 0.16, -0.16][seed % 5];
+  for (const p of sim.players) { p.engaged = null; p.lunge = null; p.act = null; p.mv = null; p.tackle = null; if (p !== e && p !== d) { p.onField = false; p.p.x = 80 + p.id * 3; } }
+  e.ai.runner = true; e.p.x = 0; e.p.z = -20 * dir; e.v.x = 0; e.v.z = 7.6 * dir; d.p.x = Math.sin(a) * 14; d.p.z = e.p.z + Math.cos(a) * 14 * dir; d.v.x = -Math.sin(a) * 4; d.v.z = -Math.cos(a) * 4 * dir; let asked = !move; const seen = [];
+  for (let i = 0; i < 400; i++) { const t = threat(sim, e), go = !asked && t && t.t <= at; if (go) asked = true; cmd({ moveY: 1, sprint: 1, actions: go ? [move] : [] }); for (const x of sim.takeEvents()) seen.push(x); if (sim.game.phase !== 'live' || e.body) break; if ((e.p.z - d.p.z) * dir > 4) return { by: true, seen }; }
+  return { by: false, seen };
+}
+const rate = (move, at) => { let n = 0; for (let s = 0; s < 25; s++) if (duel(100 + s, move, at).by) n++; return n / 25; };
+test('a move has its moment: as he throws himself it beats him, too early it does not', () => {
+  const none = rate(null), early = rate('jukeL', 0.9), right = rate('jukeL', 0.25);
+  assert.ok(right > none + 0.25, `past him: ${right} with a cut at the right moment, ${none} without`); assert.ok(early < right - 0.25, `${early} too early`);
+  assert.ok(duel(101, 'jukeL', 0.9).seen.some((x) => x.type === 'timing' && x.how === 'early')); const good = [100, 101, 102, 103].map((s) => duel(s, 'jukeL', 0.25).seen.find((x) => x.type === 'beat')).find(Boolean); assert.ok(good.runner && good.by >= 0 && good.on >= 0);
+});
+test('the same move three times in a row is read', () => {
+  const log = { key: '', n: 0 }, how = [0, 1, 2].map((s) => { const e = duel(100 + s, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing' || x.type === 'beat'); return e?.how || e?.type; });
+  assert.equal(how[2], 'read'); assert.ok(!how.slice(0, 2).includes('read')); duel(104, 'spin', 0.25, { log }); assert.notEqual(duel(105, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing')?.how, 'read', 'something else in between, and he has to guess again');
+});

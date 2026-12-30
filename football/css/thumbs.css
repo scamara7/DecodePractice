@@ -28,11 +28,12 @@
 
 /* ---- the moves: which way is which ----
    The ring takes no touch itself: the whole right half of the screen does. It says less and less as he gets to know it. */
-.ring { position: absolute; right: .1rem; bottom: .1rem; width: 9.4rem; height: 9.4rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .42); background: radial-gradient(closest-side, rgba(12, 12, 13, .5) 0 42%, rgba(12, 12, 13, .22) 43% 100%); }
+.ring { position: absolute; right: .1rem; bottom: .1rem; width: 10rem; height: 10rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .42); background: radial-gradient(closest-side, rgba(12, 12, 13, .5) 0 42%, rgba(12, 12, 13, .22) 43% 100%); }
 .rg { position: absolute; display: grid; justify-items: center; align-content: center; gap: .1rem; width: 3.6rem; height: 2.6rem; color: var(--paper); font-size: .92rem; font-weight: 750; font-stretch: 80%; line-height: 1; text-shadow: 0 1px 2px #000; }
 .rg .ic { width: 1.15rem; height: 1.15rem; }
-.rg.u { left: 2.9rem; top: .1rem; } .rg.d { left: 2.9rem; bottom: .1rem; } .rg.d .ic { order: 2; } .rg.l { left: -.15rem; top: 3.4rem; } .rg.r { right: -.15rem; top: 3.4rem; }
-.rg.c { left: 2.9rem; top: 3.4rem; } .rg.c b { font-size: .82rem; color: var(--flag); } .rg.c span { font-size: .82rem; }
+.rg.u { left: 3.1rem; top: .15rem; } .rg.d { left: 3.1rem; bottom: .15rem; } .rg.d .ic { order: 2; } .rg.l { left: -.35rem; top: 3.7rem; } .rg.r { right: -.35rem; top: 3.7rem; }
+.rg.c { left: 3.1rem; top: 3.7rem; white-space: nowrap; } .rg.c b { font-size: .82rem; color: var(--flag); } .rg.c span { font-size: .86rem; }
+.rg.s { left: -1.35rem; top: -.55rem; }
 .ring.known { border-color: rgba(255, 255, 255, .3); background: none; } .ring.known .rg b, .ring.known .rg.c { display: none; } .ring.known .rg { opacity: .7; }
 .rg { transition: transform .22s ease-out, color .22s; }
 .rg.hit { color: var(--flag); transform: scale(1.35); transition: none; }

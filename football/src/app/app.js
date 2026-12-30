@@ -52,7 +52,7 @@ export class App {
     this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null; if (this.input) this.input.field = { beyond: (x, y) => this.hud.beyond(x, y), toward: (x, y, out) => this.hud.toward(x, y, out), under: (x, y) => this.hud.under(x, y) };
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, depth: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });      // no depth: only the last pass paints on the canvas itself, 8 MB less on a phone
     this.renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1)/.test(location.host);           // four questions to the driver for every program, each of which waits for an answer: warm.js asks one, when all of them are done
     this.firstCorner(); this.pace = new Pace(this); this.watchChip();
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;

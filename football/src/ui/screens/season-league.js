@@ -4,8 +4,7 @@ import { LEADERS, unpackLine, unpackTeam, sayLine, addTeam } from '../../footbal
 import { RECORDS } from '../../football/offseason.js';
 import { report } from '../../football/scout.js';
 import { dateOf } from '../../football/climate.js';
-import { clockText, quarterText } from '../dom.js';
-import { thousands } from '../../core/units.js';
+import { clockText, quarterText, thousands } from '../dom.js';
 
 export function league(X) {
   const { L, v } = X, page = v.league || 'table'; const body = { table, games, leaders, stats, past }[page](X);

@@ -61,6 +61,10 @@ test('the drawn turf reaches the graphics card', async () => {      // a join of
   const src = await (await import('node:fs/promises')).readFile(new URL('../src/render/field.js', import.meta.url), 'utf8');
   assert.match(src, /beside\(turfTile, size, TILE\)/); assert.match(src, /tile\.image = copies\[0\]; tile\.mipmaps = copies; tile\.needsUpdate = true/);
 });
+test('nobody asks the browser how a country writes its numbers', async () => {      // the first answer takes ten milliseconds and more, and came in the middle of a game. units.js has thousands()
+  const fs = await import('node:fs/promises'), src = new URL('../src/', import.meta.url);
+  for (const f of await fs.readdir(src, { recursive: true })) if (f.endsWith('.js')) assert.doesNotMatch(await fs.readFile(new URL(f, src), 'utf8'), /\.toLocale|\bIntl\.|\.localeCompare/, f);
+});
 
 test('the grass tile keeps its average brightness, so near and far grass match', () => {
   const t = turfTile(256, 1.44)[0].data; let sum = 0; for (let i = 0; i < t.length; i += 4) sum += t[i]; const mean = sum / (t.length / 4); assert.ok(Math.abs(mean - 110) < 6, `mean ${mean}`);

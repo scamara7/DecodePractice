@@ -6,6 +6,7 @@ import { bookOf, findIn } from '../book.js';
 import { icon } from '../icons.js';
 import { glyph, mouseGlyph, padGlyph } from '../prompts.js';
 import { footer } from '../screens.js';
+import { barred, plugged } from '../../input/bindings.js';
 
 const WASD = ['up', 'left', 'down', 'right'], MEN = ['man1', 'man2', 'man3', 'man4', 'man5'];
 //   [ controls, what a thumb does on glass, what it does, one more sentence, or one for each of { keys, pad, touch } ]     'l' 'r' among the controls: a button of the mouse
@@ -44,12 +45,13 @@ const CARD = [
 const HANDS = [['keys', 'Keys and mouse'], ['pad', 'Controller'], ['touch', 'Touch']];
 
 export function createControlsPage(env, bus, nav) {
-  const el = node('<section class="hands paper"><header class="page-h"><h2>Controls</h2></header><nav class="tabs" data-ref="tabs"></nav><div class="hands-l"><div data-ref="list"></div></div></section>');
+  const el = node('<section class="hands paper"><header class="page-h"><h2>Controls</h2><p data-ref="pad"></p></header><nav class="tabs" data-ref="tabs"></nav><div class="hands-l"><div data-ref="list"></div></div></section>');
   el.append(footer('<button class="btn ink" data-hand="set" data-focus>Change the keys</button><button class="btn flag" data-go="back" data-focus data-default>Done</button>')); el.querySelector('.back').remove();
-  const r = refs(el), tabs = htmlCell(r.tabs), list = htmlCell(r.list); let hand = 'keys';
+  const r = refs(el), tabs = htmlCell(r.tabs), list = htmlCell(r.list), there = htmlCell(r.pad); let hand = 'keys';
   /** The pictures of a row for that device. The four directions are one stick. */
   const pics = (ids) => (hand === 'pad' ? ids === WASD ? padGlyph('LSTICK', env.brand) : [...new Set(ids.map((id) => (id.length > 1 && env.pads[id] ? glyph(id, 'pad', env.keys, env.brand, env.pads) : '')))].join('') : ids.map((id) => (id === 'l' || id === 'r' ? mouseGlyph(id) : glyph(id, 'keys', env.keys))).join(''));
   function draw() {
+    there(hand !== 'pad' ? '' : barred() ? 'It cannot be seen from here. Open the game in a tab of its own.' : plugged().some(Boolean) ? 'Ready' : 'Plug it in, then press any button.');
     tabs(HANDS.map(([id, t]) => `<button data-hand="${id}" data-focus class="${id === hand ? 'on' : ''}">${t}</button>`).join(''));
     list(CARD.map(([head, rows]) => `<section><h3>${head}</h3>${rows.map(([ids, thumb, say, note]) => {
       const pic = hand === 'touch' ? `<b>${thumb}</b>` : pics(ids), more = typeof note === 'object' ? note[hand] || '' : note || '';

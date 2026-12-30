@@ -16,13 +16,14 @@ export class El extends EventTarget {
   setPointerCapture() {}
 }
 
+/** pads: what is plugged in, null: a page that may not look. */
 export function createGlass({ pads = [], w = 390, h = 844, settings = {} } = {}) {
   const win = new EventTarget(), doc = new El(), root = new El(), canvas = new El(), bus = createBus(), heard = [];
   doc.documentElement = new El(); doc.body = new El();
   let t = 1000, next = null;
   const set = (k, v) => Object.defineProperty(globalThis, k, { value: v, configurable: true, writable: true });
   set('window', win); set('document', doc); set('innerWidth', w); set('innerHeight', h); set('matchMedia', () => ({ matches: true })); set('getComputedStyle', () => ({ fontSize: '16px' }));
-  set('navigator', { getGamepads: () => pads }); set('requestAnimationFrame', (f) => { next = f; return 1; }); set('cancelAnimationFrame', () => {}); set('performance', { now: () => t });
+  set('navigator', { getGamepads() { if (!pads) throw new Error('not allowed here'); return pads; } }); set('requestAnimationFrame', (f) => { next = f; return 1; }); set('cancelAnimationFrame', () => {}); set('performance', { now: () => t });
   bus.on('*', (p, name) => heard.push([name, p]));
   const input = createInput(canvas, root, bus); for (const k in settings) bus.emit('setting', { key: k, value: settings[k] });
   const fire = (target, type, o = {}) => { const e = new Event(type, { cancelable: true }); for (const k in o) Object.defineProperty(e, k, { value: o[k] }); target.dispatchEvent(e); return e; };

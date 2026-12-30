@@ -35,7 +35,7 @@
 .loud .new .dd { animation: loud .42s cubic-bezier(.2, 1.4, .3, 1); } @keyframes loud { 30% { transform: scale(1.14); } }
 
 /* the chain */
-.chain { flex: 1 1 5rem; min-width: 3.6rem; max-width: 14rem; display: flex; align-items: stretch; align-self: stretch; padding: .3rem 0; }
+.chain { flex: 1 1 5rem; min-width: 3rem; max-width: 14rem; display: flex; align-items: stretch; align-self: stretch; padding: .3rem 0; }
 .plain .chain, .made.plain .readout { visibility: hidden; } .plain .chain { min-width: 0; }
 .run { position: relative; flex: 1; margin: 0 .04rem; }
 .run svg:not(.ic) { position: absolute; left: 0; top: 50%; width: 100%; height: .62rem; margin-top: -.31rem; fill: none; stroke: rgba(255, 255, 255, .42); stroke-width: 1.9; }
@@ -52,13 +52,17 @@
 .readout b { font-size: 1.42rem; line-height: 1; font-weight: 820; } .readout i { font-size: .82rem; font-weight: 700; font-stretch: 80%; margin-left: .12rem; color: var(--dim); }
 .readout.hot b { padding: 0 .28rem; background: var(--flag); color: var(--ink); } .readout.hot i { display: none; }
 
+/* Where there is no room for all of it nothing is cut in half: on a run the yards stand there and not his speed, with a clock running not the place of the ball, and a chain that is full says nothing new. */
+.bug-down { container-type: inline-size; }
+@container (max-width: 20.4rem) { .spot[data-won] ~ .readout, .timed .spot:not([data-won]), .made .chain { display: none; } }
+
 /* pause: the last cell. A finger gets more room than one sees */
 .pause-b { --in: .35rem .4rem 1.1rem .6rem; display: none; grid-area: 2 / 3; justify-self: end; position: relative; width: 3.5rem; height: 3.17rem; margin: -.35rem -.4rem 0 0; padding: .35rem .4rem 1.1rem .9rem; place-items: center; color: var(--paper); pointer-events: auto; } .pause-b.show { display: grid; }
 .pause-b::before { content: ''; position: absolute; inset: var(--in); background: #0a0b0d; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); }
 .pause-b .ic { position: relative; width: 1.2rem; height: 1.2rem; }
 
 /* ======== a phone held sideways, a window about as wide as it is high: one row, the pause button at its end ======== */
-:is([data-layout=short], .tablet) .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.9rem minmax(0, 1fr) 3.1rem; }
+:is([data-layout=short], .tablet) .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.3rem minmax(0, 1fr) 3.1rem; }
 :is([data-layout=short], .tablet) .bug > .away { order: 1; } :is([data-layout=short], .tablet) .bug > .home { order: 2; } :is([data-layout=short], .tablet) .bug > .bug-clock { order: 3; } :is([data-layout=short], .tablet) .bug > .bug-down { order: 4; grid-area: auto; }
 :is([data-layout=short], .tablet) .bug-team.home { flex-direction: row; margin: 0 0 0 calc(var(--cut) * -1 + 2px); padding: 0 .7rem 0 .75rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .home .tos { flex-direction: row; } :is([data-layout=short], .tablet) .home .bug-score { margin: 0 0 0 auto; }
 :is([data-layout=short], .tablet) .bug-team.away { margin: 0; padding-right: .7rem; }

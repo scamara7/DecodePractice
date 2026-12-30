@@ -19,7 +19,7 @@ void main() {
 
 /**
  * const motion = createMotion(renderer, scene);
- *   aim(camera, dt, target, depth)   compares this frame with the last one and fills in:
+ *   aim(camera, dt, target, depth, shot)   compares this frame with the last one (shot: another number after a cut) and fills in:
  *     back                           { value }: matrix from this camera's view into last frame's picture, for everything that stands still
  *     open                           { value }: share of the frame the shutter is open, times the size of the target
  *   draw(target, camera)             adds men and ball to a picture of velocities: red and green in its pixels, blue the distance
@@ -28,7 +28,7 @@ void main() {
 export function createMotion(renderer, scene) {
   const shared = { uWas: { value: new THREE.Matrix4() }, uOpen: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() }, tDepth: { value: null }, uNearFar: { value: new THREE.Vector2() } };
   const bones = new Map(), matrices = new WeakMap(), materials = new Map(), stage = new THREE.Scene(), own = [];
-  const back = { value: new THREE.Matrix4() }, was = new THREE.Matrix4(), at = new THREE.Vector3(), way = new THREE.Vector3(), nowAt = new THREE.Vector3(), nowWay = new THREE.Vector3(); let known = false, cut = true;
+  const back = { value: new THREE.Matrix4() }, was = new THREE.Matrix4(), at = new THREE.Vector3(), way = new THREE.Vector3(), nowAt = new THREE.Vector3(), nowWay = new THREE.Vector3(); let known = false, cut = true, shown = 0;
 
   /** The caster's own shadow material (it knows how the body bends), asked twice: with the bones of now and of a frame ago. */
   function materialOf(o) {
@@ -50,9 +50,9 @@ export function createMotion(renderer, scene) {
 
   return {
     back, open: shared.uOpen,
-    aim(camera, dt, target, depth) {
+    aim(camera, dt, target, depth, shot = 0) {
       const u = shared; nowAt.setFromMatrixPosition(camera.matrixWorld); camera.getWorldDirection(nowWay);
-      cut = !known || nowAt.distanceTo(at) > 2.5 || nowWay.dot(way) < 0.96;      // another shot, or the first picture: nothing has moved
+      cut = !known || shot !== shown || nowAt.distanceTo(at) > 2.5 || nowWay.dot(way) < 0.96; shown = shot; // another shot, or the first picture: nothing has moved
       if (cut) u.uWas.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); else u.uWas.value.copy(was);
       back.value.multiplyMatrices(u.uWas.value, camera.matrixWorld); u.uSize.value.set(target.width, target.height); u.uNearFar.value.set(camera.near, camera.far);
       u.uOpen.value.copy(u.uSize.value).multiplyScalar(cut ? 0 : Math.min(1, SHUTTER / Math.max(dt, 1e-3))); u.tDepth.value = depth;

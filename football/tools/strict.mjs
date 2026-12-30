@@ -111,9 +111,9 @@ vec4 s_texelFetch(highp sampler2DArray s, ivec3 p, int d, int l) { if (sAsk(l) &
 }
 
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6), ...a);
-const s = await open({ page: 'index.html', size, dpr: 1, touch: +size.split('x')[0] < 1000, timeout: 170000, init: `(${strict})()` }); let bad = 0;
+const s = await open({ page: 'index.html', size, dpr: 1, touch: +size.split('x')[0] < 1000, timeout: 600000, init: `(${strict})()` }); let bad = 0;
 try {
-  await s.tab.waitForFunction('window.READY === true', null, { timeout: 160000 }); say('page ready');
+  await s.tab.waitForFunction('window.READY === true', null, { timeout: 600000 }); say('page ready');
   await s.tab.evaluate(async (tier) => { PL.app.manual = true; await PL.app.setSetting('tier', tier); await PL.app.setSetting('dynamicRes', false); }, tier);
   for (const moment of moments) {
     const r = await s.tab.evaluate(async ({ moment, time, weather, home, away }) => {

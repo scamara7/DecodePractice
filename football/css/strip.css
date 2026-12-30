@@ -1,6 +1,6 @@
 /* The score strip (src/ui/scorebug.js). One set of pieces, cut like the stripes of a shirt that leans forward: two teams, the clock,
    the down, the measuring chain, and whatever matters this second. Two rows on an upright phone, one everywhere else. */
-.bug { --cut: .5rem; --row: 2.35rem; position: absolute; top: calc(var(--st) + .4rem); left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); display: grid; grid-template: var(--row) 1.72rem / minmax(0, 1fr) 5.2rem minmax(0, 1fr); background: #0a0b0d; box-shadow: 0 .2rem .9rem rgba(0, 0, 0, .42); }
+.bug { --cut: .5rem; --row: 2.35rem; position: absolute; z-index: 2; top: calc(var(--st) + .4rem); left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); display: grid; grid-template: var(--row) 1.72rem / minmax(0, 1fr) 5.2rem minmax(0, 1fr); background: #0a0b0d; box-shadow: 0 .2rem .9rem rgba(0, 0, 0, .42); }
 .bug > * { min-width: 0; }
 .bug-net { display: none; }
 .bug-team { display: flex; align-items: center; gap: .3rem; padding: 0 .4rem 0 .35rem; position: relative; overflow: hidden; }
@@ -46,15 +46,11 @@
 .goal .pole.b { background: #ff7a1a; width: .42rem; } .goal .pole.b::before { display: none; }
 .made .pole.b { background: var(--flag); } .made .pole.b::before { color: var(--flag); }
 
-.spot { flex: none; font-size: 1rem; font-weight: 720; font-stretch: 78%; color: #e3e5e8; }
-.spot[data-won] { font-size: 1.3rem; line-height: 1; font-weight: 880; color: var(--flag); transform: skewX(-7deg); } .spot[data-won=less] { color: #ff8d76; }
+.yard { flex: none; font-size: 1rem; font-weight: 720; font-stretch: 78%; color: #e3e5e8; }
+.yard[data-won] { font-size: 1.3rem; line-height: 1; font-weight: 880; color: var(--flag); transform: skewX(-7deg); } .yard[data-won=less] { color: #ff8d76; }
 .readout { flex: none; min-width: 3rem; text-align: right; }
 .readout b { font-size: 1.42rem; line-height: 1; font-weight: 820; } .readout i { font-size: .82rem; font-weight: 700; font-stretch: 80%; margin-left: .12rem; color: var(--dim); }
 .readout.hot b { padding: 0 .28rem; background: var(--flag); color: var(--ink); } .readout.hot i { display: none; }
-
-/* Where there is no room for all of it nothing is cut in half: on a run the yards stand there and not his speed, with a clock running not the place of the ball, and a chain that is full says nothing new. */
-.bug-down { container-type: inline-size; }
-@container (max-width: 20.4rem) { .spot[data-won] ~ .readout, .timed .spot:not([data-won]), .made .chain { display: none; } }
 
 /* pause: the last cell. A finger gets more room than one sees */
 .pause-b { --in: .35rem .4rem 1.1rem .6rem; display: none; grid-area: 2 / 3; justify-self: end; position: relative; width: 3.5rem; height: 3.17rem; margin: -.35rem -.4rem 0 0; padding: .35rem .4rem 1.1rem .9rem; place-items: center; color: var(--paper); pointer-events: auto; } .pause-b.show { display: grid; }
@@ -62,14 +58,16 @@
 .pause-b .ic { position: relative; width: 1.2rem; height: 1.2rem; }
 
 /* ======== a phone held sideways, a window about as wide as it is high: one row, the pause button at its end ======== */
-:is([data-layout=short], .tablet) .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.3rem minmax(0, 1fr) 3.1rem; }
+:is([data-layout=short], .tablet) .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 4rem minmax(0, 1fr) 3.1rem; }
 :is([data-layout=short], .tablet) .bug > .away { order: 1; } :is([data-layout=short], .tablet) .bug > .home { order: 2; } :is([data-layout=short], .tablet) .bug > .bug-clock { order: 3; } :is([data-layout=short], .tablet) .bug > .bug-down { order: 4; grid-area: auto; }
 :is([data-layout=short], .tablet) .bug-team.home { flex-direction: row; margin: 0 0 0 calc(var(--cut) * -1 + 2px); padding: 0 .7rem 0 .75rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .home .tos { flex-direction: row; } :is([data-layout=short], .tablet) .home .bug-score { margin: 0 0 0 auto; }
 :is([data-layout=short], .tablet) .bug-team.away { margin: 0; padding-right: .7rem; }
 :is([data-layout=short], .tablet) .bug-logo svg { width: 2rem; height: 2rem; } :is([data-layout=short], .tablet) .bug-name b { font-size: 1.36rem; } :is([data-layout=short], .tablet) .bug-score { font-size: 2.3rem; }
-:is([data-layout=short], .tablet) .bug-down .dd { min-width: 6.2rem; padding: 0 .95rem 0 1rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .bug-down .dd b { font-size: 1.6rem; }
+:is([data-layout=short], .tablet) .bug-down .dd { min-width: 6.2rem; padding: 0 .85rem 0 .95rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .bug-down .dd b { font-size: 1.6rem; font-stretch: 73%; }
 :is([data-layout=short], .tablet) .bug > .pause-b { --in: .4rem .4rem .8rem .3rem; order: 5; grid-area: auto; justify-self: end; width: 3.8rem; height: 3.75rem; margin: -.4rem -.4rem 0 0; padding: .4rem .4rem .8rem .6rem; } :is([data-layout=short], .tablet) .pause-b .ic { width: 1.35rem; height: 1.35rem; }
-:is([data-layout=short], .tablet) .bug-down { padding-right: .4rem; } :is([data-layout=short], .tablet) .chain { padding: .56rem 0; } :is([data-layout=short], .tablet) .readout { min-width: 2.7rem; }
+:is([data-layout=short], .tablet) .bug-down { gap: .5rem; padding-right: .4rem; } :is([data-layout=short], .tablet) .chain { min-width: 0; padding: .56rem 0; container-type: inline-size; } @container (max-width: 1.7rem) { .chain > * { display: none; } } /* no room for it beside "3rd & inches" */
+:is([data-layout=short], .tablet) .bug-clock { flex-direction: column; gap: .14rem; } :is([data-layout=short], .tablet) .bug-clock b { font-size: 1.42rem; } :is([data-layout=short], .tablet) .bug-clock span { font-size: .78rem; }
+:is([data-layout=short], .tablet) .readout { min-width: 2.2rem; } :is([data-layout=short], .tablet) .yard[data-won] + .readout { display: none; } /* while he runs his yards count, not his speed */
 
 /* ======== a big screen: the same strip along the lower edge, with the station's sign at its head ======== */
 [data-layout=wide] .bug { --row: var(--bug-h); --cut: .72rem; top: auto; right: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); grid-template: var(--row) / 3.6rem 11.7rem 11.7rem 7rem minmax(0, 1fr); box-shadow: var(--lift); }
@@ -81,4 +79,4 @@
 [data-layout=wide] .bug-clock { gap: .5rem; } [data-layout=wide] .bug-clock b { font-size: 1.86rem; } [data-layout=wide] .bug-clock span { order: -1; font-size: 1.05rem; }
 [data-layout=wide] .bug-down { gap: .75rem; padding-right: 1rem; background: var(--slab); } [data-layout=wide] .bug-down .dd { min-width: 8.2rem; padding: 0 1.3rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=wide] .bug-down .dd b { font-size: 1.86rem; }
 [data-layout=wide] .chain { padding: .66rem 0; } [data-layout=wide] .run svg:not(.ic) { height: .8rem; margin-top: -.4rem; } [data-layout=wide] .at .ic { width: 1.1rem; height: 1.1rem; left: -.55rem; margin-top: -.55rem; }
-[data-layout=wide] .spot { font-size: 1.16rem; } [data-layout=wide] .spot[data-won] { font-size: 1.55rem; } [data-layout=wide] .readout { min-width: 3.9rem; } [data-layout=wide] .readout b { font-size: 1.7rem; } [data-layout=wide] .readout i { font-size: .95rem; }
+[data-layout=wide] .yard { font-size: 1.16rem; } [data-layout=wide] .yard[data-won] { font-size: 1.55rem; } [data-layout=wide] .readout { min-width: 3.9rem; } [data-layout=wide] .readout b { font-size: 1.7rem; } [data-layout=wide] .readout i { font-size: .95rem; }

@@ -298,7 +298,7 @@ export class App {
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game, film: !!film });
     this.after(dt, director.yaw, ex, home);
-    this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
+    this.post.render(dt, { focusDist: director.focusDist, dof: director.dof, shot: director.cuts });
   }
   /** Sound, voices and interface, the same for a game and for the men behind the menus. */
   after(dt, yaw, ex = 0.2, home = 1) {

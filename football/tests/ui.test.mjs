@@ -2,6 +2,7 @@
 // controls, which run here against a stand-in document made of plain event targets.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { awake, conflicts, defaultKeys, CONTROLS, CONTROL, PAD } from '../src/input/bindings.js';
 import { TIPS, createLearned, createTips, dueTip, stay } from '../src/ui/learned.js';
 import { pickLayout } from '../src/ui/layout.js';
@@ -68,6 +69,16 @@ test('three layouts', () => {
   assert.equal(pickLayout(390, 844).u, 1); assert.equal(pickLayout(3840, 2160).u, 3840 / 1440);
 });
 
+test('two sheets do not share the name of an animation, and none hides what another one shows (the yards in the score strip had vanished that way)', () => {
+  const moves = {}, shows = {}, dir = new URL('../css/', import.meta.url);
+  for (const f of fs.readdirSync(dir)) {
+    const css = fs.readFileSync(new URL(f, dir), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, name] of css.matchAll(/@keyframes\s+([\w-]+)/g)) (moves[name] ||= []).push(f);
+    for (const [, name, rule] of css.matchAll(/(?<=^|[{}])\s*\.([\w-]+)\s*\{([^}]*)/g)) ((shows[name] ||= {})[f] ||= []).push(/display:\s*none/.test(rule));
+  }
+  assert.deepEqual(Object.entries(moves).filter(([, files]) => files.length > 1), []);
+  assert.deepEqual(Object.entries(shows).filter(([, by]) => Object.keys(by).length > 1 && Object.values(by).flat().some(Boolean)).map(([name, by]) => `${name}: ${Object.keys(by)}`), []);
+});
 test('every play and call in the book can be drawn, with finite numbers', () => {
   const b = bookOf(null);
   assert.ok(b.off.length && b.def.length);

@@ -33,7 +33,7 @@
 .title-stage { position: absolute; left: 0; right: 0; top: calc(var(--st) + .4rem); bottom: calc(var(--sb) + 20.5rem); }
 .title-top { position: relative; width: 13.4rem; margin: 0 0 1rem 1.1rem; }
 .title .mark-line { height: .4rem; margin-top: .55rem; margin-bottom: .55rem; }
-.menu { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ink); padding-bottom: var(--sb); animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+.menu { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ink); padding-bottom: var(--sb); animation: sheet-up .3s cubic-bezier(.2, .8, .2, 1); }
 .menu > :is(.go-now, .bill, .title-day) { grid-column: 1 / -1; }
 .go-now { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: center; min-height: 5.6rem; padding: .3rem 1.3rem .5rem 1.1rem; background: var(--flag); color: var(--ink); }
 .go-now b { font-size: 3.3rem; line-height: .95; font-weight: 900; font-stretch: 125%; letter-spacing: -.045em; }
@@ -57,12 +57,12 @@
 .tile.big b { align-self: end; font-size: 1.2rem; font-weight: 850; font-stretch: 108%; letter-spacing: -.01em; white-space: nowrap; } .tile.big .ic { grid-row: 1 / 3; width: 1.75rem; height: 1.75rem; color: var(--flag); }
 .tile.big span { align-self: start; font-size: .9rem; line-height: 1.1; font-weight: 550; font-stretch: 88%; color: var(--dim); }
 .tile:active { background: #232427; }
-@keyframes rise { from { transform: translateY(40%); opacity: 0; } }
+@keyframes sheet-up { from { transform: translateY(40%); opacity: 0; } }
 
 /* ---- after a game: the page of the title, with what has happened where the name stood ---- */
 .fin::before { background: linear-gradient(rgba(12, 12, 13, .4), transparent 16%, transparent 32%, rgba(12, 12, 13, .8) 54%, var(--ink) 68%); }
 .fin .title-stage { bottom: calc(var(--sb) + 21.5rem); }
-.fin-t { position: relative; padding: 0 1.1rem .95rem; animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+.fin-t { position: relative; padding: 0 1.1rem .95rem; animation: sheet-up .3s cubic-bezier(.2, .8, .2, 1); }
 .fin-t > p { font-size: 1.05rem; line-height: 1; font-weight: 800; } .won .fin-t > p { color: var(--flag); }
 .fin-t h1 { margin: .3rem 0 0; font-size: 3.2rem; line-height: .94; font-weight: 900; font-stretch: 86%; letter-spacing: -.025em; text-wrap: balance; }
 .fin-who { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; } .fin-who:empty { display: none; }
@@ -374,7 +374,7 @@
 [data-layout=wide] .pixels { max-width: 71rem; padding: 1.4rem 0; }
 [data-layout=wide] .pixels p b { font-size: 4rem; }
 [data-layout=wide] .keys { max-width: 44rem; }
-[data-layout=wide] .pause { align-items: flex-start; justify-content: flex-end; padding: 0 0 3rem 1.5rem; }
+[data-layout=wide] .pause { align-items: flex-start; justify-content: flex-end; padding: 0 0 calc(var(--over) + .4rem) 1.5rem; }
 [data-layout=wide] .pause header, [data-layout=wide] .pause .items { width: 25rem; }
 [data-layout=wide] .page-h { padding: 1.4rem 2rem 1.1rem; }
 [data-layout=wide] .page-h h2 { font-size: 2.5rem; }

@@ -110,7 +110,7 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
     update(dt, { camera, focus }) {
       uniforms.uTime.value += dt; glad = Math.max(0, glad - dt); uniforms.uGlad.value.setComponent(side, 0.85 * Math.min(1, glad)); uniforms.uGlad.value.setComponent(1 - side, 0); uniforms.uBall.value.set(focus.x, focus.z, 0, 0); sort(camera.position);
     },
-    dispose() { men.dispose(); card.dispose(); material.dispose(); },
+    dispose() { men.dispose(); rough?.dispose(); desk?.clear(); card.dispose(); material.dispose(); },
   };
 }
 export const SPARE = COLS;

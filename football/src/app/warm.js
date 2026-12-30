@@ -37,7 +37,7 @@ function* naming(app) {
   for (const o of things) { name(app, o); yield o; }
   if (renderer.shadowMap.enabled) for (const o of dark) { inTheSun(app, o); yield null; }
   // soft shadows, glare, lens, the pictures on the big screens: whatever is painted besides the 3D picture itself
-  yield null; for (const f of [...[0, 1, 0].map((dof) => () => post.render(1 / 60, { focusDist: 9, dof })), () => app.render(0), () => app.world.develop?.()]) { instead(renderer, f, scene); yield null; }
+  yield null; for (const f of [...[0, 1, 0].map((dof) => () => post.render(1 / 60, { focusDist: 9, dof })), () => app.render(0), () => app.world.develop?.(), () => app.world.stadium?.boards?.ahead?.(scene)]) { instead(renderer, f, scene); yield null; }
 }
 export function names(app) { for (const _ of naming(app)); }
 

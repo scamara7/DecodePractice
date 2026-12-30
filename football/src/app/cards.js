@@ -91,11 +91,18 @@ export function callCard(c, align = null) {
   if (key) callCache.set(key, card);
   return card;
 }
+const AREAS = new WeakMap();
+/** The part of the field a man in a zone looks after, as seen from where the ball lay: its middle and half its width and depth, in yards. null: he has a man, or rushes. */
+export function zoneOf(a) {
+  if (!a || a.do !== 'zone') return null; let z = AREAS.get(a);
+  if (!z) { const Z = ZONES[a.zone]; AREAS.set(a, z = { u: Z.u * (a.side || 1), d: Z.d, w: Z.w, h: Z.deep ? 5 : 3.2, deep: !!Z.deep, kind: Z.match ? 'match' : Z.deep ? 'deep' : 'zone' }); }
+  return z;
+}
 function callArt(c, A) {
   const D = alignDefense(c, A, {}), men = [], zones = [], lines = [];
   for (const slot in D) {
     const m = D[slot], a = m.assign; men.push({ slot, u: m.u, d: m.d });
-    if (a.do === 'zone') { const z = ZONES[a.zone]; zones.push({ slot, u: z.u * (a.side || 1), d: z.d, w: z.w, h: z.deep ? 5 : 3.2, kind: z.deep ? 'deep' : 'zone' }); }
+    if (a.do === 'zone') { const z = zoneOf(a); zones.push({ slot, u: z.u, d: z.d, w: z.w, h: z.h, kind: z.deep ? 'deep' : 'zone' }); }
     else if (a.do === 'rush') lines.push({ slot, to: [a.gap ?? 0, -2.5], kind: 'rush' }); else if (A[a.on]) lines.push({ slot, to: [A[a.on].u, A[a.on].d], kind: 'man', on: a.on });
   }
   return { men, zones, lines };

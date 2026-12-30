@@ -9,6 +9,7 @@ import { clamp01, lerp } from '../core/math.js';
 import { carry } from '../sim/kick.js';
 import { placeOf } from '../football/ai/qb.js';
 import { inMesh } from '../football/ai/options.js';
+import { zoneOf } from './cards.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
 const _w = {}, QUIET = new Set(['coin', 'halftime', 'try', 'final']);
@@ -19,9 +20,9 @@ export function describe(sim) {
   if (play.off && !play.special) for (const e of sim.players) {
     if (!e.onField) continue;
     if (e.side === 'D' && e.assign) {
-      const as = e.assign, z = e.ai.zone, key = e.ai.key ?? (as.do === 'man' ? sim.slot(as.on)?.id : undefined);
+      const as = e.assign, z = zoneOf(as), key = e.ai.key ?? (as.do === 'man' ? sim.slot(as.on)?.id : undefined);
       if (z) sim.toWorld(z.u * YD, z.d * YD, _w);
-      D.push({ id: e.id, do: as.do, key: key ?? -1, why: e.ai.why || '', zone: z ? { x: _w.x, z: _w.z, w: z.w * YD, h: (z.h || 3.4) * YD, kind: z.kind === 'match' || as.do === 'match' ? 'match' : z.kind === 'deep' ? 'deep' : 'zone' } : null });
+      D.push({ id: e.id, do: as.do, key: key ?? -1, why: e.ai.why || '', zone: z ? { x: _w.x, z: _w.z, w: z.w * YD, h: z.h * YD, kind: z.kind } : null });
     } else if (e.side === 'O' && e.ai.legs) R.push({ id: e.id, legs: e.ai.legs, leg: e.ai.route ? e.ai.route.leg : 0, name: e.ai.routeName, why: e.ai.why || '' });
   }
   const qb = sim.players[play.qb], c = play.charge, to = c && sim.players[c.to >= 0 ? c.to : play.focus];

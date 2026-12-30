@@ -9,7 +9,7 @@ import { storyOf } from './story.js';
 import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
-import { playCard } from './cards.js';
+import { playCard, zoneOf } from './cards.js';
 import { CARD } from './show.js';
 import { overall, rosterOf } from '../football/roster.js';
 import { TEAMS } from '../football/teams.js';
@@ -221,7 +221,7 @@ export class Hud {
     const M = m.mesh, w = g.motion; if (M) put('read', M.key, P[M.key].num, M.live && M.comes ? 'comes' : 'is your read', M.comes ? 'hot' : 'key');
     if (!w) this.told = null; else if (mine && w.told && g.phase === 'presnap') { const k = `${w.id}${w.side}`; if (this.told?.k !== k) this.told = { k, at: now }; if (now - this.told.at < 4) { if (w.chaser >= 0) put('tell', w.chaser, P[w.chaser].num, 'ran with him: man coverage', 'man'); else put('tell', w.id, '', 'Nobody followed: zone', 'zone'); } }
     if (m.mode === 'pass' && !play.charge) { // underneath defenders lean toward the man he stares at; one who has clearly started is named
-      const f = P[play.focus]; let best = null, bv = 1.5; if (f && play.t > 0.8 && play.focusT > 0.55) for (const d of sim.defense()) { const z = d.ai.zone; if (!z || z.kind === 'match' || d.assign?.do !== 'zone' || d.state !== 'up' || d.engaged) continue; const dx = f.p.x - d.p.x, dz = f.p.z - d.p.z, D = Math.hypot(dx, dz) || 1, v = (d.v.x * dx + d.v.z * dz) / D - Math.max(0, (d.v.x * f.v.x + d.v.z * f.v.z) / (Math.hypot(f.v.x, f.v.z) || 1)) * 0.5; if (D < 15 && D > 2.5 && v > bv) { bv = v; best = d; } }
+      const f = P[play.focus]; let best = null, bv = 1.5; if (f && play.t > 0.8 && play.focusT > 0.55) for (const d of sim.defense()) { const z = zoneOf(d.assign); if (!z || z.kind === 'match' || d.state !== 'up' || d.engaged) continue; const dx = f.p.x - d.p.x, dz = f.p.z - d.p.z, D = Math.hypot(dx, dz) || 1, v = (d.v.x * dx + d.v.z * dz) / D - Math.max(0, (d.v.x * f.v.x + d.v.z * f.v.z) / (Math.hypot(f.v.x, f.v.z) || 1)) * 0.5; if (D < 15 && D > 2.5 && v > bv) { bv = v; best = d; } }
       const E = this.eyed; if (best && (!E || E.id !== best.id && now - E.at > 1.1)) this.eyed = { id: best.id, at: now, seen: now }; else if (E && best && best.id === E.id) E.seen = now; else if (E && now - E.seen > 0.7) this.eyed = null;
       if (this.eyed) put('eyes', this.eyed.id, P[this.eyed.id].num, 'follows your eyes', 'eyes');
     } else this.eyed = null;

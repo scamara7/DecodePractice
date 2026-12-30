@@ -8,7 +8,7 @@ import { WALL } from './stadium-shape.js';
 import { logoSVG } from '../football/logos.js';
 import { TOUCH } from './shade.js';
 import { beside } from '../core/beside.js';
-import { alphaOf, signedDistance } from './pictures.js';
+import { dotsOf, signedDistance } from './pictures.js';
 
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
@@ -109,7 +109,7 @@ async function lettering(home, config) {
     const m = g.measureText(word), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, sy = ch / mh, sx = Math.min(cw / mw, sy * 1.55), real = Math.min(sy, sx * 1.5);
     g.translate(W / 2 - sx * (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, 128 + 192 * row + 96 + (mh * real) / 2 - m.actualBoundingBoxDescent * real); g.scale(sx, real); g.fillText(word, 0, 0); g.restore();
   });
-  const t = new THREE.DataTexture(await beside(signedDistance, alphaOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
+  const t = new THREE.DataTexture(await beside(signedDistance, dotsOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
 /** The home team's mark for midfield, premultiplied so that its edge does not go dark in the distance. */

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TEAMS } from '../football/teams.js';
 import { logoSVG } from '../football/logos.js';
 import { beside } from '../core/beside.js';
-import { alphaOf, loadTexture, signedDistance } from './pictures.js';
+import { dotsOf, loadTexture, signedDistance } from './pictures.js';
 
 export const DIGIT = { w: 96, h: 144, reach: 14, tall: 114, styles: 8, rows: 9 };   // cell size, reach of the distance field, height of a numeral in texels; the last row holds the marks
 export const MARK = { shield: 0, crest: 1, captain: 2, star: 3, maker: 4, patch: 5, season: 6 };
@@ -54,8 +54,7 @@ export class Atlas {
     const font = new FontFace('PL Archivo', `url(${new URL('../ui/archivo.woff2', base)})`, { weight: '100 900', stretch: '62% 125%' });
     const ok = await font.load().then((x) => document.fonts.add(x), () => null);
     this.font = (ok ? '"PL Archivo", ' : '') + '"Arial Narrow", Arial, sans-serif';
-    TEAMS.forEach((t, i) => this.write(this.words, i, t.nick.toUpperCase()));
-    [this.hair, this.heads, this.relief, this.marks, this.ink, this.digits] = await Promise.all([picture(base, 'hair.webp'), picture(base, 'heads.webp'), picture(base, 'helmet-relief.webp', true), picture(base, 'helmet-marks.webp', true), picture(base, 'ink.webp'), picture(base, '../look/digits.webp'), this.drawLogos()]);
+    [this.hair, this.heads, this.relief, this.marks, this.ink, this.digits] = await Promise.all([picture(base, 'hair.webp'), picture(base, 'heads.webp'), picture(base, 'helmet-relief.webp', true), picture(base, 'helmet-marks.webp', true), picture(base, 'ink.webp'), picture(base, '../look/digits.webp'), this.drawLogos(), this.writeWords()]);
     [this.faces, this.arms] = await this.skins(base, '-half');
     this.heads.minFilter = this.heads.magFilter = THREE.NearestFilter; this.heads.generateMipmaps = false;      // numbers, not a picture
     this.digits.format = THREE.RedFormat;                       // one grey picture for all teams: only its red channel goes to the graphics card
@@ -71,7 +70,7 @@ export class Atlas {
     const up = short(text), known = this.sewn.get(up); if (known) { this.sewn.delete(up); this.sewn.set(up, known); return known; }
     if (!this.free.length) { const [longest, old] = this.sewn.entries().next().value; this.sewn.delete(longest); this.free.push(old.row); }
     const { w, h, reach } = PLATE, ctx = this.plateBoard ||= board(w, h); ctx.clearRect(0, 0, w, h); const plate = { row: this.free.pop(), width: this.letter(ctx, up, 0) };
-    this.names.image.data.set(signedDistance(alphaOf(ctx, w, h), w, h, reach), plate.row * w * h); this.names.needsUpdate = true; this.sewn.set(up, plate); return plate;
+    this.names.image.data.set(signedDistance(dotsOf(ctx, w, h), w, h, reach), plate.row * w * h); this.names.needsUpdate = true; this.sewn.set(up, plate); return plate;
   }
 
   /** Sews the names of everybody who may come onto the field, before the first of them does: a handful of new men between two plays
@@ -80,7 +79,7 @@ export class Atlas {
     const { w, h, reach } = PLATE, wanted = new Set(names.map(short)), fresh = [...wanted].filter((t) => !this.sewn.has(t)); if (!fresh.length) return;
     for (const [t, old] of this.sewn) { if (this.free.length >= fresh.length) break; if (!wanted.has(t)) { this.sewn.delete(t); this.free.push(old.row); } }
     fresh.length = Math.min(fresh.length, this.free.length); const all = h * fresh.length, ctx = board(w, all), plates = fresh.map((t, k) => { const plate = { row: this.free.pop(), width: this.letter(ctx, t, k * h) }; this.sewn.set(t, plate); return plate; });
-    const found = await beside(signedDistance, alphaOf(ctx, w, all), w, all, reach); this.names.needsUpdate = true;
+    const found = await beside(signedDistance, dotsOf(ctx, w, all), w, all, reach); this.names.needsUpdate = true;
     plates.forEach((plate, k) => { if (this.sewn.get(fresh[k]) === plate) this.names.image.data.set(found.subarray(k * w * h, (k + 1) * w * h), plate.row * w * h); });
   }
 
@@ -99,14 +98,11 @@ export class Atlas {
     return full * fit * PLATE.metre;
   }
 
-  /** The word of a team as a distance field in row i of a picture. */
-  write(to, i, up) {
-    const { w, h, reach } = NAME, ctx = this.nameBoard ||= board(w, h);
-    ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `condensed 800 ${h * 1.02}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
-    const fit = Math.min(1, (w * 0.95) / Math.max(1, ctx.measureText(up).width));
-    ctx.save(); ctx.translate(w / 2, h * 0.54); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore();
-    to.image.data.set(signedDistance(alphaOf(ctx, w, h), w, h, reach), i * w * h); to.needsUpdate = true;
+  /** The words of all teams, one below the other. */
+  async writeWords() {
+    const { w, h, reach } = NAME, all = h * WORDS, ctx = board(w, all); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `condensed 800 ${h * 1.02}px ${this.font}`; if ('letterSpacing' in ctx) ctx.letterSpacing = '4px';
+    TEAMS.forEach((t, i) => { const up = t.nick.toUpperCase(), fit = Math.min(1, (w * 0.95) / Math.max(1, ctx.measureText(up).width)); ctx.save(); ctx.translate(w / 2, h * (i + 0.54)); ctx.scale(fit, 1); ctx.fillText(up, 0, 0); ctx.restore(); });
+    this.words.image.data.set(await beside(signedDistance, dotsOf(ctx, w, all), w, all, reach)); this.words.needsUpdate = true;
   }
 
   async drawLogos() {

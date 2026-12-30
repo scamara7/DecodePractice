@@ -8,14 +8,15 @@
 import * as THREE from 'three';
 import { createQuality } from './quality.js';
 import { createMotion } from './motion.js';
+import { beside } from '../core/beside.js';
 
 // ---- film curve and grade, in plain JavaScript so it can be tested ---------------------------------------------
 export const LUT_SIZE = 32, LUT_K = 64, LUT_MAX = 16;          // the table covers light from 0 to 16 times card white
 
-const mix = (a, b, t) => a + (b - a) * t;
-const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
-export const encodeSRGB = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+function mix(a, b, t) { return a + (b - a) * t; }
+function sat(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+function smooth(a, b, v) { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); }
+export function encodeSRGB(v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
 
 /** Film curve: a soft toe, a straight middle so that team colours stay true, a long shoulder. 1 = display white. */
 export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.5 } = {}) {
@@ -51,10 +52,10 @@ export function gradeColor(rgb, g = {}) {
 export const lutCoord = (x) => Math.log2(1 + LUT_K * x) / Math.log2(1 + LUT_K * LUT_MAX);
 export const lutLight = (t) => (Math.pow(2, t * Math.log2(1 + LUT_K * LUT_MAX)) - 1) / LUT_K;
 
-/** The grade baked into a 3D table, RGBA bytes, red fastest. */
-export function bakeLut(grade, size = LUT_SIZE) {
-  const out = new Uint8Array(size * size * size * 4), axis = Array.from({ length: size }, (_, i) => lutLight(i / (size - 1)));
-  let o = 0;
+const STEPS = Array.from({ length: LUT_SIZE }, (_, i) => lutLight(i / (LUT_SIZE - 1)));
+/** The grade baked into a 3D table, RGBA bytes, red fastest. axis: how much light every step of it stands for. */
+function bakeLut(grade, axis) {
+  const size = axis.length, out = new Uint8Array(size * size * size * 4); let o = 0;
   for (let b = 0; b < size; b++) for (let g = 0; g < size; g++) for (let r = 0; r < size; r++) {
     const c = gradeColor([axis[r], axis[g], axis[b]], grade);
     for (let k = 0; k < 3; k++) out[o++] = Math.round(c[k] * 255);
@@ -62,6 +63,7 @@ export function bakeLut(grade, size = LUT_SIZE) {
   }
   return out;
 }
+bakeLut.needs = [gradeColor, filmCurve, encodeSRGB, mix, sat, smooth];
 
 export const NEUTRAL_LOOK = { exposure: 1, glare: 0.9, vignette: 0.22, grain: 0.014, grade: {}, version: 0 };
 
@@ -408,11 +410,12 @@ export function createPost(renderer, scene, camera, quality) {
     p.uniforms.tDepth.value = b.scene.depthTexture; p.uniforms.uProj.value.set(e[0], e[5], e[8], e[9]); p.uniforms.uNearFar.value.set(cam.near, cam.far);
   }
 
-  function followLook() {
+  /** Another hour, another light. table: the colours for it, if somebody has had time to work them out (compile). */
+  function followLook(table) {
     const next = scene.userData.look || NEUTRAL_LOOK;
     if (next === seenLook && next.version === look.seen) return;
     seenLook = next; look = { ...NEUTRAL_LOOK, ...next, seen: next.version };
-    lut.image.data.set(bakeLut(look.grade)); lut.needsUpdate = true;
+    lut.image.data.set(table || bakeLut(look.grade, STEPS)); lut.needsUpdate = true;
   }
 
   /** The 3D picture itself. Depth is only copied out of the multisampled buffer when somebody will read it. */
@@ -489,9 +492,9 @@ export function createPost(renderer, scene, camera, quality) {
     /** Builds the shaders of everything in the scene side by side, where the browser can, instead of one after the other while the page stands still. */
     async compile() {
       if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
-      const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(live.scene);
+      const tone = renderer.toneMapping, light = scene.userData.look, table = light && light !== seenLook && beside(bakeLut, light.grade || {}, STEPS); renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(live.scene);
       let done; try { done = renderer.compileAsync(scene, camera); } finally { renderer.toneMapping = tone; renderer.setRenderTarget(null); }
-      await done;
+      await done; if (table) { const found = await table; if (light === scene.userData.look) followLook(found); }
     },
     render(dt, o = {}) {
       const cam = o.camera || camera;

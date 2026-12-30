@@ -58,7 +58,6 @@
 //
 //   stats [+]: see BOX SCORE below          settings: see SETTINGS below
 //   playbook [+]: { off: [{ name, plays }], def: [{ name, plays }] }    what practice mode offers
-//   ratings [+]: { POR: { pass, run, coverage, front, special, overall }, ... }  0..99
 //   films [+]: [{ id, title, detail, tone, spot }]    plays the film room can open from the menu
 // }
 //
@@ -121,6 +120,6 @@ export function createModel(home, away) {
     },
     mode: 'watch', lineup: 0, live: false, loose: false, alarm: '', at: '', user: null, play: { off: null, def: null, flip: false },
     passing: null, runner: null, kick: null, result: null, last: null, paper: null, giveBack: '', callouts: [], hits: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
-    choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
+    choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, films: null,
   };
 }

@@ -121,7 +121,7 @@ export function createUI(rootElement, bus) {
     // The box score follows the final whistle once the last banner has been read.
     if (m.screen === 'game' && m.game.phase === 'final' && m.stats && !m.scene) { finalAt += dt; if (finalAt > 0.1 && finalAt - dt <= 0.1 && !screens.open) screens.show('post'); } else finalAt = 0;
 
-    const menu = screens.open, inGame = m.screen === 'game' && screens.name !== 'post';
+    const menu = screens.open, inGame = m.screen === 'game' && !(menu && m.game.phase === 'final' && screens.name !== 'pause'); // (over the last picture of a game lie pages, not the controls)
     hudOn(inGame && !(menu && screens.covers));
     screens.update(m, dt);
     if (!inGame) return;

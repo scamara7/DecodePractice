@@ -6,6 +6,7 @@ import { Sim } from '../src/sim/sim.js';
 import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
 import { playCard, callCard } from '../src/app/cards.js';
 import { firstSteps } from '../src/football/advice.js';
+import { headline, storyOf } from '../src/app/story.js';
 
 const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
 const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settings: { user: HIM, auto: false, quarterLen: 120, difficulty: 'pro', quick: true, defense: 'big', ...o } });
@@ -56,7 +57,8 @@ test('Their ball: told in a few seconds, or only the downs that matter, and one 
 
 test('A quick game lasts six to eight minutes, has a half and an end, and overtime gives each side one drive', () => {
   // somebody who looks two seconds at the cards; the replays of its best moments (half a minute to a minute) come on top
-  for (const seed of [1, 6]) { const sim = quick(seed), log = person(sim, { eye: 2 }), min = log[log.length - 1].at / 60 / FAST, own = log.filter((x) => x.what === 'snap' && x.mine).length; assert.equal(sim.game.phase, 'final'); assert.ok(min > 4.9 && min < 7.8, `${min.toFixed(1)} minutes`); assert.ok(own >= 15, `${own} plays of his own`); }
+  for (const seed of [1, 6]) { const sim = quick(seed), log = person(sim, { eye: 2 }), min = log[log.length - 1].at / 60 / FAST, own = log.filter((x) => x.what === 'snap' && x.mine).length; assert.equal(sim.game.phase, 'final'); assert.ok(min > 4.9 && min < 7.8, `${min.toFixed(1)} minutes`); assert.ok(own >= 15, `${own} plays of his own`);
+    const S = storyOf(sim), last = sim.game.box.scores.at(-1); assert.ok(S.title.length < 44 && S.star.line && S.figures.length === 3 && S.figures.every((f) => f.every((x) => String(x).length)), JSON.stringify(S)); assert.deepEqual(last ? last.score : [0, 0], sim.game.score, 'every point is in the books'); }
   const sim = quick(8), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' }); g.quarter = 4; g.clock = 0.5; g.score[0] = g.score[1] = 10;
   const log = person(sim, { most: 400 }), extra = []; for (const x of log) if ((x.what === 'cards' || x.what === 'told') && extra[extra.length - 1] !== x.mine) extra.push(x.mine); assert.equal(g.phase, 'final'); assert.ok(g.quarter > 4, 'there was an overtime'); assert.ok(g.untimed() && g.clock === 0, 'without a clock'); assert.ok(extra.includes(false) && extra.includes(true), 'both had the ball');
 });
@@ -72,4 +74,11 @@ test('Somebody new: plays that work against a defense that sits back, no flags, 
 
 test('The cards say what a play is in a few plain words', () => {
   for (const c of [...OFFENSE.map((p) => playCard(p)), ...DEFENSE.map((d) => callCard(DEF[d.id]))]) { assert.ok(c.note && c.note.length <= 28, `${c.name}: "${c.note}"`); assert.ok(!/cover \d|personnel|shell|coverage/i.test(c.note), `${c.name}: "${c.note}"`); }
+});
+
+test('The headline says how it went', () => {
+  const city = (t) => ['Portland', 'Orlando'][t], say = (quarter, ...scores) => headline({ quarter, score: scores.length ? scores.at(-1).slice(-2) : [0, 0], box: { scores: scores.map(([team, q, clock, h, a]) => ({ team, q, clock, score: [h, a] })) } }, city);
+  assert.equal(say(4), '0 all. Nobody wins it.'); assert.equal(say(4, [1, 2, 50, 0, 7], [0, 4, 12.6, 8, 7]), 'Portland wins it with 0:12 left'); assert.equal(say(4, [1, 2, 50, 0, 7], [0, 4, 0.2, 8, 7]), 'Portland wins it on the last play');
+  assert.equal(say(4, [1, 1, 50, 0, 7], [1, 2, 9, 0, 14], [0, 3, 80, 8, 14], [0, 4, 100, 16, 14]), 'Down 14, Portland comes back'); assert.equal(say(4, [1, 1, 60, 0, 7]), 'Portland never scores'); assert.equal(say(4, [1, 1, 60, 0, 7], [1, 2, 60, 0, 14], [1, 3, 60, 0, 21], [0, 4, 60, 3, 21]), 'Orlando runs away with it');
+  assert.equal(say(4, [0, 1, 60, 10, 0], [1, 4, 60, 10, 7]), 'Portland holds on'); assert.equal(say(5, [0, 1, 60, 10, 0], [1, 4, 60, 10, 10], [1, 5, 0, 10, 13]), 'Orlando wins it in overtime'); assert.equal(say(4, [1, 1, 60, 0, 3], [0, 2, 60, 7, 3], [0, 3, 60, 14, 3]), 'Portland wins by 11');
 });

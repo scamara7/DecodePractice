@@ -1,6 +1,6 @@
 // The box score, the numbers the realism checks read, and the measurements only a physics game can give.
 const teamBox = () => ({ plays: 0, passAtt: 0, comp: 0, passYds: 0, passTD: 0, ints: 0, sacks: 0, sackYds: 0, rushes: 0, rushYds: 0, rushTD: 0, scrambles: 0, first: 0, third: 0, thirdConv: 0, fourth: 0, fourthConv: 0, red: 0, redTD: 0, fumbles: 0, fumblesLost: 0, fga: 0, fgm: 0, punts: 0, airYds: 0, compAir: 0, yac: 0, throwaways: 0, ttt: 0, throws: 0, drops: 0, penalties: 0, penYds: 0, poss: 0, xpa: 0, xpm: 0, twoAtt: 0, twoMade: 0, puntYds: 0, puntNet: 0, puntRet: 0, puntRetYds: 0, fairCatches: 0, kickoffs: 0, kickTB: 0, kickRet: 0, kickRetYds: 0, retTD: 0, blocks: 0, onside: 0, onsideWon: 0, safeties: 0 });
-export const newBox = () => ({ team: [teamBox(), teamBox()], line: [[0, 0, 0, 0], [0, 0, 0, 0]], players: new Map(), drives: [], plays: [], kicks: [], best: { hit: null, speed: null, throwMph: null, air: null } });
+export const newBox = () => ({ team: [teamBox(), teamBox()], line: [[0, 0, 0, 0], [0, 0, 0, 0]], players: new Map(), drives: [], plays: [], kicks: [], scores: [], best: { hit: null, speed: null, throwMph: null, air: null } });
 
 const man = () => ({ cmp: 0, att: 0, passYds: 0, passTD: 0, int: 0, sacked: 0, ttt: 0, car: 0, rushYds: 0, rushLong: 0, rushTD: 0, broken: 0, tgt: 0, rec: 0, recYds: 0, recLong: 0, recTD: 0, sep: 0, sepN: 0, tkl: 0, tfl: 0, sack: 0, pick: 0, pd: 0, ff: 0 });
 /** The line of numbers belonging to the man who wore this shirt, whoever stands in his place later. */
@@ -15,13 +15,13 @@ export function addScore(g, team, points) {
   g.score[team] += points;
   const q = Math.min(g.quarter, 9) - 1, L = g.box.line;
   while (L[0].length <= q) { L[0].push(0); L[1].push(0); }
-  L[team][q] += points;
+  L[team][q] += points; g.box.scores.push({ team, points, q: g.quarter, clock: g.clock, score: [...g.score] });
 }
 
 /** Things worth remembering that happen while the ball is live. */
 export function noteEvent(g, e) {
   const box = g.box, ps = g.sim.players, B = box.best;
-  if (e.type === 'hit' && e.b >= 0 && (!B.hit || e.impulse > B.hit.v)) B.hit = { v: e.impulse, who: ps[e.a].last, team: ps[e.a].team };
+  if (e.type === 'hit' && e.b >= 0 && (!B.hit || e.impulse > B.hit.v)) B.hit = { v: e.impulse, lb: e.force, who: ps[e.a].last, team: ps[e.a].team };
   else if (e.type === 'throw' && !e.away && (!B.throwMph || e.speed > B.throwMph.v)) B.throwMph = { v: e.speed, who: ps[e.by].last, team: ps[e.by].team };
   else if (e.type === 'breakTackle') rowOf(box, ps[e.by]).broken++;
   else if (e.type === 'breakup') { rowOf(box, ps[e.by]).pd++; }

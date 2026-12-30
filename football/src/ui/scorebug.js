@@ -41,7 +41,7 @@ export function createScorebug(env) {
   };
   const side = (s) => { const tos = [...r[`${s}Tos`].children].map((e) => classCell(e, 'used')); return { abbr: textCell(r[`${s}Abbr`]), score: rollCell(r[`${s}Score`]), has: classCell(r[s], 'has'), tos: (n) => tos.forEach((t, i) => t(i >= n)), last: null }; };
   const sides = { away: side('away'), home: side('home') };
-  let kits = '', said = '', shout = 0, was = false, lit = 0;
+  let kits = '', said = '', told = '', shout = 0, was = false, lit = 0;
 
   function setTeams([home, away]) {
     const k = `${home.id}|${away.id}`; if (k === kits) return; kits = k;
@@ -63,8 +63,9 @@ export function createScorebug(env) {
     const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !NONE[g.phase], yards = Math.max(1, Math.round(g.toGo)), flag = !!g.flag;
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.
     const made = scrimmage && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = Math.max(0, shout - dt); was = made;
-    const loud = scrimmage && !made && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage);
-    say(flag ? 'Flag' : scrimmage && (made || shout > 0) ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
+    if (g.phase !== 'dead') told = ''; else if (m.result && m.result.tone === 'big') told = m.result.title; const big = told; // a touchdown stays there until the next play is up
+    const loud = scrimmage && !made && !big && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage);
+    say(big ? big : flag ? 'Flag' : scrimmage && (made || shout > 0) ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
 
     // The chain. A long way to go makes the links longer, there are always ten.
     const span = Math.max(10, g.toGo), got = scrimmage && g.now !== null && g.now !== undefined ? g.now : 0, f = scrimmage ? clamp(1 - g.toGo / span + got / span, -0.06, 1) : 0;

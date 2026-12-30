@@ -1,0 +1,33 @@
+/* The touchdown and the takeaway (src/ui/moment.js): stripes, colours, sign, word. 1.5 seconds. The score stays on top of it. */
+.bug { z-index: 2; }
+.mo { display: none; position: absolute; inset: 0; overflow: hidden; }
+.mo.fire { display: block; animation: mo-end .01s 1.5s forwards; } @keyframes mo-end { to { visibility: hidden; } }
+.mo-b { position: absolute; inset: 0 -24%; transform: skewX(-14deg); }
+.mo-b i { position: absolute; inset: 0; animation: mo-in .34s cubic-bezier(.22, .7, .2, 1) both, mo-out .34s cubic-bezier(.6, 0, .8, .4) forwards; }
+.mo-b i:nth-child(1) { background: repeating-linear-gradient(90deg, #fff 0 5vmin, #0c0c0d 5vmin 10vmin); animation-delay: 0s, 1.14s; }
+.mo-b i:nth-child(2) { background: var(--c2); animation-delay: .06s, 1.09s; }
+.mo-b i:nth-child(3) { background: var(--dk); animation-delay: .11s, 1.05s; }
+.mo-b i:nth-child(4) { background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .34)), var(--bg); animation-delay: .15s, 1.01s; }
+@keyframes mo-in { from { transform: translateX(-112%); } to { transform: none; } } @keyframes mo-out { from { transform: none; } to { transform: translateX(112%); } }
+
+.mo-in { position: absolute; inset: 0; animation: mo-go .3s .98s cubic-bezier(.6, 0, .9, .5) forwards; } @keyframes mo-go { to { transform: translateX(120%) skewX(-18deg); } }
+/* the word once more, enormous and only as an outline, running both ways behind it */
+.mo-r { position: absolute; inset: -20%; transform: rotate(-9deg); opacity: 0; animation: mo-r .3s .24s forwards; } @keyframes mo-r { to { opacity: .2; } }
+.mo-r b { position: absolute; left: 0; white-space: pre; font-weight: 900; font-stretch: 62%; line-height: .8; text-transform: uppercase; color: transparent; -webkit-text-stroke: .012em var(--fg); font-size: 50vmin; }
+.mo-r b:nth-child(1) { top: 4%; animation: mo-l 1.5s linear both; } .mo-r b:nth-child(2) { bottom: 4%; animation: mo-rr 1.5s linear both; }
+[data-layout=tall] .mo-r b:nth-child(1) { top: 17%; } [data-layout=tall] .mo-r b:nth-child(2) { bottom: 9%; }
+@keyframes mo-l { from { transform: translateX(-4%); } to { transform: translateX(-16%); } } @keyframes mo-rr { from { transform: translateX(-24%); } to { transform: translateX(-12%); } }
+
+.mo-l { position: absolute; left: 50%; top: 38%; width: 82vw; height: 82vw; margin: -41vw 0 0 -41vw; animation: mo-logo .42s .2s cubic-bezier(.2, 1.5, .36, 1) both; } .mo-l svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 .6rem 1.1rem rgba(0, 0, 0, .42)); }
+@keyframes mo-logo { from { transform: scale(2.6) rotate(-16deg); opacity: 0; } 45% { opacity: 1; } to { transform: none; } }
+.mo-w { position: absolute; left: 0; right: 0; top: 62%; display: flex; justify-content: center; font-weight: 900; font-stretch: 62%; line-height: .84; text-transform: uppercase; color: var(--fg); font-size: calc(90vw / (var(--n) * .505)); transform: skewX(-9deg); }
+.mo-w i { font-style: normal; display: block; text-shadow: 0 .05em 0 var(--dk), 0 .09em .12em rgba(0, 0, 0, .4); animation: mo-c .3s calc(.26s + var(--i) * .026s) cubic-bezier(.2, 1.5, .4, 1) both; } @keyframes mo-c { from { transform: translateY(1.1em) scaleY(1.9) skewX(-24deg); opacity: 0; } 30% { opacity: 1; } }
+.mo-d { position: absolute; left: 50%; top: calc(62% + 90vw / (var(--n) * .505) * .84 + .8rem); max-width: 92vw; padding: .34rem 1.1rem .4rem; background: var(--fg); color: var(--dk); font-size: 1.36rem; line-height: 1.12; font-weight: 800; font-stretch: 76%; text-align: center; white-space: nowrap; transform: translateX(-50%) skewX(-9deg); animation: mo-d .26s .5s cubic-bezier(.2, .8, .2, 1) both; } .mo-d:empty { display: none; }
+@keyframes mo-d { from { transform: translateX(-20%) skewX(-30deg); opacity: 0; } }
+
+/* sideways and on a big screen: the sign on the left, the word beside it */
+.ui:not([data-layout=tall]) .mo-l { left: 21vw; top: 54%; width: min(74vh, 34vw); height: min(74vh, 34vw); margin: max(-37vh, -17vw) 0 0 max(-37vh, -17vw); }
+.ui:not([data-layout=tall]) .mo-w { left: 37vw; right: 3vw; top: 34%; font-size: min(calc(57vw / (var(--n) * .505)), 42vh); }
+.ui:not([data-layout=tall]) .mo-d { left: 39vw; top: calc(34% + min(57vw / (var(--n) * .505), 42vh) * .84 + 1.1vh); max-width: 56vw; font-size: clamp(1.15rem, 2.1vw, 2.4rem); text-align: left; transform: skewX(-9deg); } .ui:not([data-layout=tall]) .mo-d { animation-name: mo-e; }
+@keyframes mo-e { from { transform: translateX(30%) skewX(-30deg); opacity: 0; } }
+[data-layout=wide] .mo-l { top: 46%; } [data-layout=wide] .mo-w { top: 27%; } [data-layout=wide] .mo-d { top: calc(27% + min(57vw / (var(--n) * .505), 42vh) * .84 + 1.6vh); }

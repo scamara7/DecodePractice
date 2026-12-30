@@ -189,7 +189,7 @@ export class AthleteRenderer {
       distance[i] = Math.sqrt(dx * dx + dy * dy + dz * dz);
       this.sphere.center.set(centre[o], centre[o + 1], centre[o + 2]); this.sphere.radius = REACH * centre[o + 3];
       if (this.frustum.intersectsSphere(this.sphere)) order.push(i); else this.level[i] = -1;
-      this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
+      const gone = this.veil ? this.veil[i] : 0; if (gone <= 0.94) this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i, gone); // (somebody who is gone from the picture leaves no black feet in the grass; motion.js reads the share)
     }
     if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => {
       const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; u.uFiner.value = 1; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));

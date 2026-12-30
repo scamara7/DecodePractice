@@ -43,8 +43,8 @@
 /* ======== a big screen: four in a row on the score ======== */
 [data-layout=wide] .sheet { left: calc(50% - 33rem); right: auto; bottom: var(--over); width: 66rem; grid-template: 'hand hand' auto 'tabs tools' auto / minmax(0, 1fr) auto; gap: .45rem 1.5rem; }
 [data-layout=wide] .hand { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
-[data-layout=wide] .go.low { left: calc(var(--sl) + 1.6rem); bottom: var(--bug-y); width: min(11rem, calc(var(--bug-x) - var(--sl) - 2.4rem)); height: 5.2rem; } [data-layout=wide] .snapping .cluster[data-mode=offPre] { bottom: calc(var(--sb) + 1.6rem); }
-@media (max-width: 1240px) { [data-layout=wide] .go.low { left: calc(var(--sl) + .8rem); bottom: var(--over); width: 10rem; } } /* (no room beside the score: on it) */
+[data-layout=wide] .go.low { left: calc(var(--sl) + 1.6rem); bottom: var(--bug-y); width: min(11rem, calc(var(--bug-x) - var(--sl) - 2.4rem)); height: 5.2rem; } [data-layout=wide] .snapping .cluster[data-mode=offPre] { bottom: calc(var(--low, var(--sb)) + 1.6rem); }
+@media (max-width: 1240px) { [data-layout=wide] { --low: calc(var(--sb) + 3.9rem); } [data-layout=wide] .go.low { left: calc(var(--sl) + .8rem); bottom: var(--over); width: 10rem; } .ui[data-layout=wide]:not([data-device=touch]) .go.low { bottom: calc(var(--over) + 2.85rem); } } /* (no room beside the score: all of it stands on it, and over the row of names) */
 [data-layout=wide] .pick { height: 9.4rem; } [data-layout=wide] .pick b { font-size: 1.36rem; } [data-layout=wide] .pick i:not(.pk) { font-size: 1rem; } [data-layout=wide] .pick > span { padding: .15rem .8rem .55rem; }
 [data-layout=wide] .sheet .tabs { align-items: center; gap: .2rem; background: none; } [data-layout=wide] .sheet-t { background: none; }
 [data-layout=wide] .sheet :is(.tabs button, .tool) { min-height: 2rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); }

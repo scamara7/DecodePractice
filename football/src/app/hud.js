@@ -10,7 +10,7 @@ import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
-import { CARD } from './show.js';
+import { cardAt } from './show.js';
 import { overall, rosterOf } from '../football/roster.js';
 import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
@@ -106,7 +106,8 @@ export class Hud {
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > CARD ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null; m.last = calm && g.lined && session.card || null; m.paper = calm ? g.paper : null;
+    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > cardAt(sim) ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null; m.last = calm && g.lined && session.card || null; m.told = calm && g.phase === 'dead' && session.card?.tone === 'big' ? session.card.title : ''; // the strip says it at once, the card lets the man run it out first
+    m.paper = calm ? g.paper : null;
     m.two = !!app.replay && g.phase === 'dead' && !g.wants2 && !!session.card?.two; // the touchdown is shown again, and he can still ask for two
     m.giveBack = user === null || !calm || sim.settings.practice || g.possession === user || g.trying !== null || play.special || !['playcall', 'presnap', 'live', 'dead'].includes(g.phase) || g.phase === 'dead' && g.up && g.up.t === user ? '' : g.away ? 'set' : 'ready'; // the rest of their drive in three seconds
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }

@@ -33,7 +33,7 @@ What comes first, and why it is fast now:
 | the same start played through here, with a driver that takes as long for each shader as the laptop does: menu / living stadium / finest paint of the men | not timed | 0.9 s / 3.9 s / 7.1 s; the page never stands still for a shader | timed |
 | low tier, processor slowed four times, 20 Mbit line, painting left out: first picture / menu / living stadium | 21.1 s for all of it | 0.7 s / 1.0 s / 12.4 s | timed |
 | the same at full processor speed: menu / living stadium | not timed | 1.0 s / 3.6 s | timed |
-| what the living stadium waits for | 12.5 MB, all of it | 5.6 MB of 11.1 MB | counted |
+| what the living stadium waits for | 12.5 MB, all of it | 5.7 MB of 11.2 MB | counted |
 
 ## Windows: Direct3D 11 and its compiler
 
@@ -88,6 +88,10 @@ rest poses, skins and 63 draw calls; about 880 calls into WebGL. Garbage: 0.6 MB
 of functions the browser has not yet translated; the collector takes under 2 ms at a time. The longest tick of a game was the first
 big hit: the browser needed 10 ms and more to learn how this country writes a thousand. The game writes the comma itself now
 (`thousands` in `src/core/units.js`), and a test keeps such words of the browser out.
+
+The page around the picture (score, buttons, cards) costs the browser about a tenth of what the game's script costs. Two habits
+keep it there: nothing on the screen is written that has not changed (`src/ui/dom.js`), and a changed word goes into the text that
+is there, because for a new piece of text the browser goes through all rules of the style sheets that ask what an element contains.
 
 ## What the speed notes say
 

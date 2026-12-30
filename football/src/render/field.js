@@ -309,7 +309,7 @@ void main() {
     float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
     float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
 #ifdef BLADE
-    g *= .16;                                                                       // an upright blade shows the lamps only along its edge
+    g *= .40;                                                                       // an upright blade shows the lamps only along its edge
 #endif
     col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
   }

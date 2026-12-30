@@ -1,6 +1,8 @@
 // Small things that make contact with the ground and with men visible: turf pellets, grass, dust, spray, snow, sweat,
 // breath, and the streak behind a hard throw. One instanced draw call, simulated on the CPU in flat arrays.
 import * as THREE from 'three';
+import { B } from '../anim/skeleton.js';
+import { qRot } from '../core/math.js';
 
 const VERT = /* glsl */`
 attribute vec4 iA;  // world position, size
@@ -59,7 +61,7 @@ export class Particles {
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** Effects by event. weather: 'clear' | 'rain' | 'snow'. amount scales the count per quality tier. */
 export class Effects {
-  constructor({ max = 900, amount = 1 } = {}) { this.parts = new Particles(max); this.group = this.parts.mesh; this.group.userData.marks = []; this.amount = amount; this.weather = 'clear'; this.trail = []; }
+  constructor({ max = 900, amount = 1 } = {}) { this.parts = new Particles(max); this.group = this.parts.mesh; this.group.userData.marks = []; this.amount = amount; this.weather = 'clear'; this.men = []; }
   /** A foot plants hard, or a body slides: strength 0..1. The turf keeps the mark: world.js collects them. */
   scuff(x, z, vx, vz, strength) {
     this.group.userData.marks.push(strength < 0.3 ? { x, z, r: 0.17, kind: 'scuff', strength: 0.10 + strength } : { x, z, r: 0.45 + 0.3 * strength, kind: 'slide', strength: 0.22 + 0.25 * strength });
@@ -82,6 +84,22 @@ export class Effects {
     for (let i = 0; i < 16 * k * this.amount; i++) this.parts.spawn(x + rnd(-0.15, 0.15), y + rnd(-0.15, 0.2), z + rnd(-0.15, 0.15), rnd(-2, 2) * k, rnd(0.2, 2.2) * k, rnd(-2, 2) * k, { life: rnd(0.25, 0.55), size: rnd(0.005, 0.012), color: [0.8, 0.85, 0.9], alpha: 0.5, shape: 2, drag: 2 });
     if (k > 0.5) for (let i = 0; i < 5 * this.amount; i++) this.parts.spawn(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2), rnd(-0.5, 0.5), rnd(0, 0.4), rnd(-0.5, 0.5), { life: rnd(0.35, 0.7), size: 0.08, grow: 0.7, gravity: 0, drag: 2.5, color: [0.8, 0.82, 0.86], alpha: 0.10 * k, shape: 0 });
   }
-  breath(x, y, z, fx, fz) { this.parts.spawn(x, y, z, fx * 0.7, 0.12, fz * 0.7, { life: 1.1, size: 0.05, grow: 0.28, gravity: -0.05, drag: 1.2, color: [0.85, 0.88, 0.95], alpha: 0.10, shape: 0 }); }
+  /** Watches one man's drawn body, every frame: his shoes tear at the turf when they land, the harder the more he turns or brakes on them; in the cold his breath shows. */
+  step(i, W, dt) {
+    if (!(dt > 0)) return; const p = W.p, x = p[0], z = p[2], m = this.men[i] ||= { x, z, vx: 0, vz: 0, up: [0, 0], push: [0, 0], next: rnd(0, 2), puff: 0 }, vx = (x - m.x) / dt, vz = (z - m.z) / dt;
+    m.x = x; m.z = z; if (Math.hypot(vx, vz) > 14) { m.vx = m.vz = 0; return; }                    // he was put somewhere else
+    const k = 1 - Math.exp(-dt * 9), ax = (vx - m.vx) * 9, az = (vz - m.vz) * 9, speed = Math.hypot(vx, vz), snow = this.weather === 'snow'; m.vx += (vx - m.vx) * k; m.vz += (vz - m.vz) * k;
+    for (let f = 0; f < 2; f++) {
+      const t = (f ? B.toeR : B.toeL) * 3, y = p[t + 1]; m.push[f] -= dt; if (y > 0.075) m.up[f] = Math.max(m.up[f], y);
+      if (y > 0.05 || m.push[f] > 0 || !(m.up[f] || Math.hypot(ax, az) > 9)) continue;
+      const hard = Math.min(1, Math.max(0, Math.hypot(ax, az) - 7) / 16); m.up[f] = 0; m.push[f] = 0.16;
+      if (snow) this.group.userData.marks.push({ x: p[t], z: p[t + 2] - 0.04, r: 0.13, kind: 'scuff', strength: 0.55 });
+      if (speed > 3.5 || hard > 0.1) this.scuff(p[t], p[t + 2], -ax * 0.10, -az * 0.10, 0.03 + 0.5 * hard);        // it flies the way the shoe pushes
+    }
+    if (!snow || (m.next -= dt) > 0) return;
+    const h = B.head, o = [0, 0, 0]; qRot(o, 0, W.q, h * 4, 0, 0.03, 0.17); const c = Math.hypot(o[0], o[2]) || 1;
+    this.parts.spawn(p[h * 3] + o[0], p[h * 3 + 1] + o[1], p[h * 3 + 2] + o[2], vx * 0.6 + (o[0] / c) * 0.8, 0.10, vz * 0.6 + (o[2] / c) * 0.8, { life: rnd(0.8, 1.3), size: 0.045, grow: 0.24, gravity: -0.12, drag: 1.6, color: [0.80, 0.84, 0.92], alpha: 0.13, shape: 0, spin: rnd(-1, 1) });
+    if (++m.puff > 5) { m.puff = 0; m.next = rnd(1.3, 2.4) - Math.min(0.8, speed * 0.12); } else m.next = 0.07;
+  }
   update(dt) { this.parts.update(dt); }
 }

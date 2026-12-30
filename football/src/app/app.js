@@ -215,7 +215,6 @@ export class App {
       if (this.settings.haptics !== false) this.input?.rumble?.(Math.min(1, e.impulse / 700), 120);
       if ((e.impulse > 330 || (e.impulse > 210 && sim.game.phase === 'dead')) && this.screen === 'game') hud.pin('hit', 'Hit force', Math.round(e.force || e.impulse / 0.12 / 4.448).toLocaleString('en-US'), 'lb', 2400, { x: e.x, y: 1.9, z: e.z }, 1.5, sim.t);
     } else if (e.type === 'tackle') this.fx.scuff(P(e.on).x, P(e.on).z, 0, 0, 0.9);
-    else if (e.type === 'footstep' && e.speed > 5) this.fx.scuff(e.x, e.z, 0, 0, 0.05);
     else if (e.type === 'catch' && this.screen === 'game') { const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
     if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); else if (e.type === 'flag' && !e.dead) this.ui?.toast('Flag on the play', 1.6); }
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
@@ -227,7 +226,7 @@ export class App {
     if (this.stage.on) { this.stage.render(dt); return; }
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
-    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
+    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall'; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx);

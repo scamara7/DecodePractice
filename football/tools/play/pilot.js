@@ -54,7 +54,7 @@ export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], sho
     else if (where === 'replay') { if (since > (show.includes('replay') ? 99 : 0.8) && !P.n) { P.n = 1; press('A'); } }
     else if (where === 'choice') { if (since > 0.8 && !P.n) { P.n = 1; press('A'); } }
     else if (where === 'playcall') callIt(dt, off, g);
-    else if (where === 'card' || where === 'watch' && g.phase === 'dead') { rest(); pull.RT = 0; if (g.phaseT > (show.includes('card') ? 3.2 : 2.4) && !P.n) { P.n = 1; press('A'); } }
+    else if (where === 'card' || where === 'watch' && g.phase === 'dead') { rest(); pull.RT = 0; if (g.phaseT > (show.includes('card') ? 9 : 2.4) && !P.n) { P.n = 1; press('A'); } }
     else if (where === 'kick') kick(sim);
     else if (where === 'offPre') atLine(sim);
     else if (where === 'defPre') { if (since > 0.6 && P.n < 1 + (P.r[0] < 0.6 ? 1 : 0)) { P.n++; since = 0.2; does('preSwitch'); } }

@@ -121,3 +121,8 @@ export function blockFor(sim, e, c) {
   seek(e, i.x - dx / m * 0.5, i.z - dz / m * 0.5);
 }
 
+/** The runner is held up in front of him, and he has nobody to block: he gets behind him and puts his shoulder into his back (tackle.js: heave). */
+export function pushPile(sim, e, c) {
+  const dir = sim.play.dir, x = c.p.x - e.p.x, z = c.p.z - e.p.z; e.ai.heave = -1; if (e.engaged || !c.holds || !c.holds.length || x * x + z * z > 9 || z * dir < 0.1) return false;
+  e.ai.heave = c.id; seek(e, c.p.x - x * 0.25, c.p.z - dir * 0.58, 5.5, { yaw: yawTo(e, c.p.x, c.p.z) }); eyes(e, c.p.x, 1.1, c.p.z); return true;
+}

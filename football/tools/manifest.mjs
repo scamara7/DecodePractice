@@ -5,7 +5,10 @@ import { join, dirname, normalize } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { register } from 'node:module';
 const ROOT = new URL('..', import.meta.url).pathname;
+register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, n) { return s === 'three' ? { url: ${JSON.stringify(new URL('../vendor/three/three.module.min.js', import.meta.url).href)}, shortCircuit: true } : n(s, c); }`));       // an import map entry in the page
+const { prepareAthleteFile, readAthleteFile } = await import('../src/render/athlete-mesh.js');
 const walk = (d) => (existsSync(join(ROOT, d)) ? readdirSync(join(ROOT, d), { recursive: true }).map((f) => join(d, f)).filter((f) => statSync(join(ROOT, f)).isFile()) : []);
 // follow the imports from the entry point: only what is really used counts
 const seen = new Set(), todo = ['src/main.js'];
@@ -32,7 +35,8 @@ function packed(b) {
   });
   return JSON.stringify({ size: b.length, parts, bytes: small(to).toString('base64') });
 }
-for (const f of walk('assets')) if (f.endsWith('.bin')) writeFileSync(join(ROOT, f.replace(/bin$/, 'json')), packed(readFileSync(join(ROOT, f))));
+const copyOf = (f) => new Uint8Array(readFileSync(join(ROOT, f))).buffer, men = readAthleteFile(copyOf('assets/models/athlete.bin')).header;
+for (const f of walk('assets')) if (f.endsWith('.bin')) writeFileSync(join(ROOT, f.replace(/bin$/, 'json')), packed(f.includes('models/athlete') ? Buffer.from(prepareAthleteFile(copyOf(f), men)) : readFileSync(join(ROOT, f))));
 // the small copies of the big pictures belong to the pictures of today
 const HALVES = join(ROOT, 'assets/models/halves.txt'), stale = !existsSync(HALVES) || readFileSync(HALVES, 'utf8').trim().split('\n').some((l) => { const [sum, name] = l.split(' '); return createHash('sha256').update(readFileSync(join(ROOT, 'assets/models', name))).digest('hex').slice(0, 16) !== sum; });
 if (stale && spawnSync('python3', [join(ROOT, 'tools/model/halves.py')], { stdio: 'inherit' }).status) { console.log('tools/model/halves.py needs Python with Pillow: the phones would get old faces, arms and folds'); process.exit(1); }

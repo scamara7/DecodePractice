@@ -34,6 +34,10 @@ export function padGlyph(id, brand = 'xbox') {
   if (btn === 'BACK') return svg('g-sm', 24, name, brand === 'ps' ? '<rect class="g-b" x="6.5" y="2" width="11" height="20" rx="5.5"/><path d="M12 8.1v7.8M9.6 8.9v3M14.4 8.9v3"/>' : '<circle class="g-b" cx="12" cy="12" r="10.2"/><path d="M7.2 7.6h6.2v5.6H7.2zM10.6 13.2v3.2h6.2v-5.6h-3.4"/>');
   return `<kbd class="kb">${name}</kbd>`;
 }
+/** The mouse with one of its buttons down: 'l' or 'r'. */
+export const mouseGlyph = (side) => svg('g-mo', 18, side === 'l' ? 'Click' : 'Right click', `<path class="g-tip" d="${side === 'l' ? 'M8.4 1.6V10H1.9V8.2A6.6 6.6 0 0 1 8.4 1.6z' : 'M9.6 1.6V10H16.1V8.2A6.6 6.6 0 0 0 9.6 1.6z'}"/><rect class="g-mb" x="1.9" y="1.6" width="14.2" height="20.8" rx="7.1"/><path class="g-mb" d="M2 10.4H16M9 1.6V10.4"/>`);
+/** What a click does while the ball is on the field, if it does something: the same as that control. */
+const CLICKS = { snap: 'l', kick: 'l', skill: 'l', keep: 'l', tackle: 'l', pick: 'l', catchSecure: 'l', throwAway: '', truck: 'r', hitstick: 'r', catchHigh: 'r', swat: 'r', fairCatch: 'r' };
 export const keyGlyph = (code) => `<kbd class="kb">${keyName(code)}</kbd>`;
 /** The way each move pushes the stick, so that the picture shows it. */
 const PUSH = { jukeL: ':l', jukeR: ':r', truck: ':u', spin: ':d', hitstick: ':u', cut: ':d' };
@@ -45,6 +49,8 @@ export function glyph(id, device, keys, brand, pads = null) {
   if (device !== 'pad') return keyGlyph(keys[id]);
   const b = pads?.[id] || c.pad; return padGlyph(b === 'RSTICK' && PUSH[id] ? b + PUSH[id] : b, brand);
 }
+/** The same for whoever plays now, and for somebody who has just used the mouse its button beside the key. */
+export const caps = (env, id) => glyph(id, env.device, env.keys, env.brand, env.pads) + (env.mouse && env.device === 'keys' && CLICKS[id] ? mouseGlyph(CLICKS[id]) : '');
 /** Do the men carry the buttons that throw to them (src/ui/badges.js)? On a big screen without touch the markers do (src/ui/markers.js); "Pro passing" has one button for all of them. */
 export const badged = (env, m) => m.settings?.passing !== 'pro' && (env.device === 'touch' || env.layout.kind !== 'wide');
 export const hint = (btn, code = '') => `<i class="pk" aria-hidden="true">${padGlyph(btn, 'ps')}${padGlyph(btn, 'xbox').replace('class="pg', 'class="pg xb')}${code ? keyGlyph(code) : ''}</i>`;

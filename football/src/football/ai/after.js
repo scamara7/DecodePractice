@@ -122,7 +122,7 @@ function runOut(sim, e, bx, bz, rate, dt) {
 function pairs(sim, g) {
   const p = sim.play; if (p.liftOf === g.result) return p.lift; p.liftOf = g.result; const L = p.lift = [], by = g.result.by, hurt = p.struck && p.struck.J > BEATEN ? p.struck.on : -1, busy = new Set();
   for (const o of sim.players.filter((e) => e.onField && lies(e)).sort((a, b) => (b.id === hurt) - (a.id === hurt) || (b.id === by) - (a.id === by) || a.id - b.id)) {
-    if (L.length > 2 || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
+    if (L.length > (sim.settings.quick ? 1 : 2) || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
     for (const q of sim.players) { if (q.team !== o.team || !q.onField || q.state !== 'up' || q.body || busy.has(q.id)) continue; const d = hypot2(q.p.x + q.v.x * 0.6 - o.p.x, q.p.z + q.v.z * 0.6 - o.p.z) + own(q, g, 6) * 2; /* where he will be when he has slowed down */ if (d < near) { near = d; best = q; } }
     if (best) { busy.add(best.id); L.push({ on: o.id, by: best.id, done: 0 }); }
   }
@@ -146,7 +146,7 @@ function help(sim, e, o, q, t, dt) {
   if (up || t > 4.6) { q.done += dt; e.hands.L.w = o.hands.R.w = o.hands.L.w = 0; e.ai.bend = 0; // up he is: a slap on the shoulder, and off
     if (q.done > 0.6 || own(e, sim.game, 8) < 0.4 || D > 1.4) { still(e); q.done = 9; return; } grasp(e.hands.R, o.p.x, 1.40, o.p.z, 1); hold(e, unhurried(e, face)); return; }
   // Where he stands: before him, where he can give him his hand, or beside his shoulder when that is much nearer or somebody lies there.
-  let x, z; if (o.body) { const l = D || 1, r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
+  let x, z; if (o.body) { e.ai.idle ??= own(e, sim.game, 7) < 0.4 ? 'knees' : 'handsOnHips'; const l = D || 1, /* until the others are off him he has to wait */ r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
   else { if (q.side === undefined) q.side = spot(sim, e, o); stand(o, q.side, s); x = _q.x; z = _q.z; }
   const d = hypot2(x - e.p.x, z - e.p.z); if (d > 0.14) { _p.x = x; _p.z = z; if (d > 1.6) skirt(sim, e, _p, o.id); stroll(e, _p.x, _p.z, 2.7, d < 1.6 ? face : null); } else hold(e, unhurried(e, face, 0.1));
   const near = !o.body && D < 1.5 && d < 0.6 ? 1 : 0, w = near * (1 - smoothstep(0.85, 1.1, s)), S = q.side; e.ai.bend = near * (1 - 0.85 * smoothstep(0.35, 1, s));

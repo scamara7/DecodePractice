@@ -50,7 +50,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -383,7 +383,7 @@ export function stepAnim(e, dt) {
   a.low = damp(a.low, 0, 2.6, dt);
 
   // ---- compose, and absorb whatever jumped
-  composeBase(a, a.raw); composeAction(a, a.raw, side);
+  composeBase(a, a.raw); composeAction(a, a.raw, side); shaken(e, a, sy, cy, dt, jumped);
   if (a.hadBody && !e.body) { worldToFrame(a.bodyW, e, yaw, a.f); changed = released = true; }
   if (e.body) { copyWorld(a.bodyW, e.body.W); a.hadBody = true; } else if (a.hadBody) { a.hadBody = false; a.down[0] = a.down[1] = 0; a.corr.fill(0); }
   if (jumped) a.offDur = 0; else if (changed) absorb(a, a.clip && a.actKey !== before ? a.clip.blend : 0.2);
@@ -399,6 +399,23 @@ export function stepAnim(e, dt) {
   plant(e, a, sc, sy, cy, dt, onGround && passive < 0.95 || !!(a.clip && a.clip.move[6] < 0.5 && onGround));
   finish(e, a, jumped || released, dt); if (released) goLimp(e, a);
 }
+
+/**
+ * A blow he takes on his feet (balance.js: jar): his shoulders are thrown back and turned, the hips a little after them, and the head stays
+ * behind and then whips. Three springs, jar = [lean to his left, lean ahead, turn, and how fast each], and where the head has got to.
+ */
+const JAR = { w: 15, damp: 0.4, lean: 5, turn: 75, most: 0.75 };
+function shaken(e, a, sy, cy, dt, jumped) {
+  const s = a.jar, j = e.jar; if (jumped || e.body) { s.fill(0); a.jarN = j ? j.n : 0; return; }
+  if (j && j.n !== a.jarN) { s[3] += (j.x * cy - j.z * sy) * JAR.lean; s[4] += (j.x * sy + j.z * cy) * JAR.lean; s[5] += j.turn * JAR.turn; } a.jarN = j ? j.n : 0;
+  if (s[0] === 0 && s[1] === 0 && s[2] === 0 && s[3] === 0 && s[4] === 0 && s[5] === 0) return;
+  let still = true; for (let i = 0; i < 3; i++) { s[i + 3] += (-JAR.w * JAR.w * s[i] - 2 * JAR.damp * JAR.w * s[i + 3]) * dt; s[i] = clamp(s[i] + s[i + 3] * dt, -JAR.most, JAR.most); if (Math.abs(s[i]) + Math.abs(s[i + 3]) * 0.05 > 0.004) still = false; }
+  if (still) { s.fill(0); return; }
+  s[6] = damp(s[6], s[0], 13, dt); s[7] = damp(s[7], s[1], 13, dt); const r = a.raw; r[0] += 0.10 * s[0]; r[2] += 0.10 * s[1];
+  tilt(r, F.pelvis, s[1] * 0.3, s[2] * 0.4, -s[0] * 0.3); tilt(r, F.chest, s[1] * 0.75, s[2] * 0.7, -s[0] * 0.75); tilt(r, F.head, (s[7] - s[1]) * 1.3 - 0.3 * s[1], -s[2] * 0.7, -(s[6] - s[0]) * 1.3 + 0.3 * s[0]);
+}
+/** Turns one part of a pose by a small rotation (x: nods ahead, y: to his left, z: leans to his right). */
+function tilt(out, part, x, y, z) { const l = Math.sqrt(x * x + y * y + z * z); if (l < 1e-5) return; qAxis(tq, 0, x / l, y / l, z / l, l); qMul(tq, 4, tq, 0, out, part); qCopy(out, part, tq, 4); }
 
 const MAX_ARM = 21 * DEG, MAX_LEG = 22 * DEG; // the most a joint may turn in one tick
 /** Moves quaternion o of want back toward last until the step is no larger than max. True when it had to. */

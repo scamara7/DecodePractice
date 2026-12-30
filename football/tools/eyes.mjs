@@ -14,7 +14,7 @@ export function free(x, y, w, h) {
   return y > 0.135 && (y < 0.46 || x > 0.27 && x < 0.67 || x >= 0.67 && y < 0.62 && x < 0.71 || x <= 0.27 && y < 0.52);
 }
 /** A game that is filmed for the user of team `user`, played by the computer. */
-export function createView({ size = '390x844', seed = 7, user = 0, home = 'POR', away = 'ORL', auto = true, minutes = 5, sim = {} } = {}) {
+export function createView({ size = '390x844', seed = 7, user = 0, home = 'POR', away = 'ORL', auto = true, minutes = 5, roam = true, sim = {} } = {}) {
   const [width, height] = size.split('x').map(Number), camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 400), settings = { ...loadSettings(), camera: 'player', camHeight: 0.5 };
   const app = { width, height, camera, settings, screen: 'game', film: null, replay: null, paused: false, practice: null, userId: -1, manual: true, ui: null, ground: { group: {} }, quality: {}, school: { on: false, holdsCamera: () => false, quiet() {}, model: () => null, campus: () => null }, card: (x) => x, ratings: {}, world: {} };
   app.session = new Session({ motion, home, away, seed, settings: { user, auto, quarterLen: minutes * 60 }, ...sim }); app.teams = app.session.sim.teams; app.director = new Director(camera); app.show = new Show(app); app.extras = new Extras(motion, { officials: 7, bench: 14 }); app.hud = new Hud(app); app.show.open(); app.separation = () => ({ sep: 1, open: 0.5 });
@@ -22,7 +22,7 @@ export function createView({ size = '390x844', seed = 7, user = 0, home = 'POR',
   /** The computer moves the user's men, but a pass is the user's own business: he looks for the most open man and lets it go after two seconds. */
   function passer() {
     const m = s.sim, P = m.play, q = m.players[P.qb]; cmd.actions = []; cmd.camYaw = app.director.yaw; m.setUser(cmd); if (g.phase !== 'live' || P.special || P.offTeam !== user || P.off?.kind !== 'pass' || !q?.hasBall || q.ai.runner) { hold = 0; return; }
-    if (P.t > 0.6 && !P.charge && m.tick % 48 === 0) { let best = -1, bo = -1; for (const id of P.reads) { const e = m.players[id], near = Math.min(...m.players.filter((d) => d.team !== e.team && d.onField).map((d) => Math.hypot(d.p.x - e.p.x, d.p.z - e.p.z))), o = Math.min(near, 5) + Math.max(0, (e.p.z - P.losZ) * P.dir) * 0.08; if (o > bo) { bo = o; best = id; } } if (best >= 0) cmd.actions.push({ look: best }); }
+    if (roam && P.t > 0.6 && !P.charge && m.tick % 48 === 0) { let best = -1, bo = -1; for (const id of P.reads) { const e = m.players[id], near = Math.min(...m.players.filter((d) => d.team !== e.team && d.onField).map((d) => Math.hypot(d.p.x - e.p.x, d.p.z - e.p.z))), o = Math.min(near, 5) + Math.max(0, (e.p.z - P.losZ) * P.dir) * 0.08; if (o > bo) { bo = o; best = id; } } if (best >= 0) cmd.actions.push({ look: best }); }
     if (P.t > 1.7 + (g.playNo % 5) * 0.25 || (P.pressure || 0) > 0.75 && P.t > 1) { if (!hold) { hold = 1; cmd.actions.push('chargeStart'); } else if (++hold === 18) cmd.actions.push('chargeEnd'); else if (hold > 60) hold = 0; }
   }
   return {

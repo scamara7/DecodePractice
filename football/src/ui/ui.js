@@ -217,6 +217,7 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
+    bus.on('pad', ({ on, brand }) => { if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
     bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {

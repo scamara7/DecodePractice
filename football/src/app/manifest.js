@@ -224,7 +224,7 @@ export const START = {
  "src/ui/talk.js": 2205,
  "src/ui/ticker.js": 2500,
  "src/ui/tracer.js": 1104,
- "src/ui/ui.js": 20325,
+ "src/ui/ui.js": 20518,
  "src/ui/widgets.js": 2851,
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,

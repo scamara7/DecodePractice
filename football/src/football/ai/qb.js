@@ -24,7 +24,7 @@ export function qbBrain(sim, e, dt) {
   const depth = (a.gun ? 5 * YD + DROP[off.drop] : UNDER[off.drop]);
   if (!a.set) { a.set = { x: play.ballX, z: play.losZ - play.dir * depth }; if (off.boot) { const w = sim.toWorld(off.boot[0] * (play.flip ? -1 : 1) * YD, off.boot[1] * YD, _q); a.set.x = clamp(w.x, -FIELD.HALF_W + 2.5, FIELD.HALF_W - 2.5); a.set.z = w.z; } }
   if (!a.look) a.look = schedule(sim, e);
-  if (off.pa && play.faked === undefined && !(user && (a.steered || a.throwTo !== undefined))) return showRun(sim, e, off);
+  if (off.pa && play.faked === undefined && !(user && (a.steered || play.charge || a.throwTo !== undefined))) return showRun(sim, e, off);
   const start = play.faked ?? 0; // the clock in his head starts when he has turned round again
   const f = sim.players[play.focus];
   const face = f ? yawTo(e, f.p.x, f.p.z) : null;
@@ -182,11 +182,11 @@ function throwSpeed(qb, dist, kind, route) {
   const max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100;                       // 50 to 61 mph
   return dist > 30 || kind === 'deep' ? clamp(17 + dist * 0.24, 19, max) : clamp(15.5 + dist * 0.42, 15, max * 0.98);
 }
-/** Where to throw so that ball and man get there together, `wait` seconds from now. power null = the passer's own choice. */
+/** Where to throw so that ball and man get there together, `wait` seconds from now. power null = the passer's own choice, 0..1 = from his softest to his hardest, 1..2 = from his own choice to his hardest. */
 function aimFor(sim, qb, r, power, wait, out) {
-  let D = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z); const kind = r.ai.kind || 'mid'; let T = 0;
+  let D = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z); const kind = r.ai.kind || 'mid', max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100; let T = 0;
   for (let i = 0; i < 3; i++) {
-    out.speed = power === null ? throwSpeed(qb, D, kind, r.ai.routeName) : lerp(14.5, 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, power); out.loft = r.ai.routeName === 'slip' ? 0.1 : power === null && D > 26 ? 0.12 : 0;
+    out.speed = power !== null && power <= 1 ? lerp(14.5, max, power) : lerp(throwSpeed(qb, D, kind, r.ai.routeName), max, power === null ? 0 : power - 1); out.loft = r.ai.routeName === 'slip' ? 0.1 : power === null && D > 26 ? 0.12 : 0;
     T = flightTime(D, out.speed, out.loft); predictMan(sim, r, T + wait, _at); out.x = _at.x; out.z = _at.z; out.vx = _at.vx; out.vz = _at.vz; D = hypot2(_at.x - qb.p.x, _at.z - qb.p.z);
   }
   out.x = clamp(out.x, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); out.T = T; return out;
@@ -196,14 +196,14 @@ const _at = {};
 const reachOf = (qb) => (38 + 26 * (qb.rt.throwPower ?? 80) / 100) * YD;
 
 export function beginThrow(sim, e, r, power = 0.75, lead = null) {
-  if (!r) return;
-  startAct(e, 'throw', 0.85, { target: r.id });
-  sim.play.throwing = { to: r.id, power, lead, at: sim.play.t + 0.24 };
+  if (!r) return; const up = e.act?.name === 'throw' && e.act.wait ? e.act.t : 0; // his arm is back already (src/sim/user.js): the ball is that much sooner on its way
+  if (up) { e.act.wait = false; e.act.target = r.id; } else startAct(e, 'throw', 0.85, { target: r.id });
+  sim.play.throwing = { to: r.id, power, lead, at: sim.play.t + Math.max(0.07, 0.24 - up) };
 }
 /** Where the user's throw will come down: where his man will be, and from there as far as he leads him: one yard on a short one, up to three on a long one. */
 export function placeOf(sim, e, r, power, lead, out = {}) {
   aimFor(sim, e, r, power, 0, _plan); out.x = _plan.x; out.z = _plan.z; out.up = 0; if (!lead) return out;
-  const dx = _plan.x - e.p.x, dz = _plan.z - e.p.z, D = hypot2(dx, dz) || 1, k = lerp(2.2, 1.2, power) * clamp(D / 22, 0.4, 1.15); out.up = (lead.x * dx + lead.z * dz) / D;
+  const dx = _plan.x - e.p.x, dz = _plan.z - e.p.z, D = hypot2(dx, dz) || 1, k = lerp(2.2, 1.2, Math.min(1, power || 0)) * clamp(D / 22, 0.4, 1.15); out.up = (lead.x * dx + lead.z * dz) / D;
   out.x = clamp(out.x + lead.x * k, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z + lead.z * k, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); return out;
 }
 

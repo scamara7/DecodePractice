@@ -1,0 +1,24 @@
+// Their drive in three seconds: one line for each play, where the worth of a play always stands, with the ones before it above.
+import { node, refs, htmlCell, textCell, classCell, attrCell, replay, esc } from './dom.js';
+
+const BEFORE = 3, GOOD = new Set(['punt', 'int', 'fumble', 'sack', 'inc']); // how many old lines stay to be read; what he likes to hear about them
+
+export function createTicker(env, bus) {
+  const el = node(`<section class="tick" aria-live="polite"><p data-ref="sum"></p><ol data-ref="list"></ol><div class="tick-n" data-ref="now"></div></section>`), r = refs(el);
+  const c = { show: classCell(el, 'show'), now: htmlCell(r.now), sum: textCell(r.sum), tone: attrCell(el, 'data-tone') }; let was = null, at = -1;
+  /** The number in front: yards, or the points it was worth to them. */
+  const figure = (x) => { const p = x.points ? x.points[0] + x.points[1] : 0, y = Math.round(x.y || 0); return p ? `<b class="n">+${p}</b>` : x.how === 'flag' ? '<i class="stripes"></i>' : ['run', 'pass', 'sack', 'scramble'].includes(x.how) ? `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>` : ''; };
+  const small = (x) => `<li><span class="n">${figure(x)}</span>${esc(x.text)}<i>${esc(x.at)}</i></li>`;
+  return {
+    el,
+    update(m, blocked) {
+      const P = blocked ? null : m.paper; c.show(!!P); if (!P) { was = null; at = -1; return; } if (P === was && P.i === at) return;
+      const x = P.rows[P.i], last = P.i === P.rows.length - 1, against = m.userTeam !== null && P.team !== m.userTeam, good = GOOD.has(x.how) || x.good === false, points = x.points && x.points[0] + x.points[1] > 0;
+      if (P !== was) { const t = m.teams[P.team]; el.style.setProperty('--team', t.colors.primary); el.style.setProperty('--on-team', t.colors.onPrimary); c.sum(`${t.city} ball`); }
+      r.list.innerHTML = P.rows.slice(Math.max(0, P.i - BEFORE), P.i).map(small).join(''); c.tone(points || last && good ? ((points && P.team === m.userTeam) || !points && against ? 'good' : 'bad') : 'info');
+      c.now(`${figure(x)}<div><h2>${esc(x.text)}</h2><p>${esc(last && P.out ? P.out : x.at)}</p></div>`);
+      replay(r.now, 'in'); bus.emit('sound', { name: 'move' }); was = P; at = P.i;
+    },
+    get key() { return at >= 0 ? `tick${at}` : ''; },
+  };
+}

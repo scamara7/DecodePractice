@@ -56,6 +56,11 @@ test('distance fields are half way on the edge of a shape', () => {
   const w = 32, h = 32, a = new Uint8Array(w * h); for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) a[y * w + x] = 255;
   const d = signedDistance(a, w, h, 8); assert.ok(d[16 * w + 16] > 240); assert.ok(d[0] < 10); assert.ok(d[16 * w + 8] > 127 && d[16 * w + 7] < 128);
 });
+test('the drawn turf reaches the graphics card', async () => {      // a join of two branches once dropped the line that fills the tile: the field was black and every other test passed
+  const src = await (await import('node:fs/promises')).readFile(new URL('../src/render/field.js', import.meta.url), 'utf8');
+  assert.match(src, /beside\(turfTile, size, TILE\)/); assert.match(src, /tile\.image = copies\[0\]; tile\.mipmaps = copies; tile\.needsUpdate = true/);
+});
+
 test('the grass tile keeps its average brightness, so near and far grass match', () => {
   const t = turfTile(256, 1.44)[0].data; let sum = 0; for (let i = 0; i < t.length; i += 4) sum += t[i]; const mean = sum / (t.length / 4); assert.ok(Math.abs(mean - 110) < 6, `mean ${mean}`);
 });

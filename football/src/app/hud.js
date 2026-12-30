@@ -54,7 +54,7 @@ export class Hud {
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
-    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
+    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = sim.settings.quick ? 0 : g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     // how far they have come on this play, in yards: while somebody runs with it, and after the whistle; null while nobody has made anything yet
     const c = sim.carrier(), res = g.result; G.now = play.special ? null : g.phase === 'live' ? (c && c.ai.runner && c.team === play.offTeam ? (c.p.z - play.losZ) * play.dir / YD : null) : g.phase === 'dead' && res && !res.turnover && res.why !== 'penalty' && res.why !== 'incomplete' ? res.yards : null;
@@ -69,7 +69,8 @@ export class Hud {
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
-    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > CARD ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null; m.last = calm && g.lined && session.card || null;
+    const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > CARD ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null; m.last = calm && g.lined && session.card || null; m.paper = calm ? g.paper : null;
+    m.giveBack = user === null || !calm || sim.settings.practice || g.possession === user || g.trying !== null || play.special || !['playcall', 'presnap', 'live', 'dead'].includes(g.phase) || g.phase === 'dead' && g.up && g.up.t === user ? '' : g.away ? 'set' : 'ready'; // the rest of their drive in three seconds
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }

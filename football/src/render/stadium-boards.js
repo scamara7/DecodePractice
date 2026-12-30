@@ -158,6 +158,12 @@ export async function createBoards({ shared, home, away, quality, renderer, open
   // what the building really shows: the broadcast. That is the picture of a moment ago, cut to the man with the ball, and costs next to nothing. ----
   let live = null, cut = null, since = 1; const lens = new THREE.PerspectiveCamera(13, 2.27, 0.5, 260), aim = new THREE.Vector3(), eye = new THREE.Vector3(-21, 4.2, 0), frustum = new THREE.Frustum(), M = new THREE.Matrix4(), RATE = { ultra: 1 / 30, high: 1 / 15, medium: 1 / 24, low: 1 / 15 }[quality] || 1 / 15;
   const places = [12, 36].map((b) => { plan(b, 50, A); return new THREE.Sphere(new THREE.Vector3(A.x, b === 12 ? 28 : 40, A.z), 20); });
+  /** What cuts the ball and the men around it out of the picture of the game. */
+  function cutOut(small) {
+    live = new THREE.WebGLRenderTarget(320, 144, { type: small.type, format: small.format, depthBuffer: false });
+    const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uCut: { value: new THREE.Vector4(0.5, 0.5, 0.2, 0.2) } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; uniform vec4 uCut; void main() { vUv = uCut.xy + position.xy * uCut.zw; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D tMap; void main() { gl_FragColor = vec4(min(texture2D(tMap, vUv).rgb, vec3(8.)), 1.); }' });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); sheet.frustumCulled = false; cut = { scene: new THREE.Scene().add(sheet), uniforms: m.uniforms, lens: new THREE.Camera(), dispose() { m.dispose(); sheet.geometry.dispose(); } };
+  }
   function film(dt, scene, camera, focus) {
     if (!scene || !camera) return; since += dt; const small = scene.userData.picture; if (!fine && !small) return;
     if (fine) { aim.x += (focus.x - aim.x) * (1 - Math.exp(-5 * dt)); aim.z += (focus.z - aim.z) * (1 - Math.exp(-5 * dt)); aim.y = 1.05; eye.z += (clamp(aim.z, -46, 46) - 4 - eye.z) * (1 - Math.exp(-1.5 * dt)); eye.x = aim.x > 4 ? -20 : -24.5; }
@@ -168,11 +174,7 @@ export async function createBoards({ shared, home, away, quality, renderer, open
       lens.position.copy(eye); lens.lookAt(aim); lens.fov = clamp(2 * Math.atan(2.6 / Math.max(6, eye.distanceTo(aim))) * 57.3, 8, 26); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
       const shadows = renderer.shadowMap.autoUpdate; group.visible = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(live); renderer.render(scene, lens); renderer.shadowMap.autoUpdate = shadows; group.visible = true;
     } else {
-      if (!cut) {
-        live = new THREE.WebGLRenderTarget(320, 144, { type: small.type, format: small.format, depthBuffer: false });
-        const m = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null }, uCut: { value: new THREE.Vector4(0.5, 0.5, 0.2, 0.2) } }, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 vUv; uniform vec4 uCut; void main() { vUv = uCut.xy + position.xy * uCut.zw; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 vUv; uniform sampler2D tMap; void main() { gl_FragColor = vec4(min(texture2D(tMap, vUv).rgb, vec3(8.)), 1.); }' });
-        const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); sheet.frustumCulled = false; cut = { scene: new THREE.Scene().add(sheet), uniforms: m.uniforms, lens: new THREE.Camera(), dispose() { m.dispose(); sheet.geometry.dispose(); } };
-      }
+      if (!cut) cutOut(small);
       const v = cut.uniforms.uCut.value, wide = camera.aspect > 1.2 ? 0.20 : 0.5, high = Math.min(0.5, wide * camera.aspect / 2.23), k = 1 - Math.exp(-5 * since); aim.set(focus.x, 1, focus.z).project(camera);
       if (aim.z < 1) { v.x += (clamp(aim.x * 0.5 + 0.5, wide, 1 - wide) - v.x) * k; v.y += (clamp(aim.y * 0.5 + 0.5, high, 1 - high) - v.y) * k; } v.z = wide; v.w = high;
       cut.uniforms.tMap.value = small; renderer.setRenderTarget(live); renderer.render(cut.scene, cut.lens);
@@ -252,6 +254,8 @@ export async function createBoards({ shared, home, away, quality, renderer, open
       if (now !== shown) { shown = now; board(s); numbers(s); if (flash) shoutLane(flash.text, flash.team); texture.needsUpdate = true; }
       film(dt, scene, camera, focus); const u = screens.material.uniforms; u.uShout.value = flash ? (flash.full ? 2 : 1) : 0;
     },
+    /** Has the shader built that puts the game on the big screens, long before anybody looks up there. */
+    ahead(scene) { const small = scene.userData.picture; if (fine || !small) return; if (!cut) cutOut(small); const back = renderer.getRenderTarget(); renderer.setRenderTarget(live); renderer.compile(cut.scene, cut.lens); renderer.setRenderTarget(back); },
     /** full: the big screens show nothing else either. */
     shout(text, team, time = 5, full = true) { flash = { text, team, full }; seconds = time; shown = ''; },
     dispose() { texture.dispose(); clockTexture.dispose(); live?.dispose(); cut?.dispose(); for (const m of [screens, lights]) { m.geometry.dispose(); m.material.dispose(); } },

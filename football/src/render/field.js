@@ -8,6 +8,7 @@ import { WALL } from './stadium-shape.js';
 import { logoSVG } from '../football/logos.js';
 import { TOUCH } from './shade.js';
 import { beside } from '../core/beside.js';
+import { dotsOf, signedDistance } from './pictures.js';
 
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
@@ -90,24 +91,6 @@ export function turfTile(size, TILE, seed = 7) {
 }
 
 // ---- lettering as distance fields -----------------------------------------------------------------------------
-/** Signed distance (inside positive) of a drawn alpha channel, 0.5 on the edge, `spread` pixels to either end. Runs beside, too. */
-export function signedDistance(alpha, w, h, spread) {
-  const FAR = 1e12, out = new Float64Array(w * h), inn = new Float64Array(w * h), r = new Uint8Array(w * h), n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
-  const line = (n) => {
-    let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
-    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = FAR; }
-    for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = v[j]; d[q] = f[r] + (q - r) * (q - r); }
-  };
-  const plane = (g) => {
-    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; line(h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
-    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; line(w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
-  };
-  for (let i = 0; i < w * h; i++) { const a = alpha[i] / 255; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, 0.5 - a) ** 2; inn[i] = a >= 1 ? FAR : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
-  plane(out); plane(inn);
-  for (let i = 0; i < w * h; i++) r[i] = Math.max(0, Math.min(255, 127.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / spread * 127.5));
-  return r;
-}
-const alphaOf = (g, w, h) => { const d = g.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3]; return a; };
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
 export async function loadFont(name, url, options) { try { const f = await new FontFace(name, `url(${url})`, options).load(); document.fonts.add(f); return name; } catch { return 'Arial Black'; } }
 
@@ -126,7 +109,7 @@ async function lettering(home, config) {
     const m = g.measureText(word), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, sy = ch / mh, sx = Math.min(cw / mw, sy * 1.55), real = Math.min(sy, sx * 1.5);
     g.translate(W / 2 - sx * (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, 128 + 192 * row + 96 + (mh * real) / 2 - m.actualBoundingBoxDescent * real); g.scale(sx, real); g.fillText(word, 0, 0); g.restore();
   });
-  const t = new THREE.DataTexture(await beside(signedDistance, alphaOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
+  const t = new THREE.DataTexture(await beside(signedDistance, dotsOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
 /** The home team's mark for midfield, premultiplied so that its edge does not go dark in the distance. */
@@ -217,7 +200,7 @@ void main() {
   float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.46, .24, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
   vec2 lie = (blades.gb - .5) * 1.1 + (mid.gb - .5) * .3;                       // blades, and the uneven ground under them
   // A sports camera sees turf more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.060, .080, .026), PLASTIC), mix(vec3(.174, .262, .066), vec3(.140, .162, .054), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
+  vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.056, .104, .034), PLASTIC), mix(vec3(.174, .262, .066), vec3(.142, .212, .064), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
   col *= tone * mix(vec3(.84, .98, 1.12), vec3(1.14, 1.02, .88), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in: nothing at kickoff, plenty at the end ----
@@ -281,7 +264,7 @@ void main() {
 
   // ---- weather ---------------------------------------------------------------------------------------------------
   float pool = 0.;
-  if (uWet > .5) { pool = smoothstep(.46, .86, marks.a * .62 + mid.a * .34 + chip * .10 + dirt * .10) * (1. - white * .5); col *= mix(.68, .46, pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
+  if (uWet > .5) { pool = smoothstep(.46, .86, marks.a * .62 + mid.a * .34 + chip * .10 + dirt * .10) * (1. - white * .5); col *= mix(vec3(.62, .70, .58), vec3(.44, .47, .44), pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
   if (uSnow > 0.) {
     // the crew blows the lines and the numbers free; what they push aside lies in a ridge along the edge
     float heap = marks.a, ragged = (mid.a - .5) * .34 + (mid.r - .43) * .30 + (blades.r - .43) * .10 * close, line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)} + ragged;
@@ -309,12 +292,12 @@ void main() {
     // blades draw each bank out into a long soft streak, standing water shows it hard. Far away the field mirrors the stands.
     vec2 way = V.xz / max(length(V.xz), 1e-3), tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + (mid.gb - .5) * .30) * mix(1., .14, pool);
     vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(-way.x * .777, .629, -way.y * .777) + V);
-    float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
-    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
+    float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(52., 170., pool), 26., smoothstep(.006, .09, px));
+    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.03 + 1.25 * smoothstep(.66, .06, bank));
 #ifdef BLADE
     g *= .40;                                                                       // an upright blade shows the lamps only along its edge
 #endif
-    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
+    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(.34, 2., pool);
   }
 #ifdef BLADE
   col *= mix(.55, 1.22, vBlade.y);                                                 // dark at the root, light comes through the tip

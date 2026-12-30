@@ -75,8 +75,8 @@ export function bayAtArc(s, d, near) {
 export function wallDistance(x, z, out = {}) {
   // Start from the closest coarse sample, then refine on the segment next to it.
   let best = 1e9, bi = 0;
-  for (let i = 0; i < COUNT; i += 16) { const e = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (e < best) { best = e; bi = i; } }
-  for (let i = bi - 16; i <= bi + 16; i++) { const j = (i + COUNT) % COUNT, e = (X[j] - x) ** 2 + (Z[j] - z) ** 2; if (e < best) { best = e; bi = j; } }
+  for (let i = 0; i < COUNT; i += 32) { const e = (X[i] - x) ** 2 + (Z[i] - z) ** 2; if (e < best) { best = e; bi = i; } }
+  for (let step = 16; step; step >>= 1) for (const i of [bi - step, bi + step]) { const j = (i + COUNT) % COUNT, e = (X[j] - x) ** 2 + (Z[j] - z) ** 2; if (e < best) { best = e; bi = j; } }
   const t = (x - X[bi]) * -NZ[bi] + (z - Z[bi]) * NX[bi];
   out.b = wrapB((bi + t / Math.max(1e-6, Math.hypot(X[bi + 1] - X[bi], Z[bi + 1] - Z[bi]))) / SUB);
   out.d = (x - X[bi]) * NX[bi] + (z - Z[bi]) * NZ[bi];

@@ -54,8 +54,10 @@ export class Extras {
       if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; if (m.act) { m.cmd.x = m.cmd.z = 0; } }
       m.stateT += dt; stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }
+    const wild = sim.players.find((e) => e.onField && Math.abs(e.p.x) > FIELD.HALF_W - 0.4 && e.v.x * e.p.x > 0 && Math.abs(e.v.x) > 1.2); // somebody comes flying over the line: they jump aside, and then go back
     for (const m of this.men) {
       if (m.kind === 'official') continue;
+      if (!m.fixed) { const x = m.p.x - (wild ? wild.p.x + wild.v.x * 0.3 : 99), z = m.p.z - (wild ? wild.p.z + wild.v.z * 0.3 : 99), D = hypot2(x, z) || 1, hx = m.home.x - m.p.x, hz = m.home.z - m.p.z, H = hypot2(hx, hz) || 1, v = D < 2.4 ? 3.6 : H > 0.25 ? -Math.min(1.3, H) : 0; m.cmd.x = v > 0 ? (x / D * 0.5 + Math.sign(m.home.x) * 0.5) * v : v < 0 ? -hx / H * v : 0; m.cmd.z = v > 0 ? z / D * v : v < 0 ? -hz / H * v : 0; }
       m.look.x = b.x; m.look.y = 1.2; m.look.z = b.z; m.cmd.yaw = clampYaw(m.home.x, headingOf(b.x - m.p.x, b.z - m.p.z)); m.stateT += dt;
       if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; } else if (m.cheers > 0 && (m.wait -= dt) <= 0) { const clip = CHEERS[(m.id * 5 + m.cheers) % CHEERS.length]; m.act = { name: 'celebrate', clip, side: m.id % 2 ? 'R' : 'L', t: 0, dur: TIMES[clip].dur }; m.cheers--; m.wait = 0.2 + (m.id * 37 % 10) * 0.07; }
       if (!m.fixed) stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);

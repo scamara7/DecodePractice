@@ -154,7 +154,7 @@ export class LookTable {
 
     if (kind === 1 || cell < 0) raw(SLOT.logo, 0, 0, 0, 0);
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
-    const plate = kind === 0 && look.name && !u.practice ? this.atlas.drawName(String(look.name)) : null;
+    const plate = kind === 0 && look.name && !u.practice ? this.atlas.plate(String(look.name)) : null;
     d[row + SLOT.collar * 4 + 3] = plate ? plate.width : 0;
     raw(SLOT.extra, plate ? plate.row : 0, seed, kind ? 0 : (seed > 0.62 ? 1 : 0) + (look.nose ?? rnd(28) < 0.10 ? 2 : 0), typeof look.visor === 'number' ? look.visor : 1);
     this.texture.needsUpdate = true;

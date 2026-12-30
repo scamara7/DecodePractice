@@ -9,7 +9,7 @@
 // The second man of a double team carries his own record whose `lead` is the first one.
 import { hypot2, headingOf, clamp, clamp01, lerp, wrap } from '../core/math.js';
 import { setState, startAct } from './player.js';
-import { shove } from './balance.js';
+import { shove, jar } from './balance.js';
 import { makeBody } from './tackle.js';
 import { namePancake } from './impact.js';
 
@@ -39,7 +39,7 @@ function join(sim, o) {
   if (pass && closing > 2.6 && d.mass > o.mass + 9 && !d.ai.cut && rng.chance(0.4)) return cut(sim, o, d, nx, nz);
   const mu = o.mass * d.mass / (o.mass + d.mass), J = mu * closing;
   o.v.x -= nx * J / o.mass; o.v.z -= nz * J / o.mass; d.v.x += nx * J / d.mass; d.v.z += nz * J / d.mass;
-  if (J > 90) { sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
+  if (J > 90) { jar(o, -nx * J * 0.45 / o.mass, -nz * J * 0.45 / o.mass); jar(d, nx * J * 0.45 / d.mass, nz * J * 0.45 / d.mass); sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
   // he only got a piece of him: all that weight goes past the man, and somebody who had thrown himself into it may well end up on his face
   if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }

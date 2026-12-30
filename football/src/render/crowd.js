@@ -14,13 +14,14 @@ import { PEOPLE_GLSL, loadPeople } from './crowd-people.js';
 
 const MOST = { low: 30000, medium: 60000, high: 90000, ultra: 90000 };   // people drawn at once, nearest first
 const TABLE = 256;                       // the seat table is 256 texels wide
+const CAST = 2048;                      // people dressed for each side
 const STANDING = 255;                   // value of the "passion" byte for people who never sit; 0 is an empty seat
 
 // ---- who sits where, in what ---------------------------------------------------------------------------------------
 const hex = (h) => new THREE.Color(h);
 // what people wear who did not dress for their team: shirt, how often
 const PLAIN = [['#cfcdc6', 6], ['#1c1e22', 12], ['#3b3e44', 9], ['#83878d', 7], ['#27314c', 9], ['#4a6a92', 6], ['#5e4c39', 4], ['#94825f', 4], ['#742325', 4], ['#a8402f', 3], ['#55603f', 4], ['#a4b8ca', 4], ['#cfa3a6', 2.5], ['#d9cfa9', 3], ['#b9772f', 2], ['#5f3f69', 1.5]];
-/** Which of these comes next: a number, the heavier the more often. Sixty thousand people are dressed with it. */
+/** Which of these comes next: a number, the heavier the more often. */
 function drawer(rng, weights) { let sum = 0; const upTo = weights.map((w) => (sum += w)); return () => { const r = rng.next() * sum; let lo = 0, hi = upTo.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] < r) lo = m + 1; else hi = m; } return lo; }; }
 /** Gives out clothes: main and second colour for a person, who wears either a jersey or something that comes in any colour. */
 function wardrobe(team, rng) {
@@ -34,42 +35,59 @@ function wardrobe(team, rng) {
   return (jersey) => { const [a, b] = jersey ? jerseyOf() : rng.chance(0.72) ? fanWear() : [plain()[0], plain()[0]]; return { shirt: a, trim: b }; };
 }
 
-/** Lays out every seat, block by block, and decides who sits there. */
+/**
+ * Every seat, block by block: where it is, how much light falls on it, who sits there in what, written straight into the
+ * pictures the cards are made from. There are sixty-four thousand of them and somebody is waiting for the game: no object is
+ * made for a seat, the curve of the building is worked out three times a row (in between a row is a parabola), and two
+ * thousand people a side are dressed, everybody in the building is one of those.
+ */
 function seatTable({ home, away, people }) {
-  const rng = new Rng(`crowd ${home.id} ${away.id}`), wearHome = wardrobe(home, rng), wearAway = wardrobe(away, rng);
-  const seats = [], cloth = new Float32Array(6 * 90000), blocks = [], o = {}, fans = people.map((p, i) => i).filter((i) => people[i].often), anyone = drawer(rng, fans.map((i) => people[i].often));
-  const groupsOf = (t) => (t === LOWER ? [0, 5, 10, 19, 29, 38] : t === CLUB ? [0, 10] : [0, 9, 18, 25, 32]);
-  let block = null, front = [], row = [];
-  const open = () => { block = { from: seats.length, cx: 0, cy: 0, cz: 0 }; };
+  const rng = new Rng(`crowd ${home.id} ${away.id}`), room = TABLE * 352, taken = new Float32Array(room), blocks = [], place = new Float32Array(room * 4), [light, shirt, extra] = [0, 1, 2].map(() => new Uint32Array(room)), mood = new Uint8Array(shirt.buffer);
+  const fans = people.map((p, i) => i).filter((i) => people[i].often), anyone = drawer(rng, fans.map((i) => people[i].often)), enc = (v) => Math.round(Math.sqrt(clamp01(v)) * 255);
+  const cast = [home, away].map((team, side) => {
+    const wear = wardrobe(team, rng), who = new Uint8Array(CAST), a = new Uint8Array(CAST * 4), b = new Uint8Array(CAST * 4), mean = [0.150, 0.098, 0.070];      // mean: the side seen from afar, its clothes, and what of a crowd is skin, hair and shadow
+    for (let i = 0; i < CAST; i++) {
+      const w = who[i] = fans[anyone()], c = wear(people[w].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.5, 1.2), grey = (c.shirt.r + c.shirt.g + c.shirt.b) / 3; b[i * 4 + 3] = side * 128 + w;
+      ['r', 'g', 'b'].forEach((k, j) => { const v = lerp(c.shirt[k], grey, worn) * gain + 0.012; mean[j] += 0.52 * v / CAST; a[i * 4 + j] = enc(v); b[i * 4 + j] = enc(c.trim[k] * 0.94 + 0.01); });
+    }
+    return { who, shirt: new Uint32Array(a.buffer), trim: new Uint32Array(b.buffer), mean: new THREE.Vector3(...mean) };
+  });
+  let k = rng.u32() | 1; const dice = () => { k ^= k << 13; k ^= k >>> 17; return k ^= k << 5; };       // 32 bits are enough for a whole seat
+  let n = 0, sat = 0, block = null, front = new Uint8Array(512), row = new Uint8Array(512), y = 0, lit = 0; const X = [0, 0, 0], Z = [0, 0, 0], W = [0, 0, 0], o = {};
+  const open = () => { block = { s0: sat, from: n, cx: 0, cy: 0, cz: 0, r: 0 }; };
   const close = () => {
-    const n = seats.length - block.from; if (!n) return;
-    for (let i = block.from; i < seats.length; i++) { block.cx += seats[i].x / n; block.cy += seats[i].y / n; block.cz += seats[i].z / n; }
-    block.r = 0; for (let i = block.from; i < seats.length; i++) block.r = Math.max(block.r, Math.hypot(seats[i].x - block.cx, seats[i].y + 1 - block.cy, seats[i].z - block.cz));
-    block.r += 1.6; block.to = seats.length; blocks.push(block);
+    const b = block, m = n - b.from, end = n * 4; if (!m) return; b.s1 = sat; blocks.push(b);
+    for (let i = b.from * 4; i < end; i += 4) { b.cx += place[i] / m; b.cy += place[i + 1] / m; b.cz += place[i + 2] / m; }
+    for (let i = b.from * 4; i < end; i += 4) { const x = place[i] - b.cx, h = place[i + 1] + 1 - b.cy, z = place[i + 2] - b.cz; b.r = Math.max(b.r, x * x + h * h + z * z); } b.r = Math.sqrt(b.r) + 1.6;
   };
-  /** Nobody looks like his neighbours or the people right in front of him. j counts seats along the row. */
-  const someone = (j) => { let w; for (let i = 0; i < 9; i++) { w = fans[anyone()]; if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; } row[j] = w; return w; };
-  const dress = (s, visitor, passion, j) => {
-    s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.5, 1.2), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
-    const at = seats.length * 6, a = w.shirt, b = w.trim; cloth[at] = lerp(a.r, g, worn) * gain + 0.012; cloth[at + 1] = lerp(a.g, g, worn) * gain + 0.012; cloth[at + 2] = lerp(a.b, g, worn) * gain + 0.012;      // he is the next in the list
-    cloth[at + 3] = b.r * 0.94 + 0.01; cloth[at + 4] = b.g * 0.94 + 0.01; cloth[at + 5] = b.b * 0.94 + 0.01; s.visitor = visitor; s.passion = passion;
+  const packed = (l) => new Uint32Array(Uint8Array.from(l, (v) => Math.round(clamp01(v) * 255)).buffer)[0];
+  const bend = (P) => { const [a, b, c] = P; P[1] = 4 * b - 3 * a - c; P[2] = 2 * (a + c) - 4 * b; };
+  /** A new row: along the arc from a0 to a1 at depth s, its people d metres from the wall. */
+  const begin = (a0, a1, s, d, bay, height, glow) => {
+    const was = front; front = row; row = was; y = height; lit = glow;
+    for (let i = 0; i < 3; i++) { plan(bayAtArc(a0 + (a1 - a0) * i / 2, s, bay), d, o); X[i] = o.x; Z[i] = o.z; W[i] = Math.atan2(-o.nx, -o.nz); if (i) W[i] -= Math.round((W[i] - W[0]) / (2 * Math.PI)) * 2 * Math.PI; }
+    bend(X); bend(Z); bend(W);
+  };
+  /** The next seat, u of the way along the row. */
+  const seat = (u, out, turn) => {
+    const i = n * 4, r = dice(); place[i] = X[0] + u * (X[1] + u * X[2]) + out * o.nx + (r & 255) / 2550 - 0.05; place[i + 1] = y; place[i + 2] = Z[0] + u * (Z[1] + u * Z[2]) + out * o.nz + (r >>> 8 & 255) / 2550 - 0.05;
+    place[i + 3] = W[0] + u * (W[1] + u * W[2]) + ((r >>> 16) / 32767.5 - 1) * turn; light[n++] = lit;
+  };
+  /** Somebody on the seat that was laid out last. Nobody looks like his neighbours or the people right in front of him; j counts seats along the row. */
+  const sit = (side, passion, j) => {
+    const { who, shirt: a, trim: b } = cast[side]; let i = 0, w = 0; j += 3;
+    for (let t = 0; t < 9; t++) { i = dice() & CAST - 1; w = who[i]; if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; }
+    row[j] = w; shirt[n - 1] = a[i]; extra[n - 1] = b[i]; mood[n * 4 - 1] = passion; taken[sat++] = n - 1;
   };
   for (const t of TIERS) {
-    const cut = groupsOf(t);
+    const cut = t === LOWER ? [0, 5, 10, 19, 29, 38] : t === CLUB ? [0, 10] : [0, 9, 18, 25, 32], free = 65536 * (t === CLUB ? 0.10 : t === UPPER ? 0.05 : 0.025), glow = [[], []];
     for (let bay = 0; bay < BAYS; bay++) for (let g = 0; g < cut.length - 1; g++) {
-      open();
+      const visitors = 65536 * (awayBay(t, bay) ? 0.86 : 0.035), loud = t === LOWER && Math.abs(bay - 36) < 4 ? 0.95 : t === CLUB ? 0.32 : t === LOWER ? 0.62 : 0.55; open();
       for (let r = cut[g]; r < Math.min(cut[g + 1], rowsIn(t, bay)); r++) {
-        const s = rowSpan(t, r, bay); if (!s) continue; front = row; row = [];
-        const d = seatDepth(t, r), light = bakeLight(t.d[r] + 0.4, t.y[r] + 1, -0.55, 0.83, inNorth(bay)), visitors = awayBay(t, bay);
-        let empties = rng.chance(0.012) ? rng.int(2, 6) : 0;
-        for (let j = 0; j < s.n; j++) {
-          plan(bayAtArc(s.a0 + (j + 0.5) * s.pitch, s.d, bay), d, o);
-          const seat = { x: o.x + rng.range(-0.05, 0.05), y: t.y[r], z: o.z + rng.range(-0.05, 0.05), yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.12, 0.12), light, passion: 0, who: 0, visitor: false };
-          if (empties > 0) empties--; else if (!rng.chance(t === CLUB ? 0.10 : t === UPPER ? 0.05 : 0.025)) {
-            const loud = t === LOWER && Math.abs(bay - 36) < 4 ? 0.95 : t === CLUB ? 0.32 : t === LOWER ? 0.62 : 0.55;
-            dress(seat, rng.chance(visitors ? 0.86 : 0.035), clamp(loud + rng.range(-0.28, 0.28), 0.02, 0.98), j);
-          }
-          seats.push(seat);
+        const s = rowSpan(t, r, bay), sky = inNorth(bay); if (!s) continue; begin(s.a0, s.a1, s.d, seatDepth(t, r), bay, t.y[r], glow[+sky][r] ??= packed(bakeLight(t.d[r] + 0.4, t.y[r] + 1, -0.55, 0.83, sky)));
+        for (let j = 0, m = s.n, empty = rng.chance(0.012) ? rng.int(2, 6) : 0; j < m; j++) {
+          seat((j + 0.5) / m, 0, 0.12); if (j < empty) continue; const r = dice(), p = loud + (r & 255) / 455 - 0.28;
+          if ((r >>> 16) >= free) sit((Math.imul(r, 40503) >>> 16) < visitors ? 1 : 0, 1 + Math.round(clamp(p, 0.02, 0.98) * 249), j);
         }
       }
       close();
@@ -79,40 +97,17 @@ function seatTable({ home, away, people }) {
   for (let bay = 9; bay <= 15; bay++) {
     open();
     for (let line = 0; line < 4; line++) {
-      const d = TERRACE.d0 + 0.9 + line * 1.15, a0 = arc(bay - 0.5, d), n = Math.floor((arc(bay + 0.5, d) - a0) / 0.8), light = bakeLight(d, TERRACE.y + 1, -0.4, 0.9, true);
-      front = row; row = [];
-      for (let j = 0; j < n; j++) {
-        if (rng.chance(0.1 + line * 0.17)) continue;
-        plan(bayAtArc(a0 + (j + rng.range(0.2, 0.8)) * 0.8, d, bay), d + rng.range(-0.3, 0.3), o);
-        const seat = { x: o.x, y: TERRACE.y, z: o.z, yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.5, 0.5), light, passion: 0, who: 0, visitor: false }; dress(seat, rng.chance(0.08), 1, j); seats.push(seat);
-      }
+      const d = TERRACE.d0 + 0.9 + line * 1.15, a0 = arc(bay - 0.5, d), a1 = arc(bay + 0.5, d), m = Math.floor((a1 - a0) / 0.8); begin(a0, a1, d, d, bay, TERRACE.y, packed(bakeLight(d, TERRACE.y + 1, -0.4, 0.9, true)));
+      for (let j = 0; j < m; j++) if (!rng.chance(0.1 + line * 0.17)) { seat((j + rng.range(0.2, 0.8)) * 0.8 / (a1 - a0), rng.range(-0.3, 0.3), 0.5); sit(rng.chance(0.08) ? 1 : 0, STANDING, j); }
     }
     close();
   }
-  // the colour of each side seen from afar: its clothes, and what of a crowd is skin, hair and shadow
-  const mean = [0, 1].map((side) => { const c = [0, 0, 0]; let n = 0; seats.forEach((s, k) => { if (s.passion && +s.visitor === side) { n++; for (let i = 0; i < 3; i++) c[i] += cloth[k * 6 + i]; } }); return new THREE.Vector3(...[0.150, 0.098, 0.070].map((v, i) => v + 0.52 * c[i] / Math.max(1, n))); });
-  return { seats, cloth, blocks, mean };
+  const h = Math.ceil(n / TABLE), size = TABLE * h, tex = (data, type) => { const t = new THREE.DataTexture(data, TABLE, h, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
+  const bytes = (words) => ({ value: tex(new Uint8Array(words.slice(0, size).buffer), THREE.UnsignedByteType) });
+  return { blocks, taken: taken.slice(0, sat), count: sat, uniforms: { uCrowdHome: { value: cast[0].mean }, uCrowdAway: { value: cast[1].mean }, uSeats: { value: tex(place.slice(0, size * 4), THREE.FloatType) }, uSeatLight: bytes(light), uShirt: bytes(shirt), uExtra: bytes(extra) } };
 }
 /** The visitors get one lower corner and a wedge of the upper deck above it. */
 function awayBay(t, bay) { return t === LOWER ? bay >= 17 && bay <= 19 : t === UPPER ? bay >= 17 && bay <= 18 : false; }
-
-function pack({ seats, cloth, blocks, mean }) {
-  const h = Math.ceil(seats.length / TABLE), n = TABLE * h;
-  const place = new Float32Array(n * 4), light = new Uint8Array(n * 4), shirt = new Uint8Array(n * 4), extra = new Uint8Array(n * 4);
-  const enc = (v) => Math.round(Math.sqrt(clamp01(v)) * 255);
-  seats.forEach((s, i) => {
-    const k = i * 4, j = i * 6; place[k] = s.x; place[k + 1] = s.y; place[k + 2] = s.z; place[k + 3] = s.yaw;
-    for (let c = 0; c < 4; c++) light[k + c] = Math.round(clamp01(s.light[c]) * 255);
-    for (let c = 0; c < 3; c++) { shirt[k + c] = enc(cloth[j + c]); extra[k + c] = enc(cloth[j + 3 + c]); }
-    shirt[k + 3] = s.passion ? (s.passion >= 1 ? STANDING : 1 + Math.round(s.passion * 249)) : 0;
-    extra[k + 3] = (s.visitor ? 128 : 0) + s.who;
-  });
-  const tex = (data, type) => { const t = new THREE.DataTexture(data, TABLE, h, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
-  const taken = [];
-  for (const b of blocks) { b.s0 = taken.length; for (let i = b.from; i < b.to; i++) if (seats[i].passion) taken.push(i); b.s1 = taken.length; }
-  return { blocks, taken: new Float32Array(taken), count: taken.length,
-    uniforms: { uCrowdHome: { value: mean[0] }, uCrowdAway: { value: mean[1] }, uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
-}
 
 // ---- the card ------------------------------------------------------------------------------------------------------
 const SEAT_GLSL = /* glsl */`
@@ -181,8 +176,8 @@ function fanMaterial(shared, uniforms, smooth) {
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb * vTone + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .22) * 2.;   // far rows melt together, white never burns
-        color *= vAround * (.30 + .85 * smoothstep(.30, 1.20, vOn.y)) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
+        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .28) * 1.7; color *= color / (color + .05) * 1.12;   // far rows melt together, white never burns, and what is dark stays dark: hair, coats, the gaps between people
+        float free = smoothstep(.30, 1.20, vOn.y); color *= vAround * (.30 + .85 * free) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun))) * (.35 + .75 * free);      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}
@@ -192,7 +187,7 @@ function fanMaterial(shared, uniforms, smooth) {
 
 // ---- the crowd -----------------------------------------------------------------------------------------------
 export async function createCrowd({ renderer, shared, home, away, quality }) {
-  const group = new THREE.Group(), pictures = await loadPeople(renderer, quality), table = pack(seatTable({ home, away, people: pictures.people })); group.name = 'crowd';
+  const group = new THREE.Group(), pictures = await loadPeople(renderer, quality), table = seatTable({ home, away, people: pictures.people }); group.name = 'crowd';
   const mood = new Float32Array(256), U = {
     ...table.uniforms, ...pictures.uniforms,
     uMood: { value: mood }, uFocus: { value: new THREE.Vector3(0, 0, 130) }, uWave: { value: new THREE.Vector4(0, 0, 0.05, 1) }, uHabit: { value: new THREE.Vector4(0, 2.1, 0, 0) }, uAir: { value: new THREE.Vector3() },
@@ -227,7 +222,7 @@ export async function createCrowd({ renderer, shared, home, away, quality }) {
   const PEAK = {
     touchdown: { m: [1, 0.05, 0.94, 0], hold: 5, fade: 6, towel: 0.35, energy: 1 }, bigplay: { m: [0.92, 0.30, 0.58, 0], hold: 1.8, fade: 3.5, towel: 0.1, energy: 0.8 },
     sack: { m: [0.95, 0.25, 0.68, 0], hold: 2, fade: 3.5, towel: 0.15, energy: 0.9 }, turnover: { m: [1, 0.1, 0.88, 0], hold: 3.5, fade: 4.5, towel: 0.25, energy: 1 },
-    thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.6 },
+    thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.92 },
     score: { m: [0.90, 0.50, 0.50, 0], hold: 2.5, fade: 4, towel: 0.2, energy: 0.8 },
     dismay: { m: [0.55, 0, 0, 0.82], hold: 2.2, fade: 4, towel: 0, energy: 0.2 }, hush: { m: [0.30, 0.02, 0, 0.35], hold: 2.5, fade: 4, towel: 0, energy: 0.2 }, applause: { m: [0.45, 0.72, 0.05, 0], hold: 2.5, fade: 3, towel: 0, energy: 0.3 },
   };

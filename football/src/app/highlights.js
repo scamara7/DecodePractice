@@ -63,7 +63,7 @@ function aim(tape, c, tall, sun) {
   const skip = c.mate >= 0 ? [c.hero, c.mate] : c.hero, toSun = sun ? Math.atan2(sun.x, sun.z) : 0, dir = Math.sign(moments[n - 1].h.z - moments[0].h.z) || 1;
   const bias = (az) => (c.across !== undefined ? 0.9 * Math.abs(Math.cos(az - c.across)) ** 1.5 + (c.same !== undefined && c.same !== null && Math.sin(az - c.across) * Math.sin(c.same - c.across) < 0 ? 0.5 : 0) : 0) + (sun ? 0.35 * (1 - Math.cos(az - toSun)) : 0) + (c.front ? 0.5 * (1 - Math.cos(az - (dir > 0 ? 0 : Math.PI))) : 0);
   const L = findAngle(moments, { skip, bias, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : c.wide ? [10.5, 13.5] : c.near ? [4.3, 5.4, 7] : c.low ? [7, 5, 9.5] : [6.4, 8], heights: c.high ? [8, 11, 14] : c.wide ? [3.4, 5.2, 7.5] : c.low ? [0.85, 1.15, 1.6, 2.3, 3.2, 4.2] : [1.2, 1.8, 2.9], climb: c.low ? 0.18 : 0.1, cut: c.low ? 0.22 : 0, prefer: c.wide ? 1.35 : 0.8, fan: c.wide ? 0.35 : 0.5, limit: c.high ? 1e3 : 4 }); if (!L) return false;
-  L.fov = lensFor(c.wide ? (tall ? 0.24 : 0.36) : (c.near ? 1.2 : 1) * (tall ? 0.36 : 0.66), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = tall ? 0.04 : -0.06; L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
+  L.fov = lensFor(c.wide ? (tall ? 0.24 : 0.36) : (tall ? (c.hit ? (c.near ? 0.5 : 0.47) : c.near ? 0.43 : 0.36) : c.near ? 0.79 : 0.66), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = tall ? (c.hit ? -0.08 : 0.04) : -0.06; L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
 }
 
 /** Numbers that belong to one moment of the tape, drawn on the picture. Returns pins: [{ id, label, value, unit, min, max, w: {x,y,z} }]. */

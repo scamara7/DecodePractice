@@ -10,7 +10,7 @@ import { Geo, steps } from './stadium-geo.js';
 import { bakeLight } from './stadium-light.js';
 import { FRAGMENT_END, LIGHT_GLSL, NOISE_GLSL, PLAN_GLSL, stadiumMaterial } from './stadium-shaders.js';
 
-export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9, suite: 10, mouth: 11, cloth: 12, sign: 13 };
+export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9, suite: 10, mouth: 11, cloth: 12, sign: 13, canopy: 14 };
 
 const SPREAD = { low: [1, 1, 2], medium: [1, 2, 2], high: [2, 3, 4], ultra: [2, 4, 6] };
 /** Segments per bay: few on the straight sides, more where the plan bends. */
@@ -182,7 +182,7 @@ function doorway(g, p, C, lit, set) {
 /** The canopy over the upper deck: a thin wing with a deep front edge that carries the floodlights. */
 function roof(g, cover, C, lit, set) {
   const R = ROOF, front = R.d0 - 0.4;
-  set(KIND.metal, C.under, [0.08, 0.72, 0.03, 0.26]); g.band(cover, R.d1, R.y1, front, R.y0, { v0: 0, v1: 40 });
+  set(KIND.canopy, C.under, [0.08, 0.72, 0.03, 0.10]); g.band(cover, R.d1, R.y1, front, R.y0, { v0: 0, v1: 40 });
   set(KIND.metal, C.white, lit(front - 0.4, R.y0 + 0.6, -1, 0)); g.band(cover, front, R.y0, front, R.y0 + 1.5);
   set(KIND.metal, C.concrete, [0.9, 0, 0, 0.02]); g.band(cover, front, R.y0 + 1.5, R.d1, R.y1 + 1.3, { v0: 0, v1: 40 });
   // ribs under the wing, one per bay, so the underside is not a blank sheet
@@ -425,6 +425,12 @@ export function bowlMaterial(shared, { crowd = 1, fine = false, skin = 0 } = {})
         } else if (vKind == ${KIND.cloth}) {
           // stretched cloth: seams, soft folds toward the masts, the sky and the lamps shining through it
           float seam = stripe(vUv.x * 4. + .5, .49, .51, w.x * 4.), pull = .5 + .5 * sin(vUv.x * 50.) ; col *= .86 + .10 * pull * smoothstep(1.2, 0., abs(vUv.y - 2.)) - .22 * seam; glow += col * (uSun * .085 + uSky * .10 + vec3(.10, .12, .16) * uDark) * (gl_FrontFacing ? 1. : .6);
+        } else if (vKind == ${KIND.canopy}) {
+          // under the roof: girders with their braces, boards between them, a lamp here and there, and the light of the floodlights, which dies away from the front edge (v 40) to the back
+          float u = vUv.x / 5.24, x = abs(fract(u) - .5), a = w.x / 5.24, fold = abs(fract(vUv.y / 9.) - .5) * 2.;
+          float girder = smoothstep(.445 - a, .445 + a, x), hem = smoothstep(.36, .445, x) * (1. - girder), brace = smoothstep(.026 + a, .026 - a, abs(x - .02 - .42 * fold)) * min(1., .026 / a), board = stripe(vUv.y / .7, 0., .2, w.y / .7), purlin = stripe(vUv.y / 9., 0., .04, w.y / 9.);
+          col *= (.82 - .34 * board) * (1. - .45 * hem) * mix(1., 1.35, max(girder, .7 * max(brace, purlin))); float v = vUv.y / 40.; light.z = .012 + .20 * v * v * v * v; light.y *= .35 + .65 * v;
+          vec2 q = vec2((fract(u) - .5) * 5.24, (fract(vUv.y / 13.3) - .5) * 13.3); float b = max(w.x, w.y); glow += vec3(1., .86, .66) * smoothstep(.26 + b, .26 - b, length(q)) * min(1., .26 / b) * 2.4 * uDark;
         } else if (vKind == ${KIND.door}) {
           float x = abs(vUv.x - .5) * 2., y = vUv.y;
           col = mix(col * .18, vec3(.02), smoothstep(0., .5, y)) ;

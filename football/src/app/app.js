@@ -107,7 +107,7 @@ export class App {
   }
   async startGame(o = {}) {
     await this.stands(); const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
-    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty, quick: !!o.quick }, ...o.sim });
+    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty, quick: !!o.quick, defense: s.defense || (o.quick ? 'big' : 'all') }, ...o.sim });
     this.enter('huddle'); if (!o.again && !o.quick) this.show.opening(s, o.note);
   }
   /** Any play against any call, again and again, until the player has had enough. */
@@ -135,7 +135,7 @@ export class App {
     on('quit', () => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = taught ? 'school' : back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { if (!this.show.skip()) G().skip?.(); }); on('replay', () => this.show.replay(true));
-    on('snap', () => G().snap()); on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
+    on('giveBack', () => G().giveBack()); on('snap', () => G().snap()); on('timeout', () => { if (G().timeout(this.session.sim.settings.user)) this.ui?.toast('Timeout'); });
     on('choose', ({ id }) => G().choose(id));
     on('audible', ({ id }) => G().audible(id)); on('hotRoute', ({ id, route }) => G().hotRoute(id, route));
     on('flipPlay', () => G().flipCall?.());

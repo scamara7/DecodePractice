@@ -65,3 +65,23 @@
 [data-layout=wide] .sheet { grid-template: 'was was' auto 'hand hand' auto 'tabs tools' auto / minmax(0, 1fr) auto; }
 [data-layout=wide] .was > i { display: block; flex: 1; min-width: 0; margin-left: .5rem; font-size: 1.02rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-layout=wide] .was > span { flex: none; }
 [data-layout=wide] .turn { top: auto; bottom: 2.45rem; }
+
+/* ---- their drive in three seconds: every play where the worth of a play always stands, the ones before it above ---- */
+.tick { display: none; position: absolute; left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); bottom: calc(var(--sb) + .4rem); pointer-events: none; color: var(--paper); }
+.tick.show { display: block; }
+.tick ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
+.tick li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: baseline; gap: .5rem; padding: .3rem .7rem .3rem 1.1rem; background: rgba(12, 12, 13, .62); box-shadow: inset .4rem 0 0 var(--team); font-size: 1rem; line-height: 1.1; font-weight: 700; white-space: nowrap; }
+.tick li > span { font-size: 1.15rem; font-weight: 850; } .tick li i { font-size: .85rem; font-weight: 600; opacity: .8; } .tick li:nth-last-child(3) { opacity: .55; } .tick li:nth-last-child(2) { opacity: .78; }
+.tick-n { display: flex; align-items: center; gap: .8rem; min-height: 7rem; margin-top: .15rem; padding: .6rem .8rem .65rem 1.1rem; background: rgba(12, 12, 13, .88); box-shadow: inset .4rem 0 0 var(--team); }
+.tick-n > .n { font-size: 4.6rem; line-height: .82; font-weight: 900; font-stretch: 72%; letter-spacing: -.03em; } .tick-n h2 { margin: 0; font-size: 1.75rem; line-height: 1; font-weight: 880; font-stretch: 96%; letter-spacing: -.015em; } .tick-n p { margin: .3rem 0 0; font-size: 1.08rem; font-weight: 650; opacity: .9; }
+.tick-n.in { animation: worth .14s cubic-bezier(.2, .8, .2, 1); } .tick .stripes { flex: none; width: 2.6rem; height: 2.6rem; }
+.tick[data-tone=good] .tick-n > .n { color: #7dff9a; } .tick[data-tone=bad] .tick-n > .n { color: #ff8a7a; }
+.tick > p { position: absolute; right: .8rem; top: -1.7rem; margin: 0; font-size: .95rem; font-weight: 750; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); }
+[data-layout=short] .tick { right: auto; width: 27rem; } [data-layout=short] .tick-n { min-height: 5rem; } [data-layout=short] .tick-n > .n { font-size: 3.8rem; }
+[data-layout=wide] .tick { left: calc(50% - 20rem); right: auto; width: 40rem; bottom: var(--over); } .tablet .tick { left: 50%; right: auto; width: 32rem; margin-left: -16rem; }
+
+/* ---- one button, any time: his ball again ---- */
+.back-b { display: none; align-items: center; gap: .1rem; min-height: max(2.3rem, 38px); padding: 0 .4rem 0 .75rem; background: rgba(12, 12, 13, .84); color: var(--flag); font-size: 1rem; font-weight: 780; font-stretch: 92%; pointer-events: auto; }
+.back-b.show { display: flex; } .back-b .ic { width: 1.2rem; height: 1.2rem; } .back-b:active { background: var(--flag); color: var(--ink); }
+[data-layout=wide] .back-b { position: absolute; top: calc(var(--st) + 1.4rem); right: calc(var(--sr) + 5rem); min-height: 2.75rem; }
+.sheet .give { display: none; color: var(--flag); } .sheet[data-side=D] .give { display: flex; } .sheet[data-side=D] [data-sheet=flip], .ui:not([data-layout=wide]) .sheet[data-side=D] [data-ui=timeout] { display: none; }

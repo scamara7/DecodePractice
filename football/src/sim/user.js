@@ -242,12 +242,13 @@ function switchDefender(sim, cmd, side = 2) {
 /**
  * Nobody should have to look for his man. When the one he has is out of it (on the ground, held by a blocker, left behind) or the
  * thumb is not on him, the one who can do something about it becomes his. A man who is being steered is only taken away from a
- * thumb when a pass is thrown that he cannot get to.
+ * thumb when a pass is thrown that he cannot get to, or when the runner is past him and he is still running the other way.
  */
 function relieve(sim, e, cmd, idle) {
-  const play = sim.play, c = sim.carrier(), b = sim.ball, A = play.relief || (play.relief = { next: 0, held: 0, ball: '' }), flying = !c && b.state === 'air' && b.kind === 'pass', loose = !c && b.state === 'loose', at = c ? c.p : loose ? b.p : null;
+  const play = sim.play, c = sim.carrier(), b = sim.ball, no = sim.game?.playNo ?? 0, A = play.relief?.no === no ? play.relief : (play.relief = { no, next: 0, held: 0, wrong: 0, ball: '' }), flying = !c && b.state === 'air' && b.kind === 'pass', loose = !c && b.state === 'loose', at = c ? c.p : loose ? b.p : null;
   if (at && (hypot2(at.x - e.p.x, at.z - e.p.z) < AT_HIM || c && c.touchedBy === e.id && sim.t - (c.touched ?? -9) < 0.6)) { A.held = 0; return; } A.held = e.engaged || !fit(e) ? A.held + 1 : 0; // he is where the ball is: this is his tackle, or his miss
+  if (c && c.ai.runner) { const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, up = c.team === play.offTeam ? play.dir : -play.dir; A.wrong = dz * up > 1 && e.v.x * dx + e.v.z * dz < -0.15 * hypot2(dx, dz) * hypot2(e.v.x, e.v.z) ? A.wrong + 1 : 0; } else A.wrong = 0;
   if (!flying && !loose && !(c && c.ai.runner) || sim.t < A.next) return; A.next = sim.t + 0.1;
-  const is = c ? `c${c.id}` : b.state, fresh = is !== A.ball; A.ball = is; const out = A.held > 24 || !fit(e), free = idle > 0.35 || cmd.chase, far = out ? 0.1 : fresh ? 0.25 : 0.5; if (!out && !free && !(fresh && flying)) return;
-  const d = chaser(sim, mine(sim), e); if (!d) return; const t = FIRST.t, own = fit(e) ? soon(sim, e) : 9; if (t > own - far || !out && !free && own < 1.6) return; give(sim, d, cmd); A.next = sim.t + 0.9; A.held = 0;
+  const is = c ? `c${c.id}` : b.state, fresh = is !== A.ball; A.ball = is; const out = A.held > 24 || A.wrong > 12 || !fit(e), free = idle > 0.35 || cmd.chase, far = out ? 0.1 : fresh ? 0.25 : 0.5; if (!out && !free && !(fresh && flying)) return;
+  const d = chaser(sim, mine(sim), e); if (!d) return; const t = FIRST.t, own = fit(e) ? soon(sim, e) : 9; if (t > own - far || !out && !free && own < 1.6) return; give(sim, d, cmd); A.next = sim.t + 0.9; A.held = A.wrong = 0;
 }

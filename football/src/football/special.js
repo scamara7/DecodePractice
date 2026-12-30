@@ -4,11 +4,11 @@
 // play.special = sp:
 //   kind     'fieldgoal' 'pat' 'punt' 'kickoff' 'safetykick' 'onside'
 //   stage    'set' 'snap' 'spot' (on the ground, held) 'hands' (the punter has it) 'drop' 'air' 'ground' 'ret' 'dead'
-//   meter    the user is working the kicking meter; step 'aim' 'power' 'accuracy' 'done'
+//   meter    the user is working the kicking meter; step 'aim' 'power' ('set': taken, the snap is on its way) 'accuracy' 'done'
 //   aim, power, strike    what went into the kick; need = the power that just gets there, reach = yards at full power
-//   contactAt    seconds after the snap when foot meets ball, null until the power is set
+//   contactAt    seconds after the snap when foot meets ball, null until that is certain
 //   away     the ball has been kicked      free    the coverage and the wall of a kickoff may move
-//   landed 'zone' 'end' 'short'    touched by the receivers    first = first touched by the kickers, a on their ruler
+//   landed 'zone' 'end' 'short'    touched by the receivers, a blocked one only beyond the line    first = first touched by the kickers, a on their ruler
 import { YD, FIELD, BALL, toMph } from '../core/units.js';
 import { clamp, clamp01, hypot2, lerp, headingOf } from '../core/math.js';
 import { swing, launch, fly, point, land, atPlane, carry, powerFor, goalpost, judge, bounce, roll } from '../sim/kick.js';
@@ -19,12 +19,14 @@ import { BOOK } from './rules.js';
 const PLACE = new Set(['fieldgoal', 'pat']), FREE = new Set(['kickoff', 'safetykick', 'onside']);
 export const isPlace = (k) => PLACE.has(k);
 export const isFreeKick = (k) => FREE.has(k);
-/** Seconds: how long the ball is on its way back, when the power starts to climb, how long it climbs, the sweep, the swing after the power is set. */
+/** Seconds: how long the ball is on its way back, how long the power climbs, the sweep of the needle, and when the foot meets the ball. He sets
+ *  the power before the snap, his second press is the snap: so a long try takes no longer than a short one, and the rush gets what it gets on
+ *  Sundays. Only a kickoff climbs during the run-up: nobody is coming (swing: from the power to the foot). */
 const TEMPO = {
-  place: { snap: 0.42, from: 0.12, climb: 0.95, sweep: 0.92, swing: 0.80 },
-  punt: { snap: 0.74, from: 0.62, climb: 0.95, sweep: 0.92, swing: 0.86 },
+  place: { snap: 0.42, climb: 0.95, sweep: 0.92, foot: 1.30 },
+  punt: { snap: 0.74, climb: 0.95, sweep: 0.92, foot: 2.04 },
   free: { snap: 0, from: 0, climb: 1.05, sweep: 0.95, swing: 0.86 },
-};
+}, TOP = 0.12, THUMP = 0.22; // it stands at the top for a blink; from the line in the middle to the foot
 const tempo = (kind) => (isPlace(kind) ? TEMPO.place : kind === 'punt' ? TEMPO.punt : TEMPO.free);
 const TURN = { fieldgoal: 0.17, pat: 0.17, punt: 0.40, kickoff: 0.36, safetykick: 0.36, onside: 0.62 };
 const SWEEP = { rookie: 1.25, easy: 1.25, pro: 1, hard: 0.86, allpro: 0.86, legend: 0.74 };
@@ -66,9 +68,16 @@ function plan(g, sp, k) {
 
 /** The snap, or the first step of the run-up. */
 export function startKick(g) {
-  const sim = g.sim, p = sim.play, sp = p.special, T = tempo(sp.kind); p.snapped = true; p.t = 0; sp.stage = T.snap ? 'snap' : 'set'; sp.step = sp.meter ? 'power' : 'done';
+  const sim = g.sim, p = sim.play, sp = p.special, T = tempo(sp.kind); p.snapped = true; p.t = 0; sp.stage = T.snap ? 'snap' : 'set';
   if (T.snap) { const C = sim.players[sp.center]; startAct(C, 'snap', 0.36); const b = sim.ball; sp.p0 = { x: b.p.x, y: 0.25, z: b.p.z }; b.state = 'air'; b.kind = 'snap'; b.t = 0; b.spin = 40; b.axis.x = 0; b.axis.z = -p.dir; b.axis.y = 0; }
-  if (!sp.meter) { sp.contactAt = sp.plan.at; sp.power = sp.plan.power; sp.strike = sp.plan.strike; sp.aim = sp.plan.aim; }
+  if (!sp.meter) { sp.step = 'done'; sp.contactAt = sp.plan.at; sp.power = sp.plan.power; sp.strike = sp.plan.strike; sp.aim = sp.plan.aim; }
+  else if (!T.snap) sp.step = 'power';
+  else { if (sp.step !== 'set') sp.power = clamp(sp.need + 0.08, 0.1, 1); sp.step = 'accuracy'; sp.contactAt = T.foot; sp.setAt = T.foot - THUMP - T.sweep * sp.sweep / 2; }
+}
+/** Before the snap: up, a blink at the top, down again and up again, until he takes it. */
+export function climb(g, dt) {
+  const sp = g.sim.play.special; if (!sp || !sp.meter || sp.step !== 'power') return; const T = tempo(sp.kind).climb; sp.clock += dt; const t = sp.clock % (2 * T + TOP);
+  sp.power = clamp01(t < T ? t / T : t < T + TOP ? 1 : 1 - (t - T - TOP) / T);
 }
 
 /** The user's thumb. Returns true when the action belonged to the kick. */
@@ -76,11 +85,14 @@ export function kickInput(g, a) {
   const p = g.sim.play, sp = p.special; if (!sp || !sp.meter) return false; const name = typeof a === 'string' ? a : Object.keys(a)[0];
   if (name === 'kickAim') { if (sp.step !== 'done') sp.aim = clamp(a.kickAim, -1, 1); return true; }
   if (name !== 'kickPower' && name !== 'kickSwing' && name !== 'kick') return false;
-  if (g.phase === 'presnap') { g.snap(); return true; }
-  if (sp.step === 'power') { if (sp.power > 0.05) setPower(g, sp); } else if (sp.step === 'accuracy') { sp.strike = sweepAt(g, sp); sp.step = 'done'; g.sim.emit('meter', { step: 'strike', strike: sp.strike }); }
+  if (g.phase === 'presnap') {
+    if (isFreeKick(sp.kind)) g.snap(); else if (sp.step === 'aim') { sp.step = 'power'; sp.clock = 0; } else if (sp.step === 'power' && sp.power > 0.05) { sp.step = 'set'; g.sim.emit('meter', { step: 'power', power: sp.power }); g.snap(); }
+    return true;
+  }
+  if (sp.step === 'power') { if (sp.power > 0.05) setPower(g, sp); } else if (sp.step === 'accuracy' && g.sim.play.t > sp.setAt + 0.1) { sp.strike = sweepAt(g, sp); sp.step = 'done'; g.sim.emit('meter', { step: 'strike', strike: sp.strike }); }
   return true;
 }
-function setPower(g, sp) { sp.setAt = g.sim.play.t; sp.contactAt = Math.max(sp.setAt + tempo(sp.kind).swing, isFreeKick(sp.kind) ? 1.45 : 0); sp.step = 'accuracy'; g.sim.emit('meter', { step: 'power', power: sp.power }); }
+function setPower(g, sp) { sp.setAt = g.sim.play.t; sp.contactAt = Math.max(sp.setAt + tempo(sp.kind).swing, 1.45); sp.step = 'accuracy'; g.sim.emit('meter', { step: 'power', power: sp.power }); }
 /** Where the needle is: -1 at the start of the sweep, 0 on the line. */
 export function sweepAt(g, sp) { return clamp(-1 + 2 * (g.sim.play.t - sp.setAt) / (tempo(sp.kind).sweep * sp.sweep), -1, 1); }
 
@@ -198,7 +210,7 @@ function field(sim, g, sp, b) {
   }
   const rival = sim.players.some((o) => o.team !== e.team && o.state === 'up' && hypot2(o.p.x - e.p.x, o.p.z - e.p.z) < 1.3), hands = (e.rt.hands ?? 60) / 100, fast = hypot2(e.v.x, e.v.z) / 9;
   const miss = low ? 0.05 + 0.15 * (1 - hands) + (rival ? 0.2 : 0) + (sp.kind === 'onside' ? 0.13 : 0) : (0.006 + 0.035 * (1 - hands) + 0.02 * fast * fast) * (rival && !sp.fair ? 2.4 : 1) * (sim.env.ballGrip < 0.95 ? 2.2 : 1);
-  sp.touched = true; sp.free = true;
+  if (!sp.blocked || a > sp0(p)) sp.touched = true; sp.free = true; // behind the line a blocked ball is anybody's, and touching it changes nothing (9-3-1)
   if (r.chance(miss)) { e.ai.triedAt = sim.t; sp.muff = true; sp.muffBy = e.id; b.state = 'air'; b.v.x = b.v.x * 0.1 + r.normal(0, 1.6); b.v.z = b.v.z * 0.1 + r.normal(0, 1.6); b.v.y = r.range(0.4, 2.4); b.curve = 0; b.cd = 0.45; b.tumble = 10; land(b, sim.env, _l); b.target.x = _l.x; b.target.z = _l.z; b.flight = b.t + _l.t; sim.emit('muff', { by: e.id }); return true; }
   sp.changed = true; if (sp.landed === null) sp.landed = a >= 100 ? 'end' : 'zone'; if (!low) startAct(e, 'catch', 0.45); sim.giveBall(e); e.ai.runner = true; e.ai.h = undefined; sp.stage = 'ret'; sp.retBy = e.id; sp.retFrom = a; sp.retAt = p.t; e.v.x *= 0.75; e.v.z *= 0.75;
   sim.emit('fielded', { by: e.id, fair: sp.fair }); if (sp.fair && !low) { g.specialDead('fair', e.p.z, e); return true; }
@@ -224,7 +236,7 @@ export function afterSpecial(g) {
 /** What the interface needs for the kicking meter. */
 export function meterModel(sim, out) {
   const sp = sim.play.special, g = sim.game, w = sim.env.wind || { x: 0, z: 0 }, dir = sim.play.dir, along = w.z * dir, across = -w.x * dir;
-  out.stage = sp.step === 'done' ? 'accuracy' : sp.step; out.aim = sp.aim; out.power = sp.power; out.accuracy = sp.step === 'accuracy' ? sweepAt(g, sp) : sp.strike; out.type = sp.kind === 'onside' ? 'onside' : sp.kind; out.reach = sp.reach; out.need = sp.need;
+  out.stage = sp.step === 'done' ? 'accuracy' : sp.step === 'set' ? 'power' : sp.step; out.aim = sp.aim; out.power = sp.power; out.accuracy = sp.step === 'accuracy' ? sweepAt(g, sp) : sp.strike; out.type = sp.kind === 'onside' ? 'onside' : sp.kind; out.reach = sp.reach; out.need = sp.need;
   out.yards = isPlace(sp.kind) ? carry(sp.kind, sp.power, sp.leg, 3.4) : sp.kind === 'onside' ? 6 + 14 * sp.power : carry(sp.kind, sp.power, sp.leg);
   out.distance = sp.dist || Math.round(sp.need * sp.reach); out.wind = { mph: toMph(hypot2(w.x, w.z)), dir: Math.atan2(across, along) }; return out;
 }

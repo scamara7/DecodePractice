@@ -81,7 +81,7 @@ function kicker(sim, sp, e) {
     if (free) return seek(e, lerp(b.x, sim.ball.p.x, 0.3), p.losZ + d * (p.t > 3 ? 14 : 6), 5, { stop: true, yaw: d > 0 ? 0 : Math.PI }); e.ai.calm = true; return hold(e, h);
   }
   const dx = b.x - s * 0.36 + c * 0.13 - e.p.x, dz = b.z - c * 0.36 - s * 0.13 - e.p.z, D = hypot2(dx, dz) || 1e-3, left = Math.max(1 / 60, sp.contactAt !== null ? sp.contactAt - p.t : free ? Math.max(0.9, 1.75 - p.t) : 9);
-  if (left > (free ? 1.45 : sp.meter ? 0.8 : 0.95) && !e.ai.off) { e.stance = 'kicker'; return hold(e, h); }
+  if (left > (free ? 1.45 : 0.95) && !e.ai.off) { e.stance = 'kicker'; return hold(e, h); }
   // As fast as it takes and no faster, a third slower once the standing foot is down. The ball does not move for him, so this is exact.
   e.ai.off = true; e.stance = null; const v = Math.min(hypot2(e.v.x, e.v.z) + 9.5 / 60, left > 0.13 ? D / (left - 0.045) : D / left), from = Math.atan2(dx, dz); if (left > 0.17) e.ai.from = from; const k = smoothstep(0.17, -0.06, left);
   e.cmd.x = e.v.x = dx / D * v; e.cmd.z = e.v.z = dz / D * v; e.cmd.yaw = left > 0.17 ? from : e.ai.from + wrap(h - e.ai.from) * k; e.cmd.sprint = 0;

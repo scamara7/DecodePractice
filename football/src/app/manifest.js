@@ -267,7 +267,7 @@ export const START = {
  "css/school.css": 8478,
  "css/season.css": 23434,
  "css/strip.css": 12450,
- "css/thumbs.css": 7902,
+ "css/thumbs.css": 8019,
  "css/ui.css": 8249,
  "css/wide.css": 21715
 };

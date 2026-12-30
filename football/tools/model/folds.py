@@ -135,10 +135,13 @@ def unroll(v, tri, how, *more):
     return cloth.flatten(np.stack([x.ravel(), y.ravel()], 1), np.arange(x.size).reshape(-1, 3), -r.ravel(), values.reshape(x.size, -1), W, H)
 
 
-def fill(a):
-    gap = np.isnan(a)
-    i = distance_transform_edt(gap, return_distances=False, return_indices=True)
-    return a[tuple(i)]
+def fill(h):
+    """Heights where no cloth lies, because the finished garment reaches a little past the draped one: the edge goes on for a
+    few pixels, then it calms down to no fold at all. The value of the next cloth alone would draw fans of streaks."""
+    far, i = distance_transform_edt(np.isnan(h), return_indices=True)
+    h = h[tuple(i)]
+    soft = gaussian_filter(h, 7, mode=('nearest', 'wrap')) * np.exp(-(far / 40) ** 2)
+    return h + (soft - h) * ramp(far, 0, 9)
 
 
 def blur(h, tall, size):
@@ -154,6 +157,9 @@ def heights(smooth, folded, tri, how, tall, lift, hold, calm=None):
     if calm is not None:
         h = h * unroll(smooth, tri, how, calm)[..., 1]
     h = fill(np.clip(h, -0.03, 0.03))
+    # where one layer ends over another stands a cliff and no fold: it becomes a soft edge
+    steep = np.hypot((np.roll(h, -1, 1) - np.roll(h, 1, 1)) * W / (4 * np.pi * R), np.gradient(h, tall / H, axis=0)) > 1.8
+    h += (gaussian_filter(h, 6, mode=('nearest', 'wrap')) - h) * np.clip(gaussian_filter(steep * 4.0, 3, mode=('nearest', 'wrap')), 0, 1)
     h -= blur(h, tall, WIDE)
     broad = blur(h, tall, 0.006)
     return broad * lift + (gaussian_filter(h, 0.7, mode=('nearest', 'wrap')) - broad) * hold
@@ -189,12 +195,12 @@ def main(only=()):
             if kind == 'pants':
                 # a tight crotch pulls into a few long folds, not into a bundle of small ones
                 fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - 0.845) / 0.075) ** 2)
-                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.85, 1 - 0.65 * fork)
+                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.55, 1 - 0.65 * fork)
                 continue
             along, ribs = J.along(mid), J.toward_ribs(mid)
             tiles[n] = heights(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL, 1.5, 0.5)
             if n in ('stand', 'reach'):
-                tiles['sleeve ' + n] = heights(smooth, v, tri[(mid[:, 0] > 0.12) & (along > -0.02) & (ribs < 0.11) & (mid[:, 1] > 1.33)], sleeve, SLEEVE[1], 1.3, 0.7)
+                tiles['sleeve ' + n] = heights(smooth, v, tri[(mid[:, 0] > 0.12) & (along > -0.02) & (ribs < 0.11) & (mid[:, 1] > 1.33)], sleeve, SLEEVE[1], 1.3, 0.35)
         print(kind, 'unrolled', flush=True)
     tiles['stand'] += 0.45 * blur(tiles['turn'], TALL, 0.010)            # nobody stands quite square: a few long folds run from one shoulder to the other hip
     for n in tiles:

@@ -55,7 +55,7 @@ export async function createSky(scene, { config, group }) {
       uniforms.uA.value = t; uniforms.uReady.value = 1; for (const [k, old] of cache) if (k !== name) { old.dispose(); cache.delete(k); }     // one sky in memory at a time
       const sun = sunOf(time) || { x: 0.2, z: 0.6 }; uniforms.uTurn.value = s.sunU - Math.atan2(sun.z, sun.x) / (Math.PI * 2);
       const dim = grey ? (day ? 0.72 : time === 'dusk' ? 0.55 : 1.3) : 1;
-      uniforms.uGain.value.fromArray(h.gain).multiplyScalar(dim); uniforms.uWarm.value.fromArray(!grey && h.warm || [1, 1, 1]); uniforms.uGlow.value.fromArray(h.glow).multiplyScalar(grey ? 1.5 : 1); uniforms.uSunWay.value.copy(sunOf(time) || dome.up); uniforms.uSunGlow.value.fromArray(!grey && h.sun || [0, 0, 0]); uniforms.uStars.value = time === 'night' && !grey ? 0.5 : 0;
+      uniforms.uGain.value.fromArray(h.gain).multiplyScalar(dim); uniforms.uWarm.value.fromArray(!grey && h.warm || [1, 1, 1]); uniforms.uGlow.value.fromArray(h.glow).multiplyScalar(!grey ? 1 : time === 'dusk' ? 0.25 : 1.5); uniforms.uSunWay.value.copy(sunOf(time) || dome.up); uniforms.uSunGlow.value.fromArray(!grey && h.sun || [0, 0, 0]); uniforms.uStars.value = time === 'night' && !grey ? 0.5 : 0;
       scene.fog.color.set(h.fog); scene.fog.density = h.density * (weather === 'rain' ? 3 : weather === 'snow' ? 4.2 : weather === 'cloudy' ? 1.3 : 1);
       if (grey) scene.fog.color.lerp(new THREE.Color(day ? '#8d97a3' : time === 'dusk' ? '#4a4b58' : '#1a212c'), 0.7);
     },

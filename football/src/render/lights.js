@@ -59,7 +59,7 @@ const HOURS = {
   },
   greyday: { // no sun: a white sky all round, and the lamps switched on to give the men some shape
     key: { dir: toward(...RING[0]), color: LAMP, power: 1.8 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.55 }, rim: 0.8, flood: true, star: 0.8, turf: [0.90, 1.4], ambient: rgb(1.36, 1.42, 1.44),
-    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.38, 0.58, 0.16), power: 0.70 }, envPower: 0.62, mirror: rgb(0.30, 0.32, 0.34), glow: 0.75,
+    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.38, 0.58, 0.16), power: 0.70 }, envPower: 0.62, mirror: rgb(0.30, 0.32, 0.34), glow: 0.50,
     env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.44, 0.46, 0.50), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.105, 0.165, 0.045), lamps: 14, sun: 0 },
     look: { exposure: 0.95, glare: 0.7, vignette: 0.20, grain: 0.009, grade: { contrast: 1.12, saturation: 1.04, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.998, 0.99] } },
   },

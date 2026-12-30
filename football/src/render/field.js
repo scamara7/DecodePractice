@@ -281,7 +281,7 @@ void main() {
 
   // ---- weather ---------------------------------------------------------------------------------------------------
   float pool = 0.;
-  if (uWet > .5) { pool = smoothstep(.46, .86, marks.a * .62 + mid.a * .34 + chip * .10 + dirt * .10) * (1. - white * .5); col *= mix(.68, .46, pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
+  if (uWet > .5) { pool = smoothstep(.46, .86, marks.a * .62 + mid.a * .34 + chip * .10 + dirt * .10) * (1. - white * .5); col *= mix(vec3(.62, .70, .58), vec3(.44, .47, .44), pool) + white * .18; }      // wet blades are darker, and in the hollows water stands
   if (uSnow > 0.) {
     // the crew blows the lines and the numbers free; what they push aside lies in a ridge along the edge
     float heap = marks.a, ragged = (mid.a - .5) * .34 + (mid.r - .43) * .30 + (blades.r - .43) * .10 * close, line = abs(fract(p.y / ${f(5 * YD)} + .5) - .5) * ${f(5 * YD)} + ragged;
@@ -309,12 +309,12 @@ void main() {
     // blades draw each bank out into a long soft streak, standing water shows it hard. Far away the field mirrors the stands.
     vec2 way = V.xz / max(length(V.xz), 1e-3), tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + (mid.gb - .5) * .30) * mix(1., .14, pool);
     vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(-way.x * .777, .629, -way.y * .777) + V);
-    float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(24., 150., pool), 14., smoothstep(.006, .09, px));
-    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.10 + 1.25 * smoothstep(.95, .20, bank));
+    float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(52., 170., pool), 26., smoothstep(.006, .09, px));
+    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.03 + 1.25 * smoothstep(.66, .06, bank));
 #ifdef BLADE
     g *= .40;                                                                       // an upright blade shows the lamps only along its edge
 #endif
-    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(1., 2.2, pool);
+    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(.34, 2., pool);
   }
 #ifdef BLADE
   col *= mix(.55, 1.22, vBlade.y);                                                 // dark at the root, light comes through the tip

@@ -18,14 +18,11 @@ const STEPS = { athletes: 'Taping ankles', stadium: 'Turning on the lights', kic
 
 async function boot() {
   const progress = watchDownloads();
-  const [{ App }, motion, athlete, world, post, quality, stadium, ui, input, audio, bus] = await Promise.all([
-    import('./app/app.js'), import('./anim/motion.js'), import('./render/athlete.js'), import('./render/world.js'), import('./render/post.js'), import('./render/quality.js'),
-    import('./render/sideline.js'), import('./ui/ui.js'), import('./input/input.js'), import('./audio/audio.js'), import('./ui/bus.js'),
-  ]);
+  const parts = await import('./app/parts.js'), { App, motion, athlete } = parts;
   await motion.loadMotion(new URL('../assets/anim/motion.json', import.meta.url));
   const app = new App($('field'), $('ui'), {
-    motion, createQuality: quality.createQuality, renderStill: quality.renderStill, createWorld: world.createWorld, createPost: post.createPost, SIDELINE_SPOTS: stadium.SIDELINE_SPOTS,
-    createUI: ui.createUI, createInput: input.createInput, createAudio: audio.createAudio, bus: bus.createBus(),
+    motion, createQuality: parts.createQuality, renderStill: parts.renderStill, createWorld: parts.createWorld, createPost: parts.createPost, SIDELINE_SPOTS: parts.SIDELINE_SPOTS,
+    createUI: parts.createUI, createInput: parts.createInput, createAudio: parts.createAudio, bus: parts.createBus(),
     quick: new URLSearchParams(location.search).has('quick'),     // for tools: neither timed nor warmed up
     async createAthletes(renderer, q) { const assets = await athlete.loadAthletes(renderer, new URL('../assets/models/', import.meta.url)); return new athlete.AthleteRenderer(assets, { max: 48, quality: q }); },
   });

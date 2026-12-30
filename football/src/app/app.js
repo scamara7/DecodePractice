@@ -68,7 +68,7 @@ export class App {
   async makeWorld() {
     const { settings, parts } = this, key = [this.teams[0].id, this.teams[1].id, this.quality.tier].join();   // another picture quality is another building: it comes with the next game
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
-    if (this.world) this.world.dispose();
+    if (this.world) { const old = this.world; this.world = null; old.dispose(); }      // no picture and no game time until the new one stands: the last picture stays on the screen
     this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes });
     this.worldKey = key;
   }
@@ -187,12 +187,12 @@ export class App {
   // ---------------------------------------------------------------- the loop
   start() { const f = (now) => { this.raf = requestAnimationFrame(f); if (!this.manual && this.pace.beat.due(now, this.quality.targetFps)) this.frame(now); }; this.raf = requestAnimationFrame(f); }
   frame(now) {
-    if (this.loading) return; const ms = this.last ? now - this.last : 0, dt = ms ? Math.min(0.25, ms / 1000) : 1 / 60; this.last = now;    // the clock of the game is the clock on the wall, down to four pictures a second
+    if (this.loading || !this.world) { this.last = 0; return; } const ms = this.last ? now - this.last : 0, dt = ms ? Math.min(0.25, ms / 1000) : 1 / 60; this.last = now;    // the clock of the game is the clock on the wall, down to four pictures a second
     const a = performance.now(); this.update(dt); const b = performance.now(); this.render(dt); this.pace.frame(ms, b - a, performance.now() - b);
   }
 
   update(dt) {
-    this.time += dt; if (this.stage.on) return; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
+    if (!this.world) return; this.time += dt; if (this.stage.on) return; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
     const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.hands || this.hud.m.mode) : null;
     if (cmd && !busy && !this.paused) { if ((this.replay || this.show.scene) && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
@@ -235,7 +235,7 @@ export class App {
 
   // ---------------------------------------------------------------- the picture
   render(dt) {
-    if (this.stage.on) { this.stage.render(dt); return; }
+    if (!this.world) return; if (this.stage.on) { this.stage.render(dt); return; }
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
     athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }

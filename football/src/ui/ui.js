@@ -34,6 +34,7 @@ import { loadKeys, loadPads } from '../input/bindings.js';
 const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide'];
 
 function loadStyles() {
+  const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
   return Promise.all(SHEETS.map((name) => {
     const href = new URL(`../../css/${name}.css`, import.meta.url).href;
     const have = [...document.styleSheets].some((s) => s.href === href);

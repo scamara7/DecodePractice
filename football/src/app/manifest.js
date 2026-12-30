@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 11886837;
+export const TOTAL = 11887894;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -11,7 +11,7 @@ export const FILES = {
  "src/anim/skeleton.js": 3661,
  "src/anim/waiting.js": 6807,
  "src/app/airtime.js": 4491,
- "src/app/app.js": 24742,
+ "src/app/app.js": 25210,
  "src/app/cards.js": 10076,
  "src/app/career.js": 11417,
  "src/app/coach.js": 26603,
@@ -22,6 +22,7 @@ export const FILES = {
  "src/app/kickcam.js": 1699,
  "src/app/pace.js": 9797,
  "src/app/paint.js": 9146,
+ "src/app/parts.js": 647,
  "src/app/school.js": 19121,
  "src/app/session.js": 9856,
  "src/app/show.js": 24197,
@@ -101,7 +102,7 @@ export const FILES = {
  "src/input/bindings.js": 11087,
  "src/input/feel.js": 2197,
  "src/input/input.js": 25388,
- "src/main.js": 2956,
+ "src/main.js": 2609,
  "src/render/angles.js": 4630,
  "src/render/athlete-atlas.js": 9966,
  "src/render/athlete-cloth.js": 26486,
@@ -111,7 +112,7 @@ export const FILES = {
  "src/render/athlete-mesh.js": 7468,
  "src/render/athlete-parts.js": 1115,
  "src/render/athlete-rig.js": 5816,
- "src/render/athlete-shader.js": 23134,
+ "src/render/athlete-shader.js": 23175,
  "src/render/athlete.js": 14102,
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 2644,
@@ -204,7 +205,7 @@ export const FILES = {
  "src/ui/screens/title.js": 3629,
  "src/ui/setup.js": 2030,
  "src/ui/talk.js": 2205,
- "src/ui/ui.js": 17182,
+ "src/ui/ui.js": 17430,
  "src/ui/widgets.js": 2851,
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,

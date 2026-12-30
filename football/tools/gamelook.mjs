@@ -17,7 +17,7 @@ try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 60000 });
   await ev(`PL.app.manual = true, PL.app.setSetting('tier','${tier}')`);
   await ev(`(()=>{const a=PL.app,p0=a.input.poll.bind(a.input);a.input.poll=(m)=>{const c=p0(m);if(a.__acts&&a.__acts.length)c.actions.push(...a.__acts.splice(0));return c;};return 1})()`);
-  await ev(`PL.app.bus.emit('startGame',{home:'${home}',away:'${away}',userTeam:0,time:'${time}',weather:'${weather}',minutes:4,difficulty:'pro'})`); await ev('new Promise(r=>setTimeout(r,300))');
+  await ev(`PL.app.bus.emit('startGame',{home:'${home}',away:'${away}',userTeam:0,time:'${time}',weather:'${weather}',minutes:4,difficulty:'pro'})`); await ev('PL.app.building.then(()=>new Promise(r=>setTimeout(r,60)))');
   // straight to the first scrimmage play: the opening and the kickoff are looked at elsewhere
   let k = 0, seen = {}; const skip = new Set((A[11] || 'choice,kick,return,defcall').split(',')); const once = async (tag, max = 1) => { if (skip.has(tag)) return; seen[tag] = (seen[tag] || 0) + 1; if (seen[tag] <= max) await shot(tag); };
   while (Date.now() - t0 < limit) {

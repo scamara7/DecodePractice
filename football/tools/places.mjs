@@ -13,7 +13,7 @@ for (const size of sizes) {
   const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: true, dpr: 1, timeout: 90000, init: `addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ${JSON.stringify(insetCSS(INSETS[size] || [0, 0, 0, 0]))}; document.head.append(s); }); localStorage.setItem('padlevel.settings', '{"tier":"low"}');` });
   await tab.waitForFunction('window.READY === true', null, { timeout: 60000 });
   await tab.evaluate(async ({ seed, think }) => {
-    const { createBot } = await import('./tools/bot.js'); const a = window.PL.app; a.manual = true; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time: 'night', weather: 'clear', minutes: 2, difficulty: 'pro', sim: { seed } });
+    const { createBot } = await import('./tools/bot.js'); const a = window.PL.app; a.manual = true; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time: 'night', weather: 'clear', minutes: 2, difficulty: 'pro', sim: { seed } }); await a.building; await new Promise((r) => setTimeout(r, 60));
     await new Promise((r) => setTimeout(r, 500)); window.BOT = createBot({ seed, think });
   }, { seed, think: +(process.env.THINK || 1) });
   let left = seconds, shots = 0, last = [];

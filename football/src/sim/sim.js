@@ -72,7 +72,7 @@ export class Sim {
     const c = this.carrier(); if (c) { stepCarry(c, dt); c.ai.ballArm = c.carry.side; }
     stepContact(this, dt);
     stepBall(this, dt);
-    if (this.animate) for (const e of this.players) if (e.onField) this.animate.stepAnim(e, dt);
+    if (this.animate) { this.animate.apart?.(this.players, dt); for (const e of this.players) if (e.onField) this.animate.stepAnim(e, dt); }
     g.after(dt);
   }
 

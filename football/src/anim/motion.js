@@ -50,7 +50,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9), helm: new Float64Array(3), aside: 0, give: 0, rear: 0, up: 0,
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -270,7 +270,7 @@ export function stepAnim(e, dt) {
     a.slipX = (a.slipX - ux * k) * d; a.slipZ = (a.slipZ - uz * k) * d; const s = Math.hypot(a.slipX, a.slipZ); if (s > 0.25) { a.slipX *= 0.25 / s; a.slipZ *= 0.25 / s; }
   }
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
-  const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : e.engaged ? 0.05 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
+  const led = e.spinT !== undefined && e.spinT !== null, stands = e.act || e.body ? 0 : 1 - smoothstep(1, 2.8, Math.hypot(e.v.x, e.v.z)), most = led ? 0.3 : e.engaged ? 0.05 : lerp(MAX_TURN, 0.105, stands), dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw; // (who hardly moves has to turn with small steps: 90 degrees take him a quarter of a second)
   if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.save = a.cover = a.face = a.lost = a.churn = a.shove = a.engage = a.mesh = a.bend = a.rest = a.air = 0; a.sway.fill(0); a.hadBody = false; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
@@ -285,7 +285,7 @@ export function stepAnim(e, dt) {
   chooseAction(e, a, dt);
   const spinning = a.clip && a.clip.spin && a.act && e.spinT === undefined;
   if (spinning) { a.owed = (a.actKey === before ? a.owed : wrap(a.turn)) * Math.exp(-a.turnRate * dt); a.turn = (a.mirrored ? -1 : 1) * TAU * smooth(a.actT / a.clip.dur) + a.owed; } // (what he still had to turn goes on into the spin)
-  else { const t = wrap(a.turn), fade = t * (1 - Math.exp(-a.turnRate * dt)); const rest = Math.max(0, 0.27 - Math.min(Math.abs(dy), most)); a.turn = t - clamp(fade, -rest, rest); }
+  else { const t = wrap(a.turn), fade = t * (1 - Math.exp(-a.turnRate * dt)); const rest = Math.max(0, lerp(0.27, 0.115, stands) - Math.min(Math.abs(dy), most)); a.turn = t - clamp(fade, -rest, rest); }
   const yaw = e.yaw + a.turn, sy = Math.sin(yaw), cy = Math.cos(yaw);
 
   // ---- speed and direction in his own frame
@@ -370,7 +370,7 @@ export function stepAnim(e, dt) {
   const runs1 = e.hasBall && !!e.ai && !!e.ai.runner && !e.act; a.brace = damp(a.brace, runs1 && !pinned && !e.body ? up * smoothstep(0, 0.6, e.crouch || 0) : 0, runs1 ? 10 : 6, dt);
   a.cover = damp(a.cover, passes && !e.act ? up * (e.crouch || 0) : 0, passes && !e.act ? 13 : 9, dt);
   const low = engaged || grabs || set || e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
-  a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0, 8, dt);
+  a.back = damp(a.back, back, 8, dt); const meet = grabs || e.body ? 0 : e.meet || 0; a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0.21 * meet, meet > 0 ? 16 : 8, dt); // the helmets go past each other ear to ear, and they are on their way there before the pads meet
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
@@ -429,6 +429,22 @@ function hold(want, o, last, lo, max) {
 const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, o, tq, 0, W.q, b * 4); qNorm(out, o); };
 
 /**
+ * No two helmets in one place: whoever has another man's in his way leans his trunk aside, both of them half of what is missing. Men who meet
+ * face to face go past each other ear to ear, each to his own left. Reckons with where the helmets will be in a moment if nobody leans, so nothing trembles.
+ */
+const HELM = 0.36, SOON = 0.05, leans = (e) => !e.body && e.state === 'up', give = (a, v) => { if (Math.abs(v) > Math.abs(a.give)) a.give = v; };
+export function apart(men, dt) {
+  for (const e of men) e.anim.give = e.anim.up = 0;
+  for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
+    let e = men[i], o = men[j]; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 2.9 || !e.onField || !o.onField) continue; if (!leans(e)) { e = o; o = men[i]; } if (!leans(e)) continue;
+    const a = e.anim, b = o.anim, h = e.yaw + a.turn, k = o.yaw + b.turn, c = Math.cos(h), s = Math.sin(h), C = Math.cos(k), S = Math.sin(k), x = a.helm[0] - b.helm[0] - c * a.aside + C * b.aside + (e.v.x - o.v.x) * SOON, y = a.helm[1] - b.helm[1], z = a.helm[2] - b.helm[2] + s * a.aside - S * b.aside + (e.v.z - o.v.z) * SOON;
+    const left = x * c - z * s, ahead = x * s + z * c, room = HELM * HELM - y * y - ahead * ahead; if (room <= 0) continue; const side = Math.abs(left) > (Math.abs(a.aside) > 0.03 ? 0.16 : 0.04) ? Math.sign(left) : a.aside < 0 ? -1 : 1, need = Math.sqrt(room) - left * side; if (need <= 0) continue; // (once he leans to one side he stays on it)
+    const along = leans(o) ? -(c * C + s * S) : 0, v = need / (1 + Math.abs(along)) * side; give(a, v); give(b, v * along); if (ahead < 0) a.up = Math.max(a.up, need * 0.5); if (leans(o) && x * S + z * C > 0) b.up = Math.max(b.up, need * 0.5); // (along: how far the other man's sideways is his own the other way round)
+  }
+  for (const e of men) { const a = e.anim; a.aside = damp(a.aside, clamp(a.give, -0.24, 0.24), 14, dt); a.rear = damp(a.rear, Math.min(0.16, a.up), 14, dt); }
+}
+
+/**
  * The last word on arms and legs: reaches for hand targets, then holds every joint to a speed a real one can have.
  * This is what makes a flipped elbow, a target that teleports or an impossible change of mind look like a fast move.
  */
@@ -447,6 +463,7 @@ function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
   build(e, V, jumped ? -1 : dt);
   if (e.engaged) { const c = B.chest, P = a.plate, s = V.scale, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2]; qRot(P, 0, V.q, c * 4, 0, (1.28 - cy) * s, (0.165 - cz) * s); qRot(P, 3, V.q, c * 4, s, 0, 0); qRot(P, 6, V.q, c * 4, 0, (1.50 - cy) * s, (0.12 - cz) * s); for (let k = 0; k < 3; k++) { P[k] += V.p[c * 3 + k]; P[6 + k] += V.p[c * 3 + k]; } } // where the other man's hands go: his breastplate, his left, the front of his shoulder pads
+  { const c = B.chest, s = V.scale, H = a.helm; qRot(H, 0, V.q, c * 4, 0, (1.63 - REST[c * 3 + 1]) * s, (0.02 - REST[c * 3 + 2]) * s); for (let k = 0; k < 3; k++) H[k] += V.p[c * 3 + k]; H[1] += 0.12 * s; } // about where his helmet is
   const yaw = e.yaw + a.turn;
   for (let i = 0; i < 2; i++) {
     if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw), e.ai && e.ai.mesh > 0 || a.ease > 0.3 && !e.engaged && a.hand[i * 3 + 1] < 1.25); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
@@ -635,6 +652,7 @@ function build(e, W, dt = 0) {
   qMul(q, 16, q, 0, q, 4); qMul(q, 20, q, 16, f, F.chest);
   const twist = a.lookYaw * a.lookW * 0.16 * (a.clip ? 0 : 1) + a.face;
   if (twist !== 0) { qAxis(q, 24, 0, 1, 0, twist); qMul(q, 28, q, 24, q, 20); qCopy(q, 20, q, 28); }
+  if (Math.abs(a.aside) + a.rear > 0.002) { qRot(tv, 0, q, 20, 0, 1, 0); const X = a.aside * cy - a.rear * sy, Z = -a.aside * sy - a.rear * cy, x = tv[1] * Z, y = tv[2] * X - tv[0] * Z, z = -tv[1] * X, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-4) { qAxis(q, 24, x / l, y / l, z / l, l * 1.7); qMul(q, 28, q, 24, q, 20); qCopy(q, 20, q, 28); } } // another man's helmet is in his way
   if (calm > 0.01) { qAxis(q, 24, 1, 0, 0, breath * (0.014 + 0.03 * (1 - e.stamina)) * calm); qMul(q, 28, q, 20, q, 24); qCopy(q, 20, q, 28); }
   qNorm(q, 20);
   // head: animated, or toward what he watches, kept upright against the lean

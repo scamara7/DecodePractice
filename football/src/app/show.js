@@ -140,8 +140,8 @@ export class Show {
 
   /** Everybody who can stand in front of a lens: the 22, the officials, the men on the sideline. */
   bodies() {
-    const { app, men } = this, W = app.session.out, players = app.session.sim.players; let n = 22;
-    for (let i = 0; i < 22; i++) { this.put(men[i], i); men[i].off = !players[i].onField; }
+    const { app, men } = this, players = app.session.sim.players, who = app.session.sim.carrier(); let n = 22;
+    for (let i = 0; i < 22; i++) { const e = players[i], m = this.put(men[i], i); m.off = !e.onField; m.busy = !!who && !e.hold && (!!e.engaged || e.team === who.team); }
     for (const m of app.extras.men) { if (n >= men.length) men.push(P()); const o = men[n++]; o.x = m.p.x; o.y = 1; o.z = m.p.z; o.off = false; }
     for (let i = n; i < men.length; i++) men[i].off = true; return men;
   }
@@ -165,7 +165,7 @@ export class Show {
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
-    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
+    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height && play.off?.kind === 'run' ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
     if (g.phase === 'live') {
       if (fixed) return d.go(base);
       const runs = c && c.ai.runner; if (b.state === 'loose' && b.live) return d.go('loose');

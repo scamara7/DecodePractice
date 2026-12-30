@@ -18,6 +18,7 @@ import { untilBreak } from '../football/ai/routes.js';
 import { openness } from '../football/ai/qb.js';
 import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
+import { ringed } from './paint.js';
 
 const _v = new THREE.Vector3(), _q = {}, _u = {};
 const TITLE = {
@@ -47,6 +48,12 @@ export class Hud {
     out.x = (v.x * 0.5 + 0.5) * this.app.width; out.y = (0.5 - v.y * 0.5) * this.app.height;
     out.front = v.z < 1 && v.z > -1; out.onScreen = out.front && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
     return out;
+  }
+
+  /** Where the line across the field on which a man stands leaves the picture on his side: there the sign of somebody stands who is outside. from: across the field, a place that can be seen. */
+  brink(x, y, z, from, out) {
+    let a = 0, b = 1; if (!this.project(from, y, z, out).onScreen) return this.project(x, y, z, out);
+    for (let i = 0; i < 7; i++) { const k = (a + b) / 2; if (this.project(from + (x - from) * k, y, z, out).onScreen) a = k; else b = k; } this.project(from + (x - from) * b, y, z, out); out.onScreen = false; return out;
   }
 
   /** From the lens through a place on the glass, and how far along it the grass is: 0 above it. */
@@ -169,7 +176,7 @@ export class Hud {
     }
     P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = this.crowd(session, m);
     play.reads.forEach((id, i) => {
-      const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
+      const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id); if (!h.onScreen) this.brink(W.p[15], W.p[16] + 0.42, W.p[17], qb.p.x, h);
       P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, colour: o?.colour || '', sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen, under: null });
       // Before the snap a back stands nearer to the lens than the line: over his head is somebody else's. His lies on the grass before his feet.
       if (!play.snapped && h.onScreen && (r.p.z - play.losZ) * play.dir < -2) { const L = app.camera.position, dx = L.x - W.p[0], dz = L.z - W.p[2], k = 0.6 / (Math.hypot(dx, dz) || 1); P.receivers[i].under = this.project(W.p[0] + dx * k, 0, W.p[2] + dz * k, {}); }
@@ -207,7 +214,7 @@ export class Hud {
       const E = this.eyed; if (best && (!E || E.id !== best.id && now - E.at > 1.1)) this.eyed = { id: best.id, at: now, seen: now }; else if (E && best && best.id === E.id) E.seen = now; else if (E && now - E.seen > 0.7) this.eyed = null;
       if (this.eyed) put('eyes', this.eyed.id, P[this.eyed.id].num, 'follows your eyes', 'eyes');
     } else this.eyed = null;
-    if (e) { if (this.named !== e.id) { this.named = e.id; this.namedAt = now; } if (now - this.namedAt < 1.8 || g.phase === 'presnap' && !mine) put('name', e.id, e.num, e.last, 'name', true); }
+    if (e) { const o = P[ringed(sim, e.id)]; if (this.named !== o.id) { this.named = o.id; this.namedAt = now; } if (now - this.namedAt < 1.8 || g.phase === 'presnap') put('name', o.id, o.num, o.last, 'name', true); }
     return out;
   }
 

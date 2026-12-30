@@ -6,7 +6,7 @@ import { Session } from './session.js';
 import { Hud, separation } from './hud.js';
 import { Extras } from './extras.js';
 import { Show } from './show.js';
-import { FieldPaint, describe } from './paint.js';
+import { FieldPaint, describe, ringed } from './paint.js';
 import { Film, Replay } from './film.js';
 import { GroundGraphics, TurfWords } from '../render/ground.js';
 import { Director } from '../render/director.js';
@@ -284,7 +284,7 @@ export class App {
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
 
-    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
+    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[ringed(sim, this.userId)] : null, mine = game && sim.settings.user === sim.play.offTeam;
     this.show.painted(sim.game, sim.play, this.words);
     if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {

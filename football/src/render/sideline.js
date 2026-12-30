@@ -2,9 +2,10 @@
 // places where people stand. One merged mesh for what never moves, one small mesh for the chains.
 import * as THREE from 'three';
 import { FIELD, YD, FT } from '../core/units.js';
-import { CREW } from './crowd.js';
+import { BALL, Parts } from './sideline-props.js';
+import { createSidelinePeople } from './sideline-people.js';
 
-const HALF_PI = Math.PI / 2, X = FIELD.HALF_W;
+const HALF_PI = Math.PI / 2, TAU = Math.PI * 2, X = FIELD.HALF_W;
 const BENCH_X = X + 9.0, STAND_X = X + 4.4;                  // the line of benches; where the men on the sideline stand
 const CHAIN_X = X + FIELD.BORDER + 0.5, TEN = 10 * YD;
 
@@ -18,40 +19,6 @@ export const SIDELINE_SPOTS = (() => {
   for (const [i, [off, z, kind]] of line.entries()) for (const team of [0, 1]) place(team, off + (team ? 0.25 : 0), z * (team ? 0.94 : 1) + (team ? 0.9 : 0), kind, i > 9);
   return out;
 })();
-
-/** Everybody else down there, drawn with the crowd: [{ x, z, yaw, shirt, trim, role }]. */
-export function sidelinePeople(home, away) {
-  const out = []; let k = 11; const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; };
-  for (const [team, s] of [[home, -1], [away, 1]]) {
-    const u = team.uniforms?.[s < 0 ? 'home' : 'away']?.jersey.base || team.colors.primary;
-    for (let i = 0; i < 34; i++) { // substitutes in two loose rows behind the men the game draws itself
-      const back = rnd() < 0.45, z = -29 + i * 1.72 + (rnd() - 0.5) * 0.9; out.push({ x: s * (STAND_X + (back ? 3.3 : 1.9) + rnd() * 0.6), z, yaw: -s * HALF_PI + (rnd() - 0.5) * 0.9, shirt: rnd() < 0.8 ? u : team.colors.dark, trim: team.colors.secondary });
-    }
-  }
-  for (const s of [-1, 1]) for (const e of [-1, 1]) { // photographers behind the end lines, stewards along the wall
-    for (let i = 0; i < 6; i++) out.push({ x: s * (7 + i * 2.6 + rnd()), z: e * (FIELD.END_Z + 4.6 + rnd() * 0.8), yaw: e > 0 ? Math.PI : 0, shirt: ['#23262b', '#3b4a5e', '#5a4a3a'][i % 3], trim: '#e8b23a' });
-    for (let i = 0; i < 3; i++) out.push({ x: s * 36.2, z: e * (17 + i * 12), yaw: -s * HALF_PI, shirt: '#d7e23a', trim: '#1b1d20' });
-  }
-  // the chain gang: two men with the stakes ten yards apart, one with the down box across the field
-  const crew = (x, z) => out.push({ x, z, yaw: x > 0 ? -HALF_PI : HALF_PI, shirt: '#d8dadd', trim: '#1b1d20', role: CREW });
-  crew(CHAIN_X + 0.42, -TEN / 2); crew(CHAIN_X + 0.42, TEN / 2); crew(-CHAIN_X - 0.42, 0);
-  return out;
-}
-
-// ---- a small box of building blocks ----------------------------------------------------------------------------
-class Parts {
-  constructor() { this.p = []; this.n = []; this.c = []; this.s = []; this.i = []; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.col = new THREE.Color(); this.tag = 0; }
-  put(g, color, x, y, z, yaw = 0, pitch = 0, roll = 0, sx = 1, sy = 1, sz = 1) {
-    this.m.compose(this.v.set(x, y, z), this.q.setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ')), new THREE.Vector3(sx, sy, sz)); g = g.clone().applyMatrix4(this.m); this.col.set(color);
-    const base = this.p.length / 3, pos = g.attributes.position, nor = g.attributes.normal, idx = g.index;
-    for (let i = 0; i < pos.count; i++) { this.p.push(pos.getX(i), pos.getY(i), pos.getZ(i)); this.n.push(nor.getX(i), nor.getY(i), nor.getZ(i)); this.c.push(this.col.r, this.col.g, this.col.b); this.s.push(this.tag); }
-    for (let i = 0; i < idx.count; i++) this.i.push(base + idx.getX(i)); return this;
-  }
-  box(color, x, y, z, w, h, l, yaw = 0, pitch = 0, roll = 0) { return this.put(BOX, color, x, y, z, yaw, pitch, roll, w, h, l); }
-  tube(color, x, y, z, r, h, yaw = 0, pitch = 0, roll = 0) { return this.put(TUBE, color, x, y, z, yaw, pitch, roll, r, h, r); }
-  build() { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.p], ['normal', this.n], ['color', this.c]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.i); return g; }
-}
-const BOX = new THREE.BoxGeometry(1, 1, 1), TUBE = new THREE.CylinderGeometry(1, 1, 1, 12), BALL = new THREE.SphereGeometry(1, 12, 8);
 
 /** One goal at end e (+1 or -1): a padded, curved stand behind the end line, crossbar over the line, uprights. */
 function goal(b, e, home) {
@@ -81,8 +48,22 @@ function bench(b, s, team) {
   }
   for (const [z, l] of [[-20.6, 1.5], [-22.6, 1.1], [20.8, 1.5], [22.9, 1.2]]) { b.box(dark, x + s * 0.5, 0.45, z, 0.75, 0.86, l); b.box(steel, x + s * 0.5, 0.88, z, 0.78, 0.05, l + 0.03); b.box(main, x + s * 0.115, 0.50, z, 0.012, 0.36, l * 0.5); }
   // the medical tent and the kicker's net
-  b.box('#16386f', x + s * 1.2, 0.95, 27.4, 2.3, 1.9, 3.3); b.box('#1c4686', x + s * 1.2, 1.95, 27.4, 1.62, 1.62, 3.34, 0, 0, HALF_PI / 2); b.box('#e9edf0', x + s * 0.04, 1.25, 27.4, 0.02, 0.62, 0.20); b.box('#e9edf0', x + s * 0.04, 1.25, 27.4, 0.021, 0.20, 0.62);
+tent(b, x + s * 1.15, 27.4, s);
   for (const e of [-1, 1]) { b.tube(steel, x - s * 1.0, 1.35, -27 + e * 0.95, 0.03, 2.7); } b.tube(steel, x - s * 1.0, 2.7, -27, 0.03, 1.9, 0, HALF_PI); b.box('#23272d', x - s * 0.85, 1.55, -27, 0.02, 1.7, 1.8, 0, 0);
+}
+
+/** The medical tent: a frame of poles, cloth walls hanging in folds, a roof that sags between its seams, one side tied open. s: which touchline. */
+function tent(b, x, z, s) {
+  const W = 1.25, L = 1.75, wall = 1.95, ridge = 2.72, blue = new THREE.Color('#2458a8'), c = new THREE.Color(), tint = (k) => c.copy(blue).multiplyScalar(k);
+  for (const e of [-1, 0, 1]) { for (const f of [-1, 1]) b.tube('#c4c9ce', x + f * W, wall / 2, z + e * L, 0.028, wall); b.rod('#c4c9ce', [x - W, wall, z + e * L], [x, ridge, z + e * L], 0.024); b.rod('#c4c9ce', [x + W, wall, z + e * L], [x, ridge, z + e * L], 0.024); }
+  for (const f of [-1, 1]) { // the two halves of the roof, with a scalloped edge hanging over the wall
+    b.sheet(24, 12, (u, v) => { const k = Math.min(1, v / 0.84), over = Math.max(0, v - 0.84) / 0.16, q = u * 2 - 1, bay = Math.abs(Math.sin(u * TAU)), sag = Math.sin(k * Math.PI) * bay * 0.085; return [x + f * (W + 0.05) * k + f * over * 0.03, ridge + 0.03 - (ridge - wall) * k - sag - over * (0.13 + 0.06 * Math.abs(Math.sin(u * Math.PI * 9))), z + f * q * (L + 0.06)]; }, (u, v) => tint((v > 0.84 ? 0.8 : 1) * (Math.abs(((u * 4) % 1) - 0.5) > 0.47 ? 0.62 : 1) * (0.94 + 0.06 * Math.sin(u * 40 + v * 9))));
+    const front = f === -s; // the wall toward the field is tied back at its middle
+    for (const [z0, z1] of front ? [[-L, -0.55], [0.55, L]] : [[-L, L]]) b.sheet(front ? 18 : 40, 8, (u, v) => { const tie = front ? Math.sin(Math.min(1, v * 1.25) * Math.PI) * 0.30 * (z0 < 0 ? u : 1 - u) : 0, q = z0 + (z1 - z0) * u - (z0 < 0 ? tie : -tie), low = 0.35 + 0.65 * v; return [x + f * (W + 0.022 * Math.sin(u * (front ? 26 : 58) + Math.sin(v * 3) * 0.7) * low + 0.03 * v * v), wall * (1 - v) + 0.02, z + (f > 0 ? -q : q)]; }, (u, v) => tint((0.80 + 0.20 * Math.cos(u * (front ? 26 : 58) + Math.sin(v * 3) * 0.7)) * (v > 0.95 ? 0.6 : 0.92)));
+    b.sheet(30, 10, (u, v) => { const top = wall + (ridge - wall) * (1 - Math.abs(u * 2 - 1)); return [x + f * (u * 2 - 1) * W, top * (1 - v) + 0.02, z + f * (L + 0.02 * Math.sin(u * 44) * (0.3 + v))]; }, (u, v) => tint((0.80 + 0.20 * Math.cos(u * 44)) * (Math.abs(u - 0.5) < 0.008 ? 0.55 : 0.95) * (v > 0.96 ? 0.6 : 1)));
+    for (const [w, h] of [[0.52, 0.16], [0.16, 0.52]]) b.box('#f0f3f5', x, 1.38, z + f * (L + 0.035), w, h, 0.012);
+  }
+  b.box('#0d1a30', x + s * 0.5, 0.95, z, 0.02, 1.7, 3.2); b.box('#d9dde0', x + s * 0.2, 0.62, z, 0.62, 0.09, 1.9); for (const e of [-0.8, 0.8]) b.box('#8d949c', x + s * 0.2, 0.30, z + e, 0.5, 0.6, 0.04); // the couch inside
 }
 
 /** A television camera on a low cart, and the padded one behind the goal. */
@@ -92,8 +73,8 @@ function cameraCart(b, x, z, yaw) {
   b.tube('#555b63', x, 1.05, z, 0.07, 1.1); const [cx, cz] = at(0, 0.1); b.box('#15181c', cx, 1.72, cz, 0.26, 0.30, 0.62, yaw); const [lx, lz] = at(0, 0.62); b.tube('#0b0d10', lx, 1.72, lz, 0.12, 0.5, yaw, HALF_PI);
 }
 
-/** walk(box, chain): tells the crowd renderer how far the men of the chain gang have gone. */
-export function createSideline({ home, away, group, walk }) {
+/** athletes: the renderer of the players, which lends its bodies to everybody beside the field (none without it). */
+export function createSideline({ home, away, group, athletes = null, quality = 'high', scene }) {
   const b = new Parts();
   for (const e of [-1, 1]) goal(b, e, home);
   for (const e of [-1, 1]) for (const s of [-1, 1]) for (const z of [FIELD.GOAL_Z + 0.08, FIELD.END_Z + 0.08]) { b.box('#ff6a13', s * (X + 0.08), 0.23, e * z, 0.10, 0.46, 0.10); }
@@ -102,6 +83,8 @@ export function createSideline({ home, away, group, walk }) {
   for (const s of [-1, 1]) { cameraCart(b, s * (X + 6.2), -31.5, -s * HALF_PI); cameraCart(b, s * (X + 6.2), 32.5, -s * HALF_PI); cameraCart(b, s * 13, 61.5, Math.PI); cameraCart(b, s * 13, -61.5, 0); }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   const props = new THREE.Mesh(b.build(), material); props.castShadow = props.receiveShadow = true; props.name = 'sideline'; group.add(props);
+
+  const people = athletes && createSidelinePeople({ athletes, home, away, quality, scene });
 
   // ---- the chains. tag 1: stakes and chain, built around their middle, 2: the down box ----
   const c = new Parts(), stake = (tag, x, colour, top, z = 0) => { c.tag = tag; c.tube(colour, x, 1.15, z, 0.035, 2.3); c.tube(top, x, 2.32, z, 0.17, 0.05, 0, 0, HALF_PI); c.tube('#17191c', x, 0.10, z, 0.05, 0.2); };
@@ -112,20 +95,21 @@ export function createSideline({ home, away, group, walk }) {
   function lay() {
     const p = chainGeometry.attributes.position, a = p.array;
     for (let i = 0; i < tags.length; i++) a[i * 3 + 2] = home0[i * 3 + 2] + (tags[i] === 1 ? now.chain : now.box);
-    p.needsUpdate = true; walk(now.box, now.chain);
+    p.needsUpdate = true; people?.walk(now.box, now.chain);
   }
   return {
-    props, chains,
+    props, chains, people,
+    react(kind, good) { people?.react(kind, good); },
     /** World z of the line of scrimmage and of the line to gain, and the way the offence goes. On kicks and with goal to go (first = null) the chain stays where it was. */
     setChains({ los, first = null, dir = Math.sign(first - los) || 1 }) {
       chains.visible = Number.isFinite(los); if (!chains.visible) return;
       want.box = los; if (Number.isFinite(first) && Math.abs(first) < FIELD.GOAL_Z - 0.01) want.chain = first - dir * TEN / 2; else if (!placed) want.chain = los;
       if (!placed || Math.abs(now.box - want.box) > 45) { Object.assign(now, want); placed = true; lay(); }
     },
-    update(dt) { // the crew jogs to the new spot
+    update(dt, view) { // the crew jogs to the new spot
       let moved = false; for (const k of ['box', 'chain']) { const d = want[k] - now[k]; if (Math.abs(d) < 0.004) continue; now[k] += Math.sign(d) * Math.min(Math.abs(d), dt * 5.5); moved = true; }
-      if (moved) lay();
+      if (moved) lay(); people?.update(dt, view);
     },
-    dispose() { props.geometry.dispose(); chainGeometry.dispose(); material.dispose(); },
+    dispose() { people?.dispose(); props.geometry.dispose(); chainGeometry.dispose(); material.dispose(); },
   };
 }

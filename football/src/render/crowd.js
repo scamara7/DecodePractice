@@ -14,7 +14,7 @@ import { PEOPLE_GLSL, loadPeople } from './crowd-people.js';
 
 const MOST = { low: 30000, medium: 60000, high: 90000, ultra: 90000 };   // people drawn at once, nearest first
 const TABLE = 256;                       // the seat table is 256 texels wide
-export const STAFF = 253, CREW = 252, STANDING = 255;   // values of the "passion" byte with a special meaning; 0 is an empty seat
+const STANDING = 255;                   // value of the "passion" byte for people who never sit; 0 is an empty seat
 
 // ---- who sits where, in what ---------------------------------------------------------------------------------------
 const hex = (h) => new THREE.Color(h);
@@ -29,8 +29,8 @@ function wardrobe(team, rng) {
   return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.56) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
 }
 
-/** Lays out every seat, block by block, and decides who sits there. extras = staff placed by the sideline. */
-function seatTable({ home, away, extras, people }) {
+/** Lays out every seat, block by block, and decides who sits there. */
+function seatTable({ home, away, people }) {
   const rng = new Rng(`crowd ${home.id} ${away.id}`), wearHome = wardrobe(home, rng), wearAway = wardrobe(away, rng);
   const seats = [], blocks = [], o = {}, fans = people.map((p, i) => i).filter((i) => people[i].often), often = fans.map((i) => people[i].often);
   const groupsOf = (t) => (t === LOWER ? [0, 5, 10, 19, 29, 38] : t === CLUB ? [0, 10] : [0, 9, 18, 25, 32]);
@@ -83,23 +83,14 @@ function seatTable({ home, away, extras, people }) {
     }
     close();
   }
-  // staff around the field: stewards, photographers, camera crews, the chain gang
-  const near = new Map();
-  for (const e of extras) { const k = `${Math.round(e.x / 25)},${Math.round(e.z / 25)},${e.role === CREW}`; (near.get(k) || near.set(k, []).get(k)).push(e); }
-  for (const list of near.values()) {
-    open();
-    for (const e of list) {
-      const c = hex(e.shirt), t = hex(e.trim || e.shirt);
-      seats.push({ x: e.x, y: e.y || 0, z: e.z, yaw: e.yaw, light: [0.92, 0.1, 1, 0], shirt: [c.r, c.g, c.b], trim: [t.r, t.g, t.b], who: rng.pick(fans), visitor: false, passion: 1, code: e.role || STAFF });
-    }
-    close(); blocks[blocks.length - 1].walks = list[0].role === CREW;
-  }
-  return { seats, blocks };
+  // the colour of each side seen from afar: its clothes, and what of a crowd is skin, hair and shadow
+  const mean = [0, 1].map((side) => { const c = [0, 0, 0]; let n = 0; for (const s of seats) if (s.passion && +s.visitor === side) { n++; for (let i = 0; i < 3; i++) c[i] += s.shirt[i]; } return new THREE.Vector3(...[0.150, 0.098, 0.070].map((v, i) => v + 0.52 * c[i] / Math.max(1, n))); });
+  return { seats, blocks, mean };
 }
 /** The visitors get one lower corner and a wedge of the upper deck above it. */
 function awayBay(t, bay) { return t === LOWER ? bay >= 17 && bay <= 19 : t === UPPER ? bay >= 17 && bay <= 18 : false; }
 
-function pack({ seats, blocks }) {
+function pack({ seats, blocks, mean }) {
   const h = Math.ceil(seats.length / TABLE), n = TABLE * h;
   const place = new Float32Array(n * 4), light = new Uint8Array(n * 4), shirt = new Uint8Array(n * 4), extra = new Uint8Array(n * 4);
   const enc = (v) => Math.round(Math.sqrt(clamp01(v)) * 255);
@@ -107,21 +98,21 @@ function pack({ seats, blocks }) {
     const k = i * 4; place.set([s.x, s.y, s.z, s.yaw], k);
     for (let c = 0; c < 4; c++) light[k + c] = Math.round(clamp01(s.light[c]) * 255);
     for (let c = 0; c < 3; c++) { shirt[k + c] = enc(s.shirt[c]); extra[k + c] = enc(s.trim[c]); }
-    shirt[k + 3] = s.passion ? s.code || (s.passion >= 1 ? STANDING : 1 + Math.round(s.passion * 249)) : 0;
+    shirt[k + 3] = s.passion ? (s.passion >= 1 ? STANDING : 1 + Math.round(s.passion * 249)) : 0;
     extra[k + 3] = (s.visitor ? 128 : 0) + s.who;
   });
   const tex = (data, type) => { const t = new THREE.DataTexture(data, TABLE, h, THREE.RGBAFormat, type); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
   const taken = [];
   for (const b of blocks) { b.s0 = taken.length; for (let i = b.from; i < b.to; i++) if (seats[i].passion) taken.push(i); b.s1 = taken.length; }
   return { blocks, taken: new Float32Array(taken), count: taken.length,
-    uniforms: { uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
+    uniforms: { uCrowdHome: { value: mean[0] }, uCrowdAway: { value: mean[1] }, uSeats: { value: tex(place, THREE.FloatType) }, uSeatLight: { value: tex(light, THREE.UnsignedByteType) }, uShirt: { value: tex(shirt, THREE.UnsignedByteType) }, uExtra: { value: tex(extra, THREE.UnsignedByteType) } } };
 }
 
 // ---- the card ------------------------------------------------------------------------------------------------------
 const SEAT_GLSL = /* glsl */`
 uniform sampler2D uSeats, uSeatLight, uShirt, uExtra;
-uniform vec4 uCrew;          // how far the chain crew has walked up the field: the man with the box, the men with the chain
 uniform vec3 uAir;           // rain 0..1
+uniform vec3 uCrowdHome, uCrowdAway;      // what each side of the building looks like from so far away that nobody can be told apart
 ivec2 texelOf(float seat) { int i = int(seat + .5); return ivec2(i % ${TABLE}, i / ${TABLE}); }
 /** The photograph that shows what a fan is doing. Slots as in tools/stadium/crowd.py. */
 int slotOf(Fan f, vec4 r) {
@@ -140,19 +131,19 @@ function fanMaterial(shared, uniforms, smooth) {
     uniforms, side: THREE.DoubleSide, defines: smooth ? { SMOOTH: 1 } : {}, alphaToCoverage: smooth,
     vertex: /* glsl */`${LIGHT_GLSL}${PLAN_GLSL}${FAN_GLSL}${SEAT_GLSL}${PEOPLE_GLSL}
       attribute float aSeat;
-      varying vec2 vUv; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;         // all but vUv are the same on the whole card; not "flat", see athlete-shader.js
+      varying vec2 vUv; varying vec2 vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       /** Turn toward the ball, as far as a seat allows. */
       float gazeTurn(vec3 p, float yaw) { float g = atan(uHabit.z - p.x, uHabit.w - p.z) - yaw; g = mod(g + PI, PI2) - PI; return clamp(g, -.85, .85); }
       void main() {
         ivec2 k = texelOf(aSeat); vec4 at = texelFetch(uSeats, k, 0), A = texelFetch(uShirt, k, 0), B = texelFetch(uExtra, k, 0), L = texelFetch(uSeatLight, k, 0);
         vec4 r = seatRandom(aSeat); float code = floor(A.a * 255. + .5), extra = floor(B.a * 255. + .5), away = step(127.5, extra), passion = clamp(code / 250., 0., 1.);
-        bool staff = code > 251.5 && code < 253.5; vec3 p = at.xyz;
+        vec3 p = at.xyz;
         Fan f = fanDoing(r, passion, moodAt(p, away, r.w), waveAt(p), uTime);
-        if (staff) { f.up = f.clap = f.sad = f.towel = 0.; f.stand = 1.; if (code < 252.5) p.z += p.x < 0. ? uCrew.x : uCrew.y; } else if (code > 254.5) f.stand = 1.;
+        if (code > 254.5) f.stand = 1.;
         // the card turns to the lens and leans back for cameras overhead
         vec3 eye = cameraPosition - p - vec3(0., 1., 0.), to = vec3(eye.xz / max(.01, length(eye.xz)), 0.).xzy, right = vec3(to.z, 0., -to.x);
         float high = clamp(eye.y / length(eye), -1., 1.); vec3 up = normalize(vec3(0., 1., 0.) - to * (high > 0. ? high * high * .8 : 0.));
-        float yaw = at.w + (staff ? 0. : gazeTurn(p, at.w) * .8), rel = mod(atan(to.x, to.z) - yaw + PI, PI2) - PI;
+        float yaw = at.w + gazeTurn(p, at.w) * .8, rel = mod(atan(to.x, to.z) - yaw + PI, PI2) - PI;
         int view = viewOf(rel, (r.y - .5) * 16.); bool flip = view == 0 || view == 4 ? fract(r.w * 31.) < .5 : rel > 0.;
         vec4 place, box; pictureOf(int(mod(extra, 128.)), slotOf(f, r), view, place, box);
         vec2 q = position.xy; float x = flip ? 1. - q.x : q.x, tall = .95 + .10 * r.y;
@@ -160,26 +151,33 @@ function fanMaterial(shared, uniforms, smooth) {
         on.x += f.sway * (.012 + .030 * f.stand) * on.y;                                              // weight goes from foot to foot
         on.y += (f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45) + hop(r, uTime) * f.up * uWave.w * .24;
         vec3 W = p + right * on.x + up * on.y + to * .06;
-        vUv = mix(place.xy, place.zw, vec2(x, q.y));
-        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb;
-        if (!staff && uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
-        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI;
+        vUv = mix(place.xy, place.zw, vec2(x, q.y)); vEdge = place;
+        vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vOn = on; vMean = mix(uCrowdHome, uCrowdAway, away);
+        // after dark: a telephone held up here and there, more when something happens, and the flash of a camera
+        float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
+        vLamp = vec4(0.); if (uDark > .5) { if (own < .008 + .045 * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0006 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
+        if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
+        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z * 1.0 + uHouse * L.w * .8) * RECIPROCAL_PI * (1. + uDark * vec3(1.12, .96, .78));      // a lens open for a night game finds them bright and warm
         vSunny = uSun.x > 0. ? uSun * sunReach(p + vec3(0., 1., 0.), uSunDir) * RECIPROCAL_PI : vec3(0.); vToSun = vec3(dot(uSunDir, right) * (flip ? -1. : 1.), uSunDir.y, dot(uSunDir, to));
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun;
+      uniform sampler2D uOwn, uDyeLight; varying vec2 vUv, vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
       void main() {
-        vec4 own = texture(uOwn, vUv), dye = texture(uDyeLight, vUv); float a = own.a;
+        // how many centimetres of the stand one pixel shows: a lens focused on the players softens the rows behind them, the farther the more
+        float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.5, 14., coarse);
+        vec4 own = texture(uOwn, vUv, soft * 1.1), dye = texture(uDyeLight, vUv, soft * 1.1); float a = own.a;
         #ifdef SMOOTH
-          a = clamp((a - .5) / max(fwidth(a), .08) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
+          a = clamp((a - .5) / max(fwidth(a), .08 + .5 * soft) + .5, 0., 1.); if (a < .05) discard;                 // as many samples as he covers of the pixel
         #else
           if (a < .5) discard;
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
+        color = mix(color, vMean, .10 + .40 * smoothstep(3., 30., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .30) * 1.1;   // far rows melt together, white never burns
         color *= vAround + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));
+        if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}
       }`,
@@ -187,11 +185,11 @@ function fanMaterial(shared, uniforms, smooth) {
 }
 
 // ---- the crowd -----------------------------------------------------------------------------------------------
-export async function createCrowd({ renderer, shared, home, away, quality, extras = [] }) {
-  const group = new THREE.Group(), pictures = await loadPeople(renderer, quality), table = pack(seatTable({ home, away, extras, people: pictures.people })); group.name = 'crowd';
+export async function createCrowd({ renderer, shared, home, away, quality }) {
+  const group = new THREE.Group(), pictures = await loadPeople(renderer, quality), table = pack(seatTable({ home, away, people: pictures.people })); group.name = 'crowd';
   const mood = new Float32Array(256), U = {
     ...table.uniforms, ...pictures.uniforms,
-    uMood: { value: mood }, uFocus: { value: new THREE.Vector3(0, 0, 130) }, uWave: { value: new THREE.Vector4(0, 0, 0.05, 1) }, uHabit: { value: new THREE.Vector4(0, 2.1, 0, 0) }, uCrew: { value: new THREE.Vector4(0, 0, 1, 0) }, uAir: { value: new THREE.Vector3() },
+    uMood: { value: mood }, uFocus: { value: new THREE.Vector3(0, 0, 130) }, uWave: { value: new THREE.Vector4(0, 0, 0.05, 1) }, uHabit: { value: new THREE.Vector4(0, 2.1, 0, 0) }, uAir: { value: new THREE.Vector3() },
   };
   const card = new THREE.InstancedBufferGeometry(), most = Math.min(MOST[quality] || MOST.high, table.count), seats = new THREE.InstancedBufferAttribute(new Float32Array(most), 1); seats.setUsage(THREE.DynamicDrawUsage);
   card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); card.setIndex([0, 1, 2, 0, 2, 3]); card.setAttribute('aSeat', seats); card.instanceCount = 0;
@@ -206,8 +204,8 @@ export async function createCrowd({ renderer, shared, home, away, quality, extra
     now.forEach((v, i) => { last[i] = v; });
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); order.length = 0;
     for (const b of blocks) {
-      const gone = b.walks ? (b.cx < 0 ? U.uCrew.value.x : U.uCrew.value.y) : 0; b.dist = Math.hypot(b.cx - now[0], b.cy - now[1], b.cz + gone - now[2]);
-      sphere.center.set(b.cx, b.cy, b.cz); sphere.radius = b.r + 2 + b.dist * 0.045 + (b.walks ? 60 : 0);     // slack, so a slow pan does not rebuild every frame
+      b.dist = Math.hypot(b.cx - now[0], b.cy - now[1], b.cz - now[2]);
+      sphere.center.set(b.cx, b.cy, b.cz); sphere.radius = b.r + 2 + b.dist * 0.045;     // slack, so a slow pan does not rebuild every frame
       if (frustum.intersectsSphere(sphere)) order.push(b);
     }
     order.sort((a, b) => a.dist - b.dist); let n = 0;
@@ -269,11 +267,9 @@ export async function createCrowd({ renderer, shared, home, away, quality, extra
     },
     /** Rain brings out the ponchos, 0..1; cold is kept for later use by the wardrobe. */
     setAir(rain) { U.uAir.value.x = rain; },
-    /** Walk the chain gang, metres up the field from where they were placed: the man with the box, the two with the chain. */
-    setCrew(box, chain) { U.uCrew.value.x = box; U.uCrew.value.y = chain; },
     atlas: pictures.target,
     stats: () => ({ drawn: card.instanceCount, atlas: [pictures.width, pictures.height] }),
-    dispose() { card.dispose(); mesh.material.dispose(); pictures.dispose(); for (const k in table.uniforms) table.uniforms[k].value.dispose(); },
+    dispose() { card.dispose(); mesh.material.dispose(); pictures.dispose(); for (const k in table.uniforms) table.uniforms[k].value.dispose?.(); },
   };
   return api;
 }

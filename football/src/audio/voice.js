@@ -74,8 +74,8 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
     update(dt, { still = false, menu = false } = {}) {
       if (menu !== slotOn) button(menu); if (!asked && (t += dt) > 0.5) ask();
       if (still) { if (!held) { held = true; shut(); caption.hide(); booth.drop(3); } return; } held = false; if (mode === 'off') return;
-      // They line up for the next play: a sentence about the last one leaves the screen at once, and the voice ends with the snap at the latest.
-      if (now && now.past && !gone && booth.phase === 'presnap') { gone = true; caption.hide(true); } if (now && now.past && booth.phase === 'live') { shut(); caption.hide(); }
+      // They line up for the next play: a sentence about the last one leaves the screen at once. With the snap everything ends that is not about this play.
+      if (now && now.past && !gone && booth.phase === 'presnap') { gone = true; caption.hide(true); } if (now && now.pri < 3 && booth.phase === 'live') { shut(); caption.hide(true); }
       t += dt; booth.clock(dt); if (busy && t > until) over(token); const it = audio?.busy ? null : booth.next(busy); if (it) speak(it); caption.update(dt);
     },
     quiet() { held = true; shut(); caption.hide(); booth.drop(3); },

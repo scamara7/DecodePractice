@@ -16,8 +16,8 @@ export const CALLS = [
   ]],
   ['td.yac', 99, (c) => c.td && !c.turn && c.pass && c.yac >= 15, (c) => [
     `Touchdown, ${c.R}. ${cap(num(c.air))} yards in the air and ${c.yac} on his own.`.replace('Zero yards in the air and', 'Caught at the line, and'),
-    `A short throw and a long run. ${c.R} goes ${c.y} yards for ${c.O}.`,
-    `They let him turn around with the ball, and ${c.R} took it ${c.y} yards.`,
+    c.air < 10 ? `A short throw and a long run. ${c.R} goes ${c.y} yards for ${c.O}.` : `The throw was good, and the run was better. ${c.R} goes ${c.y} yards for ${c.O}.`,
+    c.air < 15 ? `They let him turn around with the ball, and ${c.R} took it ${c.y} yards.` : `${c.R} caught it on the run and never slowed down. ${c.y} yards.`,
   ]],
   ['td.goalpass', 98, (c) => c.td && !c.turn && c.pass && c.s.own >= 90, (c) => [
     `${c.Q} finds ${c.R}. Touchdown, ${c.O}.`,
@@ -160,7 +160,7 @@ export const CALLS = [
   ]],
   ['big.yac', 72, (c) => c.comp && c.y >= 15 && c.yac >= 10, (c) => [
     `${c.R} makes something of it. ${cap(num(c.yac))} of the ${c.y} after the catch.`,
-    `Thrown for ${num(c.air)}, good for ${c.y}. ${c.R} to ${at(c)}.`.replace('Thrown for zero', 'Thrown behind the line'),
+    `Thrown for ${num(c.air)}, good for ${c.y}. ${c.R} to ${at(c)}.`.replace('Thrown for zero', 'Caught at the line'),
     `${c.R} catches it and goes. ${c.y} yards, to ${at(c)}.`,
   ]],
   ['big.pass', 71, (c) => c.comp && c.y >= 15, (c) => [

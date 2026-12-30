@@ -49,37 +49,76 @@ def helmet(r, size=1.0, length=0.12):
     return add(m * 0.35, hp(c, 1500) * 0.5, 0)
 
 
-def collision(i, seconds, low, mid, crack, rattle, turf_=0.0, drive=1.6, loud=-15.5):
-    n = n_of(seconds); y = np.zeros(n)
-    a, b = thuds[i % 10], thuds[(i * 3 + 4) % 10]
-    # weight: the body blow, slowed a little so it sits lower, with everything under 45 Hz removed (phones cannot play it)
-    add(y, hp(repitch(a, semis(-3 - (i % 3))), 45), 0, low)
-    # the part a phone speaker can play: 160 to 700 Hz
-    add(y, eq(bp(repitch(b, semis(2)), 330, 0.7), ('peak', 420, 1.0, 5)), n_of(0.001), mid * 1.6)
-    # pads: hard shell over foam
-    add(y, hp(eq(repitch(shells[i % 8], semis(-5 + i % 4)), ('peak', 1500, 0.8, 6), ('hs', 7000, 0.7, -7)), 500), 0, crack * 1.25)
-    add(y, helmet(R, 1.0 + 0.06 * (i % 4)), n_of(0.0015), crack * 1.5)
-    # straps, buckles and the second contact
-    for k in range(3):
-        add(y, hp(repitch(shells[(i + k * 3 + 1) % 8], semis(R.uniform(-2, 5))), 900)[:n_of(0.09)], n_of(0.035 + 0.03 * k + R.uniform(0, 0.012)), rattle * 0.5 ** k)
-    add(y, repitch(cloth[(i + 2) % len(cloth)], semis(-1)), n_of(0.028), mid * 0.5)
-    if turf_:
-        add(y, hp(turf[i % 4], 70), n_of(0.11), turf_)
-    y = punch(y, 5.0)
-    y = oversampled(lambda v: saturate(v, drive), y / np.abs(y).max())
-    y = compress(y, -16, 2.6, attack=0.006, release=0.09, makeup=3)
-    # the first click may be clipped by a few decibels: nobody hears that, and it buys weight for the body
-    y = oversampled(lambda v: np.tanh(v), y / np.abs(y).max() * 2.1)
-    return fade(limit(to_lufs(y, loud), -1.0, 0.05), 0.0006, 0.06)
+# the pads of a real line of scrimmage: every one a run of two or three contacts, most of it between 300 and 1600 Hz. That is where a small loudspeaker is at home
+pads = [strike('322927', t, 0.2, 0.02) for t in (4.835, 4.935, 5.045, 6.505, 15.13, 15.205, 16.395, 16.62)]; pads = [eq(hp(t / np.abs(t).max(), 180), ('peak', 1500, 0.7, 4), ('hs', 5200, 0.7, 5)) for t in pads]
+body = [strike('570241', 0.25, 0.4), strike('434147', 0.01, 0.28), strike('573691', 0.39, 0.35), strike('573691', 6.81, 0.4), strike('573691', 11.60, 0.4), strike('474534', 3.71, 0.3)]; body = [t / np.abs(t).max() for t in body]
+wall = strike('161996', 4.81, 0.55, 0.06); wall /= np.abs(wall).max()  # a hockey check into the boards
+
+
+def drop(f0, f1, seconds, fall, decay, drive=2.4):
+    """A blow against something heavy: a tone that falls at once and dies. Driven hard, so a speaker without bass still plays the notes above it and the ear puts the bass back."""
+    t = time_axis(seconds); f = f1 + (f0 - f1) * np.exp(-t / fall); x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / decay) * np.minimum(1, t / 0.0012)
+    return oversampled(lambda v: saturate(v, drive, 0.25), x)
+
+
+def wind(seconds, at, r):
+    """The air that is knocked out of a man."""
+    n = noise(r, seconds, -2); e = curve([(0, 0), (at, 1), (at + 0.05, 0.55), (seconds, 0)], len(n)); return bp(n, 900, 0.7) * e + bp(n, 2300, 1.1) * e ** 2 * 0.6
+
+
+# Twelve blows, each its own accident. at: when the next contacts come (seconds), low: chest and ground, knock: the short punch around 200 to 400 Hz, crack: shell on shell, bell: helmet, long: how it rings out
+BLOWS = [
+    dict(at=(0.041,), low=1.0, knock=0.8, crack=1.0, bell=0.35, tail=0.3, st=0, air=0.10),            # square on the shoulder
+    dict(at=(0.062, 0.12), low=1.35, knock=0.9, crack=0.62, bell=0.2, tail=0.35, st=-4, air=0.16),    # chest to chest, deep
+    dict(at=(0.03,), low=0.7, knock=0.75, crack=1.35, bell=0.9, tail=0.2, st=2, air=0.0),              # helmet first, bright
+    dict(at=(0.052,), low=0.95, knock=0.85, crack=1.1, bell=0.3, tail=0.3, st=-1, air=0.08, again=0.95),   # from both sides: two cracks
+    dict(at=(0.028, 0.055, 0.083, 0.118, 0.16), low=0.9, knock=0.75, crack=0.85, bell=0.25, tail=0.75, st=-2, air=0.0),   # everything rattles
+    dict(at=(0.047,), low=0.85, knock=1.3, crack=0.7, bell=0.55, tail=0.25, st=-3, air=0.05),         # hollow, into the breastplate
+    dict(at=(0.036,), low=0.8, knock=0.9, crack=1.2, bell=0.1, tail=0.3, st=3, air=0.12, slap=0.8),   # a slap of cloth and hand
+    dict(at=(0.07, 0.15), low=1.45, knock=0.7, crack=0.55, bell=0.12, tail=0.4, st=-5, air=0.2, turf=0.4),  # run over: slow and heavy
+    dict(at=(), low=0.75, knock=1.0, crack=1.45, bell=0.5, tail=0.0, st=1, air=0.0),                   # one dry shot
+    dict(at=(0.055, 0.12, 0.2), low=1.1, knock=0.9, crack=0.8, bell=0.3, tail=0.5, st=-2, air=0.0, again=0.75),  # three bodies
+    dict(at=(0.04,), low=0.9, knock=0.8, crack=1.0, bell=0.25, tail=0.2, st=0, air=0.42),              # the wind knocked out
+    dict(at=(0.05, 0.19), low=1.15, knock=0.85, crack=0.95, bell=0.4, tail=0.35, st=-1, air=0.05, turf=0.55, wall=0.5),  # and into the ground
+]
+
+
+def collision(i, seconds, low=1.0, small=0.0, loud=-13.5):
+    B = BLOWS[i % 12]; n = n_of(seconds); y = np.zeros(n); st = B['st']; g = lambda k: B.get(k, 0.0)
+    # weight: a body, slowed so it sits low, and the drop under it. Nothing under 42 Hz
+    add(y, hp(repitch(thuds[i % 10], semis(-3 + st * 0.4)), 45), 0, 0.62 * g('low') * low); add(y, hp(repitch(body[i % 6], semis(-1 + st * 0.5)), 45), n_of(0.0015), 0.5 * g('low') * low)
+    add(y, drop(150 * semis(st), 52 * semis(st * 0.5), min(seconds, 0.5), 0.022, 0.13), n_of(0.002), 0.66 * g('low') * low)
+    # the punch a laptop can play
+    add(y, drop(560 * semis(st), 205 * semis(st), 0.2, 0.012, 0.034, 1.8), n_of(0.001), 0.62 * g('knock')); add(y, eq(bp(repitch(thuds[(i * 3 + 4) % 10], semis(2 + st * 0.5)), 340, 0.7), ('peak', 420, 1.0, 5)), n_of(0.001), 1.25 * g('knock'))
+    # shell on shell
+    def crack(at, k, v):
+        add(y, repitch(pads[k % 8], semis(st * 0.6 + R.uniform(-0.8, 0.8))), n_of(at), 1.25 * v); add(y, hp(eq(repitch(shells[(k * 3 + 1) % 8], semis(-5 + k % 4)), ('peak', 1700, 0.8, 5), ('hs', 7000, 0.7, -6)), 600), n_of(at), 1.05 * v)
+    crack(0, i, g('crack'))
+    if g('bell'): add(y, helmet(R, 1.0 + 0.06 * (i % 4)), n_of(0.0015), 1.7 * g('bell'))
+    if g('slap'): add(y, repitch(cloth[i % len(cloth)], semis(-2)), 0, 1.2 * g('slap')); add(y, hp(body[5], 300), 0, 0.7 * g('slap'))
+    # what touches next: the other shoulder, the second man, straps and buckles
+    for j, at in enumerate(B['at']):
+        if at < seconds - 0.05: crack(at + R.uniform(-0.003, 0.003), i + 3 + j * 2, (g('again') or 0.34) * 0.72 ** j * g('crack') * (1 - 0.35 * small)); add(y, repitch(thuds[(i + 2 + j) % 10], semis(-1)), n_of(at), 0.3 * (g('again') or 0.5) * g('low') * low)
+    for j in range(int(round(5 * g('tail')))): add(y, hp(repitch(shells[(i + j * 3 + 1) % 8], semis(R.uniform(-3, 5))), 900)[:n_of(0.07)], n_of(0.045 + 0.036 * j + R.uniform(0, 0.014)), 0.3 * 0.72 ** j)
+    if g('wall') and not small: add(y, eq(wall, ('hs', 4000, 0.7, -5)), 0, g('wall'))
+    if g('air') and not small: add(y, wind(0.3, 0.05, R), n_of(0.03), 1.5 * g('air'))
+    if g('turf') and not small: add(y, hp(turf[i % 4], 70), n_of(0.14), g('turf'))
+    # an edge that arrives at once, then everything pressed together; the first click may be clipped by a few decibels, nobody hears that and it buys weight
+    y = punch(y, 5.0); y = oversampled(lambda v: saturate(v, 1.9), y / np.abs(y).max()); y = compress(y, -15, 2.4, attack=0.007, release=0.08, makeup=3); y = oversampled(lambda v: np.tanh(v), y / np.abs(y).max() * 2.3)
+    return fade(limit(to_lufs(y, loud), -1.0, 0.05), 0.0004, 0.07)
 
 
 sp = Sprite('field', 88)
-for i in range(6):
-    sp.add('big', collision(i, 0.62, 1.0, 0.95, 0.72, 0.34, 0.22))
-for i in range(6):
-    sp.add('hit', collision(i + 11, 0.36, 0.75, 0.9, 0.55, 0.22, loud=-18))
+for i in range(12):
+    sp.add('big', collision(i, 0.6))
+for i in range(8):
+    sp.add('hit', collision([8, 0, 2, 5, 6, 3, 10, 4][i], 0.3, low=0.62, small=1.0, loud=-16.5))
+# under the biggest ones, for which the time stands: chest, ground and nothing else
+for f0, f1 in ((128, 41), (150, 47)):
+    x = drop(f0, f1, 1.0, 0.05, 0.3, 3.0); add(x, hp(repitch(thuds[1], semis(-9)), 38), 0, 0.9); add(x, hp(repitch(body[3], semis(-7)), 38), n_of(0.004), 0.7); add(x, bp(noise(R, 0.9, -3), 210, 0.6) * exp_env(0.9, 0.004, 0.16), 0, 0.9)
+    sp.add('boom', fade(limit(to_lufs(oversampled(lambda v: np.tanh(1.6 * v), x / np.abs(x).max()), -13), -1.0, 0.05), 0.0008, 0.3))
 for i in range(7):
-    x = add(np.zeros(n_of(0.17)), hp(repitch(cloth[i % 7], semis(-2 + i % 3)), 80), 0, 0.8); add(x, bp(repitch(thuds[i], semis(5)), 420, 0.8), 0, 0.9); add(x, hp(repitch(shells[(i * 3) % 8], semis(-3)), 700), 0, 0.42 + 0.06 * (i % 3)); add(x, helmet(R, 1.15, 0.08), n_of(0.004), 0.3)
+    x = add(np.zeros(n_of(0.17)), hp(repitch(cloth[i % 7], semis(-2 + i % 3)), 80), 0, 0.5); add(x, bp(repitch(thuds[i], semis(5)), 420, 0.8), 0, 0.7); add(x, repitch(pads[(i * 3 + 2) % 8], semis(i % 4 - 1)), 0, 0.95); add(x, hp(repitch(shells[(i * 3) % 8], semis(-3)), 700), 0, 0.42 + 0.06 * (i % 3)); add(x, helmet(R, 1.15, 0.08), n_of(0.004), 0.24)
     sp.add('pads', fade(limit(to_lufs(punch(x, 4), -21), -3, 0.04), 0.0005, 0.05))
 for i in range(5):
     t = turf[[0, 1, 2, 3, 0][i]]; x = hp(repitch(t, semis([0, 0, 2, -2, -4][i])), 60); x = add(x.copy(), hp(repitch(thuds[i + 3], semis(-5)), 45), 0, 0.55)
@@ -91,6 +130,20 @@ grunts = [one(g1, start=t - 0.12, end=t + 0.42, thresh=-20) for t in (1.2, 2.3, 
 for i, g in enumerate(grunts):
     x = eq(hp(repitch(g, semis([-2, 1, -3, 0, -1, 2, -4, -2, 0, -3, -2, 1, -1, 0, 0, -1][i])), 130), ('peak', 1100, 0.9, 4), ('hs', 6000, 0.7, -4))
     sp.add('grunt', fade(to_lufs(compress(x, -20, 3), -17), 0.004, 0.06)[:n_of(0.42)])
+
+# ---- a man with the ball: his breath in the open field, the effort of a cut, the turf under it, his arm in another man's chest
+br = hp(src('543174'), 240)
+for i in range(7):
+    x = br[n_of(0.86 + 0.8 * i):n_of(0.86 + 0.8 * i + (0.74 if i < 6 else 0.5))]; x = eq(x, ('peak', 420, 0.8, 4), ('peak', 1500, 0.8, 3), ('hs', 5500, 0.7, -5)); sp.add('breath', fade(to_lufs(compress(x, -22, 2.5), -20), 0.03, 0.09))
+eff = hp(src('547126'), 90)
+for i, (a, b) in enumerate(((0.09, 0.24), (2.59, 2.76), (4.63, 4.80), (6.49, 6.72), (8.80, 9.0), (13.51, 13.71), (32.89, 33.04), (46.41, 46.6))):  # low and short, a big man under a face mask
+    x = repitch(eff[n_of(a):n_of(b)], semis([-5, -4, -5, -3, -4, -6, -4, -2][i])); x = eq(x, ('peak', 520, 0.9, 4), ('peak', 1500, 0.9, 5), ('hs', 5000, 0.7, -6)); sp.add('effort', fade(limit(to_lufs(compress(x, -18, 3), -17), -2), 0.004, 0.05))
+for i in range(4):  # a foot is planted, the turf gives, the jersey swings round
+    x = add(np.zeros(n_of(0.34)), eq(hp(turf[(i + 1) % 4], 300), ('peak', 1200, 0.7, 4))[n_of(0.05):] * curve([(0, 1), (0.09, 0.7), (0.24, 0)], len(turf[(i + 1) % 4]) - n_of(0.05)), 0, 1.0); add(x, hp(strike('521587', [0.10, 1.49, 2.28, 3.06][i], 0.16, 0.04), 80) * 2.2, 0, 1.0); add(x, repitch(cloth[i], semis(-3)), n_of(0.05), 0.7); add(x, bp(noise(R, 0.24, -2), 900, 0.7) * curve([(0, 0), (0.09, 1), (0.24, 0)], n_of(0.24)), n_of(0.03), 0.16)
+    sp.add('cut', fade(limit(to_lufs(x, -19), -2, 0.04), 0.001, 0.08))
+for i in range(3):  # the flat of a hand and a stiff arm against pads
+    x = add(np.zeros(n_of(0.3)), hp(body[5], 160), 0, 0.8); add(x, repitch(pads[i * 2 + 1], semis(-2)), 0, 0.8); add(x, drop(420, 180, 0.2, 0.014, 0.04, 1.8), 0, 0.5); add(x, repitch(cloth[i + 2], semis(-2)), n_of(0.02), 0.7); add(x, hp(repitch(thuds[i + 4], semis(-1)), 60), n_of(0.002), 0.6)
+    sp.add('arm', fade(limit(to_lufs(punch(x, 5), -16.5), -1.5, 0.04), 0.0005, 0.07))
 
 # ---- the ball
 b = src('451641')

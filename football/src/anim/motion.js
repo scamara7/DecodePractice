@@ -49,7 +49,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -93,7 +93,7 @@ function mixLayer(out, src, o, w, k, kl) {
   if (w[6] * k * kl > 0) { mixLeg(out, src, o, 0, w[6] * k * kl); mixLeg(out, src, o, 1, w[6] * k * kl); }
 }
 const POSE_ALL = Float64Array.of(1, 1, 1, 1, 1, 1, 1), POSE_BLOCK = Float64Array.of(0.9, 0.85, 0.95, 0.5, 1, 1, 0), POSE_HOLD = Float64Array.of(0.4, 0.5, 0.6, 0, 1, 1, 0);
-const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0), POSE_MESH = Float64Array.of(0.5, 0.7, 0.8, 0, 1, 1, 0);
+const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0), POSE_MESH = Float64Array.of(0.5, 0.7, 0.8, 0, 1, 1, 0), POSE_BRACE = Float64Array.of(0.6, 0.85, 0.9, 0.5, 1, 1, 0);
 
 const g = new Float32Array(FRAME), row = new Float32Array(FRAME), w7 = new Float64Array(7), found = { clip: '', mirrored: false }, tq = new Float64Array(16), tv = new Float64Array(6), nb = new Float64Array(4);
 
@@ -158,6 +158,9 @@ function composeBase(a, out) {
   if (a.bend > 0.001) { const p = L.poses.bend * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, a.bend, 1 - a.M); mixArm(out, L.data, p, 0, a.bend); mixArm(out, L.data, p, 1, a.bend); }
   // Closing in on a man: the faster he still runs, the less of it, but he always comes down to him.
   if (a.crouch > 0.001) { const p = L.poses.crouch * FRAME, k = a.crouch * (1 - 0.45 * a.go); mixLayer(out, L.data, p, POSE_CROUCH, k, 0); mixArm(out, L.data, p, 0, k * (1 - 0.4 * a.go)); mixArm(out, L.data, p, 1, k * (1 - 0.4 * a.go)); }
+  if (a.brace > 0.001) { // with the ball, and somebody waiting for him: he makes himself small
+    const l = a.carry[0] > a.carry[1], p = (l ? L.poses.braceL : L.poses.braceR) * FRAME; mixLayer(out, L.data, p, POSE_BRACE, a.brace, 0); mixArm(out, L.data, p, l ? 1 : 0, a.brace);
+  }
   if (a.guard > 0.001) for (let j = 0; j < 2; j++) { const p = (j ? L.poses.guardB : L.poses.guard) * FRAME, src = w.near < 0 ? L.flip : L.data, k = a.guard * (j ? w.mix : 1); mixLayer(out, src, p, POSE_CROUCH, k, 0); mixArm(out, src, p, 0, k); mixArm(out, src, p, 1, k); }
   if (a.engage > 0.001) {
     const b = a.grapple; let over = 0;                         // one pose after the other, each over what is left of the ones before it
@@ -245,7 +248,7 @@ export function stepAnim(e, dt) {
   a.px = e.p.x; a.pz = e.p.z;
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
-  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.lost = 0; }
+  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.lost = 0; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
     const k = 1 - Math.exp(-20 * dt), lim = 11;
@@ -337,7 +340,8 @@ export function stepAnim(e, dt) {
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, shoves(e), 20, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
   a.guard = damp(a.guard, set ? 1 : 0, 9, dt);
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.churn = damp(a.churn, digs ? 1 : 0, digs ? 16 : 6, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
-  const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
+  const runs1 = e.hasBall && !!e.ai && !!e.ai.runner && !e.act; a.brace = damp(a.brace, runs1 && !pinned && !e.body ? up * smoothstep(0, 0.6, e.crouch || 0) : 0, runs1 ? 10 : 6, dt);
+  const low = engaged || grabs || set || e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
   a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);

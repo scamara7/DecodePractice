@@ -103,6 +103,7 @@ void athlete() {
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
   if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);
+  if (part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP} || part == ${paint.VISOR}) { const vec3 CHIN = vec3(0.0, 1.700, 0.085), SIZE = vec3(1.095, 1.075, 1.12); p = CHIN + (p - CHIN) * SIZE; n /= SIZE; }      // a real helmet is 26 centimetres wide and 31 long: it grows away from the chin, the paint stays where it is
   loose(p, n, who, part);
   athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);

@@ -66,5 +66,5 @@ function lookFor(pos, rng) {
 
 export function physicalFor(rt, height, mass) {
   const vmax = 5.25 + 0.051 * rt.speed, k = clamp((rt.accel - 40) / 59, 0, 1), g = clamp((rt.agility - 40) / 59, 0, 1);
-  return { height, mass, vmax, tau: lerp(1.4, 0.85, Math.pow(k, 0.8)), alat: lerp(5.6, 9.0, g), brake: lerp(5.2, 8.6, g), turn: lerp(6, 11, g), reach: height * 1.33, jump: lerp(0.6, 0.98, (rt.speed - 50) / 49), radius: 0.24 + (mass - 80) * 0.0016, scale: height / 1.88, bulk: clamp((mass - 85) / 60, 0, 1) };
+  return { height, mass, vmax, tau: lerp(1.4, 0.85, Math.pow(k, 0.8)), alat: lerp(5.6, 9.0, g), brake: lerp(5.2, 8.6, g), turn: lerp(6, 11, g), reach: height * 1.33, jump: lerp(0.6, 0.98, (rt.speed - 50) / 49), radius: 0.24 + (mass - 80) * 0.0016, scale: height / 1.88, bulk: clamp((mass * (1.88 / height) ** 3 - 86) / 52, 0, 1) };      // the shape of his body: a back of 97 kilos is short and thick, a passer of 100 tall and slim
 }

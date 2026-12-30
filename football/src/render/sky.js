@@ -2,6 +2,8 @@
 // tools/look/make-skies.py), turned so that the sun in the picture stands where the light comes from.
 import * as THREE from 'three';
 import { sunOf } from './lights.js';
+import { fetchJson } from '../core/bytes.js';
+import { loadTexture } from './pictures.js';
 
 const ROOT = new URL('../../assets/look/sky/', import.meta.url).href;
 // picture, strength (the pictures are scaled so an overcast white card reads 1), tint, glow along the horizon, light around a low sun
@@ -25,7 +27,7 @@ void main() {
 }`;
 
 export async function createSky(scene, { config, group }) {
-  const info = await (await fetch(ROOT + 'skies.json')).json(), loader = new THREE.TextureLoader(), cache = new Map();
+  const info = await fetchJson(ROOT + 'skies.json'), cache = new Map();
   const uniforms = { uA: { value: null }, uGain: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uSunWay: { value: new THREE.Vector3(0, 0, 1) }, uSunGlow: { value: new THREE.Vector3() }, uTurn: { value: 0 }, uReady: { value: 0 }, uDim: { value: 1 }, uStars: { value: 0 } };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, uniforms, toneMapped: false, fragmentShader: FRAGMENT,
@@ -37,7 +39,7 @@ export async function createSky(scene, { config, group }) {
   scene.fog = new THREE.FogExp2('#000', 0.001);
   async function picture(name) {
     if (!cache.has(name)) {
-      const t = await loader.loadAsync(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping;
+      const t = await loadTexture(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping;
       cache.set(name, t);
     }
     return cache.get(name);

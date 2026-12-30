@@ -507,7 +507,7 @@ function chooseAction(e, a, dt) {
       if (lies && a.lying && a.clip) { a.act = want; return; } // already on the ground: stay as he landed
       if (lies) { const f = e.v.x * Math.sin(e.yaw) + e.v.z * Math.cos(e.yaw); a.clip = LIB.clips[f > -0.6 ? 'fallFront' : 'fallBack']; a.lying = f > -0.6 ? 'front' : 'back'; }
       else { const front = a.hadBody ? faceDown(a.bodyW) : a.lying !== 'back'; a.clip = LIB.clips[front ? 'getupFront' : 'getupBack']; face(a, e, front); a.lying = ''; }
-      a.act = want; a.mirrored = false; a.actT = 0; a.actKey = want;
+      a.act = want; a.mirrored = false; a.actT = lies ? 0 : Math.min(e.stateT, a.clip.dur / 2); a.actKey = want;
     } else a.actT = Math.min(a.clip.dur, a.actT + dt * (1 - (e.ai && e.ai.lazy || 0)));
     return;
   }

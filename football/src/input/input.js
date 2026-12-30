@@ -57,6 +57,7 @@ const MENU_KEYS = {
 const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT', Digit6: 'RT', KeyT: 'BACK' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
 const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
 const SONY = /054c|playstation|dualshock|dualsense|^wireless controller/i; // (Sony's own call themselves nothing but "Wireless Controller", one from Microsoft "Xbox Wireless Controller")
+const NINTENDO = /057e|nintendo|joy-?con|^pro controller/i;
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -394,7 +395,7 @@ export function createInput(canvas, uiRoot, bus) {
   function scanPad() {
     const gp = inHand();
     if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; grip.at = -2; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
-    pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; if (!pad.on) { pad.on = true; bus.emit('pad', { on: true, brand: pad.brand }); }
+    pad.brand = SONY.test(gp.id) ? 'ps' : NINTENDO.test(gp.id) ? 'nin' : 'xbox'; if (!pad.on) { pad.on = true; bus.emit('pad', { on: true, brand: pad.brand }); }
     const dead = 0.04 + 0.32 * (set.deadZone ?? 0.35);
     shape(gp.axes[0] || 0, gp.axes[1] || 0, v3, dead); pad.lx = v3[0]; pad.ly = v3[1]; const moved = v3[2] > 0.4;
     shape(gp.axes[2] || 0, gp.axes[3] || 0, v3, dead); pad.rx = v3[0]; pad.ry = v3[1]; const looked = v3[2];

@@ -1,7 +1,7 @@
 // The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
 // television does when it is not. It reads the game and never changes it.
 import { YD, FIELD } from '../core/units.js';
-import { smooth } from '../core/math.js';
+import { clamp, smooth } from '../core/math.js';
 import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
@@ -123,7 +123,7 @@ export class Show {
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who && d.shot !== 'line' ? at(B.carrier, who.id) : null; if (who || !c.over) c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir; // (after the whistle nobody turns round)
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
-    c.landing = null; if (b.state === 'air' && b.target) { const L = B.landing; L.x = b.target.x; L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
+    c.landing = null; if (b.state === 'air' && b.target && !play.thrown?.away) { const L = B.landing; L.x = clamp(b.target.x, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
     const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
     const u = id >= 0 && g.phase !== 'paper' ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
     c.duty = null; if (u && u.side === 'D' && u.assign?.do === 'man') { const m = sim.slot(u.assign.on); if (m) c.duty = at(B.duty, m.id); } // (his zone is painted: a camera that tried to hold it as well stood too high)
@@ -147,7 +147,7 @@ export class Show {
   bodies() {
     const { app, men } = this, players = app.session.sim.players, who = app.session.sim.carrier(); let n = 22;
     for (let i = 0; i < 22; i++) { const e = players[i], m = this.put(men[i], i); m.off = !e.onField; m.busy = !!who && !e.hold && (!!e.engaged || e.team === who.team); }
-    for (const m of app.extras.men) { if (n >= men.length) men.push(P()); const o = men[n++]; o.x = m.p.x; o.y = 1; o.z = m.p.z; o.off = false; }
+    for (const m of app.extras.men) { if (n >= men.length) men.push(P()); const o = men[n++]; o.x = m.p.x; o.y = 1; o.z = m.p.z; o.off = false; o.crew = true; }
     for (let i = n; i < men.length; i++) men[i].off = true; return men;
   }
 

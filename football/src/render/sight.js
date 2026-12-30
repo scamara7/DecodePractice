@@ -33,7 +33,7 @@ export class Sight {
     this.turn = turn; this.side = side; return this;
   }
 
-  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there, busy: a blocker or held by one. over: the whistle has gone, and a crowd around a man on the ground is what there is to see. alone: he has scored, and nobody may stand before him. */
+  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there, busy: a blocker or held by one, crew: an official or somebody from the sideline, whom nobody misses: he is there or he is not. over: the whistle has gone, and a crowd around a man on the ground is what there is to see. alone: he has scored, and nobody may stand before him. */
   update(dt, on, over, eye, yaw, see, all, fresh, alone = false) {
     const { veil } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? clamp(Math.hypot(a.x - eye.x, a.z - eye.z), 3, 9) : 1;
     for (let i = 0; i < veil.length; i++) {
@@ -42,7 +42,7 @@ export class Sight {
         const x = m.x - eye.x, z = m.z - eye.z, deep = x * sx + z * sz, d = Math.hypot(x, z); let mine = false;
         for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
         if (!mine && deep > -0.6) {
-          if (!over || alone) for (const t of see) if (t) { const w = blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 0.9), t.z, m.x, m.z, m.y * 2 + 0.22, alone || m.busy ? 0.25 : 0.95); want = Math.max(want, w > 0.1 && (alone || d < far * 0.68) ? 1 : 0.74 * w); } // (to his hips: a crouching blocker right before him hides him too)
+          if (!over || alone) for (const t of see) if (t) { const w = blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 0.9), t.z, m.x, m.z, m.y * 2 + 0.22, alone || m.busy ? 0.25 : 0.95); want = Math.max(want, w > (m.crew && veil[i] > 0.5 ? 0.03 : 0.1) && (alone || m.crew || d < far * 0.68) ? 1 : m.crew ? 0 : 0.74 * w); } // (to his hips: a crouching blocker right before him hides him too)
           if (d < far * ((over ? 0.5 : 0.4) + (veil[i] > 0.5 ? 0.08 : 0))) want = 1; // so close to the glass that he would fill it: gone or there, never half
         }
       }

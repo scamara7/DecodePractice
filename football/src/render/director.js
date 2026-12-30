@@ -158,10 +158,16 @@ const SHOTS = {
     const z = c.nextZ ?? c.losZ, x = c.nextX ?? c.ballX, k = Math.min(20, s.t), d = c.nextDir ?? c.dir, a = 0.5 * s.side + k * 0.012, r = (SHORT(c) ? 14 : 10.5) - k * 0.06;
     return out(x + Math.sin(a) * r, 2.5 + k * 0.03, z - d * (7.5 + Math.cos(a) * r), x, 1.05, z - d * 6.6, TALL(c) ? 46 : 32, 2, 0, 0, 0.35);
   },
-  // The whistle: same direction, over the heads of everybody who walks back, and a slow push in. Who is under there, who gets up.
+  // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
-    const tall = TALL(c), G = glass(c), h = c.heroes[0] || c.ball, yaw = s.yaw0 ??= s.from ?? face(c.dir), k = Math.min(3, s.t) / 3; F.clear().man(h, G.open); if (c.heroes[1]) F.man(c.heroes[1], G.open);
-    return hold(c, s, yaw, tall ? -0.50 : BIG(c) ? -0.23 : -0.40, tall ? 46 : 36, lerp(tall ? 9.4 : 9.2, tall ? 7.8 : 7.4, k), 13, 4.4, ZERO, { hy: 0.5 });
+    const tall = TALL(c), big = BIG(c), G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), k = Math.min(3, s.t) / 3, pitch = tall ? -0.48 : big ? -0.24 : -0.36, near = lerp(tall ? 9 : 8.8, tall ? 7.2 : 6.6, k);
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45); F.clear().man(h, G.open, 1.6); if (c.heroes[1]) F.man(c.heroes[1], G.open);
+    return hold(c, s, yaw + S.turn, pitch, tall ? 48 : 37, near, 12, 3, ZERO, { hy: 0.5 });
+  },
+  // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.
+  stand(c, s) {
+    const h = c.heroes[0] || c.ball, end = Math.sign(h.z || 1), side = s.side0 ??= Math.sign(h.x || 1), tall = TALL(c), x = clamp(h.x * 0.5, -10, 10) - side * (s.t * 1.1 - 1);
+    return out(x, 2.3, end * 56.5, x + side * 3.4, tall ? 6.4 : 5.2, end * 70, tall ? 40 : BIG(c) ? 27 : 29, 60);
   },
   // One man, waist high, from the angle that was found free (s.look, see angles.js). Drifts a little, like a steady hand.
   hero(c, s) {
@@ -211,17 +217,24 @@ class Follow {
 export class Director {
   constructor(camera) {
     this.cam = camera; this.shot = 'aerial'; this.s = { t: 0, dt: 0, fresh: true, side: 1, seed: 0, zoom: 1, look: null, path: null, slideX: 0, slideY: 0, soft: new Float32Array(22), sight: new Sight(64), dist: 9, high: 3.5 };
-    this.p = v3(0, 20, -50); this.t = v3(); this.spot = v3(); this.fov = 45; this.dof = 0; this.trauma = 0; this.shakeScale = 1; this.free = null; this.clock = 0; this.cuts = 0; this.seen = []; this.s.rig = this;
+    this.p = v3(0, 20, -50); this.t = v3(); this.spot = v3(); this.fov = 45; this.dof = 0; this.trauma = 0; this.punch = 0; this.squeeze = 0; this.lean = 0; this.way = null; this.shakeScale = 1; this.free = null; this.clock = 0; this.cuts = 0; this.seen = []; this.s.rig = this;
     this.f = { x: new Follow(), y: new Follow(), z: new Follow(), yaw: new Follow(), pitch: new Follow(-0.2), dist: new Follow(20), fov: new Follow(45), sx: new Follow(), sy: new Follow() };
   }
   /** Change shot. cut = jump there this frame, else glide. look = an angle from angles.js, path = a move for 'scene'. */
   go(shot, { cut = false, side = this.s.side, seed = 0, force = false, look = null, path = null } = {}) {
     if (this.shot === shot && !force) return;
-    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
+    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.side0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
     if (cut) this.cuts++;
   }
   /** Impulse in newton seconds: a big tackle is around 400 to 900. */
-  hit(impulse, dist) { this.trauma = Math.min(1, this.trauma + clamp01((impulse - 180) / 900) * clamp01(1.4 - dist / 40)); }
+  hit(impulse, dist) { this.trauma = Math.min(1, this.trauma + clamp01((impulse - 180) / 900) * clamp01(1.4 - dist / 40)); this.push(0.7 * clamp01((impulse - 330) / 600)); }
+  /** A short push into the picture: he has it, that hurt. k 0..1 */
+  push(k) { this.punch = Math.max(this.punch, k); }
+  /** In a curve the camera leans like a man on a motorcycle: with the sideways force on whoever it follows, never more than three degrees. */
+  roll(dt, v, cut) {
+    const sp = v ? Math.hypot(v.x, v.z) : 0, a = sp > 2.5 ? Math.atan2(v.x, v.z) : null, w = a !== null && this.way !== null && !cut ? clamp(wrap(a - this.way) / dt, -4, 4) : 0; this.way = a;
+    return this.lean = cut ? 0 : damp(this.lean, clamp(sp * w * 0.0062, -0.052, 0.052) * Math.min(1, this.shakeScale), 4.5, dt);
+  }
 
   update(dt, ctx) {
     const s = this.s, f = this.f, cut = s.fresh; s.t += dt; s.dt = dt; s.fov = f.fov.x; s.dist = f.dist.x; s.high = this.p.y; this.clock += dt;
@@ -237,7 +250,7 @@ export class Director {
       else { f.x.to(W.t.x, w, dt, W.vx, on); f.z.to(W.t.z, w, dt, W.vz, on); f.yaw.to(now + wrap(yaw - now), w * 0.72, dt); f.dist.to(dist, w * 0.72, dt); f.x.goal = W.t.x; f.z.goal = W.t.z; f.yaw.goal = yaw; f.dist.goal = dist; f.x.g = f.x.v; f.z.g = f.z.v; f.yaw.g = f.dist.g = 0; }
       f.y.to(W.t.y, w * 0.8, dt); f.pitch.to(pitch, w * 0.72, dt); f.fov.to(W.fov, 3, dt); f.sx.to(wx, 5, dt); f.sy.to(wy, 5, dt);
     }
-    const c0 = Math.cos(f.pitch.x), D = f.dist.x, t = this.t, p = this.p; t.x = f.x.x; t.y = f.y.x; t.z = f.z.x; this.fov = f.fov.x;
+    const c0 = Math.cos(f.pitch.x), D = f.dist.x, t = this.t, p = this.p; t.x = f.x.x; t.y = f.y.x; t.z = f.z.x; this.punch = cut ? 0 : Math.max(0, this.punch - dt * 2.2); this.squeeze = cut ? 0 : damp(this.squeeze, smooth(this.punch), 15, dt); this.fov = f.fov.x * (1 - 0.13 * this.squeeze * Math.min(1, this.shakeScale));
     p.x = t.x - Math.sin(f.yaw.x) * c0 * D; p.z = t.z - Math.cos(f.yaw.x) * c0 * D; p.y = Math.max(0.35, t.y - Math.sin(f.pitch.x) * D); keepIn(p);
     this.dof = damp(this.dof, W.dof || 0, 5, dt);
     this.trauma = Math.max(0, this.trauma - dt * 1.7);
@@ -245,7 +258,7 @@ export class Director {
     t.x += by * Math.cos(f.yaw.x) * (Math.sin(q * 2.3) + 0.6 * Math.sin(q * 5.1 + 1)); t.y += by * (Math.sin(q * 2.9 + 2) + 0.6 * Math.sin(q * 6.1)); t.z -= by * Math.sin(f.yaw.x) * (Math.sin(q * 2.3) + 0.6 * Math.sin(q * 5.1 + 1));
     c.position.set(p.x + k * 0.16 * Math.sin(n * 1.1), p.y + k * 0.14 * Math.sin(n * 1.37 + 2), p.z + k * 0.1 * Math.sin(n * 0.9 + 4));
     c.lookAt(t.x, t.y, t.z);
-    if (k > 0) c.rotateZ(k * 0.02 * Math.sin(n * 1.21 + 1));
+    const lean = dt > 0 ? this.roll(dt, this.shot === 'run' ? ctx.carrierV : null, cut) : this.lean; if (k > 0 || Math.abs(lean) > 1e-4) c.rotateZ(lean + k * 0.02 * Math.sin(n * 1.21 + 1));
     const sx = f.sx.x, sy = f.sy.x;
     if (Math.abs(c.fov - this.fov) > 1e-3 || c.aspect !== ctx.aspect || this.lx !== sx || this.ly !== sy) { // the lens slides so that the man stands where the picture is free
       this.lx = sx; this.ly = sy; c.fov = this.fov; c.aspect = ctx.aspect;

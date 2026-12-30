@@ -33,7 +33,7 @@ import { createTicker } from './ticker.js';
 import { createBadges } from './badges.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'strip', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
+const SHEETS = ['ui', 'strip', 'moment', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -136,7 +136,7 @@ export function createUI(rootElement, bus) {
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
     still = (m.game.phase === 'dead' || m.game.phase === 'paper') && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
-    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
+    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);

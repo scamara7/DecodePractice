@@ -38,7 +38,7 @@ const HOURS = {
     look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
   dusk: { // the last sun comes in low through the open end: long shadows down the field, a burning edge on everybody, and the lamps are already on
-    key: { dir: toward(-15, 15), color: rgb(1.0, 0.76, 0.50), power: 4.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.42 }, rim: 0.9, star: 0.5, turf: [1.06, 1.5], ambient: rgb(0.66, 0.82, 1.16),
+    key: { dir: toward(-15, 15), color: rgb(1.0, 0.76, 0.50), power: 4.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.42 }, rim: 0.9, star: 0.5, turf: [0.92, 1.4], ambient: rgb(0.66, 0.82, 1.16),
     edge: [plan(15.5, ROOF.d0), 0],                                                       // the shadow of the upper stands ends in a line down the field
     hemi: { sky: rgb(0.62, 0.78, 1.12), ground: rgb(0.42, 0.56, 0.14), power: 0.36 }, envPower: 0.58, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
     env: { zenith: rgb(0.13, 0.20, 0.40), horizon: rgb(0.80, 0.46, 0.28), stands: rgb(0.15, 0.125, 0.125), turf: rgb(0.120, 0.170, 0.040), lamps: 12, sun: 26 },

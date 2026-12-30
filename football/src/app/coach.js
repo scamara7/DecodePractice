@@ -2,7 +2,7 @@
 // Everything it says comes from what the simulation really did; nothing here changes the game.
 import { OFFENSE, DEFENSE } from '../football/playbook/index.js';
 import { suggest, withKick } from '../football/advice.js';
-import { YD, toMph, toLb } from '../core/units.js';
+import { YD, toMph, toLb, thousands } from '../core/units.js';
 import { speedOf } from '../sim/player.js';
 import { playCard, callCard } from './cards.js';
 import { routeTitle } from './hud.js';
@@ -65,7 +65,7 @@ export function resultCard(sim, facts) {
   if (th && !th.away && facts.mph) G('Ball speed', Math.round(facts.mph), 'mph', 0, 65);
   if (th && !th.away) G('Time to throw', +th.t.toFixed(1), 's', 0, 5);
   if (!th && facts.top > 4) G('Top speed', +facts.top.toFixed(1), 'mph', 0, 23);
-  if (facts.hit > 120 && gauges.length < 3) G('Hit force', Math.round(facts.force).toLocaleString('en-US'), 'lb', 0, 2400);
+  if (facts.hit > 120 && gauges.length < 3) G('Hit force', thousands(facts.force), 'lb', 0, 2400);
   if (!th && facts.contactAt !== undefined && y > 0 && gauges.length < 3) G('After contact', +Math.max(0, y - facts.contactAt).toFixed(1), 'yd', 0, Math.max(6, y));
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);

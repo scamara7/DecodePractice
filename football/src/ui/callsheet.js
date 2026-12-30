@@ -34,7 +34,7 @@ export function createCallSheet(env, bus) {
   const r = refs(el), called = textCell(go.lastElementChild), ready = classCell(go, 'show'), corner = classCell(go, 'low');
   const c = { was: htmlCell(r.was), hasWas: classCell(r.was, 'on'), tone: attrCell(r.was, 'data-tone'), tabs: htmlCell(r.tabs), hand: htmlCell(r.hand), leaf: htmlCell(r.leaf), show: classCell(el, 'show'), flip: classCell(r.flip, 'on'), side: attrCell(el, 'data-side'), many: classCell(el, 'many') };
   const tos = [...r.tos.children].map((e) => classCell(e, 'used'));
-  let sheet = null, sheetKey = '', groups = [], tab = 0, flip = false, leaf = 0, from = null, swiped = 0, spot = null, at = 0;
+  let sheet = null, sheetKey = '', groups = [], tab = 0, flip = false, leaf = 0, from = null, swiped = 0, spot = null, side = 'l', at = 0;
   const leaves = () => Math.ceil(groups[tab].items.length / HAND);
 
   function build(m) {
@@ -68,7 +68,7 @@ export function createCallSheet(env, bus) {
   /** The call. The Snap button lies where the card was, as large as the card: the same thumb, the same spot. On a screen that is wider than high the cards lie across the men: there it waits in the corner where the left thumb rests. */
   function call(b) {
     const q = b.getBoundingClientRect(), o = env.root.getBoundingClientRect(), low = env.layout.kind !== 'tall'; spot = sheet.side === 'O' && env.device !== 'pad' ? groups[tab].items.find((x) => x.play.id === b.dataset.play)?.play : null; at = performance.now();
-    if (spot) { corner(low); go.style.cssText = low ? '' : `left:${q.left - o.left}px;top:${q.top - o.top}px;width:${q.width}px;height:${q.height}px`; called(spot.name); }
+    if (spot) { corner(low); side = q.left + q.width / 2 < o.left + o.width / 2 ? 'l' : 'r'; go.style.cssText = low ? '' : `left:${q.left - o.left}px;top:${q.top - o.top}px;width:${q.width}px;height:${q.height}px`; called(spot.name); }
     bus.emit('sound', { name: 'select' }); bus.emit('callPlay', { id: b.dataset.play, flip });
   }
 
@@ -89,7 +89,7 @@ export function createCallSheet(env, bus) {
       sheet = s; was(m.last); tos.forEach((t, i) => t(i >= m.game.timeouts[m.userTeam ?? 0]));
     } else if (sheet) sheet = null;
     c.show(!!s); if (spot && !s && m.mode !== 'offPre' && performance.now() - at > 400) spot = null;
-    const on = !blocked && !!spot && !s && m.mode === 'offPre' && !env.more; ready(on); env.snapAt = on; env.places.set('go', on ? go.style.cssText || 'corner' : '', go);
+    const on = !blocked && !!spot && !s && m.mode === 'offPre' && !env.more; ready(on); env.snapAt = on ? side : ''; env.places.set('go', on ? go.style.cssText || 'corner' : '', go);
   }
   return {
     el, go, update, toggleFlip,

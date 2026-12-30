@@ -36,7 +36,7 @@ export function createScorebug(env) {
   const r = refs(el);
   const c = {
     clock: textCell(r.clock), quarter: textCell(r.quarter), clockHot: classCell(r.clock, 'hot'), down: textCell(r.down), spot: textCell(r.spot), won: attrCell(r.spot, 'data-won'),
-    readV: textCell(r.readV), readU: textCell(r.readU), readHot: classCell(r.readout, 'hot'), live: classCell(el, 'live'), loud: classCell(el, 'loud'), made: classCell(el, 'made'), flag: classCell(el, 'flagged'), plain: classCell(el, 'plain'),
+    readV: textCell(r.readV), readU: textCell(r.readU), readHot: classCell(r.readout, 'hot'), timed: classCell(el, 'timed'), live: classCell(el, 'live'), loud: classCell(el, 'loud'), made: classCell(el, 'made'), flag: classCell(el, 'flagged'), plain: classCell(el, 'plain'),
     lit: slideCell(r.lit), litIn: slideCell(r.litIn), at: slideCell(r.at), goal: classCell(el, 'goal'),
   };
   const side = (s) => { const tos = [...r[`${s}Tos`].children].map((e) => classCell(e, 'used')); return { abbr: textCell(r[`${s}Abbr`]), score: rollCell(r[`${s}Score`]), has: classCell(r[s], 'has'), tos: (n) => tos.forEach((t, i) => t(i >= n)), last: null }; };
@@ -75,6 +75,7 @@ export function createScorebug(env) {
     c.spot(run ? `${won > 0 ? '+' : won < 0 ? '−' : ''}${Math.abs(won)} yd` : NONE[g.phase] && g.phase !== 'pat' && g.phase !== 'kickoff' ? '' : g.spot?.text || '');
 
     // The box on the right is whatever matters this second.
+    c.timed(!!(m.mode === 'pass' || m.kick || g.playClock > 0 && scrimmage && !m.live));
     if (m.runner && live) { c.readV(fixed(m.runner.mph, 1)); c.readU('mph'); c.readHot(false); }
     else if (m.mode === 'pass' && m.passing && m.passing.t !== undefined) { c.readV(fixed(m.passing.t, 1)); c.readU('s'); c.readHot(m.passing.pressure > 0.66); }
     else if (m.kick) { c.readV(String(Math.round(m.kick.distance))); c.readU('yd'); c.readHot(false); }

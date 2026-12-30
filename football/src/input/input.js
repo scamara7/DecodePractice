@@ -22,7 +22,7 @@
 // held longer the ball comes harder, and pulled aside before it lifts the finger says where in front of him. "Pro passing" is
 // the other way: look at a man, wind up on one button, let go.
 
-import { PAD, awake, controlFor, loadKeys, loadPads } from './bindings.js';
+import { PAD, awake, controlFor, grip, loadKeys, loadPads, plugged } from './bindings.js';
 import { loadSettings } from '../config.js';
 import { feelOf, TICK } from './feel.js';
 
@@ -362,13 +362,32 @@ export function createInput(canvas, uiRoot, bus) {
   }
 
   // ---------------------------------------------------------------- gamepad
-  const was = new Uint8Array(20), pad = { on: false, brand: '', lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, sprint: 0 };
-  let armed = true, navDir = '', navAt = 0, raf = 0;
+  const was = new Uint8Array(20), low = new Int32Array(8), pad = { on: false, brand: '', lx: 0, ly: 0, rx: 0, ry: 0, rt: 0, sprint: 0 };
+  let armed = true, navDir = '', navAt = 0, raf = 0, spoke = 0, sway = NaN; grip.at = -1; // spoke: when he last did something with it, sway: how its sticks lay then
+
+  /**
+   * The pad in his hands. Whichever has a button pressed takes over from one that lies still (one controller can be listed twice, by itself
+   * and by a helper program: then both speak, and the first goes on). After one has fallen out (at: -2) only a press or a plug brings another:
+   * computers list things as controllers that nobody ever holds.
+   */
+  function inHand() {
+    const all = plugged(); let first = -1, mine = null, other = -1;
+    for (let i = 0; i < Math.min(8, all.length); i++) {
+      const g = all[i]; if (!g || !g.connected || g.buttons.length < 10) { low[i] = 0; continue; }
+      let m = 0; for (let b = 0; b < Math.min(17, g.buttons.length); b++) if (g.buttons[b].pressed || g.buttons[b].value > 0.45) m |= 1 << b;
+      if (i === grip.at) { mine = g; const at = (g.axes[0] || 0) + 2 * (g.axes[1] || 0) + 4 * (g.axes[2] || 0) + 8 * (g.axes[3] || 0); if (m || Math.abs(at - sway) > 0.02) spoke = now(); sway = at; }
+      else if (m & ~low[i]) other = i; else if (first < 0) first = i;
+      low[i] = m;
+    }
+    if (mine && (other < 0 || now() - spoke < 400)) return mine;
+    spoke = other < 0 ? -1e9 : now(); if (other < 0 && grip.at === -1) other = first; if (other < 0) return null;
+    grip.at = other; sway = NaN; was.fill(0); return all[other];
+  }
 
   function scanPad() {
-    const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10);
-    if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
-    if (!pad.on) { pad.on = true; pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; bus.emit('pad', { on: true, brand: pad.brand }); }
+    const gp = inHand();
+    if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; grip.at = -2; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
+    pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; if (!pad.on) { pad.on = true; bus.emit('pad', { on: true, brand: pad.brand }); }
     const dead = 0.04 + 0.32 * (set.deadZone ?? 0.35);
     shape(gp.axes[0] || 0, gp.axes[1] || 0, v3, dead); pad.lx = v3[0]; pad.ly = v3[1]; const moved = v3[2] > 0.4;
     shape(gp.axes[2] || 0, gp.axes[3] || 0, v3, dead); pad.rx = v3[0]; pad.ry = v3[1]; const looked = v3[2];
@@ -402,13 +421,14 @@ export function createInput(canvas, uiRoot, bus) {
     }
   }
   // Menus need the pad when nobody is polling: it is read once a frame for as long as one is plugged in.
-  const spin = () => { scanPad(); raf = pad.on ? requestAnimationFrame(spin) : 0; };
+  const spin = () => { scanPad(); raf = pad.on || plugged().some(Boolean) ? requestAnimationFrame(spin) : 0; };
   const wake = () => { if (!raf) raf = requestAnimationFrame(spin); };
-  listen(window, 'gamepadconnected', wake); listen(window, 'gamepaddisconnected', scanPad);
-  if ([...(navigator.getGamepads?.() || [])].some(Boolean)) wake();
+  listen(window, 'gamepadconnected', (e) => { if (grip.at === -2) grip.at = e.gamepad?.index ?? -1; wake(); }); listen(window, 'gamepaddisconnected', scanPad);
+  if (plugged().some(Boolean)) wake();
 
   // ---------------------------------------------------------------- the rest of the world
-  listen(window, 'blur', release);
+  // The keys go somewhere else (a click beside the page, another window): the play waits for him, as it does for a pad that fell out.
+  listen(window, 'blur', () => { const waits = device === 'keys' && !menu && STICKY.has(mode); release(); if (waits) bus.emit('pause'); });
   listen(document, 'visibilitychange', () => { if (document.hidden) release(); });
   listen(window, 'pagehide', release);
   offs.push(
@@ -472,7 +492,7 @@ export function createInput(canvas, uiRoot, bus) {
   function rumble(heavy, light, ms, times = 1) {
     const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; const over = until = t + times * (ms + PAUSE) - PAUSE;
     if (device === 'pad') {
-      const go = () => { if (until !== over) return; const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator); gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
+      const go = () => { if (until !== over) return; const gp = plugged()[grip.at]; gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
       go(); for (let i = 1; i < times; i++) setTimeout(go, i * (ms + PAUSE));
     } else if (device === 'touch') { const on = Math.round(Math.max(9, ms * Math.min(1, 0.2 + heavy))); navigator.vibrate?.(times > 1 ? Array.from({ length: 2 * times - 1 }, (_, i) => (i % 2 ? PAUSE : on)) : on); }
   }

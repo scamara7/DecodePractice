@@ -90,7 +90,7 @@ export function createUI(rootElement, bus) {
     giving = (s, mode) => {
       backOn(!!s); const at = s === 'two' ? 0 : s === 'set' ? 1 : mode === 'defPre' ? 2 : 3; if (!s || at === gave.at && env.device === gave.device && env.keysVersion === gave.keys) return; gave.at = at; gave.device = env.device; gave.keys = env.keysVersion;
       backT(at === 0 ? 'Go for two' : at === 1 ? 'After this play' : 'Get the ball back'); backK(at === 0 ? hint('Y', 'Digit4') : at === 1 ? '' : at === 2 ? `<i class="pk">${caps(env, 'giveBack')}</i>` : hint('LT', 'Digit5')); r.backB.dataset.ui = at === 0 ? 'two' : 'giveback';
-    }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+    }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), snapSide = attrCell(r.hud, 'data-snap'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -138,7 +138,7 @@ export function createUI(rootElement, bus) {
     if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
     bug.update(m, dt);
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
-    sheet.update(m, covered || env.why); snapping(env.snapAt);
+    sheet.update(m, covered || env.why); snapping(!!env.snapAt); snapSide(env.snapAt || null);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
     post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); tracer.update(covered ? null : m.tracer); giving(covered ? '' : m.two ? 'two' : !m.playSheet && m.giveBack || '', m.mode);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
@@ -153,7 +153,7 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); badges.update(m, dt); spot.update(m, dt, covered || panels.open || !!m.result); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
+    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; spot.update(m, dt, covered || panels.open || !!m.result, pins); reads.update(m, quiet, pins);
     hits.update(m, covered || !!m.playSheet);
     callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
@@ -225,7 +225,7 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('pad', ({ on, brand, mine }) => { env.lost = !on && !!mine; if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
+    bus.on('pad', ({ on, brand, mine }) => { env.lost = !on && !!mine; if (on) { const deaf = navigator.userActivation && !navigator.userActivation.hasBeenActive; toast(deaf ? 'Controller ready. Click once for the sound' : 'Controller ready', deaf ? 5 : 2.6); } if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
     bus.on('hand', ({ mouse }) => { env.mouse = mouse; }), bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
@@ -234,6 +234,7 @@ export function createUI(rootElement, bus) {
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')), bus.on('callPlay', () => tips.did('call')),
     bus.on('nav', ({ dir, btn }) => {
+      if (btn && screens.press(btn)) return; // the page is waiting for a button
       if (model?.two && !screens.open) { command(btn === 'Y' ? 'two' : 'next'); return; } // his touchdown is shown again: Y asks for two, everything else goes on
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }

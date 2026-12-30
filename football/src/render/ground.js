@@ -25,7 +25,7 @@ void main(){
 const FRAG = /* glsl */`
 precision highp float;
 varying vec2 vP; varying vec2 vH; varying vec4 vC; varying vec4 vE; varying float vK; varying float vPar;
-uniform float uTime; uniform float uGain;
+uniform float uTime; uniform float uGain; uniform sampler2D uBlades;
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 void main(){
   float px = length(fwidth(vP)) * 0.75; int k = int(vK + 0.5); float a = 0.0; float w = vE.x;
@@ -40,7 +40,7 @@ void main(){
     float t = atan(vP.x, vP.y) / 6.2831853 + 0.5; if (vPar < 0.999) a *= mix(0.22, 1.0, step(t, vPar));
     if (vE.y > 0.0) a *= smoothstep(0.35, 0.65, abs(fract(t * vE.y + uTime * 0.25) - 0.5) * 2.0);
   } else if (k == 3) { float d = box(vP, vec2(w * 0.5, vH.y), w * 0.5); a = smoothstep(px, -px, d);
-    a *= 1.0 - vE.w * clamp(1.6 - px * 30.0, 0.0, 1.0) * fract(sin(dot(floor(vP * vec2(44.0, 26.0)), vec2(12.9898, 78.233))) * 43758.5453); // blades of grass stand in it
+    a *= 1.0 - vE.w * clamp(1.6 - px * 30.0, 0.0, 1.0) * textureLod(uBlades, vP * 1.6, log2(px * 205.0)).r; // blades of grass stand in it
     if (vE.y > 0.0) { float s = abs(fract((vP.y + vE.z) / vE.y) - 0.5) * vE.y; a *= smoothstep(px, -px, s - vE.y * 0.29); }
   } else if (k == 4) { // arrow head pointing along +y
     vec2 p = vP; float d = max(abs(p.x) * 0.86 + p.y * 0.5 - vH.x * 0.5, -p.y - vH.x * 0.5); a = smoothstep(px, -px, d);
@@ -66,6 +66,12 @@ void main(){ float px = fwidth(vS.x) * 0.8; float a = smoothstep(1.0, 1.0 - px *
 }`;
 
 const _c = new THREE.Color();
+/** What the grass hides of a line painted on it: blades that lean across it. 0.62 m, then it repeats. */
+function tuft(n = 128) {
+  const a = new Uint8Array(n * n); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 1100; i++) { const x = r() * n | 0, y = r() * n | 0, long = 5 + r() * 13 | 0, v = 70 + r() * 185; for (let k = 0; k < long; k++) { const o = y * n + (x + k) % n; a[o] = Math.max(a[o], v * (1 - k / long)); } }
+  const t = new THREE.DataTexture(a, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}
 
 export class GroundGraphics {
   constructor(lift = 0.040) {                                   // a finger over the tips of the grass (field.js)
@@ -73,7 +79,7 @@ export class GroundGraphics {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 2, 1, 0, 3, 2]);
     for (const [k, name] of [['P', 'iPos'], ['D', 'iDir'], ['C', 'iCol'], ['E', 'iEx']]) { this[k] = new Float32Array(MAX * 4); g.setAttribute(name, new THREE.InstancedBufferAttribute(this[k], 4).setUsage(THREE.DynamicDrawUsage)); }
-    this.uniforms = { uTime: { value: 0 }, uGain: { value: 1 }, uLift: { value: lift } };
+    this.uniforms = { uTime: { value: 0 }, uGain: { value: 1 }, uLift: { value: lift }, uBlades: { value: tuft() } };
     const base = { transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: this.uniforms, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false };
     this.quads = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...base, vertexShader: VERT, fragmentShader: FRAG }));
     this.quads.frustumCulled = false; this.quads.renderOrder = 5; this.group.add(this.quads);

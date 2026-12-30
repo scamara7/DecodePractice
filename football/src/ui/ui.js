@@ -57,7 +57,7 @@ export function createUI(rootElement, bus) {
     <div class="hud" data-ref="hud">
       <div class="under" data-ref="under"></div>
       <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
-      <button class="back-b" data-ref="backB" data-ui="giveback">${hint('Y')}<span data-ref="backT"></span>${icon('next')}</button>
+      <button class="back-b" data-ref="backB" data-ui="giveback">${hint('Y', 'Digit4')}<span data-ref="backT"></span>${icon('next')}</button>
     </div>
     <div class="screens" data-ref="screens"></div>
     <div class="wipe" data-ref="wipe" aria-hidden="true"><div><i></i><i></i><i></i><u></u><b>${gameLogoSVG()}</b><u></u><i></i><i></i><i></i></div></div>

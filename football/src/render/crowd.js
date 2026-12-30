@@ -24,9 +24,9 @@ const PLAIN = [['#cfcdc6', 6], ['#1c1e22', 12], ['#3b3e44', 9], ['#83878d', 7], 
 function wardrobe(team, rng) {
   const c = team.colors, { home, away, alt = home } = Object.fromEntries(Object.entries(team.uniforms).map(([k, u]) => [k, u.jersey]));
   // what the shop sells is livelier than what the team wears: a very dark colour would leave a hole in the stand
-  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s * 0.92, Math.max(0.165, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
-  const jerseys = [[shop(home.base), home.number, 66], [away.base, away.number, 9], [shop(alt.base), alt.number, 17], [c.dark, c.secondary, 8]];
-  const loyal = [[main, c.secondary, 36], [extra, main, 22], [c.dark, main, 8], [c.secondary, main, 8], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
+  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s * 0.92, Math.max(0.05, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
+  const jerseys = [[shop(home.base), home.number, 62], [away.base, away.number, 20], [shop(alt.base), alt.number, 12], [c.dark, c.secondary, 6]];
+  const loyal = [[main, c.secondary, 34], [extra, main, 10], [c.dark, main, 13], [c.secondary, main, 15], ['#dcdad3', main, 7], ['#2a2d33', main, 10], ['#8b8f95', main, 5], [shop(home.base), extra, 12]];
   const pick = (list) => rng.weighted(list, list.map((x) => x[x.length - 1])), plain = () => pick(PLAIN)[0];
   return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.72) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
 }
@@ -47,7 +47,7 @@ function seatTable({ home, away, people }) {
   /** Nobody looks like his neighbours or the people right in front of him. j counts seats along the row. */
   const someone = (j) => { let w; for (let i = 0; i < 9; i++) { w = rng.weighted(fans, often); if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; } row[j] = w; return w; };
   const dress = (s, visitor, passion, j) => {
-    s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.55, 1.08), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
+    s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.5, 1.2), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
     s.shirt = [w.shirt.r, w.shirt.g, w.shirt.b].map((v) => lerp(v, g, worn) * gain + 0.012); s.trim = [w.trim.r, w.trim.g, w.trim.b].map((v) => v * 0.94 + 0.01); s.visitor = visitor; s.passion = passion;
   };
   for (const t of TIERS) {
@@ -133,7 +133,7 @@ function fanMaterial(shared, uniforms, smooth) {
     uniforms, side: THREE.DoubleSide, defines: smooth ? { SMOOTH: 1 } : {}, alphaToCoverage: smooth,
     vertex: /* glsl */`${LIGHT_GLSL}${PLAN_GLSL}${FAN_GLSL}${SEAT_GLSL}${PEOPLE_GLSL}
       attribute float aSeat;
-      varying vec2 vUv; varying vec2 vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
+      varying vec2 vUv; varying vec2 vOn; varying vec4 vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean, vTone;
       /** Turn toward the ball, as far as a seat allows. */
       float gazeTurn(vec3 p, float yaw) { float g = atan(uHabit.z - p.x, uHabit.w - p.z) - yaw; g = mod(g + PI, PI2) - PI; return clamp(g, -.85, .85); }
       void main() {
@@ -153,7 +153,7 @@ function fanMaterial(shared, uniforms, smooth) {
         on.x += f.sway * (.012 + .030 * f.stand) * on.y;                                              // weight goes from foot to foot
         on.y += (f.stand < .5 ? f.stand * .5 : (f.stand - 1.) * .45) + hop(r, uTime) * f.up * uWave.w * .24;
         vec3 W = p + right * on.x + up * on.y + to * .06;
-        vUv = mix(place.xy, place.zw, vec2(x, q.y)); vEdge = place;
+        vUv = mix(place.xy, place.zw, vec2(x, q.y)); vTone = pow(vec3(.74, .62, .53), vec3(2.6 * fract(r.x * 13.7 + r.z * 3.1)));      // six people were photographed: skin and hair from fair to dark make many of them
         vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vOn = on; vMean = mix(uCrowdHome, uCrowdAway, away);
         // after dark: a telephone held up here and there, more when something happens, and the flash of a camera
         float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
@@ -165,7 +165,7 @@ function fanMaterial(shared, uniforms, smooth) {
         #include <fog_vertex>
       }`,
     fragment: /* glsl */`
-      uniform sampler2D uOwn, uDyeLight; uniform float uDark; varying vec2 vUv, vOn; varying vec4 vEdge, vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean;
+      uniform sampler2D uOwn, uDyeLight; uniform float uDark; varying vec2 vUv, vOn; varying vec4 vLamp; varying vec3 vShirt, vTrim, vAround, vSunny, vToSun, vMean, vTone;
       void main() {
         // how many centimetres of the stand one pixel shows: a lens focused on the players softens the rows behind them, the farther the more
         float coarse = fwidth(vOn.y) * 100., soft = smoothstep(1.2, 9., coarse);
@@ -176,9 +176,9 @@ function fanMaterial(shared, uniforms, smooth) {
           if (a < .5) discard;
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
-        vec3 color = (own.rgb + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .10 + mix(.32, .46, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .24) * 1.6;   // far rows melt together, white never burns
-        color *= vAround + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));
+        vec3 color = (own.rgb * vTone + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
+        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .22) * 2.;   // far rows melt together, white never burns
+        color *= vAround * (.30 + .85 * smoothstep(.30, 1.20, vOn.y)) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}

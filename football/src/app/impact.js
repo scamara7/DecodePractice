@@ -8,7 +8,8 @@ import { clamp01, smoothstep } from '../core/math.js';
 const STILL = [0.035, 0.09], SLOW = [0.3, 0.55], BACK = 0.25, THIRD = 0.33;
 /** From this size on (0..1, see impact.js of the simulation) a hit gets slow motion, and from this one it is shown again. */
 const MOMENT = 0.45; export const AGAIN = 0.55;
-const LIFE = 1.35;
+/** How long a name stands, small and largest. */
+const LIFE = [0.8, 1.75];
 
 export class Impact {
   constructor(app) { this.app = app; this.list = []; this.tags = []; this.open(); }
@@ -19,8 +20,9 @@ export class Impact {
     if (e.type === 'named') { const h = this.list.find((x) => x.on === e.on); if (h) { h.name = e.name; h.n++; } if (this.best && this.best.on === e.on) this.best.name = e.name; return; }
     if (e.type !== 'impact') return;
     if (this.play !== sim.game.playNo) { this.play = sim.game.playNo; this.best = null; } if (!this.best || e.big >= this.best.big) this.best = { ...e };
-    const { app } = this, on = sim.players[e.on], ball = sim.ball.p, near = Math.hypot(e.x - ball.x, e.z - ball.z) < 4; if (app.screen !== 'game' || !near) return;
-    this.list.length = Math.min(this.list.length, 1); this.list.unshift({ on: e.on, name: e.name, n: 1, value: Math.round(e.show === 'mph' ? e.mph : e.force), unit: e.show, x: e.x, y: e.y, z: e.z, at: this.clock, life: LIFE + 0.5 * e.big, big: e.big });
+    const { app } = this, on = sim.players[e.on], ball = sim.ball, near = Math.hypot(e.x - ball.p.x, e.z - ball.p.z) < 4; if (app.screen !== 'game' || !near) return;
+    const small = e.big < 0.3 && !on.hasBall && e.by !== ball.holder;                                             // something beside the run: said, and that is all
+    this.list.length = Math.min(this.list.length, 1); for (const h of this.list) h.life = Math.min(h.life, this.clock - h.at + 0.16); this.list.unshift({ on: e.on, name: e.name, n: 1, value: Math.round(e.show === 'mph' ? e.mph : e.force), unit: e.show, x: e.x, y: e.y, z: e.z, at: this.clock, life: LIFE[0] + (LIFE[1] - LIFE[0]) * e.big, small }); if (small) return;
     const over = on.body && (on.hasBall || sim.game.phase !== 'live'); this.still = STILL[0] + (STILL[1] - STILL[0]) * e.big; this.slow = over && e.big >= MOMENT ? SLOW[0] + (SLOW[1] - SLOW[0]) * e.big : 0;
     this.t = this.lensT = 0; this.k = 0.35 + 0.65 * e.big; this.nx = e.nx; this.nz = e.nz; this.wide = this.slow > 0 ? 1 : 0.4; app.acc = 0;       // not one step more before the picture of the contact is seen
   }

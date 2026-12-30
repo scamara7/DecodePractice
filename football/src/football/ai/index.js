@@ -3,7 +3,7 @@
 import { lerp } from '../../core/math.js';
 import { seek, eyes, intercept, remember, rememberRoutes } from './common.js';
 import { qbBrain } from './qb.js';
-import { lineBrain, passBlock, runBlock, blockFor, stalk, LINEMEN } from './line.js';
+import { lineBrain, passBlock, runBlock, blockFor, pushPile, stalk, LINEMEN } from './line.js';
 import { routeBrain, ballInAirOffense } from './receivers.js';
 import { carrierBrain, handoffBrain, fakeBrain, prance } from './carrier.js';
 import { rushBrain } from './rush.js';
@@ -39,6 +39,7 @@ function offense(sim, e, dt) {
   if (e.slot === 'QB') return qbBrain(sim, e, dt);
   if (ball.state === 'air' && ball.kind === 'pitch') { if (ball.to === e.id) return handoffBrain(sim, e, dt); return LINEMEN.has(e.slot) ? lineBrain(sim, e, dt) : runBlock(sim, e, dt); }
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
+  if (c && c.ai.runner && pushPile(sim, e, c)) return;
   // on a run everybody keeps the man he was given until the back is well past the line: that is what holds the lanes open
   if (e.slot === 'RB' && e.ai.decoy !== undefined && decoy(sim, e)) return;
   const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' && (play.kept === undefined || (c.p.z - play.losZ) * play.dir > 1.5) || (c.p.z - play.losZ) * play.dir > 5.5);

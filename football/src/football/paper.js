@@ -1,0 +1,85 @@
+// The part of a game nobody has to play, told in three seconds: the other team's drive, a punt, a kickoff, an extra point.
+// quick-game.js plays it with both rosters and the score and the clock as they stand. Here it becomes a few lines for the
+// screen, the box score gets its numbers, and both teams are put where each play starts, one quick picture after the other.
+//
+// g.paper = { rows, i, t, end, team, plays, yards, out }
+//   row   { how, by, from, off, def, down, togo, ytg, q, clock, y, td, first, good, text, at, points }
+//   out   what it all came to, for the last line      end   where it stands then; end.stopped: he plays the next down himself
+import { quickGame } from './quick-game.js';
+import { OFF, DEF } from './playbook/index.js';
+import { alignSpecial } from './playbook/special.js';
+import { rowOf, addScore } from './stats.js';
+import { FIELD, YD } from '../core/units.js';
+import { clamp } from '../core/math.js';
+
+/** Seconds one line stays: a short list is told calmly, a long one still ends in about three. The last one, where it all led, stays longest. */
+const each = (n) => clamp(2.4 / n, 0.28, 0.7), LAST = 1.3, STOP = 0.75;
+
+/**
+ * Go on without the field, from the situation of the game.
+ * what: null for the plays of whoever has the ball, or 'punt' 'fg' 'try' 'kickoff'. stop(x): this snap is played for real again.
+ */
+export function tell(g, what = null, stop = null) {
+  const sim = g.sim, s = sim.settings, rows = [], t = g.possession, side = (i) => ({ id: sim.teams[i].id, roster: sim.rosters[i] });
+  const r = quickGame({
+    home: side(0), away: side(1), seed: sim.rng.game.int(1, 1e9), minutes: s.quarterLen / 60, weather: sim.weather, lift: 0.6, flags: 0.5, what, stop, each: (x) => rows.push(x),
+    from: { score: g.score, quarter: Math.min(4, g.quarter), clock: g.quarter > 4 ? 999 : Math.max(0.5, g.clock), possession: t, timeouts: g.timeouts, ytg: g.yardsToGoal(), down: Math.max(1, g.down), togo: Math.max(0.5, g.toGoYards()), second: g.receiving2 },
+  });
+  credit(g, r); const end = r.end, D = r.drives[0], last = rows[rows.length - 1], P = { rows, i: -1, t: 0, end, team: t, from: g.quarter, plays: D.plays, yards: D.yards, out: '' };
+  if (last) last.points = [r.score[0] - g.score[0], r.score[1] - g.score[1]];
+  for (const x of rows) { x.text = words(sim, x, g.mine(t)); x.at = x.how === 'try' ? '' : `${NTH[x.down]} & ${x.togo >= x.ytg - 0.5 ? 'goal' : x.togo}, ${spot(sim, t, x.ytg)}`; }
+  if (g.drive && t === g.drive.team && !what) { g.drive.plays += D.plays; g.drive.yards += D.yards; if (!end.stopped) g.drive.result = D.result; }
+  P.over = !end.stopped && g.quarter <= 4 && (end.done || end.q > 4 || g.quarter <= 2 && end.q > 2); // time ran out on them
+  P.out = end.stopped ? '' : P.over ? (g.quarter <= 2 ? 'That is the half' : 'Time runs out') : g.quarter > 4 ? '' : `${g.mine(end.poss) ? 'Your' : `${sim.teams[end.poss].abbr}`} ball at ${spot(sim, end.poss, end.ytg, 'the ')}`;
+  g.paper = P; g.choice = null; g.up = null; g.setPhase('paper'); if (last) step(g); else finish(g);
+}
+/** The next line. Both teams stand where that play begins. */
+function step(g) {
+  const P = g.paper, x = P.rows[++P.i]; P.t = 0;
+  if (x.q > g.quarter && x.q <= 4 && g.quarter !== 2) { g.quarter = x.q; g.attack = -g.attack; } if (g.quarter <= 4) g.clock = Math.max(0, x.clock);
+  if (x.points) for (const i of [0, 1]) if (x.points[i]) addScore(g, i, x.points[i]);
+  if (x.how !== 'try') { const own = 100 - x.ytg; g.los = g.dir * (own - 50) * YD; g.down = x.down; g.first = g.dir * Math.min(FIELD.GOAL_Z, (own + x.togo - 50) * YD); g.ballX = 0; }
+  if (x.off) { g.call.off = OFF[x.off]; g.call.def = DEF[x.def]; g.call.flip = P.i % 2 === 1; g.deploy(); }
+  else if (x.how === 'punt' || x.how === 'fg') { const L = alignSpecial(x.how === 'fg' ? 'fieldgoal' : 'punt', { roomL: FIELD.HALF_W / YD, roomR: FIELD.HALF_W / YD, toGoal: x.ytg }); g.place(g.possession, L.A, g.dir); g.place(1 - g.possession, L.D, -g.dir); g.sim.ball.p.x = 0; g.sim.ball.p.z = g.los; g.placed++; }
+  g.sim.emit('paper', { how: x.how, y: x.y, td: x.td, team: P.team, last: P.i === P.rows.length - 1 });
+}
+export function stepPaper(g, dt) {
+  const P = g.paper, n = P.rows.length, last = P.i >= n - 1; P.t += dt; if (P.t < (last ? (P.end.stopped ? STOP : LAST) : each(n))) return; if (last) finish(g); else step(g);
+}
+/** He has seen enough: straight to the end of the story, and once more: on. */
+export function hurryPaper(g) { const P = g.paper; if (P.i >= P.rows.length - 1) { if (P.t > 0.15) finish(g); return; } while (P.i < P.rows.length - 1) step(g); P.t = 0.5; }
+
+function finish(g) {
+  const P = g.told = g.paper, e = P.end; g.paper = null; g.timeouts = [...e.to]; g.trying = null; g.playClock = 40; g.sinceWhistle = 99; g.ballX = 0; g.clockRunning = false;
+  if (P.over) { g.quarter = P.from <= 2 ? 2 : 4; g.clock = 0; g.setPhase('dead'); return g.endQuarter(); }
+  if (g.quarter > 4 && !e.stopped) return g.shootout(P.team);
+  if (g.quarter <= 4) { if (e.q !== g.quarter) { g.quarter = e.q; g.attack = -g.attack; } g.clock = Math.max(1, e.clock); }
+  g.begin({ t: e.poss, next: 'scrimmage', spot: 100 - e.ytg, line: Math.min(100, 100 - e.ytg + e.togo), x: 0, down: e.down, fresh: !e.stopped });
+}
+
+/** The numbers of the drive go into the box score of the game. */
+function credit(g, r) {
+  for (const i of [0, 1]) { const T = g.box.team[i], x = r.team[i]; for (const k in x) if (typeof T[k] === 'number') T[k] += x[k]; }
+  for (const x of r.players.values()) { const R = rowOf(g.box, { team: x.team, num: x.num, first: x.man.first, last: x.man.last, pos: x.pos }); for (const k in x) if (typeof R[k] === 'number' && k !== 'team' && k !== 'num') R[k] = k.endsWith('Long') ? Math.max(R[k], x[k]) : R[k] + x[k]; }
+}
+
+const NTH = ['', '1st', '2nd', '3rd', '4th'], yd = (n) => `${Math.abs(n)} yard${Math.abs(n) === 1 ? '' : 's'}`;
+const spot = (sim, t, ytg, the = '') => { const own = Math.round(100 - ytg); return own === 50 ? 'midfield' : own < 50 ? `${the}${sim.teams[t].abbr} ${Math.max(1, own)}` : `${the}${sim.teams[1 - t].abbr} ${Math.max(1, 100 - own)}`; };
+/** One line, as short as on a scoreboard. */
+function words(sim, x, his) {
+  const by = x.by?.last || '', from = x.from?.last || '';
+  switch (x.how) {
+    case 'run': return x.td ? `${by} runs it in` : x.y > 0 ? `${by} runs` : x.y < 0 ? `${by} is thrown back` : `${by} is stopped`;
+    case 'scramble': return x.td ? `${by} runs it in himself` : `${by} keeps it`;
+    case 'pass': return x.td ? `${from} to ${by} for the score` : `${from} to ${by}`;
+    case 'inc': return `Incomplete to ${by}`;
+    case 'sack': return `${by} sacks ${from}`;
+    case 'int': return `Intercepted by ${by}`;
+    case 'fumble': return `Fumble, forced by ${by}`;
+    case 'flag': return `Flag on ${sim.teams[x.on].abbr}`;
+    case 'punt': return his ? 'Punted away' : 'They punt';
+    case 'fg': return x.good ? `Field goal from ${x.y}` : `Field goal from ${x.y} is no good`;
+    case 'try': return x.two ? (x.good ? 'Two points' : 'The try for two fails') : x.good ? 'The kick is good' : 'The kick is no good';
+    default: return 'They take a knee';
+  }
+}

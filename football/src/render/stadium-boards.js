@@ -113,9 +113,21 @@ export async function createBoards({ shared, home, away, quality, renderer, open
   const time = (s) => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, nth = (n) => ['1st', '2nd', '3rd', '4th'][n - 1] || 'OT';
   /** What the game says about itself, as pairs of label and the numbers of both teams. */
   const stats = (box) => { const t = box?.team; if (!t || !(t[0].plays + t[1].plays)) return [['FIRST DOWNS', 0, 0], ['RUSHING', 0, 0], ['PASSING', 0, 0], ['TURNOVERS', 0, 0]]; const f = (k) => [Math.round(t[0][k] || 0), Math.round(t[1][k] || 0)]; return [['FIRST DOWNS', ...f('first')], ['RUSHING', ...f('rushYds')], ['PASSING', ...f('passYds')], ['TURNOVERS', (t[0].ints || 0) + (t[0].fumblesLost || 0), (t[1].ints || 0) + (t[1].fumblesLost || 0)]]; };
+  const bigClock = (s, y) => { font(104, 850, 100, 2); g.fillStyle = '#ffd25a'; g.fillText(time(s.clock), W * 0.32, y); }, smallClock = (s, x, y) => { g.fillStyle = '#ffd25a'; font(44, 850, 100, 1); g.fillText(`${nth(s.quarter)} ${time(s.clock)}`, x + 545, y + 34, 220); };
+  // The clock stands in three places. When nothing else has changed three small pictures go to the graphics card, not the whole canvas: 60 KB every second instead of 2.6 MB in the middle of a play.
+  const patches = [[440, 624, 432, 128, '#04060a'], [434, lane(LANES.numbers), 224, LANE, '#080b10'], [W / 2 + 434, lane(LANES.numbers), 224, LANE, '#080b10']].map(([x, y, w, h, ground]) => {
+    const own = document.createElement('canvas'); own.width = w * scale; own.height = h * scale; return { x, y, w, h, ground, pen: own.getContext('2d'), picture: new THREE.Texture(own), to: new THREE.Vector3(x * scale, (H - y - h) * scale, 0) };
+  });
+  function tick(s) {
+    g.textBaseline = 'middle'; g.textAlign = 'center';
+    patches.forEach((p, i) => {
+      texture.generateMipmaps = i === patches.length - 1; if (!i && flash?.full) return; g.fillStyle = p.ground; g.fillRect(p.x, p.y, p.w, p.h); if (i) smallClock(s, p.x - 434, p.y); else bigClock(s, BOARD * (1 - VIDEO[1] / 2) + 10);
+      p.pen.drawImage(c, p.x * scale, p.y * scale, p.w * scale, p.h * scale, 0, 0, p.w * scale, p.h * scale); renderer.copyTextureToTexture(p.picture, texture, null, p.to);
+    });
+  }
   function numbers(s) {
     const y = lane(LANES.numbers); g.fillStyle = '#080b10'; g.fillRect(0, y, W, LANE); g.textBaseline = 'middle';
-    for (const x of [0, W / 2]) { [home, away].forEach((t, i) => { const u = x + 14 + i * 205; g.fillStyle = t.colors.primary; g.fillRect(u, y + 8, 110, 48); g.fillStyle = t.colors.onPrimary; font(36, 850, 75, 1); g.textAlign = 'center'; g.fillText(t.abbr, u + 55, y + 34); g.fillStyle = '#fff'; font(46, 900); g.fillText(String(s.score[i]), u + 155, y + 34); }); g.fillStyle = '#ffd25a'; font(44, 850, 100, 1); g.fillText(`${nth(s.quarter)} ${time(s.clock)}`, x + 545, y + 34, 220); g.fillStyle = home.colors.accent; g.fillRect(x + 670, y + 8, 5, 48); g.fillStyle = '#fff'; font(44, 850, 75, 2); g.fillText(s.down, x + 845, y + 34, 320); }
+    for (const x of [0, W / 2]) { [home, away].forEach((t, i) => { const u = x + 14 + i * 205; g.fillStyle = t.colors.primary; g.fillRect(u, y + 8, 110, 48); g.fillStyle = t.colors.onPrimary; font(36, 850, 75, 1); g.textAlign = 'center'; g.fillText(t.abbr, u + 55, y + 34); g.fillStyle = '#fff'; font(46, 900); g.fillText(String(s.score[i]), u + 155, y + 34); }); smallClock(s, x, y); g.fillStyle = home.colors.accent; g.fillRect(x + 670, y + 8, 5, 48); g.fillStyle = '#fff'; font(44, 850, 75, 2); g.fillText(s.down, x + 845, y + 34, 320); }
   }
   /** The lane that shouts, and the full screen that goes with it. */
   function shoutLane(text, team) {
@@ -139,7 +151,7 @@ export async function createBoards({ shared, home, away, quality, renderer, open
     [home, away].forEach((t, i) => { const y = 20 + i * 166; const sheen = g.createLinearGradient(rx, 0, rx + rw, 0); sheen.addColorStop(0, t.colors.primary); sheen.addColorStop(1, t.colors.dark); g.fillStyle = sheen; g.fillRect(rx, y, rw, 154); if (marks[i]) g.drawImage(marks[i], rx + 14, y + 12, 130, 130); g.textAlign = 'left'; font(72, 850, 75, 1); g.fillStyle = t.colors.onPrimary; g.fillText(t.nick.toUpperCase(), rx + 160, y + 80, rw - 330); g.textAlign = 'right'; font(140, 900, 75, 0); g.fillStyle = '#fff'; g.fillText(String(s.score[i]), rx + rw - 26, y + 86); if (s.ball === i) { g.beginPath(); g.ellipse(rx + rw - 190, y + 80, 20, 12, -0.5, 0, 7); g.fillStyle = '#ffd25a'; g.fill(); } });
     s.stats.forEach(([label, a, b], i) => { const y = 392 + i * 50; g.fillStyle = i % 2 ? '#10141c' : '#161b25'; g.fillRect(rx, y - 24, rw, 47); g.textAlign = 'center'; font(32, 700, 75, 3); g.fillStyle = '#9aa4b2'; g.fillText(label, rx + rw / 2, y + 2); font(38, 850); g.fillStyle = '#fff'; g.fillText(String(a), rx + 66, y + 2); g.fillText(String(b), rx + rw - 66, y + 2); });
     // the line below: quarter, clock, down and distance
-    const by = BOARD * (1 - y0) + 18, bh = BOARD - by - 14; g.fillStyle = '#04060a'; g.fillRect(vx, by, W - vx * 2, bh); g.fillStyle = home.colors.accent; g.fillRect(vx, by, W - vx * 2, 6); g.textAlign = 'center'; font(104, 850, 100, 2); g.fillStyle = '#ffd25a'; g.fillText(time(s.clock), W * 0.32, by + bh / 2 + 8); font(84, 850, 75, 3); g.fillStyle = '#fff'; g.fillText(nth(s.quarter), W * 0.10, by + bh / 2 + 8); g.fillText(s.down, W * 0.66, by + bh / 2 + 8, W * 0.36); font(38, 700, 75, 2); g.fillStyle = '#9aa4b2'; g.fillText('TIMEOUTS', W * 0.90, by + 40); s.timeouts.forEach((n, i) => { for (let k = 0; k < 3; k++) { g.fillStyle = k < n ? '#ffd25a' : '#2a3038'; g.fillRect(W * 0.856 + i * 100 + k * 28, by + 76, 22, 22); } });
+    const by = BOARD * (1 - y0) + 18, bh = BOARD - by - 14; g.fillStyle = '#04060a'; g.fillRect(vx, by, W - vx * 2, bh); g.fillStyle = home.colors.accent; g.fillRect(vx, by, W - vx * 2, 6); g.textAlign = 'center'; bigClock(s, by + bh / 2 + 8); font(84, 850, 75, 3); g.fillStyle = '#fff'; g.fillText(nth(s.quarter), W * 0.10, by + bh / 2 + 8); g.fillText(s.down, W * 0.66, by + bh / 2 + 8, W * 0.36); font(38, 700, 75, 2); g.fillStyle = '#9aa4b2'; g.fillText('TIMEOUTS', W * 0.90, by + 40); s.timeouts.forEach((n, i) => { for (let k = 0; k < 3; k++) { g.fillStyle = k < n ? '#ffd25a' : '#2a3038'; g.fillRect(W * 0.856 + i * 100 + k * 28, by + 76, 22, 22); } });
   }
 
   // ---- the live picture on the big screens: a second, small look at the same scene from the touchline ----
@@ -201,7 +213,7 @@ export async function createBoards({ shared, home, away, quality, renderer, open
 
   // ---- who shows what, and for how long ----
   const PLAN = [[[0, 14], [LANES.slogans, 8], [1, 14], [2, 14], [LANES.numbers, 8]], [[LANES.slogans, 11], [1, 9], [LANES.numbers, 12], [2, 9], [LANES.scores, 10], [0, 9]], [[LANES.numbers, 12], [LANES.slogans, 10], [LANES.scores, 11], [2, 10]]];
-  const at = [0, 0, 0], left = [14, 8, 10]; let flash = null, seconds = 0, shown = '', said = '', chain = null;
+  const at = [0, 0, 0], left = [14, 8, 10]; let flash = null, seconds = 0, shown = '', said = '', chain = null, clockAt = -1, wait = 0;
   function turn(i, dt) {
     const v = show.value[i], list = PLAN[i], shout = flash && (i || flash.full) ? LANES.shout : -1; left[i] -= dt;
     if (shout >= 0) { if (v.x !== shout || v.z) { v.set(shout, shout, 0, 0); left[i] = 0.2; } return; }
@@ -209,16 +221,20 @@ export async function createBoards({ shared, home, away, quality, renderer, open
     if (left[i] <= 0) { at[i] = (at[i] + 1) % list.length; v.y = list[at[i]][0]; v.z = 0.001; left[i] = list[at[i]][1]; }
   }
   show.value.forEach((v, i) => v.set(PLAN[i][0][0], 0, 0, 0)); lanes();
+  /** What the game says now, eight times a second: nobody reads faster. */
+  function read(clock, score, game) {
+    const special = game?.sim?.play?.special, goal = game && game.yardsToGoal?.() <= 10 && Math.abs(game.first) >= 45.7, need = game ? Math.max(1, Math.round(Math.abs(game.first - game.los) / YD)) : 10, down = !game || special || !game.down ? (special === 'kickoff' ? 'KICKOFF' : special ? 'KICK' : home.nick.toUpperCase()) : `${nth(game.down)} & ${goal ? 'GOAL' : need}`;
+    const s = { clock, score, down, quarter: game?.quarter || 1, ball: game ? game.possession : -1, timeouts: game?.timeouts || [3, 3], stats: stats(game?.box) };
+    // a new set of downs, or a third down the crowd should hear about
+    if (game && !special) { const k = `${game.possession} ${game.first?.toFixed?.(1)} ${game.quarter}`; if (chain !== null && k !== chain && k[0] === chain[0] && game.down === 1 && !flash) api.shout('FIRST DOWN', game.possession ? away : home, 3.2, false); chain = k; if (game.down === 3 && game.possession === 1 && said !== `${game.playNo}` && game.phase === 'presnap' && !flash) { said = `${game.playNo}`; api.shout('NOISE', home, 5, false); } }
+    const now = JSON.stringify([s.score, s.down, s.quarter, s.ball, s.timeouts, s.stats, flash?.text]), second = Math.ceil(s.clock);
+    if (now !== shown) { shown = now; clockAt = second; board(s); numbers(s); if (flash) shoutLane(flash.text, flash.team); texture.needsUpdate = true; } else if (second !== clockAt) { clockAt = second; tick(s); }
+  }
   const api = {
     group,
     update(dt, { clock = 0, score = [0, 0], game = null, scene = null, camera = null, focus = { x: 0, z: 0 } } = {}) {
       if (flash && (seconds -= dt) <= 0) { flash = null; shown = ''; } for (let i = 0; i < 3; i++) turn(i, dt);
-      const special = game?.sim?.play?.special, goal = game && game.yardsToGoal?.() <= 10 && Math.abs(game.first) >= 45.7, need = game ? Math.max(1, Math.round(Math.abs(game.first - game.los) / YD)) : 10, down = !game || special || !game.down ? (special === 'kickoff' ? 'KICKOFF' : special ? 'KICK' : home.nick.toUpperCase()) : `${nth(game.down)} & ${goal ? 'GOAL' : need}`;
-      const s = { clock, score, down, quarter: game?.quarter || 1, ball: game ? game.possession : -1, timeouts: game?.timeouts || [3, 3], stats: stats(game?.box) };
-      // a new set of downs, or a third down the crowd should hear about
-      if (game && !special) { const k = `${game.possession} ${game.first?.toFixed?.(1)} ${game.quarter}`; if (chain !== null && k !== chain && k[0] === chain[0] && game.down === 1 && !flash) api.shout('FIRST DOWN', game.possession ? away : home, 3.2, false); chain = k; if (game.down === 3 && game.possession === 1 && said !== `${game.playNo}` && game.phase === 'presnap' && !flash) { said = `${game.playNo}`; api.shout('NOISE', home, 5, false); } }
-      const now = JSON.stringify([Math.ceil(s.clock), s.score, s.down, s.quarter, s.ball, s.timeouts, s.stats, flash?.text]);
-      if (now !== shown) { shown = now; board(s); numbers(s); if (flash) shoutLane(flash.text, flash.team); texture.needsUpdate = true; }
+      if ((wait -= dt) <= 0 || !shown) { wait = 0.12; read(clock, score, game); }
       film(dt, scene, camera, focus); const u = screens.material.uniforms; u.uOn.value = on; u.uShout.value = flash ? (flash.full ? 2 : 1) : 0;
     },
     /** full: the big screens show nothing else either. */

@@ -133,6 +133,12 @@ export class GroundGraphics {
 }
 
 /** The down and the distance, painted on the grass beside the ball like television does: on the colour of the team that has it, thin enough for the blades to show. One textured quad, redrawn only when the words change. */
+/** Blades over painted words, 1024 x 256. Drawn once: 2600 strokes are too many for a moment in which play goes on. */
+let blades = null;
+const grassOver = () => {
+  if (blades) return blades; blades = document.createElement('canvas'); blades.width = 1024; blades.height = 256; const g = blades.getContext('2d'); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.10 + r() * 0.34; g.fillRect(r() * 1024, r() * 256, 1.5 + r() * 3, 4 + r() * 11); } return blades;
+};
 export class TurfWords {
   constructor(parent) { this.parent = parent; this.mesh = null; this.text = ''; }
   hide() { if (this.mesh) this.mesh.visible = false; }
@@ -151,7 +157,6 @@ export class TurfWords {
     const w = Math.min(980, g.measureText(text).width + 150), x0 = 512 - w / 2, slab = (a, b) => { g.beginPath(); g.moveTo(a + 46, 14); g.lineTo(b, 14); g.lineTo(b - 46, 242); g.lineTo(a, 242); g.closePath(); g.fill(); };
     g.globalAlpha = 0.78; g.fillStyle = color; slab(x0, x0 + w); g.globalAlpha = 1; g.fillStyle = ink; slab(x0 - 34, x0 - 14 + 28);
     g.textBaseline = 'middle'; g.textAlign = 'center'; g.setTransform(1, 0, -0.16, 1, 22, 0); g.fillText(text, 512, 139, 860); g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; // the grass pushes through
-    for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.10 + r() * 0.34; g.fillRect(r() * 1024, r() * 256, 1.5 + r() * 3, 4 + r() * 11); } g.globalAlpha = 1; this.tex.needsUpdate = true;
+    g.globalCompositeOperation = 'destination-out'; g.drawImage(grassOver(), 0, 0); this.tex.needsUpdate = true;                              // the grass pushes through
   }
 }

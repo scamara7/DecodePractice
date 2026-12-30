@@ -25,15 +25,15 @@ const REACH = 1.35;         // radius around the pelvis that holds a man in any 
 const LEVELS = 3;
 const TOWEL = (BONES - 1) * 12;     // the last bone
 
-// How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, which
+// How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, from how
+// many on he has seams, marks and a grain (below it nobody could see them, and the programs for him leave them out), which
 // level casts the shadow, and from how many pixels on his cloth comes from the fine file.
 const BUDGET = {
-  low: { finest: 2, near: 520, mid: 150, shadow: 2 },
-  medium: { finest: 5, near: 430, mid: 115, shadow: 2 },
-  high: { finest: 14, near: 330, mid: 90, shadow: 1, fine: 420 },
-  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, fine: 260 },
+  low: { finest: 2, near: 520, mid: 150, close: 520, shadow: 2 },
+  medium: { finest: 5, near: 500, mid: 140, close: 540, shadow: 2 },
+  high: { finest: 14, near: 330, mid: 90, close: 460, shadow: 1, fine: 420 },
+  ultra: { finest: 48, near: 240, mid: 60, close: 460, shadow: 1, fine: 260 },
 };
-const CLOSE = 460;          // from this many pixels on a man has seams, marks and a grain; below it nobody could see them, and the programs for him leave them out
 
 /** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
 export async function loadAthletes(renderer, baseURL) {
@@ -76,6 +76,7 @@ export class AthleteRenderer {
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
+    this.worn = new Array(max).fill('');                      // the look of every man as text
     this.centre = new Float32Array(max * 4);                  // pelvis and size
     this.towel = new Float32Array(max * 6);                   // of each man: how far its end hangs off (x, z), how fast, and his speed a moment ago
     this.order = []; this.distance = new Float32Array(max);
@@ -112,7 +113,9 @@ export class AthleteRenderer {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
     const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
     if (!s) this.stains.set(who, s = [0, 0, 0.6 + ((i * 37) % 10) * 0.08]);
-    this.looks.set(i, look); this.looks.soil(i, s[0], s[1]);
+    const key = JSON.stringify({ ...look, team: look.team?.id });       // before every play all of them are set again, and most have not changed
+    if (key !== this.worn[i]) { this.worn[i] = key; this.looks.set(i, look); } else if (look.name) this.assets.atlas.drawName(String(look.name));
+    this.looks.soil(i, s[0], s[1]);
   }
 
   /** The day the game is played on: wet 0..1. fresh = a new game, clean uniforms. */
@@ -161,7 +164,7 @@ export class AthleteRenderer {
   async see(veil, compile) {
     if (this.veil) return; this.veil = veil; this.paint.thin = athleteMaterials(this.assets.header, this.uniforms, 'thin'); const thin = {};
     for (const kind of ['player', 'staff']) thin[`thin ${kind}`] = this.assets.levels[kind].map((shared, l) => this.addMesh(`thin ${kind} ${l}`, shared, this.paint.thin));
-    try { await compile?.(); Object.assign(this.meshes, thin); this.thin = true; } catch (e) { console.warn('nobody can be seen through', e); }
+    try { await compile?.(); Object.assign(this.meshes, thin); this.thin = this.first = true; } catch (e) { console.warn('nobody can be seen through', e); }
   }
 
   /** Decides who is drawn and how finely, and sends this frame's bones to the GPU. ball: what everybody looks at, {x, y, z}. */
@@ -175,6 +178,7 @@ export class AthleteRenderer {
     const lens = camera.projectionMatrix.elements[5] * this.size.y * 0.5 * 1.9;     // pixels per man at one metre
     order.length = 0;
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.userData.count = 0;
+    if (this.first) { this.first = false; for (const k of ['thin player', 'thin staff']) for (const m of this.meshes[k]) this.put(m, 0, 0.9); }   // nothing of him is seen, but some drivers finish a program only when something is drawn with it: not in the middle of a play
     for (let i = 0; i < this.max; i++) {
       if (!this.visible[i] || !this.posed[i]) { this.level[i] = -1; continue; }
       const o = i * 4, dx = centre[o] - e[12], dy = centre[o + 1] - e[13], dz = centre[o + 2] - e[14];
@@ -193,7 +197,7 @@ export class AthleteRenderer {
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l; const gone = this.thin ? this.veil[i] : 0; if (gone > 0.97) continue; if (gone > 0.02) { this.put(this.meshes[`thin ${this.kind[i]}`][l], i, gone); continue; }
-      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > CLOSE ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
+      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;

@@ -27,12 +27,12 @@ const face = (dir) => (dir > 0 ? 0 : Math.PI);
 // The part of the glass that belongs to the players, -1..1: left, right, bottom, top (who has the rest: src/ui/places.js).
 // low: a man close to the camera, between the thumbs. high: men further up the field. open: nobody's thumb is needed now.
 const GLASS = {
-  tall: { low: [-0.80, 0.80, -0.42, 0.50], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.86, 0.86, -0.34, 0.56] },
+  tall: { low: [-0.50, 0.50, -0.42, 0.50], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.80, 0.80, -0.34, 0.56] }, // (narrow: who does not fit has his sign at the edge, but his own man stays in the middle)
   short: { low: [-0.40, 0.32, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   left: { low: [-0.32, 0.40, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   wide: { low: [-0.60, 0.60, -0.70, 0.62], high: [-0.92, 0.92, -0.66, 0.84], open: [-0.80, 0.80, -0.62, 0.72] }, // only the bar at the lower edge
   read: [-0.85, 0.85, -0.66, 0.84],                       // the man he looks at may run on: he keeps some air beside him
-  passer: [-0.60, 0.60, -0.74, 0.56],                                                                              // and over it his reads
+  passer: [-0.60, 0.60, -0.60, 0.56],                                                                              // and over it his reads
 };
 const glass = (c) => (TALL(c) ? GLASS.tall : c.thumbs ? (c.left ? GLASS.left : GLASS.short) : GLASS.wide);
 const BIG = (c) => !TALL(c) && !c.thumbs; // a television: low and close behind them, the far stand in the picture
@@ -95,7 +95,7 @@ const SHOTS = {
   },
   // He chooses the next play: both lines at the ball, seen from behind his own men, over the cards that lie along the lower edge. side -1: his men are the defense.
   line(c, s) {
-    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, me = s.side > 0 ? c.back || c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
+    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, me = s.side > 0 ? c.deep || c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
     _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(me, w).man(_h, w); return hold(c, s, d > 0 ? k : Math.PI - k, tall ? -0.30 : big ? -0.17 : -0.20, tall ? 58 : big ? 38 : 42, tall ? 8.4 : 8.2, tall ? 13 : 14, 3, ZERO, { keep: 4, most: 17, hy: tall ? 0.3 : 0.4 });
   },
   // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.
@@ -109,8 +109,9 @@ const SHOTS = {
   run(c, s) {
     const tall = TALL(c), big = BIG(c), G = glass(c), r = c.carrier || c.ball, d = c.runDir || c.dir, v = c.carrierV || ZERO, sp = Math.hypot(v.x, v.z), open = openField(c, s, r, d), fast = clamp01((sp - 2) / 7), free = open * fast, fov = (tall ? 64 : big ? 46 : 49) + fast * 7, t = Math.tan((s.fresh ? fov : s.fov) * DEG / 2);
     const turn = clamp(Math.atan2(v.x, Math.max(2.5, v.z * d + 2)) * (0.25 + 0.25 * open), -0.42, 0.42) * fast, head = d > 0 ? turn : Math.PI - turn, side = clamp((v.z * Math.sin(head) - v.x * Math.cos(head)) / 9, -1, 1); // how fast he runs to the right of the picture
+    const alone = open > 0.75 && !c.rivals.length ? 1 : 0, gone = s.gone = s.fresh ? 0 : damp(s.gone || 0, alone, alone ? 1.1 : 3, s.dt); // nobody left before him: the camera falls back and lies down, and the end zone comes
     s.lean = s.fresh ? side : damp(s.lean || 0, side, 3, s.dt); const D = s.fresh ? stand(fov, tall ? 0.19 : 0.30) : s.dist, w = G.low, S = s.sight.round(c.men, r, head, D, s.fresh ? 3.4 : s.high, (w[1] - w[0]) * t * c.aspect * D, 0.5 + 0.5 * s.lean, s.fresh, tall ? 24 * DEG : 16 * DEG);
-    F.clear().man(r, w); company(c, s, r, G.high); return hold(c, s, head + S.turn, -lerp(tall ? 0.37 : big ? 0.22 : 0.22, tall ? 0.27 : big ? 0.13 : 0.15, free), fov, stand(fov, tall ? lerp(0.205, 0.18, free) : lerp(0.33, 0.29, free)), stand(fov, tall ? lerp(0.18, 0.155, free) : lerp(0.285, 0.25, free)), tall ? 7.6 : big ? 5.4 : 6.2, v, { hx: S.side, hy: tall ? 0.8 : big ? 1 : 0.9 });
+    F.clear().man(r, w); company(c, s, r, G.high); return hold(c, s, head + S.turn, -lerp(lerp(tall ? 0.37 : 0.22, tall ? 0.27 : big ? 0.13 : 0.15, free), tall ? 0.20 : 0.10, gone), fov + 5 * gone, stand(fov, (tall ? lerp(0.205, 0.18, free) : lerp(0.33, 0.29, free)) * (1 - 0.16 * gone)), stand(fov, (tall ? lerp(0.18, 0.155, free) : lerp(0.285, 0.25, free)) * (1 - 0.16 * gone)), tall ? 7.6 : big ? 5.4 : 6.2, v, { hx: S.side, hy: tall ? 0.8 : big ? 1 : 0.9 });
   },
   // They took it from us and run at the camera: it goes back before them and never spins round. The runner, and the man who has to stop him.
   back(c, s) {
@@ -223,12 +224,12 @@ export class Director {
   /** Change shot. cut = jump there this frame, else glide. look = an angle from angles.js, path = a move for 'scene'. */
   go(shot, { cut = false, side = this.s.side, seed = 0, force = false, look = null, path = null } = {}) {
     if (this.shot === shot && !force) return;
-    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.side0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
+    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.gone = 0; s.dyaw = undefined; s.yaw0 = undefined; s.side0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
     if (cut) this.cuts++;
   }
-  /** Impulse in newton seconds: a big tackle is around 400 to 900. */
-  hit(impulse, dist) { this.trauma = Math.min(1, this.trauma + clamp01((impulse - 180) / 900) * clamp01(1.4 - dist / 40)); this.push(0.7 * clamp01((impulse - 330) / 600)); }
-  /** A short push into the picture: he has it, that hurt. k 0..1 */
+  /** Impulse in newton seconds: a big tackle is around 400 to 900. Shakes only: the push along the force is src/app/impact.js's. */
+  hit(impulse, dist) { this.trauma = Math.min(1, this.trauma + clamp01((impulse - 180) / 900) * clamp01(1.4 - dist / 40)); }
+  /** A short push into the picture: he has it. k 0..1 */
   push(k) { this.punch = Math.max(this.punch, k); }
   /** In a curve the camera leans like a man on a motorcycle: with the sideways force on whoever it follows, never more than three degrees. */
   roll(dt, v, cut) {

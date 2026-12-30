@@ -12,7 +12,7 @@ import { SLOT } from './athlete-look.js';
 import { PROPS, propGeometry } from './sideline-props.js';
 
 const HALF_PI = Math.PI / 2, X = FIELD.HALF_W, TEN = 10 * YD;
-const HOW_MANY = { low: 12, medium: 24, high: 50, ultra: 64 };
+const HOW_MANY = { low: 10, medium: 22, high: 46, ultra: 52 };
 
 // ---- postures ---------------------------------------------------------------------------------------------------
 // Metres for a man of 1.88 m in his own frame: x to his left, y up, z ahead. Hands hang from the chest: they are given for a
@@ -92,9 +92,9 @@ export function sidelinePeople(home, away) {
 // ---- clothes --------------------------------------------------------------------------------------------------------
 const col = new THREE.Color();
 /** The athlete look of a coach, repainted: what the look table does not know is written into its rows directly. */
-function dress(people, i, m, home) {
+function dress(people, i, m, home, kits) {
   const t = m.team || home, c = t.colors, s = m.seed;
-  if (m.wears === 'kit') { people.setLook(i, { kind: 'player', team: t, kit: m.side ? 'away' : 'home', number: m.number, pos: m.bulk > 0.6 ? 'G' : 'WR', height: m.height, bulk: m.bulk, skin: m.skin, helmet: false, sleeves: s < 0.3 ? 1 : 0, towel: s > 0.7 }); return; }
+  if (m.wears === 'kit') { people.setLook(i, { kind: 'player', team: t, kit: kits[m.side], number: m.number, pos: m.bulk > 0.6 ? 'G' : 'WR', height: m.height, bulk: m.bulk, skin: m.skin, helmet: !!m.helmet, sleeves: s < 0.3 ? 1 : 0, towel: s > 0.7 }); return; }
   people.setLook(i, { kind: 'coach', team: t, height: m.height, bulk: m.bulk, skin: m.skin, cap: m.wears !== 'mascot' && !(m.wears === 'press' && s < 0.25), headset: !!JOBS[m.job].headset });
   const d = people.looks.data, at = (slot) => (i * SLOTS_ROW + slot) * 4, put = (slot, h) => { col.set(h); d[at(slot)] = col.r; d[at(slot) + 1] = col.g; d[at(slot) + 2] = col.b; };
   const suit = (top, trousers, cap, trim, long, mark = false, shoe = '#17181a') => {
@@ -152,14 +152,14 @@ function bend(m) {
 }
 
 // ---- everybody together ----------------------------------------------------------------------------------------------
-/** athletes: the renderer of the players, whose bodies and pictures are shared. */
-export function createSidelinePeople({ athletes, home, away, quality, scene }) {
-  const list = sidelinePeople(home, away).slice(0, HOW_MANY[quality] ?? 50), people = new AthleteRenderer(athletes.assets, { max: list.length, quality: quality === 'ultra' ? 'high' : quality }); people.group.name = 'sideline people'; SLOTS_ROW = people.looks.data.length / people.looks.texture.image.height / 4;
+/** athletes: the renderer of the players, whose bodies and pictures are shared. kits: what both teams wear today. spare: rows for men who sit for a photograph. */
+export function createSidelinePeople({ athletes, home, away, quality, scene, kits = ['home', 'away'], spare = 0 }) {
+  const list = sidelinePeople(home, away).slice(0, HOW_MANY[quality] ?? 50), people = new AthleteRenderer(athletes.assets, { max: list.length + spare, quality: quality === 'ultra' ? 'high' : quality }); people.group.name = 'sideline people'; SLOTS_ROW = people.looks.data.length / people.looks.texture.image.height / 4;
   const rnd = (() => { let k = 4211; return () => { k = (k * 48271) % 2147483647; return k / 2147483647; }; })();
   const props = new THREE.BatchedMesh(list.reduce((n, m) => n + (JOBS[m.job].gear?.length || 0), 0) + 1, ...propGeometry.size(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide })); props.name = 'sideline gear'; props.frustumCulled = false; props.castShadow = props.receiveShadow = true;
   const shapes = Object.fromEntries(Object.entries(PROPS).map(([k]) => [k, props.addGeometry(propGeometry(k))])), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const men = list.map((m, i) => {
-    const job = JOBS[m.job], first = posture(job.does[Math.floor(m.seed * job.does.length)]); dress(people, i, m, home);
+    const job = JOBS[m.job], first = posture(job.does[Math.floor(m.seed * job.does.length)]); dress(people, i, m, home, kits);
     const o = { ...m, i, name: m.job, job, scale: m.height / REF_HEIGHT, W: makeWorldPose(), now: first.slice(), aim: first, t: m.seed * 50, until: m.seed * job.every, home: { x: m.x, z: m.z, yaw: m.yaw }, goal: 0, along: 0, pace: 0, phase: m.seed * 6, hop: 0, gaze: 0, tip: 0, dt: 0, see: [0, 1, 0], mood: 0, moodT: 0, gear: [] };
     for (const g of job.gear || []) { const id = props.addInstance(shapes[g]), p = PROPS[g], c = m.team?.colors; props.setColorAt(id, col.set(p.color?.(c || home.colors, m) || '#ffffff')); o.gear.push({ id, bone: B[p.bone], at: new THREE.Matrix4().compose(new THREE.Vector3(...(p.at || [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p.turn || [0, 0, 0]))), p.pads && m.wears === 'kit' ? new THREE.Vector3(...p.pads) : one).premultiply(new THREE.Matrix4().makeTranslation(...(p.pads && m.wears === 'kit' ? p.over : [0, 0, 0]))) }); }
     people.setVisible(i, true); return o;
@@ -177,7 +177,8 @@ export function createSidelinePeople({ athletes, home, away, quality, scene }) {
     // where he is going, and what he looks at
     // (beside the field he goes along the sideline, behind the end line along that)
     const ends = Math.abs(m.home.z) > FIELD.END_Z, goal = m.chain ? chain[m.chain] : job.follow ? clamp(focus.z + m.home.z * 0.35, -40, 40) - m.home.z : job.beat && m.moodT > 0 && m.mood > 0 ? -m.home.x * 2 : m.goal, way = goal - m.along, want = Math.abs(way) < (job.walk && m.pace < 0.05 ? 0.5 : 0.06) ? 0 : Math.sign(way) * Math.min(Math.abs(way) * 1.6 + 0.2, m.chain || job.beat ? 5.5 : job.follow ? 3.4 : 1.15);
-    const going = damp(m.going || 0, want, 6, dt); m.going = going; m.along += going * dt; m[ends ? 'x' : 'z'] = m.home[ends ? 'x' : 'z'] + m.along; m.pace = Math.abs(going); m.phase += dt * (m.pace > 0.03 ? 3.4 + m.pace * 2.2 : 0);
+    const going = damp(m.going || 0, want, 6, dt); m.going = going; m.along += going * dt; m[ends ? 'x' : 'z'] = m.home[ends ? 'x' : 'z'] + m.along; m.pace = Math.abs(going); if (!ends && !m.chain) { m.back = damp(m.back || 0, 1 - smoothstep(1.4, 4.6, Math.hypot(focus.x - m.home.x, focus.z - m.z)), 5, dt); m.x = m.home.x + Math.sign(m.home.x) * m.back * 1.6; }      // here comes the ball carrier: back!
+    m.phase += dt * (m.pace > 0.03 ? 3.4 + m.pace * 2.2 : 0);
     const ballYaw = Math.atan2(focus.x - m.x, focus.z - m.z), rest = m.home.yaw, facing = m.pace > 0.45 ? (going > 0 ? 0 : Math.PI) + (ends ? HALF_PI : 0) : job.watch || job.seat || m.name === 'tablet' || job.beat ? rest : rest + clamp(angleDiff(ballYaw, rest), -1.2, 1.2) * (m.name.startsWith('photo') || m.name === 'tv' || m.name === 'dish' ? 1 : 0.7);
     m.yaw += angleDiff(facing, m.yaw) * (1 - Math.exp(-4 * dt));
     if (job.watch || m.name === 'tablet') { m.see[0] = m.x + Math.sin(rest + Math.sin(m.t * 0.21 + m.seed * 9) * 0.8) * 8; m.see[1] = job.watch ? 4 : 1; m.see[2] = m.z + Math.cos(rest + Math.sin(m.t * 0.21 + m.seed * 9) * 0.8) * 8; } else { m.see[0] = focus.x; m.see[1] = 1.2; m.see[2] = focus.z; }
@@ -186,6 +187,15 @@ export function createSidelinePeople({ athletes, home, away, quality, scene }) {
     group: people.group, props, count: list.length, men,
     /** The chain crew carries what the sideline draws: metres up the field for the down box and for the chain. */
     walk(box, line) { chain.box = box; chain.line = line; },
+    /** What both teams wear from now on. */
+    dress(next) { kits = next; for (const m of men) if (m.wears === 'kit') dress(people, m.i, m, home, kits); },
+    /** For photographs (sideline-squad.js): man k of the spare rows stands still in a posture. fresh: he puts his clothes on. */
+    sit(k, m, name, fresh) {
+      const i = list.length + k, team = m.side ? away : home; if (fresh) dress(people, i, { ...m, team }, home, kits); people.setVisible(i, true);
+      const o = { ...m, job: JOBS[m.job], scale: m.height / REF_HEIGHT, W: makeWorldPose(), now: posture(name), t: m.seed * 50, pace: 0, phase: 0, hop: 0, gaze: 0, tip: 0, dt: 9, see: [m.x * 0.4, 1.2, m.z + (m.seed - 0.5) * 16] }; bend(o); people.setPose(i, o.W);
+    },
+    pose(lens) { for (const m of men) people.setVisible(m.i, false); people.update(lens); },
+    leave() { for (let i = list.length; i < people.max; i++) people.setVisible(i, false); },
     /** good: +1 for a moment of the home team, -1 for the visitors. */
     react(kind, good = 1) {
       const long = { touchdown: 6, turnover: 4.5, sack: 2.8, bigplay: 2.6, score: 3.5 }[kind] || (kind === 'groan' ? 2 : 0); if (!long) return; if (kind === 'groan') good = -good;

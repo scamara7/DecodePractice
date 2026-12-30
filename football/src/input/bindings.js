@@ -2,11 +2,13 @@
 // interface reads it to draw prompts and the remapping screen, so the two can never disagree.
 //
 // A control has an id, the action it sends, the group (moment of play) it belongs to, a default key and a default pad
-// button. `only` narrows it to one HUD mode, `in` wakes it in one more. The same key may serve several controls as long as no moment
-// needs both. On a pad the right trigger is sprint, except for a quarterback in the pocket, where it throws.
+// button. `alt` is a second key that does the same as long as it has not been given to anything else. `only` narrows a control to one
+// HUD mode, `in` wakes it in one more. The same key may serve several controls as long as no moment needs both.
 //
-// The five men a quarterback can throw to have a button each. On a pad they are given out by where the men stand, from
-// left to right, the back at the bottom (hands() below); on a keyboard the number is the number of the read.
+// The five men a quarterback can throw to have a button each, given out by where they stand, from left to right, the back at the
+// bottom (hands() below): X Y B A and RB on a pad, and the letters that lie the same way, J I L K and O, on a keyboard. The right
+// hand keeps to these letters: with the ball under his arm they are the moves. On a pad the right trigger is sprint; with "Pro
+// passing" it throws from the pocket.
 
 export const GROUPS = [
   { id: 'move', label: 'Moving' },
@@ -37,43 +39,44 @@ export const CONTROLS = [
   { id: 'protect', label: 'Protection', group: 'line', key: 'KeyC', pad: 'LB', ui: 'protection', only: 'offPre' },
   { id: 'flip', label: 'Flip the play', group: 'line', key: 'KeyF', pad: 'RB', ui: 'flip', only: 'offPre' },
   { id: 'preEyes', label: 'Choose the first read', group: 'line', key: 'KeyE', pad: 'RSTICK', action: 'nextRead', only: 'offPre' },
-  { id: 'preSwitch', label: 'Switch defender', group: 'line', key: 'KeyQ', pad: 'B', action: 'switch', only: 'defPre' },
+  { id: 'preSwitch', label: 'Switch defender', group: 'line', key: 'KeyJ', alt: 'KeyQ', pad: 'B', action: 'switch', only: 'defPre' },
   { id: 'coverage', label: 'Coverage', group: 'line', key: 'KeyC', pad: 'Y', ui: 'coverage', only: 'defPre' },
   { id: 'deepMan', label: 'Take the deep man', group: 'line', key: 'KeyE', pad: 'LB', action: 'deepMan', only: 'defPre' },
 
-  { id: 'charge', label: 'Throw (hold, let go)', group: 'pass', key: 'Space', pad: 'RT', hold: true, start: 'chargeStart', end: 'chargeEnd' },
-  { id: 'man1', label: 'Throw to the first man', group: 'pass', key: 'Digit1', pad: 'X', hold: true, man: 1 },
-  { id: 'man2', label: 'Throw to the second man', group: 'pass', key: 'Digit2', pad: 'Y', hold: true, man: 2 },
-  { id: 'man3', label: 'Throw to the third man', group: 'pass', key: 'Digit3', pad: 'B', hold: true, man: 3 },
-  { id: 'man4', label: 'Throw to the back', group: 'pass', key: 'Digit4', pad: 'A', hold: true, man: 4 },
-  { id: 'man5', label: 'Throw to the fifth man', group: 'pass', key: 'Digit5', pad: 'LT', hold: true, man: 5 },
+  { id: 'charge', label: 'Throw where he looks (hold, let go)', group: 'pass', key: 'Space', pad: 'RT', hold: true, start: 'chargeStart', end: 'chargeEnd' },
+  { id: 'man1', label: 'Throw to the man on the left', group: 'pass', key: 'KeyJ', alt: 'Digit1', pad: 'X', hold: true, man: 1 },
+  { id: 'man2', label: 'Throw to the next man', group: 'pass', key: 'KeyI', alt: 'Digit2', pad: 'Y', hold: true, man: 2 },
+  { id: 'man3', label: 'Throw to the man on the right', group: 'pass', key: 'KeyL', alt: 'Digit3', pad: 'B', hold: true, man: 3 },
+  { id: 'man4', label: 'Throw to the back', group: 'pass', key: 'KeyK', alt: 'Digit4', pad: 'A', hold: true, man: 4 },
+  { id: 'man5', label: 'Throw to the fifth man', group: 'pass', key: 'KeyO', alt: 'Digit5', pad: 'RB', hold: true, man: 5 },
   { id: 'keep', label: 'Keep it (read option)', group: 'pass', key: 'Space', pad: 'X', action: 'keep', only: 'mesh', in: 'mesh' },
-  { id: 'nextRead', label: 'Next read', group: 'pass', key: 'KeyE', pad: 'RB', action: 'nextRead' },
-  { id: 'prevRead', label: 'Previous read', group: 'pass', key: 'KeyQ', pad: 'LB', action: 'prevRead' },
-  { id: 'pumpfake', label: 'Pump fake', group: 'pass', key: 'KeyC', pad: 'UP', action: 'pumpfake' },
+  { id: 'nextRead', label: 'Next read', group: 'pass', key: 'KeyE', pad: 'RIGHT', action: 'nextRead' },
+  { id: 'prevRead', label: 'Previous read', group: 'pass', key: 'KeyQ', pad: 'LEFT', action: 'prevRead' },
+  { id: 'pumpfake', label: 'Pump fake', group: 'pass', key: 'KeyC', pad: 'LB', action: 'pumpfake' },
   { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'LS', action: 'tuck', in: 'mesh' },
   { id: 'throwAway', label: 'Throw it away', group: 'pass', key: 'KeyF', pad: 'RS', action: 'throwAway' },
 
-  { id: 'jukeL', label: 'Juke left', group: 'run', key: 'KeyQ', pad: 'RSTICK', action: 'jukeL' },
-  { id: 'jukeR', label: 'Juke right', group: 'run', key: 'KeyE', pad: 'RSTICK', action: 'jukeR' },
-  { id: 'truck', label: 'Lower the pads', group: 'run', key: 'KeyR', pad: 'LB', action: 'truck' },
-  { id: 'stiffarm', label: 'Stiff arm', group: 'run', key: 'KeyF', pad: 'A', action: 'stiffarm' },
-  { id: 'spin', label: 'Spin', group: 'run', key: 'KeyC', pad: 'B', action: 'spin' },
-  { id: 'hurdle', label: 'Hurdle', group: 'run', key: 'Space', pad: 'Y', action: 'hurdle' },
+  { id: 'skill', label: 'Best move', group: 'run', key: 'Space', pad: '', action: 'skill' },
+  { id: 'jukeL', label: 'Juke left', group: 'run', key: 'KeyJ', alt: 'KeyQ', pad: 'RSTICK', action: 'jukeL' },
+  { id: 'jukeR', label: 'Juke right', group: 'run', key: 'KeyL', alt: 'KeyE', pad: 'RSTICK', action: 'jukeR' },
+  { id: 'truck', label: 'Lower the pads', group: 'run', key: 'KeyK', alt: 'KeyR', pad: 'LB', action: 'truck' },
+  { id: 'stiffarm', label: 'Stiff arm', group: 'run', key: 'KeyO', alt: 'KeyF', pad: 'A', action: 'stiffarm' },
+  { id: 'spin', label: 'Spin', group: 'run', key: 'KeyU', alt: 'KeyC', pad: 'B', action: 'spin' },
+  { id: 'hurdle', label: 'Hurdle', group: 'run', key: 'KeyI', pad: 'Y', action: 'hurdle' },
   { id: 'dive', label: 'Dive', group: 'run', key: 'KeyV', pad: 'X', action: 'dive' },
   { id: 'slide', label: 'Slide', group: 'run', key: 'KeyX', pad: 'RB', action: 'slide' },
 
   { id: 'catchSecure', label: 'Secure it', group: 'catch', key: 'Space', pad: 'A', action: 'catchSecure' },
-  { id: 'catchHigh', label: 'High point', group: 'catch', key: 'KeyR', pad: 'Y', action: 'catchHigh' },
-  { id: 'catchRun', label: 'Catch on the run', group: 'catch', key: 'KeyF', pad: 'X', action: 'catchRun' },
+  { id: 'catchHigh', label: 'High point', group: 'catch', key: 'KeyI', alt: 'KeyR', pad: 'Y', action: 'catchHigh' },
+  { id: 'catchRun', label: 'Catch on the run', group: 'catch', key: 'KeyL', alt: 'KeyF', pad: 'X', action: 'catchRun' },
 
   { id: 'tackle', label: 'Wrap up', group: 'def', key: 'Space', pad: 'A', action: 'tackle' },
-  { id: 'hitstick', label: 'Big hit', group: 'def', key: 'KeyR', pad: 'RSTICK', action: 'hitstick' },
-  { id: 'switch', label: 'Switch defender', group: 'def', key: 'KeyQ', pad: 'B', action: 'switch' },
-  { id: 'strip', label: 'Go for the ball', group: 'def', key: 'KeyF', pad: 'RB', action: 'strip', only: 'def' },
-  { id: 'swat', label: 'Swat', group: 'def', key: 'KeyF', pad: 'RB', action: 'swat', only: 'air' },
-  { id: 'pick', label: 'Play the ball', group: 'def', key: 'KeyE', pad: 'Y', action: 'pick' },
-  { id: 'defDive', label: 'Dive tackle', group: 'def', key: 'KeyV', pad: 'X', action: 'dive' },
+  { id: 'hitstick', label: 'Big hit', group: 'def', key: 'KeyK', alt: 'KeyR', pad: 'RSTICK', action: 'hitstick' },
+  { id: 'switch', label: 'Switch defender', group: 'def', key: 'KeyJ', alt: 'KeyQ', pad: 'B', action: 'switch' },
+  { id: 'strip', label: 'Go for the ball', group: 'def', key: 'KeyL', alt: 'KeyF', pad: 'RB', action: 'strip', only: 'def' },
+  { id: 'swat', label: 'Swat', group: 'def', key: 'KeyL', alt: 'KeyF', pad: 'RB', action: 'swat', only: 'air' },
+  { id: 'pick', label: 'Play the ball', group: 'def', key: 'KeyI', alt: 'KeyE', pad: 'Y', action: 'pick' },
+  { id: 'defDive', label: 'Dive tackle', group: 'def', key: 'KeyU', alt: 'KeyV', pad: 'X', action: 'dive' },
 
   { id: 'kick', label: 'Start, set, strike', group: 'kick', key: 'Space', pad: 'A', action: 'kick' },
   { id: 'fairCatch', label: 'Fair catch', group: 'field', key: 'Space', pad: 'Y', action: 'fairCatch' },
@@ -122,12 +125,15 @@ export function awake(mode, side = 'O') {
   return CONTROLS.filter((c) => c.in === mode || g.includes(c.group) && (!c.only || c.only === mode));
 }
 
+/** What a key does now. A key the player has given to something is that and nothing else; only then does a second key count. */
+export function controlFor(keys, code, mode, side) { const list = awake(mode, side); return list.find((c) => keys[c.id] === code) || list.find((c) => c.alt === code); }
+
 /**
  * Which of the five throwing buttons belongs to whom: men = [{ id, u, back }] with u from left to right. The back is at the bottom,
- * the others lie under the thumb as they stand on the field; a fourth one out wide on the left is on the trigger of that side.
+ * the others lie under the thumb as they stand on the field; a fourth one out wide on the right is on the shoulder of that side.
  */
 export function hands(men, out = new Map()) {
-  out.clear(); const back = men.find((m) => m.back), wide = men.filter((m) => m !== back).sort((a, b) => a.u - b.u), way = [[], [1], [1, 3], [1, 2, 3], [5, 1, 2, 3], [5, 1, 2, 4, 3]][Math.min(5, wide.length)];
+  out.clear(); const back = men.find((m) => m.back), wide = men.filter((m) => m !== back).sort((a, b) => a.u - b.u), way = [[], [1], [1, 3], [1, 2, 3], [1, 2, 3, 5], [1, 2, 4, 3, 5]][Math.min(5, wide.length)];
   wide.slice(0, 5).forEach((m, i) => out.set(m.id, way[i])); if (back) out.set(back.id, wide.length < 5 ? 4 : 0); return out;
 }
 

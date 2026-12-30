@@ -1,6 +1,6 @@
 """The jersey: cut from the offset surface of body plus pads, given its real lengths, draped, then draped again as a finer
-cloth. Modern jerseys are stretch fabric worn a size too small: smooth over the pads and the lats, with pulling folds out of
-the armpits and a little spare length that gathers above the waistband.
+cloth. Modern jerseys are stretch fabric: smooth and tight over the pads, with pulling folds out of the armpits. Below the
+pads they hang in small upright folds, and the spare length bags over the waistband.
 
 The rest lengths come from the same garment with the arms raised, which is how a jersey is really cut."""
 import os
@@ -84,7 +84,7 @@ def raised(v, tri, degrees=30):
     return wt.skin(v, W, loc)
 
 
-def rest_shape(v, tri, slack=0.065, belly=-0.02, sleeve=0.86, lift=34):
+def rest_shape(v, tri, slack=0.15, belly=0.05, sleeve=0.90, lift=34):
     """Positions whose edge lengths are the garment's real lengths."""
     x, y = v[:, 0], v[:, 1]
     # The sleeve narrows to an elastic hem around the arm.
@@ -92,7 +92,7 @@ def rest_shape(v, tri, slack=0.065, belly=-0.02, sleeve=0.86, lift=34):
     axis[:, 0] *= np.sign(x)
     k = 1 - (1 - sleeve) * ramp(along(v), 0.055, SLEEVE - 0.010) * (np.abs(x) > 0.19)
     r = axis + (v - axis) * k[:, None]
-    # Spare length between the pads and the waistband in a cloth that is snug around the trunk.
+    # Spare length between the pads and the waistband, a little spare width around the ribs.
     hi = 1.33
     r = raised(r, tri, lift)
     r[:, 1] += np.where(y < hi, -(hi - np.maximum(y, BELT)) * slack, 0)

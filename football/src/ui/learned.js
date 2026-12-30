@@ -40,18 +40,19 @@ export const TIPS = [
     touch: 'He throws where he looks. Tap another number first.', pad: 'He throws where he looks. {nextRead} is the next man.', keys: 'He throws where he looks. {nextRead} is the next man.' },
   { id: 'mesh', at: ['option'], knows: [['keep', 'tuck'], 2], touch: 'Watch the ringed man. He comes for the back: Keep. He waits: do nothing.', all: 'Watch the ringed man. He comes for the back: {keep}. He waits: do nothing.' },
   { id: 'rpo', at: ['rpo'], knows: [['chargeTo', 'chargeEnd'], 9], all: 'Watch the ringed man. He goes for the run: throw behind him.' },
-  { id: 'motion', at: ['pass'], after: ['chargeEnd', 4], knows: [['motion'], 1], touch: 'Motion sends a man across. Somebody runs with him: they play man.', all: '{motion} sends a man across. Somebody runs with him: man coverage.' },
-  { id: 'jaws', at: ['pass'], after: ['chargeEnd', 1], all: 'Brackets wide apart: he is open. Shut: he is covered.', pad: 'The ring round a button fills up as he comes open.' },
-  { id: 'touch', at: ['pass'], after: ['chargeEnd', 2], all: 'A short hold floats the ball. A long hold drills it.' },
+  { id: 'motion', at: ['pass'], after: ['chargeEnd', 4], knows: [['motion'], 1], touch: 'Change, then Motion: if somebody runs with him, they play man.', all: '{motion} sends a man across. Somebody runs with him: man coverage.' },
+  { id: 'open', at: ['pass'], after: ['chargeEnd', 1], touch: 'Green ring: he is open. Yellow: half a step. Red: covered.', all: 'The ring round a button fills up as he comes open.', pro: { touch: 'Brackets wide apart: he is open. Shut: he is covered.', keys: 'Brackets wide apart: he is open. Shut: he is covered.' } },
+  { id: 'touch', at: ['pass'], after: ['chargeEnd', 2], all: 'A tap floats the ball. Hold it longer and he drills it.' },
   { id: 'away', at: ['pass'], after: ['chargeEnd', 3], knows: [['throwAway', 'tuck'], 1],
     touch: 'Nobody open? Run with your left thumb.', pro: { touch: 'Nobody open? Slide off Throw: down is away, left is run.' }, pad: 'Nobody open? {throwAway} throws it away, {tuck} runs.', keys: 'Nobody open? {throwAway} throws it away, {tuck} runs.' },
   { id: 'catch', at: ['pass'], after: ['chargeEnd', 4], knows: [['catchHigh', 'catchSecure', 'catchRun'], 2],
-    touch: 'In the air you are the receiver. Secure holds on in a crowd.', all: 'In the air you are the receiver. {catchSecure} holds on in a crowd.' },
+    touch: 'In the air you are the receiver. Swipe up: he jumps for it.', all: 'In the air you are the receiver. {catchSecure} holds on in a crowd.' },
   { id: 'route', at: ['pass'], after: ['chargeEnd', 6], knows: [['hotRoute'], 1],
-    touch: 'Before the snap, tap a receiver to change his route.', all: 'Before the snap you can change a route: point at the man.' },
+    touch: 'Change, then tap a man: he gets another route.', all: 'Before the snap you can change a route: point at the man.' },
   { id: 'moves', at: ['run'], after: ['stick', 1], knows: [MOVES, 6], slack: 2, lost: (did, saw) => saw.run > 1.2 && !MOVES.some((a) => did.has(a)),
     touch: 'Right thumb: swipe sideways to juke, down to run him over, up to jump.', again: 'A man in the way? Swipe past him with your right thumb.',
     pad: 'Right stick: sideways jukes, up runs him over, down spins.', keys: '{jukeL} {jukeR} juke, {truck} runs him over, {spin} spins.' },
+  { id: 'timing', at: ['run'], after: ['move', 3], all: 'Wait with the move until he is almost on you. Too early is wasted.' },
   { id: 'tackle', at: ['defense'], knows: [STOPS, 5], slack: 3, lost: (did, saw) => saw.def > 1.5 && !STOPS.some((a) => did.has(a)),
     touch: 'Get close, then Wrap up. Flick it up for the big hit.', again: 'Run at the ball. When you can touch him, tap Wrap up.',
     pad: 'Get close, then {tackle}. Right stick up is the big hit.', keys: 'Get close, then {tackle}. {hitstick} is the big hit.' },
@@ -82,7 +83,7 @@ export function createTips(learned) {
   let at = '', play = null, wait = 0, stood = 0, now = null, left = 0, gave = null, live = false, turn = 0; const did = new Set(), saw = {}, lost = new Set(), missed = {};
   const give = (t) => { const n = learned.count(`tip.${t.id}`); now = t; now.plain = n > 0 && !!t.again; left = null; gave = play; lost.delete(t.id); learned.did(`tip.${t.id}`); };
   return {
-    did(name) { did.add(name); learned.did(name); stood = 0; if (now?.knows?.[0].includes(name)) now = null; },
+    did(name) { did.add(name); learned.did(name); if (MOVES.includes(name)) learned.did('move'); stood = 0; if (now?.knows?.[0].includes(name)) now = null; },
     /** m: { at: moment or '', mode, live, play: any number that changes with the play, how: 'auto' | 'on' | 'off', device, pro: he passes the long way } -> { id, text } or null. busy: its place is taken. */
     update(m, dt, busy = false) {
       if (m.play !== play) { play = m.play; did.clear(); for (const k in saw) delete saw[k]; }

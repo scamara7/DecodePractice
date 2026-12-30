@@ -116,7 +116,7 @@ function check() {
   const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().replace(/\s+/g, '.')} "${(e.textContent || '').trim().slice(0, 24)}"`;
   const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX)) return p; return null; };
   for (const e of root.querySelectorAll('.ui *')) {
-    if (e.closest('svg, .wipe, .moment, .ticks, .bug-ruler, .mark, .film-rule, .slide-r, .gauge-r, .pix-r, .km, .bug .tos') || !seen(e)) continue;
+    if (e.closest('svg, .wipe, .mo, .ticks, .bug-ruler, .mark, .film-rule, .slide-r, .gauge-r, .pix-r, .km, .bug .tos') || !seen(e)) continue;
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (own && (e.scrollWidth > e.clientWidth + 2) && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis') out.push(`cut: ${name(e)} ${e.scrollWidth}>${e.clientWidth}`);
     if (own && !scroller(e)) { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push(`off screen: ${name(e)} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); }

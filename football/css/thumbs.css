@@ -38,7 +38,7 @@
 .ui.mouse .kc:hover { background: #33363d; } .ui.mouse .kc.main:hover { background: #ffd83a; } .kc:active { background: var(--paper); color: var(--ink); }
 [data-layout=wide] .legend .kc:not(.main) { padding-left: .3rem; }
 /* the Snap button lies in the corner below: the rest stands on it */
-.snapping .legend { bottom: calc(var(--sb) + 8.9rem); left: calc(var(--sl) + .5rem); }
+.snapping .legend { bottom: calc(var(--sb) + 8.9rem); left: calc(var(--sl) + .5rem); } [data-layout=short] .snapping .legend { bottom: calc(var(--sb) + 6.7rem); left: calc(var(--sl) + .8rem); } [data-layout=wide] .snapping .legend { bottom: calc(var(--bug-y) + 5.7rem); left: calc(var(--sl) + 1.6rem); } @media (max-width: 1240px) { [data-layout=wide] .snapping .legend { bottom: calc(var(--over) + 5.7rem); left: calc(var(--sl) + .8rem); } }
 .ui.mouse :is(.bd, .mk-hit) { cursor: pointer; } .ui.mouse .bd:hover .bd-c { transform: scale(1.1); }
 
 /* ---- the moves: which way is which ----

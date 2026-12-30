@@ -53,7 +53,7 @@ void paintHead(inout Paint o, inout Where w) {
   }`}
   ${close ? '' : 'beards *= smoothstep(0.20, 0.95, beards);'} scalp = mix(scalp, vec3(1.0, 1.0, 0.45), crown);
   float cut = w.hairKind == 0 ? scalp.r * 0.30 : w.hairKind == 2 ? scalp.g : w.hairKind == 4 ? scalp.b : scalp.r, beard = w.beardKind == 0 ? 0.0 : w.beardKind == 1 ? beards.r * 0.75 : w.beardKind == 2 ? beards.g : w.beardKind == 3 ? beards.b : beards.b * step(1.698, p.y), hairy = max(cut, beard);
-  o.color = mix(o.color, mix(hair * 0.85, w.skin.rgb * 0.22, beard > cut ? 0.6 : 0.0), hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin = 1.0 - hairy;      // a grey man's beard is not white paint: skin shows between the hairs
+  o.color = mix(o.color, mix(hair * 0.85, w.skin.rgb * 0.22, beard > cut ? 0.6 + 0.2 * clamp(hair.g * 3.33 - 0.67, 0.0, 1.0) : 0.0), hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin = 1.0 - hairy;      // a grey man's beard is not white paint: skin shows between the hairs
   // black under the eyes, or a plaster across the nose; a guard between the teeth; a tight shirt under the pads closes the neck of the jersey
   float extra = slot(${SLOT.extra}).z, kind = fract(w.seed * 71.0); vec2 e = vec2(ax - 0.0345, p.y - 1.7440 + 0.10 * (ax - 0.0345)); float on = patch_(e, vec2(0.0150, 0.0044), soft);
   ${fine`if (fract(w.seed * 17.0) > 0.5) on = clamp(e.y * 43.5 + 0.957, 0.0, 1.0) * clamp((0.0050 - e.y) * 333.0, 0.0, 1.0) * clamp((0.017 - abs(e.x)) * 125.0, 0.0, 1.0) * clamp((grit(vec3(p.x * 8.1, p.y * 1.9, w.seed * 0.28)) + 0.35 * clamp(e.y * 91.0 + 0.91, 0.0, 1.0)) * 2.5 - 0.625, 0.0, 1.0);      // smeared down the cheek`}

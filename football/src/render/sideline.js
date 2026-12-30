@@ -75,7 +75,7 @@ function cameraCart(b, x, z, yaw) {
 }
 
 /** athletes: the renderer of the players, which lends its bodies to everybody beside the field (none without it). */
-export function createSideline({ renderer, home, away, group, athletes = null, quality = 'high', scene, kits }) {
+export function createSideline({ renderer, home, away, group, athletes = null, quality = 'high', scene, kits, atOnce = false }) {
   const b = new Parts(); goal(b, -1, home); const first = b.i.length;                       // one goal at the beginning of the mesh, one at its end: either can be left out
   for (const e of [-1, 1]) for (const s of [-1, 1]) for (const z of [FIELD.GOAL_Z + 0.08, FIELD.END_Z + 0.08]) { b.box('#ff6a13', s * (X + 0.08), 0.23, e * z, 0.10, 0.46, 0.10); }
   for (const e of [-1, 1]) for (const s of [-1, 1]) b.box('#ff6a13', s * FIELD.HASH_X, 0.23, e * (FIELD.END_Z + 0.55 + FIELD.BORDER), 0.10, 0.46, 0.10);
@@ -101,9 +101,11 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
   return {
     props, chains, people,
     react(kind, good) { people?.react(kind, good); squads?.react(kind, good); },
-    dress(kits) { people?.dress(kits); stale = 2; },
+    dress(next) { if (kits && next[0] === kits[0] && next[1] === kits[1]) return; kits = next; people?.dress(kits); squads?.again(); stale = 2; },   // asked before every play
     /** The light has changed: the men in the back rows have to be photographed again, as soon as one picture has been drawn with it. */
-    relight(light) { squads?.lit(light); stale = 2; },
+    relight(light) { squads?.lit(light); squads?.again(); stale = 2; },
+    /** One photograph of the back rows, or all there are; true when none is left to take. */
+    develop(lights, all) { if (!squads || !stale) return true; stale = squads.develop(lights, all) ? 0 : 1; return !stale; },
     /** World z of the line of scrimmage and of the line to gain, and the way the offence goes. On kicks and with goal to go (first = null) the chain stays where it was. */
     setChains({ los, first = null, dir = Math.sign(first - los) || 1 }) {
       chains.visible = Number.isFinite(los); if (!chains.visible) return;
@@ -116,7 +118,7 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
       props.geometry.setDrawRange(near && e < 0 ? first : 0, near ? (e < 0 ? Infinity : last) : Infinity);
       // the crew jogs to the new spot
       let moved = false; for (const k of ['box', 'chain']) { const d = want[k] - now[k]; if (Math.abs(d) < 0.004) continue; now[k] += Math.sign(d) * Math.min(Math.abs(d), dt * 5.5); moved = true; }
-      if (moved) lay(); if (squads) { if (stale && !--stale && !squads.photograph(lights)) stale = 1; squads.update(dt, view); } people?.update(dt, view);
+      if (moved) lay(); if (squads) { if (stale > 1) stale--; else this.develop(lights, atOnce); squads.update(dt, view); } people?.update(dt, view);
     },
     dispose() { squads?.dispose(); people?.dispose(); props.geometry.dispose(); chainGeometry.dispose(); material.dispose(); },
   };

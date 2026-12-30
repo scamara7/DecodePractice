@@ -4,7 +4,7 @@ import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
-import { playSheet, offenseGroups, defenseGroups } from './coach.js';
+import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
@@ -73,8 +73,9 @@ export class Hud {
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
-  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; this.books(); return m; }
-  books() { const { m } = this; m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
+  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; return m; }
+  /** How strong every team is, for the start and the choice of teams. */
+  rate() { this.m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
 
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
@@ -100,7 +101,7 @@ export class Hud {
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
-    m.films = this.filmList(session); this.books();
+    m.films = this.filmList(session);
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }

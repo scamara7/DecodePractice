@@ -15,8 +15,6 @@ export const SHUT = 'w.soil = soil; w.spot = spot;';
 /** Which parts share a program. One program for the whole man asked for sixteen pictures and more registers than a phone has.
  *  This is also the order in which a man is drawn: what covers others first, so that nobody paints the arm inside a sleeve or the skull inside a helmet. */
 export const PAINTERS = [['JERSEY', 'SHIRT'], ['PANTS', 'SLACKS', 'BELT', 'TOWEL'], ['SOCK', 'SHOE'], ['SHELL', 'MASK', 'STRAP', 'VISOR', 'CAP', 'HEADSET'], ['SKIN', 'EYE']];
-/** Men who are small in the picture get by with two: what is worn, and the head and the arms. */
-export const FEW = [[0, 1, 2], [3, 4]];
 
 const read = new Map(), WORD = /[A-Za-z_]\w*/g;
 /** A text of GLSL as single declarations: { text, names, words }. No preprocessor lines outside of functions. */

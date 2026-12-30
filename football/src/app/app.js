@@ -231,7 +231,7 @@ export class App {
   /** A quick game runs a little faster than life, until he stands in the pocket and has to find somebody: reading takes as long as it takes.
    *  Somebody who looks for the stick or for his man for the first time gets more of it (src/ui/spot.js). */
   haste(dt) {
-    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null, want = on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1, to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
+    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null; S.hits = this.settings.contact; const want = on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1, to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
     return this.rate = on ? this.rate + (to - this.rate) * Math.min(1, dt * 6) : 1;
   }
 
@@ -255,8 +255,7 @@ export class App {
     if ((e.type === 'timing' || e.type === 'beat' && e.runner) && e.by === this.userId && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
-    } else if (e.type === 'tackle') this.fx.scuff(P(e.on).x, P(e.on).z, 0, 0, 0.9);
-    else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
+    } else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
     if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); }
     if (e.type === 'snap' && this.screen === 'game' && sim.play.offTeam !== sim.settings.user) this.gave = 0; // he plays it after all
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
@@ -268,7 +267,8 @@ export class App {
     if (!this.world) return; if (this.stage.on && !this.quality.hold) { this.stage.render(dt); return; }   // hold: the chip is being timed, with the view of a game
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
-    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField && !film?.look?.hide?.includes(i)); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
+    const goes = this.fx.time(film, this.paused ? 0 : dt * this.impact.rate); // grass and dust fly in the time of the picture, slowly in a slow replay
+    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField && !film?.look?.hide?.includes(i)); if (sim.players[i].onField) this.fx.step(i, W[i], goes); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
@@ -282,7 +282,7 @@ export class App {
       this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null });
     }
     if (!athletes.veil && game && !film && sim.game.phase !== 'live') athletes.see(director.veil, () => this.post.compile?.()); // nobody stands in the lens
-    this.fx.update(film ? 0 : dt * Math.max(0.3, this.impact.rate)); athletes.update(this.camera);
+    this.fx.update(film ? goes : dt * Math.max(0.3, this.impact.rate)); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game, film: !!film });
     this.after(dt, director.yaw, ex, home);

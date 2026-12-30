@@ -30,7 +30,7 @@ export function createPost(env, bus, nav) {
     const i = TEAMS.findIndex((t) => t.id === S[other]); for (let k = 1; k <= TEAMS.length && !next; k++) { const t = TEAMS[(i + k) % TEAMS.length]; if (t.id !== S.home && t.id !== S.away) next = t.id; }
   }
   function draw() {
-    const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; if (S.won && S.quick && promote()) S.rose = true; ahead(); over(S.rose ? `${S.over}. From now on you play on Pro` : S.over); head(S.title); won(S.won === true);
+    const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; if (S.won && S.quick && S.rose === undefined) S.rose = promote(); ahead(); over(S.rose ? `${S.over}. From now on you play on Pro` : S.over); head(S.title); won(S.won === true);
     who(S.star ? `<b class="n" style="background:${m.teams[S.star.team].colors.primary};color:${m.teams[S.star.team].colors.onPrimary}">${S.star.num}</b><p><strong>${esc(S.star.last)}</strong>${esc(S.star.line)}</p>` : '');
     tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
     figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));

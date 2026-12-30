@@ -213,7 +213,7 @@ export function athleteMaterial(header, uniforms) {
         vec3 nonPerturbedNormal = normal;`,
       '#include <normal_fragment_maps>': 'if (!inner) normal = tilt(normal, -vViewPosition, pt.height, pt.slope);',
       '#include <lights_fragment_end>': `#include <lights_fragment_end>
-        float sky = vPaint.z * pt.open;
+        float sky = clamp(vPaint.z, 0.0, 1.0) * pt.open;      // at the rim of a triangle the four samples of a pixel reach past its corners
         reflectedLight.indirectDiffuse *= mix(sky, 1.0, 0.10); reflectedLight.indirectSpecular *= sky * sky; reflectedLight.directDiffuse *= mix(1.0, sky, 0.45); reflectedLight.directSpecular *= mix(1.0, sky, 0.6);
         // lacquer over metal flakes: a second, sharp reflection of the lamps and the bowl
         if (pt.coat > 0.0) { vec3 smooth_ = normalize(mix(normalize(vNormal), normal, 0.35)); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, smooth_, 0.05) * (0.04 + 0.96 * pow(1.0 - saturate(dot(smooth_, geometryViewDir)), 5.0)) * pt.coat * sky; }

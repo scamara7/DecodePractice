@@ -76,7 +76,7 @@ void paintPants(inout Paint o, inout Where w) {
   float stitch = smoothstep(0.0016, 0.0004, abs(abs(v) - half_ - 0.004)) + smoothstep(0.0016, 0.0004, abs(ax - 0.002)) * step(0.93, p.y) * step(0.0, bn.z);
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;
   o.color *= 1.0 - 0.06 * near * step(0.5, fract((p.y + p.x * 0.5) * 800.0));
-  float knee = exp(-pow((u - 0.45) / 0.09, 2.0)), hip = smoothstep(0.90, 1.0, p.y);
+  float bend = (u - 0.45) / 0.09, knee = exp(-bend * bend), hip = smoothstep(0.90, 1.0, p.y);
   soil = part == ${P.PANTS} ? 0.8 : 0.1;
   if (part == ${P.PANTS}) {
     pantsFolds(o, p, uDetail);

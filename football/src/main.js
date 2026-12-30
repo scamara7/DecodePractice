@@ -36,7 +36,9 @@ async function boot() {
   });
   line.of(app); await app.init((step, share) => { line.say(step, share); if (step === 'title') { pressed(); leave($('boot')); } });
   line.stop(); app.start(); window.PL = { app, get sim() { return app.session.sim; } };
-  requestAnimationFrame(() => requestAnimationFrame(() => { leave($('still')); window.READY = true; }));      // the first living picture is on the canvas
+  // The start picture stays until the living one looks the same: the finest paint of the men is the last thing to be built (warm.js). Whoever goes somewhere else sees that at once.
+  const twice = (f) => requestAnimationFrame(() => requestAnimationFrame(f)), same = () => app.athletes.assets.sharp !== false || app.screen !== 'title' || app.menu !== 'title';
+  app.covered = !same(); const uncover = () => { if (!same()) return void setTimeout(uncover, 60); app.covered = false; twice(() => leave($('still'))); }; twice(() => { window.READY = true; uncover(); });
 }
 function leave(el) { el?.classList.add('done'); setTimeout(() => el?.remove(), 600); }
 

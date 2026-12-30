@@ -91,7 +91,9 @@ def both(v, tri):
 # --- skin -----------------------------------------------------------------------------------------------------------
 def head():
     """uv: -1 and the number of the vertex / 10000, counted through all levels from 2 on: the column in heads.webp (face.py)."""
-    v, tri = cut(BODY, BTRI, np.where(BODY[:, 1] > 1.60, 1.0, np.minimum(BODY[:, 1] - 1.455, (1.22 - pads.neck_ring(BODY[:, 0], BODY[:, 2])) * 0.09)))   # nothing under the pads
+    ring = pads.neck_ring(BODY[:, 0], BODY[:, 2])
+    v = BODY - np.outer(0.024 * pads.ramp(ring, 1.0, 1.2) * (BODY[:, 1] < 1.60), [0, 1, 0])      # beyond the collar it sinks: a raised shoulder must not come through the jersey
+    v, tri = cut(v, BTRI, np.where(BODY[:, 1] > 1.60, 1.0, np.minimum(BODY[:, 1] - 1.455, (1.22 - ring) * 0.09)))   # nothing under the pads
     v, tri = cloth.largest_piece(v, tri)
     # the face keeps more triangles than the skull, which a helmet or hair covers
     face = pads.ramp(v[:, 2], 0.045, 0.085) * pads.ramp(v[:, 1], 1.625, 1.655) * (1 - pads.ramp(v[:, 1], 1.800, 1.825))
@@ -126,7 +128,14 @@ def arms():
     u = arm_coord(BODY)
     k = np.where(np.abs(BODY[:, 0]) > 0.15, pads.ramp(u, 0.10, 0.20) * (1 - pads.ramp(u, 0.50, 0.57)), 0)[:, None] * 0.75
     v = BODY + (ripped() - BODY) * k
-    f = np.where(np.abs(v[:, 0]) > 0.15, u - 0.080, -1)
+    # inside the sleeve it runs on to the joint and grows thin: nobody looks past a stump into the jersey, and nothing comes through the cloth
+    S, E = BIND_P[B['upperArmL']], BIND_P[B['forearmL']]
+    d, out, p = (E - S) / np.linalg.norm(E - S), np.abs(BODY[:, 0]) > 0.15, np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
+    t = (p - S) @ d
+    axis = S + t[:, None] * d
+    p = axis + (p - axis) * np.interp(t, [0, 0.06, 0.10, 0.14, 0.18], [0.60, 0.75, 0.88, 0.96, 1.0])[:, None]
+    v = np.where((out & (t < 0.18))[:, None], np.stack([np.where(v[:, 0] < 0, -1, 1) * p[:, 0], p[:, 1], p[:, 2]], 1), v)
+    f = np.where(out, u, -1)
     limb = sum(gw(g + s) for g in ('acro', 'uarm', 'farm1', 'farm2', 'hand') for s in 'LR')
     f = np.where((np.abs(v[:, 0]) < 0.15) | (limb < 0.3), -1, f)
     v, tri = cut(v, BTRI, f)

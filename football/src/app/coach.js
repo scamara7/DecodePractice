@@ -30,8 +30,8 @@ export function playSheet(sim) {
 
 /** What came of the part of their drive that was only told: the line over the next cards. */
 export function toldCard(g) {
-  const P = g.told, x = P && P.rows.at(-1); if (!x) return null; const n = P.plays, mine = g.mine(P.team), pts = x.points ? x.points[0] + x.points[1] : 0;
-  return { title: P.end.stopped ? `${x.text}${x.y > 0 && x.how !== 'flag' ? ` for ${Math.round(x.y)}` : ''}` : x.text, detail: '', tone: pts ? (mine ? 'good' : 'bad') : P.end.stopped ? 'info' : 'good', team: P.team, gauges: [], coach: '', note: n > 1 ? `${n} plays, ${Math.round(P.yards)} yards` : '' };
+  const P = g.told, x = P && (P.rows.find((r) => r.td || r.back) || P.rows.at(-1)); if (!x) return null; const n = P.plays, pts = x.points ? x.points[0] + x.points[1] : 0;
+  return { title: P.end.stopped ? `${x.text}${x.y > 0 && x.how !== 'flag' ? ` for ${Math.round(x.y)}` : ''}` : x.text, detail: '', tone: pts ? (x.points[g.sim.settings.user] > 0 ? 'good' : 'bad') : P.end.stopped ? 'info' : 'good', team: P.team, gauges: [], coach: '', note: n > 1 ? `${n} plays, ${Math.round(P.yards)} yards` : '' };
 }
 
 /** The end of a half is near: what this drive has to do. Yellow, over the first cards of it. */
@@ -70,7 +70,7 @@ export function resultCard(sim, facts) {
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, up: next(g, r, off), tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  const up = next(g, r, off); return { title, detail, up: up && r.note ? `${up}. ${r.note}` : up, tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
 }
 
 /** What stands under the big number for the second in which it is seen: the next down, or who made the new one. */

@@ -43,11 +43,11 @@ takes about 3.3 times as long as the owner's laptop.
 
 | Shaders | Instructions per pixel before | now | Building all of them before | now |
 | --- | --- | --- | --- | --- |
-| near men: shirt, trousers, socks and shoes, helmet, skin | 1901, 1348, 1066, 1166, 1888 | 711, 593, 629, 797, 781 | | |
-| close men (more than half the height of the window) | 2963, 1558, 1117, 1354, 1983 | 974, 645, 692, 894, 1182 | | |
-| all of the men, both halves | | | 16.0 s | 5.4 s |
+| near men: shirt, trousers, socks and shoes, helmet, skin | 1901, 1348, 1066, 1166, 1888 | 728, 607, 629, 797, 777 | | |
+| close men (more than half the height of the window) | 2963, 1558, 1117, 1354, 1983 | 989, 660, 693, 894, 1181 | | |
+| all of the men, both halves | | | 16.0 s | 5.0 s |
 | everything else (field, stadium, crowd, sky, passes) | | | 6.8 s | 2.6 s |
-| together, on the bench | | | 22.8 s | 8.0 s |
+| together, on the bench | | | 22.8 s | 7.6 s |
 | together, on the laptop | | | 6.8 s (measured) | about 2.5 s (counted), several side by side |
 
 Rules that came out of it:

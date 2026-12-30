@@ -1,9 +1,9 @@
 // One brain per man per tick. Brains only write intentions (cmd, look, hands, block, rush, tackle, move, throw
 // requests); physics decides what comes of them. This file only decides which brain is in charge of whom.
 import { lerp } from '../../core/math.js';
-import { seek, eyes, intercept, remember, rememberRoutes } from './common.js';
+import { seek, eyes, intercept, remember, rememberRoutes, yawTo } from './common.js';
 import { qbBrain } from './qb.js';
-import { lineBrain, passBlock, runBlock, blockFor, stalk, LINEMEN } from './line.js';
+import { lineBrain, passBlock, runBlock, blockFor, pushPile, stalk, LINEMEN } from './line.js';
 import { routeBrain, ballInAirOffense } from './receivers.js';
 import { carrierBrain, handoffBrain, fakeBrain, prance } from './carrier.js';
 import { rushBrain } from './rush.js';
@@ -39,6 +39,7 @@ function offense(sim, e, dt) {
   if (e.slot === 'QB') return qbBrain(sim, e, dt);
   if (ball.state === 'air' && ball.kind === 'pitch') { if (ball.to === e.id) return handoffBrain(sim, e, dt); return LINEMEN.has(e.slot) ? lineBrain(sim, e, dt) : runBlock(sim, e, dt); }
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirOffense(sim, e, dt);
+  if (c && c.ai.runner && pushPile(sim, e, c)) return;
   // on a run everybody keeps the man he was given until the back is well past the line: that is what holds the lanes open
   if (e.slot === 'RB' && e.ai.decoy !== undefined && decoy(sim, e)) return;
   const through = c && c.ai.runner && (play.off.kind !== 'run' || c.slot === 'QB' && (play.kept === undefined || (c.p.z - play.losZ) * play.dir > 1.5) || (c.p.z - play.losZ) * play.dir > 5.5);
@@ -75,7 +76,7 @@ function reads(sim, e) {
 }
 
 function chase(e, what) {
-  if (what.id === undefined) { seek(e, what.p.x, what.p.z); eyes(e, what.p.x, what.p.y, what.p.z); return; }
+  if (what.id === undefined) { const x = what.p.x - e.p.x, z = what.p.z - e.p.z, t = Math.min(0.7, Math.hypot(x, z) / 7); seek(e, what.p.x + what.v.x * t, what.p.z + what.v.z * t, undefined, e.v.x * x + e.v.z * z < 0 ? { yaw: yawTo(e, what.p.x, what.p.z) } : undefined); eyes(e, what.p.x, what.p.y, what.p.z); return; }
   const i = intercept(e, what, _o); seek(e, i.x, i.z); eyes(e, what.p.x, 1.2, what.p.z);
   if (Math.hypot(what.p.x - e.p.x, what.p.z - e.p.z) < 1.6) e.tackle = { on: what.id, style: 'wrap' };
 }

@@ -123,7 +123,7 @@ export class Game {
     this.call.off = OFF[id]; this.assignOffense(); this.sim.emit('audible', { off: id }); return true;
   }
   /** The same play to the other side. */
-  flipCall() { if (this.phase !== 'presnap') return false; this.call.flip = !this.call.flip; this.sim.play.flip = this.call.flip; this.shift(); this.sim.emit('audible', { flip: this.call.flip }); return true; }
+  flipCall() { if (this.phase !== 'presnap' || !this.call.off || !this.call.def) return false; this.call.flip = !this.call.flip; this.sim.play.flip = this.call.flip; this.shift(); this.sim.emit('audible', { flip: this.call.flip }); return true; }
 
   /** Pre-snap menus. kind: 'protection' or 'coverage'. */
   adjustments(kind) {
@@ -138,7 +138,7 @@ export class Game {
     return r.weighted(['base', 'poach', 'bracket', 'two'], [4, 2.4, star > 5 ? 4 : star > 0 ? 1.6 : 0.5, 1.2]);
   }
   adjust(kind, id) {
-    if (this.phase !== 'presnap') return false;
+    if (this.phase !== 'presnap' || !this.call.off || !this.call.def) return false;   // a lesson at school may have only one side on the field
     if (kind === 'coverage') { this.cov = id; this.sim.play.cov = id; this.shift(); } else { this.prot = id; this.assignOffense(); }
     this.sim.emit('adjust', { kind, id }); return true;
   }

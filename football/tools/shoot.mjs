@@ -41,7 +41,7 @@ export async function open({ page = 'index.html', query = page === 'index.html' 
   const tab = await ctx.newPage();
   tab.setDefaultTimeout(Number(timeout));
   const errors = [];
-  tab.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  tab.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().startsWith('Failed to load') ? `${m.text()} ${m.location().url}` : m.text()); });   // a missing file is only worth something with its name
   tab.on('pageerror', (e) => errors.push(String(e.stack || e)));
   await tab.goto(`http://127.0.0.1:${port}/${page}${query ? '?' + query : ''}`);
   return { tab, errors, close: async () => { await browser.close(); server.close(); free(); } };

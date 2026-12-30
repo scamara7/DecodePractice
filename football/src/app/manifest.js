@@ -224,7 +224,7 @@ export const START = {
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,
  "vendor/three/three.module.min.js": 376437,
- "assets/anim/motion.json": 223840,
+ "assets/anim/motion.json": 224180,
  "assets/look/digits.webp": 164370,
  "assets/look/fonts/POR.woff2": 2392,
  "assets/look/fonts/numerals.woff2": 1120,

@@ -69,7 +69,7 @@ export class FieldPaint {
       if (Math.abs(s.first) < FIELD.GOAL_Z - 0.05) g.line(-W, s.first, W, s.first, INK.gain, 0.95, { width: 0.23, grass: 0.45 });
       const h = live && s.running && s.runDir === s.dir ? where(s.holder) : null, past = !!h && (h.z - s.first) * s.dir > 0; // he runs over it: it flashes, from him out to both sidelines
       if (past && !this.past) { this.made = 1; this.madeX = h.x; } this.past = h ? past : true;
-      if (this.made > 0) { this.made = Math.max(0, this.made - dt * 1.7); const L = (1 - this.made * this.made) * 62, k = this.made; g.line(Math.max(-W, this.madeX - L), s.first, Math.min(W, this.madeX + L), s.first, '#ffffff', k, { width: 0.2 + 0.5 * k }); }
+      if (this.made > 0) { this.made = Math.max(0, this.made - dt * 1.7); const L = (1 - this.made * this.made) * 62, k = this.made; g.line(Math.max(-W, this.madeX - L), s.first, Math.min(W, this.madeX + L), s.first, '#fff6c8', k, { width: 0.23 + 0.1 * k, grass: 0.45 * (1 - k) }); }
     }
     if (zones) this.coverage(s, where, user ? user.id : -1);
     if (routes > 0) this.routes(s, where, routes);

@@ -28,6 +28,18 @@ export const DEFAULT_PLAN = { off: 'three', def: 'run', work: 1, lean: 0, shots:
 export const prepPoints = (work) => [4, 8, 12][work ?? 1];
 
 const OFF_KEYS = ['awareness', 'routeRun', 'accShort', 'accMid', 'passBlock'], DEF_KEYS = ['awareness', 'playRec', 'pursuit', 'zoneCover', 'manCover'];
+/**
+ * The first level, as far as the computer's men go: what they see and when, never how fast they run or how hard they hit. They are late to
+ * the run and to the ball in the air, and leave a man a step more. For every down that somebody plays, after the week of practice.
+ */
+const LATE = 38, late = new WeakMap();
+export function level(sim) {
+  const s = sim.settings, first = s.difficulty === 'rookie' && s.user !== null && !s.auto;
+  for (const e of sim.players) {
+    if (!e.entry || e.team === s.user) continue; const base = sim.prep ? e.rt : e.entry.rt; let rt = first ? late.get(base) : base;
+    if (!rt) { rt = { ...base }; for (const k of DEF_KEYS) if (rt[k] !== undefined) rt[k] = Math.max(20, rt[k] - LATE); late.set(base, rt); } e.rt = rt;
+  }
+}
 /** plans: [home, away], null for a team that did not practise. Returns the hook the simulation calls on every down. */
 export function makePrep(plans) {
   const cache = new Map();

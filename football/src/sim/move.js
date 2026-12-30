@@ -54,9 +54,7 @@ const TOLL = 0.7;               // of the extra grip in a cut: the body goes whe
 const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
 function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }
 
-/** Fraction of top speed available when moving at angle rel to where the hips face. */
-export function gaitFactor(rel) { return gaitCos(Math.cos(rel)); }
-// Same thing from the cosine, which is what the hot path has. Forward 1, shuffle a half, backpedal under two thirds.
+// Fraction of top speed available when moving at an angle to where the hips face, from its cosine. Forward 1, shuffle a half, backpedal under two thirds.
 function gaitCos(c) {
   if (c > 0.82) return 1;                                     // up to 35 degrees off: running with a twist
   if (c > 0) return 0.50 + 0.50 * (c / 0.82);                 // the hips are opening

@@ -16,6 +16,7 @@ import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
 import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 import * as Motion from './motion.js';
+import { level } from './gameplan.js';
 import { comeUp } from './ai/between.js';
 import { honour } from './ai/after.js';
 import { tell, stepPaper, hurryPaper } from './paper.js';
@@ -233,7 +234,7 @@ export class Game {
     for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
-    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def);
+    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def); level(sim);
   }
   giveRoute(e, what) {
     const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];

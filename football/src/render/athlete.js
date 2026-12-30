@@ -116,8 +116,8 @@ export class AthleteRenderer {
     this.looks.set(i, look); this.looks.soil(i, s[0], s[1]);
   }
 
-  /** The day the game is played on: wet 0..1. fresh = a new game, clean uniforms. */
-  setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? 0.35 : 0; if (fresh) this.stains.clear(); }
+  /** The day the game is played on: wet 1 in rain, -1 in snow. fresh = a new game, clean uniforms. */
+  setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? -1 : 0; if (fresh) this.stains.clear(); }
 
   /** Man i has been on the ground for dt seconds, or hit it (amount). Stains stay with the man, not with the row. */
   soil(i, amount) {

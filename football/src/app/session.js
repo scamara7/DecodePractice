@@ -5,7 +5,7 @@ import { makeWorldPose, B, TIP, tipWorld } from '../anim/skeleton.js';
 import { Recorder, blendWorld } from '../render/replay.js';
 import { describe } from './paint.js';
 import { separation } from './hud.js';
-import { Facts, resultCard, filmNotes } from './coach.js';
+import { Facts, resultCard, toldCard, filmNotes } from './coach.js';
 
 const MEN = 22;
 export const makeBallView = () => ({ p: { x: 0, y: 0, z: 0 }, axis: { x: 0, y: 0, z: 1 }, roll: 0, focus: -1 });
@@ -31,7 +31,7 @@ export class Session {
     if (g.phase === 'final' && s.play.finalOf === g.box && !this.over) { this.over = true; this.dressed++; } // the man of the match may have come on
     if (g.placed !== this.placed) { this.placed = g.placed; this.cut = true; this.dressed++; this.settle(); } // men were put somewhere: others may have come on, and nobody is drawn on the way there
     if (g.phase !== this.lastPhase) {
-      if (this.lastPhase === 'dead') this.file();
+      if (this.lastPhase === 'dead') this.file(); if (g.phase === 'paper') this.card = null; else if (this.lastPhase === 'paper') this.card = toldCard(g);
       if (g.phase === 'presnap') { this.rec.clear(); this.facts.reset(); this.card = null; if (s.play.special) { this.cut = true; this.dressed++; this.settle(); } }
       if (g.phase === 'live') { this.rec.snapAt = this.rec.n / 60; this.rec.meta = { off: s.play.off, def: s.play.def, losZ: s.play.losZ, dir: s.play.dir, ballX: s.play.ballX, offTeam: s.play.offTeam, qb: s.play.qb, first: g.first }; }
       this.lastPhase = g.phase;

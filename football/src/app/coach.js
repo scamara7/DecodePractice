@@ -28,6 +28,12 @@ export function playSheet(sim) {
   return { side, groups, suggested: pick, flip: false, title: `${NTH[g.down][0].toUpperCase()}${NTH[g.down].slice(1)} and ${goal ? 'goal' : Math.max(1, Math.round(long))}` };
 }
 
+/** What came of the part of their drive that was only told: the line over the next cards. */
+export function toldCard(g) {
+  const P = g.told, x = P && P.rows.at(-1); if (!x) return null; const n = P.plays, mine = g.mine(P.team), pts = x.points ? x.points[0] + x.points[1] : 0;
+  return { title: P.end.stopped ? `${x.text}${x.y > 0 && x.how !== 'flag' ? ` for ${Math.round(x.y)}` : ''}` : x.text, detail: '', tone: pts ? (mine ? 'good' : 'bad') : P.end.stopped ? 'info' : 'good', team: P.team, gauges: [], coach: '', note: n > 1 ? `${n} plays, ${Math.round(P.yards)} yards` : '' };
+}
+
 // ---- after the whistle --------------------------------------------------------------------------------------------
 const nameOf = (e) => (e ? e.last : '');
 

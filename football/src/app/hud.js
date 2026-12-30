@@ -15,6 +15,7 @@ import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
 import { ripe } from '../sim/timing.js';
 import { untilBreak } from '../football/ai/routes.js';
+import { openness } from '../football/ai/qb.js';
 import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
 
@@ -136,13 +137,13 @@ export class Hud {
     const P = m.passing || (m.passing = { receivers: [] }), qb = sim.players[play.qb];
     P.focusId = play.focus; P.t = play.snapped ? play.t : 0; P.pressure = play.pressure || 0; P.charging = !!play.charge; P.charge = play.charge ? play.charge.hard : 0; P.mph = play.charge?.mph ?? null;
     if (sim.t > this.openAt || sim.t < this.openAt - 0.2) {
-      this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
+      this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.colour = play.snapped && EASY.has(sim.settings.difficulty) ? colourOf(sim, r, this.open.get(id)?.colour) : ''; o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
       if (!play.snapped) hands(play.reads.map((id) => { const r = sim.players[id], h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); return { id, u: q.u, back: r.slot === 'RB' && q.d < -3 * YD }; }), this.hands); // whose button is whose: settled when the ball is snapped
     }
     P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = play.snapped ? this.rushers(session) : null;
     play.reads.forEach((id, i) => {
       const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
-      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
+      P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, colour: o?.colour || '', sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
     });
     const W = session.out[qb.id], s = this.project(W.p[33], W.p[34], W.p[35], _q), Q = P.qb || (P.qb = {}); Q.x = s.x; Q.y = s.y;
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
@@ -222,6 +223,14 @@ export function teamRatings(roster) {
   t.overall = r(mean(t.pass, t.pass, t.run, t.coverage, t.front)); return t;
 }
 
+/**
+ * What the ring round a man's number says: thrown to now, does he catch it? 'yes' eight times in ten and nobody else ever does, 'some'
+ * every second time, 'no' one time in four. How far away the nearest man is says next to nothing about it (tried with 2000 throws).
+ */
+export function colourOf(sim, r, was = '') {
+  if (r.state !== 'up' || r.engaged) return 'no'; const o = openness(sim, sim.players[sim.play.qb], r), p = o.pc - (o.ready ? 0 : 0.12);
+  return p > (was === 'yes' ? 0.60 : 0.67) ? 'yes' : p < (was === 'no' ? 0.49 : 0.43) ? 'no' : 'some';
+}
 /** Yards to the nearest defender, and a 0..1 openness that also counts the time he needs to close. */
 export function separation(sim, r) {
   let best = 99, o = 1;

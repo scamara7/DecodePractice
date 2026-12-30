@@ -49,11 +49,12 @@ export function stepBall(sim, dt) {
       if (b.kind === 'pass') { sim.emit('incomplete', { x: b.p.x, z: b.p.z }); b.state = 'loose'; return; }
       sim.emit('bounce', { x: b.p.x, z: b.p.z, speed: hypot2(b.v.x, b.v.z) });
       if (b.kind !== 'snap') { b.state = 'loose'; if (b.kind === 'pitch') { b.kind = 'fumble'; b.live = true; sim.emit('fumble', { by: b.from, forced: -1 }); } }
-    } else { readyHands(sim); tryCatch(sim); }
+    } else { readyHands(sim); goUp(sim); tryCatch(sim); }
   } else if (b.state === 'loose') scramble(sim);
 }
 
 const LEAD = 0.12, LEAP = 0.30, STRETCH = 0.32;        // seconds before the ball: hands up, off the ground, flat out
+const TIMELY = 0.5;                                    // a defender the player steers has been told to go for it so shortly before it was there: well timed
 function dropArms(sim) { for (const d of sim.players) if (d.ai.arm) { d.ai.arm = false; d.hands.L.w = d.hands.R.w = 0; } }
 /** The man it is thrown to gets his hands to where the ball will be, just before it is there. Shows; decides nothing. */
 function readyHands(sim) {
@@ -77,6 +78,15 @@ function readyHands(sim) {
   // each palm on its side of the ball, and never behind his own shoulders
   const s = Math.sin(e.yaw), c = Math.cos(e.yaw), reach = dive ? 1.4 : 0.75, left = clamp(ox * c - oz * s, -reach, reach), ahead = Math.max(0.24, ox * s + oz * c), one = !!a && a.clip === 'catchOne', g = one ? 0 : 0.085, w = clamp01((0.27 - t) / 0.12) * (off < 1.3 || dive ? 1 : 0), px = e.p.x + left * c + ahead * s, pz = e.p.z + ahead * c - left * s;
   for (let k = 1; k > -2; k -= 2) { const H = k > 0 ? e.hands.L : e.hands.R; H.x = px + c * g * k; H.z = pz - s * g * k; H.y = _p.y; H.w = one && (a.side === 'L') !== (k > 0) ? 0 : w; }
+}
+
+/** The defender the player has sent after the ball goes up for it in time to be there with it. */
+function goUp(sim) {
+  const b = sim.ball; if (b.kind !== 'pass' || b.touched) return; for (const d of sim.players) {
+    const how = d.ai.ballMode; if (!how || d.team === sim.play.offTeam || d.act || !d.onField || d.state !== 'up' || d.body || d.engaged || d.lunge) continue; const lead = how === 'swat' ? TIMES.swat.contact : LEAP;
+    predictBall(b, lead, _p); const x = _p.x - d.p.x - d.v.x * lead, z = _p.z - d.p.z - d.v.z * lead; if (x * x + z * z > 0.72 || _p.y > d.ph.reach + 0.6 || _p.y < d.height * 0.4) continue;
+    const high = _p.y > d.height * 0.95; d.cmd.yaw = null; startAct(d, how === 'swat' ? 'swat' : high ? 'jumpCatch' : 'catch', how === 'swat' ? 0.55 : high ? 0.75 : 0.45, { early: true }); if (!high && how !== 'swat') d.act.t = 0;
+  }
 }
 
 /** Whoever covers him gets an arm in between: over the shoulder, through the hands, at whatever he can reach. Shows; decides nothing. */
@@ -118,7 +128,7 @@ function tryCatch(sim) {
   else p = (0.12 + 0.48 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
   // what the user asked for: hands and body around it, over everybody's head, or in stride
   const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;
-  if (!offense && want) p = want === 'pick' ? Math.min(0.75, p * 1.55 + 0.05) : 0.015;
+  const timed = want && sim.t - (e.ai.ballAt ?? -9) < TIMELY; if (!offense && want) p = want === 'pick' ? Math.min(0.8, p * (timed ? 1.9 : 1.35) + (timed ? 0.08 : 0.03)) : 0.015;
   if (dive) p *= 0.60; if (b.touched) p *= 0.4; if (offense && NOT_ELIGIBLE.has(e.slot)) p = 0;
   if (rng.chance(clamp01(p))) {
     // reaching back or down for it costs him stride, running under it hardly any
@@ -129,8 +139,8 @@ function tryCatch(sim) {
     e.ai.runner = true;
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });
   } else {
-    if (!offense && want === 'pick' && rng.chance(0.45)) return; // he went for the ball and got nothing: it goes through to the receiver
-    const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) startAct(e, 'swat', 0.55); else { startAct(e, 'drop', 1.8); e.hands.L.w = e.hands.R.w = 0; }
+    if (!offense && want === 'pick' && rng.chance(timed ? 0.25 : 0.5)) return; // he went for the ball and got nothing: it goes through to the receiver
+    const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) { if (!(e.act && e.act.early && e.act.name === 'swat')) startAct(e, 'swat', 0.55); } else { startAct(e, 'drop', 1.8); e.hands.L.w = e.hands.R.w = 0; }
     b.touched = true;
     b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(0.25) ? rng.range(0.5, 3) : rng.range(-4, -1);
     b.cd = 0.45; b.tumble = 12;

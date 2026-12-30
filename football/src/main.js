@@ -24,6 +24,7 @@ async function boot() {
     motion, createQuality: parts.createQuality, renderStill: parts.renderStill, createWorld: parts.createWorld, createPost: parts.createPost, SIDELINE_SPOTS: parts.SIDELINE_SPOTS,
     createUI: parts.createUI, createInput: parts.createInput, createAudio: parts.createAudio, bus: parts.createBus(),
     quick: new URLSearchParams(location.search).has('quick'),     // for tools: neither timed nor warmed up
+    sorry,
     async createAthletes(renderer, q) { const [assets] = await Promise.all([athlete.loadAthletes(renderer, new URL('../assets/models/', import.meta.url)), moves]); return new athlete.AthleteRenderer(assets, { max: 48, quality: q }); },
   });
   line.of(app); await app.init((step) => { line.say(step); if (step === 'title') leave($('boot')); });
@@ -32,9 +33,12 @@ async function boot() {
 }
 function leave(el) { el?.classList.add('done'); setTimeout(() => el?.remove(), 600); }
 
-boot().catch((e) => {
+/** What went wrong and what to do about it. */
+function sorry(e) {
   console.error(e); const gl = /WebGL/i.test(e.message);
   $('boot') || document.body.append(Object.assign(document.createElement('div'), { id: 'boot' }));
   $('boot').className = 'broken'; $('boot').innerHTML = `<div class="sorry"><b>${gl ? 'No 3D picture here' : 'That did not load'}</b><p>${gl ? 'This browser does not draw 3D right now. Close other tabs, or open the page in Safari or Chrome.' : 'The connection dropped on the way. Check it, then try again.'}</p><button>Try again</button></div>`;
   $('boot').querySelector('button').onclick = () => location.reload();
-});
+}
+
+boot().catch(sorry);

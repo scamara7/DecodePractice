@@ -88,8 +88,8 @@ void paintJersey(inout Paint o, inout Where w) {
   // stripes sewn parallel to the edge of the sleeve
   float w_ = fwidth(hem) * 0.75 + 1e-6;
   if (shape == ${CUT.bands}) {
-    float k = floor((hem - 0.007) / 0.0190), n = s0.a - 1.0 - k; vec3 sc = n < 0.5 ? s0.rgb : n < 1.5 ? s1 : s2;
-    if (k >= 0.0 && k < s0.a) o.color = mix(o.color, sc, stripe(hem - 0.007 - k * 0.0190, w_, 0.0, 0.0190) * sleeve);
+    float k = max(floor((hem - 0.007) / 0.0190), 0.0), n = s0.a - 1.0 - k; vec3 sc = n < 0.5 ? s0.rgb : n < 1.5 ? s1 : s2;      // the edge that is turned in belongs to the last stripe
+    if (k < s0.a) o.color = mix(o.color, sc, stripe(hem - 0.007 - k * 0.0190, w_, k > 0.0 ? 0.0 : -0.020, 0.0190) * sleeve);
   } else if (shape == ${CUT.blanket}) o.color = mix(o.color, blanket((hem - 0.040) / 0.032, ring, w_ / 0.032, s0.rgb, s1, s2), stripe(hem, w_, 0.008, 0.072) * sleeve);
   else if (shape == ${CUT.wave}) {
     float a = 0.0070 * sin(ring * 74.0), b = 0.0060 * sin(ring * 74.0 - 0.9);
@@ -147,7 +147,7 @@ void paintJersey(inout Paint o, inout Where w) {
   float hole = 1.0 - smoothstep(0.18, 0.34, length(fract(h) - 0.5));
   o.color *= 1.0 - 0.34 * hole * near * (1.0 - print); o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
   o.color *= 1.0 - 0.72 * vPaint.w;
-  jerseyFolds(o, p, uDetail * (1.0 - 0.45 * print));                 // twill is stiffer than mesh
+  jerseyFolds(o, p, uDetail * 1.15 * (1.0 - 0.45 * print));                 // twill is stiffer than mesh
   o.height = uDetail * (print * 0.0007 - 0.00025 * hole * near * (1.0 - print) - 0.0003 * thread + 0.0012 * rivet); o.color = mix(o.color, vec3(0.42, 0.44, 0.46), rivet); o.metal = 0.7 * rivet; o.rough = mix(o.rough, 0.35, rivet);
   spot = max(smoothstep(0.02, 0.14, u) * smoothstep(0.17, 0.24, ax), smoothstep(0.35, 0.75, abs(bn.x)) * smoothstep(1.22, 1.10, p.y));
   soil = 0.45;
@@ -156,7 +156,7 @@ void paintJersey(inout Paint o, inout Where w) {
 
 void paintPants(inout Paint o, inout Where w) {
   ${OPEN}
-  vec4 base = slot(${SLOT.pants}); o.color = base.rgb; bool satin = part == ${P.PANTS}; o.rough = satin ? 0.42 : 0.80; o.metal = satin ? 0.16 : 0.0; o.sheen = 0.30;      // satin: a broad gleam on what looks at the lamps, dull beside it
+  vec4 base = slot(${SLOT.pants}); o.color = base.rgb; bool satin = part == ${P.PANTS}; o.rough = satin ? 0.45 : 0.80; o.metal = satin ? 0.14 : 0.0; o.sheen = 0.30;      // satin: a broad gleam on what looks at the lamps, dull beside it
   vec2 leg = legCoord(q0); u = leg.x; v = leg.y;
   vec4 cut = slot(${SLOT.cut}); vec3 p0 = slot(${SLOT.pants0}).rgb, p1 = slot(${SLOT.pants1}).rgb, p2 = slot(${SLOT.pants2}).rgb; int leg_ = part == ${P.PANTS} ? int(cut.w + 0.5) : 0;
   float half_ = part == ${P.PANTS} ? 0.0125 + 0.0065 * base.a : 0.014, x = v, e = fwidth(v) * 0.75 + 1e-6;
@@ -181,7 +181,8 @@ void paintPants(inout Paint o, inout Where w) {
   float bend = (u - 0.45) / 0.09, knee = exp(-bend * bend), hip = smoothstep(0.90, 1.0, p.y);
   soil = part == ${P.PANTS} ? 0.8 : 0.1;
   if (part == ${P.PANTS}) {
-    pantsFolds(o, p, uDetail);
+    float knit = smoothstep(0.455, 0.500, u), cuff = smoothstep(0.516, 0.519, u), fork = smoothstep(0.034, 0.012, ax) * smoothstep(0.850, 0.800, p.y);      // below the knee the cloth is a dull stretch knit with a ribbed cuff
+    pantsFolds(o, p, uDetail * (1.0 - 0.45 * knit) * (1.0 - fork)); o.open *= 1.0 - 0.45 * fork; o.rough = mix(o.rough, 0.72, knit); o.metal *= 1.0 - knit; o.color *= 1.0 - 0.10 * cuff - 0.14 * near * cuff * step(0.55, fract(v * 420.0)); o.height -= uDetail * 0.0006 * smoothstep(0.0022, 0.0006, abs(u - 0.5175));
     if (gear.z > 0.5) {   // a hinged brace: two bars beside the knee, straps around the leg, over the pants
       float a = abs(v - 0.10), d = u - 0.45, bars = (1.0 - above(abs(a - 0.080), 0.013)) * (1.0 - above(abs(d), 0.10)), hinge = 1.0 - above(length(vec2(a - 0.080, d)), 0.022);
       float strap = 1.0 - above(abs(abs(d) - 0.086), 0.024), all_ = gear.z > 1.5 ? 1.0 - above(abs(d), 0.105) : max(max(bars, hinge), strap);
@@ -212,7 +213,7 @@ void paintBelt(inout Paint o, inout Where w) {
   ${OPEN}
   if (slot(${SLOT.figure}).w < 0.5) {   // a player: a belt in the first colour of his stripes, held by loops of his pants, and the white draw string
     float at = abs(atan(p.x, p.z + 0.01)), loop = 1.0 - above(min(min(abs(at - 0.75), abs(at - 1.75)), abs(at - 2.65)) * 0.17, 0.007);
-    o.color = mix(mix(slot(${SLOT.pants0}).rgb * (0.92 - 0.12 * near * step(0.5, fract(v * 260.0))), slot(${SLOT.pants}).rgb * 0.94, loop), vec3(0.78), u); o.rough = 0.62; o.sheen = 0.3; o.height = uDetail * near * 0.0005 * abs(fract(v * 260.0) - 0.5);
+    o.color = mix(mix(slot(${SLOT.pants0}).rgb * (0.92 - 0.12 * near * step(0.5, fract(v * 260.0))), slot(${SLOT.pants}).rgb * 0.94, loop), vec3(0.66, 0.64, 0.59), u); o.rough = 0.62; o.sheen = 0.3; o.height = uDetail * near * 0.0005 * abs(fract(v * 260.0) - 0.5);
   } else { float buckle = band(ax, -1.0, 0.022) * step(0.0, p.z); o.color = mix(vec3(0.02), vec3(0.55), buckle); o.rough = mix(0.5, 0.3, buckle); o.metal = buckle; }
   ${SHUT}
 }

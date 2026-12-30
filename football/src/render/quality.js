@@ -15,27 +15,27 @@ export const TIERS = {
     shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
     shade: 768, armSteps: 11, // size of the picture of everybody from above (the soft shadows take half), samples toward each group of lamps
     stamp: 512, words: 2048, logo: 512, sky: 2048, // wear map width, end zone lettering, midfield mark, sky picture
-    bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.30, particles: 0.35, env: 256,
+    bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.45, particles: 0.35, env: 256,
   },
-  medium: {                   // current iPhones: about 780 x 1690
-    dpr: 2, pixels: 1.45e6, least: 0.6, msaa: 4, small: false, aniso: 4, turf: 1024,
+  medium: {                   // current iPhones: about 936 x 2026, four fifths of what their screen can show
+    dpr: 2.4, pixels: 1.95e6, least: 0.55, msaa: 4, small: true, aniso: 4, turf: 1024,
     shadow: 1536, shadowTaps: 6, shade: 1024, armSteps: 13,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
-    bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.25, particles: 0.6, env: 256,
+    bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.45, particles: 0.6, env: 256,
   },
   high: {                     // laptops and desktops with a real GPU, iPad Pro
     dpr: 2, pixels: 5.0e6, least: 0.6, msaa: 4, small: false, aniso: 8, turf: 1024,
     shadow: 2048, shadowTaps: 12, shade: 1536, armSteps: 15,
     stamp: 1536, words: 4096, logo: 2048, sky: 4096,
     blades: { reach: 7.5, near: 170, far: 70 }, // single blades of grass around the camera: how far, how many in a quarter of a metre
-    bloom: 6, ao: 6, motion: 8, dofTaps: 40, sharpen: 0.10, particles: 1, env: 256,
+    bloom: 6, ao: 6, motion: 8, dofTaps: 40, sharpen: 0.25, particles: 1, env: 256,
   },
   ultra: {                    // desktop cards with power to spare; 4K and supersampling
     dpr: 3, pixels: 8.9e6, least: 0.6, msaa: 8, small: false, aniso: 16, turf: 2048,
     shadow: 4096, shadowTaps: 16, shade: 2048, armSteps: 16,
     stamp: 2048, words: 4096, logo: 2048, sky: 4096,
     blades: { reach: 11, near: 300, far: 130 },
-    bloom: 6, ao: 12, motion: 12, dofTaps: 60, sharpen: 0.08, particles: 1.6, env: 512,
+    bloom: 6, ao: 12, motion: 12, dofTaps: 60, sharpen: 0.20, particles: 1.6, env: 512,
   },
 };
 
@@ -83,7 +83,7 @@ export function timePicture(gl, draw, { least = 3, most = 16, span = 260, enough
   times.sort((a, b) => a - b); return times[times.length >> 2];
 }
 
-const ROOM = 0.7;             // share of a frame the picture may take: the rest is for the game, the browser and a chip that gets warm
+const ROOM = 0.6;             // share of a frame the picture may take: the rest is for the game, the browser and a chip that gets warm
 const FIXED = 0.2;            // share of a picture that costs the same at any size: men's bones, shadow maps
 
 /** From what one picture cost to the picture that fits: { tier, scale }. A tier other than the one timed wants to be timed again. */

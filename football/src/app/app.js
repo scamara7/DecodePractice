@@ -23,7 +23,7 @@ import { Career } from './career.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
-import { Pace, settle } from './pace.js';
+import { Pace, settle, build } from './pace.js';
 import { Impact } from './impact.js';
 
 const MEN = 22;
@@ -51,16 +51,15 @@ export class App {
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
-    const gl = this.renderer.getContext(), first = gl.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);   // what Metal and Direct3D do by themselves
-    this.pace = new Pace(this);
+    this.firstCorner(); this.pace = new Pace(this); this.watchChip();
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;
     this.quality = parts.createQuality({ renderer: this.renderer, tier: settings.tier, renderScale: settings.renderScale, targetFps: settings.fps, dynamic: settings.dynamicRes });
-    report('athletes'); this.athletes = await parts.createAthletes(this.renderer, this.quality); this.scene.add(this.athletes.group);
+    report('athletes'); await this.makeMen();
     report('stadium'); await breath(); await this.buildWorld();
     this.ball = createBall(); this.scene.add(this.ball.group);
     this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground); this.words = new TurfWords(this.ground.group);
     this.fx = new Effects({ max: this.quality.tier === 'low' ? 300 : 900, amount: this.quality.config?.particles ?? 1 }); this.scene.add(this.fx.group);
-    this.post = parts.createPost(this.renderer, this.scene, this.camera, this.quality);
+    this.makePicture();
     report('kickoff'); await breath(); this.demo();
     this.resize(); addEventListener('resize', () => this.resize());
     if (!parts.quick && this.post.compile) { report('light'); await settle(this); }
@@ -68,6 +67,23 @@ export class App {
   }
   /** Whoever presses Play before everything stands sees how far it is, and what he wanted begins by itself. */
   async stands() { if (this.up) return; this.ui?.show('loading'); await this.rising; }
+
+  /** What a triangle carries once comes from its first corner, as Metal and Direct3D do it by themselves. */
+  firstCorner() { const e = this.renderer.getContext().getExtension('WEBGL_provoking_vertex'); e?.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL); }
+  async makeMen() { this.athletes?.dispose(); this.athletes = await this.parts.createAthletes(this.renderer, this.quality); this.scene.add(this.athletes.group); this.dressed = -1; this.stage.key = ''; }
+  makePicture() { this.post?.dispose?.(); this.post = this.parts.createPost(this.renderer, this.scene, this.camera, this.quality); }
+
+  /** The graphics chip can forget everything: a phone takes its memory away in the background, or a driver falls over. The game is not touched by that. It waits until
+   *  the men, the stadium and the light stand again, and goes on where it was. When the browser gives nothing back within ten seconds, somebody has to press a button. */
+  watchChip() {
+    const note = Object.assign(document.createElement('div'), { className: 'chip', textContent: 'One moment, the picture is coming back' }); let clock = 0, busy = Promise.resolve();
+    const tooLong = () => { if (document.hidden) clock = setTimeout(tooLong, 10000); else this.parts.sorry?.(new Error('WebGL')); };
+    this.canvas.addEventListener('webglcontextlost', () => { clearTimeout(clock); if (!this.up) return; this.dark = true; document.body.append(note); clock = setTimeout(tooLong, 10000); });
+    this.canvas.addEventListener('webglcontextrestored', () => {
+      clearTimeout(clock); if (!this.up) return;
+      busy = busy.then(async () => { this.firstCorner(); this.worldKey = ''; await this.makeMen(); if (this.session) this.dress(); await this.buildWorld(); this.makePicture(); this.resize(); await build(this, {}); this.dark = false; this.last = 0; note.remove(); }).catch((e) => this.parts.sorry?.(e));
+    });
+  }
 
   /** One building at a time: a change of picture quality and the start of a game may ask for one in the same moment. */
   buildWorld() { return this.building = (this.building || Promise.resolve()).catch(() => {}).then(() => this.makeWorld()); }
@@ -193,7 +209,7 @@ export class App {
   // ---------------------------------------------------------------- the loop
   start() { const f = (now) => { this.raf = requestAnimationFrame(f); if (!this.manual && this.pace.beat.due(now, this.quality.targetFps)) this.frame(now); }; this.raf = requestAnimationFrame(f); }
   frame(now) {
-    if (this.loading || !this.world) { this.last = 0; return; } const ms = this.last ? now - this.last : 0, dt = ms ? Math.min(0.25, ms / 1000) : 1 / 60; this.last = now;    // the clock of the game is the clock on the wall, down to four pictures a second
+    if (this.loading || this.dark || !this.world) { this.last = 0; return; } const ms = this.last ? now - this.last : 0, dt = ms ? Math.min(0.25, ms / 1000) : 1 / 60; this.last = now;    // the clock of the game is the clock on the wall, down to four pictures a second
     const a = performance.now(); this.update(dt); const b = performance.now(); this.render(dt); this.pace.frame(ms, b - a, performance.now() - b);
   }
 
@@ -257,7 +273,7 @@ export class App {
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
 
-    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
+    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
     this.show.painted(sim.game, sim.play, this.words);
     if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {
@@ -268,7 +284,7 @@ export class App {
     if (!athletes.veil && game && !film && sim.game.phase !== 'live') athletes.see(director.veil, () => this.post.compile?.()); // nobody stands in the lens
     this.fx.update(film ? goes : dt * Math.max(0.3, this.impact.rate)); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
-    this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game });
+    this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game, film: !!film });
     this.after(dt, director.yaw, ex, home);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }

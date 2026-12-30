@@ -31,7 +31,7 @@ export async function loadMotion(source) {
   for (const [name, c] of Object.entries(meta.actions)) clips[name] = { name, ...c, still: weights(c.still), move: weights(c.move) };
   LIB = {
     data, flip, clips, poses: meta.poses, K: meta.gaits.walk.n,
-    fwd: ['creep', 'trot', 'stride', 'sprint'].map(gait), easy: ['walk', 'jog', 'run', 'stride', 'sprint'].map(gait), back: ['backwalk', 'backpedal'].map(gait),
+    fwd: ['creep', 'trot', 'stride', 'sprint'].map(gait), easy: ['walk', 'jog', 'run', 'stride', 'sprint'].map(gait), strut: [gait('strut')], back: ['backwalk', 'backpedal'].map(gait),
     side: ['sidestep', 'shuffle'].map(gait), chop: [gait('chop')], set: [gait('set')], pocket: [gait('hitch')], drop: [gait('drop')], burst: [gait('burst')], brake: [gait('brake')], drive: [gait('drive')],
   };
   return LIB;
@@ -48,9 +48,9 @@ export function makeAnim(e) {
     phase: ((e.id * 0.618) % 1 + 1) % 1, time: (e.id * 1.37) % 7, landed: 0,
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
-    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
+    leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -142,7 +142,7 @@ function composeBase(a, out) {
   if (a.M < 0.999) wait(a, w, own, out);
   if (a.M > 0.001) {
     let first = true; nb.fill(0);
-    const calm = a.fam[0] * a.easy; if (calm > 0.002) first = addFamily(L.easy, a.gaitV, a.phase, calm, stretchOf(L.easy, a.gaitV), false, first);
+    const calm = a.fam[0] * a.easy; if (calm > 0.002) first = addFamily(L[a.loose], a.gaitV, a.phase, calm, stretchOf(L[a.loose], a.gaitV), false, first);
     for (let i = 0; i < KINDS; i++) if (a.fam[i] - (i ? 0 : calm) > 0.002) first = addFamily(L[FAMILIES[i]], a.gaitV, a.phase, a.fam[i] - (i ? 0 : calm), stretchOf(L[FAMILIES[i]], a.gaitV), i === 2 && a.sideSign < 0 || i === 4 && w.near < 0, first);
     for (let i = 0; i < QUATS.length; i++) qNorm(g, QUATS[i]);
     if (a.hip !== 0) openHips(g, a.hip);
@@ -179,11 +179,12 @@ function composeBase(a, out) {
     }
   }
   if (a.qb > 0.001) { const p = L.poses.hold * FRAME; mixLayer(out, L.data, p, POSE_HOLD, a.qb * (1 - a.fam[5] - a.fam[6]), 0); mixArm(out, L.data, p, 0, a.qb * 0.97); mixArm(out, L.data, p, 1, a.qb * 0.97); }
+  if (a.cover > 0.001) { const p = L.poses.cover * FRAME; mixLayer(out, L.data, p, POSE_BRACE, a.cover, 0); mixArm(out, L.data, p, 0, a.cover); mixArm(out, L.data, p, 1, a.cover); }
   if (a.mesh > 0.001) { // the ball is about to change hands: he reaches out with it, or opens a pocket on the side it comes from
     const p = (a.taker ? L.poses.pocket : L.poses.give) * FRAME, src = a.taker && a.near === 'R' ? L.flip : L.data; mixLayer(out, src, p, POSE_MESH, a.mesh, 0); mixArm(out, src, p, 0, a.mesh); mixArm(out, src, p, 1, a.mesh);
   }
   if (a.air > 0.001) { const p = L.poses.air * FRAME; mixLayer(out, L.data, p, POSE_ALL, a.air, 1); }
-  for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93);
+  for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) { mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93); if (a.strut > 0.001) mixArm(out, L.data, (s ? L.poses.flauntR : L.poses.flauntL) * FRAME, s, a.carry[s] * a.strut); }
   if (a.pinned > 0.001) { const p = (a.carry[0] > a.carry[1] ? L.poses.fightL : L.poses.fightR) * FRAME; mixLayer(out, L.data, p, POSE_FIGHT, a.pinned, 0); mixArm(out, L.data, p, 0, a.pinned); mixArm(out, L.data, p, 1, a.pinned);
     // and he fights: hips down, chest over the knee that drives, the shoulders tear from side to side against the arms around him
     const k = a.pinned * a.churn, beat = TAU * a.phase, over1 = Math.cos(beat - 1.75); out[0] += 0.03 * over1 * k; out[1] -= 0.055 * k; out[2] += 0.05 * k;
@@ -262,7 +263,7 @@ export function stepAnim(e, dt) {
   a.px = e.p.x; a.pz = e.p.z;
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
-  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.save = a.lost = a.churn = a.shove = a.engage = a.mesh = a.bend = a.rest = a.air = 0; a.hadBody = false; }
+  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.save = a.cover = a.face = a.lost = a.churn = a.shove = a.engage = a.mesh = a.bend = a.rest = a.air = 0; a.hadBody = false; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
     const k = 1 - Math.exp(-20 * dt), lim = 11;
@@ -289,7 +290,7 @@ export function stepAnim(e, dt) {
     // From a standstill the trailing foot moves first.
     if (wasStill && a.fam[3] < 0.3) { const l0 = F.leg, l1 = l0 + F.legSize; a.phase = a.f[l0] * lx + a.f[l0 + 2] * lz < a.f[l1] * lx + a.f[l1 + 2] * lz ? 0.55 : 0.05; }
   }
-  const rel = Math.atan2(a.dx, a.dz), ar = Math.abs(rel), quick = smoothstep(2.5, 5, sp);
+  const rel = Math.atan2(a.dx, a.dz), ar = Math.abs(rel), quick = smoothstep(2, 4, sp);
   // Up to where he can still run with opened hips; from where he backs up; in between he shuffles.
   const runTo = (62 + 40 * quick) * DEG, backFrom = (118 + 6 * quick) * DEG;
   const set = !engaged && !e.body && e.state === 'up' && !!e.block && e.block.kind === 'pass', sits = set || engaged && e.engaged.pass && e.engaged.d !== e; // a pass blocker: with a man on him or still waiting for one
@@ -312,16 +313,18 @@ export function stepAnim(e, dt) {
   let sum = 0; for (let i = 0; i < KINDS; i++) sum += a.fam[i]; for (let i = 0; i < KINDS; i++) a.fam[i] /= sum;
   // Sides change only while the shuffle has no weight, or slowly enough to pass through zero speed.
   if (a.fam[2] < 0.05 || sp < 0.5) a.sideSign = a.dx >= 0 ? 1 : -1;
-  const open = kind === 0 ? clamp(rel, -72 * DEG, 72 * DEG) : kind === 1 ? clamp(rel - Math.sign(rel) * PI, -55 * DEG, 55 * DEG) : kind === 5 || kind === 6 ? clamp(wrap(a.ahead - yaw) * (kind === 6 ? 0.75 : 0.5), -60 * DEG, 60 * DEG) : 0; // (his eyes and shoulders follow the read, a passer's legs stay with the drop)
+  const open = kind === 0 ? clamp(rel, -72 * DEG, 72 * DEG) : kind === 1 ? clamp(rel - Math.sign(rel) * PI, -55 * DEG, 55 * DEG) : kind === 5 || kind === 6 ? clamp(wrap(a.ahead - yaw) * (kind === 6 ? 0.85 : 0.6), -65 * DEG, 65 * DEG) : 0; // (his eyes follow the read, a passer's legs stay with the drop)
+  a.face = damp(a.face, kind === 5 || kind === 6 ? clamp(wrap(a.ahead - yaw) * (kind === 6 ? 0.62 : 0.4), -0.9, 0.9) : 0, 9, dt); // and his chest does not turn all the way to a man he only looks at
   a.hip = jumped ? 0 : damp(a.hip, open * (kind > 4 ? 1 : smoothstep(0.4, 2.2, sp)), 9, dt); if (Math.abs(a.hip) < 1e-4) a.hip = 0;
 
   // ---- phase: distance covered over stride length, with a minimum rhythm for busy feet
   // Digging out of a start he already runs like a faster man, with short quick steps.
   a.gaitV = sp + (jumped ? 0 : damp(a.gaitV - sp, dig * 0.36, 25, dt));
-  // With the ball alive he digs; when nothing is on (or for the men in stripes) he runs like anybody.
-  const easy = calm || !e.side ? 1 : 0; a.easy = jumped ? easy : damp(a.easy, easy, 4, dt); if (a.easy < 0.004) a.easy = 0;
+  // With the ball alive he digs; when nothing is on (or for the men in stripes) he runs like anybody, and with nobody near on the last yards he prances.
+  const struts = e.hasBall && !!e.ai && !!e.ai.strut && !e.body, easy = calm || struts || !e.side ? 1 : 0; if (a.easy < 0.02 || a.M < 0.05 || jumped) a.loose = struts ? 'strut' : 'easy'; a.easy = jumped ? easy : damp(a.easy, easy, struts ? 9 : 4, dt); if (a.easy < 0.004) a.easy = 0;
+  a.strut = damp(a.strut, struts && !e.act ? 1 : 0, 8, dt); const loose = LIB[a.loose];
   let S = 0; for (let i = 0; i < KINDS; i++) if (a.fam[i] > 0) { const list = LIB[FAMILIES[i]]; between(list, a.gaitV); S += a.fam[i] * (i ? 1 : 1 - a.easy) * pick.stride * stretchOf(list, a.gaitV); }
-  if (a.fam[0] * a.easy > 0) { between(LIB.easy, a.gaitV); S += a.fam[0] * a.easy * pick.stride * stretchOf(LIB.easy, a.gaitV); }
+  if (a.fam[0] * a.easy > 0) { between(loose, a.gaitV); S += a.fam[0] * a.easy * pick.stride * stretchOf(loose, a.gaitV); }
   // A hit can give him three metres a second in one tick; his legs need a few to catch up with it.
   const go = smoothstep(0.6, 2.6, sp); a.go = jumped ? go : a.go + clamp(go - a.go, -0.12, 0.12);
   const walk = lerp(LIB.fwd[0].speed, LIB.easy[0].speed, a.easy), busy = a.fam[3] + a.fam[4] + a.fam[5] + a.fam[9], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;
@@ -341,14 +344,14 @@ export function stepAnim(e, dt) {
   a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 8, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
   // What slows a runner who is being held is the man on him, not his own feet: he does not sit back into it, he throws his weight the way he wants to go.
-  let lx = Math.atan(fx / G) * (0.62 + 0.16 * a.cut), lz = Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.52 - 0.26 * a.fam[7] : 0.42 - 0.22 * a.fam[8]); // (the steps of a start and of a stop have most of it in them)
+  let lx = Math.atan(fx / G) * (0.62 + 0.16 * a.cut - 0.2 * a.fam[2]), lz = Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.52 - 0.26 * a.fam[7] : 0.42 - 0.22 * a.fam[8]); // (the steps of a start and of a stop have most of it in them)
   if (a.churn > 0.001) { const want = Math.hypot(e.cmd.x, e.cmd.z), wx = want > 0.3 ? e.cmd.x / want : Math.sin(yaw), wz = want > 0.3 ? e.cmd.z / want : Math.cos(yaw), k = 0.40 + 0.12 * Math.min(1, e.gripped || 0); lx += (clamp((wx * cy - wz * sy) * k, -0.24, 0.24) - lx) * a.churn; lz += (Math.max(0.32, (wx * sy + wz * cy) * k) - lz) * a.churn; }
   a.leanX = damp(a.leanX, lx * up, 12, dt); a.leanZ = damp(a.leanZ, lz * up, 15, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
   a.tipX = damp(a.tipX, clamp(wx * cy - wz * sy, -0.6, 0.6), 30, dt); a.tipZ = damp(a.tipZ, clamp(wx * sy + wz * cy, -0.6, 0.6), 30, dt);
-  // Sit into a stop, drop into a hard cut.
-  a.drop = damp(a.drop, up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
+  // Sit into a stop, drop into a hard cut, and lowest where he turns round and stands still for a moment.
+  a.drop = damp(a.drop, up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, Math.max(sp, 0.28 * Math.abs(fx), -0.28 * fz)), 14, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, shoves(e), 20, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
@@ -356,6 +359,7 @@ export function stepAnim(e, dt) {
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.churn = damp(a.churn, digs ? 1 : 0, digs ? 16 : 6, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
   const sv = e.save && !e.body ? smoothstep(0, 0.09, e.save.t) * (1 - smoothstep(SAVE.dur - 0.1, SAVE.dur + 0.24, e.save.t)) : 0; a.save = damp(a.save, sv, 26, dt); if (sv > 0) { a.saveX = e.save.x * cy - e.save.z * sy; a.saveZ = e.save.x * sy + e.save.z * cy; }
   const runs1 = e.hasBall && !!e.ai && !!e.ai.runner && !e.act; a.brace = damp(a.brace, runs1 && !pinned && !e.body ? up * smoothstep(0, 0.6, e.crouch || 0) : 0, runs1 ? 10 : 6, dt);
+  a.cover = damp(a.cover, passes && !e.act ? up * (e.crouch || 0) : 0, passes && !e.act ? 13 : 9, dt);
   const low = engaged || grabs || set || e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
   a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);
@@ -381,6 +385,7 @@ export function stepAnim(e, dt) {
     for (let l = F.leg + 1; l < FRAME; l += F.legSize) if (a.off[l] < 0) a.f[l] = a.raw[l] + a.off[l] * k * k * k; // a foot that has to go somewhere comes off the turf first
     for (let i = 0; i < QUATS.length; i++) qNorm(a.f, QUATS[i]);
   } else a.f.set(a.raw);
+  for (let k = 0; k < 8; k += 4) { if (!jumped && !released) hold(a.f, k ? F.chest : F.pelvis, a.trunk, k, 0.33); qCopy(a.trunk, k, a.f, k ? F.chest : F.pelvis); } // hips that change their mind turn as fast as hips can
 
   plant(e, a, sc, sy, cy, dt, onGround && passive < 0.95 || !!(a.clip && a.clip.move[6] < 0.5 && onGround));
   finish(e, a, jumped || released, dt); if (released) goLimp(e, a);
@@ -607,7 +612,7 @@ function build(e, W, dt = 0) {
   qMul(q, 16, q, 0, q, 8); qMul(Q, 0, q, 16, f, F.pelvis); qNorm(Q, 0);
   // chest
   qMul(q, 16, q, 0, q, 4); qMul(q, 20, q, 16, f, F.chest);
-  const twist = a.lookYaw * a.lookW * 0.16 * (a.clip ? 0 : 1);
+  const twist = a.lookYaw * a.lookW * 0.16 * (a.clip ? 0 : 1) + a.face;
   if (twist !== 0) { qAxis(q, 24, 0, 1, 0, twist); qMul(q, 28, q, 24, q, 20); qCopy(q, 20, q, 28); }
   if (calm > 0.01) { qAxis(q, 24, 1, 0, 0, breath * (0.014 + 0.03 * (1 - e.stamina)) * calm); qMul(q, 28, q, 20, q, 24); qCopy(q, 20, q, 28); }
   qNorm(q, 20);
@@ -622,7 +627,7 @@ function build(e, W, dt = 0) {
   let ry = (f[1] - a.drop - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 - coil * 0.17 + breath * 0.004 * calm) * s;
   P[0] = e.p.x + rx * cy + rz * sy; P[2] = e.p.z + rz * cy - rx * sy;
   // A planted leg is never longer than it is: sink until both reach.
-  let sink = 0;
+  let sink = 0; const give = 0.985 - 0.065 * smoothstep(0.12, 0.34, Math.abs(a.leanX)) * (1 - smoothstep(4, 7, a.speed)); // (and in a hard change of direction he keeps some bend in the knee that pushes)
   if (dt !== 0) for (let i = 0; i < 2; i++) {
     const L = LEG[i], foot = L.end, l = F.leg + i * F.legSize, o = i * 3, fx = a.leg[o], fz = a.leg[o + 2];
     qMul(Q, foot * 4, q, 0, f, l + 3); qNorm(Q, foot * 4);
@@ -630,7 +635,7 @@ function build(e, W, dt = 0) {
     const t3 = (foot + 1) * 3; qRot(tv, 0, Q, foot * 4, OFFSET[t3] * s, OFFSET[t3 + 1] * s, OFFSET[t3 + 2] * s);
     P[foot * 3] = tx - tv[0]; P[foot * 3 + 1] = ty - tv[1]; P[foot * 3 + 2] = tz - tv[2];
     const h3 = L.upper * 3; qRot(tv, 0, Q, 0, OFFSET[h3] * s, OFFSET[h3 + 1] * s, OFFSET[h3 + 2] * s);
-    const hx = P[0] + tv[0] - P[foot * 3], hz = P[2] + tv[2] - P[foot * 3 + 2], len = (L.l1 + L.l2) * s * 0.985, top = Math.sqrt(Math.max(0, len * len - hx * hx - hz * hz));
+    const hx = P[0] + tv[0] - P[foot * 3], hz = P[2] + tv[2] - P[foot * 3 + 2], len = (L.l1 + L.l2) * s * give, top = Math.sqrt(Math.max(0, len * len - hx * hx - hz * hz));
     const over = e.p.y + ry + tv[1] - P[foot * 3 + 1] - top;
     if (over > 0) sink = Math.max(sink, Math.min(over, 0.16) * clamp01(f[l + 10]));
   }

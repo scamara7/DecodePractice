@@ -38,9 +38,9 @@ test('the right thumb: every way of the finger is its own move', () => {
 /** One runner, one man in front of him, nobody else: a move when he is so many seconds away. Did he get by? */
 function duel(seed, move, at, { log = null } = {}) {
   const sim = scenario({ seed, off: 'duo', def: 'c3sky', settings: { user: 0, auto: false, difficulty: 'pro' } }), cmd = (c = {}) => { sim.setUser({ ...NONE, team: 0, ...c, actions: c.actions || [] }); sim.step(); }; sim.game.snap(); if (log) sim.moveLog = log;
-  for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(); const e = sim.carrier(), dir = sim.play.dir, D = sim.defense().filter((d) => /^(FS|SS|MLB|WLB|NB)/.test(d.slot)), d = D[seed % D.length], a = [0, 0.08, -0.08, 0.16, -0.16][seed % 5];
+  for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(); const e = sim.carrier(), dir = sim.play.dir, D = sim.defense().filter((d) => /^(FS|SS|MLB|WLB|NB)/.test(d.slot)), d = D[seed % D.length], a = [0, 0.08, -0.08, 0.16, -0.16][(seed / D.length | 0) % 5];
   for (const p of sim.players) { p.engaged = null; p.lunge = null; p.act = null; p.mv = null; p.tackle = null; if (p !== e && p !== d) { p.onField = false; p.p.x = 80 + p.id * 3; } }
-  e.ai.runner = true; e.p.x = 0; e.p.z = -20 * dir; e.v.x = 0; e.v.z = 7.6 * dir; d.p.x = Math.sin(a) * 14; d.p.z = e.p.z + Math.cos(a) * 14 * dir; d.v.x = -Math.sin(a) * 4; d.v.z = -Math.cos(a) * 4 * dir; let asked = !move; const seen = [];
+  e.ai.runner = true; e.p.x = 0; e.p.z = sim.play.losZ + 6 * dir; e.v.x = 0; e.v.z = 7.6 * dir; d.p.x = Math.sin(a) * 14; d.p.z = e.p.z + Math.cos(a) * 14 * dir; d.v.x = -Math.sin(a) * 4; d.v.z = -Math.cos(a) * 4 * dir; let asked = !move; const seen = [];
   for (let i = 0; i < 400; i++) { const t = threat(sim, e), go = !asked && t && t.t <= at; if (go) asked = true; cmd({ moveY: 1, sprint: 1, actions: go ? [move] : [] }); for (const x of sim.takeEvents()) seen.push(x); if (sim.game.phase !== 'live' || e.body) break; if ((e.p.z - d.p.z) * dir > 4) return { by: true, seen }; }
   return { by: false, seen };
 }
@@ -53,4 +53,22 @@ test('a move has its moment: as he throws himself it beats him, too early it doe
 test('the same move three times in a row is read', () => {
   const log = { key: '', n: 0 }, how = [0, 1, 2].map((s) => { const e = duel(100 + s, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing' || x.type === 'beat'); return e?.how || e?.type; });
   assert.equal(how[2], 'read'); assert.ok(!how.slice(0, 2).includes('read')); duel(104, 'spin', 0.25, { log }); assert.notEqual(duel(105, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing')?.how, 'read', 'something else in between, and he has to guess again');
+});
+/** The other side of the ball: one tackler under the thumb, one runner of the computer. Did the runner get by? */
+function stop(seed, how, at) {
+  const sim = scenario({ seed, off: 'duo', def: 'c3sky', settings: { user: 1, auto: false, difficulty: 'pro' } }), cmd = (c = {}) => { sim.setUser({ ...NONE, team: 1, ...c, actions: c.actions || [] }); sim.step(); }; sim.game.snap();
+  for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(); const e = sim.carrier(), dir = sim.play.dir, D = sim.defense().filter((d) => /^(FS|SS|CB|MLB|WLB|OLB|NB)/.test(d.slot)), d = D[seed % D.length], a = [0, 0.08, -0.08, 0.16, -0.16, 0.3, -0.3][(seed / D.length | 0) % 7];
+  for (const p of sim.players) { p.engaged = null; p.lunge = null; p.act = null; p.mv = null; p.tackle = null; if (p !== e && p !== d) { p.onField = false; p.p.x = 80 + p.id * 3; } } sim.play.userDef = d.id; sim.takeEvents();
+  e.ai.runner = true; e.p.x = 0; e.p.z = sim.play.losZ + 6 * dir; e.v.x = 0; e.v.z = 7.6 * dir; d.p.x = Math.sin(a) * 14; d.p.z = e.p.z + Math.cos(a) * 14 * dir; d.v.x = -Math.sin(a) * 4; d.v.z = -Math.cos(a) * 4 * dir; let asked = !how; const seen = [];
+  for (let i = 0; i < 480; i++) {
+    const x = e.p.x - d.p.x, z = e.p.z - d.p.z, l = Math.hypot(x, z) || 1, near = -((e.v.x - d.v.x) * x + (e.v.z - d.v.z) * z) / l, go = !asked && near > 1 && (l - 0.62) / near <= at; if (go) asked = true;
+    cmd({ chase: true, actions: go ? [how] : [] }); for (const v of sim.takeEvents()) seen.push(v); if (sim.game.phase !== 'live') return { by: false, seen }; if ((e.p.z - d.p.z) * dir > 5) return { by: true, seen };
+  }
+  return { by: false, seen };
+}
+test('the big hit: at the right moment he goes down there and then, from too far away he is sidestepped', () => {
+  const past = (how, at) => { let n = 0; for (let s = 0; s < 49; s++) if (stop(100 + s, how, at).by) n++; return n / 49; }, held = past(null, 0), right = past('hitstick', 0.2), early = past('hitstick', 0.55);
+  assert.ok(right <= held, `past him: ${right.toFixed(2)} after a hit at the right moment, ${held.toFixed(2)} with the button held`); assert.ok(early > right + 0.15, `${early.toFixed(2)} after one that came too early, ${right.toFixed(2)} at the right moment`);
+  const J = (how) => { let j = 0; for (let s = 0; s < 21; s++) j += Math.max(0, ...stop(100 + s, how, 0.2).seen.filter((x) => x.type === 'hit').map((x) => x.impulse)); return j; }; assert.ok(J('hitstick') > 1.15 * J(null), 'and it is the harder hit');
+  assert.ok([100, 101, 102, 103, 104, 105, 106].some((s) => stop(s, 'hitstick', 0.55).seen.some((x) => x.type === 'timing' && x.how === 'early')), 'he is told why');
 });

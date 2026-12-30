@@ -3,6 +3,7 @@
 import { stepMove } from '../sim/move.js';
 import { YD, FIELD } from '../core/units.js';
 import { clamp, headingOf, hypot2 } from '../core/math.js';
+import { TIMES } from '../anim/action-times.js';
 
 const PH = { height: 1.84, mass: 88, vmax: 7.2, tau: 1.15, alat: 6.5, brake: 6, turn: 7, reach: 2.4, jump: 0.5, radius: 0.3, scale: 0.98, bulk: 0.25 };
 const ENV = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
@@ -56,7 +57,7 @@ export class Extras {
     for (const m of this.men) {
       if (m.kind === 'official') continue;
       m.look.x = b.x; m.look.y = 1.2; m.look.z = b.z; m.cmd.yaw = clampYaw(m.home.x, headingOf(b.x - m.p.x, b.z - m.p.z)); m.stateT += dt;
-      if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; }
+      if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; } else if (m.cheers > 0 && (m.wait -= dt) <= 0) { const clip = CHEERS[(m.id * 5 + m.cheers) % CHEERS.length]; m.act = { name: 'celebrate', clip, side: m.id % 2 ? 'R' : 'L', t: 0, dur: TIMES[clip].dur }; m.cheers--; m.wait = 0.2 + (m.id * 37 % 10) * 0.07; }
       if (!m.fixed) stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }
   }
@@ -64,10 +65,10 @@ export class Extras {
   react(ev, sim) {
     const sig = { touchdown: 'signalTD', firstDown: 'signalFirst', incomplete: 'signalIncomplete', fieldgoal: ev.good ? 'signalTD' : 'signalIncomplete' }[ev.type];
     if (sig) { const near = [...this.crew].sort((a, b) => hypot2(a.p.x - sim.ball.p.x, a.p.z - sim.ball.p.z) - hypot2(b.p.x - sim.ball.p.x, b.p.z - sim.ball.p.z)); for (const m of near.slice(0, ev.type === 'firstDown' ? 1 : 2)) m.act = { name: sig, t: 0, dur: 1.9 }; }
-    if (ev.type === 'impact' && ev.big > 0.4) for (const m of this.men) if (m.kind !== 'official' && m.team === sim.players[ev.by]?.team && !m.act && Math.abs(m.p.z - ev.z) < 22) m.act = { name: 'celebrate', t: -0.12 - 0.05 * (m.id % 6), dur: 1.5 + (m.id % 4) * 0.2 }; // the bench jumps
-    if (ev.type === 'touchdown') for (const m of this.men) if (m.kind !== 'official' && m.team === ev.team && !m.act) m.act = { name: 'celebrate', t: 0, dur: 2.4 + (m.id % 5) * 0.2 };
+    const joy = { touchdown: 3, intercept: 2, recover: 2, sack: 1 }[ev.type] || (ev.type === 'impact' && ev.big > 0.4 ? 1 : 0); if (joy) for (const m of this.men) if (m.kind !== 'official' && m.team === (ev.team ?? sim.players[ev.by]?.team) && (ev.type !== 'impact' || Math.abs(m.p.z - ev.z) < 22)) { m.cheers = joy; m.wait = (m.id * 37 % 10) * 0.05; }
   }
 }
+const CHEERS = ['joyJump', 'armsUp', 'joyPump', 'clapping', 'joyLoud'];
 const spot = ([, side, d, w], play) => ({ x: Math.abs(side) === 1 ? -play.dir * side * (FIELD.HALF_W + 0.25) : play.ballX * 0.8 - play.dir * side * w * YD * 2, z: clamp(play.losZ + play.dir * d * YD, -FIELD.END_Z - 0.6, FIELD.END_Z + 0.6) });
 const clampYaw = (x, y) => { const f = x < 0 ? Math.PI / 2 : -Math.PI / 2; let d = y - f; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return f + clamp(d, -1.1, 1.1); };
 function defaultBench(n) { const out = []; for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, k = i >> 1; out.push({ x: s * (FIELD.HALF_W + 3.4 + (k * 7 % 3) * 0.55), z: -11 + k * 3.3 + (k * 5 % 4) * 0.4 }); } return out; }

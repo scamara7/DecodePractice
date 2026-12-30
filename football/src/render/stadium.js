@@ -24,10 +24,16 @@ export async function createStadium({ renderer, scene, home, away, quality = 'hi
   const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared, { fine, skin: look.skin[1] })); mesh.frustumCulled = false; group.add(mesh);
   const crowd = await createCrowd({ renderer, shared, home, away, quality }); group.add(crowd.group);
   const boards = await createBoards({ shared, home, away, quality, renderer, open: look.roof === 'none' }); group.add(boards.group); group.add(createFlags({ shared, colors, quality, look })); group.add(createCity({ shared, home, fine }));
+  const LIT = ['uSpill', 'uHouse', 'uBounce'], FIRE = new THREE.Vector3(1.5, 0.62, 0.18); let calm = null;
   const api = {
     group, capacity: capacity(), shared, crowd, boards,
+    /** The lamps go down and fire lights the stands (stadium-fire.js). null: it is over. */
+    play(show) {
+      if (!show && !calm) return; calm ||= LIT.map((k) => shared[k].value.clone()); const { dim, heat } = show || { dim: 1, heat: 0 }; shared.uLamps.value = dim;
+      LIT.forEach((k, i) => shared[k].value.copy(calm[i]).multiplyScalar(dim)); shared.uSpill.value.addScaledVector(FIRE, heat * 1.1); if (!show) calm = null;
+    },
     setTime(t) {
-      const s = TIMES[t] || TIMES.day;
+      calm = null; shared.uLamps.value = 1; const s = TIMES[t] || TIMES.day;
       shared.uDark.value = s.dark; shared.uSunDir.value.set(...s.sunDir).normalize();
       for (const k of ['Sun', 'Sky', 'Bounce', 'Spill', 'House', 'Haze']) shared['u' + k].value.set(...s[k.toLowerCase()]);
     },

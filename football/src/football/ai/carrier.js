@@ -14,6 +14,14 @@ import { ride } from './options.js';
 const _q = {}, _l = { r: 0, by: null, blocked: false };
 const FAN = [0, 0.18, -0.18, 0.38, -0.38, 0.6, -0.6, 0.85, -0.85, 1.1, -1.1, 1.38, -1.38];
 
+/** The last yards with nobody near him: he shows off, knees high and the ball held out (only the picture changes, not his speed). Whoever comes close ends it. */
+export function prance(sim, c) {
+  const up = c.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir, left = FIELD.GOAL_Z - c.p.z * up, on = !!c.ai.strut;
+  let free = c.state === 'up' && !c.act && (c.slot !== 'QB' || c.ai.runner) && left < 8 && speedOf(c) > (on ? 1.5 : 4.5);
+  if (free) for (const e of sim.players) if (e.team !== c.team && e.onField && e.state !== 'down') { const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, d = hypot2(dx, dz); if (d < (on ? 3 : 4.5) + Math.max(0, ((e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz) / (d || 1)) * 1.1) { free = false; break; } }
+  c.ai.strut = free;
+}
+
 const WAIT = { draw: 0.85, power: 0.16, counter: 0.36, split: 0.14, sneak: 9 };
 /** The way to the ball. look = what he shows: a real run, or a fake of one. Returns how far he is from the quarterback's hands. */
 function mesh(sim, e, qb, look, hole) {

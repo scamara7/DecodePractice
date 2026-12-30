@@ -137,10 +137,10 @@ export async function createBoards({ shared, home, away, quality, renderer, open
   function board(s) {
     g.textBaseline = 'middle'; g.textAlign = 'center';
     if (flash?.full) {
-      const k = flash.team.colors; g.fillStyle = k.primary; g.fillRect(0, 0, W, BOARD); g.fillStyle = k.dark; for (let i = -4; i < 24; i += 2) { g.beginPath(); g.moveTo(i * 100, BOARD); g.lineTo(i * 100 + 90, BOARD); g.lineTo(i * 100 + 390, 0); g.lineTo(i * 100 + 300, 0); g.fill(); }
+      const k = flash.team.colors, tone = new THREE.Color(k.primary), night = new THREE.Color(k.onPrimary).getHSL({}).l < 0.45; g.fillStyle = k.primary; g.fillRect(0, 0, W, BOARD); g.fillStyle = night ? tone.multiplyScalar(0.78).getStyle() : k.dark; for (let i = -4; i < 24; i += 2) { g.beginPath(); g.moveTo(i * 100, BOARD); g.lineTo(i * 100 + 90, BOARD); g.lineTo(i * 100 + 390, 0); g.lineTo(i * 100 + 300, 0); g.fill(); }
       const m = marks[flash.team === home ? 0 : 1]; if (m) for (const x of [0.12, 0.88]) g.drawImage(m, W * x - 190, 90, 380, 380);
-      g.save(); g.translate(W / 2, 400); g.transform(1, 0, -0.18, 1, 0, 0); font(330, 900, 100, 0); g.lineWidth = 26; g.strokeStyle = k.dark; g.lineJoin = 'round'; g.strokeText(flash.text, 0, 0, W * 0.92); g.fillStyle = k.onPrimary; g.fillText(flash.text, 0, 0, W * 0.92); g.restore();
-      font(74, 850, 125, 8); g.fillStyle = k.secondary; g.fillText(`${flash.team.city} ${flash.team.nick}`.toUpperCase(), W / 2, 660, W * 0.8); return;
+      g.save(); g.translate(W / 2, 400); g.transform(1, 0, -0.18, 1, 0, 0); font(330, 900, 100, 0); g.lineWidth = 26; g.strokeStyle = night ? '#ffffff' : k.dark; g.lineJoin = 'round'; g.strokeText(flash.text, 0, 0, W * 0.92); g.fillStyle = k.onPrimary; g.fillText(flash.text, 0, 0, W * 0.92); g.restore();
+      font(74, 850, 125, 8); g.fillStyle = night ? k.onPrimary : k.secondary; g.fillText(`${flash.team.city} ${flash.team.nick}`.toUpperCase(), W / 2, 660, W * 0.8); return;
     }
     g.fillStyle = '#0b0e14'; g.fillRect(0, 0, W, BOARD);
     // on the left the picture from the field, or the team's mark where a device cannot afford it
@@ -220,9 +220,9 @@ export async function createBoards({ shared, home, away, quality, renderer, open
     vertex: `varying vec2 vUv; void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
-    fragment: `varying vec2 vUv; uniform float uDark; void main() {
+    fragment: `varying vec2 vUv; uniform float uDark, uLamps; void main() {
         vec2 c = fract(vUv) - .5, w = fwidth(vUv); float far = clamp(max(w.x, w.y) * 1.6 - .3, 0., 1.), r = length(c), lens = mix(smoothstep(.40, .26, r), .32, far), rim = smoothstep(.47, .44, r) * smoothstep(.38, .41, r) * (1. - far);
-        gl_FragColor = vec4(mix(vec3(.05) + rim * .25 + .10 * (1. - far) * smoothstep(.40, .1, r), vec3(1., .985, .95) * 46., lens * smoothstep(.1, .5, uDark)), 1.);
+        gl_FragColor = vec4(mix(vec3(.05) + rim * .25 + .10 * (1. - far) * smoothstep(.40, .1, r), vec3(1., .985, .95) * 46. * uLamps * uLamps, lens * smoothstep(.1, .5, uDark)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

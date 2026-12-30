@@ -16,7 +16,7 @@
 [data-layout=wide] .calling .under { bottom: auto; left: calc(var(--sl) + 1.6rem); top: calc(var(--st) + 4.2rem); width: auto; justify-items: start; transform: none; } [data-layout=wide] .asking .call { display: none; }
 /* The booth is heard; what it says is a plain subtitle, and it keeps quiet in writing while the ball is live or a play is chosen. */
 [data-layout=wide] .say, [data-layout=wide] .say[data-who=B] { background: none; color: #fff; font-size: 1.08rem; font-weight: 640; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); } [data-layout=wide] .say[data-who=B] { color: #ffe9a8; }
-[data-layout=wide] :is(.calling, .playing) .say { display: none; }
+.playing .lines > .say, [data-layout=wide] .calling .lines > .say { display: none; }
 [data-layout=wide] .note { padding: .34rem 1rem .38rem; font-size: 1.05rem; }
 [data-layout=wide] .hint { max-width: 30rem; padding: .5rem 1rem .55rem; background: rgba(9, 10, 12, .8); color: var(--paper); border-left: .22rem solid var(--flag); font-size: 1.05rem; line-height: 1.5; } [data-layout=wide] .hint .kb { background: var(--paper); color: var(--ink); }
 
@@ -25,7 +25,7 @@
 .ui[data-layout=wide]:not([data-device=touch]):not(.mouse) .pause-b { opacity: 0; }
 
 /* ---- prompts: small, in the corner, never a box ---- */
-[data-layout=wide] .legend { left: calc(var(--sl) + 1.6rem); bottom: calc(var(--bug-y) + .1rem); flex-direction: column; align-items: start; gap: .6rem; max-width: calc(50% - var(--bug-w) / 2 - 2rem); text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .5rem rgba(0, 0, 0, .55); }
+[data-layout=wide] .legend { left: calc(var(--sl) + 1.6rem); bottom: calc(var(--bug-y) + .1rem); flex-direction: column; align-items: start; gap: .6rem; max-width: calc(var(--bug-x) - 2rem); text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .5rem rgba(0, 0, 0, .55); }
 [data-layout=wide] .legend > div { display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); gap: .42rem .8rem; } [data-layout=wide] .legend > div:empty { display: none; }
 [data-layout=wide] .legend header { display: grid; padding-left: .7rem; border-left: .22rem solid var(--flag); } [data-layout=wide] .legend header b { font-size: 1.3rem; line-height: 1.1; font-weight: 820; font-stretch: 102%; } [data-layout=wide] .legend header i { font-style: normal; font-size: .95rem; font-weight: 600; font-stretch: 90%; color: #e4e5e7; }
 
@@ -89,7 +89,9 @@
 .meter b { align-self: end; font-size: 1.15rem; line-height: 1.1; font-weight: 820; font-stretch: 100%; } .meter span { font-size: .95rem; font-weight: 620; font-stretch: 86%; font-variant-numeric: tabular-nums; }
 
 /* ---- one prompt beside the player's man ---- */
-.cue { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; --gs: 1.8rem; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); animation: cue .16s ease-out; } .cue b { font-size: 1.12rem; font-weight: 780; font-stretch: 94%; } .cue span { line-height: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
+.cue { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; --gs: 1.6rem; padding: .24rem .7rem .24rem .3rem; background: rgba(12, 12, 13, .84); color: var(--paper); animation: cue .16s ease-out; }
+.cue b { font-size: 1.08rem; font-weight: 740; font-stretch: 92%; white-space: nowrap; } .cue span { display: flex; align-items: center; gap: .2rem; line-height: 0; }
+.cue.hot { background: var(--flag); color: var(--ink); } .cue.hot b { font-weight: 860; font-stretch: 98%; } /* now */
 @keyframes cue { from { opacity: 0; } }
 
 /* ---- the call sheet: three cards, and the huddle above them ---- */

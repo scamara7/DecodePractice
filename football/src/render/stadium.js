@@ -6,6 +6,7 @@ import { sharedUniforms } from './stadium-shaders.js';
 import { createCrowd } from './crowd.js';
 import { createBoards } from './stadium-boards.js';
 import { createCity } from './stadium-city.js';
+import { breath } from '../core/breath.js';
 
 // haze: the air between the lens and the far stand, colour and share per metre. It is what makes a building look big.
 const TIMES = {
@@ -15,15 +16,15 @@ const TIMES = {
 };
 
 export async function createStadium({ renderer, scene, home, away, quality = 'high', time = 'day' }) {
-  const group = new THREE.Group(); group.name = 'stadium';
-  const shared = sharedUniforms();
+  await breath(); const group = new THREE.Group(); group.name = 'stadium';      // a breath for the page between any two parts: it shows the menu meanwhile
+  const shared = sharedUniforms(); await breath();
   const c = (hex) => new THREE.Color(hex);
   const colors = { primary: c(home.colors.primary), secondary: c(home.colors.secondary), accent: c(home.colors.accent), seat: c(home.colors.primary).lerp(c('#8a8f96'), 0.12), club: c(home.colors.dark).lerp(c('#555a62'), 0.25) };
   const look = HOMES[home.id] || HOMES.POR, fine = quality === 'high' || quality === 'ultra'; shared.uRoof.value = look.roof === 'none' ? 0 : 1;
-  const bowl = buildBowl({ quality, colors, look });
-  const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared, { fine, skin: look.skin[1] })); mesh.frustumCulled = false; group.add(mesh);
-  const crowd = await createCrowd({ renderer, shared, home, away, quality }); group.add(crowd.group);
-  const boards = await createBoards({ shared, home, away, quality, renderer, open: look.roof === 'none' }); group.add(boards.group); group.add(createFlags({ shared, colors, quality, look })); group.add(createCity({ shared, home, fine }));
+  const bowl = buildBowl({ quality, colors, look }); await breath();
+  const mesh = new THREE.Mesh(bowl.build(), bowlMaterial(shared, { fine, skin: look.skin[1] })); mesh.frustumCulled = false; group.add(mesh); await breath();
+  const crowd = await createCrowd({ renderer, shared, home, away, quality }); group.add(crowd.group); await breath();
+  const boards = await createBoards({ shared, home, away, quality, renderer, open: look.roof === 'none' }); group.add(boards.group); await breath(); group.add(createFlags({ shared, colors, quality, look })); await breath(); group.add(createCity({ shared, home, fine })); await breath();
   const LIT = ['uSpill', 'uHouse', 'uBounce'], FIRE = new THREE.Vector3(1.5, 0.62, 0.18); let calm = null;
   const api = {
     group, capacity: capacity(), shared, crowd, boards,

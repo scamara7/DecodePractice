@@ -122,7 +122,7 @@ function runOut(sim, e, bx, bz, rate, dt) {
 function pairs(sim, g) {
   const p = sim.play; if (p.liftOf === g.result) return p.lift; p.liftOf = g.result; const L = p.lift = [], by = g.result.by, hurt = p.struck && p.struck.J > BEATEN ? p.struck.on : -1, busy = new Set();
   for (const o of sim.players.filter((e) => e.onField && lies(e)).sort((a, b) => (b.id === hurt) - (a.id === hurt) || (b.id === by) - (a.id === by) || a.id - b.id)) {
-    if (L.length > 2 || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
+    if (L.length > (sim.settings.quick ? 1 : 2) || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
     for (const q of sim.players) { if (q.team !== o.team || !q.onField || q.state !== 'up' || q.body || busy.has(q.id)) continue; const d = hypot2(q.p.x + q.v.x * 0.6 - o.p.x, q.p.z + q.v.z * 0.6 - o.p.z) + own(q, g, 6) * 2; /* where he will be when he has slowed down */ if (d < near) { near = d; best = q; } }
     if (best) { busy.add(best.id); L.push({ on: o.id, by: best.id, done: 0 }); }
   }
@@ -146,7 +146,7 @@ function help(sim, e, o, q, t, dt) {
   if (up || t > 4.6) { q.done += dt; e.hands.L.w = o.hands.R.w = o.hands.L.w = 0; e.ai.bend = 0; // up he is: a slap on the shoulder, and off
     if (q.done > 0.6 || own(e, sim.game, 8) < 0.4 || D > 1.4) { still(e); q.done = 9; return; } grasp(e.hands.R, o.p.x, 1.40, o.p.z, 1); hold(e, unhurried(e, face)); return; }
   // Where he stands: before him, where he can give him his hand, or beside his shoulder when that is much nearer or somebody lies there.
-  let x, z; if (o.body) { const l = D || 1, r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
+  let x, z; if (o.body) { e.ai.idle ??= own(e, sim.game, 7) < 0.4 ? 'knees' : 'handsOnHips'; const l = D || 1, /* until the others are off him he has to wait */ r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
   else { if (q.side === undefined) q.side = spot(sim, e, o); stand(o, q.side, s); x = _q.x; z = _q.z; }
   const d = hypot2(x - e.p.x, z - e.p.z); if (d > 0.14) { _p.x = x; _p.z = z; if (d > 1.6) skirt(sim, e, _p, o.id); stroll(e, _p.x, _p.z, 2.7, d < 1.6 ? face : null); } else hold(e, unhurried(e, face, 0.1));
   const near = !o.body && D < 1.5 && d < 0.6 ? 1 : 0, w = near * (1 - smoothstep(0.85, 1.1, s)), S = q.side; e.ai.bend = near * (1 - 0.85 * smoothstep(0.35, 1, s));
@@ -164,7 +164,7 @@ function help(sim, e, o, q, t, dt) {
  */
 function room(sim, e, skip = -1) {
   let x = 0, z = 0; for (const o of sim.players) {
-    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.25, k = 1.5;
+    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.3, k = 2.4;
     if (flat) { // the line from his feet to his helmet
       let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (o.state === 'getup' ? 1 - 0.8 * clamp01(o.stateT) : 1), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
       const ux = bx - ax, uz = bz - az, u = clamp01(((e.p.x - ax) * ux + (e.p.z - az) * uz) / (ux * ux + uz * uz || 1)); px = ax + ux * u; pz = az + uz * u; r = 0.85; k = 4;
@@ -191,8 +191,8 @@ export function huddleBrain(sim, e, dt = 1 / 60) {
 }
 
 /** The row in the box score that decided the game: yards, scores and plays on defense on one scale, a little extra for winning. */
-export function decider(g) { // of the winners, when somebody won
-  const win = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; let best = null, top = -1;
+export function decider(g, team) { // of the winners, when somebody won, or of one team
+  const win = team ?? (g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1); let best = null, top = -1;
   for (const r of g.box.players.values()) {
     if (win >= 0 && r.team !== win) continue;
     const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4;

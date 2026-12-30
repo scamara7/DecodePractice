@@ -120,7 +120,7 @@ function explain(sim, r, f, to) {
 export function filmNotes(sim, facts) {
   const n = [], play = sim.play, call = play.def, off = play.off; if (!off || !call) return n;
   n.push({ t: 0, text: `${off.name} against ${call.name}. ${call.tip}`, focus: play.reads?.[0] ?? -1 });
-  for (const l of facts.looks || []) n.push({ t: l.t, text: `Eyes go to ${nameOf(sim.players[l.id])} on the ${routeTitle(sim.players[l.id].ai.routeName).toLowerCase()}.`, focus: l.id });
+  for (const l of facts.looks || []) { const on = routeTitle(sim.players[l.id].ai.routeName).toLowerCase(); n.push({ t: l.t, text: `Eyes go to ${nameOf(sim.players[l.id])}${on ? ` on the ${on}` : ''}.`, focus: l.id }); }
   if (facts.throwT !== undefined) { const id = play.thrown?.to ?? -1, o = facts.openAtThrow?.get(id); if (id >= 0) n.push({ t: facts.throwT, text: `The throw to ${nameOf(sim.players[id])}: ${o ? `${o.sep.toFixed(1)} yards of space` : 'on the move'}, ${Math.round(facts.mph || 0)} mph.`, focus: id }); }
   if (facts.breakT !== undefined && facts.breakT.length) for (const b of facts.breakT.slice(0, 3)) n.push({ t: b.t, text: `${nameOf(sim.players[b.by])} runs through ${nameOf(sim.players[b.from])}.`, focus: b.by });
   if (facts.hitT !== undefined && facts.hit > 150) n.push({ t: facts.hitT, text: `${nameOf(sim.players[facts.hitBy])} arrives: ${Math.round(facts.hit)} newton seconds, like stopping a ${Math.round(toLb(facts.hit / 4.47))} pound weight moving at 10 mph.`, focus: facts.hitBy });

@@ -72,15 +72,15 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
   }
 
   // ---- the photographs: one at a time, because no picture of the game waits for all of them ----
-  const seeds = SITTERS.map(() => [rnd(), rnd(), rnd(), rnd(), rnd()]), lens = new THREE.PerspectiveCamera(2 * Math.atan(TALL / 2 / AWAY) / RAD, COLS * WIDE / TALL, 10, 80), to = new THREE.Vector3(); let shot = 0, desk = null;
+  const seeds = SITTERS.map(() => [rnd(), rnd(), rnd(), rnd(), rnd()]), lens = new THREE.PerspectiveCamera(2 * Math.atan(TALL / 2 / AWAY) / RAD, COLS * WIDE / TALL, 10, 80), to = new THREE.Vector3(); let shot = 0, desk = null, rough = null;
   function layOut() {
-    const rough = new THREE.WebGLRenderTarget(COLS * w * 2, h * 2, { type: format.type, format: format.format }), print = new THREE.ShaderMaterial({ uniforms: { tMap: { value: rough.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+    const print = new THREE.ShaderMaterial({ uniforms: { tMap: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D tMap; varying vec2 vUv; void main() { vec4 t = texture2D(tMap, vUv); vec3 c = t.rgb / max(t.a, .01); gl_FragColor = vec4(sqrt(c / (1. + c)) * t.a, t.a); }' });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print), table = new THREE.Scene(); sheet.frustumCulled = false; table.add(sheet); return { rough, table, flat: new THREE.Camera(), clear() { rough.dispose(); print.dispose(); sheet.geometry.dispose(); } };
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print), table = new THREE.Scene(); sheet.frustumCulled = false; table.add(sheet); return { print, table, flat: new THREE.Camera(), clear() { print.dispose(); sheet.geometry.dispose(); } };
   }
   /** Takes the next one. True when it was the last, false when more are to come or nothing was drawn: a tool that steps through a game quickly switches the renderer off. */
   function photograph(lights) {
-    desk ||= layOut(); const { rough, table, flat } = desk, side = shot < rows ? 0 : 1, v = shot % rows, before = renderer.info.render.frame;
+    desk ||= layOut(); rough ||= new THREE.WebGLRenderTarget(COLS * w * 2, h * 2, { type: format.type, format: format.format }); const { print, table, flat } = desk; print.uniforms.tMap.value = rough.texture; const side = shot < rows ? 0 : 1, v = shot % rows, before = renderer.info.render.frame;
     // everybody and everything else leaves the picture; only the lamps stay
     const gone = [], hide = (o) => { if (o.visible && !o.isLight && o !== people.group && o !== group) { o.visible = false; gone.push(o); } }; scene.children.forEach(hide); group.children.forEach(hide);
     const was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), tone = renderer.toneMapping, target = renderer.getRenderTarget(), auto = renderer.autoClear, sun = lights.key.intensity; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true; renderer.setClearColor(0, 0);
@@ -95,7 +95,7 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
     lights.update({ x: s * 18, z: 0 }, lens, []); people.pose(lens); renderer.setRenderTarget(rough); renderer.render(scene, lens);
     men.texture.generateMipmaps = side === 1 && v === rows - 1; men.viewport.set(0, (side * rows + v) * h, COLS * w, h); men.scissor.copy(men.viewport); men.scissorTest = true; renderer.setRenderTarget(men); renderer.render(table, flat);
     lights.key.intensity = sun; for (const o of gone) o.visible = true; people.leave(); renderer.setRenderTarget(target); renderer.setClearColor(was, alpha); renderer.toneMapping = tone; renderer.autoClear = auto;
-    if (renderer.info.render.frame !== before) shot++; if (shot < rows * 2) return false; desk.clear(); desk = null; shot = 0; return mesh.visible = true;
+    if (renderer.info.render.frame !== before) shot++; if (shot < rows * 2) return false; rough.dispose(); rough = null; shot = 0; return mesh.visible = true;
   }
   let glad = 0, side = 0;
   return {
@@ -110,7 +110,7 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
     update(dt, { camera, focus }) {
       uniforms.uTime.value += dt; glad = Math.max(0, glad - dt); uniforms.uGlad.value.setComponent(side, 0.85 * Math.min(1, glad)); uniforms.uGlad.value.setComponent(1 - side, 0); uniforms.uBall.value.set(focus.x, focus.z, 0, 0); sort(camera.position);
     },
-    dispose() { men.dispose(); card.dispose(); material.dispose(); },
+    dispose() { men.dispose(); rough?.dispose(); desk?.clear(); card.dispose(); material.dispose(); },
   };
 }
 export const SPARE = COLS;

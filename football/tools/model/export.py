@@ -319,7 +319,7 @@ def pack(g):
     paint[:, 0] = g['part']
     paint[:, 1:3] = np.round(np.clip(g['uv'], -3, 3) * 10000)
     # open sky in the low byte, how far inside the garment (0..100) above it
-    paint[:, 3] = np.round(np.clip(g['ao'], 0, 1) * 255) + 256 * np.round(g['inside'] * 100)
+    paint[:, 3] = np.round(np.where(g['part'] == PT.VISOR, 1, np.clip(g['ao'], 0, 1)) * 255) + 256 * np.round(g['inside'] * 100)      # the cage in front shades no mirror
     m = np.zeros((2, n, 4), np.int8)
     m[:, :, :3] = np.clip(np.round(g['m'] / MORPH * 127), -127, 127)
     return dict(position=pos, normal=nor, bones=i.astype(np.uint8), weights=q.astype(np.uint8), paint=paint, lean=m[0], heavy=m[1],

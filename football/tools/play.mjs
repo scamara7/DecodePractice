@@ -7,7 +7,7 @@
 //   node tools/play.mjs film  --seed 4 --from 8 --to 68 --out a.mp4 [--fps 60]   every picture painted in full, however long it takes
 //   node tools/play.mjs film  --title 2.4 --to 3 --out title.mp4                 the title page; the button is pressed after 2.4 s
 //
-// Common: --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
+// Common: --bare no drawn controller in the corner   --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
 //         --calls verts,izr,...   what he calls on offense, in this order (then the coach's pick)   --defense c3sky,...
 //         --show scene,replay,card,deep   lets these run to their end instead of skipping them       --start kickoff|offense|defense   --goal 4: his first drive begins so many yards from the goal
 //
@@ -25,7 +25,7 @@ const FPS = +arg('fps', 60), size = arg('size', '1920x1080'), tier = arg('tier',
 const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), goal: +arg('goal', 0), fps: FPS, touch, diary: process.argv.includes('--diary') };
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7), ...a);
 
-const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: ${!touch}, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
+const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: ${!touch && !process.argv.includes('--bare')}, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
 const S = await open({ page: 'index.html', size, dpr: +arg('dpr', 1), touch, timeout: 240000, init: store + fs.readFileSync(new URL('./play/page.js', import.meta.url), 'utf8') }), { tab, errors, close } = S;
 let code = 0;
 try {
@@ -72,8 +72,8 @@ try {
       const out = arg('out', '.'), last = +arg('n', 3); fs.mkdirSync(out, { recursive: true }); let done = 0, left = Math.round(secs * FPS);
       while (done < last && left > 0) {
         const e = await tab.evaluate(([n, big]) => { const F = window.FILM; for (let i = 0; i < n; i++) { const k = F.sound.length; F.frame(true); for (let j = k; j < F.sound.length; j++) { const x = F.sound[j].event; if (x.type === 'impact' && x.big >= big) return { ...x, n: i }; } } return null; }, [Math.min(300, left), +arg('big', 0.3)]); left -= e ? e.n + 1 : 300; if (!e) continue;
-        const name = `${out}/${seed}-${String(++done).padStart(2, '0')}-${e.name.replace(/ /g, '')}`; let k = 0, n = 0; const shot = async (to) => { if (to - n > 2) await run(to - n - 2, true); await run(Math.min(2, to - n), false); n = to; fs.writeFileSync(`${name}-${String(k++).padStart(2, '0')}.jpg`, await picture(90)); };
-        for (const t of [2, 5, 10, 16, 23, 31, 40, 50, 62, 78, 96, 116]) await shot(t); for (let i = 0; i < 40; i++) { const r = await tab.evaluate(() => !!window.PL.app.replay); if (r) await shot(n + 16); else if (i > 9) break; else { await run(10, true); n += 10; } } say(name, e.big.toFixed(2), k, 'pictures');
+        const name = `${out}/${seed}-${String(++done).padStart(2, '0')}-${e.name.replace(/ /g, '')}`; const had = await tab.evaluate(() => window.PL.app.renderer.info.programs.map((p) => p.id)); let k = 0, n = 0; const shot = async (to) => { if (to - n > 2) await run(to - n - 2, true); await run(Math.min(2, to - n), false); n = to; fs.writeFileSync(`${name}-${String(k++).padStart(2, '0')}.jpg`, await picture(90)); };
+        for (const t of [2, 5, 10, 16, 23, 31, 40, 50, 62, 78, 96, 116]) await shot(t); for (let i = 0; i < 40; i++) { const r = await tab.evaluate(() => !!window.PL.app.replay); if (r) await shot(n + 16); else if (i > 9) break; else { await run(10, true); n += 10; } } const built = await tab.evaluate((ids) => window.PL.app.renderer.info.programs.filter((p) => !ids.includes(p.id)).map((p) => p.name || p.getUniforms().seq.map((u) => u.id).join(',').slice(0, 90)), had); say(name, e.big.toFixed(2), k, 'pictures, shaders built meanwhile:', built.length, built.join(' | ')); // (none may be: on Windows each one stops the picture)
       }
     }
     else if (mode === 'film') {

@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, attrCell, varCell, textCell } from './dom.js';
+import { node, refs, classCell, attrCell, varCell, textCell, htmlCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -24,7 +24,7 @@ import { createSpot } from './spot.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
 import { createPadView } from './pad-view.js';
-import { glyph, hint, badged } from './prompts.js';
+import { glyph, hint, caps, badged } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
@@ -57,7 +57,7 @@ export function createUI(rootElement, bus) {
     <div class="hud" data-ref="hud">
       <div class="under" data-ref="under"></div>
       <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
-      <button class="back-b" data-ref="backB" data-ui="giveback">${hint('Y', 'Digit4')}<span data-ref="backT"></span>${icon('next')}</button>
+      <button class="back-b" data-ref="backB" data-ui="giveback"><i data-ref="backK"></i><span data-ref="backT"></span>${icon('next')}</button>
     </div>
     <div class="screens" data-ref="screens"></div>
     <div class="wipe" data-ref="wipe" aria-hidden="true"><div><i></i><i></i><i></i><u></u><b>${gameLogoSVG()}</b><u></u><i></i><i></i><i></i></div></div>
@@ -85,7 +85,12 @@ export function createUI(rootElement, bus) {
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), giving = (s) => { backOn(!!s); if (s) { backT(s === 'two' ? 'Go for two' : s === 'set' ? 'After this play' : 'Get the ball back'); r.backB.dataset.ui = s === 'two' ? 'two' : 'giveback'; } }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), snapSide = attrCell(r.hud, 'data-snap'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), backK = htmlCell(r.backK), gave = { at: -1, device: '', keys: -1 },
+    /** The button beside the picture. Its key is the one that works at this moment: at the line one of the controls, otherwise the one it has on the cards. */
+    giving = (s, mode) => {
+      backOn(!!s); const at = s === 'two' ? 0 : s === 'set' ? 1 : mode === 'defPre' ? 2 : 3; if (!s || at === gave.at && env.device === gave.device && env.keysVersion === gave.keys) return; gave.at = at; gave.device = env.device; gave.keys = env.keysVersion;
+      backT(at === 0 ? 'Go for two' : at === 1 ? 'After this play' : 'Get the ball back'); backK(at === 0 ? hint('Y', 'Digit4') : at === 1 ? '' : at === 2 ? `<i class="pk">${caps(env, 'giveBack')}</i>` : hint('LT', 'Digit5')); r.backB.dataset.ui = at === 0 ? 'two' : 'giveback';
+    }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), snapSide = attrCell(r.hud, 'data-snap'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -135,7 +140,7 @@ export function createUI(rootElement, bus) {
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered || env.why); snapping(!!env.snapAt); snapSide(env.snapAt || null);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); tracer.update(covered ? null : m.tracer); giving(covered ? '' : m.two ? 'two' : !m.playSheet && m.giveBack || '');
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); tracer.update(covered ? null : m.tracer); giving(covered ? '' : m.two ? 'two' : !m.playSheet && m.giveBack || '', m.mode);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
@@ -232,6 +237,7 @@ export function createUI(rootElement, bus) {
       if (model?.two && !screens.open) { command(btn === 'Y' ? 'two' : 'next'); return; } // his touchdown is shown again: Y asks for two, everything else goes on
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
+      if (btn === 'LT' && !sheet.open && !screens.open && r.backB.classList.contains('show')) { r.backB.click(); return; } // (after a play of theirs, the same key as on the cards)
       if (sheet.open && sheet.nav(dir)) return;
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();

@@ -96,7 +96,7 @@
 
 /* ---- one button, any time: his ball again ---- */
 .back-b { display: none; align-items: center; gap: .1rem; min-height: max(2.3rem, 38px); padding: 0 .4rem 0 .75rem; background: rgba(12, 12, 13, .84); color: var(--flag); font-size: 1rem; font-weight: 780; font-stretch: 92%; pointer-events: auto; }
-.back-b.show { display: flex; } .playing .back-b { visibility: hidden; } .back-b .pk { margin-right: .4rem; } .back-b[data-ui=giveback] .pk { display: none; } .back-b .ic { width: 1.2rem; height: 1.2rem; } .back-b:active { background: var(--flag); color: var(--ink); }
+.back-b.show { display: flex; } .playing .back-b { visibility: hidden; } .back-b i { font-style: normal; } .back-b .pk { margin-right: .4rem; } .back-b .ic { width: 1.2rem; height: 1.2rem; } .back-b:active { background: var(--flag); color: var(--ink); }
 [data-layout=wide] .back-b { position: absolute; top: calc(var(--st) + 1.4rem); right: calc(var(--sr) + 5rem); min-height: 2.75rem; }
 .sheet .give { display: none; color: var(--flag); } .sheet[data-side=D] .give { display: flex; } .sheet[data-side=D] [data-sheet=flip], .ui:not([data-layout=wide]) .sheet[data-side=D] [data-ui=timeout] { display: none; }
 

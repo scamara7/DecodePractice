@@ -41,7 +41,7 @@ export function createScorebug(env) {
   };
   const side = (s) => { const tos = [...r[`${s}Tos`].children].map((e) => classCell(e, 'used')); return { abbr: textCell(r[`${s}Abbr`]), score: rollCell(r[`${s}Score`]), has: classCell(r[s], 'has'), tos: (n) => tos.forEach((t, i) => t(i >= n)), last: null }; };
   const sides = { away: side('away'), home: side('home') };
-  let kits = '', said = '', told = '', shout = 0, was = false, lit = 0;
+  let kits = '', said = '', told = '', foul = '', shout = 0, was = false, lit = 0;
 
   function setTeams([home, away]) {
     const k = `${home.id}|${away.id}`; if (k === kits) return; kits = k;
@@ -60,10 +60,10 @@ export function createScorebug(env) {
     c.clock(g.phase === 'final' ? 'Final' : g.untimed ? 'OT' : clockText(g.clock)); c.clockHot((g.quarter === 2 || g.quarter >= 4) && g.clock <= 120 && g.phase !== 'halftime');
     c.quarter(g.phase === 'final' ? '' : g.phase === 'halftime' ? 'Half' : g.untimed ? '' : quarterText(g.quarter));
 
-    const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !NONE[g.phase], yards = Math.max(1, Math.round(g.toGo)), flag = !!g.flag;
+    const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !NONE[g.phase], yards = Math.max(1, Math.round(g.toGo));
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.
     const made = scrimmage && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = Math.max(0, shout - dt); was = made;
-    if (g.phase !== 'dead') told = ''; else if (m.result && m.result.tone === 'big') told = m.result.title; const big = told; // a touchdown stays there until the next play is up
+    if (g.phase !== 'dead') told = foul = ''; else if (m.result && m.result.tone === 'big') told = m.result.title; else if (m.result && m.result.tone === 'flag') foul = 'Flag'; const big = told, flag = !!g.flag || !!foul; // a touchdown stays there until the next play is up, and so does the flag: the down that was played is no longer true
     const loud = scrimmage && !made && !big && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big);
     say(big ? big : flag ? 'Flag' : scrimmage && (made || shout > 0) ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
 

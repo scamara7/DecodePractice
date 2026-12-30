@@ -4,11 +4,12 @@
 // A paint function is GLSL, one per part of the body or the uniform: void paintX(inout Paint o, inout Where w). It gets
 // where the pixel lies (Where, filled in athlete-shader.js) and leaves what the light has to know (Paint), and in Where how much the
 // part catches of the ground (soil) and where it hits it first (spot). soft: half a pixel in metres of the man; gx, gy: how q0 changes from
-// pixel to pixel. Only in the programs for men who are close: near, 1 when a millimetre covers a pixel; px, metres of him under one pixel.
+// pixel to pixel; wide: metres that he spans under one pixel as he stands there, a third more to be safe. Only in the programs for men who are close:
+// near, 1 when a millimetre covers a pixel; px, metres of the undeformed man under one pixel.
 // ${OPEN} unpacks Where into short local names.
 export const f = (x) => { const s = String(x); return /[.e]/.test(s) ? s : s + '.0'; };
 export const v3 = (a) => `vec3(${a.map(f).join(', ')})`;
-export const WHERE = 'struct Where { vec3 p, bn, q0; float u, v, side, ax, seed, near, px, soil, spot; vec4 skin, gear, wear; int part, bits, beardKind, hairKind; float soft; vec3 gx, gy; };';
+export const WHERE = 'struct Where { vec3 p, bn, q0; float u, v, side, ax, seed, near, px, soil, spot; vec4 skin, gear, wear; int part, bits, beardKind, hairKind; float soft; vec3 gx, gy; float wide; };';
 export const OPEN = `vec3 p = w.p, bn = w.bn, q0 = w.q0; float u = w.u, v = w.v, side = w.side, ax = w.ax, seed = w.seed, near = w.near, px = w.px, soil = w.soil, spot = w.spot; vec4 skin = w.skin, gear = w.gear, wear = w.wear; int part = w.part, bits = w.bits, beardKind = w.beardKind, hairKind = w.hairKind;`;
 
 /** Which parts share a program. One program for the whole man asked for sixteen pictures and more registers than a phone has.

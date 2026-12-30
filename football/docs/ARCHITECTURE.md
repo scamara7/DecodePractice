@@ -179,7 +179,9 @@ pause resume quit callPlay flipPlay audible hotRoute adjust timeout film filmSee
 * `src/render/athlete.js`: `loadAthletes(renderer, base)`, `new AthleteRenderer(assets, {max, quality})` with `.group`,
   `.setLook(i, look)`, `.setPose(i, W)`, `.setVisible(i, on)`, `.update(camera)`. All people on the field, officials included.
 * `src/render/world.js`: `createWorld(renderer, scene, {home, away, time, weather, quality})` with `.update(dt, {camera, focus,
-  excitement})`, `.setConditions({time, weather})`, `.dispose()`. Stadium, field, crowd, sky, lights, shadows, weather.
+  excitement})`, `.setConditions({time, weather})` (a new game: fresh turf, the stand on its feet), `.dispose()`. Stadium, field, crowd, sky,
+  lights, shadows, weather. `.react(kind, {team})` moves the house: touchdown sack turnover groan kickoff bigplay thirdDown wave, and the shows
+  `entrance` and `win`. A touchdown at home, an entrance and a win dim the lamps and light the fires at the tunnel (`stadium-fire.js`).
 * `src/render/post.js`: `createPost(renderer, scene, camera, quality)` with `.render(dt, {focusDist, dof 0..1, ...})`, `.setSize`.
 * `src/render/quality.js`: tiers `low medium high ultra`, automatic choice, dynamic resolution, render scale 0.5 to 2.
 * `src/render/director.js` cameras, `overlays.js` coverage zones, reads, routes and eyes, `fx.js` turf and impact particles,

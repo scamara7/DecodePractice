@@ -93,6 +93,11 @@ const SHOTS = {
     const tall = TALL(c), big = BIG(c), G = glass(c), q = c.qb || c.ball, r = c.back || c.user || q, d = c.dir, hole = c.ballX + (c.holeX ?? 0), turn = clamp((hole - r.x) * d * 0.02, -0.12, 0.12), fov = tall ? 63 : big ? 43 : 47; _h.x = hole; _h.z = c.losZ + d * 1.5;
     F.clear().man(r, G.low).man(q, G.low).man(_h, G.high); company(c, s, r, G.high); return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.37 : big ? -0.17 : -0.20, fov, stand(fov, tall ? 0.175 : 0.28), stand(fov, tall ? 0.15 : 0.245), 4.4, ZERO, { keep: 4, most: stand(fov, tall ? 0.14 : 0.225), hy: tall ? 0.85 : big ? 1 : 0.9 });
   },
+  // He chooses the next play: both lines at the ball, seen from behind his own men, over the cards that lie along the lower edge. side -1: his men are the defense.
+  line(c, s) {
+    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, me = s.side > 0 ? c.back || c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
+    _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(me, w).man(_h, w); return hold(c, s, d > 0 ? k : Math.PI - k, tall ? -0.30 : big ? -0.17 : -0.20, tall ? 58 : big ? 38 : 42, tall ? 8.4 : 8.2, tall ? 13 : 14, 3, ZERO, { keep: 4, most: 17, hy: tall ? 0.3 : 0.4 });
+  },
   // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.
   air(c, s) {
     const tall = TALL(c), big = BIG(c), G = glass(c), L = c.landing || c.ball, d = c.dir, k = smooth(1 - (c.landing ? c.landing.left / Math.max(0.5, c.landing.flight) : 0)), who = c.target || c.user || L, q = c.qb || c.ball, v = c.targetV || ZERO, fov = tall ? 60 : big ? 45 : 46;
@@ -189,6 +194,7 @@ const SHOTS = {
   // Anywhere a scene wants it: s.path(t, ctx, out) does the work (src/app/show.js).
   scene(c, s) { return s.path ? s.path(s.t, c, out) : SHOTS.aerial(c, s); },
 };
+const PICK = { tall: [-0.80, 0.80, -0.30, 0.50], short: [-0.80, 0.80, -0.30, 0.47], wide: [-0.80, 0.80, -0.32, 0.74] }; // what the cards leave free
 const ZERO = { x: 0, z: 0 }, _h = { x: 0, z: 0 }, AIR = [-0.62, 0.50, -0.62, 0.40], OVER = [-0.80, 0.56, -0.40, 0.47], HERO = { az: 0.6, r: 5.8, h: 1.25, fov: 34 };
 export const SHOT_NAMES = Object.keys(SHOTS);
 

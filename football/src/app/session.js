@@ -17,7 +17,7 @@ export class Session {
     this.sim = new Sim({ ...options, animate: motion });
     this.prev = Array.from({ length: MEN }, makeWorldPose); this.cur = Array.from({ length: MEN }, makeWorldPose); this.out = Array.from({ length: MEN }, makeWorldPose);
     this.ballPrev = makeBallView(); this.ballCur = makeBallView(); this.ballOut = makeBallView(); this.slip = { x: 0, y: 0, z: 0 }; this.let = { x: 0, y: 0, z: 0 };
-    this.rec = new Recorder(26); this.facts = new Facts(); this.card = null; this.films = []; this.keep = 10; this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0;
+    this.rec = new Recorder(26); this.facts = new Facts(); this.card = null; this.films = []; this.keep = 10; this.playNo = -1; this.lastPhase = ''; this.cut = true; this.dressed = 0; this.placed = 0;
     this.pose(); this.settle();
   }
   /** One 60th of a second. Returns the events it produced. */
@@ -29,9 +29,10 @@ export class Session {
     const ev = s.takeEvents();
     this.pose(wasHeld && s.ball.state !== 'held', s.ball.state === 'held' && (!wasHeld || by !== s.ball.holder));
     if (g.phase === 'final' && s.play.finalOf === g.box && !this.over) { this.over = true; this.dressed++; } // the man of the match may have come on
+    if (g.placed !== this.placed) { this.placed = g.placed; this.cut = true; this.dressed++; this.settle(); } // men were put somewhere: others may have come on, and nobody is drawn on the way there
     if (g.phase !== this.lastPhase) {
       if (this.lastPhase === 'dead') this.file();
-      if (g.phase === 'presnap') { this.rec.clear(); this.facts.reset(); this.card = null; this.cut = !g.walkedUp; this.dressed++; if (this.cut) this.settle(); }
+      if (g.phase === 'presnap') { this.rec.clear(); this.facts.reset(); this.card = null; if (s.play.special) { this.cut = true; this.dressed++; this.settle(); } }
       if (g.phase === 'live') { this.rec.snapAt = this.rec.n / 60; this.rec.meta = { off: s.play.off, def: s.play.def, losZ: s.play.losZ, dir: s.play.dir, ballX: s.play.ballX, offTeam: s.play.offTeam, qb: s.play.qb, first: g.first }; }
       this.lastPhase = g.phase;
     }

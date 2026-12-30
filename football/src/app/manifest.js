@@ -17,7 +17,7 @@ export const START = {
  "src/app/extras.js": 7585,
  "src/app/film.js": 4653,
  "src/app/highlights.js": 11420,
- "src/app/hud.js": 31711,
+ "src/app/hud.js": 31804,
  "src/app/impact.js": 5163,
  "src/app/kickcam.js": 1699,
  "src/app/pace.js": 10239,
@@ -156,7 +156,7 @@ export const START = {
  "src/render/world.js": 7471,
  "src/sim/balance.js": 4584,
  "src/sim/ball.js": 5607,
- "src/sim/blocks.js": 14212,
+ "src/sim/blocks.js": 14240,
  "src/sim/body.js": 35488,
  "src/sim/contact.js": 5646,
  "src/sim/impact.js": 3936,
@@ -169,8 +169,8 @@ export const START = {
  "src/sim/sim.js": 4455,
  "src/sim/tackle.js": 48223,
  "src/sim/timing.js": 10176,
- "src/sim/user.js": 21738,
- "src/ui/badges.js": 5744,
+ "src/sim/user.js": 22584,
+ "src/ui/badges.js": 6157,
  "src/ui/book.js": 660,
  "src/ui/broadcast.js": 3611,
  "src/ui/bus.js": 760,
@@ -196,7 +196,7 @@ export const START = {
  "src/ui/playart.js": 10970,
  "src/ui/postplay.js": 8181,
  "src/ui/prompts.js": 6470,
- "src/ui/reads.js": 7254,
+ "src/ui/reads.js": 7306,
  "src/ui/ruler.js": 2553,
  "src/ui/sample-plays.js": 20579,
  "src/ui/school.js": 5165,
@@ -265,7 +265,7 @@ export const START = {
  "css/strip.css": 11843,
  "css/thumbs.css": 7545,
  "css/ui.css": 8211,
- "css/wide.css": 21246
+ "css/wide.css": 21279
 };
 export const ALL = [
  "src/anim/action-times.js",

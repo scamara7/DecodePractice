@@ -89,7 +89,9 @@
 .meter b { align-self: end; font-size: 1.15rem; line-height: 1.1; font-weight: 820; font-stretch: 100%; } .meter span { font-size: .95rem; font-weight: 620; font-stretch: 86%; font-variant-numeric: tabular-nums; }
 
 /* ---- one prompt beside the player's man ---- */
-.cue { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; --gs: 1.8rem; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); animation: cue .16s ease-out; } .cue b { font-size: 1.12rem; font-weight: 780; font-stretch: 94%; } .cue.hot { color: var(--flag); } .cue.hot .kb { background: var(--flag); } .cue span { display: flex; align-items: center; gap: .25rem; line-height: 0; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
+.cue { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: .45rem; --gs: 1.6rem; padding: .24rem .7rem .24rem .3rem; background: rgba(12, 12, 13, .84); color: var(--paper); animation: cue .16s ease-out; }
+.cue b { font-size: 1.08rem; font-weight: 740; font-stretch: 92%; white-space: nowrap; } .cue span { display: flex; align-items: center; gap: .2rem; line-height: 0; }
+.cue.hot { background: var(--flag); color: var(--ink); } .cue.hot b { font-weight: 860; font-stretch: 98%; } /* now */
 @keyframes cue { from { opacity: 0; } }
 
 /* ---- the call sheet: three cards, and the huddle above them ---- */

@@ -46,6 +46,8 @@ function hold(c, s, yaw, pitch, fov, near, far, w, v = ZERO, opt = {}) {
   const back = room(F.a[0], F.a[2], yaw, pitch); if (opt.most > back) opt.most = Math.max(back, near * s.zoom); const o = F.solve(yaw, pitch, Math.tan((s.fresh ? fov : s.fov) * DEG / 2), c.aspect, near * s.zoom, Math.max(Math.min(far, back), near * s.zoom), opt), D = Math.min(o.d, opt.depth ?? 99), k = Math.cos(pitch) * D;
   out(o.x, o.y, o.z, o.x + Math.sin(yaw) * k, o.y + Math.sin(pitch) * D, o.z + Math.cos(yaw) * k, fov, w, v.x, v.z); O.on = 1; O.rush = s.fresh ? 0 : lost(s, F.a[0], F.a[2], c.aspect); return O;
 }
+/** The passer, the man he looks at, and k: how much the back deep behind him counts. */
+const passing = (q, f, G, b, k) => (F.clear().man(q, G.pass).man(f, G.read), k ? F.soft(q, b, k, PICK.back) : F);
 /** Is the man the shot is about outside the picture as it is now (the ball went to somebody else)? Then there is no time to be gentle: 0..1. */
 function lost(s, x, z, aspect) {
   const { p, f } = s.rig, dx = x - p.x, dz = z - p.z, sy = Math.sin(f.yaw.x), cy = Math.cos(f.yaw.x), deep = dx * sy + dz * cy, t = Math.tan(f.fov.x * DEG / 2) * aspect; if (deep < 1.2) return 1;
@@ -80,22 +82,22 @@ function beside(c, s, to, D) {
 const SHOTS = {
   // Behind the quarterback: himself, large, the man he looks at, and as many of the others as the picture holds then. Those it does not hold have their sign at its edge.
   pass(c, s) {
-    const big = BIG(c), G = glass(c), qb = c.qb || c.ball, d = c.dir, pre = !c.live, f = c.focus || c.receivers[0] || c.ball, o = pre ? 0 : smooth((c.t - 0.3) / 1.4);
+    const big = BIG(c), G = glass(c), qb = c.qb || c.ball, d = c.dir, pre = !c.live, f = c.focus || c.receivers[0] || c.ball, o = pre ? 0 : smooth((c.t - 0.3) / 1.4), deep = c.deep ? 1 - smooth((c.t - 0.15) / 0.8) : 0, back = deep && (qb.z - c.deep.z) * d * deep; // (until he has started a back who stands deep behind the passer is whole in the picture, and not in the lens)
     if (c.aspect >= 1.25) { // a longer lens at the snap: big men, the line in the lower third. It opens as the routes run out
-      const fov = lerp(big ? 40 : 46, big ? 48 : 52, o), k = clamp((f.x - qb.x) * lerp(0.005, 0.010, o), -0.2, 0.2), back = pre && c.deep ? (qb.z - c.deep.z) * d : 0, from = back > 1 ? back + stand(fov, 0.36) : 0; F.clear().man(qb, big ? GLASS.passer : G.low).man(f, big ? GLASS.read : G.high); for (const r of c.receivers) F.man(r, G.high); // (until the snap a back who stands behind the passer does not stand in the lens)
+      const fov = lerp(big ? 40 : 46, big ? 48 : 52, o), k = clamp((f.x - qb.x) * lerp(0.005, 0.010, o), -0.2, 0.2), from = back > 1 ? back + stand(fov, 0.36) : 0; F.clear().man(qb, big ? GLASS.passer : G.low); if (from) F.soft(qb, c.deep, deep, PICK.back); F.man(f, big ? GLASS.read : G.high); for (const r of c.receivers) F.man(r, G.high);
       return hold(c, s, d > 0 ? k : Math.PI - k, -lerp(0.20, 0.19, o), fov, Math.max(from, stand(fov, 0.255)), Math.max(from, stand(fov, 0.235)), 4.4, ZERO, { keep: 4, most: Math.max(from, stand(fov, 0.22)), hy: big ? 1 : 0.85 });
     }
     // A picture that is not wide: the camera swings away from the man he looks at until both are in it, and falls back as the routes run out. The closest
     // place is known for every heading, so a few headings are tried; the others count as company, the next one he should look at most.
-    const fov = by(c, lerp(63, 67, o), lerp(52, 60, o)), t = Math.tan(fov * DEG / 2), th = t * c.aspect, was = s.swing ?? 0, near = stand(fov, by(c, lerp(0.17, 0.135, o), lerp(0.25, 0.17, o))) * s.zoom, far = stand(fov, by(c, lerp(0.14, 0.105, o), lerp(0.20, 0.14, o))) * s.zoom, pitch = -by(c, 0.36, 0.20); let b = 0;
+    const fov = by(c, lerp(63, 67, o), lerp(52, 60, o)), t = Math.tan(fov * DEG / 2), th = t * c.aspect, was = s.swing ?? 0, near = stand(fov, by(c, lerp(0.17, 0.135, o), lerp(0.25, 0.17, o))) * s.zoom, far = Math.max(stand(fov, by(c, lerp(0.14, 0.105, o), lerp(0.20, 0.14, o))) * s.zoom, back > 1 ? back + stand(fov, 0.22) : 0), pitch = -by(c, 0.36, 0.20); let b = 0;
     for (let i = 0; i < HEADINGS; i++) {
-      const a = heading(i), yaw = d > 0 ? a : Math.PI - a, o = F.clear().man(qb, G.pass).man(f, G.read).solve(yaw, pitch, t, c.aspect, near, far, { keep: 4 }), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pitch); let cost = (o.d - near) * 0.03 + a * a * 0.5 + (a - was) * (a - was) * 0.6; // it turns no further than it has to
+      const a = heading(i), yaw = d > 0 ? a : Math.PI - a, o = passing(qb, f, G, c.deep, back > 1 ? deep : 0).solve(yaw, pitch, t, c.aspect, near, far, { keep: 6 }), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pitch); let cost = (o.d - near) * 0.03 + a * a * 0.5 + (a - was) * (a - was) * 0.6; // it turns no further than it has to
       if (!o.fits) cost += 0.6; const over = (r, lim) => { const x = r.x - o.x, z = r.z - o.z, D = Math.max(0.5, (x * sy + z * cy) * cp + o.y * 0.35); return Math.max(0, Math.abs(z * sy - x * cy) / (D * th) - lim); }; cost += over(f, 0.84) * 1.6;
       for (const r of c.receivers) { const e = over(r, 1); cost += Math.min(0.16, e * e * 0.6 + (e > 0 ? 0.03 : 0)) * (r === c.receivers[1] ? 2 : 1); }
       COST[i] = cost; if (cost < COST[b]) b = i;
     }
     const l = COST[Math.max(0, b - 1)] - COST[b], u = COST[Math.min(HEADINGS - 1, b + 1)] - COST[b]; s.swing = heading(b) + (l + u > 1e-6 && b > 0 && b < HEADINGS - 1 ? (l - u) / (l + u) * 0.5 * STEP : 0); // between two headings, so that it glides and does not step
-    F.clear().man(qb, G.pass).man(f, G.read); return hold(c, s, d > 0 ? s.swing : Math.PI - s.swing, pitch, fov, near / s.zoom, far / s.zoom, 9, ZERO, { keep: 4, hy: 0.88 });
+    passing(qb, f, G, c.deep, back > 1 ? deep : 0); return hold(c, s, d > 0 ? s.swing : Math.PI - s.swing, pitch, fov, near / s.zoom, far / s.zoom, 9, ZERO, { keep: 6, hy: 0.88 });
   },
   // A called run before the runner has the ball: his eyes, the line, the gap he is heading for and who waits behind it.
   hand(c, s) {

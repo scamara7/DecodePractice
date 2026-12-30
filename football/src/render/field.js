@@ -293,11 +293,11 @@ void main() {
     vec2 way = V.xz / max(length(V.xz), 1e-3), tilt = ((blades.gb - .5) * mix(.30, 1.3, close * close) + (mid.gb - .5) * .30) * mix(1., .14, pool);
     vec3 M = normalize(vec3(tilt.x, 1., tilt.y)), H = normalize(vec3(-way.x * .777, .629, -way.y * .777) + V);
     float bank = abs(fract((atan(-way.x, -way.y) + tilt.x * .35) * 3.1831 + .25) - .5) * 2., hard = mix(mix(52., 170., pool), 26., smoothstep(.006, .09, px));
-    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.03 + 1.25 * smoothstep(.66, .06, bank));
+    float g = pow(max(0., dot(M, H)), hard) * (hard + 8.) * .0398 * (.024 + .976 * pow(1. - max(0., dot(V, H)), 5.)) * (.26 + .72 * smoothstep(.70, .04, bank));
 #ifdef BLADE
     g *= .40;                                                                       // an upright blade shows the lamps only along its edge
 #endif
-    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * (.35 + .65 * tone) * mix(.34, 2., pool);
+    col = mix(col, uMirror, min(.24, .8 * pow(1. - max(0., dot(M, V)), 5.)) * (.45 + .55 * pool)) + uGlow * g / (1. + .55 * g) * mix(shade.r, 1., .3) * mix(mix(.35 + .65 * tone, .14 + .60 * tone * tone * tone, close) * .20, .35 + .95 * tone, pool);      // near by it is single blades that glint, and they stand out of the water too
   }
 #ifdef BLADE
   col *= mix(.55, 1.22, vBlade.y);                                                 // dark at the root, light comes through the tip

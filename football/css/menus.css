@@ -43,8 +43,11 @@
 [data-layout=tall] .title .part span { font-size: .875rem; font-stretch: 90%; }
 [data-layout=tall] .title .part .ic { display: none; }
 
+@keyframes rise { from { transform: translateY(40%); opacity: 0; } }
+.title .items { animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+
 /* ---- loading ---- */
-.loading { background: var(--ink); justify-content: center; overflow: hidden; }
+.loading { background: linear-gradient(transparent 20%, rgba(12, 12, 13, .94) 62%); justify-content: flex-end; padding-bottom: calc(var(--sb) + 5rem); overflow: hidden; }
 .loading .mark { width: 15rem; margin: 0 auto 3.5rem 1.5rem; }
 .load { padding: 0 1.5rem; }
 .load p { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .6rem; font-weight: 600; }

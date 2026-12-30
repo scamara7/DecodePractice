@@ -12,7 +12,7 @@ import { badged } from './prompts.js';
 const POOL = 6;
 
 export function createBadges(env) {
-  const el = node('<div class="badges"></div>'), pool = [], boxes = [], blocks = [], aside = box(0, 0, 0, 0);
+  const el = node('<div class="badges"></div>'), pool = [], boxes = [], blocks = [], beyond = [], aside = box(0, 0, 0, 0);
   for (let i = 0; i < POOL; i++) {
     const e = node('<button class="bd" tabindex="-1" hidden><i class="bd-ln"></i><i class="bd-ar"></i><i class="bd-c"><i class="bd-r"></i><b></b></i></button>'); el.append(e);
     pool.push({ e, id: null, move: moveCell(e), show: attrCell(e, 'hidden'), look: attrCell(e, 'data-look'), man: attrCell(e, 'data-man'), read: attrCell(e, 'data-read'), name: attrCell(e, 'aria-label'), text: htmlCell(e.querySelector('b')), open: attrCell(e, 'data-open'), on: classCell(e, 'on'), dim: classCell(e, 'dim'), off: classCell(e, 'off'), power: varCell(e, '--p'), way: varCell(e, '--a'), led: classCell(e, 'led'), stem: lineCell(e.querySelector('.bd-ln')), was: { x: 0, y: 0 }, dx: 0, dy: 0 });
@@ -24,11 +24,12 @@ export function createBadges(env) {
     const { w, h, rem } = env.layout, I = env.inside, touch = env.device === 'touch', r = (touch ? 1.6 : 1.35) * rem, low = touch ? h - (h > w ? 14.4 : 11.6) * rem - env.safe.b : I.y1;
     aside.x0 = I.x0; aside.x1 = I.x1; aside.y0 = I.y0; aside.y1 = low;
     blocks.push(...env.places.blocks); const Q = p.qb; if (Q && Q.foot > Q.top) { const half = (Q.foot - Q.top) * 0.26; blocks.push(box(Q.mid - half, Q.top, Q.mid + half, Q.foot)); } for (const b of p.rush || []) blocks.push(b);
+    beyond.length = 0; beyond.push(...blocks, ...p.wall || []); // a badge at the edge may stand at any height: over the grass, not on the blockers
     const colour = m.settings?.openness !== false && !pre;
     for (let k = 0; k < 2; k++) for (const x of list) { // whoever is out of the picture first: the edge is his, the others stand beside him
       if ((x.onScreen === false) !== (k === 0)) continue; let c = pool.find((q) => q.id === x.id), fresh = false; if (!c) { c = pool.find((q) => q.id === null); if (!c) break; c.id = x.id; fresh = true; c.was.x = c.was.y = 0; c.show(null); c.look(x.id); c.read(x.order); c.name(`Throw to ${x.last || x.slot}`); }
       const off = c.away = x.onScreen === false, low = c.low = x.under, J = off ? aside : I, room = c.room = r + (off ? 0.85 * rem : 0), lx = c.lx = clamp(low ? low.x : x.x, J.x0 + room, J.x1 - room), ly = c.ly = clamp(low ? low.y + r + 0.2 * rem : x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
-      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, off ? { air: 0.35 * rem, up: 1, down: 1.2, side: 9, was: c.was } : { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) /* those at the edge stand one above the other: each arrow points out, never at a neighbour */ || { x: lx - r, y: ly - r }; blocks.push(around(s.x + r, s.y + r, r));
+      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, off ? beyond : blocks, J, off ? { air: 0.35 * rem, up: 1, down: 1.2, side: 9, was: c.was } : { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) /* those at the edge stand one above the other: each arrow points out, never at a neighbour */ || { x: lx - r, y: ly - r }, at = around(s.x + r, s.y + r, r); blocks.push(at); beyond.push(at);
       c.was.x = s.x + r - lx; c.was.y = s.y + r - ly; const go = fresh ? 1 : Math.min(1, dt * 14); c.dx += (c.was.x - c.dx) * go; c.dy += (c.was.y - c.dy) * go;   // it glides aside; the man himself it follows at once
     }
     // Two men who cross: on their way past each other the badges push each other aside, so that a finger never lies on both. At the edge there is only up and down.

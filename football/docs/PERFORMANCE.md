@@ -84,8 +84,10 @@ The men were 34.9 million cycles of it before the wave that made this table, so 
 The owner's laptop needed 11.4 ms for the old one at 848 x 987 (measured); what it needs now it will say itself, see below.
 
 The processor's part: 5.6 ms a picture on the machine this is written on (timed), of it 1.9 ms the football of one tick and the
-rest poses, skins and 63 draw calls; about 880 calls into WebGL. Garbage: 0.6 MB a picture, mostly poses; the collector takes
-under 2 ms at a time.
+rest poses, skins and 63 draw calls; about 880 calls into WebGL. Garbage: 0.6 MB a picture in the first minutes, most of it numbers
+of functions the browser has not yet translated; the collector takes under 2 ms at a time. The longest tick of a game was the first
+big hit: the browser needed 10 ms and more to learn how this country writes a thousand. The game writes the comma itself now
+(`thousands` in `src/core/units.js`), and a test keeps such words of the browser out.
 
 ## What the speed notes say
 
@@ -95,15 +97,16 @@ here has. Of interest in it:
 
 * `start`, `title`, `first`: milliseconds until each of them.
 * `fps`, `ms` (10th, 50th, 90th, 95th and 99th of a hundred pictures), `over50`, `worst` (the longest waits and when they were).
-* `chip`: what every part of a picture costs on the chip, in milliseconds, timed over six pictures at the line and six in a play:
-  `athletes/player`, `world/field`, `world/stadium/…`, `shadows`, `passes`, `last`, `resolve`. Chrome gives such a clock on
-  Windows, Safari does not; without it the field is missing. The clock disturbs the picture a little, that is why it runs only then.
+* `chip`: what every part of a picture costs on the chip, timed over a few pictures at the line and a few in a play: `all`, `field`,
+  `player`, `staff`, `fans`, `city`, `sky`, `shadows`, `passes`, `last`, `resolve` and smaller ones. Chrome gives such a clock on
+  Windows, Safari does not; without it the entry is missing. The clock disturbs the picture a little, that is why it runs only then.
 * `shaders`, `broken`: how many there are and which one a driver refused.
 
 ## Memory
 
 Counted from every picture and target the page makes, medium tier on a phone of 390 x 844 points (1.95 million pixels):
-216 MB in the title and in the game, against 250 as the limit an iPhone's browser puts up with. The sounds need 56 MB more.
+208 MB in the title and in the game, against 250 as the limit an iPhone's browser puts up with. The sounds need 56 MB more. The
+canvas has no depth of its own (8 MB): only the last pass paints on it.
 Half-size faces, arms and folds are used below the high tier; pictures are thrown away in main memory once the chip has them.
 
 ## Tiers and the governor
@@ -112,9 +115,11 @@ Half-size faces, arms and folds are used below the high tier; pictures are throw
 real picture is timed behind the menu, and what worked is remembered for the next visit. In the game the governor trades
 resolution for frame rate, never below `least`; when even that is not enough the next tier down is taken at a quiet moment.
 
-A screen with one pixel for each pixel of the page, like the owner's, shows every bit of softness. There the picture is not painted
-smaller at the start unless a tenth less is not enough, and a machine that would need less than 85 % of the size starts with the
-lighter tier at full size; in the game the governor stops at 70 %. On phones, with two or three pixels each, it may go to 55 %.
+A screen with one pixel for each pixel of the page, like the owner's, shows every bit of softness. There the picture is painted dot
+for dot, to the very pixel (a canvas of 988 lines in a window of 987 is smeared in its middle), up to 1920 x 1200 on medium and
+1366 x 768 on low. It is not painted smaller at the start unless a tenth less is not enough, and the lighter tier takes over as soon
+as its picture is the sharper one: in the owner's window at once, on a full screen when medium would have to go under two thirds.
+On phones, with two or three pixels for each of the page, the picture may go down to 55 %.
 
 ## Rules for shaders on phones
 

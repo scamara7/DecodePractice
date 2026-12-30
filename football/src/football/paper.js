@@ -15,6 +15,8 @@ import { swing, launch, atPlane, powerFor } from '../sim/kick.js';
 import { startAct } from '../sim/player.js';
 import { clamp } from '../core/math.js';
 
+/** How good the drives are that he does not play, by his level. 0: the real league (quick-game.js), the best offense of ours scores 2.5 points a drive then. */
+const LIFT = { rookie: -1.3, pro: -0.35, allpro: 0.1, real: 0.5 };
 /** Seconds one line stays: a short list is told calmly, a long one still ends in about three. The last one, where it all led, stays longest. */
 const each = (rows) => clamp((rows[rows.length - 1].before ? 1.7 : 2.4) / rows.length, 0.21, 0.7), LAST = 1.3, STOP = 0.75, SEEN = { fg: 0.8, try: 0.6 };
 
@@ -25,7 +27,7 @@ const each = (rows) => clamp((rows[rows.length - 1].before ? 1.7 : 2.4) / rows.l
 export function tell(g, what = null, stop = null) {
   const sim = g.sim, s = sim.settings, rows = [], t = g.possession, side = (i) => ({ id: sim.teams[i].id, roster: sim.rosters[i] });
   const r = quickGame({
-    home: side(0), away: side(1), seed: sim.rng.game.int(1, 1e9), minutes: s.quarterLen / 60, weather: sim.weather, lift: 0.6, flags: 0.5, what, stop, each: (x) => rows.push(x),
+    home: side(0), away: side(1), seed: sim.rng.game.int(1, 1e9), minutes: s.quarterLen / 60, weather: sim.weather, lift: LIFT[s.difficulty] ?? LIFT.pro, flags: 0.5, what, stop, each: (x) => rows.push(x),
     from: { score: g.score, quarter: Math.min(4, g.quarter), clock: g.quarter > 4 ? 999 : Math.max(0.5, g.clock), possession: t, timeouts: g.timeouts, ytg: g.yardsToGoal(), down: Math.max(1, g.down), togo: Math.max(0.5, g.toGoYards()), second: g.receiving2 },
   });
   credit(g, r); const end = r.end, D = r.drives[0], last = rows[rows.length - 1], P = { rows, i: -1, t: 0, end, team: t, from: g.quarter, plays: D.plays, yards: D.yards, out: '' };

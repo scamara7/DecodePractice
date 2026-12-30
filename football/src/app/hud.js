@@ -175,7 +175,7 @@ export class Hud {
       this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.colour = play.snapped && EASY.has(sim.settings.difficulty) ? colourOf(sim, r, this.open.get(id)?.colour) : ''; o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
       if (!play.snapped) hands(play.reads.map((id) => { const r = sim.players[id], h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); return { id, u: q.u, back: r.slot === 'RB' && q.d < -3 * YD }; }), this.hands); // whose button is whose: settled when the ball is snapped
     }
-    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = this.crowd(session, m);
+    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = this.crowd(session, m); P.wall = this.wall;
     play.reads.forEach((id, i) => {
       const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id); if (!h.onScreen) this.brink(W.p[15], W.p[16] + 0.42, W.p[17], qb.p.x, h);
       P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, colour: o?.colour || '', sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen, under: null });
@@ -186,11 +186,14 @@ export class Hud {
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
   }
 
-  /** Whom no badge may cover, as boxes on the glass: at the line everybody's head and number, after the snap the men who come for the passer. */
+  /** A man as a box on the glass, from the top of his helmet to his shoes. */
+  body(session, e, list) { const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.25, W[17], _q).y, x = _q.x; if (!_q.front) return; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.abs(foot - top) * 0.2; list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
+  /** Whom no badge may cover, as boxes on the glass: at the line everybody's head and number, after the snap the men who come for the passer. wall: his blockers, whom only a badge at the edge can spare. */
   crowd(session, m) {
-    const sim = session.sim, play = sim.play, q = sim.players[play.qb], list = this.rush || (this.rush = []); list.length = 0;
+    const sim = session.sim, play = sim.play, q = sim.players[play.qb], list = this.rush || (this.rush = []), wall = this.wall || (this.wall = []); list.length = wall.length = 0;
     if (!play.snapped) { for (const e of sim.players) { if (!e.onField) continue; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.22, W[17], _q).y, x = _q.x; if (!_q.onScreen) continue; const h = (this.project(W[0], 0, W[2], _q).y - top) * 0.45; if (h > 0) list.push({ x0: x - h * 0.42, y0: top, x1: x + h * 0.42, y1: top + h }); } return list; }
-    for (const d of sim.defense()) { if (d.state !== 'up' || !d.onField || Math.hypot(d.p.x - q.p.x, d.p.z - q.p.z) > 6.5 || d.assign?.do !== 'rush' && (d.p.z - play.losZ) * play.dir > 0) continue; const W = session.out[d.id].p, top = this.project(W[15], W[16] + 0.25, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.abs(foot - top) * 0.2; list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
+    for (const d of sim.defense()) if (d.state === 'up' && d.onField && Math.hypot(d.p.x - q.p.x, d.p.z - q.p.z) <= 6.5 && (d.assign?.do === 'rush' || (d.p.z - play.losZ) * play.dir <= 0)) this.body(session, d, list);
+    for (const o of sim.offense()) if (o !== q && o.onField && !play.reads.includes(o.id)) this.body(session, o, wall);
     return list;
   }
 

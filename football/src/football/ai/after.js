@@ -34,7 +34,7 @@ const JOY = {
 const WORTH = { td: 3, turnover: 3, sack: 2, stop: 2, big: 2, first: 1 };
 /** These only need his arms: he goes on with where he is going. */
 const WALKING = new Set(['armsUp', 'clapping', 'pointing', 'noFlag']);
-function cheer(e, clip, o) { const b = clip.startsWith('td') && e.hasBall; e.ai.cheered = true; e.stance = null; startAct(e, 'celebrate', TIMES[clip].dur, { clip, side: b ? e.ai.ballArm === 'L' ? 'R' : 'L' : (e.id + (o?.turn || 0)) % 2 ? 'R' : 'L', yaw: e.yaw, v0: hypot2(e.v.x, e.v.z), ...o }); }
+function cheer(e, clip, o) { const b = clip.startsWith('td') && e.hasBall; e.ai.cheered = true; e.ai.strut = false; e.stance = null; startAct(e, 'celebrate', TIMES[clip].dur, { clip, side: b ? e.ai.ballArm === 'L' ? 'R' : 'L' : (e.id + (o?.turn || 0)) % 2 ? 'R' : 'L', yaw: e.yaw, v0: hypot2(e.v.x, e.v.z), ...o }); }
 /** The ball leaves the hand of a man who has no more use for it. (a, b, y: ahead of him, to his left and up, from his feet; the rest is speed.) */
 function release(sim, e, a, b, y, va, vb, vy, kind = 'fumble') {
   const B = sim.ball, s = Math.sin(e.yaw), c = Math.cos(e.yaw); if (B.state !== 'held' || B.holder !== e.id) return; e.hasBall = false; B.state = 'loose'; B.live = false; B.holder = B.to = -1; B.kind = kind; B.bounces = 0; B.tumble = 9;

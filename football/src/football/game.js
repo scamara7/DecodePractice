@@ -37,7 +37,7 @@ export class Game {
     this.receiving2 = 1;
     this.result = null; this.playNo = 0; this.log = [];
     this.box = newBox();
-    this.call = { off: null, def: null, flip: false, auto: false }; this.easy = false;
+    this.call = { off: null, def: null, flip: false, auto: false }; this.easy = this.blind = false;
     this.lined = false; this.advice = null; this.placed = 0; // both teams stand at the line while he chooses; how often men were put somewhere at once
     this.paper = null; this.told = null; this.away = false; this.wants2 = false; // the part of their drive that is only told (paper.js), and that he wants the rest of it told
     this.motion = null; this.planned = null;  // the receiver who runs across before the snap (motion.js), and the computer's wish to send one
@@ -273,7 +273,7 @@ export class Game {
   restless() { if (!this.shifting) return false; if (this.phaseT > 0.12 && this.sim.players.every((e) => !e.ai.home || hypot2(e.ai.home.x - e.p.x, e.ai.home.z - e.p.z) < 0.3) || this.phaseT > 0.9) this.shifting = false; return this.shifting; }
   snap() {
     if (this.phase !== 'presnap') return; if (this.restless() && !this.hasty) { this.hasty = true; return; } // he is quicker than his men: the ball comes as soon as they are set, or at once if he asks again
-    if (!this.easy && atSnap(this)) return; // (nobody meets the rule book in his first four plays)
+    this.blind = this.easy || this.sim.settings.quick && this.sim.rng.game.chance(0.5); if (!this.blind && atSnap(this)) return; // nobody meets the rule book in his first four plays, and a quick game sees half of it
     const sim = this.sim, qb = sim.players[sim.play.qb]; this.notice = null;
     if (sim.play.special) { this.snapClock = this.clock; this.clockRunning = !isFree(sim.play.special.kind) && this.trying === null && !this.untimed(); startKick(this); this.setPhase('live'); this.playNo++; for (const e of sim.players) if (!['hold', 'kick', 'punt', 'cover', 'wall', 'return', 'hands'].includes(e.assign.role)) e.stance = null; if (sim.play.special.center >= 0) sim.emit('snap', { by: sim.play.special.center }); return; }
     Motion.snap(this); sim.play.snapped = true; sim.play.t = 0; this.snapClock = this.clock; this.clockRunning = this.trying === null && !this.untimed();
@@ -303,7 +303,7 @@ export class Game {
       const cpu = user !== this.possession || s.auto, sp = sim.play.special, moving = Motion.step(this, dt) || !!this.planned; if (this.planned && this.phaseT > 0.9) { this.move(this.planned.side, this.planned.kind); this.planned = null; }
       if (sim.play.quick ? this.phaseT > (s.fast ? 0.05 : 1.3) : cpu ? this.phaseT > (s.fast ? 0.05 : sp ? (user === null || s.auto ? 1.8 : 2.4) : user === null || s.auto ? 2.2 : 1.5) && !(moving && this.playClock > 2) : sp && isFree(sp.kind) && this.phaseT > 25) this.snap();
     } else if (this.phase === 'live') {
-      sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this); else if (sim.play.quick) this.quick(); if (this.phase === 'live' && !this.easy) officials(this, dt);
+      sim.play.t += dt; sim.play.focusT += dt; if (sim.play.special) stepSpecial(this); else if (sim.play.quick) this.quick(); if (this.phase === 'live' && !this.blind) officials(this, dt);
     } else if (this.phase === 'halftime') { if (this.phaseT > (s.fast ? 0 : s.quick ? 4 : 7)) this.secondHalf(); }
     else if (this.phase === 'dead' && this.phaseT > this.rest()) this.next();
   }
@@ -356,7 +356,7 @@ export class Game {
   }
   onEvent(e) {
     if (this.phase !== 'live') return;
-    const sim = this.sim; noteEvent(this, e); if (!this.easy) seen(this, e);
+    const sim = this.sim; noteEvent(this, e); if (!this.blind) seen(this, e);
     if (e.type === 'tackle') sim.play.tackler = e.by; else if (e.type === 'snap') sim.play.tackler = -1;
     if (sim.play.special) { if (e.type === 'tackle') { const c = sim.players[e.on], spot = e.spot ?? c.p.z; e.yards = sim.toPlay(c.p.x, spot, _q).d / YD; this.specialDead('down', spot, c, e); } return; }
     if (e.type === 'tackle') { const c = sim.players[e.on], spot = e.spot ?? c.p.z; const p = sim.toPlay(c.p.x, spot, _q).d / YD; e.yards = p; if (c.team === sim.play.offTeam && c.slot === 'QB' && p < 0 && sim.play.off.kind === 'pass') sim.emit('sack', { by: e.by, on: c.id, yards: p }); this.whistle('down', spot, c, e); }

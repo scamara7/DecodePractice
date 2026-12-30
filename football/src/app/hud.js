@@ -79,10 +79,17 @@ export class Hud {
     m.giveBack = user === null || !calm || sim.settings.practice || g.possession === user || g.trying !== null || play.special || !['playcall', 'presnap', 'live', 'dead'].includes(g.phase) || g.phase === 'dead' && g.up && g.up.t === user ? '' : g.away ? 'set' : 'ready'; // the rest of their drive in three seconds
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
-    if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
+    m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); this.books();
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
+  }
+  /** A kick at the posts, live or told: every twentieth of a second of its flight as a point on the glass. */
+  tracer(sim) {
+    const b = sim.ball, T = this.kicked ||= { at: new Float32Array(240), xy: new Float32Array(162), n: 0, t: 0, left: 0, w: 0, h: 0 }, up = b.kind === 'kick' && b.state === 'air' && b.t > 0;
+    if (up) { if (b.t < T.t) T.n = 0; T.t = b.t; T.left = 1; const i = Math.min(79, Math.floor(b.t * 20)); while (T.n <= i) { T.at[T.n * 3] = b.p.x; T.at[T.n * 3 + 1] = b.p.y; T.at[T.n * 3 + 2] = b.p.z; T.n++; } } else { T.left -= 0.04; T.t = 9; if (T.left <= 0 || b.state === 'held') { T.n = 0; return null; } }
+    let n = 0; for (let i = 0; i < T.n; i++) { const q = this.project(T.at[i * 3], T.at[i * 3 + 1], T.at[i * 3 + 2], _q); if (!q.front) continue; T.xy[n * 2] = q.x; T.xy[n * 2 + 1] = q.y; n++; }
+    if (up) { const q = this.project(b.p.x, b.p.y, b.p.z, _q); if (q.front) { T.xy[n * 2] = q.x; T.xy[n * 2 + 1] = q.y; n++; } } this.way ||= { xy: T.xy, n: 0, left: 1, w: 0, h: 0 }; const W = this.way; W.n = n; W.left = Math.max(0, T.left); W.w = this.app.width; W.h = this.app.height; return W;
   }
   half(sim) {
     const s = sim.game.score, t = sim.teams, k = `${s}`; if (this.halfKey === k && this.halfOf === sim) return this.halfCard; this.halfKey = k; this.halfOf = sim;

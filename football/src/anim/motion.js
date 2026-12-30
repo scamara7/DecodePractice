@@ -30,7 +30,7 @@ export async function loadMotion(source) {
   for (const [name, c] of Object.entries(meta.actions)) clips[name] = { name, ...c, still: weights(c.still), move: weights(c.move) };
   LIB = {
     data, flip, clips, poses: meta.poses, K: meta.gaits.walk.n,
-    fwd: ['creep', 'trot', 'stride', 'sprint'].map(gait), easy: ['walk', 'jog', 'run', 'stride', 'sprint'].map(gait), back: ['backwalk', 'backpedal'].map(gait),
+    fwd: ['creep', 'trot', 'stride', 'sprint'].map(gait), easy: ['walk', 'jog', 'run', 'stride', 'sprint'].map(gait), strut: [gait('strut')], back: ['backwalk', 'backpedal'].map(gait),
     side: ['sidestep', 'shuffle'].map(gait), chop: [gait('chop')], set: [gait('set')], pocket: [gait('hitch')], drop: [gait('drop')], burst: [gait('burst')], brake: [gait('brake')], drive: [gait('drive')],
   };
   return LIB;
@@ -49,7 +49,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -141,7 +141,7 @@ function composeBase(a, out) {
   if (a.M < 0.999) wait(a, w, own, out);
   if (a.M > 0.001) {
     let first = true; nb.fill(0);
-    const calm = a.fam[0] * a.easy; if (calm > 0.002) first = addFamily(L.easy, a.gaitV, a.phase, calm, stretchOf(L.easy, a.gaitV), false, first);
+    const calm = a.fam[0] * a.easy; if (calm > 0.002) first = addFamily(L[a.loose], a.gaitV, a.phase, calm, stretchOf(L[a.loose], a.gaitV), false, first);
     for (let i = 0; i < KINDS; i++) if (a.fam[i] - (i ? 0 : calm) > 0.002) first = addFamily(L[FAMILIES[i]], a.gaitV, a.phase, a.fam[i] - (i ? 0 : calm), stretchOf(L[FAMILIES[i]], a.gaitV), i === 2 && a.sideSign < 0 || i === 4 && w.near < 0, first);
     for (let i = 0; i < QUATS.length; i++) qNorm(g, QUATS[i]);
     if (a.hip !== 0) openHips(g, a.hip);
@@ -182,7 +182,7 @@ function composeBase(a, out) {
     const p = (a.taker ? L.poses.pocket : L.poses.give) * FRAME, src = a.taker && a.near === 'R' ? L.flip : L.data; mixLayer(out, src, p, POSE_MESH, a.mesh, 0); mixArm(out, src, p, 0, a.mesh); mixArm(out, src, p, 1, a.mesh);
   }
   if (a.air > 0.001) { const p = L.poses.air * FRAME; mixLayer(out, L.data, p, POSE_ALL, a.air, 1); }
-  for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93);
+  for (let s = 0; s < 2; s++) if (a.carry[s] > 0.001) { mixArm(out, L.data, (s ? L.poses.carryR : L.poses.carryL) * FRAME, s, a.carry[s] * 0.93); if (a.strut > 0.001) mixArm(out, L.data, (s ? L.poses.flauntR : L.poses.flauntL) * FRAME, s, a.carry[s] * a.strut); }
   if (a.pinned > 0.001) { const p = (a.carry[0] > a.carry[1] ? L.poses.fightL : L.poses.fightR) * FRAME; mixLayer(out, L.data, p, POSE_FIGHT, a.pinned, 0); mixArm(out, L.data, p, 0, a.pinned); mixArm(out, L.data, p, 1, a.pinned); }
   if (a.grab > 0.001) for (let j = 0; j < 2; j++) { // hanging on: high round the waist or low round the thighs
     const k = j ? a.grab * a.grabLow : a.grab, p = (j ? L.poses.clinchLow : L.poses.clinch) * FRAME; if (k < 0.001) continue; mixLayer(out, L.data, p, POSE_GRAB, k, 0); mixArm(out, L.data, p, 0, k); mixArm(out, L.data, p, 1, k);
@@ -307,10 +307,11 @@ export function stepAnim(e, dt) {
   // ---- phase: distance covered over stride length, with a minimum rhythm for busy feet
   // Digging out of a start he already runs like a faster man, with short quick steps.
   a.gaitV = sp + (jumped ? 0 : damp(a.gaitV - sp, dig * 0.36, 25, dt));
-  // With the ball alive he digs; when nothing is on (or for the men in stripes) he runs like anybody.
-  const easy = calm || !e.side ? 1 : 0; a.easy = jumped ? easy : damp(a.easy, easy, 4, dt); if (a.easy < 0.004) a.easy = 0;
+  // With the ball alive he digs; when nothing is on (or for the men in stripes) he runs like anybody, and with nobody near on the last yards he prances.
+  const struts = e.hasBall && !!e.ai && !!e.ai.strut && !e.body, easy = calm || struts || !e.side ? 1 : 0; if (a.easy < 0.02 || a.M < 0.05 || jumped) a.loose = struts ? 'strut' : 'easy'; a.easy = jumped ? easy : damp(a.easy, easy, struts ? 9 : 4, dt); if (a.easy < 0.004) a.easy = 0;
+  a.strut = damp(a.strut, struts && !e.act ? 1 : 0, 8, dt); const loose = LIB[a.loose];
   let S = 0; for (let i = 0; i < KINDS; i++) if (a.fam[i] > 0) { const list = LIB[FAMILIES[i]]; between(list, a.gaitV); S += a.fam[i] * (i ? 1 : 1 - a.easy) * pick.stride * stretchOf(list, a.gaitV); }
-  if (a.fam[0] * a.easy > 0) { between(LIB.easy, a.gaitV); S += a.fam[0] * a.easy * pick.stride * stretchOf(LIB.easy, a.gaitV); }
+  if (a.fam[0] * a.easy > 0) { between(loose, a.gaitV); S += a.fam[0] * a.easy * pick.stride * stretchOf(loose, a.gaitV); }
   // A hit can give him three metres a second in one tick; his legs need a few to catch up with it.
   const go = smoothstep(0.6, 2.6, sp); a.go = jumped ? go : a.go + clamp(go - a.go, -0.12, 0.12);
   const walk = lerp(LIB.fwd[0].speed, LIB.easy[0].speed, a.easy), busy = a.fam[3] + a.fam[4] + a.fam[5] + a.fam[9], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;

@@ -30,6 +30,7 @@ const READY = extend(null, {
 const CARRY = extend(READY, { hips: [0, 0.86, 0], turn: [18, 0, 0], spine: [14, 0, 0], R: ARM.tuckR, curl: [0.4, 0.45] });
 
 const A = {};
+const FLAUNT = extend(CARRY, { R: { hand: [-0.47, 1.60, 0.24], in: 'chest', elbow: [-0.75, -1, -0.1], fingers: [-0.35, 0.75, 0.55], palm: [0.15, 0.75, -0.6], shrug: [8, 10] }, curl: [0.4, 0.55] });
 const def = (name, keys, o) => { A[name] = { keys, base: READY, marks: {}, ...FULL, ...o }; };
 
 // ---------------------------------------------------------------- quarterback
@@ -618,7 +619,7 @@ export const POSES = {
   bend: extend(READY, { hips: [0, 0.79, -0.17], turn: [54, 0, 0], spine: [20, 0, 0], look: [0, 0.4, 1.6], curl: [0.25, 0.25], FL: { at: [0.18, 0.17], yaw: 8 }, FR: { at: [-0.18, -0.13], yaw: -14 },
     L: { hand: [0.20, 0.60, 0.46], elbow: [1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [-0.9, 0, 0.2], shrug: [-6, 14] }, R: { hand: [-0.20, 0.60, 0.46], elbow: [-1, -0.1, -0.5], fingers: [0, -0.8, 0.6], palm: [0.9, 0, 0.2], shrug: [-6, 14] } }),
   air: extend(READY, { hips: [0, 0.95, 0], turn: [10, 0, 0], spine: [8, 0, 0], FL: { at: [0.13, 0.13, 0.12], heel: 40 }, FR: { at: [-0.13, 0.26, -0.18], heel: 62 } }),
-  carryR: CARRY, carryL: mirror(CARRY),
+  carryR: CARRY, carryL: mirror(CARRY), flauntR: FLAUNT, flauntL: mirror(FLAUNT),       // ... and the ball held out for everybody to see
   give: extend(READY, give), pocket: extend(READY, pocket),                               // just before a hand-off: he who gives, he who takes
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),

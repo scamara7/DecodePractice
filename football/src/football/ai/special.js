@@ -2,7 +2,7 @@
 // not for the kicker; coverage men own a lane until the ball is close and then take their shot; the wall finds a man each and
 // stays between him and the returner; the returner reads the hang time and the men bearing down on him.
 import { YD, FIELD } from '../../core/units.js';
-import { clamp, clamp01, hypot2, lerp, headingOf } from '../../core/math.js';
+import { clamp, clamp01, hypot2, lerp, headingOf, smoothstep, wrap } from '../../core/math.js';
 import { seek, hold, eyes, yawTo, intercept, skirt, remember } from './common.js';
 import { carrierBrain } from './carrier.js';
 import { pursueBrain } from './pursuit.js';
@@ -73,16 +73,18 @@ function holder(sim, sp, e) {
   const d = sim.play.dir; e.ai.handsFor = true; if (sim.play.t > 0.30 && !e.ai.held) { e.ai.held = true; startAct(e, 'hold', 1.4); }
   hold(e, d > 0 ? Math.PI / 2 * 0.55 : Math.PI - Math.PI / 2 * -0.55); if (!e.ai.held) e.stance = 'holder'; if (sp.away && sp.good !== null) e.stance = null; watch(sim, e);
 }
-/** He runs so that his standing foot lands beside the ball exactly when it has to. */
+/** He stands a few steps off to the left, runs at the ball in a straight line and is beside it exactly when he has to be; he comes square to the posts only as the leg goes through. */
 function kicker(sim, sp, e) {
-  const p = sim.play, d = p.dir, b = sp.spot, h = sp.yaw, free = isFreeKick(sp.kind), gx = b.x - Math.sin(h) * 0.42, gz = b.z - Math.cos(h) * 0.42; watch(sim, e);
-  if (sp.away) { if (free) { const tz = p.losZ + d * (p.t > 3 ? 14 : 6); return seek(e, lerp(b.x, sim.ball.p.x, 0.3), tz, 5, { stop: true, yaw: d > 0 ? 0 : Math.PI }); } if (e.act) { e.cmd.x = Math.sin(h) * 1.6; e.cmd.z = Math.cos(h) * 1.6; e.cmd.yaw = h; return; } return hold(e, h); }
-  const D = hypot2(gx - e.p.x, gz - e.p.z), go = free ? 1.45 : 0.62;
-  let left = sp.contactAt !== null ? sp.contactAt - p.t : free ? Math.max(0.9, 1.75 - p.t) : 9;
-  if (left > go + 0.02 && !e.ai.off) { e.stance = 'kicker'; return hold(e, h); }
-  e.ai.off = true; e.stance = null; left = Math.max(0.05, left); const v = Math.min(free ? 7.6 : 5.6, D / left); e.cmd.x = (gx - e.p.x) / (D || 1) * v; e.cmd.z = (gz - e.p.z) / (D || 1) * v; e.cmd.yaw = left < 0.5 ? h : null; e.cmd.sprint = 0;
-  // the last half metre is exact: the ball does not move for him
-  if (left < 0.45) { const k = Math.min(1, 1 / 60 / left); e.p.x += (gx - e.p.x) * k; e.p.z += (gz - e.p.z) * k; e.v.x *= 0.82; e.v.z *= 0.82; e.cmd.x *= 0.1; e.cmd.z *= 0.1; }
+  const p = sim.play, d = p.dir, b = sp.spot, h = sp.yaw, s = Math.sin(h), c = Math.cos(h), free = isFreeKick(sp.kind); watch(sim, e);
+  if (sp.away) { // through the ball, a hop on the standing leg, and he looks after it; from a kickoff he goes on as the last man back
+    if (e.act) { const v = lerp(2.4, 0.8, clamp01((e.act.t - 0.42) / 0.5)); e.cmd.x = e.v.x = s * v; e.cmd.z = e.v.z = c * v; e.cmd.yaw = h; return; }
+    if (free) return seek(e, lerp(b.x, sim.ball.p.x, 0.3), p.losZ + d * (p.t > 3 ? 14 : 6), 5, { stop: true, yaw: d > 0 ? 0 : Math.PI }); e.ai.calm = true; return hold(e, h);
+  }
+  const dx = b.x - s * 0.36 + c * 0.13 - e.p.x, dz = b.z - c * 0.36 - s * 0.13 - e.p.z, D = hypot2(dx, dz) || 1e-3, left = Math.max(1 / 60, sp.contactAt !== null ? sp.contactAt - p.t : free ? Math.max(0.9, 1.75 - p.t) : 9);
+  if (left > (free ? 1.45 : sp.meter ? 0.8 : 0.95) && !e.ai.off) { e.stance = 'kicker'; return hold(e, h); }
+  // As fast as it takes and no faster, a third slower once the standing foot is down. The ball does not move for him, so this is exact.
+  e.ai.off = true; e.stance = null; const v = Math.min(hypot2(e.v.x, e.v.z) + 9.5 / 60, left > 0.13 ? D / (left - 0.045) : D / left), from = Math.atan2(dx, dz); if (left > 0.17) e.ai.from = from; const k = smoothstep(0.17, -0.06, left);
+  e.cmd.x = e.v.x = dx / D * v; e.cmd.z = e.v.z = dz / D * v; e.cmd.yaw = left > 0.17 ? from : e.ai.from + wrap(h - e.ai.from) * k; e.cmd.sprint = 0;
 }
 function punter(sim, sp, e) {
   const p = sim.play, d = p.dir; watch(sim, e); const yaw = sp.yaw - sp.aim * sp.turnMax;

@@ -1,5 +1,5 @@
-// Three people with a phone in their hands, made of code. They see what is on the glass a moment late, have two thumbs, and
-// everything they do goes through the real input code (glass.js): a stick, taps on the men, swipes.
+// Three people with a phone in their hands, or with a keyboard, made of code. They see what is on the glass a moment late, have two
+// thumbs, and everything they do goes through the real input code (glass.js): a stick, taps on the men, swipes; or the keys for them.
 //   beginner   throws to the first man whose badge is green, then runs straight ahead. Never does a move.
 //   average    waits a little, takes the better man by colour and depth, runs where the grass is. Does a move now and then, early or late.
 //   expert     sees who will be open and throws on the break and in front of him, follows his blocks, does the right move when the
@@ -9,34 +9,38 @@ import { El } from './glass.js';
 import { openness } from '../../src/football/ai/qb.js';
 import { speedOf } from '../../src/sim/player.js';
 import { clamp, hypot2 } from '../../src/core/math.js';
+import { hands } from '../../src/input/bindings.js';
 
 export const KINDS = {
   beginner: { react: 0.46, first: 1.5, sure: 0.60, eye: 0.22, late: 3.4, lanes: 0, moves: 0, off: 0 },
   average: { react: 0.36, first: 1.15, sure: 0.58, eye: 0.16, late: 3.5, lanes: 0.35, moves: 0.55, off: 0.17 },
   expert: { react: 0.27, first: 0.95, sure: 0.60, eye: 0.15, late: 3.7, lanes: 0.14, moves: 0.95, off: 0.045 },
 };
+const MAN = ['KeyJ', 'KeyI', 'KeyL', 'KeyK', 'KeyO'], MOVE = { left: 'KeyJ', right: 'KeyL', up: 'KeyI', down: 'KeyK' };
 const FAN = [0, 0.2, -0.2, 0.4, -0.4, 0.62, -0.62, 0.86, -0.86, 1.12, -1.12, 1.4, -1.4], R = 49.6; // of the drawn stick, px
 
-/** colourOf: what colours the badges (src/app/hud.js). The expert would not need it. */
-export function createThumbs(G, sim, kind, rnd, colourOf) {
-  const K = KINDS[kind], todo = [], badge = new Map(), play = sim.play; let dir = play.dir, t = 0, plan = null, stick = null, way = null, wayAt = -1, moved = -1, id = 10; const did = { taps: 0, moves: 0 };
+/** colourOf: what colours the badges (src/app/hud.js). The expert would not need it. keys: the same person at a keyboard. */
+export function createThumbs(G, sim, kind, rnd, colourOf, keys = false) {
+  const K = KINDS[kind], todo = [], badge = new Map(), whose = new Map(), play = sim.play; let dir = play.dir, t = 0, plan = null, stick = null, way = null, wayAt = -1, moved = -1, id = 10; const did = { taps: 0, moves: 0 };
   const later = (s, f) => todo.push({ at: t + s, f }), noise = () => (rnd() + rnd() + rnd() - 1.5) / 0.87; // about one either way
   /** A direction on the field, for the left thumb; the picture looks the way the offense goes. */
-  function steer(x, z, how = 1) { const up = z * dir, right = -x * dir, m = Math.hypot(up, right) || 1; if (stick === null) { stick = 1; G.touch('pointerdown', 1, 80, 700); } G.touch('pointermove', 1, 80 + right / m * R * how, 700 - up / m * R * how); }
-  const letGo = () => { if (stick !== null) { G.touch('pointerup', 1, 80, 700); stick = null; } };
+  const down = new Set(), hold = (code, on) => { if (on !== down.has(code)) { if (on) down.add(code); else down.delete(code); G.key(on ? 'keydown' : 'keyup', code); } }, ways = (x, y) => { hold('KeyW', y > 0.38); hold('KeyS', y < -0.38); hold('KeyA', x < -0.38); hold('KeyD', x > 0.38); }, press = (code, s = 0.08) => { hold(code, true); later(s, () => hold(code, false)); };
+  function steer(x, z, how = 1) { const up = z * dir, right = -x * dir, m = Math.hypot(up, right) || 1; if (keys) { ways(right / m, up / m); return; } if (stick === null) { stick = 1; G.touch('pointerdown', 1, 80, 700); } G.touch('pointermove', 1, 80 + right / m * R * how, 700 - up / m * R * how); }
+  let aim = [0, 0]; const letGo = () => { if (keys) ways(...aim); if (stick !== null) { G.touch('pointerup', 1, 80, 700); stick = null; } };
   /** A finger on a man's badge: held so long, pulled aside so far (px). */
-  function tap(man, hold = 0.08, px = 0, py = 0) {
-    const el = badge.get(man); if (!el) return; const n = id++; did.taps++; G.touch('pointerdown', n, el.at.x, el.at.y, el); if (px || py) later(0.05, () => G.touch('pointermove', n, el.at.x + px, el.at.y + py)); later(Math.max(hold, px || py ? 0.12 : 0), () => G.touch('pointerup', n, el.at.x + px, el.at.y + py));
+  function tap(man, long = 0.08, px = 0, py = 0) {
+    const el = badge.get(man); if (!el) return; const n = id++; did.taps++; if (keys) { press(MAN[el.dataset.man - 1], Math.max(long, px || py ? 0.12 : 0)); if (px || py) { const l = Math.hypot(px, py); aim = [px / l, -py / l]; later(0.14, () => { aim = [0, 0]; }); } return; } G.touch('pointerdown', n, el.at.x, el.at.y, el); if (px || py) later(0.05, () => G.touch('pointermove', n, el.at.x + px, el.at.y + py)); later(Math.max(long, px || py ? 0.12 : 0), () => G.touch('pointerup', n, el.at.x + px, el.at.y + py));
   }
   const DIR = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
-  function swipe(d) { const n = id++, [x, y] = DIR[d]; did.moves++; G.touch('pointerdown', n, 310, 620); for (let k = 1; k <= 3; k++) later(k / 60, () => G.touch('pointermove', n, 310 + x * 13 * k, 620 + y * 13 * k)); later(0.07, () => G.touch('pointerup', n, 310 + x * 40, 620 + y * 40)); }
-  function twice() { did.moves++; for (const s of [0, 0.1]) later(s, () => { const n = id++; G.touch('pointerdown', n, 310, 620); later(0.045, () => G.touch('pointerup', n, 310, 620)); }); }
-  function rest() { const n = id++; did.moves++; G.touch('pointerdown', n, 310, 620); later(0.6, () => G.touch('pointerup', n, 310, 620)); }
+  function swipe(d) { const n = id++, [x, y] = DIR[d]; did.moves++; if (keys) { press(MOVE[d]); return; } G.touch('pointerdown', n, 310, 620); for (let k = 1; k <= 3; k++) later(k / 60, () => G.touch('pointermove', n, 310 + x * 13 * k, 620 + y * 13 * k)); later(0.07, () => G.touch('pointerup', n, 310 + x * 40, 620 + y * 40)); }
+  function twice() { did.moves++; if (keys) { press('KeyU'); return; } for (const s of [0, 0.1]) later(s, () => { const n = id++; G.touch('pointerdown', n, 310, 620); later(0.045, () => G.touch('pointerup', n, 310, 620)); }); }
+  function rest() { const n = id++; did.moves++; if (keys) { press('KeyO', 0.3); return; } G.touch('pointerdown', n, 310, 620); later(0.6, () => G.touch('pointerup', n, 310, 620)); }
 
   /** Where the badges are: over the men, whoever is out of the picture at its edge. */
   function pins() {
     const q = sim.players[play.qb]; G.root.kids = [];
     for (const e of sim.offense()) { if (!play.reads.includes(e.id)) continue; let el = badge.get(e.id); if (!el) badge.set(e.id, el = new El({ look: String(e.id) }, { x: 0, y: 0, r: 25 })); const dep = 13 + (e.p.z - q.p.z) * dir; el.at.x = clamp(195 - (e.p.x - q.p.x) * dir / Math.max(4, dep) * 420, 30, 360); el.at.y = clamp(560 - dep * 9, 190, 520); G.root.kids.push(el); }
+    if (!play.snapped || !whose.size) for (const [i, k] of hands(play.reads.map((i) => ({ id: i, u: -sim.players[i].p.x * dir, back: sim.players[i].slot === 'RB' })), whose)) badge.get(i).dataset.man = String(k);
   }
   const wrong = new Map(), ring = new Map(), SAYS = { yes: 0.85, some: 0.5, no: 0.15 };
   const see = (e) => { if (!wrong.has(e.id)) wrong.set(e.id, noise() * K.eye); if (kind !== 'expert') ring.set(e.id, colourOf(sim, e, ring.get(e.id))); return (kind === 'expert' ? openness(sim, sim.players[play.qb], e).p : SAYS[ring.get(e.id)]) + wrong.get(e.id); };

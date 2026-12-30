@@ -64,7 +64,7 @@ function draw(size, reach, names, frame, repeat, weaves) {
     // checks: where only the threads one way are dyed, where both are
     sleeveCheck: [(h, t) => Math.max(wave(h / 0.054) - 0.25, wave(t / 0.054) - 0.25) * 0.054, (h, t) => Math.min(wave(h / 0.054) - 0.25, wave(t / 0.054) - 0.25) * 0.054, none, none],
     leg: legs(none), leg1: legs(around(0.019)), leg2: legs(around(0.0255), around(0.01275)), leg3: legs(around(0.032), around(0.01152)), legOfficial: legs(around(0.014)),
-    legBolt: legs((v, u) => { const w = 0.0150 - 0.012 * ramp(0.10, 0.48, u); return (w - Math.abs(zigzag(v, u))) / slope(zigzag, v, u); }), legBlanket: [...blanket(0, 0.029), none],
+    legBolt: legs((v, u) => { const w = 0.0150 - 0.009 * ramp(0.10, 0.48, u); return (w - Math.abs(zigzag(v, u))) / slope(zigzag, v, u); }), legBlanket: [...blanket(0, 0.029), none],
     legWedge: legs((v, u) => 0.046 * (1 - ramp(-0.02, 0.50, u)) + 0.002 - Math.abs(foot(v, u))),
     legWave: legs(between((v, u) => v + 0.0075 * Math.sin(u * 42), -0.020, 0.008), between((v, u) => v + 0.0065 * Math.sin(u * 42 - 0.8), 0.016, 0.0245)),
     legSeam: legs(around(0.0065), band(0.0125, 0.019)), legPair: legs(band(0.0085, 0.0165)), legStitched: legs(around(0.021), either(around(0.0085), band(0.0256, 0.0274))),

@@ -188,6 +188,7 @@ export function createUI(rootElement, bus) {
     tips.did(name);
     if (name === 'pause') bus.emit('pause');
     else if (name === 'more') env.more = !env.more;                                            // everything else that can be done at the line, for those who want it
+    else if (name === 'grass') { if (env.more) env.more = false; else if (!scope()) { bus.emit('snap'); bus.emit('act', { name: 'snap', device: env.device }); } }
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
@@ -224,7 +225,7 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('pad', ({ on, brand }) => { if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
+    bus.on('pad', ({ on, brand, mine }) => { env.lost = !on && !!mine; if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
     bus.on('hand', ({ mouse }) => { env.mouse = mouse; }), bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {

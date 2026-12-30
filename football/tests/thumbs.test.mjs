@@ -94,3 +94,23 @@ test('a man he points at is his: before the snap on defense, and while somebody 
   say([{ take: one.id }]); assert.equal(sim.play.userDef, one.id); sim.game.snap(); for (let i = 0; i < 90; i++) say([]); const two = sim.defense().find((d) => d.id !== sim.play.userDef && d.state === 'up' && !d.body); say([{ take: two.id }]); assert.equal(sim.play.userDef, two.id);
   const his = sim.offense()[3]; say([{ take: his.id }]); assert.notEqual(sim.play.userDef, his.id, 'not one of the others');
 });
+
+/** A desk: 848 x 988, a mouse and keys. way: where the pointer is as seen from the man, beyond and under: what lies below it. */
+function desk(pads = []) {
+  const G = createGlass({ w: 848, h: 988, pads }), at = { way: null, out: false, who: null }; G.input.field = { toward: (x, y, out) => (at.way ? Object.assign(out, at.way) : null), beyond: () => at.out, under: () => at.who }; return Object.assign(G, { at });
+}
+const ended = (x) => x === 'chargeEnd' || !!x.chargeEnd;
+test('the mouse alone: a click is the snap, the throw, the move and the tackle, and the pointer leads', () => {
+  const G = desk(), one = new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 }), click = (x, y, b = 0, on) => { G.mouse('pointerdown', x, y, b, on); G.wait(80); G.mouse('pointerup', x, y, b); }, grass = () => G.heard.filter(([n, p]) => n === 'ui' && p.name === 'grass').length; G.root.kids = [one];
+  G.take('offPre'); G.wait(100); click(500, 700); assert.equal(grass(), 0, 'the second half of the click on the card'); G.wait(400); click(210, 340); assert.equal(grass(), 0, 'a man is meant'); click(500, 700); assert.equal(grass(), 1, 'the snap');
+  G.take('pass'); click(200, 300, 0, one); const a = G.take('pass'); assert.equal(a[0].chargeTo, 7); assert.ok(a.some(ended), 'and off it goes'); G.at.out = true; click(20, 500); assert.deepEqual(G.take('pass'), ['throwAway']); G.at.out = false;
+  G.take('run'); G.at.way = { x: 0.6, y: 0.8, far: 8, right: 0.6 }; G.mouse('pointermove', 500, 500); G.mouse('pointermove', 540, 460); let c = G.input.poll('run'); assert.ok(Math.abs(c.moveX - 0.6) < 0.01 && c.sprint === 1, 'he runs to the pointer'); c.actions = []; click(540, 460); assert.deepEqual(G.take('run'), ['jukeR'], 'to the side it is on');
+  G.key('keydown', 'KeyW'); G.key('keyup', 'KeyW'); c = G.input.poll('run'); assert.equal(c.moveX, 0, 'whoever steers with keys is not led by the pointer'); c.actions = [];
+  G.take('def'); G.at.who = 'ball'; G.mouse('pointerdown', 400, 400); assert.equal(G.input.poll('def').chase, true, 'held on the ball he goes after it'); G.mouse('pointerup', 400, 400); G.take('def'); click(400, 400, 2); assert.ok(G.take('def').includes('hitstick')); G.at.who = 5; G.wait(400); G.take('def'); click(300, 300); assert.deepEqual(G.take('def'), [{ take: 5 }]);
+});
+test('a controller: the stick at its edge is a sprint, and one that drops out in the middle of a play lets everything go', () => {
+  const pad = { connected: true, id: 'Xbox Wireless Controller', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }, pads = [pad], G = desk(pads); G.root.kids = [new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 })]; G.frame();
+  pad.axes[1] = -1; let c = G.input.poll('run'); assert.ok(c.moveY > 0.99 && c.sprint === 1); assert.ok(G.heard.some(([n, p]) => n === 'device' && p.kind === 'pad' && p.brand === 'xbox'), 'his buttons have their own names'); pad.axes[1] = -0.6; c = G.input.poll('run'); assert.ok(c.moveY < 0.8 && !c.sprint, 'eased, he waits for his blocks'); pad.buttons[7].value = 1; assert.equal(G.input.poll('run').sprint, 1); pad.buttons[7].value = 0; pad.axes[1] = -0.1; c = G.input.poll('run'); assert.ok(!c.moveX && !c.moveY, 'a worn stick does not drift');
+  G.take('pass'); pad.axes[1] = -1; pad.buttons[2].value = 1; assert.equal(G.take('pass')[0].chargeTo, 7, 'X is his'); pads.length = 0; c = G.input.poll('pass'); assert.ok(!c.moveX && !c.moveY && !c.sprint); assert.ok(!c.actions.some(ended), 'the ball stays in his hand'); assert.ok(G.heard.some(([n, p]) => n === 'pad' && !p.on && p.mine)); c.actions = [];
+  pad.buttons[2].value = 0; pad.id = 'DualSense Wireless Controller (Vendor: 054c)'; pads.push(pad); G.fire(G.win, 'gamepadconnected'); G.frame(); G.input.poll('run'); assert.ok(G.heard.some(([n, p]) => n === 'pad' && p.on && p.brand === 'ps')); assert.equal(G.input.poll('run').sprint, 1);
+});

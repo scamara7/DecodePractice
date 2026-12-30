@@ -4,7 +4,7 @@ import { icon } from '../icons.js';
 
 export function createPause(env, bus) {
   const row = (attr, name, ref, note = '', cls = '') => `<button class="item ${cls}" ${attr} data-focus ${cls === 'flag' ? 'data-default' : ''}><b>${name}</b><span ${ref ? `data-ref="${ref}"` : ''}>${note}</span>${icon('next')}</button>`;
-  const el = node(`<section class="pause"><header><h2>Paused</h2><p data-ref="when"></p></header><nav class="items">
+  const el = node(`<section class="pause"><header><h2 data-ref="title"></h2><p data-ref="when"></p></header><nav class="items">
     ${row('data-pause="resume"', 'Resume', '', 'Back to the huddle', 'flag')}
     ${row('data-pause="timeout"', 'Timeout', 'left')}
     ${row('data-pause="film"', 'Last play on film', '', 'Any angle, any speed')}
@@ -12,7 +12,7 @@ export function createPause(env, bus) {
     ${row('data-go="howto"', 'Read a defense', '', 'Four short drills')}
     ${row('data-go="settings"', 'Settings', '', 'Picture, sound, controls')}
     ${row('data-pause="quit"', 'Leave the game', 'quit', 'This game is not saved')}</nav></section>`);
-  const r = refs(el), when = textCell(r.when), left = htmlCell(r.left), quit = textCell(r.quit);
+  const r = refs(el), title = textCell(r.title), when = textCell(r.when), left = htmlCell(r.left), quit = textCell(r.quit);
   let sure = false, last = 'This game is not saved';
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-pause]');
@@ -27,7 +27,7 @@ export function createPause(env, bus) {
     enter(p, m) { sure = !!m?.career?.on; last = sure ? 'Kept as it stands. Go on whenever you like' : 'This game is not saved'; quit(last); },
     update(m) {
       const n = m.game.timeouts[m.userTeam ?? 0];
-      when(`${quarterText(m.game.quarter)} quarter, ${clockText(m.game.clock)} left`);
+      title(env.lost ? 'Controller gone' : 'Paused'); when(env.lost ? 'Plug it in again, or go on without it.' : `${quarterText(m.game.quarter)} quarter, ${clockText(m.game.clock)} left`);
       left(m.userTeam === null ? 'You are watching' : n ? `${n} left` : 'None left');
     },
   };

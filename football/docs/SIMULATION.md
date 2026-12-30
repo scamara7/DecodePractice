@@ -12,7 +12,7 @@ the real thing by its owner. Names and shapes here are fixed; you may add fields
 4. `stepMove` (`sim/move.js`) for every man who is free: not `engaged`, no `body`.
 5. `stepContact` (`sim/contact.js`): `stepBlocks` (blocks.js), overlapping men, `stepTackles` (tackle.js), physical bodies (body.js).
 6. `stepBall` (`sim/play-ball.js`): held, thrown, caught, tipped, loose.
-7. `sim.animate.stepAnim` if a motion library is attached.
+7. `sim.animate.apart` (no two helmets in one place), then `sim.animate.stepAnim` for every man, if a motion library is attached.
 8. `game.after(dt)`: lines, whistles, scoring.
 
 Randomness: `sim.rng.ai` (decisions), `sim.rng.phys` (execution error), `sim.rng.game` (play calling, penalties). Same seed, same game. Never let

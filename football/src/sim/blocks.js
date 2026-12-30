@@ -6,7 +6,7 @@
 // is past the blocker's, when somebody falls, or when the blocker lets go.
 //
 // An engagement: { o, d, t, pass, grip 0..1, edge, next, burst, side, help, lead } on both men as e.engaged.
-// The second man of a double team carries his own record whose `lead` is the first one.
+// The second man of a double team carries his own record whose `lead` is the first one, and `past`, the side of that man on which his helmet goes.
 import { hypot2, headingOf, clamp, clamp01, lerp, wrap } from '../core/math.js';
 import { setState, startAct } from './player.js';
 import { shove, jar } from './balance.js';
@@ -32,9 +32,9 @@ function join(sim, o) {
   const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist < 2.4) { const k = clamp01((2.4 - dist) / 1.2); o.crouch = k; if (!d.engaged) d.crouch = Math.max(d.crouch, 0.8 * k); } if (dist > 1.8) return;
   const nx = dx / dist, nz = dz / dist, face = Math.sin(o.yaw) * nx + Math.cos(o.yaw) * nz, back = Math.sin(d.yaw) * nx + Math.cos(d.yaw) * nz;
   if (face < 0.1 || back > 0.55) return;         // not in front of him, or it would be a block in the back
-  { const k = clamp01((1.8 - dist) / 0.6); o.meet = k; d.meet = Math.max(d.meet, k); } if (dist > 1.0) return;
+  { const k = clamp01((1.8 - dist) / 0.6), g = d.engaged; o.meet = g && g.o !== o ? k * past(o, g.o) : k; d.meet = Math.max(d.meet, k); } if (dist > 1.0) return;
   const pass = o.block.kind === 'pass';
-  if (d.engaged) { const g = d.engaged; if (g.o !== o && !g.help && !g.lead) { g.help = o; o.engaged = { o, d, t: 0, pass, lead: g, grip: 0.5 }; } return; }
+  if (d.engaged) { const g = d.engaged; if (g.o !== o && !g.help && !g.lead) { g.help = o; o.engaged = { o, d, t: 0, pass, lead: g, grip: 0.5, past: past(o, g.o) }; } return; }
   if ((d.ai.freeUntil ?? 0) > sim.t) return;
   const rx = d.v.x - o.v.x, rz = d.v.z - o.v.z, closing = Math.max(0, -(rx * nx + rz * nz)), across = Math.abs(rx * -nz + rz * nx), rng = sim.rng.phys;
   if (pass && closing > 2.6 && d.mass > o.mass + 9 && !d.ai.cut && rng.chance(0.4)) return cut(sim, o, d, nx, nz);
@@ -46,6 +46,9 @@ function join(sim, o) {
   if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }
   o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.30), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
 }
+
+/** On which side of the first blocker the second man of a double team stands, 1 his left, -1 his right: there his helmet goes, on the outside of the man they both have. */
+const past = (e, o) => ((e.p.x - o.p.x) * Math.cos(e.yaw) - (e.p.z - o.p.z) * Math.sin(e.yaw) < 0 ? -1 : 1);
 
 /** A back in front of a man who is much heavier than he is throws himself at his thighs. */
 function cut(sim, o, d, nx, nz) {

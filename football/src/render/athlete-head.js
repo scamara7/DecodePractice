@@ -44,14 +44,14 @@ void paintHead(inout Paint o, inout Where w) {
   if (p.y > 1.666) { vec3 bump = textureLod(uHair, (at + vec2(2.0, 0.0)) * THIRD, level).rgb - 0.5, across = normalize(vec3(w.bn.z, 0.0, -w.bn.x) + 1e-5); o.turn = normalize(w.bn + (across * bump.x + cross(w.bn, across) * bump.y) * 2.0 * clamp(p.y * 100.0 - 166.5, 0.0, 1.0)); }`}
   // hair and beard: how much of each cut this man wears, from three masks each
   float crown = clamp(p.y * 111.0 - 205.7, 0.0, 1.0); vec3 beards = textureLod(uHair, at * THIRD, level).rgb, scalp = mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, level).rgb, grown, nape), hair = slot(${SLOT.hair}).rgb;
-  ${fine`// near an edge only some of the hairs grow; braids run in rows from the brow to the nape
+  ${fine`// near an edge only some of the hairs grow
   float wide = clamp(soft * 4150.0 - 0.75, 0.0, 1.0); vec3 grow = vec3(mix(grit(p * vec3(28.1, 13.1, 28.1)) * 0.62 + 0.10, 0.20, wide)); hair *= 0.55 + 0.9 * mix(grit(p * vec3(21.9, 15.6, 21.9)), 0.5, wide);      // from further away than a hair is wide it is a shade, not a scribble
-  beards *= smoothstep(grow, grow + mix(0.28, 0.75, wide), textureLod(uHair, at * THIRD, max(level, 3.0)).rgb); scalp *= mix(smoothstep(grow, grow + mix(0.28, 0.75, wide), mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, max(level, 3.0)).rgb, grown, nape)), vec3(1.0), crown);
-  if (w.hairKind == 6) {
-    float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, braid = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
-    scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); hair *= 0.8 + 0.3 * braid; o.height = scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * braid);
-  }`}
+  beards *= smoothstep(grow, grow + mix(0.28, 0.75, wide), textureLod(uHair, at * THIRD, max(level, 3.0)).rgb); scalp *= mix(smoothstep(grow, grow + mix(0.28, 0.75, wide), mix(textureLod(uHair, (at + vec2(1.0, 0.0)) * THIRD, max(level, 3.0)).rgb, grown, nape)), vec3(1.0), crown);`}
   ${close ? '' : 'beards *= smoothstep(0.20, 0.95, beards);'} scalp = mix(scalp, vec3(1.0, 1.0, 0.45), crown);
+  ${fine`if (w.hairKind == 6) {      // braided in rows from the brow to the nape
+    float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, braid = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
+    scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); hair *= 0.8 + 0.3 * braid; o.height += scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * braid);
+  }`}
   float cut = w.hairKind == 0 ? scalp.r * 0.30 : w.hairKind == 2 ? scalp.g : w.hairKind == 4 ? scalp.b : scalp.r, beard = w.beardKind == 0 ? 0.0 : w.beardKind == 1 ? beards.r * 0.75 : w.beardKind == 2 ? beards.g : w.beardKind == 3 ? beards.b : beards.b * step(1.698, p.y), hairy = max(cut, beard);
   o.color = mix(o.color, mix(hair * 0.85, w.skin.rgb * 0.22, beard > cut ? 0.6 + 0.2 * clamp(hair.g * 3.33 - 0.67, 0.0, 1.0) : 0.0), hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin = 1.0 - hairy;      // a grey man's beard is not white paint: skin shows between the hairs
   // black under the eyes, or a plaster across the nose; a guard between the teeth; a tight shirt under the pads closes the neck of the jersey
@@ -85,7 +85,7 @@ void paintArm(inout Paint o, inout Where w) {
   vec2 line = vec2((u - 0.4605) * 28.6, (round_ + 0.5) * 23.9 + 5.5); float words = step(0.42, grit(vec3(line.x * 1.06, floor(line.y) * 0.22, w.seed * 0.16))) * clamp(4.2 - 10.0 * abs(fract(line.y) - 0.5), 0.0, 1.0) * step(abs(fract(line.x) - 0.42), 0.38);
   sheet = mix(vec3(0.70), vec3(0.64, 0.56, 0.30), step(fract(line.y * 0.5), 0.5)) * (1.0 - 0.6 * words);
   cc.rgb *= (1.0 - 0.18 * smoothstep(0.75, 1.0, abs(sin(u * 260.0 + p.x * 40.0))) * step(abs((p.x > 0.0 ? w.gear.x : w.gear.y) - ${f(ARM.tape)}), 0.5)) * (1.0 - 0.25 * clamp(1.0 - edge * 167.0, 0.0, 1.0));
-  o.height = cloth * grit(vec3(p.x * 1.25, u * 2.97, p.z * 1.25)) * (0.0009 + 0.0026 * clamp(1.22 - abs(u - 0.305) * 11.1, 0.0, 1.0));`}
+  o.height = cloth * grit(vec3(p.x * 1.25, u * 2.97, p.z * 1.25)) * (0.0009 + 0.0026 * clamp(1.22 - abs(u - 0.305) * 11.1, 0.0, 1.0)) * min(1.3 * length(fwidth(vViewPosition)) / (abs(dot(d, w.gx)) + abs(dot(d, w.gy)) + 1e-6), 1.0);      // where a bent arm presses them together they would be scribble`}
   o.color = mix(o.color, mix(cc.rgb, sheet, card), cloth); o.rough = mix(o.rough, mix(0.70, 0.30, card), cloth); o.sheen = cloth * 0.35; o.skin = 1.0 - cloth; o.slope *= 1.0 - 0.75 * cloth;
   // gloves: the back in the glove's colour with a second one in the seams, the palm in leather
   float make = fract(w.seed * 41.0); vec3 second = slot(${SLOT.number}).rgb, skin_ = mix(glove.rgb * 0.86, make > 0.62 ? glove.rgb * 0.72 : glove.rgb * 0.30 + 0.012, palm);
@@ -94,9 +94,8 @@ void paintArm(inout Paint o, inout Where w) {
   w.soil = 0.5; w.spot = clamp(1.3 - abs(u - 0.305) * 14.3, 0.0, 1.0) * clamp(0.17 - (w.bn.y + w.bn.z) * 1.67, 0.0, 1.0);
 }
 void paintSkin(inout Paint o, inout Where w) {
-  // sweat lies on him in patches, and from close by in drops
+  // sweat lies on him in patches
   float sweat = slot(${SLOT.hair}).a; o.color = w.skin.rgb * (0.91 + 0.16 * grit(w.p * 1.1)); o.rough = mix(0.58, 0.30, sweat * clamp(2.0 * grit(w.p * vec3(2.19, 1.06, 2.19) + w.seed * 0.16) - 0.5, 0.0, 1.0)); o.skin = 1.0;
-  ${fine`float drop = w.near * sweat * clamp(12.5 * grit(w.p * 13.4) - 8.5, 0.0, 1.0); o.rough = mix(o.rough, 0.16, drop); o.height = drop * 0.0006;`}
   if (w.u < -0.5) paintHead(o, w); else paintArm(o, w);
 }
 void paintEye(inout Paint o, inout Where w) {

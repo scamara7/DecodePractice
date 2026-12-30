@@ -19,7 +19,7 @@ export function createHits(env) {
       const c = pool.find((q) => q.of === h) || pool.find((q) => !q.of); if (!c) continue;   // each keeps its place until it is gone
       if (c.of !== h || c.n !== h.n) {
         const fresh = c.of !== h; c.of = h; c.n = h.n; c.name(h.name); c.num(h.value ? `${thousands(h.value)} ${h.unit}` : ''); c.show(null); c.bye(false); c.small(!!h.small); replay(c.e, 'in');
-        c.corner(!!h.corner); if (h.corner) c.move(I.x0, kind === 'tall' ? env.bugBottom + size * 2.6 * rem : kind === 'wide' ? I.y0 + size * 2 * rem : env.bugBottom + size * 1.9 * rem);
+        c.corner(!!h.corner); if (h.corner) c.move(I.x0, kind === 'tall' ? env.bugBottom + size * 2.6 * rem : (kind === 'wide' ? I.y0 : env.bugBottom) + size * 2.45 * rem);   // under the line of the booth, which stands at the same edge
         else if (fresh) { // it is put down once and stays there: words that swim cannot be read
           const w = c.in.offsetWidth * 1.03 + rem, H = c.in.offsetHeight * 1.05 + 0.4 * rem; blocks.length = 0; for (const b of env.places.blocks) blocks.push(b); for (const b of m.keep || []) blocks.push(b); for (const q of pool) if (q !== c && q.of) blocks.push(box(q.x - w / 2, q.y - H, q.x + w / 2, q.y));
           const p = nearest(h.sx - w / 2, h.sy - H, w, H, blocks, I, { air: 6, up: 1, down: 1.6, side: 1.1 }); c.x = p ? p.x + w / 2 : clamp(h.sx, I.x0 + w / 2, I.x1 - w / 2); c.y = p ? p.y + H : clamp(h.sy, I.y0 + H, I.y1); c.move(c.x, c.y);

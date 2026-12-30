@@ -166,8 +166,9 @@ float armCoord(vec3 p) {
 vec2 legCoord(vec3 p) {
   float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2), t = dot(p - LEG1, (LEG2 - LEG1) / b), h = min(dot(p - LEG0, (LEG1 - LEG0) / a), a);
   vec3 r = p - (t > 0.0 ? mix(LEG1, LEG2, min(t / b, 1.0)) : mix(LEG0, LEG1, h / a));
-  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * min(length(r.xz), 0.10);
-  return vec2(t > 0.0 ? a + t : h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
+  h = t > 0.0 ? a + t : h;
+  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * (0.100 - 0.026 * smoothstep(0.20, 0.44, h) - 0.022 * smoothstep(0.55, 0.85, h));      // by a round leg, not by the bumps of the pads: stripes and straps run smoothly
+  return vec2(h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
 }
 
 // Tilts the normal by a height in metres given at every pixel (Mikkelsen, 'Bump mapping unparametrized surfaces').

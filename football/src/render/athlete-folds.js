@@ -54,13 +54,13 @@ export const foldPaint = (J) => {
 struct Cloth { vec2 at, around, down; };
 vec3 foldTile(Cloth c, float layer, float tall) {
   float turn = ${f(1 / (2 * Math.PI * TRUNK.r))};
-  return textureGrad(uFolds, vec3(c.at, layer), vec2(c.around.x * turn, c.down.x / tall), vec2(c.around.y * turn, c.down.y / tall)).rgb * 2.0 - 1.0;
+  return textureGrad(uFolds, vec3(c.at, layer), 0.62 * vec2(c.around.x * turn, c.down.x / tall), 0.62 * vec2(c.around.y * turn, c.down.y / tall)).rgb * 2.0 - 1.0;      // a little sharper than the rule: far away the small versions of a tile are flat
 }
 // The mixed tile bends the light (o.slope) and closes the hollows (o.open).
 void lay(inout Paint o, Cloth c, vec3 t, float strength) {
-  vec2 s = t.xy / sqrt(max(1.0 - dot(t.xy, t.xy), 0.12));
-  o.slope += strength * (s.x * c.around + s.y * c.down);
-  o.open *= mix(1.0, t.z * 0.5 + 0.5, min(strength, 1.0));
+  vec2 s = t.xy / sqrt(max(1.0 - dot(t.xy, t.xy), 0.12)); float far = 1.0 + 1.1 * smoothstep(0.0025, 0.0130, length(c.down));      // from the stands only the big folds are left, and they must still show
+  o.slope += strength * far * (s.x * c.around + s.y * c.down);
+  o.open *= clamp(mix(1.0, t.z * 0.5 + 0.5, min(strength, 1.0) * far), 0.0, 1.0);
 }
 Cloth trunkCloth(vec3 p) {
   Cloth c; vec2 q = vec2(p.x, p.z - ${f(TRUNK.z)}); float rr = max(dot(q, q), 1e-4), r = sqrt(rr), up = p.y - ${f(TRUNK.dome)};

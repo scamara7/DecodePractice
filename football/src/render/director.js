@@ -178,7 +178,7 @@ const SHOTS = {
   },
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
-    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
+    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32) - (TALL(c) ? 0.1 : 0), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
     const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
     return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },

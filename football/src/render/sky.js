@@ -19,7 +19,9 @@ float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * 
 void main() {
   vec3 d = normalize(vDir); float el = degrees(asin(clamp(d.y, -1., 1.)));
   vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2831853 + uTurn), clamp((el + 6.) / 96., .002, .998));
-  vec3 e = pow(textureLod(uA, uv, 0.).rgb, vec3(2.2)), c = e / max(1. - e, vec3(.02));
+  // the picture is packed small: where nothing but its blocks is to be seen, the smooth copy stands in, clouds keep their edges
+  vec3 raw = textureLod(uA, uv, 0.).rgb, calm = textureLod(uA, uv, 3.).rgb, off = abs(raw - calm); raw = mix(calm, raw, smoothstep(.012, .050, max(off.r, max(off.g, off.b))));
+  vec3 e = pow(raw, vec3(2.2)), c = e / max(1. - e, vec3(.02));
   c = mix(vec3(.8, .9, 1.1), c, uReady) * uGain;
   c *= mix(vec3(1.), uWarm, exp(-max(el, 0.) * .045));                                    // the lower the light comes in, the redder
   float near = max(0., dot(d, uSunWay)); c += uGlow * exp(-max(el, 0.) * .085) * (.35 + .65 * near * near) + uSunGlow * (pow(near, 26.) * .30 + pow(near, 420.));
@@ -40,7 +42,7 @@ export async function createSky(scene, { config, group }) {
   scene.fog = new THREE.FogExp2('#000', 0.001);
   async function picture(name) {
     if (!cache.has(name)) {
-      const t = await loadTexture(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping;
+      const t = await loadTexture(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = THREE.RepeatWrapping;
       cache.set(name, t);
     }
     return cache.get(name);

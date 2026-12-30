@@ -217,7 +217,7 @@ void main() {
   float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.46, .24, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
   vec2 lie = (blades.gb - .5) * 1.1 + (mid.gb - .5) * .3;                       // blades, and the uneven ground under them
   // A sports camera sees turf more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
-  vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.060, .080, .026), PLASTIC), mix(vec3(.174, .262, .066), vec3(.140, .162, .054), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
+  vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.056, .104, .034), PLASTIC), mix(vec3(.174, .262, .066), vec3(.142, .212, .064), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
   col *= tone * mix(vec3(.84, .98, 1.12), vec3(1.14, 1.02, .88), clamp(tone * .5, 0., 1.));                  // cool in the depth, warm at the tips
 
   // ---- wear: between the hashes and where men have been digging in: nothing at kickoff, plenty at the end ----

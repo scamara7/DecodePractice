@@ -181,8 +181,8 @@ function fanMaterial(shared, uniforms, smooth) {
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb * vTone + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .22) * 2.;   // far rows melt together, white never burns
-        color *= vAround * (.30 + .85 * smoothstep(.30, 1.20, vOn.y)) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
+        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .28) * 1.7; color *= color / (color + .05) * 1.12;   // far rows melt together, white never burns, and what is dark stays dark: hair, coats, the gaps between people
+        float free = smoothstep(.30, 1.20, vOn.y); color *= vAround * (.30 + .85 * free) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun))) * (.35 + .75 * free);      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}

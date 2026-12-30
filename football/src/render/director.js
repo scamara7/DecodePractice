@@ -95,7 +95,7 @@ const SHOTS = {
   },
   // He chooses the next play: both lines at the ball, seen from behind his own men, over the cards that lie along the lower edge. side -1: his men are the defense.
   line(c, s) {
-    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, me = s.side > 0 ? c.back || c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
+    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, me = s.side > 0 ? c.deep || c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
     _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(me, w).man(_h, w); return hold(c, s, d > 0 ? k : Math.PI - k, tall ? -0.30 : big ? -0.17 : -0.20, tall ? 58 : big ? 38 : 42, tall ? 8.4 : 8.2, tall ? 13 : 14, 3, ZERO, { keep: 4, most: 17, hy: tall ? 0.3 : 0.4 });
   },
   // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.

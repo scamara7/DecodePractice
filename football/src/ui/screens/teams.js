@@ -30,8 +30,8 @@ export function createTeams(env, bus, nav) {
     <div class="tm-kits"><div data-ref="kits0" data-half="0"></div><div data-ref="kits1" data-half="1"></div></div>
     <div class="tm-info">${info(0)}${info(1)}</div>
     <button class="tm-set" data-go="match" data-focus><span data-ref="set"></span><b>Change</b></button></section>`);
-  el.append(footer('<button class="btn flag" data-cmd="go" data-focus data-default>Kick off</button>'));
-  const r = refs(el), strip = htmlCell(r.strip), set = textCell(r.set), S = nav.setup; let ratings = null, lit = 0;
+  el.append(footer('<button class="btn flag" data-cmd="go" data-ref="go" data-focus data-default></button>'));
+  const r = refs(el), strip = htmlCell(r.strip), set = textCell(r.set), go = textCell(r.go), S = nav.setup; let ratings = null, lit = 0;
   const half = [0, 1].map((k) => ({ card: el.querySelector(`.tm-h[data-side="${k}"]`), on: classCell(el.querySelector(`.tm-h[data-side="${k}"]`), 'on'), logo: htmlCell(r[`logo${k}`]), who: textCell(r[`who${k}`]), nick: textCell(r[`nick${k}`]), ovr: textCell(r[`ovr${k}`]), kits: htmlCell(r[`kits${k}`]), rates: htmlCell(r[`rates${k}`]), men: htmlCell(r[`men${k}`]), scout: textCell(r[`scout${k}`]) }));
   /** Left is always the player's team: which of the two venues is that? */
   const venue = (k) => (k === 0 ? S.user : 1 - S.user), idOf = (k) => (venue(k) === 0 ? S.home : S.away);
@@ -78,7 +78,7 @@ export function createTeams(env, bus, nav) {
   });
   return {
     el, covers: true,
-    enter(params, model) { ratings = params.ratings || model?.ratings || null; readySetup(nav, model); lit = 0; draw(); requestAnimationFrame(show); },
+    enter(params, model) { ratings = params.ratings || model?.ratings || null; readySetup(nav, model); if (params.quick !== undefined) S.quick = params.quick; go(S.quick ? 'Play' : 'Kick off'); lit = 0; draw(); requestAnimationFrame(show); },
     update(m) { if (!ratings && m.ratings) { ratings = m.ratings; draw(); } },
     relayout() { if (S.home) requestAnimationFrame(show); },
     step: next,

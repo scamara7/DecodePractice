@@ -32,8 +32,8 @@ export class Show {
     const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > CARD - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && !g.lined && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
-    const w = worth(app.session.sim, app.session.facts), auto = app.session.sim.settings.auto; if (!w) return;
-    if (g.phaseT > (auto ? 2.2 : g.result.why === 'touchdown' ? 4.3 : w >= 3 ? 3.9 : 3.2)) this.replay(false);
+    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown'; if (!worth(app.session.sim, app.session.facts, app.impact.of(g.playNo))) return;
+    if (g.phaseT > (auto ? 2 : td ? 2.3 : g.result.turnover ? 1.7 : 1)) this.replay(false);   // the bodies have come to rest, and the next cards are not there yet
   }
   // ---------------------------------------------------------------- scenes: the opening and the end
   /** steps: [{ dur, air, start() }]. A tap leaves the whole thing. */
@@ -98,8 +98,8 @@ export class Show {
   /** Show the play again. asked: the player wants it, so any play will do. */
   replay(asked) {
     const { app } = this, s = app.session, g = s.sim.game; if (g.phase !== 'dead' || app.replay || app.film || this.wiping) return; this.shown = g.playNo;
-    const plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
-    this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } });
+    const L = app.world.stadium.shared, plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked, L.uSun.value.x > 0 ? L.uSunDir.value : null); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
+    this.wipe(() => { if (g.phase === 'dead' && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, plan.hit ? plan.hit.by : c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } });
   }
   /** The graphic that is on the air now, or null. */
   air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) a.gauge = app.width > app.height ? this.found?.[0] || null : null; return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }

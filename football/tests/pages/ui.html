@@ -74,6 +74,7 @@ const STATES = {
   crowded() { STATES.passing(); const W = innerWidth, H = innerHeight; m.passing.receivers.forEach((r, i) => { r.x = [W + 40, W + 60, W * 0.97, -30, W * 0.5][i]; r.y = [H * 0.9, H * 0.88, H * 0.86, H * 0.8, H * 1.2][i]; r.onScreen = false; }); },
   charging() { STATES.passing(); Object.assign(m.passing, { charging: true, charge: 0.62, mph: 51, pressure: 0.8 }); },
   running() { m.mode = 'run'; m.runner = { mph: 17.3, stamina: 0.7, gained: 12.4, top: 18.8 }; m.user = user('HB', 'Okonkwo', 22); m.callouts = [{ id: 'x', label: 'Broke the tackle of Hale', value: '860', unit: 'lb', min: 0, max: 2000, x: innerWidth * 0.5, y: innerHeight * 0.48 }]; },
+  gaining() { STATES.running(); m.game.now = 12.4; m.game.toGo = 14; }, made() { STATES.running(); m.game.now = 12.4; },
   air() { m.mode = 'air'; m.passing = men(false); m.user = user('WR', 'Okafor', 11); },
   defpre() { m.mode = 'defPre'; m.game.phase = 'presnap'; m.game.possession = 1; m.play.def = CALLS[0]; m.user = user('FS', 'Boone', 31, 'D'); },
   defense() { m.mode = 'def'; m.game.possession = 1; m.user = user('FS', 'Boone', 31, 'D'); },
@@ -112,14 +113,16 @@ async function state(name) {
 }
 /** Text cut off by its own box, things hanging off the screen, and controls on top of each other. */
 function check() {
-  const out = [], W = innerWidth, H = innerHeight, seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+  const out = [], W = root.clientWidth, H = root.clientHeight, seen = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
   const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().replace(/\s+/g, '.')} "${(e.textContent || '').trim().slice(0, 24)}"`;
   const scroller = (e) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY + getComputedStyle(p).overflowX)) return p; return null; };
+  // Words that somebody's box around them cuts off: the longest way up to a box that hides what hangs out of it.
+  const cut = (e, b) => { for (let p = e.parentElement; p && p !== root; p = p.parentElement) { const s = getComputedStyle(p); if (/auto|scroll/.test(s.overflowX + s.overflowY)) return ''; if (s.overflowX === 'visible' && s.overflowY === 'visible') continue; const q = p.getBoundingClientRect(); if (b.right > q.right + 1.5 || b.left < q.left - 1.5) return name(p); } return ''; };
   for (const e of root.querySelectorAll('.ui *')) {
     if (e.closest('svg, .wipe, .mo, .ticks, .bug-ruler, .mark, .film-rule, .slide-r, .gauge-r, .pix-r, .km, .bug .tos') || !seen(e)) continue;
     const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
     if (own && (e.scrollWidth > e.clientWidth + 2) && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).textOverflow !== 'ellipsis') out.push(`cut: ${name(e)} ${e.scrollWidth}>${e.clientWidth}`);
-    if (own && !scroller(e)) { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push(`off screen: ${name(e)} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); }
+    if (own && !scroller(e)) { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); if (b.left < -1 || b.right > W + 1 || b.top < -1 || b.bottom > H + 1) out.push(`off screen: ${name(e)} ${[b.left, b.top, b.right, b.bottom].map(Math.round)}`); else if (!e.closest('.bug-score') && cut(e, b)) out.push(`cut off by its box: ${name(e)} in ${cut(e, b).slice(0, 40)}`); }
     if (own && parseFloat(getComputedStyle(e).fontSize) < 12.9 * Math.min(1, ui.env.layout.u)) out.push(`small: ${name(e)} ${getComputedStyle(e).fontSize}`);
   }
   const btn = [...root.querySelectorAll('button')].filter((e) => seen(e) && !e.closest('.mk')), top = (e) => { const b = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };

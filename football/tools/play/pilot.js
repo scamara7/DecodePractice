@@ -85,8 +85,11 @@ export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], sho
   function kick(sim) { const K = app.hud.m.kick; if (!K) return; if (K.stage === 'aim') { if (since > 0.9 && P.n === 0) { P.n = 1; press('A'); } } else if (K.stage === 'power') { if (P.n === 1 && K.power > Math.min(0.96, (K.need || 0.75) + 0.1)) { P.n = 2; press('A', 0.05); } } else if (K.stage === 'accuracy' && P.n === 2 && Math.abs(K.accuracy ?? K.swing ?? 0) < 0.12) { P.n = 3; press('A', 0.05); } }
 
   // ---------------------------------------------------------------- the quarterback
-  /** How long the trigger has to be held for a throw of that length, and what the throw will look like when it leaves the hand. */
+  /** The men are the buttons: a tap leaves the speed to the passer, held it gets harder. With "Pro passing" he looks at a man and winds up on the trigger. */
+  const easy = () => app.hud.m.settings?.passing !== 'pro';
+  /** How long the button has to be held for a throw of that length, and what the throw will look like when it leaves the hand. */
   function plan(sim, qb, r) {
+    if (easy()) { const o = openness(sim, qb, r, 0, 0.36), tight = o.gap < 0.8 && hypot2(o.at.x - qb.p.x, o.at.z - qb.p.z) > 8; o.hold = tight ? 0.36 : 0.07; o.good = o.ready && o.gap > -0.7 && o.way > -0.7; return o; }
     const D0 = hypot2(r.p.x - qb.p.x, r.p.z - qb.p.z), max = 22.5 + 4.8 * (qb.rt.throwPower ?? 80) / 100, firm = (D) => (D > 30 || r.ai.kind === 'deep' ? clamp(17 + D * 0.24, 19, max) : clamp(15.5 + D * 0.42, 15, max * 0.98)), hold = (v) => clamp((v - 14.5) / (max - 14.5), 0.05, 1) * 0.55;
     let h = hold(firm(D0)), o = null; for (let i = 0; i < 2; i++) { o = openness(sim, qb, r, 0, h + 0.30); const D = hypot2(o.at.x - qb.p.x, o.at.z - qb.p.z); h = hold(firm(D)); } o.hold = h; o.good = o.ready && o.gap > -0.9 && o.way > -0.7; return o;
   }
@@ -94,23 +97,24 @@ export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], sho
     const play = sim.play, qb = sim.players[play.qb], T = play.t, list = play.reads.map((id) => sim.players[id]).filter((r) => r.ai.legs), press0 = pressure(sim, qb), hot = clamp01((press0.p - 0.25) / 0.4);
     if (P.sent || play.charge || play.throwing) return; if (press0.p > 0.35 && press0.from) steer(qb.p.x - press0.from.p.x, (qb.p.z - press0.from.p.z) * 0.3 + play.dir * 1.2, 0.8); else if (press0.p < 0.2) rest(); // slide away, step up
     P.see = (P.see ?? 0.35) - dt; if (play.off.pa && play.faked === undefined || P.see > 0) return;
-    const f = sim.players[play.focus], o = f && f.ai.legs ? plan(sim, qb, f) : null, quick = play.off.drop === 'three', need = (quick ? 5.4 - 1.2 * clamp01((T - 1.2) / 1.2) : 6.7 - 1.9 * clamp01((T - 1.6) / 1.2)) - 2.6 * hot;
-    if (diary && (P.dt = (P.dt ?? 0) - dt) <= 0) { P.dt = 0.25; note('read', { T: +T.toFixed(2), on: f?.slot, ft: +play.focusT.toFixed(2), v: o && +o.value.toFixed(1), gap: o && +o.gap.toFixed(1), ready: o?.ready, press: +press0.p.toFixed(2), all: list.map((r) => { const q = plan(sim, qb, r); return `${r.slot}:${q.ready ? '' : '~'}${q.value.toFixed(1)}/${q.gap.toFixed(1)}`; }).join(' ') }); }
+    P.ft = (P.ft ?? 0) + dt; const tap = easy(), f = tap ? P.eyes ?? list[0] : sim.players[play.focus], ft = tap ? P.ft : play.focusT, o = f && f.ai.legs ? plan(sim, qb, f) : null, quick = play.off.drop === 'three', need = (quick ? 5.4 - 1.2 * clamp01((T - 1.2) / 1.2) : 6.7 - 1.9 * clamp01((T - 1.6) / 1.2)) - 2.6 * hot;
+    if (diary && (P.dt = (P.dt ?? 0) - dt) <= 0) { P.dt = 0.25; note('read', { T: +T.toFixed(2), on: f?.slot, ft: +ft.toFixed(2), v: o && +o.value.toFixed(1), gap: o && +o.gap.toFixed(1), ready: o?.ready, press: +press0.p.toFixed(2), all: list.map((r) => { const q = plan(sim, qb, r); return `${r.slot}:${q.ready ? '' : '~'}${q.value.toFixed(1)}/${q.gap.toFixed(1)}`; }).join(' ') }); }
     const long = show.includes('deep') && f && f.ai.kind === 'deep'; // he has something to prove
-    if (o && o.good && play.focusT > REACT && (o.value > need || long && o.gap > 0.2 && T > 1.7)) return release(f, o);
+    if (o && o.good && ft > REACT && (o.value > need || long && o.gap > 0.2 && T > 1.7)) return release(f, o);
     // the next man: the one who will be open soonest, with the stick or with the shoulder button
-    if (play.focusT > 0.24 + 0.12 * P.r[2]) {
+    const next = (r) => { P.eyes = r; P.ft = 0; if (!tap || P.r[3] < 0.5) lookAt(r.id); }; // when the men are the buttons only his eyes have to move; now and then the passer's go along, and take a defender with them
+    if (ft > 0.24 + 0.12 * P.r[2]) {
       let best = null, bv = -1; for (const r of list) { if (r === f) continue; const q = plan(sim, qb, r), v = q.value + (q.ready ? 1.2 : 0); if (v > bv) { bv = v; best = r; } }
-      const mine = o ? o.value + (o.ready ? 1.2 : 0.6) : -9; if (best && (bv > mine + 0.9 || o?.ready && bv > mine)) { P.see = 0.18; const n = play.reads.length, i = play.reads.indexOf(play.focus), j = play.reads.indexOf(best.id), step = (j - i + n) % n; if (step === 1 && P.r[3] < 0.5 || step > 0 && P.r[3] < 0.2) does('nextRead', 0.08); else if (step === n - 1 && P.r[3] < 0.5) does('prevRead', 0.08); else lookAt(best.id); return; }
+      const mine = o ? o.value + (o.ready ? 1.2 : 0.6) : -9; if (best && (bv > mine + 0.9 || o?.ready && bv > mine)) { P.see = 0.18; if (tap) return next(best); const n = play.reads.length, i = play.reads.indexOf(play.focus), j = play.reads.indexOf(best.id), step = (j - i + n) % n; if (step === 1 && P.r[3] < 0.5 || step > 0 && P.r[3] < 0.2) does('nextRead', 0.08); else if (step === n - 1 && P.r[3] < 0.5) does('prevRead', 0.08); else lookAt(best.id); return; }
     }
     if (T > 3.6 || hot > 0.75) { // out of time: the best there is, or away with it
-      P.heat = (P.heat || 0) + dt; const best = list.map((r) => ({ r, q: plan(sim, qb, r) })).filter((x) => (x.q.ready || x.q.gap > 2) && x.q.value > 2.4 && x.q.gap > -1.2).sort((a, b) => b.q.value - a.q.value)[0]; if (best && best.r === f) return release(f, best.q); if (best) { P.see = 0.08; lookAt(best.r.id); return; }
+      P.heat = (P.heat || 0) + dt; const best = list.map((r) => ({ r, q: plan(sim, qb, r) })).filter((x) => (x.q.ready || x.q.gap > 2) && x.q.value > 2.4 && x.q.gap > -1.2).sort((a, b) => b.q.value - a.q.value)[0]; if (best && best.r === f) return release(f, best.q); if (best) { P.see = 0.08; next(best.r); return; }
       if (!P.off && (P.heat > 0.35 || T > 4.6)) { P.off = true; does(P.r[1] < 0.4 && qb.rt.speed > 72 ? 'tuck' : 'throwAway'); }
     } else P.heat = 0;
   }
   function lookAt(id) { const m = app.hud.m.passing?.receivers || [], a = m.find((r) => r.id === app.session.sim.play.focus), b = m.find((r) => r.id === id); if (!b) return; const dx = b.x - (a?.x ?? app.width / 2), dy = b.y - (a?.y ?? app.height / 2), d = Math.hypot(dx, dy) || 1; flick(dx / d, dy / d, 0.14); }
-  /** His own button for the man, or the trigger for whoever he looks at. */
-  function release(r, o) { const man = app.hud.m.passing?.receivers.find((q) => q.id === r.id)?.man, b = man && P.r[0] < 0.6 ? DOES[`man${man}`] : 'RT'; P.sent = true; press(b, o.hold + 0.015); note('throw', { to: `${r.slot} ${r.last} ${o.air.toFixed(0)}yd gap ${o.gap.toFixed(1)} way ${o.way.toFixed(1)} hold ${o.hold.toFixed(2)}` }); }
+  /** The man's own button. With "Pro passing" as often the trigger, for whoever he looks at. */
+  function release(r, o) { const man = app.hud.m.passing?.receivers.find((q) => q.id === r.id)?.man, b = man && (easy() || P.r[0] < 0.6) ? DOES[`man${man}`] : 'RT'; P.sent = true; press(b, o.hold + 0.015); note('throw', { to: `${r.slot} ${r.last} ${o.air.toFixed(0)}yd gap ${o.gap.toFixed(1)} way ${o.way.toFixed(1)} hold ${o.hold.toFixed(2)}` }); }
   function air(sim) {
     const u = app.userId >= 0 ? sim.players[app.userId] : null, b = sim.ball; if (!u || !b.target) return; const dx = b.target.x - u.p.x, dz = b.target.z - u.p.z; if (sim.play.offTeam !== u.team) { steer(dx, dz); if (!P.n && Math.hypot(dx, dz) < 3) { P.n = 1; does(P.r[0] < 0.7 ? 'pick' : 'swat'); } return; }
     if (!P.n && since > REACT + 0.1) { P.n = 1; let near = 9; for (const d of sim.players) if (d.team !== u.team && d.state === 'up') near = Math.min(near, hypot2(d.p.x - b.target.x, d.p.z - b.target.z)); does(near < 2.4 ? (b.flight > 1.5 ? 'catchHigh' : 'catchSecure') : 'catchRun'); }

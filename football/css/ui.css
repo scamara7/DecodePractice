@@ -17,6 +17,7 @@
 :where(.ui) :where(i, em) { font-style: normal; }
 :where(.ui) :where(u, s) { text-decoration: none; }
 .ui [hidden] { display: none !important; }
+.bare, .bare canvas { cursor: none; }
 
 :where(.ui) button { appearance: none; border: 0; border-radius: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
 .ui button:focus, .ui [tabindex]:focus { outline: none; }

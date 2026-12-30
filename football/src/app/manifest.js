@@ -106,7 +106,7 @@ export const START = {
  "src/football/whatif.js": 2939,
  "src/input/bindings.js": 12058,
  "src/input/feel.js": 2515,
- "src/input/input.js": 36067,
+ "src/input/input.js": 36101,
  "src/main.js": 5412,
  "src/render/ahead.js": 457,
  "src/render/angles.js": 5947,
@@ -167,9 +167,9 @@ export const START = {
  "src/sim/play-ball.js": 13043,
  "src/sim/player.js": 2807,
  "src/sim/sim.js": 4455,
- "src/sim/tackle.js": 48223,
+ "src/sim/tackle.js": 49096,
  "src/sim/timing.js": 10176,
- "src/sim/user.js": 22584,
+ "src/sim/user.js": 22898,
  "src/ui/badges.js": 6157,
  "src/ui/book.js": 660,
  "src/ui/broadcast.js": 3611,
@@ -225,7 +225,7 @@ export const START = {
  "src/ui/talk.js": 2205,
  "src/ui/ticker.js": 2500,
  "src/ui/tracer.js": 1104,
- "src/ui/ui.js": 20642,
+ "src/ui/ui.js": 20997,
  "src/ui/widgets.js": 2851,
  "src/ui/wordmark.js": 736,
  "vendor/three/three.core.min.js": 395915,
@@ -264,7 +264,7 @@ export const START = {
  "css/season.css": 23434,
  "css/strip.css": 11843,
  "css/thumbs.css": 7545,
- "css/ui.css": 8211,
+ "css/ui.css": 8249,
  "css/wide.css": 21279
 };
 export const ALL = [

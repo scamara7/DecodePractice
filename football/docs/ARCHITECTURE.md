@@ -111,10 +111,15 @@ uncontrolled side calls its own plays, and a controlled side that waits too long
 ```
 { team: 0|1|null, moveX, moveY: -1..1 camera relative (moveY + = away from the camera), sprint 0..1,
   lookX, lookY: right stick, screen space, camYaw: camera heading,
+  leadX, leadY: how far the finger pulls the badge it holds, camera relative: where in front of his man the ball goes,
+  real: handling by the numbers alone, glass: no stick in his hand (whoever lets go runs on), easy: the men are the buttons ("Pro passing" is off),
+  chase: the tackle button is held down: his defender goes after the ball by himself, assist 0..1: help with the aim of a kick,
   actions: [ ...edge-triggered since the last tick ] }
 ```
-Actions: `snap nextRead prevRead {look:id} chargeStart chargeEnd throwAway tuck pumpfake jukeL jukeR spin stiffarm truck
-hurdle dive slide switch tackle hitstick swat pick catchHigh catchSecure catchRun kickAim{v} kickPower kickSwing`.
+Actions: `snap nextRead prevRead {look:id} chargeStart {chargeTo:id, stay, tap, finger} chargeEnd {chargeEnd:{x,y}} chargeCancel throwAway tuck keep
+pumpfake skill (the right move) lower (truck, or dive near a line) jukeL jukeR spin stiffarm truck hurdle dive slide switch switchL switchR {take:id}
+tackle hitstick strip swat pick catchHigh catchSecure catchRun fairCatch kickAim{v} kickPower kickSwing motion motionL motionR`.
+When a move is worth something is written in src/sim/timing.js; `input.field` (src/app/app.js) tells the mouse what lies under it on the grass.
 
 ## HUD model (what the UI is given each frame)
 

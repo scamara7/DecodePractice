@@ -1,6 +1,8 @@
-// On-screen controls. On a phone: a floating stick for the left thumb, and one big yellow button for the
-// right thumb with its alternatives around it. The big button is always the main thing to do right now, and
-// can be flicked for the variations. With a pad or a keyboard the same table draws a list of prompts instead.
+// On-screen controls. On a phone: a floating stick for the left thumb, and for the right one as little as the moment needs.
+// At the line that is Snap, and one small button behind which the rest waits. A passer throws by touching the men themselves
+// (src/ui/badges.js). A runner swipes: the ring shows which way is which move, and the whole right half of the screen takes the
+// swipe. Those who would rather have buttons for the moves, or wind up on one button (Pro passing), find both in the settings.
+// With a pad or a keyboard the same table draws a list of prompts instead.
 //
 // The buttons only carry data attributes. src/input/input.js listens for them:
 //   data-act="snap"        sends the action the moment it is touched, or on release if it can also be flicked
@@ -19,20 +21,25 @@ const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-
 const chev = (dirs) => dirs.map((d) => `<i class="cv ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}</i>`).join('');
 
 const CLUSTERS = {
-  offPre: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"') + side(4, 'Motion', 'data-act="motion"'),
-  pass: main('Throw', 'data-hold="charge" data-up="pumpfake" data-left="tuck" data-down="throwAway"', chev(['u', 'l', 'd'])) + side(1, 'Next read', 'data-act="nextRead"') + side(2, 'Last read', 'data-act="prevRead"'),
+  offPre: main('Snap', 'data-act="snap"') + side(1, 'Change', 'data-ui="more"'),
+  offMore: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"') + side(4, 'Motion', 'data-act="motion"'),
+  pass: `<div class="nomain"></div>${side(0, 'Throw away', 'data-act="throwAway"')}`,
+  passPro: main('Throw', 'data-hold="charge" data-up="pumpfake" data-left="tuck" data-down="throwAway"', chev(['u', 'l', 'd'])) + side(1, 'Next read', 'data-act="nextRead"') + side(2, 'Last read', 'data-act="prevRead"'),
   mesh: main('Keep', 'data-act="keep"'),
-  rpo: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
-  run: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
+  rpo: '<div class="nomain"></div>',
+  rpoPro: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
+  run: `<div class="ring">${[['u', 'Hurdle'], ['l', 'Juke'], ['r', 'Juke'], ['d', 'Truck']].map(([d, t]) => `<i class="rg ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}<b>${t}</b></i>`).join('')}<i class="rg c"><b>Hold</b><span>Stiff arm</span></i></div>`,
+  runButtons: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
   airO: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
   airD: main('Play it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
-  defPre: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}${side(2, 'Coverage', 'data-ui="coverage"')}${side(3, 'Audible', 'data-ui="audible"')}`,
+  defPre: `<div class="nomain"></div>${side(0, 'Switch', 'data-act="switch"')}${side(1, 'Change', 'data-ui="more"')}`,
+  defMore: `<div class="nomain"></div>${side(0, 'Switch', 'data-act="switch"')}${side(1, 'Coverage', 'data-ui="coverage"')}${side(2, 'Audible', 'data-ui="audible"')}`,
   def: main('Wrap up', 'data-act="tackle" data-up="hitstick"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Dive', 'data-act="dive"'),
   loose: `<div class="nomain"></div>${side(1, 'Switch', 'data-act="switch"')}`, // it lies there: run
   kick: main('Kick', 'data-act="kick"'),
   field: main('Fair catch', 'data-act="fairCatch"'),
 };
-const STICK = new Set(['pass', 'mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'defPre', 'field', 'loose']);
+const STICK = new Set(['pass', 'passPro', 'mesh', 'rpo', 'rpoPro', 'run', 'runButtons', 'airO', 'airD', 'def', 'defPre', 'defMore', 'field', 'loose']);
 
 // What the prompt list shows, most useful first. While the ball is live the one that matters now stands beside the man himself
 // (src/ui/reads.js), so the list is for the line, and for what a quarterback has never tried.
@@ -51,6 +58,8 @@ const PROMPTS = {
   field: [['fairCatch', 'Fair catch']],
 };
 
+/** Which arrow of the ring a move belongs to. */
+const ARROW = { hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'];
 const LIVE = new Set(['mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
@@ -71,12 +80,22 @@ export function createControls(env) {
     return m.mode === 'def' && m.loose ? 'loose' : m.hands || m.mode;
   }
 
+  /** Which set of buttons a thumb gets: what the moment asks for, the way this player wants to play. */
+  function thumbKey(key, m) {
+    if (key !== 'offPre' && key !== 'defPre') env.more = false;
+    if (key === 'offPre') return env.more ? 'offMore' : key; if (key === 'defPre') return env.more ? 'defMore' : key;
+    if (key === 'pass' || key === 'rpo') return m.settings?.passing === 'pro' ? `${key}Pro` : key; return key === 'run' && m.settings?.moves === 'buttons' ? 'runButtons' : key;
+  }
+
   function update(m, blocked) {
-    const key = modeKey(m), has = CLUSTERS[key] && !blocked && m.userTeam !== null;
-    const touch = env.device === 'touch', stick = has && touch && STICK.has(key);
+    const touch = env.device === 'touch', mode = modeKey(m), key = touch ? thumbKey(mode, m) : mode, has = CLUSTERS[key] && !blocked && m.userTeam !== null;
+    const stick = has && touch && STICK.has(key);
     c.touch(has && touch); c.stick(stick);
     if (has && touch) {
-      if (c.cluster(CLUSTERS[key])) { c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null; }
+      if (c.cluster(CLUSTERS[key])) {
+        c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
+        if (key === 'run') r.cluster.firstElementChild.classList.toggle('known', SWUNG.reduce((n, id) => n + env.learned.count(id), 0) > 12);
+      }
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
     }
     const how = m.settings?.hints || 'auto';
@@ -95,5 +114,9 @@ export function createControls(env) {
     if (on !== taken) { taken = on; for (const b of r.cluster.querySelectorAll('.rb')) env.places.round(`b${i++}`, on, b); for (; i < 5; i++) env.places.round(`b${i}`, ''); }
     env.places.round('stick', stick ? hand : '', r.stick); env.places.set('legend', list.length || call ? legendKey : '', r.legend);
   }
-  return { el, update, /** Another size of screen: measure the buttons again. */ relayout() { taken = null; } };
+  return {
+    el, update, /** Another size of screen: measure the buttons again. */ relayout() { taken = null; },
+    /** He swiped: the arrow that was meant says so. */
+    did(name) { const a = ARROW[name] && r.cluster.querySelector(`.rg.${ARROW[name]}`); if (!a) return; a.classList.add('hit'); requestAnimationFrame(() => requestAnimationFrame(() => a.classList.remove('hit'))); },
+  };
 }

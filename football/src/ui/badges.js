@@ -1,0 +1,41 @@
+// The men he can throw to. Each carries a round badge as large as a finger over his helmet, and the badge is the button: a tap
+// throws to him, held down the ring fills and the ball comes harder, pulled aside an arrow says where in front of him it goes.
+// With a controller or a keyboard on a small screen the badge shows the button that does the same (on a big one: markers.js).
+//
+// A badge never stands on another one, on the passer, on a man who comes for him or on anything the thumbs need. Whoever is out
+// of the picture has his at its edge. On the easier levels its colour says how open he is.
+import { node, htmlCell, varCell, classCell, moveCell, attrCell, lineCell, clamp } from './dom.js';
+import { box, around, nearest } from './places.js';
+import { manGlyph } from './markers.js';
+import { badged } from './prompts.js';
+
+const EASY = new Set(['rookie', 'pro']), POOL = 6, R = 1.6; // rem
+
+export function createBadges(env) {
+  const el = node('<div class="badges"></div>'), pool = [], boxes = [], blocks = [], aside = box(0, 0, 0, 0);
+  for (let i = 0; i < POOL; i++) {
+    const e = node('<button class="bd" tabindex="-1" hidden><i class="bd-ln"></i><i class="bd-ar"></i><i class="bd-c"><i class="bd-r"></i><b></b></i></button>'); el.append(e);
+    pool.push({ e, id: null, move: moveCell(e), show: attrCell(e, 'hidden'), look: attrCell(e, 'data-look'), man: attrCell(e, 'data-man'), read: attrCell(e, 'data-read'), name: attrCell(e, 'aria-label'), text: htmlCell(e.querySelector('b')), open: attrCell(e, 'data-open'), on: classCell(e, 'on'), dim: classCell(e, 'dim'), off: classCell(e, 'off'), power: varCell(e, '--p'), way: varCell(e, '--a'), led: classCell(e, 'led'), stem: lineCell(e.querySelector('.bd-ln')), was: { x: 0, y: 0 }, dx: 0, dy: 0 });
+  }
+
+  function update(m, dt) {
+    const p = m.passing, pre = m.mode === 'offPre', live = p && badged(env, m) && (pre || m.mode === 'pass' || m.hands === 'rpo') && !m.playSheet && !m.film && !m.result; boxes.length = blocks.length = 0;
+    const list = live ? p.receivers : []; for (const c of pool) if (c.id !== null && !list.some((x) => x.id === c.id)) { c.id = null; c.show(''); } if (!live) return;
+    const { w, h, rem } = env.layout, I = env.inside, r = R * rem, touch = env.device === 'touch', low = touch ? h - (h > w ? 14.4 : 11.6) * rem - env.safe.b : I.y1;
+    aside.x0 = I.x0; aside.x1 = I.x1; aside.y0 = I.y0; aside.y1 = low;
+    blocks.push(...env.places.blocks); const Q = p.qb; if (Q && Q.foot > Q.top) { const half = (Q.foot - Q.top) * 0.26; blocks.push(box(Q.mid - half, Q.top, Q.mid + half, Q.foot)); } for (const b of p.rush || []) blocks.push(b);
+    const colour = EASY.has(m.settings?.difficulty) && m.settings?.openness !== false && !pre;
+    for (const x of list) {
+      let c = pool.find((q) => q.id === x.id), fresh = false; if (!c) { c = pool.find((q) => q.id === null); if (!c) break; c.id = x.id; fresh = true; c.was.x = c.was.y = 0; c.show(null); c.look(x.id); c.read(x.order); c.name(`Throw to ${x.last || x.slot}`); }
+      const off = x.onScreen === false, J = off ? aside : I, lx = clamp(x.x, J.x0 + r, J.x1 - r), ly = clamp(x.y - r - 0.3 * rem, J.y0 + r, J.y1 - r);
+      const s = nearest(lx - r, ly - r, 2 * r, 2 * r, blocks, J, { air: 4, up: 1, down: 1.7, side: 1.1, was: c.was }) || { x: lx - r, y: ly - r };
+      c.was.x = s.x + r - lx; c.was.y = s.y + r - ly; const k = fresh ? 1 : Math.min(1, dt * 14); c.dx += (c.was.x - c.dx) * k; c.dy += (c.was.y - c.dy) * k;   // it glides aside; the man himself it follows at once
+      const mx = clamp(lx + c.dx, I.x0 + r, I.x1 - r), my = clamp(ly + c.dy, I.y0 + r, I.y1 - r); c.move(mx, my); blocks.push(around(mx, my, r)); boxes.push(box(mx - r, my - r, mx + r, my + r));
+      const ex = x.x - mx, ey = x.y - my, D = Math.hypot(ex, ey) || 1; if (D > r + 0.55 * rem) c.stem(ex / D * r, ey / D * r, off ? ex / D * (r + 0.6 * rem) : ex, off ? ey / D * (r + 0.6 * rem) : ey); else c.stem(0, 0, 0, 0);
+      const on = p.charging && p.to === x.id, lead = on && p.pull && Math.hypot(p.pull.x, p.pull.y) > 0.15;
+      c.man(x.man || null); c.text(touch ? String(x.num) : manGlyph(env, x)); c.on(on); c.dim(!!p.charging && !on); c.off(off); c.power(on ? p.charge.toFixed(2) : '0'); c.led(lead); if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`);
+      c.open(!colour ? null : x.open > 0.6 ? 'yes' : x.open > 0.3 ? 'some' : 'no');
+    }
+  }
+  return { el, update, /** Where they stand now, for whatever else wants to stand on the field. */ boxes };
+}

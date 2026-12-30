@@ -23,15 +23,16 @@ import { createLearned, createTips } from './learned.js';
 import { createTalk } from './talk.js';
 import { createPlaces, box } from './places.js';
 import { createPadView } from './pad-view.js';
-import { glyph } from './prompts.js';
+import { glyph, badged } from './prompts.js';
 import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { createReads } from './reads.js';
+import { createBadges } from './badges.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide'];
+const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -69,16 +70,16 @@ export function createUI(rootElement, bus) {
     },
   };
 
-  const bug = createScorebug(env), markers = createMarkers(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
-  r.hud.prepend(markers.el, reads.el, callouts.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, film.el, school.el);
+  r.hud.prepend(markers.el, badges.el, reads.el, callouts.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -104,7 +105,7 @@ export function createUI(rootElement, bus) {
     const k = m.teams[0].id + m.teams[1].id;
     if (k !== kits) { kits = k; applyColors(m); }
     if (m.screen !== lastScreen) {
-      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') screens.show(m.home || 'title'); } else screens.show('game');
+      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') { screens.update(m, 0); screens.show(m.home || 'title', {}, { cut: lastScreen === null }); } } else screens.show('game');
       lastScreen = m.screen;
     }
     if (m.screen === 'game' && !!m.paused !== lastPaused) {
@@ -121,12 +122,12 @@ export function createUI(rootElement, bus) {
 
     schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
-    env.sheetOpen = !!m.playSheet && !covered;
+    if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
     bug.update(m);
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
-    sheet.update(m, covered);
+    sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet || panels.modal);
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal);
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
@@ -139,8 +140,8 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); reads.update(m, quiet, markers.boxes);
-    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', markers.boxes); // a broadcast shows its numbers after the play, not on top of it
+    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
 
   const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand, env.pads));
@@ -171,6 +172,7 @@ export function createUI(rootElement, bus) {
   function command(name) {
     tips.did(name);
     if (name === 'pause') bus.emit('pause');
+    else if (name === 'more') env.more = !env.more;                                            // everything else that can be done at the line, for those who want it
     else if (name === 'audible') panels.openAudible();
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
@@ -178,13 +180,13 @@ export function createUI(rootElement, bus) {
     else if (name === 'timeout') bus.emit('timeout');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
-    else if (name === 'next') bus.emit('next', {});
-    else if (name === 'again') { const a = model?.result?.again; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
+    else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
+    else if (name === 'again') { const a = (env.why ? model?.last : model?.result)?.again; env.why = false; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-ui]'); if (b) command(b.dataset.ui); });
 
   // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
-  const onward = (e) => { if (still > 0.9 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
+  const onward = (e) => { if (still > 0.45 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
   addEventListener('pointerdown', onward, { passive: true });
   // The mouse brings out what only a mouse needs, and takes it away again.
   let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
@@ -197,7 +199,7 @@ export function createUI(rootElement, bus) {
     if (school.open) return school.el;
     if (sheet.open) return sheet.el;
     if (panels.open) return panels.el;
-    return model?.result ? post.el : null;
+    return model?.result || env.why ? post.el : null;
   };
   const focus = createFocus(scope);
 
@@ -210,8 +212,8 @@ export function createUI(rootElement, bus) {
     bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
-      tips.did(name);
-      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad') panels.openHot(id); // with a pad the right stick only looks; a button opens the routes
+      tips.did(name); controls.did(name);
+      if (name === 'look' && model?.mode === 'offPre' && !model.school && env.device !== 'pad' && (env.more || !badged(env, model))) panels.openHot(id); // a man touched before the snap shows his route; with "Change" open it is changed. With a pad a button opens the routes
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')),
     bus.on('nav', ({ dir, btn }) => {
@@ -229,7 +231,7 @@ export function createUI(rootElement, bus) {
     else if (film.open) bus.emit('film', { on: false });
     else if (school.open) bus.emit('school', { act: 'leave' });
     else if (panels.open && !panels.modal) panels.close();
-    else if (sheet.open) bus.emit('pause');
+    else if (env.why) env.why = false; else if (sheet.open) bus.emit('pause');
   }
 
   /** A short notice. During a game it is spoken in the one line of talk, in a menu it stands at the lower edge. */
@@ -254,7 +256,7 @@ export function createUI(rootElement, bus) {
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),
-    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch'); },
+    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || (!!model?.result && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
     ready, env, root,
     dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },

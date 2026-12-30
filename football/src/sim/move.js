@@ -22,7 +22,7 @@ import { G } from '../core/units.js';
 import { shapeMove, landed } from './moves.js';
 
 /** The numbers that turn a man's ratings (player.ph) into motion. Checked by tools/runner/combine.mjs. */
-export const LEGS = globalThis.LEGT = {
+export const LEGS = {
   pads: 0.98,          // helmet and pads cost a little of the top speed he showed at the combine
   ball: 0.97,          // so does an arm that cannot swing
   tuck: 0.2,           // and looking the ball in and putting it away costs a lot of it for a moment (e.tuck, seconds)
@@ -37,6 +37,21 @@ export const LEGS = globalThis.LEGT = {
   lean: 10,            // 1/s: side force he can add per second is lean * ph.alat, less for heavy men
   through: 1.15,       // metres the body can pass over a planted foot
 };
+/**
+ * The man a person steers may be a little better than his numbers ("Handling: Quick", src/sim/user.js): what he is told takes a
+ * tenth of a second to reach the thumb and back, and a thumb cannot feel the turf. His top speed stays his own.
+ * [always, on top of it in the first moment after a new order]: the one is for bends, the other is the dig of a real cut.
+ */
+const QUICK = {
+  start: [0.35, 0.15],  // first steps
+  side: [0.60, 0.95],   // grip in a cut
+  brake: [0.55, 0.60],  // grip in a stop
+  lean: [1.6, 2.4],     // how fast he throws his weight over
+  foot: [0.7, 0.3],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
+  turn: [0.6, 0.5],     // his hips
+};
+const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
+function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }
 
 /** Fraction of top speed available when moving at angle rel to where the hips face. */
 export function gaitFactor(rel) { return gaitCos(Math.cos(rel)); }
@@ -126,22 +141,22 @@ export function stepMove(e, dt, env) {
   const dx = M.x * k - v.x, dz = M.z * k - v.z, need = Math.sqrt(dx * dx + dz * dz);
 
   // Never lean harder than can be taken off again by the time the change is made.
-  const lean = LEGS.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
+  const Q = gifts(e), lean = LEGS.lean * Q.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
   const w = need > 1e-5 ? Math.min(need / dt, Math.sqrt(1.6 * lean * need)) / need : 0;
   let ax = dx * w, az = dz * w;
 
   const fast = Math.min(1, speed / ph.vmax), firm = mu * (0.45 + 0.55 * bal);
-  const side = LEGS.side * ph.alat * (1 - LEGS.sideFade * fast) * M.side * firm;
-  const brake = LEGS.brake * ph.brake * M.brake * firm;
+  const side = LEGS.side * Q.side * ph.alat * (1 - LEGS.sideFade * fast) * M.side * firm;
+  const brake = LEGS.brake * Q.brake * ph.brake * M.brake * firm, start = LEGS.start * Q.start, inside = LEGS.inside + (LEGS.outside - LEGS.inside) * Q.foot;
   let load = 0, cut = 0;                                        // how hard he works the ground, and to which side (+1 right)
   if (speed > 0.6) {
     const ux = v.x / speed, uz = v.z / speed;
     let al = ax * ux + az * uz, an = az * ux - ax * uz;         // along his path, and to its right
     cut = an > 0 ? 1 : -1;
     const slow = speed < 1.6 ? (1.6 - speed) : 0;               // at a walk both feet are there to push with
-    const lat = side * (slow + (1 - slow) * (g.foot === cut ? LEGS.outside : LEGS.inside));
+    const lat = side * (slow + (1 - slow) * (g.foot === cut ? LEGS.outside : inside));
     const bend = Math.min(1, Math.abs(an) / side);
-    const fwd = Math.max(0, Math.min(LEGS.start, (cap * (1 - LEGS.curve * bend * bend) - speed) / ph.tau)) * M.drive * firm * (0.75 + 0.25 * clamp01(e.stamina * 1.5));
+    const fwd = Math.max(0, Math.min(start, (cap * (1 - LEGS.curve * bend * bend) - speed) * Q.start / ph.tau)) * M.drive * firm * (0.75 + 0.25 * clamp01(e.stamina * 1.5));
     if (al > fwd) al = fwd;
     const lim = al < 0 ? brake : Math.max(fwd, 0.35 * side), q = (al * al) / (lim * lim) + (an * an) / (lat * lat);
     load = Math.sqrt((al * al) / (lim * lim) + (an * an) / (side * side * 1.2));
@@ -149,7 +164,7 @@ export function stepMove(e, dt, env) {
     if (Math.abs(an) < 0.55 * side) cut = 0;
     ax = al * ux - an * uz; az = al * uz + an * ux;
   } else {
-    const lim = Math.min(LEGS.start, cap / ph.tau) * M.drive * firm, m = Math.sqrt(ax * ax + az * az);
+    const lim = Math.min(start, cap * Q.start / ph.tau) * M.drive * firm, m = Math.sqrt(ax * ax + az * az);
     if (m > lim) { ax *= lim / m; az *= lim / m; }
   }
 
@@ -163,7 +178,7 @@ export function stepMove(e, dt, env) {
   p.x += v.x * dt; p.z += v.z * dt;
 
   stride(e, g, dt, speed, load, M.foot || cut);
-  turn(e, dt, ph, speed, want);
+  turn(e, dt, ph, speed, want, Q.turn);
 
   e.lean.x = a.x / G; e.lean.z = a.z / G;
   // pads: a man gets low to start, stop and fight, and stands up when he runs free
@@ -198,7 +213,7 @@ function stride(e, g, dt, speed, load, cut) {
 }
 
 /** Hips. Left alone they turn to where he is about to be going, which is ahead of where he is going now. */
-function turn(e, dt, ph, speed, want) {
+function turn(e, dt, ph, speed, want, quick) {
   const v = e.v, a = e.a;
   let rate;
   if (M.turn) rate = M.turn;                                    // a spin turns him whatever his path does
@@ -207,13 +222,14 @@ function turn(e, dt, ph, speed, want) {
     if (M.yaw !== null && M.yaw !== undefined) target = M.yaw;
     else {
       const x = v.x + a.x * 0.2, z = v.z + a.z * 0.2;
-      if (x * x + z * z > 0.5) target = headingOf(x, z);
+      if (want < 0.3 && x * v.x + z * v.z < 0) target = e.yaw;    // a man who stops does not turn round for the last half step
+      else if (x * x + z * z > 0.5) target = headingOf(x, z);
       else if (want > 0.3) target = headingOf(M.x, M.z);
     }
-    const most = ph.turn * (1 - 0.45 * Math.min(1, speed / ph.vmax));
-    rate = clamp(wrap(target - e.yaw) * 11, -most, most);
+    const most = ph.turn * quick * (1 - 0.45 * Math.min(1, speed / ph.vmax));
+    rate = clamp(wrap(target - e.yaw) * 11 * quick, -most, most);
   }
-  const most = 95 * dt;                                         // a body has rotational inertia too
+  const most = 95 * quick * dt;                                 // a body has rotational inertia too
   e.yawRate += clamp(rate - e.yawRate, -most, most);
   e.yaw = wrap(e.yaw + e.yawRate * dt);
 }

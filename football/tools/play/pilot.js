@@ -66,15 +66,15 @@ export function createPilot(app, PLAY, { seed = 1, calls = [], defense = [], sho
     hands(dt);
   }
 
-  /** He knows his book: shoulder button to the group, sideways to the three cards it is on, a short look, and its thumb button. */
+  /** He knows his book: shoulder button to the group, sideways to the four cards it is on, a short look, and its thumb button. */
   function callIt(dt, off, g) {
     const sheet = app.hud.m.playSheet, side = off ? 'off' : 'def', want = (off ? calls : defense)[done[side]]; if (!sheet || since < 0.5) return; if (P.called) { if (since > P.called + 1.5) P.called = 0; return; }
-    P.wait = (P.wait ?? 0) - dt; if (P.wait > 0) return; const shown = [...root.querySelectorAll('.sheet .play')], e = want ? shown.find((x) => x.dataset.play === want) : shown[0], send = (how) => { P.called = since; done[side]++; note('call', { play: e?.dataset.play || want, how }); };
+    P.wait = (P.wait ?? 0) - dt; if (P.wait > 0) return; const shown = [...root.querySelectorAll('.sheet .pick')], e = want ? shown.find((x) => x.dataset.play === want) : shown[0], send = (how) => { P.called = since; done[side]++; note('call', { play: e?.dataset.play || want, how }); };
     if (!shown.length || (P.steps = P.steps || 0) > 24) { app.bus.emit('callPlay', { id: want || sheet.groups[0].plays[0].id }); send('without the sheet'); return; } // the phone's sheet is made for a finger
     if (e) { if (!P.seen) { P.seen = true; P.wait = 0.35 + 0.45 * P.r[0]; return; } press(e.dataset.pad); send(e.dataset.pad); return; }
     const tabs = [...root.querySelectorAll('.sheet .tabs button')], now = tabs.findIndex((x) => x.classList.contains('on')), at = sheet.groups.findIndex((x) => x.plays.some((q) => q.id === want)), to = at + tabs.length - sheet.groups.length; P.steps++;
     if (at < 0) { note('not in the book', { want }); done[side]++; return; } if (now !== to) { press(now < to ? 'RB' : 'LB', 0.07); P.wait = 0.19; return; }
-    const page = Math.floor(sheet.groups[at].plays.findIndex((q) => q.id === want) / 3), leaf = [...root.querySelectorAll('.sheet .leaf i')].findIndex((x) => x.classList.contains('on')); press(leaf < page ? 'RIGHT' : 'LEFT', 0.07); P.wait = 0.24;
+    const page = Math.floor(sheet.groups[at].plays.findIndex((q) => q.id === want) / 4), leaf = [...root.querySelectorAll('.sheet .leaf i')].findIndex((x) => x.classList.contains('on')); press(leaf < page ? 'RIGHT' : 'LEFT', 0.07); P.wait = 0.24;
   }
   /** Eyes on the man he wants first, now and then a man in motion to see what the defense says to it, then the ball. */
   function atLine(sim) {

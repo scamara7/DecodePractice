@@ -58,6 +58,9 @@ export function createSettings(env, bus) {
       for (const [k, l] of [['master', 'Everything'], ['crowd', 'Crowd'], ['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials'], ['booth', 'Announcers'], ['music', 'Music']]) bar(l, k);
     },
     controls() {
+      row('Passing', segment('passing', [{ id: 'tap', label: 'Pick a man' }, { id: 'pro', label: 'Pro' }], s.passing), s.passing === 'pro' ? 'Look at a man, hold Throw to wind up, let go.' : 'Every man has his own button. Tap it to throw to him, hold it to throw harder, pull it to lead him.');
+      row('Running moves', segment('moves', [{ id: 'swipe', label: 'Swipes' }, { id: 'buttons', label: 'Buttons' }], s.moves), 'On a touch screen, with the thumb that does not steer.');
+      row('Handling', segment('handling', [{ id: 'quick', label: 'Quick' }, { id: 'real', label: 'Real' }], s.handling), s.handling === 'real' ? 'The man you steer starts, stops and cuts as his ratings allow.' : 'The man you steer starts, stops and cuts better than his ratings. His top speed stays his own.');
       row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
       row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
       row('Show the controller', toggle('showPad', s.showPad), 'Draws your gamepad in the corner with every press. For streams, clips and learning the buttons.');

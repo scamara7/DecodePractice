@@ -10,7 +10,7 @@ import { Geo, steps } from './stadium-geo.js';
 import { bakeLight } from './stadium-light.js';
 import { FRAGMENT_END, LIGHT_GLSL, NOISE_GLSL, PLAN_GLSL, stadiumMaterial } from './stadium-shaders.js';
 
-export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9, suite: 10, mouth: 11, cloth: 12 };
+export const KIND = { plain: 0, seat: 1, tread: 2, aisle: 3, soffit: 4, metal: 5, shops: 6, door: 7, skin: 8, deck: 9, suite: 10, mouth: 11, cloth: 12, sign: 13 };
 
 const SPREAD = { low: [1, 1, 2], medium: [1, 2, 2], high: [2, 3, 4], ultra: [2, 4, 6] };
 /** Segments per bay: few on the straight sides, more where the plan bends. */
@@ -54,7 +54,7 @@ export function buildBowl({ quality, colors, look = HOMES.POR }) {
   const g = new Geo(), fine = quality === 'high' || quality === 'ultra';
   const C = {
     concrete: new THREE.Color(0.36, 0.355, 0.34), dark: new THREE.Color(0.052, 0.056, 0.064), steel: new THREE.Color(0.12, 0.125, 0.135), white: new THREE.Color(0.62, 0.63, 0.64),
-    seat: colors.seat, club: colors.club, primary: colors.primary, accent: colors.accent, secondary: colors.secondary, warm: new THREE.Color(0.5, 0.42, 0.33), pad: colors.primary.clone().multiplyScalar(0.75), under: new THREE.Color(look.under), skin: new THREE.Color(look.skin[0]), frame: new THREE.Color(look.steel),
+    seat: colors.seat, club: colors.club, primary: colors.primary, accent: colors.accent, secondary: colors.secondary, warm: new THREE.Color(0.5, 0.42, 0.33), wall: new THREE.Color(0.17, 0.168, 0.165), pad: colors.primary.clone().multiplyScalar(0.75), under: new THREE.Color(look.under), skin: new THREE.Color(look.skin[0]), frame: new THREE.Color(look.steel),
   };
   const lit = (d, y, nd, ny, open, k = 1) => { const l = bakeLight(d, y, nd, ny, open); return k === 1 ? l : [l[0] * k, l[1] * k, l[2] * k, l[3] * k]; };
   const set = (kind, color, light) => { g.kind = kind; g.color(color); g.light = light; };
@@ -166,13 +166,14 @@ function doorway(g, p, C, lit, set) {
   const at = (off, d, y) => { plan(bayAtArc(arc(b, d) + off, d, b), d, A); return [A.x, y, A.z]; };
   const w = half + wall, top = Math.max(y0 + height + 0.3, y1);
   const front = lit(d0 - 0.2, y0 + 1.4, -1, 0), side = lit(d0 + 1.5, y0 + 2, 0, 1);
-  set(KIND.plain, C.concrete, front);
+  set(KIND.metal, C.wall, front);
   g.quad(at(-w, d0, y0), at(-half, d0, y0), at(-half, d0, top), at(-w, d0, top));
   g.quad(at(half, d0, y0), at(w, d0, y0), at(w, d0, top), at(half, d0, top));
-  g.quad(at(-half, d0, y0 + height - 0.35), at(half, d0, y0 + height - 0.35), at(half, d0, top), at(-half, d0, top));
+  set(KIND.sign, C.pad, front);
+  g.quad(at(-half, d0, y0 + height - 0.55), at(half, d0, y0 + height - 0.55), at(half, d0, top), at(-half, d0, top), -half, 0, half, top - y0 - height + 0.55);
   set(KIND.mouth, C.warm, front);
   g.quad(at(-half, d0 + 0.02, y0), at(half, d0 + 0.02, y0), at(half, d0 + 0.02, y0 + height), at(-half, d0 + 0.02, y0 + height), -half, 0, half, height);
-  set(KIND.plain, C.concrete, side);
+  set(KIND.plain, C.wall, side);
   g.quad(at(-w, d0, top), at(w, d0, top), at(w, d1 + 0.1, top), at(-w, d1 + 0.1, top));
   g.quad(at(-w, d1, y0), at(-w, d0, y0), at(-w, d0, top), at(-w, d1, top));
   g.quad(at(w, d0, y0), at(w, d1, y0), at(w, d1, top), at(w, d0, top));
@@ -331,6 +332,17 @@ export function bowlMaterial(shared, { crowd = 1, fine = false, skin = 0 } = {})
       ${LIGHT_GLSL}${PLAN_GLSL}${NOISE_GLSL}
       uniform float uCrowd;
       varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec4 vLight; varying float vSort;
+      /** People standing side by side, seen from afar against a light: x along the row, y up from their feet, both in metres. w: width of a pixel. */
+      float folk(float x, float y, float id, float share, float w) {
+        float slot = floor(x / .62), h = hash1(slot * 3.1 + id * 7.7), px = (fract(x / .62) - .5) * .62 + (h - .5) * .24, top = 1.52 + .24 * fract(h * 13.); w = .02 + w * .6;
+        return step(h, share) * max(smoothstep(.13 + w, .13 - w, length(vec2(px, (y - top) * .85))), smoothstep(.25 + w, .25 - w, abs(px) + .17 * smoothstep(top - .36, top - .12, y)) * smoothstep(top - .06, top - .16, y));
+      }
+      /** One lit figure of seven strokes, c from 0 to 1. */
+      float figure(vec2 c, int n) {
+        int m = n == 0 ? 63 : n == 1 ? 6 : n == 2 ? 91 : n == 3 ? 79 : n == 4 ? 102 : n == 5 ? 109 : n == 6 ? 125 : n == 7 ? 7 : n == 8 ? 127 : 111; vec2 p = c - .5, a = abs(p);
+        int up = p.x > 0. ? (p.y > 0. ? 1 : 2) : (p.y > 0. ? 5 : 4), lie = a.y < .2 ? 6 : p.y > 0. ? 0 : 3; float y = a.y < .2 ? a.y : abs(a.y - .43);
+        return max(step(abs(a.x - .27), .085) * step(a.y, .47) * float((m >> up) & 1), step(a.x, .33) * step(y, .07) * float((m >> lie) & 1));
+      }
       #ifdef FINE
       /** Somebody standing behind glass, p in metres from the point between his feet: how much of the point he covers. */
       float person(vec2 p, float s) { float w = .03; p.y /= .92 + .14 * s; float head = smoothstep(.115 + w, .115 - w, length((p - vec2(0., 1.63)) * vec2(1.15, 1.))), body = smoothstep(.23 + w, .23 - w, abs(p.x) + .10 * smoothstep(1.30, 1.52, p.y)) * smoothstep(1.52, 1.44, p.y); return max(head, body); }
@@ -384,29 +396,32 @@ export function bowlMaterial(shared, { crowd = 1, fine = false, skin = 0 } = {})
         } else if (vKind == ${KIND.metal}) {
           col *= 1. - .35 * stripe(vUv.x / 2.62, 0., .012, w.x / 2.62);
         } else if (vKind == ${KIND.shops}) {
-          float cell = vUv.x / 5.24, id = floor(cell), x = (fract(cell) - .5) * 5.24, h = vUv.y * (vUv.y > 1.01 || w.y > 0. ? 1. : 1.);
-          float r = hash1(id * 1.7 + floor(vPos.y / 9.)), top = vUv.y;
-          vec3 tint = r < .4 ? vec3(1., .74, .45) : r < .75 ? vec3(1., .86, .68) : vec3(.72, .86, 1.);
-          float mullion = stripe(vUv.x / 1.31, 0., .05, w.x / 1.31);
-          float open = smoothstep(2.35, 2.25, abs(x)) * (1. - mullion * .7);
-          float back = .55 + .45 * vnoise(vec2(vUv.x * 1.3, top * 5.));
-          glow += tint * open * back * (r < .9 ? 1. : .15) * mix(.10, .85, uDark);
-          col *= mix(1., .35, open);
+          // food, shirts and a sign over each of them; people stand in front and wait
+          float cell = vUv.x / 5.24, id = floor(cell), x = (fract(cell) - .5) * 5.24, y = vUv.y, r = hash1(id * 1.7 + floor(vPos.y / 9.)), open = smoothstep(2.35, 2.25, abs(x));
+          vec3 tint = mix(vec3(1., .70, .40), vec3(1., .86, .66), r), sign = r < .25 ? vec3(1., .24, .10) : r < .5 ? vec3(1., .72, .18) : r < .7 ? vec3(.30, .62, 1.) : vec3(1., .93, .80);
+          vec3 inside = tint * (.16 + .55 * r * vnoise(vec2(vUv.x * 1.9, y * 4.)) * smoothstep(2.6, 1.2, y)); inside = mix(inside, sign * (.35 + .65 * step(.42, vnoise(vec2(vUv.x * 5., id)))), smoothstep(2.62, 2.68, y) * smoothstep(3.45, 3.39, y) * smoothstep(1.9, 1.8, abs(x)));
+          glow += inside * open * (1. - .88 * folk(vUv.x, y, id, .62, w.x)) * mix(.12, .85, uDark); col *= mix(1., .35, open);
         } else if (vKind == ${KIND.suite}) {
           // private boxes: a room behind every pane, some dark, some full of light
           float cell = vUv.x / 5.24, id = floor(cell), x = (fract(cell) - .5) * 5.24, r = hash1(id * 2.3 + floor(vPos.y / 3.) * 7.1), y = vUv.y, frame = max(smoothstep(2.50 - w.x, 2.50 + w.x, abs(x)), stripe(vUv.x / 1.31, 0., .03, w.x / 1.31));
-          vec3 lamp = mix(vec3(1., .76, .48), vec3(1., .90, .74), hash1(id * 5.1)) * (r < .12 ? .10 : .45 + .55 * r), inside = lamp * (.45 + .55 * smoothstep(.2, 2.6, y)) * mix(.30, 1., smoothstep(.75, 1.05, y));
+          vec3 lamp = mix(vec3(1., .66, .36), vec3(1., .88, .70), hash1(id * 5.1)) * (r < .22 ? .06 : .12 + .88 * r * r), inside = lamp * (.35 + .65 * smoothstep(.6, 2.6, y)) * mix(.30, 1., smoothstep(.75, 1.05, y));
+          if (r > .55) inside = mix(inside, mix(vec3(.10, .34, .08), vec3(.30, .42, .70), hash1(floor(uTime * .45) + id)), step(abs(x - 1.2 * (hash1(id) - .5)), .7) * step(abs(y - 1.95), .36));      // the game on a screen at the back
+          inside *= 1. - .82 * folk(vUv.x, y - .12, id, .5, w.x);
           #ifdef FINE
             inside = mix(room(vec2(x, y), into, vec3(2.6, 2.6, 4.2), id + floor(vPos.y / 3.) * 31., lamp, .82) * 1.25, inside, clamp(w.x * 2.5 - .5, 0., 1.)); inside += uSky * .05 * pow(1. - into.z, 4.);
           #endif
-          glow += inside * (1. - frame * .85) * mix(.16, .72, uDark); col = mix(vec3(.02, .03, .04), col, frame);
+          glow += inside * (1. - frame * .85) * mix(.16, .52, uDark); col = mix(vec3(.02, .03, .04), col, frame);
         } else if (vKind == ${KIND.mouth}) {
           // the way out: a painted passage with a light along the ceiling
           vec3 lamp = vec3(1., .82, .56); float y = vUv.y / 2.55; vec3 inside = lamp * (.16 + .30 * smoothstep(.15, .95, y) + .7 * smoothstep(.90, .94, y) * step(abs(vUv.x), 1.)) * (1. - .45 * smoothstep(.3, 1.4, abs(vUv.x)));
           #ifdef FINE
             inside = mix(room(vUv, into, vec3(1.45, 2.55, 6.5), floor(dot(vPos.xz, vec2(.31, .17))), lamp * .8, 0.), inside, clamp(w.x * 3. - .5, 0., 1.));
           #endif
-          glow += inside * mix(.30, .80, uDark); col *= .05;
+          glow += inside * (1. - .85 * folk(vUv.x + 9., vUv.y, floor(dot(vPos.xz, vec2(.31, .17))), .5, w.x)) * mix(.30, .52, uDark); col *= .05;
+        } else if (vKind == ${KIND.sign}) {
+          // the number of the block over the way out
+          vec2 q = vec2(vUv.x / .30 + 1.5, (vUv.y - .10) / .42); float place = floor(q.x), id = floor(dot(vPos.xz, vec2(.31, .17)) * .4); int n = place < .5 ? 1 + int(vPos.y > 14.) : int(hash1(id + place * 3.) * 9.99);
+          glow += vec3(1., .93, .78) * figure(vec2(fract(q.x), q.y), n) * step(0., q.x) * step(q.x, 3.) * step(0., q.y) * step(q.y, 1.) * mix(.35, .75, uDark);
         } else if (vKind == ${KIND.cloth}) {
           // stretched cloth: seams, soft folds toward the masts, the sky and the lamps shining through it
           float seam = stripe(vUv.x * 4. + .5, .49, .51, w.x * 4.), pull = .5 + .5 * sin(vUv.x * 50.) ; col *= .86 + .10 * pull * smoothstep(1.2, 0., abs(vUv.y - 2.)) - .22 * seam; glow += col * (uSun * .085 + uSky * .10 + vec3(.10, .12, .16) * uDark) * (gl_FrontFacing ? 1. : .6);

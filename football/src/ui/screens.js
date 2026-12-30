@@ -90,7 +90,7 @@ export function createScreens(host, env, bus, { wipe }) {
     update(m, dt) { model = m; if (name !== 'game') live.get(name)?.update?.(m, dt); },
     relayout() { for (const s of live.values()) s.relayout?.(); },
     step(d) { live.get(name)?.step?.(d); },
-    progress(f, label) { get('loading').progress(f, label); },
+    progress(f, label) { for (const id of ['loading', 'title']) live.get(id)?.progress(f, label); },
     get open() { return name !== 'game'; },
     get covers() { return name !== 'game' && live.get(name)?.covers !== false; },
     get name() { return name; },

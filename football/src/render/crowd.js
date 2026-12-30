@@ -181,8 +181,8 @@ function fanMaterial(shared, uniforms, smooth) {
         #endif
         float k = 1. / max(own.a, .02); vec2 n = (dye.ba - .5) * 2. * k;
         vec3 color = (own.rgb * vTone + dye.r * vShirt + dye.g * vTrim) * k * 2.2;                              // what he would send back in soft light from the front
-        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .22) * 2.;   // far rows melt together, white never burns
-        color *= vAround * (.30 + .85 * smoothstep(.30, 1.20, vOn.y)) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun)));      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
+        color = mix(color, vMean, .06 + mix(.32, .36, uDark) * smoothstep(2., 20., coarse)); color /= 1. + max(0., max(color.r, max(color.g, color.b)) - .28) * 1.7; color *= color / (color + .05) * 1.12;   // far rows melt together, white never burns, and what is dark stays dark: hair, coats, the gaps between people
+        float free = smoothstep(.30, 1.20, vOn.y); color *= vAround * (.30 + .85 * free) * (.85 + .55 * n.y) + vSunny * (.10 + 1.15 * max(0., dot(vec3(n, sqrt(max(0., 1. - dot(n, n)))), vToSun))) * (.35 + .75 * free);      // light comes from above: heads and shoulders catch it, laps lie in the shade of the row in front
         if (vLamp.w > 0.) { vec2 q = abs(vOn - vLamp.xy) - vec2(vLamp.z * .6, vLamp.z); color += vec3(.86, .93, 1.) * vLamp.w * vLamp.z / (vLamp.z + coarse * .004) * smoothstep(coarse * .01 + .01, 0., max(q.x, q.y)); }
         gl_FragColor = vec4(color, a);
         ${FRAGMENT_END}
@@ -227,7 +227,7 @@ export async function createCrowd({ renderer, shared, home, away, quality }) {
   const PEAK = {
     touchdown: { m: [1, 0.05, 0.94, 0], hold: 5, fade: 6, towel: 0.35, energy: 1 }, bigplay: { m: [0.92, 0.30, 0.58, 0], hold: 1.8, fade: 3.5, towel: 0.1, energy: 0.8 },
     sack: { m: [0.95, 0.25, 0.68, 0], hold: 2, fade: 3.5, towel: 0.15, energy: 0.9 }, turnover: { m: [1, 0.1, 0.88, 0], hold: 3.5, fade: 4.5, towel: 0.25, energy: 1 },
-    thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.6 },
+    thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.92 },
     score: { m: [0.90, 0.50, 0.50, 0], hold: 2.5, fade: 4, towel: 0.2, energy: 0.8 },
     dismay: { m: [0.55, 0, 0, 0.82], hold: 2.2, fade: 4, towel: 0, energy: 0.2 }, hush: { m: [0.30, 0.02, 0, 0.35], hold: 2.5, fade: 4, towel: 0, energy: 0.2 }, applause: { m: [0.45, 0.72, 0.05, 0], hold: 2.5, fade: 3, towel: 0, energy: 0.3 },
   };

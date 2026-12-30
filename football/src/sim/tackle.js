@@ -203,7 +203,7 @@ function release(d) { const g = d.engaged; if (g) { g.o.engaged = null; g.d.enga
 /** The hands come off. */
 export function letGo(sim, H, broke) {
   const { d, c } = H, i = c.holds.indexOf(H); if (i >= 0) c.holds.splice(i, 1); d.hold = null; d.hands.L.w = d.hands.R.w = 0; if (d.state === 'contact') setState(d, 'up');
-  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
+  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { beaten(sim, d, true); sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
   if (broke && !H.arm) lurch(c, (H.h < 0.75 ? 1.7 : 0.9) * (0.5 + 0.8 * H.q)); // the hands on his legs trip him most
   if (broke) { beaten(sim, d); if (H.arms) nameArm(sim, c, d, H.arms); sim.emit('breakTackle', { by: c.id, from: d.id }); d.ai.missUntil = sim.t + 0.85; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += (c.v.x - d.v.x) * 0.35; d.tipV.z += (c.v.z - d.v.z) * 0.35; }
 }
@@ -386,7 +386,7 @@ function bodies(sim, dt) {
       if (b.down) groundedCarrier(sim, e, b); else if (e.fellBy >= 0 && (b.t > PILE.up || e.stall > PILE.stall)) groundedCarrier(sim, e, b);
     }
     if (b.t > 0.5 && b.tone > 0.35) b.tone = Math.max(0.35, b.tone - dt * 0.8);
-    const settled = b.asleep || b.still > 0.12 || b.t > 2.6; if (e.hold) continue; const S = sim.play.struck, sore = S && S.on === e.id && S.J > BEATEN ? 1.1 : 0; if (!sim.play.dead ? settled && b.t > (e.hurry || 0.8) + sore : b.t > 0.8 + sore && !b.on && !b.under && (settled || b.t > 1.4 + sore || sim.play.honour?.by === e.id) || b.t > 6) rise(sim, e, b); // (the man of the play is up first)
+    const settled = b.asleep || b.still > 0.12 || b.t > 2.6; if (e.hold) continue; const S = sim.play.struck, sore = S && S.on === e.id && S.J > BEATEN ? 1.1 : 0; if (!sim.play.dead ? settled && b.t > (e.hurry || 0.8) + sore : b.t > 0.8 + sore && !b.under && (sim.play.honour?.by === e.id || !b.on && (settled || b.t > 1.4 + sore)) || b.t > 6) rise(sim, e, b); // (the man of the play is up first, and does not wait until the others under him have sorted themselves out)
   }
   fences(sim); if (sim.play.dead) untangle(sim, dt);
 }
@@ -429,7 +429,7 @@ function rise(sim, e, b) {
     const q = b.Q, o = PART.chest * 4, s = q[o + 1] * q[o + 2] < q[o] * q[o + 3] ? 1 : -1; e.ai.prone = s > 0; e.yaw = headingOf((b.X[3] - b.X[0]) * s, (b.X[5] - b.X[2]) * s);
   }
   for (const o of sim.players) if (o.body) o.body.grips = o.body.grips.filter((g) => g.other !== b);
-  e.body = null; e.p.y = 0; e.v.x = e.v.z = 0; clearBalance(e); e.hurry = 0; e.fellBy = -1; b.reset(); setState(e, 'getup'); e.act = null; if (e.hasBall) setState(e, 'down');
+  e.body = null; e.p.y = 0; e.v.x = e.v.z = 0; clearBalance(e); e.hurry = 0; e.fellBy = -1; b.reset(); setState(e, 'getup'); e.act = null; if (e.hasBall || sim.play.dead && sim.play.lift?.some((q) => q.on === e.id && !q.done)) setState(e, 'down'); // (somebody is coming to pull him up: he waits for the hand)
 }
 /** Men on their feet do not stand inside men on the ground: they are pushed off, and may trip. */
 function fences(sim) {

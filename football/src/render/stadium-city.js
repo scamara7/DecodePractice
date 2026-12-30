@@ -69,7 +69,7 @@ function hills(c, place) {
 
 /** Trees between the building and the streets, tall enough to look over the open end. */
 function trees(c, [sort, count, tall], green) {
-  const m = new THREE.Matrix4(), put = (g, color, x, y, z, turn, sx, sy, sz) => { const k = g.clone(); k.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(sx, sy, sz))); c.solid(k, color, KIND.leaf, c.rnd()); }, cone = new THREE.ConeGeometry(1, 1, 7, 1, true), lump = new THREE.IcosahedronGeometry(1, 1), tint = new THREE.Color();
+  const m = new THREE.Matrix4(), copy = new Map(), put = (g, color, x, y, z, turn, sx, sy, sz) => { if (!copy.has(g)) copy.set(g, g.clone()); const k = copy.get(g); for (const n of ['position', 'normal']) k.attributes[n].copy(g.attributes[n]); k.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(sx, sy, sz))); c.solid(k, color, KIND.leaf, c.rnd()); }, cone = new THREE.ConeGeometry(1, 1, 7, 1, true), lump = new THREE.IcosahedronGeometry(1, 1), tint = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const a = c.range(-0.95, 0.95), r = c.range(134, 250), x = Math.sin(a) * r, z = Math.cos(a) * r + 10, h = tall * c.range(1.4, 2.7); tint.set(green).multiplyScalar(c.range(0.75, 1.35)); const color = `#${tint.getHexString()}`;
     if (sort === 'fir') for (let k = 0; k < 5; k++) put(cone, color, x, h * (0.24 + k * 0.17), z, c.rnd() * 6, h * (0.19 - k * 0.032), h * 0.32, h * (0.19 - k * 0.032));

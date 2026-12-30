@@ -11,7 +11,7 @@ import { placeOf } from '../football/ai/qb.js';
 import { inMesh } from '../football/ai/options.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
-const _w = {}, QUIET = new Set(['playcall', 'coin', 'halftime', 'try', 'final']);
+const _w = {}, QUIET = new Set(['coin', 'halftime', 'try', 'final']);
 
 /** Everything the paint needs to know about this instant, as plain data that can be kept. */
 export function describe(sim) {
@@ -26,7 +26,7 @@ export function describe(sim) {
   }
   const qb = sim.players[play.qb], c = play.charge, to = c && sim.players[c.to >= 0 ? c.to : play.focus];
   return {
-    phase: g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special && (g.phase === 'presnap' || g.phase === 'live') ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
+    phase: g.lined ? 'line' : g.phase === 'playcall' ? 'try' : g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special && (g.phase === 'presnap' || g.phase === 'live') ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
     key: play.off?.option && play.key >= 0 && (g.phase === 'presnap' || inMesh(sim)) ? play.key : -1, // a read option: the man whom nobody blocks
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     aim: to && to.ai.legs ? placeOf(sim, qb, to, c.power, c.lead) : null, // where it would come down if he let go now

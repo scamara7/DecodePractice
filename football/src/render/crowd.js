@@ -26,9 +26,9 @@ function drawer(rng, weights) { let sum = 0; const upTo = weights.map((w) => (su
 function wardrobe(team, rng) {
   const c = team.colors, { home, away, alt = home } = Object.fromEntries(Object.entries(team.uniforms).map(([k, u]) => [k, u.jersey]));
   // what the shop sells is livelier than what the team wears: a very dark colour would leave a hole in the stand
-  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s, Math.max(0.21, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
+  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s * 0.92, Math.max(0.165, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
   const jerseys = [[shop(home.base), home.number, 66], [away.base, away.number, 9], [shop(alt.base), alt.number, 17], [c.dark, c.secondary, 8]];
-  const loyal = [[main, c.secondary, 36], [extra, main, 17], [c.dark, main, 10], [c.secondary, main, 7], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
+  const loyal = [[main, c.secondary, 36], [extra, main, 22], [c.dark, main, 8], [c.secondary, main, 8], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
   const rack = (list) => { const colors = list.map((x) => x.slice(0, -1).map((c) => new THREE.Color(c))), draw = drawer(rng, list.map((x) => x[x.length - 1])); return () => colors[draw()]; };
   const jerseyOf = rack(jerseys), fanWear = rack(loyal), plain = rack(PLAIN);
   return (jersey) => { const [a, b] = jersey ? jerseyOf() : rng.chance(0.72) ? fanWear() : [plain()[0], plain()[0]]; return { shirt: a, trim: b }; };

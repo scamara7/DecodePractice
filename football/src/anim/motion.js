@@ -49,7 +49,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, strain: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -276,15 +276,15 @@ export function stepAnim(e, dt) {
   // A passer faces up the field with his shoulder: he runs back sideways, crossing over, and bounces in the pocket. Only on the move he turns his chest to the field.
   const passes = holding && !busyFeet && !calm && !(e.ai.mesh > 0) && Math.cos(yaw - a.ahead) > 0.3 && !(ar < runTo && sp > 3);
   // Turning on the spot is done with the feet, not on a turntable: small quick steps.
-  a.pivot = jumped || engaged || sp > 1.2 || e.state !== 'up' ? 0 : damp(a.pivot, smoothstep(1.2, 3.5, Math.abs(dy) / Math.max(dt, 1e-3)), 14, dt); const pivots = a.pivot > 0.2 && !busyFeet && !sits && !a.clip;
-  const kind = pivots ? 2 : sits && sp < 3.6 ? 4 : busyFeet && sp < 2.4 ? 3 : passes ? ar > 1.9 && sp > (a.ax * e.v.x + a.az * e.v.z < -2 * v ? 3.2 : 1.5) ? 6 : 5 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
+  a.pivot = jumped || engaged || sp > 1.2 || e.state !== 'up' ? 0 : damp(a.pivot, smoothstep(1.2, 3.5, Math.abs(dy) / Math.max(dt, 1e-3)), 14, dt); const pivots = a.pivot > 0.2 && !busyFeet && !sits && !a.clip, digs = pinned && e.hasBall;
+  const kind = pivots ? 2 : sits && sp < 3.6 ? 4 : digs ? 0 : busyFeet && sp < 2.4 ? 3 : passes ? ar > 1.9 && sp > (a.ax * e.v.x + a.az * e.v.z < -2 * v ? 3.2 : 1.5) ? 6 : 5 : ar < runTo ? 0 : ar > backFrom ? 1 : 2;
   const pocket = e.act || calm || passes ? 0 : holding ? 0.55 * (1 - smoothstep(0.6, 1.8, sp)) : e.hasBall && e.ai.runner ? 0.7 * (1 - smoothstep(1.8, 3.6, sp)) * smoothstep(1.5, 4, Math.hypot(a.ax, a.az)) : 0; // a runner picking his way keeps his feet alive
   // Along his path: digging out of a start (dig) or slamming on the brakes (stop), both in m/s2. They have steps of their own.
   const along = onGround && !jumped ? (a.ax * e.v.x + a.az * e.v.z) / Math.max(v, 0.3) : 0, dig = clamp(along, 0, 9) * (1 - smoothstep(4, 7, sp)), free = !busyFeet && !passes && !sits;
   const cutting = free && e.plant ? clamp01(Math.abs(a.ax * uz0(e, v) - a.az * ux0(e, v)) / 7) : 0; a.cut = jumped ? 0 : damp(a.cut, cutting, cutting > a.cut ? 22 : 8, dt);
-  const burst = free ? smoothstep(3.5, 7, dig) * (1 - smoothstep(3.4, 5.6, sp)) : 0, brake = free ? smoothstep(2.5, 6, -along) * smoothstep(0.4, 1.6, sp) : 0, own = kind === 0 ? Math.max(burst, brake, 0.55 * a.cut * smoothstep(3, 5, sp)) : 0;
+  const burst = free ? smoothstep(3.5, 7, dig) * (1 - smoothstep(3.4, 5.6, sp)) : 0, brake = free ? smoothstep(2.5, 6, -along) * smoothstep(0.4, 1.6, sp) : 0, own = digs ? 1 - 0.8 * smoothstep(3.5, 5.5, sp) : kind === 0 ? Math.max(burst, brake, 0.55 * a.cut * smoothstep(3, 5, sp)) : 0;
   for (let i = 0; i < KINDS; i++) {
-    const t = i > 6 ? (i === (brake > burst || a.cut > burst ? 8 : 7) ? own : 0) : ((i === kind ? 1 - (i > 2 ? 0 : pocket) : 0) + (i === 3 && kind !== 3 ? pocket : 0)) * (i === 0 ? 1 - own : 1);
+    const t = i > 6 ? (i === (!digs && (brake > burst || a.cut > burst) ? 8 : 7) ? own : 0) : ((i === kind ? 1 - (i > 2 ? 0 : pocket) : 0) + (i === 3 && kind !== 3 ? pocket : 0)) * (i === 0 ? 1 - own : 1);
     a.fam[i] = jumped ? t : damp(a.fam[i], t, own > 0 || i > 6 ? 16 : kind > 2 && (busyFeet || sits) ? 7 : 10, dt); if (a.fam[i] < 0.002) a.fam[i] = 0;
   }
   let sum = 0; for (let i = 0; i < KINDS; i++) sum += a.fam[i]; for (let i = 0; i < KINDS; i++) a.fam[i] /= sum;
@@ -300,8 +300,8 @@ export function stepAnim(e, dt) {
   // A hit can give him three metres a second in one tick; his legs need a few to catch up with it.
   const go = smoothstep(0.6, 2.6, sp); a.go = jumped ? go : a.go + clamp(go - a.go, -0.12, 0.12);
   const walk = LIB.fwd[0].speed, busy = a.fam[3] + a.fam[4] + a.fam[5], legs = a.clip ? a.clip.still[6] + (a.clip.move[6] - a.clip.still[6]) * a.go : 0;
-  let rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), busy * (busyFeet ? 2.1 + 0.5 * sp : sits ? 1.5 + 0.3 * sp : passes ? 1.45 + 0.35 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0, pivots ? 2.0 * a.pivot : 0);
-  const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), busy * (busyFeet || sits || passes ? 1 : 0.55), pivots ? 0.8 * a.pivot : 0)); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
+  let rate = Math.max(Math.max(sp, sp > 0.05 ? walk : 0) / (S * a.stride), a.churn * (1.9 + 0.30 * sp), busy * (busyFeet ? 2.1 + 0.5 * sp : sits ? 1.5 + 0.3 * sp : passes ? 1.45 + 0.35 * sp : 1.6), sp > 0.05 ? Math.min(1.9, dig * 0.24) : 0, pivots ? 2.0 * a.pivot : 0);
+  const M = clamp01(Math.max(a.gaitV / walk * Math.min(1, 0.4 + sp), 1.2 * a.churn, busy * (busyFeet || sits || passes ? 1 : 0.55), pivots ? 0.8 * a.pivot : 0)); a.M = jumped ? M : a.M + clamp(M - a.M, -0.2, 0.2);
   // The simulation counts his steps too: which foot is down decides how hard he can cut. The drawn feet keep step with it, so the plant he is
   // seen to make is the one that turns him; a.amp makes up for the difference in rhythm, no foot slides.
   const G0 = e.gait, runs = a.fam[0] + a.fam[7] + a.fam[8];
@@ -315,17 +315,20 @@ export function stepAnim(e, dt) {
   for (let s = 0; s < 2; s++) a.carry[s] = jumped ? +(side === s) : damp(a.carry[s], +(side === s), 12, dt);
   a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 8, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
-  a.leanX = damp(a.leanX, Math.atan(fx / G) * (0.62 + 0.16 * a.cut) * up, 12, dt); a.leanZ = damp(a.leanZ, Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.60 : 0.42) * up, 15, dt);
+  // What slows a runner who is being held is the man on him, not his own feet: he does not sit back into it, he throws his weight the way he wants to go.
+  let lx = Math.atan(fx / G) * (0.62 + 0.16 * a.cut), lz = Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.60 : 0.42);
+  if (a.churn > 0.001) { const want = Math.hypot(e.cmd.x, e.cmd.z), wx = want > 0.3 ? e.cmd.x / want : Math.sin(yaw), wz = want > 0.3 ? e.cmd.z / want : Math.cos(yaw), k = 0.30 + 0.12 * Math.min(1, e.gripped || 0); lx += (clamp((wx * cy - wz * sy) * k, -0.2, 0.2) - lx) * a.churn; lz += (Math.max(0.24, (wx * sy + wz * cy) * k) - lz) * a.churn; }
+  a.leanX = damp(a.leanX, lx * up, 12, dt); a.leanZ = damp(a.leanZ, lz * up, 15, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
   a.tipX = damp(a.tipX, clamp(wx * cy - wz * sy, -0.6, 0.6), 30, dt); a.tipZ = damp(a.tipZ, clamp(wx * sy + wz * cy, -0.6, 0.6), 30, dt);
   // Sit into a stop, drop into a hard cut.
-  a.drop = damp(a.drop, up * (0.017 * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
+  a.drop = damp(a.drop, up * (0.017 * (1 - a.churn) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, sp), 14, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (!engaged) restBlockPose(a, dt); if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
   a.guard = damp(a.guard, set ? 1 : 0, 9, dt);
-  a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
+  a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.churn = damp(a.churn, digs ? 1 : 0, digs ? 16 : 6, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
   const low = engaged || grabs || set || pinned && e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
   a.back = damp(a.back, back, 8, dt); a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? 0.20 - 0.05 * Math.abs(a.grapple.win) : 0, 8, dt);
   look(e, a, yaw, dt, jumped);

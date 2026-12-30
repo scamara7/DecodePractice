@@ -27,7 +27,11 @@ export class Stands {
     const cheer = (n, gain, lift) => { this.lift = Math.max(this.lift, lift); return { clip: 'cheer', pick: n, gain: gain * hope, wait: 0 }; }, groan = (gain) => { this.lift *= 0.3; this.sour = Math.max(this.sour, gain); return { clip: 'groan', gain: gain * (0.5 + 0.5 * hope), wait: 0 }; }, ooh = (gain) => ({ clip: 'ooh', gain, wait: 0 });
     switch (e.type) {
       case 'snap': this.pre = 0; return null;
-      case 'hit': return e.impulse > 330 ? (this.lift = Math.max(this.lift, 0.3), { clip: 'ooh', gain: clamp((e.impulse - 260) / 420, 0.2, 0.85), wait: 0.09 }) : null;
+      // sixty thousand people need a quarter of a second to see what happened, and then they all breathe at once. A hit with a name gets the loud one
+      case 'hit': return e.impulse > 300 ? { clip: 'ooh', gain: clamp((e.impulse - 240) / 480, 0.12, 0.6), wait: 0.2, front: true } : null;
+      case 'impact': { const ours = P[e.by] && P[e.by].team === HOME; this.lift = Math.max(this.lift, (ours ? 0.4 : 0.2) + 0.45 * e.big); return { clip: 'ohh', gain: clamp(0.4 + 0.65 * e.big, 0, 1) * (e.name === 'Pancake' || e.name === 'Stood up' ? 0.4 : 1), wait: 0.2, front: true }; }
+      case 'beat': return e.runner ? { clip: 'ooh', gain: e.sweet ? 0.5 : 0.28, wait: 0.15 } : null;
+      case 'named': return { clip: 'ohh', gain: 0.8, wait: 0.12, front: true };
       case 'drop': return homeBall ? groan(0.75) : ooh(0.4);
       case 'breakup': return homeBall ? groan(0.35) : (this.lift = Math.max(this.lift, g.down >= 3 ? 0.8 : 0.45), { clip: 'clap', gain: 0.7, wait: 0.15 });
       case 'post': this.lift = Math.max(this.lift, 0.4); return ooh(1);

@@ -41,7 +41,7 @@ export class Replay extends Film {
   constructor(tape, plan) { super(tape, { cam: 'replay', layers: { zones: false, eyes: false } }); this.clips = plan.clips; this.facts = plan.facts; this.kind = plan.kind; this.hit = plan.hit; this.i = -1; this.done = false; this.next(); }
   next() { const c = this.clips[this.i + 1]; if (!c) { this.done = true; this.playing = false; return; } this.i++; this.t = c.from; this.speed = c.speed; this.cam = c.shot; this.side = c.side; this.look = c.look; this.focusId = c.hero; this.playing = true; this.cut = true; this.mph = undefined; }
   update(dt) {
-    const c = this.clips[this.i]; if (c.slow) { const u = Math.min(1, Math.abs(this.t - c.slow.at) / c.slow.w); this.speed = c.slow.v + (c.speed - c.slow.v) * u * u * (3 - 2 * u); }
+    const c = this.clips[this.i]; if (c.slow) { const u = Math.min(1, Math.max(0, c.slow.at - this.t, this.t - (c.slow.till ?? c.slow.at)) / c.slow.w); this.speed = c.slow.v + (c.speed - c.slow.v) * u * u * (3 - 2 * u); }
     if (!this.done && (this.t >= c.to || !this.playing)) this.next(); return super.update(dt);
   }
   context(aspect) { const x = super.context(aspect), c = this.clips[this.i], m = c.mate, u = Math.max(0, this.t - 0.1), a = this.tape.where(u, c.hero, {}), h = x.heroes[0], k = this.playing && this.t > u ? this.speed / (this.t - u) : 0; x.heroV = { x: (h.x - a.x) * k, y: 0, z: (h.z - a.z) * k }; if (m >= 0) { const p = this.W[m].p; if (Math.hypot(p[0] - h.x, p[2] - h.z) < 3) x.heroes.push({ x: p[0], y: p[1], z: p[2] }); } return x; }

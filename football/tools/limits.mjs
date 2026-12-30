@@ -27,13 +27,16 @@ function measure() {
   return { list: out, has: { pixel: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), corner: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), vectors: gl.getParameter(gl.MAX_VARYING_VECTORS) } };
 }
 
-/** Runs in the page: the first snap of a quick game as a person sees it. The grass to both sides of the passer, and how dark and how bright the whole picture gets. */
-function colours() {
-  const a = PL.app, gl = a.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, all = new Uint8Array(W * H * 4), at = (x, y) => { const i = ((y * H | 0) * W + (x * W | 0)) * 4; return [all[i], all[i + 1], all[i + 2]]; };
+/** Runs in the page: the first snap of a quick game as a person sees it. The grass to both sides of the passer, how dark and how bright the whole picture gets, and how much of the men is black. */
+async function colours() {
+  await PL.app.athletes.fetching; const a = PL.app, gl = a.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, all = new Uint8Array(W * H * 4), at = (x, y) => { const i = ((y * H | 0) * W + (x * W | 0)) * 4; return [all[i], all[i + 1], all[i + 2]]; };
   for (let i = 0; i < 8; i++) a.update(1 / 60); for (let i = 0; i < 3; i++) a.render(1 / 60); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, all);
   const mid = (list) => list.sort((p, q) => p - q)[list.length >> 1], spots = []; for (let x = 0.03; x < 0.98; x += 0.02) for (let y = 0.2; y < 0.42; y += 0.02) if (Math.abs(x - 0.5) > 0.2) spots.push(at(x, y));
   const light = []; for (let i = 0; i < all.length; i += 44) light.push(0.21 * all[i] + 0.72 * all[i + 1] + 0.07 * all[i + 2]); light.sort((p, q) => p - q); const part = (q) => Math.round(light[Math.floor(light.length * q)]);
-  return { grass: [0, 1, 2].map((c) => mid(spots.map((p) => p[c]))), dark: part(0.02), middle: part(0.5), bright: part(0.995) };
+  // the same picture without the men tells which pixels are theirs
+  const with_ = all.slice(), group = a.athletes.group; group.visible = false; a.render(1 / 1000); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, all); group.visible = true; let theirs = 0, black = 0;
+  for (let i = 0; i < all.length; i += 4) if (Math.abs(all[i] - with_[i]) + Math.abs(all[i + 1] - with_[i + 1]) + Math.abs(all[i + 2] - with_[i + 2]) > 60) { theirs++; if (Math.max(with_[i], with_[i + 1], with_[i + 2]) < 22) black++; }
+  return { men: Math.round(1000 * theirs / (W * H)) / 10, black: Math.round(1000 * black / Math.max(1, theirs)) / 10, grass: [0, 1, 2].map((c) => mid(spots.map((p) => p[c]))), dark: part(0.02), middle: part(0.5), bright: part(0.995) };
 }
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
 
@@ -44,8 +47,8 @@ try {
     await tab.evaluate(async ({ tier, weather, time }) => { const a = PL.app; await a.setSetting('tier', tier); a.setSetting('dynamicRes', false); a.quality.begin?.(0); a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time, weather, minutes: 4, difficulty: 'pro' }); await a.building; await new Promise((r) => setTimeout(r, 60)); for (let i = 0; i < 100 && a.loading; i++) await new Promise((r) => setTimeout(r, 100)); a.update(1 / 60); a.render(1 / 60); await a.post.compile?.(); }, { tier, weather, time });
     const { list, has } = await tab.evaluate(measure);
     for (const p of list) { const over = Object.keys(LIMIT).filter((k) => p[k] > LIMIT[k]); const key = p.name + p.pixel + p.vectors; if (over.length) bad++; if (over.length || !worst.has(key)) { worst.set(key, 1); if (over.length || p.pixel > 11 || p.vectors > 11) console.log(`${over.length ? 'TOO MUCH ' + over.join('+') : 'fits'}  ${tier} ${weather} ${time}  ${p.name}: ${p.pixel} pictures per pixel, ${p.corner} per corner, ${p.vectors} vectors (${p.loose} loose), ${p.values} values${p.flat ? `, ${p.flat} flat` : ''}\n    ${p.pictures}`); } }
-    const c = await tab.evaluate(async (o) => { const a = PL.app; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, minutes: 4, quick: true, ...o }); await a.building; return null; }, { time, weather }).then(() => tab.evaluate(colours)), wrong = !(WANT[weather] || WANT.clear)(c.grass) || c.middle < 40 || c.bright < 130 || c.dark > 90;
-    if (wrong) bad++; console.log(`${wrong ? 'WRONG COLOURS' : 'colours'} ${tier} ${weather} ${time}: grass ${c.grass}, darkest ${c.dark}, middle ${c.middle}, brightest ${c.bright}`);
+    const c = await tab.evaluate(async (o) => { const a = PL.app; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, minutes: 4, quick: true, ...o }); await a.building; return null; }, { time, weather }).then(() => tab.evaluate(colours)), wrong = !(WANT[weather] || WANT.clear)(c.grass) || c.middle < 40 || c.bright < 130 || c.dark > 90 || c.men < 1 || c.black > 5;
+    if (wrong) bad++; console.log(`${wrong ? 'WRONG COLOURS' : 'colours'} ${tier} ${weather} ${time}: grass ${c.grass}, darkest ${c.dark}, middle ${c.middle}, brightest ${c.bright}, men ${c.men} % of it, ${c.black} % of them black`);
     console.log(`${tier} ${weather} ${time}: ${list.length} programs, this renderer allows ${JSON.stringify(has)}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }

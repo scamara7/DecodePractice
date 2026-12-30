@@ -293,10 +293,10 @@ export function buildGaits(clips) {
   jog.stride *= 0.93; for (const c of [jog, run]) c.edge = [0.05, 0.08]; // in the capture room they lope; men in pads at this speed take shorter steps
   add('walk', 'easy', walk, 1, 0.45); add('jog', 'easy', jog, 1, 0.55); add('run', 'easy', run, 1, 0.6);
   add('creep', 'fwd', runner(RUNS.creep), 1, 0.35); add('trot', 'fwd', runner(RUNS.trot), 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55); add('burst', 'burst', runner(RUNS.burst), 1, 0.6); add('brake', 'brake', runner(RUNS.brake), 1, 0.35);
-  add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.2, duty: 0.60, hips: 0.90, pitch: 17, spine: 13, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
-  add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.835, pitch: 29, spine: 19, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
-  add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
-  add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
+  add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.3, duty: 0.60, hips: 0.855, pitch: 25, spine: 14, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
+  add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.815, pitch: 33, spine: 17, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
+  add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.2, duty: 0.55, hips: 0.825, lift: 0.05, width: 0.24, pitch: 28, spine: 14 }), 0, 0.3);
+  add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.8, duty: 0.36, hips: 0.79, lift: 0.06, width: 0.27, pitch: 33 }), 0, 0.3);
   add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.77, width: 0.27, lift: 0.12, speed: 1.1, cadence: 4.0, duty: 0.55, sway: 0.045, bob: 0.018 }), 1, 0.3);
   // Moving a man against his will: the feet behind the hips, the knees coming up under him, every step off the toes.
   add('drive', 'drive', chop({ stance: STANCES.two, hips: 0.76, width: 0.19, lift: 0.17, speed: 1.6, cadence: 4.2, duty: 0.54, sway: 0.035, ahead: -0.02, dig: 40, bob: 0.02, yaw: 7, knee: 0.16 }), 1, 0.3);

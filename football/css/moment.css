@@ -1,5 +1,4 @@
-/* The touchdown and the takeaway (src/ui/moment.js): stripes, colours, sign, word. 1.5 seconds. The score stays on top of it. */
-.bug { z-index: 2; }
+/* The touchdown and the takeaway (src/ui/moment.js): stripes, colours, sign, word. 1.5 seconds. The score stays on top of it (css/strip.css). */
 .mo { display: none; position: absolute; inset: 0; overflow: hidden; }
 .mo.fire { display: block; animation: mo-end .01s 1.5s forwards; } @keyframes mo-end { to { visibility: hidden; } }
 .mo-b { position: absolute; inset: 0 -24%; transform: skewX(-14deg); }

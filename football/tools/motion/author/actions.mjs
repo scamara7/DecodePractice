@@ -15,9 +15,9 @@ const upper = (o = {}) => ({ still: { ...all, ...o }, move: { root: 0, pelvis: 0
 
 // ---- arms that several actions share, in the chest's own frame ----
 const ARM = {
-  tuckR: { hand: [-0.135, 1.385, 0.20], in: 'chest', elbow: [-0.45, -1, -0.45], fingers: [0.45, 0.75, 0.45], palm: [0.55, -0.2, -0.8], shrug: [2, 4] },
-  tuckL: { hand: [0.135, 1.385, 0.20], in: 'chest', elbow: [0.45, -1, -0.45], fingers: [-0.45, 0.75, 0.45], palm: [-0.55, -0.2, -0.8], shrug: [2, 4] },
-  coverL: { hand: [0.02, 1.33, 0.27], in: 'chest', elbow: [0.9, -0.7, 0.1], fingers: [-1, 0.25, 0.05], palm: [0, -0.1, -1], shrug: [0, 8] },
+  tuckR: { hand: [-0.268, 1.335, 0.295], in: 'chest', elbow: [-0.55, -1, -0.25], fingers: [0.60, 0.77, 0.20], palm: [0.22, -0.05, -0.97], shrug: [2, 4] },
+  tuckL: { hand: [0.268, 1.335, 0.295], in: 'chest', elbow: [0.55, -1, -0.25], fingers: [-0.60, 0.77, 0.20], palm: [-0.22, -0.05, -0.97], shrug: [2, 4] },
+  coverL: { hand: [-0.03, 1.36, 0.30], in: 'chest', elbow: [0.9, -0.7, 0.1], fingers: [-1, 0.2, 0], palm: [-0.15, -0.15, -1], shrug: [0, 8] },
   holdL: { hand: [0.065, 1.395, 0.235], in: 'chest', elbow: [0.75, -1, -0.15], fingers: [-0.32, 0.62, 0.72], palm: [-1, -0.25, -0.1], shrug: [0, 6] },
   holdR: { hand: [-0.155, 1.41, 0.225], in: 'chest', elbow: [-0.75, -1, -0.2], fingers: [0.32, 0.62, 0.72], palm: [1, -0.25, -0.1], shrug: [0, 4] },
   swingL: { hand: [0.27, 1.22, 0.16], in: 'chest', elbow: [0.4, -0.7, -1], fingers: [-0.15, 0.2, 1], palm: [-1, 0, 0], shrug: [0, 0] },

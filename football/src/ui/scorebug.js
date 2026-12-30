@@ -31,12 +31,12 @@ export function createScorebug(env) {
     <div class="bug-down" data-ref="row">
       <div class="dd" data-ref="cell"><b data-ref="down"></b></div>
       <div class="chain"><i class="pole a"></i><div class="run">${links}<div class="lit" data-ref="lit"><div data-ref="litIn">${links}</div></div><div class="at" data-ref="at">${icon('ball')}</div></div><i class="pole b"></i></div>
-      <span class="spot" data-ref="spot"></span>
+      <span class="yard" data-ref="spot"></span>
       <span class="readout" data-ref="readout"><b class="n" data-ref="readV"></b><i data-ref="readU"></i></span></div></div>`);
   const r = refs(el);
   const c = {
     clock: textCell(r.clock), quarter: textCell(r.quarter), clockHot: classCell(r.clock, 'hot'), down: textCell(r.down), spot: textCell(r.spot), won: attrCell(r.spot, 'data-won'),
-    readV: textCell(r.readV), readU: textCell(r.readU), readHot: classCell(r.readout, 'hot'), timed: classCell(el, 'timed'), live: classCell(el, 'live'), loud: classCell(el, 'loud'), made: classCell(el, 'made'), flag: classCell(el, 'flagged'), plain: classCell(el, 'plain'),
+    readV: textCell(r.readV), readU: textCell(r.readU), readHot: classCell(r.readout, 'hot'), live: classCell(el, 'live'), loud: classCell(el, 'loud'), made: classCell(el, 'made'), flag: classCell(el, 'flagged'), plain: classCell(el, 'plain'),
     lit: slideCell(r.lit), litIn: slideCell(r.litIn), at: slideCell(r.at), goal: classCell(el, 'goal'),
   };
   const side = (s) => { const tos = [...r[`${s}Tos`].children].map((e) => classCell(e, 'used')); return { abbr: textCell(r[`${s}Abbr`]), score: rollCell(r[`${s}Score`]), has: classCell(r[s], 'has'), tos: (n) => tos.forEach((t, i) => t(i >= n)), last: null }; };
@@ -62,10 +62,10 @@ export function createScorebug(env) {
 
     const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !NONE[g.phase], yards = Math.max(1, Math.round(g.toGo)), flag = !!g.flag;
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.
-    const made = scrimmage && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = Math.max(0, shout - dt); was = made;
+    const made = scrimmage && !flag && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = flag || g.wiped ? 0 : Math.max(0, shout - dt); was = made; const first = scrimmage && (made || shout > 0); // (with a flag down nothing is made yet)
     if (g.phase !== 'dead') told = ''; else if (m.result && m.result.tone === 'big') told = m.result.title; const big = told; // a touchdown stays there until the next play is up
-    const loud = scrimmage && !made && !big && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big);
-    say(big ? big : flag ? 'Flag' : scrimmage && (made || shout > 0) ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
+    const loud = scrimmage && !first && !big && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || first); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big);
+    say(big ? big : flag ? 'Flag' : first ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
 
     // The chain. A long way to go makes the links longer, there are always ten.
     const span = Math.max(10, g.toGo), got = scrimmage && g.now !== null && g.now !== undefined ? g.now : 0, f = scrimmage ? clamp(1 - g.toGo / span + got / span, -0.06, 1) : 0;
@@ -75,7 +75,6 @@ export function createScorebug(env) {
     c.spot(run ? `${won > 0 ? '+' : won < 0 ? '−' : ''}${Math.abs(won)} yd` : NONE[g.phase] && g.phase !== 'pat' && g.phase !== 'kickoff' ? '' : g.spot?.text || '');
 
     // The box on the right is whatever matters this second.
-    c.timed(!!(m.mode === 'pass' || m.kick || g.playClock > 0 && scrimmage && !m.live));
     if (m.runner && live) { c.readV(fixed(m.runner.mph, 1)); c.readU('mph'); c.readHot(false); }
     else if (m.mode === 'pass' && m.passing && m.passing.t !== undefined) { c.readV(fixed(m.passing.t, 1)); c.readU('s'); c.readHot(m.passing.pressure > 0.66); }
     else if (m.kick) { c.readV(String(Math.round(m.kick.distance))); c.readU('yd'); c.readHot(false); }

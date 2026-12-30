@@ -89,7 +89,7 @@ export function createUI(rootElement, bus) {
     /** The button beside the picture. Its key is the one that works at this moment: at the line one of the controls, otherwise the one it has on the cards. */
     giving = (s, mode) => {
       backOn(!!s); const at = s === 'two' ? 0 : s === 'set' ? 1 : mode === 'defPre' ? 2 : 3; if (!s || at === gave.at && env.device === gave.device && env.keysVersion === gave.keys) return; gave.at = at; gave.device = env.device; gave.keys = env.keysVersion;
-      backT(at === 0 ? 'Go for two' : at === 1 ? 'After this play' : 'Get the ball back'); backK(at === 0 ? hint('Y', 'Digit4') : at === 1 ? '' : at === 2 ? `<i class="pk">${caps(env, 'giveBack')}</i>` : hint('LT', 'Digit5')); r.backB.dataset.ui = at === 0 ? 'two' : 'giveback';
+      backT(at === 0 ? 'Go for two' : at === 1 ? 'After this play' : 'Get the ball back'); backK(at === 0 ? hint('Y', 'Digit4') : at === 1 ? '' : at === 2 ? caps(env, 'giveBack') : hint('LT', 'Digit5')); r.backB.dataset.ui = at === 0 ? 'two' : 'giveback';
     }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), snapSide = attrCell(r.hud, 'data-snap'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 

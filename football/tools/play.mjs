@@ -3,13 +3,14 @@
 //   node tools/play.mjs scout --seeds 1-12 [--seconds 70] [--json scout-%.json]   plays without painting and tells what happened, one line per play; the file is what tools/reel.mjs chooses from
 //   node tools/play.mjs shots --seed 4 --at 12.5,18,31 --out dir   single pictures at those seconds
 //   node tools/play.mjs strip --seed 4 --plays 3 --out dir [--every 0.4] [--touch]   whole plays, a picture every 0.4 s from the snap until the card is up; --touch: the picture a phone shows
-//   node tools/play.mjs moment --seed 4 --seconds 90 [--n 3] [--big 0.3] --out dir    the next big hits as the player sees them, from the contact until the replay is over
+//   node tools/play.mjs moment --seed 4 --seconds 90 [--n 3] [--big 0.3] --out dir    the next big hits as the player sees them, from the contact until the replay is over; --also 1920x1080,390x844: the replay in these windows too
 //   node tools/play.mjs film  --seed 4 --from 8 --to 68 --out a.mp4 [--fps 60]   every picture painted in full, however long it takes
 //   node tools/play.mjs sound --seed 4 --from 8 --to 68 --out a.json          only what the ear needs, for a film painted in pieces: the same seed is the same game in every page
 //   node tools/play.mjs film  --title 2.4 --to 3 --out title.mp4                 the title page; the button is pressed after 2.4 s
 //
 // Common: --bare no drawn controller in the corner   --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
 //         --calls verts,izr,...   what he calls on offense, in this order (then the coach's pick)   --defense c3sky,...
+//         --ask "expression"   the page answers it after every picture of shots and strip (window.PL.app, window.PL.sim)
 //         --show scene,replay,card,deep   lets these run to their end instead of skipping them       --start kickoff|offense|defense   --goal 4: his first drive begins so many yards from the goal
 //
 // Nothing is staged: the hands in tools/play/pilot.js move a gamepad, the page reads it like any other. The page's clock
@@ -57,17 +58,18 @@ try {
   if (mode !== 'scout') await tab.evaluate(() => { window.FILM.exact = true; }); // what moves on the page moves on while nobody looks: every picture is the one it would have been
   const cdp = await tab.context().newCDPSession(tab), picture = async (q = 96) => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: q, optimizeForSpeed: true })).data, 'base64');
   const run = async (n, hidden) => { for (let k = 0; k < n; k += 600) await tab.evaluate(([m, h]) => window.FILM.run(m, h), [Math.min(600, n - k), hidden]); };
+  const ask = async () => { if (arg('ask')) console.log(JSON.stringify(await tab.evaluate(arg('ask')))); };       // --ask "an expression": answered by the page after every picture of shots and strip
   for (const seed of seeds) {
     await tab.evaluate(([s, press]) => (press ? window.FILM.title(press) : window.FILM.begin(s)), [seed, +arg('title', 0)]); say(arg('title') ? 'title' : `seed ${seed}`);
     if (mode === 'scout') { await run(Math.round(secs * FPS), true); for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${String(p.s).padStart(6)}s ${p.off === setup.user ? 'OFF' : 'DEF'} ${p.down}. ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s ${p.score} | ${p.did}`); say('played'); if (setup.follow) fs.writeFileSync(arg('json').replace('%', seed) + '.follow', JSON.stringify(await tab.evaluate(() => window.FILM.follow)));
       if (arg('json')) fs.writeFileSync(arg('json').replace('%', seed), JSON.stringify({ seed, setup, ...await tab.evaluate(() => ({ plays: window.FILM.plays, marks: window.FILM.marks, events: window.FILM.sound.filter((x) => /impact|beat|breakTackle|touchdown|sack|intercept|fumble|catch|throw|hurdle|stiffarm/.test(x.event?.type || x.event?.name || '')).map((x) => ({ at: +x.at.toFixed(2), me: x.me, ...x.event })) })) })); }
-    else if (mode === 'shots') { const out = arg('out', '.'); fs.mkdirSync(out, { recursive: true }); let n = 0; for (const at of arg('at', '5').split(',').map(Number)) { const to = Math.round(at * FPS); await run(Math.max(0, to - n - 2), true); await run(2, false); n = to; fs.writeFileSync(`${out}/${seed}-${String(at).padStart(5, '0')}.jpg`, await picture()); say('picture', at); } }
+    else if (mode === 'shots') { const out = arg('out', '.'); fs.mkdirSync(out, { recursive: true }); let n = 0; for (const at of arg('at', '5').split(',').map(Number)) { const to = Math.round(at * FPS); await run(Math.max(0, to - n - 2), true); await run(2, false); n = to; fs.writeFileSync(`${out}/${seed}-${String(at).padStart(5, '0')}.jpg`, await picture()); say('picture', at); await ask(); } }
     else if (mode === 'strip') {
       const out = arg('out', '.'), every = Math.round(+arg('every', 0.4) * FPS), last = +arg('plays', 3), after = +arg('after', 2.4); fs.mkdirSync(out, { recursive: true }); let done = 0, open_ = '', guard = 0;
       while (done <= last && guard++ < 9000) {
         const g = await tab.evaluate(() => { const s = window.PL.sim, g = s.game; return { ph: g.phase, pt: g.phaseT, t: s.play.t, no: g.playNo, sp: !!s.play.special, scene: !!window.PL.app.show.scene, replay: !!window.PL.app.replay }; }), id = `${g.ph}${g.no}`;
         const take = !g.sp && !g.scene && (g.ph === 'live' || g.ph === 'dead' && (g.pt < after || g.replay) || g.ph === 'presnap' && g.pt > 0.7 && open_ !== id); if (!take) { await run(6, true); continue; } if (g.ph === 'live' && !open_.startsWith('live')) done++; if (open_.startsWith('live') && done > last) break; open_ = id;
-        await run(2, false); const name = `${seed}-${String(g.no).padStart(2, '0')}-${g.ph === 'presnap' ? 'a' : g.ph === 'live' ? 'b' : 'c'}${(g.ph === 'live' ? g.t : g.pt).toFixed(1).padStart(4, '0')}`; fs.writeFileSync(`${out}/${name}.jpg`, await picture()); await run(every - 2, true);
+        await run(2, false); const name = `${seed}-${String(g.no).padStart(2, '0')}-${g.ph === 'presnap' ? 'a' : g.ph === 'live' ? 'b' : 'c'}${(g.ph === 'live' ? g.t : g.pt).toFixed(1).padStart(4, '0')}`; fs.writeFileSync(`${out}/${name}.jpg`, await picture()); if (arg('ask')) console.log(name); await ask(); await run(every - 2, true);
         if (done === last && g.ph === 'dead' && g.pt + 0.4 > after && !g.replay) break;
       } for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${p.n}. ${p.down}. down ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s | ${p.did}`);
     }
@@ -75,8 +77,12 @@ try {
       const out = arg('out', '.'), last = +arg('n', 3); fs.mkdirSync(out, { recursive: true }); let done = 0, left = Math.round(secs * FPS);
       while (done < last && left > 0) {
         const e = await tab.evaluate(([n, big]) => { const F = window.FILM; for (let i = 0; i < n; i++) { const k = F.sound.length; F.frame(i % 240 !== 239); for (let j = k; j < F.sound.length; j++) { const x = F.sound[j].event; if (x.type === 'impact' && x.big >= big) return { ...x, n: i }; } } return null; }, [Math.min(300, left), +arg('big', 0.3)]); left -= e ? e.n + 1 : 300; if (!e) continue;
-        const name = `${out}/${seed}-${String(++done).padStart(2, '0')}-${e.name.replace(/ /g, '')}`; const had = await tab.evaluate(() => window.PL.app.renderer.info.programs.map((p) => p.id)); let k = 0, n = 0; const shot = async (to) => { if (to - n > 2) await run(to - n - 2, true); await run(Math.min(2, to - n), false); n = to; fs.writeFileSync(`${name}-${String(k++).padStart(2, '0')}.jpg`, await picture(90)); };
-        for (const t of [2, 5, 10, 16, 23, 31, 40, 50, 62, 78, 96, 116]) await shot(t); for (let i = 0; i < 40; i++) { const r = await tab.evaluate(() => !!window.PL.app.replay); if (r) await shot(n + 16); else if (i > 9) break; else { await run(10, true); n += 10; } } const built = await tab.evaluate((ids) => window.PL.app.renderer.info.programs.filter((p) => !ids.includes(p.id)).map((p) => p.name || p.getUniforms().seq.map((u) => u.id).join(',').slice(0, 90)), had); say(name, e.big.toFixed(2), k, 'pictures, shaders built meanwhile:', built.length, built.join(' | ')); // (none may be: on Windows each one stops the picture)
+        const name = `${out}/${seed}-${String(++done).padStart(2, '0')}-${e.name.replace(/ /g, '')}`; const had = await tab.evaluate(() => window.PL.app.renderer.info.programs.map((p) => p.id)); let k = 0, k2 = 0, n = 0; const shot = async (to) => { if (to - n > 2) await run(to - n - 2, true); await run(Math.min(2, to - n), false); n = to; fs.writeFileSync(`${name}-${String(k++).padStart(2, '0')}.jpg`, await picture(90)); };
+        for (const t of [2, 5, 10, 16, 23, 31, 40, 50, 62, 78, 96, 116]) await shot(t); for (let i = 0; i < 40; i++) { const r = await tab.evaluate(() => !!window.PL.app.replay); if (r) await shot(n + 16); else if (i > 9) break; else { await run(10, true); n += 10; }
+          if (r && !k2++) for (const s of list('also')) { // the same replay as another window would show it, in the moment after the contact
+            const [w, h] = s.split('x').map(Number); await tab.setViewportSize({ width: w, height: h }); await tab.waitForFunction((x) => window.PL.app.width === x, w); await run(4, true); await tab.evaluate(() => { const { app } = window.PL; app.replay = null; app.show.replay(true); });
+            for (let j = 0; j < 90; j++) { if (await tab.evaluate(() => { const R = window.PL.app.replay; return !!R?.hit && !!R.clips[R.i]?.hit && R.t > R.hit.at + 0.1; })) break; await run(5, true); } await run(2, false); fs.writeFileSync(`${name}-${s}.jpg`, await picture(90)); await run(40, true); await run(2, false); fs.writeFileSync(`${name}-${s}b.jpg`, await picture(90));
+          } } const built = await tab.evaluate((ids) => window.PL.app.renderer.info.programs.filter((p) => !ids.includes(p.id)).map((p) => p.name || p.getUniforms().seq.map((u) => u.id).join(',').slice(0, 90)), had); say(name, e.big.toFixed(2), k, 'pictures, shaders built meanwhile:', built.length, built.join(' | ')); // (none may be: on Windows each one stops the picture)
       }
     }
     else if (mode === 'sound') { // the same moments without a picture: what the ear needs, in one go, for a film painted in pieces

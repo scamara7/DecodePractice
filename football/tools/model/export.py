@@ -357,9 +357,22 @@ def main():
             f.write(struct.pack('<I', len(h)) + h + b''.join(blob))
         print('wrote', path, os.path.getsize(path), flush=True)
 
+    # A polo lies close: skin that it covers sinks into him, or a neck that bends would push it through the cloth.
+    polo = parts['shirt']
+    e, once = np.unique(np.sort(np.concatenate([polo.tri[:, [0, 1]], polo.tri[:, [1, 2]], polo.tri[:, [2, 0]]]), axis=1), axis=0, return_counts=True)
+    rim = polo.v[np.unique(e[once == 1])]
+    rim = cKDTree(rim[(rim[:, 1] > 1.45) & (np.abs(rim[:, 0]) < 0.16)])
+
+    def sunk(c):
+        d, i = polo.tree.query(c['v'])
+        k = 0.034 * ramp(rim.query(polo.v[i])[0], 0.0, 0.018) * (d < 0.04)
+        return {**c, 'v': c['v'] - c['n'] * k[:, None]}
+
     blob = []
     for name, names in (('player', PT.PLAYER), ('staff', PT.STAFF), ('hair', ['hair']), ('locks', ['locks'])):
         levels = [[(parts[k], level(parts[k], l, binder)) for k in names] for l in range(dict(hair=1, locks=2).get(name, 3))]
+        if name == 'staff':
+            levels = [[(p, sunk(c) if c is not None and p.bind == 'head' else c) for p, c in lv] for lv in levels]
         occ = [c for p, c in levels[0] if c is not None and p.paint not in (PT.VISOR, PT.TOWEL)]
         off = np.cumsum([0] + [len(c['v']) for c in occ])
         body = np.concatenate([c['v'] for c in occ]), np.concatenate([c['tri'] + o for c, o in zip(occ, off)])

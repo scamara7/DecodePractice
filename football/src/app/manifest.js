@@ -127,7 +127,7 @@ export const START = {
  "src/render/crowd-fan.js": 2644,
  "src/render/crowd-people.js": 5662,
  "src/render/crowd.js": 25490,
- "src/render/director.js": 35957,
+ "src/render/director.js": 35979,
  "src/render/field.js": 40237,
  "src/render/framing.js": 4952,
  "src/render/fx.js": 13703,

@@ -45,6 +45,8 @@ export const TIMES = {
   hold: { dur: 1.4, catch: 0.12, down: 0.36 },
   signalTD: { dur: 1.9, up: 0.28 },
   signalFirst: { dur: 1.8, point: 0.42 },
+  signalDead: { dur: 1.6, up: 0.3 },
+  throwFlag: { dur: 0.95, release: 0.38 },
   signalIncomplete: { dur: 1.7 },
   joyJump: { dur: 1.3, jump: 0.3, land: 0.68 },
   joyPump: { dur: 1.6, pump: 0.36 },

@@ -31,13 +31,17 @@ export class Extras {
       m.team = s.team ?? (s.x < 0 ? 0 : 1); m.yaw = s.yaw ?? (s.x < 0 ? Math.PI / 2 : -Math.PI / 2); m.home = { x: s.x, z: s.z }; m.fixed = !!s.fixed; this.men.push(m);
     });
     if (motion) for (const m of this.men) m.anim = motion.makeAnim(m);
+    this.cloth = { on: false, moved: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, flat: 0 }; // the flag, once it has left a hand
     this.fresh = true;
   }
   /** Put the crew in position for the next down at once (used when the picture cuts). */
-  place(play) { for (const m of this.crew) { const t = spot(m.job, play); m.p.x = t.x; m.p.z = t.z; m.v.x = m.v.z = 0; m.yaw = headingOf(play.ballX - t.x, play.losZ - t.z); } }
+  place(play) { this.clear(); for (const m of this.crew) { const t = spot(m.job, play); m.p.x = t.x; m.p.z = t.z; m.v.x = m.v.z = 0; m.yaw = headingOf(play.ballX - t.x, play.losZ - t.z); } }
+  /** Somebody has picked the flag up. */
+  clear() { const f = this.cloth; if (f.on) { f.on = false; f.moved = true; } }
 
   step(dt, sim) {
-    const play = sim.play, live = sim.game.phase === 'live' || sim.game.phase === 'dead', b = sim.ball.p, gone = (b.z - play.losZ) * play.dir;
+    const play = sim.play, live = sim.game.phase === 'live' || sim.game.phase === 'dead', b = sim.ball.p, gone = (b.z - play.losZ) * play.dir, f = this.cloth;
+    if (f.on && !live) this.clear(); else if (f.on && !f.flat) { f.moved = true; f.vy -= 9.81 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.spin += 11 * dt; if (f.y < 0.02) { f.y = 0.02; f.flat = 1; } }
     for (const m of this.crew) {
       const [name, side, d, w] = m.job; let x, z;
       if (!live || !play.snapped) { const t = spot(m.job, play); x = t.x; z = t.z; }
@@ -51,7 +55,10 @@ export class Extras {
       const dx = x - m.p.x, dz = z - m.p.z, r = hypot2(dx, dz), v = r < 0.35 ? 0 : live && r < 5 && !dead ? Math.min(2.3, r * 0.9) : Math.min(6.4, r * 1.6); // near his place he drifts with the play and never turns his back on it
       m.cmd.x = r > 0.01 ? dx / r * v : 0; m.cmd.z = r > 0.01 ? dz / r * v : 0; m.cmd.yaw = v < 3.2 ? headingOf(b.x - m.p.x, b.z - m.p.z) : null;
       m.look.x = b.x; m.look.y = 1; m.look.z = b.z; m.ai.calm = v < 3.2; m.stance = v === 0 && sim.game.phase === 'presnap' && (side === 0 || name === 'R' || name === 'U') ? 'umpire' : null; // hands on his thighs for the snap
-      if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; if (m.act) { m.cmd.x = m.cmd.z = 0; } }
+      if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; if (m.act && !m.act.runs) m.cmd.x = m.cmd.z = 0;
+        if (m.act?.at) { const { x, z } = m.act.at, D = hypot2(x - m.p.x, z - m.p.z) || 1, far = Math.min(D, 6.5) / 1.15; m.cmd.yaw = headingOf(x - m.p.x, z - m.p.z); // the flag: high, toward the place, and it is in the air for a second
+          if (m.act.t >= TIMES.throwFlag.release) { m.act.at = null; Object.assign(f, { on: true, flat: 0, x: m.p.x + Math.sin(m.yaw) * 0.5, y: 1.9, z: m.p.z + Math.cos(m.yaw) * 0.5, vx: (x - m.p.x) / D * far, vy: 4.1, vz: (z - m.p.z) / D * far }); } }
+      }
       m.stateT += dt; stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }
     const wild = sim.players.find((e) => e.onField && Math.abs(e.p.x) > FIELD.HALF_W - 0.4 && e.v.x * e.p.x > 0 && Math.abs(e.v.x) > 1.2); // somebody comes flying over the line: they jump aside, and then go back
@@ -65,6 +72,7 @@ export class Extras {
   }
   /** React to what just happened: signals from the crew, life on the bench. */
   react(ev, sim) {
+    if (ev.type === 'whistle' || ev.type === 'flag') { const o = ev.type === 'flag' ? ev : sim.ball.p, m = this.crew.reduce((a, c) => hypot2(c.p.x - o.x, c.p.z - o.z) < hypot2(a.p.x - o.x, a.p.z - o.z) ? c : a, this.crew[0]); if (m && (o === ev || !m.act)) m.act = o === ev ? { name: 'throwFlag', t: 0, dur: TIMES.throwFlag.dur, runs: true, at: { x: ev.x, z: ev.z } } : { name: 'signalDead', t: 0, dur: TIMES.signalDead.dur, runs: true }; } // the arm goes up while he already runs to the spot
     const sig = { touchdown: 'signalTD', firstDown: 'signalFirst', incomplete: 'signalIncomplete', fieldgoal: ev.good ? 'signalTD' : 'signalIncomplete' }[ev.type];
     if (sig) { const near = [...this.crew].sort((a, b) => hypot2(a.p.x - sim.ball.p.x, a.p.z - sim.ball.p.z) - hypot2(b.p.x - sim.ball.p.x, b.p.z - sim.ball.p.z)); for (const m of near.slice(0, ev.type === 'firstDown' ? 1 : 2)) m.act = { name: sig, t: 0, dur: 1.9 }; }
     const joy = { touchdown: 3, intercept: 2, recover: 2, sack: 1 }[ev.type] || (ev.type === 'impact' && ev.big > 0.4 ? 1 : 0); if (joy) for (const m of this.men) if (m.kind !== 'official' && m.team === (ev.team ?? sim.players[ev.by]?.team) && (ev.type !== 'impact' || Math.abs(m.p.z - ev.z) < 22)) { m.cheers = joy; m.wait = (m.id * 37 % 10) * 0.05; }

@@ -250,7 +250,7 @@ export class App {
   tick() {
     const s = this.session, ev = s.tick(), sim = s.sim;
     if (s.dressed !== this.dressed) this.dress();
-    this.extras.step(TICK, sim);
+    this.extras.step(TICK, sim); if (this.extras.cloth.moved) { this.extras.cloth.moved = false; this.world.flag?.(this.extras.cloth); }
     if (s.cut) { s.cut = false; this.extras.place(sim.play); this.world.setChains?.({ los: sim.play.losZ, first: sim.game.first, dir: sim.play.dir }); }
     for (const e of ev) this.onEvent(e, sim);
     if (this.career.on) this.career.tick();

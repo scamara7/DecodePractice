@@ -59,6 +59,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     },
     setChains(o) { sideline.setChains(o); digIn(); line.z = o.los; },
     stamp(o) { field.stamp(o); },
+    flag(o) { sideline.flag(o); },
     /** The names of the uniforms both teams wear, for everybody beside the field. */
     dress(kits) { sideline.dress(kits); },
     /** touchdown, sack, turnover, groan, kickoff, bigplay, thirdDown, wave; entrance and win: the house puts on a show. The event tells whose moment it is. */

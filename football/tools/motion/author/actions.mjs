@@ -448,6 +448,17 @@ def('signalFirst', [
   [0, {}], [0.22, { curl: [0.35, 0], R: { hand: [-0.27, 1.45, 0.18], in: 'chest', elbow: [-1, -0.6, -0.6], fingers: [0.1, 0.4, 1], palm: [0.8, -0.4, 0] } }],
   [0.42, { turn: [6, 6, 0], spine: [4, 8, 0], R: { hand: [-0.22, 1.53, 0.53], elbow: [-0.6, -1, 0], fingers: [0, 0.05, 1], palm: [1, 0, 0], shrug: [4, 10] } }], [1.4, {}], [1.8, STAND],
 ], { base: STAND, marks: { point: 0.42 }, ...upper({ armL: 0.4 }), blend: 0.15 });
+// The whistle: one arm straight up while he already runs in to mark the spot. And the flag: a hand to the belt, thrown high and away.
+def('signalDead', [
+  [0, {}], [0.15, { curl: [0.3, 0.1], R: { hand: [-0.33, 1.66, 0.24], in: 'chest', elbow: [-1, -0.4, 0.1], fingers: [0.1, 1, 0.1], palm: [0.4, 0, 1], shrug: [10, 0] } }],
+  [0.30, { curl: [0.3, 0], turn: [-1, 0, 2], spine: [-3, 0, 3], R: { hand: [-0.17, 2.12, 0.03], elbow: [-1, 0, 0.3], fingers: [0, 1, 0], palm: [0.2, 0, 1], shrug: [24, 0] } }], [1.20, {}], [1.6, STAND],
+], { base: STAND, marks: { up: 0.30 }, ...upper({ armL: 0, root: 0, pelvis: 0, head: 0.2, chest: 0.4 }), blend: 0.12 });
+def('throwFlag', [
+  [0, {}], [0.13, { curl: [0.3, 0.8], turn: [4, -10, 3], spine: [10, -10, 3], R: { hand: [-0.21, 1.02, 0.08], in: 'body', elbow: [-1, 0.2, -0.6], fingers: [0.2, -0.8, 0.4], palm: [1, 0, 0] } }],
+  [0.25, { curl: [0.3, 0.9], turn: [0, -22, 2], spine: [-4, -20, 4], R: { hand: [-0.46, 1.36, -0.24], in: 'chest', elbow: [-1, 0, -0.6], fingers: [-0.2, 0.7, -0.4], palm: [0.4, 0, 1], shrug: [6, -10] } }],
+  [0.38, { curl: [0.3, 0.2], turn: [6, 10, 0], spine: [8, 16, -2], R: { hand: [-0.30, 1.86, 0.40], elbow: [-1, -0.2, 0], fingers: [0, 0.6, 1], palm: [0, -1, 0.5], shrug: [12, 14] } }],
+  [0.55, { curl: [0.3, 0], turn: [8, 14, 0], spine: [10, 18, -2], R: { hand: [-0.10, 1.52, 0.60], elbow: [-0.8, -0.6, 0], fingers: [0, -0.1, 1], palm: [0, -1, 0], shrug: [4, 16] } }], [0.95, STAND],
+], { base: STAND, marks: { release: 0.38 }, ...upper({ armL: 0.3, root: 0, pelvis: 0.3 }), blend: 0.12 });
 const washL = (x) => ({ hand: [x, 1.27, 0.42], elbow: [1, -0.4, -0.2], fingers: [-0.35, 0, 1], palm: [0, -1, 0] }), washR = (x) => ({ hand: [x, 1.31, 0.44], elbow: [-1, -0.4, -0.2], fingers: [0.35, 0, 1], palm: [0, -1, 0] });
 def('signalIncomplete', [
   [0, {}], [0.25, { curl: [0, 0], turn: [8, 0, 0], spine: [8, 0, 0], ...arms(washL(0.38), washR(-0.38)) }], [0.47, arms(washL(-0.09), washR(0.09))], [0.70, arms(washL(0.38), washR(-0.38))], [0.92, arms(washL(-0.09), washR(0.09))], [1.18, arms(washL(0.40), washR(-0.40))], [1.7, STAND],

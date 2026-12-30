@@ -1,6 +1,6 @@
 // Written by tools/motion/build.mjs from tools/motion/author/actions.mjs. Seconds.
 export const TIMES = {
-  throw: { dur: 0.85, release: 0.285, strike: 0.175 },
+  throw: { dur: 0.85, release: 0.24, strike: 0.14 },
   pumpfake: { dur: 0.55, sell: 0.3 },
   snap: { dur: 0.36, release: 0.1 },
   take: { dur: 0.6, contact: 0.34 },

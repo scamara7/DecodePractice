@@ -13,7 +13,8 @@ function inTheWay(cx, cy, cz, tx, ty, tz, m) {
   return clamp((rad + 0.22 - d) / 0.4, 0, 1);
 }
 
-/** Cost of a lens at (cx, cy, cz) for a man at h among men. 0 is a clean look. skip: ids that may be in the picture. */
+/** Cost of a lens at (cx, cy, cz) for a man at h among men. 0 is a clean look. skip: ids that may be in the picture; of two the second (who hit him) may be
+ *  beside the first, but not in front of him, and not lie at the feet of the camera. */
 export function lensCost(cx, cy, cz, h, men, skip, tanHalf = 0.35) {
   const up = (h.y ?? 1) > 0.62, head = up ? 1.72 : 0.45; let cost = 0; const vx = h.x - cx, vz = h.z - cz, L = Math.hypot(vx, vz) || 1;
   for (let i = 0; i < men.length; i++) {
@@ -23,6 +24,7 @@ export function lensCost(cx, cy, cz, h, men, skip, tanHalf = 0.35) {
     else { const along = (mx * vx + mz * vz) / L, side = Math.abs(mx * vz - mz * vx) / L; if (!low && cy < 2.3 && along > 0 && along < Math.min(3.4, L - 0.8) && side - 0.45 < along * tanHalf) cost += 1.6 * (1 - along / 4); } // a back that fills the edge of the picture
     cost += inTheWay(cx, cy, cz, h.x, head, h.z, m) * 3 + inTheWay(cx, cy, cz, h.x, head * 0.68, h.z, m) * 2 + inTheWay(cx, cy, cz, h.x, 0.25, h.z, m) * 0.6;
   }
+  const own = skip?.length > 1 ? men[skip[0]] : null, two = own && men[skip[1]]; if (two) cost += inTheWay(cx, cy, cz, own.x, head * 0.68, own.z, two) * 1.5 + 3 * clamp(1.4 - Math.hypot(two.x - cx, two.z - cz) / 2.2, 0, 1);
   return cost;
 }
 

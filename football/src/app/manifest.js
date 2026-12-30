@@ -130,7 +130,7 @@ export const START = {
  "src/render/director.js": 35979,
  "src/render/field.js": 40237,
  "src/render/framing.js": 5089,
- "src/render/fx.js": 13703,
+ "src/render/fx.js": 15112,
  "src/render/ground.js": 14859,
  "src/render/kick-shots.js": 3545,
  "src/render/lights.js": 19437,

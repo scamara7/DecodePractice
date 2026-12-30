@@ -51,3 +51,13 @@ test('after the whistle: nobody stops dead or stands about in a stance, everyone
   assert.ok(hands > 20, `ticks hand in hand: ${hands}`); assert.ok(hard / steps < 0.01, `${hard} hard stops in ${steps} steps`); assert.ok(ready / men < 0.02, `${ready} of ${men} in a ready stance`);
   assert.ok(poses.size >= 3, [...poses].join(' ')); assert.ok(left.size >= 8, `different moments to go: ${left.size}`); assert.ok(paces.size >= 6, `different paces: ${paces.size}`);
 });
+
+test('no huddle: a second after the whistle they are on their way back to their own side, apart from each other', async () => {
+  const { scenario } = await import('../src/football/scenario.js'); let stand = 0, tight = 0, n = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = scenario({ seed, off: ['izr', 'stick', 'duo', 'levels'][seed % 4], def: ['c3sky', 'c1', 'c2'][seed % 3], spot: 40, settings: { fast: false, user: null, auto: true, quick: true, quarterLen: 900, difficulty: 'pro' } }), g = s.game; g.snap(); for (let k = 0; k < 900 && g.phase === 'live'; k++) { s.step(); s.takeEvents(); }
+    for (let k = 0; k < 90 && g.phase === 'dead' && g.phaseT < 1.25; k++) { s.step(); s.takeEvents(); } if (g.phase !== 'dead') continue; n++;
+    const up = s.players.filter((e) => e.onField && e.state === 'up' && !e.body); for (const e of up) { if (Math.hypot(e.v.x, e.v.z) < 0.4) stand++; for (const o of up) if (o.id > e.id && Math.hypot(e.p.x - o.p.x, e.p.z - o.p.z) < 1) tight++; }
+  }
+  console.log(`# ${n} plays, ${(stand / n).toFixed(1)} stand still, ${(tight / n).toFixed(1)} pairs closer than a metre`); assert.ok(n >= 8); assert.ok(stand / n < 6, 'they stand about'); assert.ok(tight / n < 4, 'they crowd each other');
+});

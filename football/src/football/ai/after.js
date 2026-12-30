@@ -71,6 +71,18 @@ function place(sim, e, out) {
   const lim = FIELD.END_Z - 1.5; out.z = clamp(out.z, -lim, lim); return out;
 }
 
+/**
+ * Where he goes when nobody huddles: to his own side of the ball, spread out, in the order in which they stand now, so that nobody has
+ * to go through a team mate. After a kick or when the ball changes hands both teams leave for their benches.
+ */
+function home(sim, e, out) {
+  const g = sim.game, p = sim.play, r = g.result; if (!sim.settings.quick || !r) return place(sim, e, out);
+  if (p.lanesOf !== r) { p.lanesOf = r; p.lanes = []; for (const t of [0, 1]) sim.players.filter((q) => q.onField && q.team === t).sort((a, b) => a.p.x - b.p.x || a.id - b.id).forEach((q, k, all) => { p.lanes[q.id] = k - (all.length - 1) / 2; }); }
+  const k = p.lanes[e.id] ?? 0, by = r.by >= 0 ? sim.players[r.by].p : sim.ball.p, lim = FIELD.END_Z - 1.5, side = (e.team === p.offTeam ? -1 : 1) * p.dir;
+  if (r.kick || r.turnover) { out.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W + 1); out.z = clamp(by.z * 0.7 + k * 1.7, -24, 24); out.yaw = headingOf(-out.x, 0); return out; }
+  out.x = clamp(by.x * 0.8 + k * 2.4, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); out.z = clamp(by.z + side * (5 + 3.5 * own(e, g, 13)), -lim, lim); out.yaw = side > 0 ? headingOf(0, -p.dir) : headingOf(0, p.dir); return out;
+}
+
 /** The whistle: everybody lets go of everybody. Two men who were locked up push off each other and take a step back. */
 function loose(sim, e) {
   e.block = e.rush = e.tackle = null; if (e.hold) letGo(sim, e.hold, false); if (!e.engaged) return;
@@ -87,14 +99,22 @@ function gently(e, dt) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hyp
 const unhurried = (e, h, most = 0.05) => e.yaw + clamp(wrap(h - e.yaw), -most, most);
 /** Walks or jogs somewhere like a man with time: gathers speed over a few steps and comes round while he goes. */
 function stroll(e, x, z, v, yaw = null) {
-  const h = headingOf(x - e.p.x, z - e.p.z), a = Math.abs(wrap(h - e.yaw)), top = v * (1 - 0.8 * smoothstep(0.7, 2.1, a)); e.ai.pace = Math.min(top, (e.ai.pace ?? hypot2(e.v.x, e.v.z)) + 0.045);
-  return seek(e, x, z, Math.min(e.ai.pace, 2.1 * Math.sqrt(hypot2(x - e.p.x, z - e.p.z))), { stop: true, yaw: yaw === null ? unhurried(e, h, 0.065) : unhurried(e, yaw, 0.065), sprint: 0 });
+  const h = headingOf(x - e.p.x, z - e.p.z), a = Math.abs(wrap(h - e.yaw)), top = v * (1 - 0.8 * smoothstep(0.7, 2.1, a)); e.ai.pace = Math.min(top, (e.ai.pace ?? hypot2(e.v.x, e.v.z)) + 0.055);
+  return seek(e, x, z, Math.min(e.ai.pace, 2.1 * Math.sqrt(hypot2(x - e.p.x, z - e.p.z))), { stop: true, yaw: unhurried(e, yaw ?? h, 0.08), sprint: 0 });
 }
 /** Runs it out: shorter and shorter steps round whoever stands there, never a dead stop. False once he has slowed to a walk. */
 function coast(sim, e, rate, dt) {
   const s = hypot2(e.v.x, e.v.z); let v = e.ai.run = Math.min(e.ai.run ?? s, s + 0.4) - rate * dt; if (v < 0.8 || s < 0.5) { e.ai.pace = Math.max(0, Math.min(s, v)); return false; }
   for (const o of sim.players) if (o !== e && o.onField && lies(o)) { const x = o.p.x - e.p.x, z = o.p.z - e.p.z, d = hypot2(x, z); if (d < 2.4 && x * e.v.x + z * e.v.z > 0.5 * d * s) v = e.ai.run = Math.min(v, Math.max(0.6, (d - 1) * 2.4)); } // not into the pile
   const lim = FIELD.END_Z - 1.2; _p.x = clamp(e.p.x + e.v.x / s * 3, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); _p.z = clamp(e.p.z + e.v.z / s * 3, -lim, lim); if (v > 2) skirt(sim, e, _p); seek(e, _p.x, _p.z, v, { sprint: 0 }); return true;
+}
+
+/** Runs it out past the heap, never into it, and bends toward his own side, slower with every step. False once he only walks. */
+function runOut(sim, e, bx, bz, rate, dt) {
+  const s = hypot2(e.v.x, e.v.z), g = sim.game; let v = e.ai.run = Math.min(e.ai.run ?? s, s + 0.4) - rate * dt; if (v < 1.6 || s < 0.8) { e.ai.pace = Math.max(0, Math.min(s, v)); return false; }
+  const goes = headingOf(e.v.x, e.v.z), x = bx - e.p.x, z = bz - e.p.z, d = hypot2(x, z) || 1, heap = headingOf(x, z), off = wrap(goes - heap), pass = Math.asin(Math.min(1, (2.3 + 1.6 * own(e, g, 12)) / d)); home(sim, e, _p);
+  const h = d < 9 && Math.abs(off) < pass ? heap + (off || (e.id % 2 ? 1 : -1) * 0.01 > 0 ? 1 : -1) * pass : goes + clamp(wrap(headingOf(_p.x - e.p.x, _p.z - e.p.z) - goes), -0.8, 0.8), lim = FIELD.END_Z - 1.2;
+  _p.x = clamp(e.p.x + Math.sin(h) * 3, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); _p.z = clamp(e.p.z + Math.cos(h) * 3, -lim, lim); if (v > 2) skirt(sim, e, _p, -1, 1.0); seek(e, _p.x, _p.z, v, { sprint: 0 }); return true;
 }
 
 /** Who pulls whom up: the nearest man on his feet goes to a team mate lying there, to the one with the ball first. [{ on, by, done }] */
@@ -143,7 +163,7 @@ function help(sim, e, o, q, t, dt) {
  */
 function room(sim, e, skip = -1) {
   let x = 0, z = 0; for (const o of sim.players) {
-    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 0.95, k = 1.6;
+    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.25, k = 1.5;
     if (flat) { // the line from his feet to his helmet
       let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (o.state === 'getup' ? 1 - 0.8 * clamp01(o.stateT) : 1), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
       const ux = bx - ax, uz = bz - az, u = clamp01(((e.p.x - ax) * ux + (e.p.z - az) * uz) / (ux * ux + uz * uz || 1)); px = ax + ux * u; pz = az + uz * u; r = 0.85; k = 4;
@@ -239,25 +259,25 @@ function act(sim, e, dt) {
       if (!e.ai.calm) relax(e, g); hold(e, unhurried(e, face, 0.12)); if (!e.ai.cheered && mine < 2.6 && (e.id + g.playNo) % 3 !== 0) cheer(e, ['joyJump', 'joyPump', 'armsUp', 'joyLoud', 'joyPound'][Math.floor(own(e, g, 17) * 5)], { turn: g.playNo }); return;
     }
   }
-  // The rest. He runs it out, stands and looks where the ball went down, then goes back: one walks, one jogs, one has his hands on his hips.
-  if (t < 0.06 + own(e, g, 1) * 0.3 && !e.ai.calm) return;
+  // The rest. He runs it out and goes back: one walks, one jogs, one has his hands on his hips; a few who are not in the way stand and look.
+  if (t < 0.05 + own(e, g, 1) * 0.15 && !e.ai.calm) return;
   const beaten = hero && e.team !== H.team && WORTH[H.kind] > 1, tired = weary(e), big = clamp01((e.mass - 100) / 35), by = r && r.by >= 0 ? sim.players[r.by] : null, bx = by ? by.p.x : sim.ball.p.x, bz = by ? by.p.z : sim.ball.p.z, near = hypot2(bx - e.p.x, bz - e.p.z);
   if (!e.ai.calm) {
-    eyes(e, bx, 0.8, bz, 0.8); if (coast(sim, e, 2.6 + 3.4 * own(e, g, 2), dt)) return; relax(e, g, beaten);
+    eyes(e, bx, 0.8, bz, 0.8); if (runOut(sim, e, bx, bz, 3 + 3 * own(e, g, 2), dt)) return; relax(e, g, beaten);
   }
   if (beaten) { // the moment belongs to the others: head down, away from it
     const dx = e.p.x - hero.p.x, dz = e.p.z - hero.p.z, d = hypot2(dx, dz) || 1; if (d < 11 && t > 0.2 + 0.5 * own(e, g, 3)) {
       const lim = FIELD.END_Z - 1.5; _p.x = clamp(e.p.x + dx / d * 5, -FIELD.HALF_W, FIELD.HALF_W); _p.z = clamp(e.p.z + dz / d * 3 - Math.sign(hero.p.z) * 4, -lim, lim); skirt(sim, e, _p, -1, 1.0); stroll(e, _p.x, _p.z, 1.4 + 0.9 * own(e, g, 9)); eyes(e, e.p.x + Math.sin(e.yaw) * 2.2, 0.2, e.p.z + Math.cos(e.yaw) * 2.2, 0.8); return;
     }
   }
-  const stay = 0.75 + own(e, g, 3) * 1.7 + (near < 4 ? 0.35 : 0) + (e.ai.off ? 0.2 : 0);
+  const quick = sim.settings.quick && !over, stay = quick ? (e.ai.off ? 0.45 : 0.1) + (own(e, g, 3) < 0.3 && near > 2.6 ? 1.2 * own(e, g, 5) : 0) : 0.75 + own(e, g, 3) * 1.7 + (near < 4 ? 0.35 : 0) + (e.ai.off ? 0.2 : 0);
   if (t < stay) {
     const h = headingOf(bx - e.p.x, bz - e.p.z); if (own(e, g, 4) < 0.16) eyes(e, e.p.x * 0.5, 15, g.dir * 75, 0.7); else eyes(e, bx, by && lies(by) ? 0.5 : 1.4, bz, 0.9);
     const off = e.ai.off; if (off && hypot2(off.x - e.p.x, off.z - e.p.z) > 0.15) { seek(e, off.x, off.z, 1.1, { stop: true, yaw: e.yaw, sprint: 0 }); return; } // off his man
     if (near < 1.55 && by && lies(by)) { seek(e, e.p.x - Math.sin(h) * 0.8, e.p.z - Math.cos(h) * 0.8, 0.9, { yaw: unhurried(e, h), sprint: 0 }); return; }            // gives them room
     hold(e, unhurried(e, h, 0.035)); return;
   }
-  if (over) { _p.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W - 2); _p.z = clamp(e.p.z, -12, 12); _p.yaw = 0; } else place(sim, e, _p); const d = hypot2(_p.x - e.p.x, _p.z - e.p.z), yaw = _p.yaw;
+  if (over) { _p.x = (e.team === 0 ? -1 : 1) * (FIELD.HALF_W - 2); _p.z = clamp(e.p.z, -12, 12); _p.yaw = 0; } else home(sim, e, _p); const d = hypot2(_p.x - e.p.x, _p.z - e.p.z), yaw = _p.yaw;
   if (d < 0.4) { hold(e, unhurried(e, yaw)); return; } if (d > 1.5) skirt(sim, e, _p, -1, 1.0);
   const walks = beaten || own(e, g, 4) < 0.28 + 0.3 * big + 0.4 * tired; stroll(e, _p.x, _p.z, walks && d < 16 ? 1.15 + 0.6 * own(e, g, 9) : 2.3 + 1.2 * own(e, g, 9), d < 1.3 ? yaw : null);
   if (beaten) eyes(e, e.p.x + Math.sin(e.yaw) * 2.2, 0.2, e.p.z + Math.cos(e.yaw) * 2.2, 0.8); else eyes(e, sim.ball.p.x, 1.2, sim.ball.p.z, 0.4);

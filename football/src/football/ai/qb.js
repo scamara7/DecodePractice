@@ -17,7 +17,7 @@ const UNDER = { three: 4.2, five: 6.6, seven: 8.6 };
 
 export function qbBrain(sim, e, dt) {
   const play = sim.play, a = e.ai, off = play.off;
-  if (!e.hasBall) return hold(e);
+  if (!e.hasBall) return carryOut(sim, e);
   if (play.throwing) return releasing(sim, e);
   if (off.kind === 'run' && !a.runner) return off.option ? optionPasser(sim, e) : giveIt(sim, e, off);
   const user = sim.settings.user === e.team;
@@ -77,6 +77,14 @@ export function qbBrain(sim, e, dt) {
       if (sim.rng.ai.chance(0.08 + 0.34 * legsOf)) { a.runner = true; return; } if (sim.rng.ai.chance(QT.away * (0.5 + 0.7 * aware))) return throwAway(sim, e);
     }
   } else if (press.p < 0.35) a.hurry = undefined;
+}
+
+/** The ball is gone. After a hand-off he plays on as if he still had it: away from the run and a little deeper, then he trots after the play. After a throw he watches it. */
+function carryOut(sim, e) {
+  const play = sim.play, a = e.ai, c = sim.carrier(), dir = play.dir; if (!c || c.team !== e.team || !c.ai.runner || play.off.kind !== 'run') return hold(e);
+  if (a.away === undefined) { a.away = Math.sign(e.p.x - c.p.x) || 1; if (Math.abs(play.holeU) > 2) a.away = -Math.sign(play.holeU) * (sim.toWorld(1, 0, _q).x > play.ballX ? 1 : -1); a.gone = play.t; }
+  const t = play.t - a.gone; if (t < 1.05) return void seek(e, e.p.x + a.away * 4, e.p.z - dir * (t < 0.6 ? 1.1 : -0.4), 5.4);
+  eyes(e, c.p.x, 1.2, c.p.z); seek(e, e.p.x + (c.p.x - e.p.x) * 0.3, c.p.z - dir * 7, 2.6, { stop: true, yaw: yawTo(e, c.p.x, c.p.z) });
 }
 
 /** A run: open to the back and put the ball in his belly, toss it to him, or go himself. */

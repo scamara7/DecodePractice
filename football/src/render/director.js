@@ -5,7 +5,7 @@
 // Gameplay shots serve the player first. Each of them names the men who matter in this moment, the most important first, and
 // says from which side and how steeply it looks; src/render/framing.js answers with the closest place from which they all stand
 // in the free part of the glass: under the score, clear of the thumbs. So nobody is ever smaller than he has to be.
-import { clamp, clamp01, lerp, damp, smooth, wrap, DEG } from '../core/math.js';
+import { clamp, clamp01, lerp, damp, smooth, smoothstep, wrap, DEG } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
 import { KICK_SHOTS } from './kick-shots.js';
 import { Framing } from './framing.js';
@@ -102,8 +102,10 @@ const SHOTS = {
   },
   // He chooses the next play: both lines at the ball, seen from behind his own men, over the cards that lie along the lower edge. side -1: his men are the defense.
   line(c, s) {
-    const tall = TALL(c), big = BIG(c), w = tall ? PICK.tall : big ? PICK.wide : PICK.short, d = c.dir * s.side, mine = s.side > 0, me = mine ? c.qb || c.ball : c.user || c.ball, k = Math.min(12, s.t) * 0.006;
-    _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(me, tall ? PICK.me : w); if (mine && c.deep) F.man(c.deep, w); F.man(_h, w); return hold(c, s, d > 0 ? k : Math.PI - k, tall ? -0.30 : big ? -0.17 : -0.20, tall ? 58 : big ? 38 : 42, tall ? 8.4 : 8.2, tall ? 13 : 14, 3, ZERO, { keep: 4, most: 17, hy: tall ? 0.3 : 0.4 });
+    const tall = TALL(c), big = BIG(c), near = tall && c.chosen, w = tall ? (near ? PICK.near : PICK.tall) : big ? PICK.wide : PICK.short, d = c.dir * s.side, mine = s.side > 0, q = c.qb || c.ball, b = mine ? c.deep : null;
+    const k = Math.min(12, s.t) * 0.006 + (b && Math.abs(b.x - q.x) < 0.8 && Math.abs(b.z - q.z) > 2.5 ? 0.15 : 0); // (a back straight behind the quarterback: a step to the side, and both are seen)
+    _h.x = c.ballX; _h.z = c.losZ + d * 1.2; F.clear().man(mine ? q : c.user || c.ball, tall ? (near ? PICK.midst : PICK.mid) : w); if (b) F.man(b, w); F.man(_h, w);
+    return hold(c, s, d > 0 ? k : Math.PI - k, tall ? -0.30 : big ? -0.17 : -0.20, tall ? 58 : big ? 38 : 42, near ? 6.6 : tall ? 8.4 : 8.2, near ? 10.5 : tall ? 13 : 14, 3, ZERO, { keep: 4, most: 17, hy: tall ? 0.3 : 0.4 });
   },
   // The ball is in the air, and the camera flies with it: the man who runs under it, where it comes down, who goes with him. Small at first, large when it is there.
   air(c, s) {
@@ -185,7 +187,7 @@ const SHOTS = {
   },
   // Replay: the same, but the angle is chosen for the whole clip and the camera pans with the action.
   replay(c, s) {
-    const h = c.heroes[0] || c.ball, L = s.look || HERO, V = c.heroV || ZERO, g = c.heroes[1], x = g ? lerp(h.x, g.x, 0.4) : h.x, z = g ? lerp(h.z, g.z, 0.4) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
+    const h = c.heroes[0] || c.ball, L = s.look || HERO, V = c.heroV || ZERO, g = c.heroes[1], w = g ? 0.4 * (1 - smoothstep(TALL(c) ? 0.6 : 1.2, TALL(c) ? 1.5 : 2.6, Math.hypot(g.x - h.x, g.z - h.z))) : 0, x = w ? lerp(h.x, g.x, w) : h.x, z = w ? lerp(h.z, g.z, w) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
     if (L.fixed) return out(L.x, L.h, L.z, x, 1.0, z, L.lens ? clamp(L.lens / Math.max(6, Math.hypot(L.x - x, L.z - z)), 8, 60) : L.fov, 7, 0, 0, 0.5, L.sx || 0, L.sy || 0);
     return out(x + Math.sin(a) * L.r, L.h, z + Math.cos(a) * L.r, x, clamp((h.y || 1) * 0.6 + 0.45, 0.5, 1.6), z, L.fov, 7, V.x, V.z, L.r > 9 ? 0.15 : 0.5, L.sx || 0, L.sy || 0);
   },
@@ -208,7 +210,7 @@ const SHOTS = {
   // Anywhere a scene wants it: s.path(t, ctx, out) does the work (src/app/show.js).
   scene(c, s) { return s.path ? s.path(s.t, c, out) : SHOTS.aerial(c, s); },
 };
-const PICK = { tall: [-0.80, 0.80, -0.30, 0.50], me: [-0.36, 0.36, -0.30, 0.50], short: [-0.80, 0.80, -0.30, 0.47], wide: [-0.80, 0.80, -0.32, 0.74] }; // what the cards leave free
+const PICK = { tall: [-0.80, 0.80, -0.30, 0.50], near: [-0.80, 0.80, -0.52, 0.50], /* the cards are gone: the camera moves in until the snap */ mid: [-0.36, 0.36, -0.30, 0.50], midst: [-0.36, 0.36, -0.52, 0.50], /* the passer stays in the middle */ short: [-0.80, 0.80, -0.30, 0.47], wide: [-0.80, 0.80, -0.32, 0.74] }; // what the cards leave free
 const ZERO = { x: 0, z: 0 }, _h = { x: 0, z: 0 }, AIR = [-0.62, 0.50, -0.62, 0.40], OVER = [-0.80, 0.56, -0.40, 0.47], HERO = { az: 0.6, r: 5.8, h: 1.25, fov: 34 };
 export const SHOT_NAMES = Object.keys(SHOTS);
 
@@ -273,7 +275,7 @@ export class Director {
       if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000 * ctx.aspect, 1000, -sx * 500 * ctx.aspect, sy * 500, 1000 * ctx.aspect, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix(); // (three sets the aspect from the offset, so it has to be a true one)
     }
     c.updateMatrixWorld();
-    const see = this.seen; see.length = 0; if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); } s.sight.update(dt, W.on && see.length > 0, ctx.over, p, f.yaw.x, see, ctx.all || ctx.men || see, cut);
+    const see = this.seen; see.length = 0; if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(this.shot === 'line' && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); } s.sight.update(dt, W.on && see.length > 0, ctx.over, p, f.yaw.x, see, ctx.all || ctx.men || see, cut);
   }
   /** How far each man lets the light through, because he stands in front of the one who matters: 0 solid .. 1 gone. */
   get veil() { return this.s.sight.veil; }

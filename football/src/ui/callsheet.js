@@ -19,11 +19,11 @@ export const playHTML = (p, side, n, { flip = false, why = '', attr = 'data-play
 
 /** How many lie on the table: one for each thumb button. */
 const HAND = 4, DRAG = 34, GUARD = 140; // pixels that make a swipe; ms in which a bouncing thumb is not a second tap
-const pickHTML = (x, side, n, flip, best) => `<button class="pick${best && n === 0 ? ' hl' : ''}" data-play="${esc(x.play.id)}" data-focus data-pad="${THUMB[n]}"${n === 0 ? ' data-default' : ''}>${hint(THUMB[n], DIGIT[n])}${artOf(x.play, side, { flip, w: 176, h: 66 })}<span><b>${esc(x.play.name)}</b><i>${esc(x.play.note || where(x.play, side))}</i></span></button>`;
+const pickHTML = (x, side, n, flip, best) => `<button class="pick${best && n === 0 ? ' hl' : ''}" data-play="${esc(x.play.id)}" data-focus data-pad="${THUMB[n]}"${n === 0 ? ' data-default' : ''}>${hint(THUMB[n], DIGIT[n])}${artOf(x.play, side, { flip, w: 176, h: 66 })}<span><b${x.play.name.length > 14 ? ' class="long"' : ''}>${esc(x.play.name)}</b><i>${esc(x.play.note || where(x.play, side))}</i></span></button>`;
 
 export function createCallSheet(env, bus) {
   const el = node(`<section class="sheet" aria-label="Plays">
-    <button class="was" data-ref="was" data-ui="why" data-focus data-pad="RT"></button>
+    <div class="was" data-ref="was"></div>
     <nav class="tabs" data-ref="tabs"></nav>
     <div class="sheet-t"><button class="tool" data-ref="flip" data-sheet="flip" data-focus data-pad="LT" aria-label="Flip the plays">${hint('LT', 'Digit5')}${icon('flip')}</button><button class="tool give" data-ui="giveback" data-focus data-pad="LT">${hint('LT', 'Digit5')}Get the ball back${icon('next')}</button>
       <button class="tool" data-ui="timeout" data-focus data-pad="BACK" aria-label="Timeout">${hint('BACK', 'KeyT')}<i class="tos" data-ref="tos"><s></s><s></s><s></s></i>Timeout</button></div>
@@ -48,7 +48,7 @@ export function createCallSheet(env, bus) {
   /** The last play in one line. A tap on it tells why. */
   function was(x) {
     c.hasWas(!!x); if (!x) return; const y = typeof x.yards === 'number' ? Math.round(x.yards) : null; c.tone(x.tone || 'info');
-    c.was(`${y === null ? '' : `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>`}<span>${esc(x.title)}</span><i>${esc(x.coach || '')}</i>${x.coach || x.gauges?.length ? `<em>${hint('RT', 'Digit6')}Why${icon('next')}</em>` : ''}`);
+    c.was(`${y === null ? '' : `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>`}<span>${esc(x.title)}</span><i>${esc(x.coach || '')}</i>${x.coach || x.gauges?.length ? `<button class="see" data-ui="replay" data-focus aria-label="Replay">${icon('replay')}</button><button data-ui="why" data-focus data-pad="RT">${hint('RT', 'Digit6')}Why${icon('next')}</button>` : ''}`);
   }
   /** Four plays, and dots for how many more there are. */
   function render() {

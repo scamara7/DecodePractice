@@ -97,11 +97,12 @@ def head():
     face = pads.ramp(v[:, 2], 0.045, 0.085) * pads.ramp(v[:, 1], 1.625, 1.655) * (1 - pads.ramp(v[:, 1], 1.800, 1.825))
     face = np.maximum(face, 0.6 * pads.ramp(np.abs(v[:, 0]), 0.076, 0.082) * pads.ramp(v[:, 1], 1.70, 1.72))      # ears
     face = np.maximum(face, 0.35 * pads.ramp(v[:, 1], 1.79, 1.82))
-    lv, o = [], 2
-    for n in (2300, 600, 150):
+    lv, o, skull = [], 2, (v, F.vertex_normals(v, tri), cKDTree(v))
+    for n in (2300, 600, 190):
         a, t = thin(v, tri, n, face)
         good = np.linalg.norm(np.cross(a[t[:, 1]] - a[t[:, 0]], a[t[:, 2]] - a[t[:, 0]]), axis=1) > 1e-10
         a, t = cloth.compact(a, t[good])
+        a = np.where(a[:, 1:2] > 1.74, _out(a, skull, 0.0, 1.0), a)             # few triangles have corners outside the skull, which would come through the helmet
         lv.append((a, t, np.stack([np.full(len(a), -1.0), (o + np.arange(len(a))) / 10000], 1)))
         o += len(a)
     return Part(lv[0][0], lv[0][1], SKIN, lv[0][2], None, 'head', levels=lv)
@@ -253,7 +254,7 @@ def jersey():
     m, tri = cloth.largest_piece(m, tri)
     v, loose = (over_belt(x.copy(), m[:, 6]) for x in (m[:, :3], m[:, 3:6]))
     neck = np.where((v[:, 1] > 1.46) & (np.abs(v[:, 0]) < 0.17), np.clip(pads.collar(v[:, 0], v[:, 1], v[:, 2]), 0, 0.05), 0.05)
-    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 400), 'jersey', hem=0.012, edge=edge_jersey)
+    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 540), 'jersey', hem=0.012, edge=edge_jersey)
     p.loose = loose
     return p
 
@@ -378,7 +379,7 @@ def socks():
         for k in (0.5, -0.52):
             v = np.where(rim[:, None], v, v + k * (A @ v - v))
     u, seam = leg_coord(v)
-    p = Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 64), 'legs')
+    p = Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 84), 'legs')
     # slack knit gathers in rings above the shoe
     s, n = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R')), F.vertex_normals(v, tri)
     a = np.arctan2(v[:, 2] + 0.01, np.abs(v[:, 0]) - 0.17)
@@ -495,6 +496,27 @@ def shoes():
 
 
 # --- helmet ---------------------------------------------------------------------------------------------------------
+def dome(l):
+    """The helmet of the middle (1) and the far (2) model: a net on its smooth skin with the opening for the face, and in the
+    middle also the cushions. Thinned from its vents and walls it would have dents at the brow and a point on top."""
+    M, K = ((26, 15), (16, 9))[l - 1]
+    el, az = np.meshgrid(np.linspace(np.pi / 2, -np.pi / 2, K + 1), np.arange(M) * 2 * np.pi / M, indexing='ij')
+    d, r = np.stack([np.cos(el) * np.sin(az), np.sin(el), np.cos(el) * np.cos(az)], -1).reshape(-1, 3), np.full(((K + 1) * M, 1), 0.13)
+    for _ in range(30):
+        r -= H.skin(*(H.C + d * r).T)[:, None]
+    a, v = np.arange(K * M), H.C + d * r
+    b = a // M * M + (a + 1) % M
+    tri = np.concatenate([np.stack([a, a + M, b], 1), np.stack([b, a + M, b + M], 1)])
+    tri = tri[np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1) > 1e-10]
+    v, tri = cloth.compact(*cut(v, tri, -H.opening(v[:, 1], v[:, 2])))
+    u = np.zeros(len(v))
+    if l == 1:
+        p = cached('shell')
+        w, t = cloth.compact(*thin(p.v, p.tri[(p.uv[p.tri, 0] < -0.04).all(1)], 190))
+        v, tri, u = np.concatenate([v, w]), np.concatenate([tri, t + len(v)]), np.concatenate([u, np.full(len(w), -0.05)])
+    return v, tri, np.stack([u, np.abs(v[:, 0])], 1)
+
+
 def shell():
     """uv: distance to the smooth outer skin (0 outside, negative within the wall, -0.05 = a cushion), distance from the middle."""
     g, s, o = H.shell_field()
@@ -817,8 +839,8 @@ def hair():
     return Part(lv[0], lv[1], HAIR, lv[2], None, 'head', levels=[lv])
 
 
-def _out(p, mesh, gap):
-    """Pushes points out of a closed surface until they are gap away from it."""
+def _out(p, mesh, gap, hug=0.0):
+    """Pushes points out of a closed surface until they are gap away from it, and draws those that stand off back to it by up to hug."""
     v, n, tree = mesh
     d, i = tree.query(p, k=6)
     w = np.exp(-(d / 0.010) ** 2) + 1e-9
@@ -826,7 +848,7 @@ def _out(p, mesh, gap):
     h = np.einsum('ij,ij->i', w, np.einsum('ijk,ijk->ij', p[:, None] - v[i], n[i]))
     m = np.einsum('ij,ijk->ik', w, n[i])
     m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
-    return p + m * np.where(np.abs(h) < 0.05, np.maximum(gap - h, 0), 0)[:, None]
+    return p + m * np.where(np.abs(h) < 0.05, np.maximum(gap - h, -hug), 0)[:, None]
 
 
 def locks():
@@ -843,26 +865,32 @@ def locks():
     for crown, count in ((0, 64), (1, 84)):
         for k in range(count):
             side = 1 if k % 2 else -1
-            if crown:
-                a, y = side * (0.95 + 2.15 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.05)), 1.785 + 0.093 * rng.uniform(0, 1) ** 0.7
+            if crown:                             # rooted all over the scalp, combed back from the brow and lying on it
+                a, up = side * np.pi * ((k // 2 * 0.618) % 1.0), ((k // 2 + 0.5) / (count // 2)) ** 0.75
+                y = (low := hairline(np.abs(a)) + 0.008) + (1.8755 - low) * up
             else:
                 a, y = side * (1.95 + 1.18 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.03)), rng.uniform(1.700, 1.735)
             d = np.array([np.sin(a), 0, np.cos(a)])
-            p = S[tree.query([0.09 * d[0] * (1 - 0.6 * (y > 1.84)), y, 0.02 + 0.11 * d[2] * (1 - 0.6 * (y > 1.84))])[1]].copy()
-            size, steps = (rng.uniform(0.17, 0.26) if crown else rng.uniform(0.10, 0.19) + 0.03 * (np.abs(a) > 2.6)), 14
-            sway, wave = np.array([0.25 * d[0], 0, -0.30]), rng.uniform(0, 6.28, 2)
-            path, go = [p], d * 0.5 + rng.normal(0, 0.12, 3) + [0, -0.3 if crown else -1, 0]
+            flat = np.sqrt(max(1 - ((y - 1.775) / 0.106) ** 2, 0.02)) if crown else 1 - 0.6 * (y > 1.84)
+            p = S[tree.query([0.09 * d[0] * flat, y, 0.02 + 0.11 * d[2] * flat])[1]].copy()
+            front = np.interp(p[2], [-0.03, 0.07], [0, 1]) if crown else 0
+            size, steps = (rng.uniform(0.17, 0.24) + 0.10 * front if crown else rng.uniform(0.10, 0.19) + 0.03 * (np.abs(a) > 2.6)), 14 + 6 * crown
+            sway, wave = np.array([0.12 * d[0], 0, -0.55]), rng.uniform(0, 6.28, 2)
+            comb = np.array([side * rng.uniform(-0.10, 0.50), 0.0, -1.0]) * (0.35 + front)
+            path, go = [p], (comb if crown else d * 0.5 + [0, -1, 0]) + rng.normal(0, 0.12, 3)
             for _ in range(steps):
-                go = go * 0.70 + np.array([0.10 * np.sin(wave[0] + 0.9 * _), -0.55, 0.06 * np.sin(wave[1] + 0.8 * _)]) + sway * 0.25 + rng.normal(0, 0.05, 3)
+                lies = np.interp(path[-1][1], [1.765, 1.80], [0, 1]) if crown else 0
+                go = go * 0.70 + np.array([0.10 * np.sin(wave[0] + 0.9 * _), -0.55, 0.06 * np.sin(wave[1] + 0.8 * _)]) + sway * 0.25 * (1 - lies) + comb * 0.6 * lies * np.interp(path[-1][2], [-0.07, 0.0], [0, 1]) + rng.normal(0, 0.05, 3)
                 go /= np.linalg.norm(go)
                 q = (path[-1] + go * size / steps)[None]
+                rest = 0.0040 + 0.0045 * (k // 2 % 3) if crown else 0.0070 + 0.0050 * (k % 3)
                 for _ in range(2):
-                    q = _out(_out(q, solid[1], 0.0070 + 0.0050 * (k % 3)), solid[0], 0.0085 + 0.0060 * (k % 3))
+                    q = _out(_out(q, solid[1], rest, 0.010 * lies), solid[0], 0.0085 + 0.0060 * (k % 3))
                 go = q[0] - path[-1]
                 go /= np.linalg.norm(go)
                 path.append(q[0])
             path = np.array(path)
-            r = rng.uniform(0.0046, 0.0066)
+            r = rng.uniform(0.0056, 0.0076) if crown else rng.uniform(0.0046, 0.0066)
             for l, (sides, segs, wide) in enumerate(((4, 6, 1.0), (3, 3, 1.7))):
                 if l and (crown or k % 2 != (k // 2) % 2):
                     continue

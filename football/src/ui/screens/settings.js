@@ -39,13 +39,14 @@ export function createSettings(env, bus) {
       bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.');
       row('Hold the frame rate', toggle('dynamicRes', s.dynamicRes), 'Softens the picture for a moment instead of dropping frames.');
       row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps));
-      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how fast it runs here: graphics chip, picture size, time per picture. Nothing about you, and only the owner of this page can read it.');
+      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how it runs here: graphics chip, picture size, time per picture, one small picture of the field. Nothing about you, and only the owner of this page can read it.');
       row('Camera', segment('camera', CAMERAS, s.camera, 'cams'), (CAMERAS.find((c) => c.id === s.camera) || CAMERAS[0]).detail);
       bar('Camera height', 'camHeight'); bar('Camera shake', 'shake');
     },
     game() {
       row('Game speed', segment('pace', [{ id: 'auto', label: 'Auto' }, { id: 'real', label: 'Real' }, { id: 'quick', label: 'Quick' }, { id: 'fast', label: 'Fast' }], s.pace), 'Auto: a little faster than life in a quick game. Reading a defense always takes as long as it takes.');
       row('Their ball', segment('defense', [{ id: 'auto', label: 'Auto' }, { id: 'all', label: 'Every play' }, { id: 'big', label: 'Big downs' }, { id: 'none', label: 'Offense only' }], s.defense), 'What you do not play is told in three seconds. Big downs: third, fourth, and inside your 20. From the next game on.');
+      row('Hits', segment('contact', [{ id: 'real', label: 'Real' }, { id: 'big', label: 'Big' }], s.contact), 'Big throws a man further than life does. Who wins and how many yards it costs stays the same.');
       bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.');
       row('Read clock', toggle('readClock', s.readClock), 'When each receiver makes his cut.');
       row('Brackets show who is open', toggle('openness', s.openness), 'Off: only on the man you are looking at.');

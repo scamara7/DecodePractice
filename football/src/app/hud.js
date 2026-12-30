@@ -36,7 +36,7 @@ export function spotText(g, teams) {
 
 export class Hud {
   constructor(app) {
-    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; this.hands = new Map(); this.said = null;
+    this.app = app; this.m = createModel(app.teams[0], app.teams[1]); this.top = 0; this.open = new Map(); this.openAt = 0; this.hands = new Map(); this.said = null; this.glow = { id: '', till: 0 };
     // The same call again, straight from the card. On offense nobody huddles, and the clock loses only what a hurry costs.
     app.bus?.on('again', ({ id, flip, side }) => { app.bus.emit('next', {}); const g = app.session.sim.game; if (g.phase !== 'playcall') return; g.callPlay(side, id, flip); if (side === 'O') g.rush = true; });
   }
@@ -80,10 +80,17 @@ export class Hud {
     m.giveBack = user === null || !calm || sim.settings.practice || g.possession === user || g.trying !== null || play.special || !['playcall', 'presnap', 'live', 'dead'].includes(g.phase) || g.phase === 'dead' && g.up && g.up.t === user ? '' : g.away ? 'set' : 'ready'; // the rest of their drive in three seconds
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
-    if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
+    m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
     m.films = this.filmList(session); this.books();
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
+  }
+  /** A kick at the posts, live or told: every twentieth of a second of its flight as a point on the glass. */
+  tracer(sim) {
+    const b = sim.ball, T = this.kicked ||= { at: new Float32Array(240), xy: new Float32Array(162), n: 0, t: 0, left: 0, w: 0, h: 0 }, up = b.kind === 'kick' && b.state === 'air' && b.t > 0;
+    if (up) { if (b.t < T.t) T.n = 0; T.t = b.t; T.left = 1; const i = Math.min(79, Math.floor(b.t * 20)); while (T.n <= i) { T.at[T.n * 3] = b.p.x; T.at[T.n * 3 + 1] = b.p.y; T.at[T.n * 3 + 2] = b.p.z; T.n++; } } else { T.left -= 0.04; T.t = 9; if (T.left <= 0 || b.state === 'held') { T.n = 0; return null; } }
+    let n = 0; for (let i = 0; i < T.n; i++) { const q = this.project(T.at[i * 3], T.at[i * 3 + 1], T.at[i * 3 + 2], _q); if (!q.front) continue; T.xy[n * 2] = q.x; T.xy[n * 2 + 1] = q.y; n++; }
+    if (up) { const q = this.project(b.p.x, b.p.y, b.p.z, _q); if (q.front) { T.xy[n * 2] = q.x; T.xy[n * 2 + 1] = q.y; n++; } } this.way ||= { xy: T.xy, n: 0, left: 1, w: 0, h: 0 }; const W = this.way; W.n = n; W.left = Math.max(0, T.left); W.w = this.app.width; W.h = this.app.height; return W;
   }
   half(sim) {
     const s = sim.game.score, t = sim.teams, k = `${s}`; if (this.halfKey === k && this.halfOf === sim) return this.halfCard; this.halfKey = k; this.halfOf = sim;
@@ -191,18 +198,22 @@ export class Hud {
    * of him, when a tackler is close enough, how to go for the ball in the air. It stays a moment, so that it can be read.
    */
   prompt(session, m, e) {
-    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
+    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; this.glow.till = 0; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
-    if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) m.ripe = B.order[0]; if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
-    else if (m.mode === 'def' && !m.loose) { const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
+    const L = this.glow; if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) this.glows(B.order[0], now); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    else if (m.mode === 'def' && !m.loose) { if (EASY.has(sim.settings.difficulty) && ripe(sim, e, 'hitstick')) this.glows('hitstick', now); const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
         if (e.team === sim.play.offTeam) { let d = 9; for (const q of sim.defense()) d = Math.min(d, Math.hypot(q.p.x - b.target.x, q.p.z - b.target.z)); id = d > 4 ? 'catchRun' : b.target.y > 1.75 && d < 2.2 ? 'catchHigh' : 'catchSecure'; } else if (D < 4 + left * 6) { const r = sim.players[b.to]; id = r && Math.hypot(r.p.x - b.target.x, r.p.z - b.target.z) + 0.6 < D ? 'swat' : 'pick'; }
       }
     }
+    if (now < L.till && !e.mv && !e.lunge) m.ripe = L.id;
     if (id && (!S || S.id !== id && now - S.at > 0.45)) this.said = { id, at: now, seen: now }; else if (S && (!id || S.id !== id)) { if (now - S.seen > 0.3) this.said = null; } else if (S) S.seen = now;
     if (!this.said) return; const W = session.out[e.id].p, top = this.project(W[15], W[16] + 0.2, W[17], _q), P = this.pr || (this.pr = {}); P.id = this.said.id; P.x = top.x; P.y = top.y; const foot = this.project(W[15], 0, W[17], _q); P.foot = foot.y; P.at = this.said.at; if (foot.front) m.prompt = P;
   }
+
+  /** Now is the moment for it. The light stays a little: one that flickers tells a thumb nothing. */
+  glows(id, now) { const L = this.glow; if (now < L.till && L.id !== id) return; L.id = id; L.till = now + 0.2; }
 
   runner(sim, m, e) {
     const c = sim.carrier();

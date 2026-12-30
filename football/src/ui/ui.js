@@ -32,6 +32,7 @@ import { inkOn } from './color.js';
 import { gameLogoSVG } from '../football/logos.js';
 import { createReads } from './reads.js';
 import { createTicker } from './ticker.js';
+import { createTracer } from './tracer.js';
 import { createBadges } from './badges.js';
 import { createHits } from './hits.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
@@ -80,7 +81,7 @@ export function createUI(rootElement, bus) {
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
-  const spot = createSpot(env, bus); r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
+  const spot = createSpot(env, bus); const tracer = createTracer(); r.hud.append(tracer.el, bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded'), padded = classCell(root, 'padded');
@@ -132,7 +133,7 @@ export function createUI(rootElement, bus) {
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); giving(!covered && !m.playSheet && m.giveBack || '');
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); tracer.update(covered ? null : m.tracer); giving(!covered && !m.playSheet && m.giveBack || '');
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
@@ -186,7 +187,7 @@ export function createUI(rootElement, bus) {
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
     else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack'); else if (name === 'two') bus.emit('goForTwo');
     else if (name === 'film') bus.emit('film', { on: true });
-    else if (name === 'replay') bus.emit('replay');
+    else if (name === 'replay') { env.why = false; bus.emit('replay'); }
     else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
     else if (name === 'again') { const a = (env.why ? model?.last : model?.result)?.again; env.why = false; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }

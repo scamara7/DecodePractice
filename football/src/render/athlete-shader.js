@@ -10,9 +10,8 @@ import { TEXELS } from './athlete-rig.js';
 import { looseCloth } from './athlete-mesh.js';
 import { headPaint, HAND } from './athlete-head.js';
 
-
-/** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
-const vertexHead = (paint, header) => /* glsl */`
+/** Skinning, body type and part switches. shadow: what only throws a shadow needs neither a face nor folds nor fingers, and is drawn several times. */
+const vertexHead = (paint, header, shadow = false) => /* glsl */`
 attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
 attribute vec2 aWho;       // row of this person, how far he lets the light through 0..1
 uniform highp sampler2D uBones, uLook, uHeads;
@@ -50,7 +49,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     vec3 d = (texelFetch(uHeads, ivec2(k, man), 0).rgb * 255.0 - 128.0) * ${f(0.032 / 127)};
     if (shod && head) d *= 1.0 - 0.6 * smoothstep(1.692, 1.672, p.y) * smoothstep(0.06, 0.09, p.z);         // the cup of the strap holds the chin
     bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
-    p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; if (!head) return;      // one cap fits every skull
+    p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; ${shadow ? 'return;' : 'if (!head) return;'}      // one cap fits every skull
     n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); if (!shod) athSky = texelFetch(uHeads, ivec2(k, 24), 0).r;
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
@@ -69,8 +68,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     }
   }
 }
-${looseCloth(paint)}
-${HAND}
+${shadow ? '' : looseCloth(paint) + HAND + `
 // The skeleton bends all fingers alike and in two places. A hand at rest closes from the little finger on, and every finger bends at its last joint too.
 void relax(inout vec3 p, inout vec3 n, int who) {
   float side = p.x < 0.0 ? -1.0 : 1.0; vec3 h = (vec3(abs(p.x), p.yz) - WRIST) * HAND_AXES; float t = clamp((h.x - 0.09) / 0.08, 0.0, 1.0); if (h.x < 0.096 || h.z > 0.066) return;
@@ -92,6 +90,7 @@ void unbutton(inout vec3 p, inout vec3 n) {
   float w = -1.75 * smoothstep(-0.004, 0.012, p.x - CUP.x); p = CUP + swing(p - CUP, UP, w); n = swing(n, UP, w);
   w = 1.35 * smoothstep(-0.012, 0.016, p.x - EAR.x + 0.4 * (p.z - EAR.z)); p = EAR + swing(p - EAR, DROP, -w); n = swing(n, DROP, -w);
 }
+`}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
@@ -102,10 +101,9 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
-  if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);
+  ${shadow ? '' : `if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);`}
   if (part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP} || part == ${paint.VISOR}) { const vec3 CHIN = vec3(0.0, 1.700, 0.085), SIZE = vec3(1.095, 1.075, 1.12); p = CHIN + (p - CHIN) * SIZE; n /= SIZE; }      // a real helmet is 26 centimetres wide and 31 long: it grows away from the chin, the paint stays where it is
-  loose(p, n, who, part);
-  athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
+  ${shadow ? '' : `loose(p, n, who, part); athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);`}
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];
@@ -179,9 +177,9 @@ ${headPaint(P, head)}
 
 const PAINT = { SKIN: 'Skin', JERSEY: 'Jersey', PANTS: 'Pants', SLACKS: 'Pants', SOCK: 'Sock', SHOE: 'Cleat', SHELL: 'Shell', MASK: 'Mask', STRAP: 'Strap', VISOR: 'Visor', BELT: 'Belt', EYE: 'Eye', TOWEL: 'Towel', CAP: 'Cap', SHIRT: 'Shirt', HEADSET: 'Headset', HAIR: 'Hair', LOCKS: 'Locks' };
 /** The paint of one program: where on the man the pixel lies, the paint of its part, then dirt and rain.
- *  px: metres of him under a pixel, or 0 to measure it. A man who is not close has no stitches, and his folds are the only thing on him with a depth. */
+ *  px: metres of him under a pixel, or 0 to measure it. up: 1 where he faces the sky. A man who is not close has no stitches, and his folds are the only thing on him with a depth. */
 const uniformPaint = (P, parts, px) => /* glsl */`
-void uniformPaint(inout Paint o) {
+void uniformPaint(inout Paint o, float up) {
   vId = ivec2(vWho + 0.5); ${parts.length > 1 ? 'int part = vId.x;' : `const int part = ${P[parts[0]]};`}
   vec3 p = vBind, bn = normalize(vBindNormal);
   float u = vPaint.x, v = vPaint.y, side = sign(p.x), ax = abs(p.x), seed = slot(${SLOT.extra}).y;
@@ -200,14 +198,18 @@ void uniformPaint(inout Paint o) {
   if (soil > 0.0 && wear.x + wear.y > 0.0) {
     float n = noise3(p * 11.0 + seed * 40.0) * 0.55 + noise3(p * vec3(60.0, 18.0, 60.0) + seed * 9.0) * 0.45, where = soil * (0.30 + 0.90 * spot);
     float green = smoothstep(1.0 - wear.x * where, 1.35 - wear.x * where * 0.8, n + 0.28), brown = smoothstep(1.0 - wear.y * where, 1.25 - wear.y * where * 0.7, 1.10 - n + 0.10 * noise3(p * 90.0));
-    o.color = mix(o.color, o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);
+    o.color = mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);      // he gets up white from a field of snow
     o.color = mix(o.color, vec3(0.085, 0.052, 0.028) * (0.7 + 0.6 * noise3(p * 70.0)), brown * 0.85); o.rough = mix(o.rough, 0.92, max(green * 0.5, brown)); o.metal *= 1.0 - brown;
   }
-  // rain: soaked cloth is darker and shines a little, skin and shells run with water
-  if (uWet > 0.0) {
-    float cloth = o.sheen > 0.0 ? 1.0 : 0.0, soak = uWet * (0.65 + 0.5 * smoothstep(0.35, 0.65, noise3(p * 7.0 + seed * 20.0)));
+  // rain: soaked cloth is darker and shines a little, skin and shells run with water. Below 0: snow, which wets a man less
+  if (uWet != 0.0) {
+    float cloth = o.sheen > 0.0 ? 1.0 : 0.0, soak = max(uWet, -0.35 * uWet) * (0.65 + 0.5 * smoothstep(0.35, 0.65, noise3(p * 7.0 + seed * 20.0)));
     o.color *= 1.0 - 0.36 * soak * cloth; o.rough = mix(o.rough, mix(0.12, 0.40, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak;
-    if (cloth < 0.5) o.height += uDetail * near * uWet * smoothstep(0.62, 0.72, noise3(p * 260.0)) * 0.0010;
+    if (cloth < 0.5) o.height += uDetail * near * soak * smoothstep(0.62, 0.72, noise3(p * 260.0)) * 0.0010;
+    if (uWet < 0.0) {   // a dusting where it falls from above: on shoulders, on the back of a man in his stance, a little on the shell; on skin it melts
+      float lies = smoothstep(0.74, 1.12, up + 0.6 * noise3(p * 24.0 + seed * 5.0) - 0.30) * (0.35 + 0.65 * smoothstep(0.25, 0.80, noise3(p * 95.0 + seed * 30.0))) * mix(0.30, 0.62, cloth) * (1.0 - o.skin) * -uWet;
+      o.color = mix(o.color, vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, 0.85, lies); o.metal *= 1.0 - lies; o.coat *= 1.0 - lies;
+    }
   }
 }
 `;
@@ -225,9 +227,11 @@ export function noiseBlock() {
   const t = new THREE.Data3DTexture(d, NOISE, NOISE, NOISE); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
-// The people stand where their bones say, so the matrices of the mesh are those of the camera. Fewer numbers to hand over: what does
-// not fit into the registers of a phone is read from memory at every corner, and that was two thirds of the work there.
+// The people stand where their bones say, so the matrices of the mesh are those of the camera, and of the camera only the numbers that
+// are not zero are read. What does not fit into the registers of a phone comes from memory at every corner: that was two thirds of the work there.
 const STILL = '#define modelMatrix mat4(1.0)\n#define modelViewMatrix viewMatrix\n#define normalMatrix mat3(viewMatrix)\n';
+const seen = (...rows) => `vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = vec4(${rows.join(', ')});`.replace(/P(\d)(\d)/g, 'projectionMatrix[$1][$2]');
+const LENS = seen('P00 * mvPosition.x + P20 * mvPosition.z', 'P11 * mvPosition.y + P21 * mvPosition.z', 'P22 * mvPosition.z + P32', '-mvPosition.z'), LAMP = seen('P00 * mvPosition.x + P30', 'P11 * mvPosition.y + P31', 'P22 * mvPosition.z + P32', '1.0');
 /** Questions about the part whose answer is known in this program. */
 const answered = (text, P, parts) => { const has = new Set(parts.map((n) => P[n])); return text.replace(/\bpart (==|!=) (\d+)/g, (m, op, n) => (has.has(+n) ? (parts.length > 1 ? m : String(op === '==')) : String(op === '!='))); };
 // A man who stands in the lens is drawn in dots.
@@ -255,7 +259,7 @@ function write(header, s, { parts, px, detail, thin, name }) {
           #include <fog_fragment>
           ${veil} return;
         }
-        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt); diffuseColor.rgb = pt.color;`,
+        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); diffuseColor.rgb = pt.color;`,
     // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
     '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     // last of all, so that the slopes of what is painted are still those of a whole surface
@@ -292,7 +296,7 @@ function write(header, s, { parts, px, detail, thin, name }) {
     fragmentShader: swap(s.fragmentShader, { '#include <common>': `#include <common>\n${varyings(used)}\n${head}`, ...table }),
     vertexShader: swap(s.vertexShader, {
       '#include <common>': `#include <common>\n${STILL}${answered(vertexHead(P, header), P, parts)}\n${varyings(used)}`, ...skinned,
-      '#include <project_vertex>': `#include <project_vertex>\n ${used.map((n) => `${n} = ${CORNER[n]};`).join(' ')}`,
+      '#include <project_vertex>': `${LENS}\n ${used.map((n) => `${n} = ${CORNER[n]};`).join(' ')}`,
     }),
   };
   texts.set(name, out); return out;
@@ -314,12 +318,16 @@ export function athleteMaterials(header, uniforms, how) {
 }
 export const hairMaterial = (header, uniforms) => material(header, uniforms, { parts: ['HAIR', 'LOCKS'], px: 0, detail: 1, thin: false, name: 'men hair' });
 
-/** Material for shadow maps: the same body, no paint. */
+/** Material for shadow maps: the same body, no paint. OWN_CAMERA: somebody borrows it for a picture of his own (shade.js, motion.js). */
 export function athleteDepthMaterial(header, uniforms) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uBones: uniforms.uBones, uLook: uniforms.uLook, uHeads: uniforms.uHeads });
-    s.vertexShader = swap(s.vertexShader, { '#include <common>': `#include <common>\n${STILL}${vertexHead(header.paint, header)}`, '#include <begin_vertex>': 'athlete(); vec3 transformed = athPosition - normalize(athNormal) * 0.006;' });   // a little thinner than the man, so he does not speckle himself
+    s.vertexShader = swap(s.vertexShader, {
+      '#include <common>': `#include <common>\n${STILL}${vertexHead(header.paint, header, true)}`, '#include <begin_vertex>': 'athlete(); vec3 transformed = athPosition - normalize(athNormal) * 0.006;',      // a little thinner than the man, so he does not speckle himself
+      '#include <project_vertex>': `#ifdef OWN_CAMERA\n#include <project_vertex>\n#else\n${LAMP}\n#endif`, 'varying vec2 vHighPrecisionZW;': '', 'vHighPrecisionZW = gl_Position.zw;': '',
+    });
+    s.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }';      // the depth is all that counts, but the browser insists on a colour
   };
   return m;
 }

@@ -71,7 +71,7 @@ export class Game {
     else if (this.mine(1 - win)) { const receives = this.sim.rng.game.chance(0.12); this.ask({ title: `${Face}. ${who} won the toss`, detail: receives ? 'They want the ball first.' : over ? 'They kick off.' : 'They defer. You get the ball now, they get it after halftime.', options: [{ id: 'ok', label: receives ? 'Kick off' : 'Take the field', detail: '', primary: true }], then: () => go(receives) }); }
     else go(this.sim.rng.game.chance(0.12));
   }
-  setPhase(p) { this.phase = p; this.phaseT = 0; }
+  setPhase(p) { this.phase = p; this.phaseT = 0; if (p !== 'playcall') this.lined = false; }
 
   /** Practice: the same situation again and again. o = { off, def, flip, spot (yards from the own goal line), hash (metres), down, toGo, user } */
   drill() {

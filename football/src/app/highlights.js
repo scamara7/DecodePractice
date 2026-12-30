@@ -27,10 +27,10 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   const snap = tape.snapAt, end = tape.length - 0.05, thrown = last('throw'), got = last('intercept') || last('catch'), down = last('tackle'), score = last('touchdown'), out = last('fumble'), stop = last('whistle')?.at ?? end;
   const by = r.by >= 0 ? r.by : sim.play.qb, hit = struck(ev, snap), sack = sim.play.honour?.kind === 'sack', kind = r.why === 'touchdown' ? 'td' : r.turnover ? 'turnover' : hit && (hit.big >= AGAIN || sack || asked && hit.big > 0.2) ? 'hit' : r.yards >= 15 ? 'big' : 'play';
   const pass = thrown && got && got.at > thrown.at, broke = ev.filter((e) => e.type === 'breakTackle' && e.by === by).pop(), first = broke ? broke.at : score ? score.at - 0.5 : down ? down.at - 0.25 : stop - 0.4;
-  const clips = [], tall = aspect < 0.85, add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, tall, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
+  const clips = [], add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, aspect, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
   // the hit: first the run-up and the flight, then the contact again from the other side, nearer and slower
-  const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1 };
-    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1 : 0.75), speed: 1, slow: { at: K + 0.2, v: 0.3, w: 0.55 } }); if (long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
+  const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1, most: asked || kind !== 'hit' ? 4 : 2.4 }; // (a hit in a heap of men shows nothing: then there is no replay)
+    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1 : 0.75), speed: 1, slow: { at: K + 0.2, v: 0.3, w: 0.55 } }); if (clips.length && long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
 
   if (r.kick) { /* from high up, below */ } else if (kind === 'hit') strike(hit);
   else if (kind === 'turnover') {
@@ -54,7 +54,7 @@ function firstContact(tape, hits, by) { const e = hits.find((h) => (h.a === by |
 
 /** Finds the place for the camera: clear at every moment the clip shows, the moment itself most of all. */
 const W = makeWorldPose();
-function aim(tape, c, tall, sun) {
+function aim(tape, c, aspect, sun) {
   const n = 6, moments = [];
   for (let k = 0; k < n; k++) {
     const t = clamp(c.from + (c.to - c.from) * k / (n - 1), 0, tape.length - 0.05), men = Array.from({ length: MEN }, (_, i) => where(tape, t, i)), p = men[c.hero], m = c.mate >= 0 && men[c.mate], near = 1 - Math.min(1, Math.abs(t - c.at) / 1.1);
@@ -62,8 +62,9 @@ function aim(tape, c, tall, sun) {
   }
   const skip = c.mate >= 0 ? [c.hero, c.mate] : c.hero, toSun = sun ? Math.atan2(sun.x, sun.z) : 0, dir = Math.sign(moments[n - 1].h.z - moments[0].h.z) || 1;
   const bias = (az) => (c.across !== undefined ? 0.9 * Math.abs(Math.cos(az - c.across)) ** 1.5 + (c.same !== undefined && c.same !== null && Math.sin(az - c.across) * Math.sin(c.same - c.across) < 0 ? 0.5 : 0) : 0) + (sun ? 0.35 * (1 - Math.cos(az - toSun)) : 0) + (c.front ? 0.5 * (1 - Math.cos(az - (dir > 0 ? 0 : Math.PI))) : 0);
-  const L = findAngle(moments, { skip, bias, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : c.wide ? [10.5, 13.5] : c.near ? [4.3, 5.4, 7] : c.low ? [7, 5, 9.5] : [6.4, 8], heights: c.high ? [8, 11, 14] : c.wide ? [3.4, 5.2, 7.5] : c.low ? [0.85, 1.15, 1.6, 2.3, 3.2, 4.2] : [1.2, 1.8, 2.9], climb: c.low ? 0.18 : 0.1, cut: c.low ? 0.22 : 0, prefer: c.wide ? 1.35 : 0.8, fan: c.wide ? 0.35 : 0.5, limit: c.high ? 1e3 : 4 }); if (!L) return false;
-  L.fov = lensFor(c.wide ? (tall ? 0.24 : 0.36) : (tall ? (c.hit ? (c.near ? 0.5 : 0.47) : c.near ? 0.43 : 0.36) : c.near ? 0.79 : 0.66), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = tall ? (c.hit ? -0.08 : 0.04) : -0.06; L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
+  const L = findAngle(moments, { skip, bias, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : c.wide ? [10.5, 13.5] : c.near ? [4.3, 5.4, 7] : c.low ? [7, 5, 9.5] : [6.4, 8], heights: c.high ? [8, 11, 14] : c.wide ? [3.4, 5.2, 7.5] : c.low ? [0.85, 1.15, 1.6, 2.3, 3.2, 4.2] : [1.2, 1.8, 2.9], climb: c.low ? 0.18 : 0.1, cut: c.low ? 0.22 : 0, prefer: c.wide ? 1.35 : 0.8, fan: c.wide ? 0.35 : 0.5, limit: c.high ? 1e3 : c.most ?? 4 }); if (!L) return false;
+  const a = clamp((aspect - 0.46) / 1.32, 0, 1), mix = (tall, wide) => tall + (wide - tall) * a;                        // from a phone held upright to a wide screen: how much of the picture's height a man fills
+  L.fov = lensFor(c.wide ? mix(0.24, 0.36) : c.near ? mix(c.hit ? 0.5 : 0.43, 0.79) : mix(c.hit ? 0.47 : 0.36, 0.66), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = mix(c.hit ? -0.08 : 0.04, -0.06); L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
 }
 
 /** Numbers that belong to one moment of the tape, drawn on the picture. Returns pins: [{ id, label, value, unit, min, max, w: {x,y,z} }]. */

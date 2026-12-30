@@ -4,6 +4,7 @@ import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
+import { storyOf } from './story.js';
 import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
@@ -108,7 +109,7 @@ export class Hud {
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
-    m.films = this.filmList(session); if (!m.ratings) this.rate();
+    m.films = this.filmList(session); if (!m.ratings) this.rate(); if (g.phase !== 'final') m.story = null; else if (!m.story) m.story = storyOf(sim, session.films);
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }

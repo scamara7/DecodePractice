@@ -154,13 +154,13 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   const side = dx * L.z - dz * L.x, off = Math.abs(side), flush = clamp01(1.18 - off / 0.62), low = L.style === 'dive' || L.style === 'ankle', hard = L.style === 'hit';
   // heights: a man's shoulder comes down with his pads; the contact lies between the two shoulders
   const shD = d.height * (0.80 - 0.26 * clamp01(d.padLevel ?? 0.4)), shC = c.height * (0.80 - 0.26 * clamp01(c.padLevel ?? 0.3)), h = low ? 0.42 + 0.25 * R(d, 'tackle') : L.legs ? 0.44 + 0.14 * R(d, 'tackle') : clamp((shD + Math.min(shC, shD + 0.12)) / 2, 0.55, 1.45);
-  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? (L.full ? 1 : 0.62) : L.style === 'strip' ? 0.55 : (d.ai.sure ?? 0) > sim.t ? 1.22 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
+  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? (L.full ? 1 : 0.7) : L.style === 'strip' ? 0.55 : (d.ai.sure ?? 0) > sim.t ? 1.22 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
   // the free arm: he meets it before he meets the man
   const dupe = lost(sim, d, c), move = dupe ? d.fooled.move : '', g = c.guard, arm = g && g.push > 0.3 && (g.x * -nx + g.z * -nz) > 0.55 ? Math.min(1.1, g.push * R(c, 'stiffArm', 70) * (move === 'stiffarm' ? 1 + 0.28 * dupe : 1)) : 0, glance = slipped(sim, d, c) ? (dupe > 1 ? 0.25 : 0.5) : 1; q *= glance;
   if (arm > 0) { const j = 85 + 130 * arm; shove(d, -nx * j, -nz * j, 1.35); shove(c, nx * j * 0.6, nz * j * 0.6, 1.2); q *= 1 - 0.78 * arm; sim.emit('stiffarm', { by: c.id, on: d.id }); }
   if (c.spinT > 0.12 && c.spinT < 0.85) q *= 0.42;
   if (c.p.y > 0.45 && !low) q *= 0.5; else if (c.p.y > 0.35 && low) return whiff(sim, d, L);
-  const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * (L.full ? 1.38 : 1.12) * pad * (1 - 0.5 * arm) * glance; // at the right moment the hips go through with it
+  const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * (L.full ? 1.38 : hard ? 0.95 + 0.45 * R(d, 'hitPower') : 1.12) * pad * (1 - 0.5 * arm) * glance; // at the right moment the hips go through with it
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
   if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: pounds(J), x, y: h, z, big });
   loosen(sim, d, c, J, hard, L.style === 'strip', nx, nz);
@@ -194,8 +194,9 @@ const TRUCK = { edge: -0.38, J: 220, jolt: 1.35, keep: 0.42 };
  * shoulders that met, more of it for the one who loses, because the other drives on through him, and a lift when the pads came from
  * below. What the arms still hold after that they hold; two men who fly apart hold nothing.
  */
+const FLY = 5.2; // m/s: nobody is thrown back faster than this, however hard it was
 function blast(sim, d, c, H) {
-  const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = H.J * (1 + more * win), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (0.35 + 0.65 * win);
+  const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = Math.min(H.J * (1 + more * win), c.mass * (FLY - c.v.x * H.nx - c.v.z * H.nz)), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (0.35 + 0.65 * win);
   const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass) > 0.9 && !H.low;
   // the one whose hit it was may well keep his feet, and then he stands over the man
   const stands = apart && H.edge > 0.1 && d.p.y <= 0 && !d.engaged && jolted(d, -H.nx * back, -H.nz * back, H.h) < 0.85;

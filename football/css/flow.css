@@ -58,6 +58,8 @@
 .ui .brief .res-act { flex: none; display: flex; width: auto; border-left: 1px solid rgba(255, 255, 255, .13); } .brief .res-act .btn { min-height: 100%; background: none; color: var(--paper); padding: 0 1rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .88rem; border: 0; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
 [data-layout=wide] .result.brief.show { left: var(--bug-x); transform: scale(1.25); } [data-layout=wide] .brief .res-act .btn { min-height: 0; flex-direction: row; }
 .res-act .two, .res-act.may2 [data-ui=film] { display: none; } .res-act.may2 .two { display: inline-flex; } .two > .n { font-size: 1.6rem; line-height: .8; color: var(--flag); }
+/* two things can be done with a touchdown: on an upright phone they lie under the man */
+[data-layout=tall] .result.brief.show:has(.may2) { flex-wrap: wrap; width: auto; right: calc(var(--sr) + 1rem); } [data-layout=tall] .brief:has(.may2) :is(.res-head, .res-act) { flex: 1 0 100%; } [data-layout=tall] .brief:has(.may2) .res-act { border: 0; border-top: 1px solid rgba(255, 255, 255, .13); } [data-layout=tall] .brief:has(.may2) .btn { flex: 1; flex-direction: row; gap: .5rem; min-height: 3.5rem; font-size: 1.1rem; }
 @keyframes worth { from { transform: translateX(-60%) skewX(-16deg); opacity: 0; } }
 /* ... and one line of it over the next cards. */
 .sheet { grid-template: 'was was' auto 'tabs tools' auto 'hand hand' auto / minmax(0, 1fr) auto; }

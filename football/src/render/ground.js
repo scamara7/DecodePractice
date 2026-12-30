@@ -115,13 +115,13 @@ export class GroundGraphics {
   cone(x0, z0, x1, z1, w, color, alpha = 1) { const dx = x1 - x0, dz = z1 - z0; this.add('cone', (x0 + x1) / 2, (z0 + z1) / 2, w / 2, Math.hypot(dx, dz) / 2, color, alpha, { yaw: Math.atan2(dx, dz) }); }
   arrow(x, z, yaw, size, color, alpha = 1) { this.add('arrow', x, z, size, size, color, alpha, { yaw }); }
 
-  /** A path on the ground (or in the air when points have y). pts: [{x, z, y?}]. */
-  path(pts, color, alpha = 1, { width = 0.16, dash = 0, phase = 0, head = 0 } = {}) {
+  /** A path on the ground (or in the air when points have y). pts: [{x, z, y?, w?}], w: how much of the width is left at this point. */
+  path(pts, color, alpha = 1, { width: wide = 0.16, dash = 0, phase = 0, head = 0 } = {}) {
     const n = pts.length; if (n < 2 || this.v + n * 2 > this.maxV) return; _c.set(color);
     let len = 0; const v0 = this.v;
     for (let i = 0; i < n; i++) {
       const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
-      let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1, width = wide * (p.w ?? 1); dx /= l; dz /= l;
       if (i) len += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z);
       for (let s = -1; s <= 1; s += 2) {
         const k = this.v++, w = width * 0.5 * s;

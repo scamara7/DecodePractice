@@ -7,6 +7,7 @@ import { smoothstep } from '../core/math.js';
 import { WALL } from './stadium-shape.js';
 import { logoSVG } from '../football/logos.js';
 import { TOUCH } from './shade.js';
+import { beside } from '../core/beside.js';
 
 const FONTS = new URL('../../assets/look/fonts/', import.meta.url).href;
 const HALF_X = 41, HALF_Z = 68;                              // the quad; the stands cover its corners
@@ -17,82 +18,92 @@ const PLASTIC = new Set(['SLC', 'STL', 'COL']);
 const WEAR = { x: 27, z: 57 };                               // half size of the area that remembers scuffs
 
 // ---- blades of grass, drawn into a repeating tile ------------------------------------------------------------
-const TUFTS = 24;                                            // bunches of grass along one side of the tile: three fingers wide each
 /**
  * RGBA: brightness of the blades, slope x, slope z, and slow blotches for large-scale variation.
  * A mown field is quiet: thin blades stand close together, light and dark change from blade to blade and hardly at all
  * from hand to hand. What is too strong at the size of a hand reads as moss, so the bunches only carry a hint.
+ * Returns the tile and its smaller copies. It is drawn on another processor core (beside), so it may use nothing from outside.
  */
-export function turfTile(size, seed = 7) {
+export function turfTile(size, TILE, seed = 7) {
+  const TUFTS = 24;                                          // bunches of grass along one side of the tile: three fingers wide each
   const height = new Float32Array(size * size), shade = new Float32Array(size * size).fill(0.42); let k = seed;
   const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE, cell = size / TUFTS;
   // grass grows in bunches: each leans its own way and has its own tone. It is set against its neighbours, so no large
   // pattern is left that would show the tile repeating from far away.
-  const tufts = Array.from({ length: TUFTS * TUFTS }, (_, i) => ({ x: (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.9) * cell, y: (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.9) * cell, t: rnd() - 0.5, lx: rnd() - 0.5, ly: rnd() - 0.5 }));
-  const around = (i, j) => tufts[((j + TUFTS) % TUFTS) * TUFTS + (i + TUFTS) % TUFTS], wrap = (d) => d - Math.round(d / size) * size;
-  const tones = tufts.map((t, i) => { let m = 0; for (let q = 0; q < 9; q++) if (q !== 4) m += around(i % TUFTS + q % 3 - 1, Math.floor(i / TUFTS) + Math.floor(q / 3) - 1).t / 8; return t.t - m; }); tufts.forEach((t, i) => { t.t = tones[i]; });
-  const bunch = (x, y) => { const i = Math.floor(x / cell), j = Math.floor(y / cell); let d0 = 1e9, own; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const t = around(i + u, j + v), dx = wrap(x - t.x), dy = wrap(y - t.y), d = dx * dx + dy * dy; if (d < d0) { d0 = d; own = t; } } return own; };
+  const T2 = TUFTS * TUFTS, bx = new Float32Array(T2), by = new Float32Array(T2), bt = new Float32Array(T2), lx = new Float32Array(T2), ly = new Float32Array(T2), wrap = (i) => (i + TUFTS) % TUFTS;
+  for (let i = 0; i < T2; i++) { bx[i] = (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.9) * cell; by[i] = (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.9) * cell; bt[i] = rnd() - 0.5; lx[i] = rnd() - 0.5; ly[i] = rnd() - 0.5; }
+  const tone0 = bt.slice(); for (let i = 0; i < T2; i++) for (let q = 0; q < 9; q++) if (q !== 4) bt[i] -= tone0[wrap(Math.floor(i / TUFTS) + Math.floor(q / 3) - 1) * TUFTS + wrap(i % TUFTS + q % 3 - 1)] / 8;
+  const bunch = (x, y) => { // number of the nearest one
+    const i = Math.floor(x / cell), j = Math.floor(y / cell); let near = 1e9, own = 0;
+    for (let v = j - 1; v < j + 2; v++) for (let u = i - 1, row = wrap(v) * TUFTS; u < i + 2; u++) { const t = row + wrap(u); let dx = Math.abs(x - bx[t]), dy = Math.abs(y - by[t]); if (dx > size / 2) dx = size - dx; if (dy > size / 2) dy = size - dy; const d = dx * dx + dy * dy; if (d < near) { near = d; own = t; } }
+    return own;
+  };
   // the blades: scattered evenly (one per square of a fine grid, in mixed order), the last ones on top and lightest
   const grid = Math.round(TILE * 175), count = grid * grid, stride = 7919;
   for (let i = 0; i < count; i++) {
     const g = (i * stride) % count, x = (g % grid + rnd()) / grid * size, y = (Math.floor(g / grid) + rnd()) / grid * size, b = bunch(x, y), len = (0.014 + rnd() * 0.022) * px, w = Math.max(0.55, (0.0008 + rnd() * 0.0009) * px), age = i / count;
-    const vx = b.lx * 0.7 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.35 ? -1 : 1) + b.ly * 0.7 + (rnd() + rnd() - 1) * 0.6, l = Math.hypot(vx, vy) || 1;
-    const tone = (0.62 + 0.42 * age) * (0.70 + 0.60 * rnd()) * (1 + 0.10 * b.t), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    const vx = lx[b] * 0.7 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.35 ? -1 : 1) + ly[b] * 0.7 + (rnd() + rnd() - 1) * 0.6, l = Math.sqrt(vx * vx + vy * vy) || 1;
+    const tone = (0.62 + 0.42 * age) * (0.70 + 0.60 * rnd()) * (1 + 0.10 * bt[b]), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
     for (let j = 0; j < steps; j++) {
-      const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
+      const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.floor(r + 0.35);
       for (let q = -n; q <= n; q++) {
-        if (Math.abs(q) > r + 0.35) continue;
         const o = ((Math.round(cy + c * q) & mask) * size) + (Math.round(cx - s * q) & mask);
         height[o] = h - Math.abs(q) * 0.05; shade[o] = tone * (0.70 + 0.50 * t) * (q < 0 ? 0.92 : 1.06);
       }
     }
   }
   // value noise that repeats with the tile, in three octaves
-  const lattice = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (u, v) => { const x = u * n, y = v * n, i = x | 0, j = y | 0, f = x - i, e = y - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), at = (p, q) => g[(q % n) * n + (p % n)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
-  const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length, byte = (v) => Math.max(0, Math.min(255, v));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, b = bunch(x, y);
-    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + b.lx * 18); out[o * 4 + 2] = byte(128 - dy * 110 + b.ly * 18);
-    out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
+  const slow = new Float32Array(size * size), line = new Float32Array(size), ease = (t) => t * t * (3 - 2 * t);
+  for (const [n, gain] of [[5, 0.5], [13, 0.32], [37, 0.18]]) {
+    const g = new Float32Array(n * n).map(rnd);
+    for (let y = 0; y < size; y++) {
+      const v = y / size * n, j = v | 0, b = ease(v - j), up = j * n, low = (j + 1) % n * n;
+      for (let x = 0; x < size; x++) { const u = x / size * n, i = u | 0, a = ease(u - i), k = (i + 1) % n; line[x] = (g[up + i] * (1 - a) + g[up + k] * a) * (1 - b) + (g[low + i] * (1 - a) + g[low + k] * a) * b; }
+      for (let x = 0, o = y * size; x < size; x++, o++) slow[o] += line[x] * gain;
+    }
   }
-  return out;
-}
-
-/**
- * The smaller copies of the tile, for grass farther away. Simple averages would leave a smooth carpet after three steps, while a
- * photograph of turf keeps its grain at any distance: clumps take over where blades end. So every copy gets part of its contrast
- * back, less and less, until only a tint is left where a pixel holds a square metre and grain would only crawl.
- */
-const GRAIN = [0, 0.30, 0.27, 0.235, 0.20, 0.15, 0.09, 0.05, 0.02, 0, 0, 0];      // how much the brightness differs in each copy, as a share of it
-export function turfMips(data, size) {
-  const out = [{ data, width: size, height: size }]; let from = data, n = size;
-  for (let level = 1; n > 1; level++) {
+  const out = new Uint8ClampedArray(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length;
+  // whose ground a texel is: the ground of a bunch has no dents, so four corners that agree speak for the whole square between them
+  const own = new Uint16Array(size * size), B = 4;
+  for (let y = 0; y < size; y += B) for (let x = 0, a = bunch(0, y), c = bunch(0, y + B - 1); x < size; x += B) {
+    const b = bunch(x + B - 1, y), d = bunch(x + B - 1, y + B - 1), same = a === b && c === d && a === c;
+    for (let j = y; j < y + B; j++) for (let i = x; i < x + B; i++) own[j * size + i] = same ? a : bunch(i, j);
+    a = bunch(x + B, y); c = bunch(x + B, y + B - 1);
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], b = own[o];
+    out[o * 4] = (shade[o] / mean) * 110; out[o * 4 + 1] = 128 - dx * 110 + lx[b] * 18; out[o * 4 + 2] = 128 - dy * 110 + ly[b] * 18; out[o * 4 + 3] = slow[o] * 255;
+  }
+  // The smaller copies, for grass farther away. Simple averages would leave a smooth carpet after three steps, while a photograph of turf
+  // keeps its grain at any distance: clumps take over where blades end. So every copy gets part of its contrast back, less and less,
+  // until only a tint is left where a pixel holds a square metre and grain would only crawl.
+  const GRAIN = [0, 0.30, 0.27, 0.235, 0.20, 0.15, 0.09, 0.05, 0.02, 0, 0, 0];      // how much the brightness differs in each copy, as a share of it
+  const copies = [{ data: new Uint8Array(out.buffer), width: size, height: size }];
+  for (let level = 1, n = size, from = out; n > 1; level++) {
     const m = n >> 1, to = new Uint8Array(m * m * 4); let mean = 0, wide = 0;
     for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) for (let c = 0, a = (y * 2 * n + x * 2) * 4, b = a + n * 4, o = (y * m + x) * 4; c < 4; c++) to[o + c] = (from[a + c] + from[a + 4 + c] + from[b + c] + from[b + 4 + c] + 2) >> 2;
     for (let i = 0; i < to.length; i += 4) mean += to[i]; mean /= m * m; for (let i = 0; i < to.length; i += 4) wide += (to[i] - mean) ** 2; wide = Math.sqrt(wide / m / m) / mean || 1;
     const shown = Uint8Array.from(to), gain = GRAIN[level] / wide; for (let i = 0; i < shown.length; i += 4) shown[i] = Math.max(0, Math.min(255, mean + (to[i] - mean) * gain));
-    out.push({ data: shown, width: m, height: m }); from = to; n = m;
+    copies.push({ data: shown, width: m, height: m }); from = to; n = m;
   }
-  return out;
+  return copies;
 }
 
 // ---- lettering as distance fields -----------------------------------------------------------------------------
-const FAR = 1e12;
-function distance1d(f, d, v, z, n) {
-  let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
-  for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = FAR; }
-  for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = v[j]; d[q] = f[r] + (q - r) * (q - r); }
-}
-function distance2d(g, w, h) {
-  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
-  for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; distance1d(f, d, v, z, h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
-  for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; distance1d(f, d, v, z, w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
-}
-/** Signed distance (inside positive) of a drawn alpha channel, 0.5 on the edge, `spread` pixels to either end. */
+/** Signed distance (inside positive) of a drawn alpha channel, 0.5 on the edge, `spread` pixels to either end. Runs beside, too. */
 export function signedDistance(alpha, w, h, spread) {
-  const out = new Float64Array(w * h), inn = new Float64Array(w * h), r = new Uint8Array(w * h);
+  const FAR = 1e12, out = new Float64Array(w * h), inn = new Float64Array(w * h), r = new Uint8Array(w * h), n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
+  const line = (n) => {
+    let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
+    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = FAR; }
+    for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = v[j]; d[q] = f[r] + (q - r) * (q - r); }
+  };
+  const plane = (g) => {
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; line(h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; line(w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
+  };
   for (let i = 0; i < w * h; i++) { const a = alpha[i] / 255; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, 0.5 - a) ** 2; inn[i] = a >= 1 ? FAR : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
-  distance2d(out, w, h); distance2d(inn, w, h);
+  plane(out); plane(inn);
   for (let i = 0; i < w * h; i++) r[i] = Math.max(0, Math.min(255, 127.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / spread * 127.5));
   return r;
 }
@@ -115,7 +126,7 @@ async function lettering(home, config) {
     const m = g.measureText(word), mw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, mh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, sy = ch / mh, sx = Math.min(cw / mw, sy * 1.55), real = Math.min(sy, sx * 1.5);
     g.translate(W / 2 - sx * (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, 128 + 192 * row + 96 + (mh * real) / 2 - m.actualBoundingBoxDescent * real); g.scale(sx, real); g.fillText(word, 0, 0); g.restore();
   });
-  const t = new THREE.DataTexture(signedDistance(alphaOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
+  const t = new THREE.DataTexture(await beside(signedDistance, alphaOf(g, w, h), w, h, 16 * scale), w, h, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = false; t.unpackAlignment = 1; t.needsUpdate = true;
   return t;
 }
 /** The home team's mark for midfield, premultiplied so that its edge does not go dark in the distance. */
@@ -394,8 +405,9 @@ function wearMap(renderer, width, tile, cut) {
 const paintOf = (hex) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); c.setHSL(h.h, h.s * 0.9, Math.max(0.10, Math.min(0.72, h.l))); return c.multiplyScalar(0.92); };
 
 export async function createField(renderer, { home, config, light, group }) {
-  const size = config.turf, tile = new THREE.DataTexture(turfTile(size), size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.mipmaps = turfMips(tile.image.data, size); tile.generateMipmaps = false; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy()); tile.needsUpdate = true;
-  const [letters, logo] = await Promise.all([lettering(home, config), midfield(renderer, home, config.logo)]), plastic = PLASTIC.has(home.id), wear = wearMap(renderer, config.stamp, tile, CUT[home.id] || 'bands'), defines = plastic ? { PLASTIC: '1.', FIBRE: 1 } : { PLASTIC: '0.' };
+  const size = config.turf, tile = new THREE.DataTexture(null, size, size); tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.generateMipmaps = false; tile.minFilter = THREE.LinearMipmapLinearFilter; tile.magFilter = THREE.LinearFilter; tile.anisotropy = Math.min(config.aniso, renderer.capabilities.getMaxAnisotropy());
+  const [copies, letters, logo] = await Promise.all([beside(turfTile, size, TILE), lettering(home, config), midfield(renderer, home, config.logo)]), plastic = PLASTIC.has(home.id), wear = wearMap(renderer, config.stamp, tile, CUT[home.id] || 'bands'), defines = plastic ? { PLASTIC: '1.', FIBRE: 1 } : { PLASTIC: '0.' };
+  tile.image = copies[0]; tile.mipmaps = copies; tile.needsUpdate = true;
   const own = { uTurf: { value: tile }, uLetters: { value: letters }, uLogo: { value: logo }, uWear: { value: wear.texture }, uPrimary: { value: paintOf(home.colors.primary) }, uSecondary: { value: paintOf(home.colors.secondary) }, uAccent: { value: paintOf(home.colors.accent) }, uWet: { value: 0 }, uSnow: { value: 0 }, uAge: { value: 0 }, uAcross: { value: 0 } };
   const material = new THREE.ShaderMaterial({ lights: true, fog: true, defines, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog])), ...own } });
   Object.assign(material.uniforms, light, own);              // by reference: lights.js writes, the turf reads

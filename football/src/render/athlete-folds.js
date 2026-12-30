@@ -5,20 +5,20 @@
 import * as THREE from 'three';
 import { B } from '../anim/skeleton.js';
 import { f, v3 } from './athlete-parts.js';
+import { openPicture } from './pictures.js';
 
-const TILE = { w: 1024, h: 512, cols: 2, stand: 0, bend: 1, turn: 2, reach: 3, legs: 4, stride: 5, sleeve: 6, sleeveUp: 7 }, LAYERS = 8;
+const TILE = { cols: 2, stand: 0, bend: 1, turn: 2, reach: 3, legs: 4, stride: 5, sleeve: 6, sleeveUp: 7 }, LAYERS = 8;
 // The numbers of tools/model/folds.py. trunk: nominal radius, axis, where the dome of the shoulders begins, its radius, lowest point, height of the tile.
 const TRUNK = { r: 0.17, z: -0.005, dome: 1.30, round: 0.26, low: 1.00, tall: 0.68 }, SLEEVE = [-0.05, 0.20], LEG = [-0.10, 0.66], KNEE = 0.10;
 
-/** The tiles as one texture with a layer for each: every tile wraps around the body and has its own small versions. */
-export async function loadFolds(base) {
-  const img = new Image(); img.src = new URL('folds.jpg', base).href; await img.decode();
-  const { w, h, cols } = TILE, c = document.createElement('canvas'); c.width = w * cols; c.height = h * LAYERS / cols;
-  const ctx = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(w * h * 4 * LAYERS); ctx.drawImage(img, 0, 0);
-  for (let i = 0; i < LAYERS; i++) data.set(ctx.getImageData((i % cols) * w, Math.floor(i / cols) * h, w, h).data, i * w * h * 4);
-  const t = new THREE.DataArrayTexture(data, w, h, LAYERS);
-  t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
+/** The tiles as one texture with a layer for each: every tile wraps around the body and has its own small versions. Half the size at the start and on phones. */
+export async function loadFolds(renderer, base, size = '') {
+  const { image } = await openPicture(new URL(`folds${size}.jpg`, base)), w = image.width / TILE.cols, h = image.height / LAYERS * TILE.cols, t = new THREE.DataArrayTexture(null, w, h, LAYERS);
+  t.wrapS = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.source.dataReady = false; t.needsUpdate = true;
+  renderer.initTexture(t);                                    // room for all of them, then one after the other
+  const sheet = new THREE.Texture(image), from = new THREE.Box2(), to = new THREE.Vector3(); sheet.flipY = false;
+  for (let i = 0; i < LAYERS; i++) { from.min.set(i % TILE.cols * w, Math.floor(i / TILE.cols) * h); from.max.set(from.min.x + w, from.min.y + h); t.generateMipmaps = i === LAYERS - 1; renderer.copyTextureToTexture(sheet, t, from, to.set(0, 0, i)); }
+  image.close?.(); return t;
 }
 
 /** Numbers per man: bend and turn of the trunk, left and right arm raised, left and right hip bent, left and right knee bent. */

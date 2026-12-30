@@ -83,8 +83,8 @@ export class Show {
     const { app } = this, pre = g.phase === 'presnap', a = app.film || app.replay || this.scene || play.special || app.screen !== 'game' || big(app) ? 0 : // the score bar of a big screen says it already
       pre ? 1 : g.phase === 'live' ? Math.max(0, 1.2 - play.t) : 0; if (a <= 0) { words.hide(); return; }
     const e = app.camera.matrixWorld.elements, look = -e[10] > 0 ? 1 : -1, tall = app.width < app.height, S = app.session.sim, far = g.toGoYards(), goal = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05, mine = look === play.dir, back = pre ? S.players.find((p) => p.team === play.offTeam && p.pos === 'HB' && p.onField) : null;
-    if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
-    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${goal ? 'goal' : far < 0.5 ? 'inches' : Math.max(1, Math.round(far))}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, '#ffffff', '#0c0c0d', Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);
+    const col = S.teams[play.offTeam].colors, loud = g.down === 4 || g.down === 3 && far <= 2.5; if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
+    words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${goal ? 'goal' : far < 0.5 ? 'inches' : Math.max(1, Math.round(far))}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, loud ? INK.gain : col.primary, loud ? '#0c0c0d' : col.onPrimary, Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);
   }
   /** What the strip under the score has to say while a play is being called. */
   news(g, dt) {
@@ -111,7 +111,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead' || !!(who && (who.body || who.state !== 'up')); c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
@@ -154,7 +154,7 @@ export class Show {
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'coin') { if (d.shot !== 'scene') this.captains(); return undefined; }
     if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
-    if (g.lined) return d.go('line', { cut: true, side: mine ? 1 : -1 }); if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
+    if (g.lined) { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); } if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
@@ -171,6 +171,7 @@ export class Show {
       return d.go(base);
     }
     const td = g.phase === 'dead' && honour(sim)?.kind === 'td', face = td ? 1.1 : FACE; // he who scored is on his feet, and the picture of him is the point
+    if (td && !fixed && !this.wiping && g.phaseT > 3 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
     if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
       this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
     if (g.phase === 'dead' && g.phaseT > face && !this.wiping && !play.quick) return this.reaction(g, play);
@@ -206,9 +207,9 @@ export class Show {
   /** Keep him clear of the result card and the score: the lens slides instead of the camera turning away. */
   frame(L, up = true, group = false) {
     const { app } = this, tall = app.width < app.height, desk = !tall && app.height >= 520;
-    if (tall) { L.fov = lensFor(group ? 0.38 : up ? 0.44 : 0.5, L.r); L.sx = 0; L.sy = up ? 0.25 : 0.12; } // between the words and the card
-    else if (desk) { L.fov = lensFor(group ? 0.62 : up ? 0.86 : 1.1, L.r); L.sx = 0.22; L.sy = 0; }
-    else { L.fov = lensFor(group ? 0.5 : up ? 0.72 : 0.62, L.r); L.sx = 0.16; L.sy = up ? (group ? 0.2 : 0.12) : 0.16; } return L; // sideways: from the belt up, over the card
+    if (tall) { L.fov = lensFor(group ? 0.46 : up ? 0.44 : 0.5, L.r); L.sx = 0; L.sy = up ? 0.25 : 0.12; } // between the words and the card
+    else if (desk) { L.fov = lensFor(group ? 0.76 : up ? 0.86 : 1.1, L.r); L.sx = 0.22; L.sy = 0; }
+    else { L.fov = lensFor(group ? 0.64 : up ? 0.72 : 0.62, L.r); L.sx = 0.16; L.sy = up ? (group ? 0.2 : 0.12) : 0.16; } return L; // sideways: from the belt up, over the card
   }
 
   /** Behind the menus the computer plays on, and the cameras go looking for good pictures. */

@@ -132,23 +132,26 @@ export class GroundGraphics {
   }
 }
 
-/** Words painted on the grass: the down and the distance, beside the ball. One textured quad, redrawn only when the words change. */
+/** The down and the distance, painted on the grass beside the ball like television does: on the colour of the team that has it, thin enough for the blades to show. One textured quad, redrawn only when the words change. */
 export class TurfWords {
   constructor(parent) { this.parent = parent; this.mesh = null; this.text = ''; }
   hide() { if (this.mesh) this.mesh.visible = false; }
-  /** yaw: the way the reader looks. x, z: middle of the words. */
-  show(text, x, z, yaw, color = '#ffffff', ink = '#0c0c0d', alpha = 1, size = 5) {
+  /** yaw: the way the reader looks. x, z: middle of the words. color: what they stand on. */
+  show(text, x, z, yaw, color = '#0c0c0d', ink = '#ffffff', alpha = 1, size = 5) {
     if (!this.mesh) {
-      const c = this.canvas = document.createElement('canvas'); c.width = 512; c.height = 128; const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      const c = this.canvas = document.createElement('canvas'); c.width = 1024; c.height = 256; const t = this.tex = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
       const g = new THREE.PlaneGeometry(1, 0.25); g.rotateX(-Math.PI / 2);
       this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.mesh.renderOrder = 4; this.mesh.position.y = 0.035; this.parent.add(this.mesh);
     }
-    const key = text + color;
-    if (key !== this.text) {
-      this.text = key; const c = this.canvas, g = c.getContext('2d'); g.clearRect(0, 0, 512, 128); g.font = "800 92px Archivo, 'Arial Black', sans-serif"; try { g.fontStretch = 'extra-condensed'; } catch { /* older Safari keeps the normal width */ }
-      const w = Math.min(500, g.measureText(text).width + 92), x0 = 256 - w / 2; g.fillStyle = color; g.beginPath(); g.moveTo(x0, 8); g.lineTo(x0 + w - 42, 8); g.lineTo(x0 + w, 64); g.lineTo(x0 + w - 42, 120); g.lineTo(x0, 120); g.closePath(); g.fill();
-      g.fillStyle = ink; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(text, 256 - 18, 68, 420); this.tex.needsUpdate = true;
-    }
-    const m = this.mesh; m.visible = alpha > 0.02; m.material.opacity = alpha * 0.92; m.position.x = x; m.position.z = z; m.rotation.y = yaw + Math.PI; m.scale.set(size, 1, size * 1.75);
+    const key = text + color; if (key !== this.text) { this.text = key; this.draw(text, color, ink); }
+    const m = this.mesh; m.visible = alpha > 0.02; m.material.opacity = alpha * 0.9; m.position.x = x; m.position.z = z; m.rotation.y = yaw + Math.PI; m.scale.set(size, 1, size * 1.75);
+  }
+  draw(text, color, ink) {
+    const c = this.canvas, g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, 1024, 256); g.font = "900 188px Archivo, 'Arial Black', sans-serif"; try { g.fontStretch = 'extra-condensed'; } catch { /* older Safari keeps the normal width */ }
+    const w = Math.min(980, g.measureText(text).width + 150), x0 = 512 - w / 2, slab = (a, b) => { g.beginPath(); g.moveTo(a + 46, 14); g.lineTo(b, 14); g.lineTo(b - 46, 242); g.lineTo(a, 242); g.closePath(); g.fill(); };
+    g.globalAlpha = 0.78; g.fillStyle = color; slab(x0, x0 + w); g.globalAlpha = 1; g.fillStyle = ink; slab(x0 - 34, x0 - 14 + 28);
+    g.textBaseline = 'middle'; g.textAlign = 'center'; g.setTransform(1, 0, -0.16, 1, 22, 0); g.fillText(text, 512, 139, 860); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; // the grass pushes through
+    for (let i = 0; i < 2600; i++) { g.globalAlpha = 0.10 + r() * 0.34; g.fillRect(r() * 1024, r() * 256, 1.5 + r() * 3, 4 + r() * 11); } g.globalAlpha = 1; this.tex.needsUpdate = true;
   }
 }

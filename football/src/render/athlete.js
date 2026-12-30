@@ -10,11 +10,11 @@
 // draws all the people who are at that level this frame, so the cost in draw calls does not depend on the crowd.
 // On big screens the cloth and the shoes of the near ones come from a second file with real folds, laces and studs.
 import * as THREE from 'three';
-import { readAthleteFile, levelAttributes, crowdGeometry } from './athlete-mesh.js';
+import { readAthleteFile, sortTriangles, levelAttributes, crowdGeometry } from './athlete-mesh.js';
 import { Rig, TEXELS, BONES } from './athlete-rig.js';
 import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
-import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
+import { athleteMaterials, hairMaterial, athleteDepthMaterial, noiseBlock } from './athlete-shader.js';
 import { tierOf } from './quality.js';
 import { loadFolds, stance, STANCE } from './athlete-folds.js';
 import { fetchBytes } from '../core/bytes.js';
@@ -26,13 +26,14 @@ const LEVELS = 3;
 const TOWEL = (BONES - 1) * 12;     // the last bone
 
 // How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, which
-// level casts the shadow, whether cloth weave is drawn, and from how many pixels on his cloth comes from the fine file.
+// level casts the shadow, and from how many pixels on his cloth comes from the fine file.
 const BUDGET = {
-  low: { finest: 2, near: 520, mid: 150, shadow: 2, detail: 0 },
-  medium: { finest: 5, near: 430, mid: 115, shadow: 2, detail: 1 },
-  high: { finest: 14, near: 330, mid: 90, shadow: 1, detail: 1, fine: 420 },
-  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, detail: 1, fine: 260 },
+  low: { finest: 2, near: 520, mid: 150, shadow: 2 },
+  medium: { finest: 5, near: 430, mid: 115, shadow: 2 },
+  high: { finest: 14, near: 330, mid: 90, shadow: 1, fine: 420 },
+  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, fine: 260 },
 };
+const CLOSE = 460;          // from this many pixels on a man has seams, marks and a grain; below it nobody could see them, and the programs for him leave them out
 
 /** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
 export async function loadAthletes(renderer, baseURL) {
@@ -40,19 +41,22 @@ export async function loadAthletes(renderer, baseURL) {
   const [file, atlas, folds] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
     new Atlas(PEOPLE).load(base),
-    loadFolds(base),
+    loadFolds(renderer, base, '-half'),
   ]);
   const { header, models } = readAthleteFile(file);
-  return { base, renderer, header, atlas, folds, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+  return { base, renderer, header, atlas, folds, noise: noiseBlock(), rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
 }
 
-/** The finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
+/** What a big screen shows: faces, arms and folds at full size, the finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
 async function loadFine(assets) {
-  const { models } = readAthleteFile(await fetchBytes(new URL('athlete-fine.json', assets.base))), cloth = models.fine[0], near = assets.levels.player[0];
+  const { base, renderer, atlas } = assets, [[faces, arms], folds, file] = await Promise.all([atlas.skins(base), loadFolds(renderer, base), fetchBytes(new URL('athlete-fine.json', base))]);
+  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds;
+  const { header, models } = readAthleteFile(file, assets.header), cloth = models.fine[0], near = assets.levels.player[0];
   const worn = new Set(); for (let i = 0; i < cloth.paint.length; i += 4) worn.add(cloth.paint[i]);
   const paint = near.attributes.aPaint.array, index = near.index.array, rest = new Uint16Array(index.length); let n = 0;
   for (let i = 0; i < index.length; i += 3) if (!worn.has(paint[index[i] * 4])) { rest[n++] = index[i]; rest[n++] = index[i + 1]; rest[n++] = index[i + 2]; }
-  return [{ ...near, index: new THREE.BufferAttribute(rest.slice(0, n), 1), triangles: n / 3 }, levelAttributes(cloth)];
+  const bare = { index: rest.slice(0, n), paint }; sortTriangles(bare, header.paint);
+  return [{ ...near, index: new THREE.BufferAttribute(bare.index, 1), ranges: bare.ranges, triangles: n / 3 }, levelAttributes(cloth)];
 }
 
 export class AthleteRenderer {
@@ -66,9 +70,9 @@ export class AthleteRenderer {
     this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
-      uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
+      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uPeople: { value: PEOPLE }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
-    this.material = athleteMaterial(assets.header, this.uniforms); this.hairMaterial = athleteMaterial(assets.header, this.uniforms, 'HAIR_MESH');
+    const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), far: paint('far'), hair: hairMaterial(assets.header, this.uniforms) };
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
@@ -76,10 +80,11 @@ export class AthleteRenderer {
     this.towel = new Float32Array(max * 6);                   // of each man: how far its end hangs off (x, z), how fast, and his speed a moment ago
     this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
+    const { paint: P } = this;
     for (const [kind, levels] of Object.entries(assets.levels)) {
-      this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
-      if (kind === 'hair' || kind === 'locks') continue;
-      this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, true));
+      if (kind === 'hair' || kind === 'locks') { this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, P.hair)); continue; }
+      this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, l < LEVELS - 1 ? P.near : P.far)); this.meshes[`${kind} close`] = [this.addMesh(`${kind} close`, levels[0], P.close)];
+      this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, null));
     }
     this.meshes.fine = [];
     this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.size = new THREE.Vector2();
@@ -87,8 +92,9 @@ export class AthleteRenderer {
     for (let i = 0; i < max; i++) this.looks.set(i, { kind: 'player' });
   }
 
-  addMesh(name, shared, shadowOnly) {
-    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, /^(hair|locks)/.test(name) ? this.hairMaterial : /^thin/.test(name) ? this.thinMaterial : this.material);
+  /** paint: a material, a list of them for the parts of a man, or none for a mesh that only throws a shadow. */
+  addMesh(name, shared, paint) {
+    const g = crowdGeometry(shared, PEOPLE, Array.isArray(paint) ? paint.length : 0), m = new THREE.Mesh(g, paint || this.paint.far[0]), shadowOnly = !paint;
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
     m.userData.count = 0; m.userData.triangles = shared.triangles;
     if (shadowOnly) {
@@ -153,8 +159,8 @@ export class AthleteRenderer {
    *  A program that can leave out pixels is slower on a phone even where it does not, so those men, and only those, are drawn by a
    *  second one. It is built while the game already runs, and until it is there everybody is solid. compile: builds what is new in the scene. */
   async see(veil, compile) {
-    if (this.veil) return; this.veil = veil; this.thinMaterial = athleteMaterial(this.assets.header, this.uniforms, 'THIN'); const thin = {};
-    for (const kind of ['player', 'staff']) thin[`thin ${kind}`] = this.assets.levels[kind].map((shared, l) => this.addMesh(`thin ${kind} ${l}`, shared, false));
+    if (this.veil) return; this.veil = veil; this.paint.thin = athleteMaterials(this.assets.header, this.uniforms, 'thin'); const thin = {};
+    for (const kind of ['player', 'staff']) thin[`thin ${kind}`] = this.assets.levels[kind].map((shared, l) => this.addMesh(`thin ${kind} ${l}`, shared, this.paint.thin));
     try { await compile?.(); Object.assign(this.meshes, thin); this.thin = true; } catch (e) { console.warn('nobody can be seen through', e); }
   }
 
@@ -165,7 +171,7 @@ export class AthleteRenderer {
     camera.updateMatrixWorld();
     this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.frustum.setFromProjectionMatrix(this.matrix, camera.coordinateSystem);
     this.renderer.getDrawingBufferSize(this.size);
-    this.uniforms.uDetail.value = b.detail; this.uniforms.uWet.value = this.wet;
+    this.uniforms.uWet.value = this.wet;
     const lens = camera.projectionMatrix.elements[5] * this.size.y * 0.5 * 1.9;     // pixels per man at one metre
     order.length = 0;
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.userData.count = 0;
@@ -177,7 +183,9 @@ export class AthleteRenderer {
       if (this.frustum.intersectsSphere(this.sphere)) order.push(i); else this.level[i] = -1;
       this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
     }
-    if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => { this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, false)); }, (e) => console.warn('no fine cloth', e));
+    if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => {
+      const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
+    }, (e) => console.warn('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
     let finest = b.finest;
     for (const i of order) {
@@ -185,13 +193,13 @@ export class AthleteRenderer {
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l; const gone = this.thin ? this.veil[i] : 0; if (gone > 0.97) continue; if (gone > 0.02) { this.put(this.meshes[`thin ${this.kind[i]}`][l], i, gone); continue; }
-      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(this.meshes[this.kind[i]][l], i);
+      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > CLOSE ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
     for (const k in this.meshes) for (const m of this.meshes[k]) {
       const n = m.userData.count; m.geometry.instanceCount = n; m.visible = n > 0; this.send(m);
-      if (n) { st.calls++; st.triangles += n * m.userData.triangles; }
+      if (n) { st.calls += m.geometry.groups.length || 1; st.triangles += n * m.userData.triangles; }
     }
     for (const k in this.shadows) for (const m of this.shadows[k]) { m.visible = m.userData.count > 0; m.geometry.instanceCount = 0; this.send(m); }
     this.boneTexture.needsUpdate = true;
@@ -202,6 +210,6 @@ export class AthleteRenderer {
 
   dispose() {
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.geometry.dispose();
-    this.material.dispose(); this.hairMaterial.dispose(); this.thinMaterial?.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
+    for (const m of Object.values(this.paint).flat()) m.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
   }
 }

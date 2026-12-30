@@ -58,6 +58,7 @@ export class App {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;
     this.quality = parts.createQuality({ renderer: this.renderer, tier: settings.tier, renderScale: settings.renderScale, targetFps: settings.fps, dynamic: settings.dynamicRes });
     if (!parts.quick) recallTier(this);
+    this.hud.rate(); this.ui?.update(this.hud.idle(), 0);
     report('athletes'); await this.makeMen();
     report('stadium'); await breath(); this.makePicture(); await this.buildWorld();
     this.ball = createBall(); this.scene.add(this.ball.group);
@@ -68,8 +69,12 @@ export class App {
     if (!parts.quick && this.post.inside) { report('light'); await settle(this, (app, log) => build(app, log, (share) => report('light', share))); }
     this.up = true; this.rise(); if (!parts.quick) later(this); this.audio?.load?.();
   }
-  /** Whoever presses Play before everything stands sees how far it is, and what he wanted begins by itself. */
-  async stands() { if (this.up) return; this.ui?.show('loading'); await this.rising; }
+  /** Whoever presses something before everything stands sees how far it is, and what he wanted begins by itself. Play says it on its own button, and
+   *  he can still go somewhere else: then nothing begins (false). */
+  async stands(here = false) {
+    if (this.up) return true; const want = this.want = {}; if (here) this.bus.emit('wait'); else this.ui?.show('loading');
+    await this.rising; return this.want === want;
+  }
 
   /** What a triangle carries once comes from its first corner, as Metal and Direct3D do it by themselves. */
   firstCorner() { const e = this.renderer.getContext().getExtension('WEBGL_provoking_vertex'); e?.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL); }
@@ -129,7 +134,7 @@ export class App {
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = pickKits(...this.teams, o.kits || (o.home ? undefined : s.kits) || undefined);
   }
   async startGame(o = {}) {
-    const quick = this.quick = o.again ? !!this.quick : !!o.quick; await this.stands(); const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
+    const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick)) return; const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all') }, ...o.sim });
     this.enter('huddle'); if (!o.again && !quick) this.show.opening(s, o.note);
   }
@@ -169,9 +174,9 @@ export class App {
     on('filmCam', ({ id }) => { if (this.film) { this.film.cam = id; this.film.cut = true; this.director.free = null; } });
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
-    on('screen', ({ name }) => { this.menu = name; if (this.up || name !== 'loading') this.stage.open(this.screen === 'title' && name !== 'game' && name !== 'loading' ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
+    on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open(this.screen === 'title' && name !== 'game' && name !== 'loading' ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
     on('device', ({ kind, brand }) => { this.pace.device = `${kind} ${brand || ''}`.trim(); });
-    const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); b.emit('next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
   setSetting(key, value) {

@@ -9,6 +9,8 @@ import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { CARD } from './show.js';
+import { overall, rosterOf } from '../football/roster.js';
+import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
 import { ripe } from '../sim/timing.js';
@@ -53,6 +55,8 @@ export class Hud {
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
   idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; return m; }
+  /** How strong every team is, for the start and the choice of teams. */
+  rate() { this.m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
 
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
@@ -73,6 +77,7 @@ export class Hud {
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
     const calm = app.screen === 'game' && !app.school.on && !app.film && !app.replay && !app.show.scene; m.result = !calm ? null : g.phase === 'dead' && g.phaseT > CARD ? session.card : g.phase === 'halftime' && g.phaseT > 0.4 ? this.half(sim) : null; m.last = calm && g.lined && session.card || null; m.paper = calm ? g.paper : null;
+    m.two = !!app.replay && g.phase === 'dead' && !g.wants2 && !!session.card?.two; // the touchdown is shown again, and he can still ask for two
     m.giveBack = user === null || !calm || sim.settings.practice || g.possession === user || g.trying !== null || play.special || !['playcall', 'presnap', 'live', 'dead'].includes(g.phase) || g.phase === 'dead' && g.up && g.up.t === user ? '' : g.away ? 'set' : 'ready'; // the rest of their drive in three seconds
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
@@ -217,6 +222,13 @@ export class Hud {
     const mph = toMph(speedOf(c)); this.top = Math.max(this.top, mph);
     const sp = sim.play.special, d = (c.p.z - sim.play.losZ) * sim.play.dir / YD; m.runner = { mph, stamina: c.stamina, gained: sp && sp.retBy === c.id ? sp.retFrom - (50 + c.p.z * sim.play.dir / YD) : d, top: this.top };
   }
+}
+
+/** Team ratings by area for the team screen. rosters: [{ id, roster }] */
+export function teamRatings(roster) {
+  const o = (pos, n) => { const L = (roster.by[pos] || []).slice(0, n); return L.length ? L.reduce((s, m) => s + overall(m), 0) / L.length : 70; }, r = Math.round, mean = (...a) => a.reduce((x, y) => x + y, 0) / a.length;
+  const t = { pass: r(mean(o('QB', 1), o('QB', 1), o('WR', 3), o('TE', 1))), run: r(mean(o('HB', 1), o('T', 2), o('G', 2), o('C', 1))), coverage: r(mean(o('CB', 3), o('FS', 1), o('SS', 1))), front: r(mean(o('DE', 2), o('DT', 2), o('OLB', 1), o('MLB', 1))), special: r(mean(o('K', 1), o('P', 1))) };
+  t.overall = r(mean(t.pass, t.pass, t.run, t.coverage, t.front)); return t;
 }
 
 /** Yards to the nearest defender, and a 0..1 openness that also counts the time he needs to close. */

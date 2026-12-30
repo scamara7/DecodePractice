@@ -34,7 +34,7 @@ test('a touchdown: ten joys go round before one comes again, the ball leaves the
 test('after the whistle: nobody stops dead or stands about in a stance, everyone has his own way, and a man on the ground is given a hand', async () => {
   const { scenario } = await import('../src/football/scenario.js'), motion = await import('../src/anim/motion.js'), { fileURLToPath } = await import('node:url'); await motion.loadMotion(fileURLToPath(new URL('../assets/anim/motion.bin', import.meta.url)));
   let hands = 0, hard = 0, steps = 0, ready = 0, men = 0; const poses = new Set(), left = new Set(), paces = new Set();
-  for (const [seed, off, def] of [[20, 'izr', 'c3sky'], [22, 'ozr', 'mike'], [26, 'duo', 'tampa2'], [23, 'slantflat', 'palms']]) {
+  for (const [seed, off, def] of [[20, 'izr', 'c3sky'], [22, 'ozr', 'mike'], [26, 'duo', 'tampa2'], [23, 'slantflat', 'palms'], [21, 'ozr', 'c3sky'], [27, 'izr', 'palms'], [28, 'duo', 'mike'], [29, 'slantflat', 'tampa2']]) { // (who needs a hand and who is near enough differs from play to play)
     const s = scenario({ seed, off, def, spot: 40, animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }), g = s.game; for (let k = 0; k < 40; k++) s.step(); g.snap(); for (let k = 0; k < 900 && g.phase === 'live'; k++) { s.step(); s.takeEvents(); }
     s.settings.user = 0; s.settings.auto = false; g.hold = true; const was = s.players.map(() => 0), gone = s.players.map(() => 0), fast = s.players.map(() => 0); // while somebody looks at the replay they have all the time in the world
     for (let k = 0; k < 270 && g.phase === 'dead'; k++) {

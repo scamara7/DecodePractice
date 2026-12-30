@@ -10,14 +10,21 @@ const STEPS = { title: ['Taping ankles', 0], athletes: ['Taping ankles', 0.05], 
 /** One line for all of it: two thirds are the bytes that have come, the browser reports every file it has finished, one third the work done. */
 function progress() {
   const base = new URL('.', document.baseURI).href, all = Object.values(START).reduce((a, n) => a + n, 0), seen = new Set(); let got = 0, step = ['Loading', 0], app = null, po = null;
-  const show = () => { const f = Math.max(0.03, Math.min(1, 0.65 * got / all + 0.35 * step[1])); $('boot')?.style.setProperty('--p', f.toFixed(3)); if (app?.ui?.screen === 'loading') app.ui.progress(f, step[0]); };
+  const show = () => { const f = Math.max(0.03, Math.min(1, 0.65 * got / all + 0.35 * step[1])); $('boot')?.style.setProperty('--p', f.toFixed(3)); app?.ui?.progress(f, step[0]); };
   const take = (list) => { for (const e of list) { const f = e.name.startsWith(base) ? decodeURI(e.name.slice(base.length)).split('?')[0] : ''; if (START[f] && !seen.has(f)) { seen.add(f); got += START[f]; } } show(); };
   try { po = new PerformanceObserver((l) => take(l.getEntries())); po.observe({ type: 'resource', buffered: true }); } catch { /* no bytes on very old browsers, the steps still count */ }
-  return { of(a) { app = a; a.parts.bus.on('screen', ({ name }) => { if (name === 'loading') show(); }); }, say(name, share = 0) { const s = STEPS[name]; if (s) step = [s[0], s[1] + share * (s[2] || 0)]; show(); }, stop() { po?.disconnect(); } };
+  return { of(a) { app = a; a.parts.bus.on('screen', ({ name }) => { if (name === 'loading') show(); }); a.parts.bus.on('wait', show); }, say(name, share = 0) { const s = STEPS[name]; if (s) step = [s[0], s[1] + share * (s[2] || 0)]; show(); }, stop() { po?.disconnect(); } };
+}
+
+/** Play can be pressed from the first picture on: what was pressed before there is a menu is pressed in the menu as soon as it is there. */
+function eager() {
+  const now = $('now'); let on = false; const press = () => { on = true; now.classList.add('on'); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); press(); } };
+  now.addEventListener('click', press); addEventListener('keydown', key);
+  return () => { removeEventListener('keydown', key); if (on) document.querySelector('.title .go-now')?.click(); };
 }
 
 async function boot() {
-  const line = progress(), parts = await again(() => import('./app/parts.js')), { App, motion, athlete } = parts;
+  const pressed = eager(), line = progress(), parts = await again(() => import('./app/parts.js')), { App, motion, athlete } = parts;
   ahead(Object.keys(START).filter((f) => /^assets\/.*(json|webp|jpg)$/.test(f)).map((f) => new URL('../' + f, import.meta.url)));      // the code is here: now everything else at once, while it is being set up
   const moves = motion.loadMotion(new URL('../assets/anim/motion.json', import.meta.url));
   const app = new App($('field'), $('ui'), {
@@ -27,7 +34,7 @@ async function boot() {
     sorry,
     async createAthletes(renderer, q) { const [assets] = await Promise.all([athlete.loadAthletes(renderer, new URL('../assets/models/', import.meta.url)), moves]); return new athlete.AthleteRenderer(assets, { max: 48, quality: q }); },
   });
-  line.of(app); await app.init((step, share) => { line.say(step, share); if (step === 'title') leave($('boot')); });
+  line.of(app); await app.init((step, share) => { line.say(step, share); if (step === 'title') { pressed(); leave($('boot')); } });
   line.stop(); app.start(); window.PL = { app, get sim() { return app.session.sim; } };
   requestAnimationFrame(() => requestAnimationFrame(() => { leave($('still')); window.READY = true; }));      // the first living picture is on the canvas
 }

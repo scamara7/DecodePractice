@@ -96,7 +96,7 @@ void paintJersey(inout Paint o, inout Where w) {
     o.color = mix(o.color, s0.rgb, stripe(hem + a, w_, 0.014, 0.041) * sleeve); o.color = mix(o.color, s1, stripe(hem + b, w_, 0.050, 0.059) * sleeve);
   } else if (shape == ${CUT.western}) o.color = mix(o.color, yoke.rgb, stripe(hem, w_, 0.006, 0.020) * sleeve);
   if (shape != ${CUT.bands}) o.color = mix(o.color, collar.rgb, (1.0 - smoothstep(-w_, w_, hem - 0.0035)) * sleeve * (1.0 - vPaint.w));      // the edge itself is bound in the colour of the collar
-  if (cut.z > 0.5 && px < 0.0045) o.color *= 1.0 + 0.10 * weaveOf(p, atan(p.x, abs(p.z) + 0.02) * 0.17, cut.z) * smoothstep(0.0045, 0.0016, px) * uDetail;
+  if (cut.z > 0.5 && px < 0.0034) o.color *= 1.0 + 0.10 * weaveOf(p, atan(p.x, abs(p.z) + 0.02) * 0.17, cut.z) * smoothstep(0.0034, 0.0014, px) * uDetail;      // from further away it would only be grain
   o.color = mix(o.color, collar.rgb, 1.0 - above(v, 0.0170));
   // numbers: chest, back and on top of the shoulders
   float print = 0.0, thread = 0.0;

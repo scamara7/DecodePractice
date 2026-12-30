@@ -10,20 +10,21 @@ import { readySetup } from './teams.js';
 import { kickoffOf, setupLine } from '../setup.js';
 import { dailyTile } from './daily.js';
 
+const BALL = 'Your ball at the 25';
 export function createTitle(env, bus, nav) {
   const tile = (go, name, pic, ref = '') => `<button class="tile${ref ? ' big' : ''}" data-go="${go}" data-focus>${icon(pic)}<b>${name}</b>${ref ? `<span data-ref="${ref}"></span>` : ''}</button>`;
   const el = node(`<section class="title">
     <div class="title-stage" data-ref="stage"></div>
     <div class="title-top">${wordmark()}</div>
     <nav class="menu">
-      <button class="go-now" data-ref="play" data-focus data-default><b>Play</b><span>Your ball at the 25</span>${icon('next')}</button>
+      <button class="go-now" data-ref="play" data-focus data-default><b>Play</b><span data-ref="line"></span>${icon('next')}</button>
       <button class="bill" data-ref="bill" data-focus aria-label="Change the teams"><span class="bill-t" data-ref="me"></span><i data-ref="at"></i><span class="bill-t" data-ref="you"></span></button>
       <div class="title-day" data-ref="day"></div>
       ${tile('season', 'Season', 'trophy', 'season')}${tile('teams', 'Full game', 'whistle', 'full')}
       ${tile('practice', 'Practice', 'cone')}${tile('school', 'School', 'board')}${tile('films', 'Films', 'film')}${tile('settings', 'Settings', 'dials')}
     </nav></section>`);
-  const r = refs(el), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null;
-  if (day) r.day.append(day.el);
+  const r = refs(el), line = textCell(r.line), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null;
+  if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
   r.play.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); bus.emit('startGame', { ...kickoffOf(readySetup(nav, last)), userTeam: nav.setup.user, quick: true }); });
   r.bill.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); nav.show('teams', { quick: true }); });
   /** Who plays whom, in their colours: his team on the left. */
@@ -37,8 +38,10 @@ export function createTitle(env, bus, nav) {
   };
   return {
     el, covers: false,
-    enter(p, model) { last = model; rated = model?.ratings || rated; readySetup(nav, model); draw(); full(setupLine(true)); requestAnimationFrame(show); },
+    enter(p, model) { el.classList.remove('waits'); line(BALL); last = model; rated = model?.ratings || rated; readySetup(nav, model); draw(); full(setupLine(true)); requestAnimationFrame(show); },
     relayout() { requestAnimationFrame(show); },
+    /** He has pressed Play and not everything stands yet: the button fills up. */
+    progress(f, text) { r.play.style.setProperty('--p', f.toFixed(3)); if (el.classList.contains('waits')) line(`${text}...`); },
     /** One tap goes on where the last season stands. */
     update(m) {
       if (!rated && m.ratings) { rated = m.ratings; draw(); } day?.update?.(m);

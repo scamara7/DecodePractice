@@ -32,7 +32,7 @@ import { createReads } from './reads.js';
 import { createBadges } from './badges.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
+const SHEETS = ['ui', 'strip', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -123,7 +123,7 @@ export function createUI(rootElement, bus) {
     schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
-    bug.update(m);
+    bug.update(m, dt);
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
@@ -153,7 +153,7 @@ export function createUI(rootElement, bus) {
     requestAnimationFrame(() => {
       const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
       env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
-      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); if (!low) r.under.append(reads.strip); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
+      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); (low ? r.hud : bug.el).append(r.pauseB); if (!low) r.under.append(reads.strip); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }

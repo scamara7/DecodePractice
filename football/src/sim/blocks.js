@@ -48,7 +48,7 @@ function join(sim, o) {
 /** A back in front of a man who is much heavier than he is throws himself at his thighs. */
 function cut(sim, o, d, nx, nz) {
   d.ai.cut = true; startAct(o, 'cutblock', 0.7); const v = Math.max(3.2, hypot2(o.v.x, o.v.z) + 1.4); o.v.x = nx * v; o.v.z = nz * v; o.v.y = 0.2; makeBody(sim, o); setState(o, 'falling'); o.hurry = 0.9;
-  o.body.shove(nx * o.mass * 1.6, -o.mass * 0.9, nz * o.mass * 1.6, 1.2); const J = o.mass * 2.1; shove(d, -nx * J, -nz * J, 0.42); d.v.x *= 0.45; d.v.z *= 0.45; d.ai.freeUntil = sim.t + 0.6; o.ai.beatUntil = sim.t + 1.5;
+  o.body.blow(nx * o.mass * 1.6, -o.mass * 0.9, nz * o.mass * 1.6, o.p.x, 1.2, o.p.z, 0.2); const J = o.mass * 2.1; shove(d, -nx * J, -nz * J, 0.42); d.v.x *= 0.45; d.v.z *= 0.45; d.ai.freeUntil = sim.t + 0.6; o.ai.beatUntil = sim.t + 1.5;
   sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 0.7, z: (o.p.z + d.p.z) / 2 });
 }
 

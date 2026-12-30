@@ -33,7 +33,7 @@ What comes first, and why it is fast now:
 | the same start played through here, with a driver that takes as long for each shader as the laptop does: menu / living stadium / finest paint of the men | not timed | 0.9 s / 3.9 s / 7.1 s; the page never stands still for a shader | timed |
 | low tier, processor slowed four times, 20 Mbit line, painting left out: first picture / menu / living stadium | 21.1 s for all of it | 0.7 s / 1.0 s / 12.4 s | timed |
 | the same at full processor speed: menu / living stadium | not timed | 1.0 s / 3.6 s | timed |
-| what the living stadium waits for | 12.5 MB, all of it | 5.7 MB of 11.2 MB | counted |
+| what the living stadium waits for | 12.5 MB, all of it | 5.6 MB of 10.9 MB | counted |
 
 ## Windows: Direct3D 11 and its compiler
 

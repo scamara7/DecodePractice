@@ -45,3 +45,15 @@ test('over a stretch of football his own man never leaves the picture, upright a
     for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
   }
 });
+
+test('on defense somebody who only pushes forward still sees where the ball goes, and his man stands low in the picture', { timeout: 120000 }, () => {
+  const user = 1, v = createView({ size: '848x988', seed: 8, user }), g = v.sim.game, S = v.sim.settings, H = v.app.height, W = v.app.width, o = {}, set = v.sim.setUser.bind(v.sim); let i = 0, plays = 0, n = 0, high = 0, away = 0, throws = 0, stuck = 0, flew = false;
+  v.sim.setUser = (c) => set(v.sim.play.offTeam !== user && g.phase === 'live' ? { ...c, moveX: 0, moveY: 1, sprint: 0, actions: [] } : c);
+  while (plays < 14 && i++ < 60 * 600) {
+    S.auto = v.sim.play.offTeam === user || g.phase !== 'live' && g.phase !== 'presnap'; if (g.choice) g.choose((g.choice.options.find((x) => x.primary) || g.choice.options[0]).id);
+    const before = g.phase; v.step(); const P = v.sim.play, b = v.sim.ball; if (P.offTeam === user || P.special) continue; if (g.phase === 'live' && before !== 'live') { plays++; flew = false; } if (g.phase !== 'live' || P.thrown?.away || i % 6) continue;
+    const me = v.see(v.app.userId), e = v.sim.players[v.app.userId]; v.app.hud.project(b.p.x, b.p.y, b.p.z, o); n++; if (me.on && me.foot / H < 0.5) high++; if (!o.front || o.x < 0 || o.x > W || o.y < 0) away++;
+    if (b.state === 'air' && b.kind === 'pass' && !flew) { flew = true; throws++; if (v.sim.defense().some((d) => d.state === 'up' && Math.hypot(d.p.x - b.target.x, d.p.z - b.target.z) < Math.hypot(e.p.x - b.target.x, e.p.z - b.target.z) - 9)) stuck++; }
+  }
+  assert.ok(n > 200 && throws >= 5, `${n} ${throws}`); assert.ok(away / n < 0.08, `the ball is out of the picture ${(100 * away / n).toFixed(1)} % of the time`); assert.ok(high / n < 0.03, `his man stands in the upper half ${(100 * high / n).toFixed(1)} % of the time`); assert.ok(stuck <= 1, `${stuck} of ${throws} throws leave him with somebody far away`);
+});

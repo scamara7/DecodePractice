@@ -22,12 +22,21 @@ for (const seed of [3, 11, 24]) test(`watched game ${seed}: to the end, no jumps
   const best = decider(g), win = g.score[0] === g.score[1] ? -1 : g.score[0] > g.score[1] ? 0 : 1; assert.ok(best); if (win >= 0) { assert.equal(best.team, win); assert.equal(s.players[s.play.honour.by].num, best.num); }
 });
 
+test('a touchdown: ten joys go round before one comes again, the ball leaves the hand that spikes it, and the others answer within half a second', async () => {
+  const { scenario } = await import('../src/football/scenario.js'); const seen = []; let away = 0, spikes = 0, late = 0, n = 0, joy = 0;
+  for (let seed = 1; seed < 60 && n < 12; seed++) {
+    const s = scenario({ seed, off: ['stick', 'izr', 'slantflat'][seed % 3], def: ['c3sky', 'c1', 'c4'][seed % 3], spot: 92, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }), g = s.game; g.snap(); g.box.joy = joy; for (let k = 0; k < 900 && g.phase === 'live'; k++) { s.step(); s.takeEvents(); } const h = honour(s); if (h?.kind !== 'td') continue; n++;
+    let first = 9, did = '', flew = false; for (let k = 0; k < 150 && g.phase === 'dead'; k++) { s.step(); const e = s.players[h.by]; if (e.act?.name === 'celebrate') did = e.act.clip; if (did === 'tdSpike' && !e.hasBall && s.ball.state === 'loose' && s.ball.v.y > 1) flew = true; if (s.players.some((q) => q !== e && q.act?.name === 'celebrate')) first = Math.min(first, g.phaseT); } if (did) seen.push(did); if (did === 'tdSpike') { spikes++; if (flew) away++; } if (first > 0.5) late++; joy = g.box.joy;
+  }
+  console.log('#', seen.join(' ')); assert.ok(n >= 10); assert.ok(seen.length >= n * 0.7, `${seen.length} of ${n} celebrated`); assert.ok(new Set(seen).size >= Math.min(8, seen.length - 1), 'they do not repeat'); assert.equal(away, spikes); assert.ok(late <= 1, `${late} late`);
+});
+
 test('after the whistle: nobody stops dead or stands about in a stance, everyone has his own way, and a man on the ground is given a hand', async () => {
   const { scenario } = await import('../src/football/scenario.js'), motion = await import('../src/anim/motion.js'), { fileURLToPath } = await import('node:url'); await motion.loadMotion(fileURLToPath(new URL('../assets/anim/motion.bin', import.meta.url)));
   let hands = 0, hard = 0, steps = 0, ready = 0, men = 0; const poses = new Set(), left = new Set(), paces = new Set();
   for (const [seed, off, def] of [[20, 'izr', 'c3sky'], [22, 'ozr', 'mike'], [26, 'duo', 'tampa2'], [23, 'slantflat', 'palms']]) {
     const s = scenario({ seed, off, def, spot: 40, animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }), g = s.game; for (let k = 0; k < 40; k++) s.step(); g.snap(); for (let k = 0; k < 900 && g.phase === 'live'; k++) { s.step(); s.takeEvents(); }
-    s.settings.user = 0; s.settings.auto = false; const was = s.players.map(() => 0), gone = s.players.map(() => 0), fast = s.players.map(() => 0); // with a user to wait for they have five seconds
+    s.settings.user = 0; s.settings.auto = false; g.hold = true; const was = s.players.map(() => 0), gone = s.players.map(() => 0), fast = s.players.map(() => 0); // while somebody looks at the replay they have all the time in the world
     for (let k = 0; k < 270 && g.phase === 'dead'; k++) {
       s.step(); s.takeEvents(); const t = g.phaseT;
       for (const e of s.players) {

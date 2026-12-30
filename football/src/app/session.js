@@ -104,6 +104,7 @@ export class Session {
     let x = h[0] * 0.62 + fx * 0.38, y = h[1] * 0.62 + fy * 0.38, z = h[2] * 0.62 + fz * 0.38, ix = W.p[c] - x, iz = W.p[c + 2] - z; const l = Math.hypot(ix, iz) || 1;
     v.p.x = x + ix / l * 0.075; v.p.y = y + 0.015; v.p.z = z + iz / l * 0.075;
     axis(v, h[0] - fx, h[1] - fy, h[2] - fz, W, false);
+    const A = e.act, k = A && A.clip && A.clip.startsWith('td') ? Math.min(1, A.t / 0.2) : 0; if (k > 0) { v.p.x += (h[0] - v.p.x) * k; v.p.y += (h[1] - v.p.y) * k; v.p.z += (h[2] - v.p.z) * k; } // he shows it: out of the elbow, into the palm
   }
   settle() { for (let i = 0; i < MEN; i++) { this.prev[i].p.set(this.cur[i].p); this.prev[i].q.set(this.cur[i].q); this.prev[i].scale = this.cur[i].scale; } copyBall(this.ballPrev, this.ballCur); this.slip.x = this.slip.y = this.slip.z = 0; }
 

@@ -9,7 +9,8 @@ import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { CARD } from './show.js';
-import { overall } from '../football/roster.js';
+import { overall, rosterOf } from '../football/roster.js';
+import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
 import { untilBreak } from '../football/ai/routes.js';
@@ -46,6 +47,10 @@ export class Hud {
     return out;
   }
 
+  /** What a menu shows before there is a game: it opens while the stadium is still being built. */
+  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; this.books(); return m; }
+  books() { const { m } = this; m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
+
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
@@ -66,7 +71,7 @@ export class Hud {
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
-    m.films = this.filmList(session); m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= app.ratings;
+    m.films = this.filmList(session); this.books();
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
@@ -105,6 +110,7 @@ export class Hud {
     if (g.phase !== 'live') return 'watch';
     if (c && c.team === user) return play.offTeam === user && c.id === play.qb && !c.ai.runner && play.off.kind !== 'run' ? 'pass' : 'run';
     if (sim.ball.state === 'air' && sim.ball.kind === 'pass') return 'air';
+    if (sim.ball.state === 'air' && sim.ball.kind === 'snap' && play.offTeam === user && !play.off.option) return play.off.kind === 'run' ? 'run' : 'pass'; // on its way to him: the thumbs may be there first
     return play.offTeam === user && !turned(sim) ? 'watch' : 'def'; // he who loses the ball is a tackler from that moment on
   }
 
@@ -119,18 +125,25 @@ export class Hud {
     const app = this.app, sim = session.sim, play = sim.play, user = sim.settings.user;
     if (user === null || play.offTeam !== user || play.special || !play.off || play.off.kind === 'run' && !(m.mesh && play.reads.length) || !m.mesh && !['offPre', 'pass', 'air'].includes(m.mode)) { m.passing = null; return; }
     const P = m.passing || (m.passing = { receivers: [] }), qb = sim.players[play.qb];
-    P.focusId = play.focus; P.t = play.snapped ? play.t : 0; P.pressure = play.pressure || 0; P.charging = !!play.charge; P.charge = play.charge ? clamp01(play.charge.power ?? play.charge.t / 0.55) : 0; P.mph = play.charge?.mph ?? null;
+    P.focusId = play.focus; P.t = play.snapped ? play.t : 0; P.pressure = play.pressure || 0; P.charging = !!play.charge; P.charge = play.charge ? play.charge.hard : 0; P.mph = play.charge?.mph ?? null;
     if (sim.t > this.openAt || sim.t < this.openAt - 0.2) {
       this.openAt = sim.t + 0.1; for (const id of play.reads) { const r = sim.players[id], o = app.separation(sim, r); o.cut = r.ai.legs ? untilBreak(sim, r, 0.2, _u).t + (r.ai.wait || 0) * (play.snapped ? 0 : 1) : null; if (!play.snapped) o.all = o.cut; else o.all = this.open.get(id)?.all ?? o.cut; this.open.set(id, o); }
       if (!play.snapped) hands(play.reads.map((id) => { const r = sim.players[id], h = r.ai.home || r.p, q = sim.toPlay(h.x, h.z, _q); return { id, u: q.u, back: r.slot === 'RB' && q.d < -3 * YD }; }), this.hands); // whose button is whose: settled when the ball is snapped
     }
-    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null;
+    P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = play.snapped ? this.rushers(session) : null;
     play.reads.forEach((id, i) => {
       const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
       P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
     });
     const W = session.out[qb.id], s = this.project(W.p[33], W.p[34], W.p[35], _q), Q = P.qb || (P.qb = {}); Q.x = s.x; Q.y = s.y;
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
+  }
+
+  /** The men who come for the passer, as boxes on the glass: nothing may stand on them, he has to see them. */
+  rushers(session) {
+    const sim = session.sim, play = sim.play, q = sim.players[play.qb], list = this.rush || (this.rush = []); list.length = 0;
+    for (const d of sim.defense()) { if (d.state !== 'up' || !d.onField || Math.hypot(d.p.x - q.p.x, d.p.z - q.p.z) > 6.5 || d.assign?.do !== 'rush' && (d.p.z - play.losZ) * play.dir > 0) continue; const W = session.out[d.id].p, top = this.project(W[15], W[16] + 0.25, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.abs(foot - top) * 0.2; list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
+    return list;
   }
 
   /** A read option: who is read, and what can still be done with the ball. From the line on, until it is decided. */

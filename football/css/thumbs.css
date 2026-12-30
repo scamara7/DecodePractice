@@ -1,0 +1,33 @@
+/* What the thumbs touch while the ball is live: the badges over the men (src/ui/badges.js), the ring for the moves, and how a
+   button looks while it is pressed. Loaded last of the pieces of a game, so that it has the last word on its own things. */
+.badges { position: absolute; inset: 0; }
+.bd { position: absolute; left: 0; top: 0; width: 3.2rem; height: 3.2rem; margin: -1.6rem 0 0 -1.6rem; border-radius: 50%; pointer-events: auto; touch-action: none; will-change: transform; overflow: visible; }
+.bd::before { content: ''; position: absolute; inset: -.45rem; border-radius: 50%; }                              /* a little more than one sees belongs to it */
+.bd-c { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); box-shadow: 0 0 0 .2rem var(--rim, var(--paper)), 0 .1rem .5rem rgba(0, 0, 0, .55); transition: transform .07s ease-out; }
+.bd-c b { position: relative; font-size: 1.72rem; line-height: 1; font-weight: 850; font-stretch: 84%; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.bd-c b .pg { width: 2.4rem; height: 2.4rem; } .bd-c b .kb { font-size: 1.35rem; border: 0; background: none; color: inherit; padding: 0; }
+.bd-r { position: absolute; inset: -.42rem; border-radius: 50%; opacity: 0; background: conic-gradient(var(--flag) calc(var(--p, 0) * 1turn), rgba(12, 12, 13, .6) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - .42rem), #000 calc(100% - .4rem)); mask: radial-gradient(farthest-side, transparent calc(100% - .42rem), #000 calc(100% - .4rem)); }
+.bd[data-open=yes] { --rim: #35e07f; } .bd[data-open=some] { --rim: var(--flag); } .bd[data-open=no] { --rim: #ff5140; } .bd[data-open=no] .bd-c { box-shadow: 0 0 0 .14rem var(--rim), 0 .1rem .5rem rgba(0, 0, 0, .55); }
+.bd-ln { position: absolute; left: calc(50% - 1px); top: 50%; width: 2px; height: 1px; background: var(--rim, var(--paper)); transform-origin: 0 0; transform: scaleY(0); }
+.bd.on { z-index: 9; --rim: var(--paper); } .bd.on .bd-c { background: var(--flag); color: var(--ink); transform: scale(1.16); } .bd.on .bd-r { opacity: 1; }
+.bd.dim { opacity: .45; }
+.bd-ar { display: none; position: absolute; left: calc(50% - .7rem); top: calc(50% - 4rem); width: 1.4rem; height: 1.5rem; background: var(--flag); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); transform-origin: 50% 4rem; transform: rotate(var(--a, 0)); }
+.bd.led .bd-ar { display: block; }
+
+/* ---- buttons ---- */
+.rb { background: rgba(12, 12, 13, .72); border-color: rgba(255, 255, 255, .7); transition: transform .06s ease-out; }
+.rb.main { background: var(--flag); }
+.rb.down { transform: scale(.9); background: var(--paper); color: var(--ink); } [data-hand=left] .rb.down { transform: scale(.9); }
+.rb.s0 { right: .2rem; bottom: .2rem; width: 4.3rem; height: 4.3rem; }
+.cluster[data-mode=offPre] .s1, .cluster[data-mode=defPre] .s1 { width: 3.5rem; height: 3.5rem; } .cluster[data-mode=offPre] .s1 { bottom: 1.2rem; }
+.cluster[data-mode=defPre] .s1 { right: 5rem; bottom: .6rem; }
+
+/* ---- the moves: which way is which ----
+   The ring takes no touch itself: the whole right half of the screen does. It says less and less as he gets to know it. */
+.ring { position: absolute; right: .1rem; bottom: .1rem; width: 9.4rem; height: 9.4rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .42); background: radial-gradient(closest-side, rgba(12, 12, 13, .5) 0 42%, rgba(12, 12, 13, .22) 43% 100%); }
+.rg { position: absolute; display: grid; justify-items: center; align-content: center; gap: .1rem; width: 3.6rem; height: 2.6rem; color: var(--paper); font-size: .92rem; font-weight: 750; font-stretch: 80%; line-height: 1; text-shadow: 0 1px 2px #000; }
+.rg .ic { width: 1.15rem; height: 1.15rem; }
+.rg.u { left: 2.9rem; top: .1rem; } .rg.d { left: 2.9rem; bottom: .1rem; } .rg.d .ic { order: 2; } .rg.l { left: -.15rem; top: 3.4rem; } .rg.r { right: -.15rem; top: 3.4rem; }
+.rg.c { left: 2.9rem; top: 3.4rem; } .rg.c b { font-size: .82rem; color: var(--flag); } .rg.c span { font-size: .82rem; }
+.ring.known { border-color: rgba(255, 255, 255, .3); background: none; } .ring.known .rg b, .ring.known .rg.c { display: none; } .ring.known .rg { opacity: .7; }
+.rg.hit { color: var(--flag); transform: scale(1.35); transition: none; } .rg { transition: transform .22s ease-out, color .22s; }

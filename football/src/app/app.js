@@ -3,7 +3,7 @@
 import { createTalk } from '../audio/voice.js';
 import * as THREE from 'three';
 import { Session } from './session.js';
-import { Hud, separation, teamRatings } from './hud.js';
+import { Hud, separation } from './hud.js';
 import { Extras } from './extras.js';
 import { Show } from './show.js';
 import { FieldPaint, describe } from './paint.js';
@@ -19,7 +19,6 @@ import { TEAM, TEAMS } from '../football/teams.js';
 import { loadSettings, saveSettings } from '../config.js';
 import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
-import { rosterOf } from '../football/roster.js';
 import { Career } from './career.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
@@ -28,6 +27,8 @@ import { Pace, settle } from './pace.js';
 
 const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
+/** Lets the browser draw and answer a finger between two heavy steps. */
+const breath = () => new Promise((done) => setTimeout(done, 0));
 
 export class App {
   /** parts: every module the app needs, already loaded (see main.js), so tests can hand in stand-ins. */
@@ -35,33 +36,36 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.taught = (g, where, time) => this.school.draw(g, where, time);
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
 
+  /** The menu comes first: it lies over the start picture (index.html) and works while everything behind it is still fetched and built. report(step) says how far it is. */
   async init(report = () => {}) {
     const { parts, settings } = this;
+    this.teams = [TEAM[settings.home], TEAM[settings.away]]; this.bus = parts.bus; this.hud = new Hud(this);
+    this.audio = parts.createAudio ? parts.createAudio() : null; this.talk = createTalk({ audio: this.audio, parent: this.uiRoot, seed: Date.now() % 1e9 }); this.volume();
+    this.ui = parts.createUI ? parts.createUI(this.uiRoot, this.bus) : null;
+    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null;
+    this.wire();
+    if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
     const gl = this.renderer.getContext(), first = gl.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);   // what Metal and Direct3D do by themselves
     this.pace = new Pace(this);
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;
     this.quality = parts.createQuality({ renderer: this.renderer, tier: settings.tier, renderScale: settings.renderScale, targetFps: settings.fps, dynamic: settings.dynamicRes });
-    this.teams = [TEAM[settings.home], TEAM[settings.away]];
     report('athletes'); this.athletes = await parts.createAthletes(this.renderer, this.quality); this.scene.add(this.athletes.group);
-    report('stadium'); await this.buildWorld();
+    report('stadium'); await breath(); await this.buildWorld();
     this.ball = createBall(); this.scene.add(this.ball.group);
     this.ground = new GroundGraphics(); this.scene.add(this.ground.group); this.paint = new FieldPaint(this.ground); this.words = new TurfWords(this.ground.group);
     this.fx = new Effects({ max: this.quality.tier === 'low' ? 300 : 900, amount: this.quality.config?.particles ?? 1 }); this.scene.add(this.fx.group);
     this.post = parts.createPost(this.renderer, this.scene, this.camera, this.quality);
-    this.bus = parts.bus; this.audio = parts.createAudio ? parts.createAudio() : null; this.talk = createTalk({ audio: this.audio, parent: this.uiRoot, seed: Date.now() % 1e9 }); this.volume();
-    this.ui = parts.createUI ? parts.createUI(this.uiRoot, this.bus) : null;
-    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null;
-    this.wire();
-    report('kickoff'); this.demo();
+    report('kickoff'); await breath(); this.demo();
     this.resize(); addEventListener('resize', () => this.resize());
-    if (this.ui?.ready) await this.ui.ready;
     if (!parts.quick && this.post.compile) { report('light'); await settle(this); }
-    this.ui?.show('title');
+    this.up = true; this.rise(); this.audio?.load?.();
   }
+  /** Whoever presses Play before everything stands sees how far it is, and what he wanted begins by itself. */
+  async stands() { if (this.up) return; this.ui?.show('loading'); await this.rising; }
 
   /** One building at a time: a change of picture quality and the start of a game may ask for one in the same moment. */
   buildWorld() { return this.building = (this.building || Promise.resolve()).catch(() => {}).then(() => this.makeWorld()); }
@@ -86,8 +90,7 @@ export class App {
     Object.assign(this.session.sim.env, this.world.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world.weather || s.weather }, true);
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
     this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open();
-    this.hud = this.hud || new Hud(this); this.hud.m.teams = this.teams;
-    this.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))]));
+    this.hud.m.teams = this.teams;
   }
   /** The computer against itself behind the title screen. */
   demo() {
@@ -103,13 +106,13 @@ export class App {
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = pickKits(...this.teams, o.kits || (o.home ? undefined : s.kits) || undefined);
   }
   async startGame(o = {}) {
-    const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
+    await this.stands(); const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await this.buildWorld(); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: s.quarterLen, difficulty: s.difficulty, quick: !!o.quick }, ...o.sim });
     this.enter('huddle'); if (!o.again && !o.quick) this.show.opening(s, o.note);
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {
-    const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
+    await this.stands(); const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
     if (this.world) this.world.setConditions({ time: o.time || 'day', weather: o.weather || 'clear' });
     const user = o.userTeam === undefined ? 0 : o.userTeam;
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: user === null, quarterLen: 900, difficulty: this.settings.difficulty, practice: { off: o.off, def: o.def, flip: !!o.flip, spot: 100 - (o.spot ?? 60), hash: (o.hash || 0) * FIELD.HASH_X } } });
@@ -126,7 +129,7 @@ export class App {
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
     on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o));
-    on('school', (o) => { const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
+    on('school', async (o) => { await this.stands(); const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { this.paused = false; this.ui?.show('game'); });
     on('quit', () => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = taught ? 'school' : back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
@@ -142,7 +145,7 @@ export class App {
     on('filmCam', ({ id }) => { if (this.film) { this.film.cam = id; this.film.cut = true; this.director.free = null; } });
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
-    on('screen', ({ name }) => { this.menu = name; this.stage.open(this.screen === 'title' && name !== 'game' && name !== 'loading' ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
+    on('screen', ({ name }) => { this.menu = name; if (this.up || name !== 'loading') this.stage.open(this.screen === 'title' && name !== 'game' && name !== 'loading' ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
     on('device', ({ kind, brand }) => { this.pace.device = `${kind} ${brand || ''}`.trim(); });
     const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); b.emit('next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
@@ -235,7 +238,7 @@ export class App {
 
   // ---------------------------------------------------------------- the picture
   render(dt) {
-    if (!this.world) return; if (this.stage.on) { this.stage.render(dt); return; }
+    if (!this.world) return; if (this.stage.on && !this.quality.hold) { this.stage.render(dt); return; }   // hold: the chip is being timed, with the view of a game
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
     athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }

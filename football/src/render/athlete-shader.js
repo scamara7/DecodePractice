@@ -37,6 +37,9 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   q = vec3(abs(p.x), p.yz);
   if (part == ${paint.PANTS} || part == ${paint.SLACKS} || part == ${paint.SOCK}) {
     vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.06 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.08 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
+    // trousers hug the leg: seen from the front a passer's thigh is four fifths of his helmet wide, a lineman's as wide as it
+    float slim = 1.0 - 0.7 * b.y, axis = mix(L0.x, L1.x, clamp((L0.y - t.y) / (L0.y - L1.y), 0.0, 1.0)), up = smoothstep(L1.y - 0.02, L1.y + 0.18, t.y);
+    t.x -= (t.x - axis) * slim * (up * (1.0 - smoothstep(0.93, 1.03, t.y)) * 0.16 + (1.0 - up) * smoothstep(0.14, 0.28, t.y) * 0.07);
     p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.JERSEY} && q.x > 0.19) {
     float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.05 * b.y * smoothstep(0.03, 0.11, along)); p = vec3(side * t.x, t.yz);

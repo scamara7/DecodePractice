@@ -167,9 +167,9 @@ function help(sim, e, o, q, t, dt) {
 }
 /**
  * Nobody stands on a man who lies there, and nobody crowds another one: men with time leave each other room.
- * Bends the command of this tick away from whoever is too close (skip: the one he is just helping).
+ * Bends the command of this tick away from whoever is too close (skip: the one he is just helping; much: less on the last steps to him).
  */
-function room(sim, e, skip = -1) {
+function room(sim, e, skip = -1, much = 1) {
   let x = 0, z = 0; for (const o of sim.players) {
     if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.45, k = 3;
     if (flat) { // the line from his feet to his helmet
@@ -178,7 +178,7 @@ function room(sim, e, skip = -1) {
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
   }
-  const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m); e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
+  const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m) * much; e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
 }
 
 /** Phase 'playcall'. The picture has just been cut, so whoever is a long way off may simply be there. */
@@ -226,19 +226,19 @@ export function sidelineBrain(sim, e) {
 
 /** Phases 'dead' and 'final'. */
 export function afterBrain(sim, e, dt = 1 / 60) {
-  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1); if (e.ai.calm) gently(e, dt); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
+  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1, e.ai.near ? 0.35 : 1); if (e.ai.calm) gently(e, dt, e.ai.near ? 5 : 3.2); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
 }
 function act(sim, e, dt) {
   const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;
   if (t > 0.12 + (e.id % 5) * 0.06) loose(sim, e);
   const lift = !over && r && t > 0.55 ? pairs(sim, g) : null, his = lift && lift.find((q) => q.on === e.id && !q.done), mine = lift && lift.find((q) => q.by === e.id && q.done < 9);
-  if (e.state === 'down' && !e.body) { // the man with the ball gets up as well; when somebody is on his way to pull him up he waits for the hand
-    const h = his && sim.players[his.by]; if (e.stateT > (e === hero ? 0.12 : 0.45) && !(h && e !== hero && h.state === 'up' && !h.body && away(e, h) > 1.05 && e.stateT < 1.5 && t < 3.2)) setState(e, 'getup'); return;
+  if (e.state === 'down' && !e.body) { // nobody stays lying there: he gets up as soon as the others are off him, and waits for a hand only when it is nearly there
+    const h = his && sim.players[his.by], d = h ? away(e, h) : 9; if (e.stateT > (e === hero ? 0.05 : 0.12) && !(h && e !== hero && h.state === 'up' && !h.body && d > 1.05 && d < 1.9 && e.stateT < 0.25)) setState(e, 'getup'); return;
   }
   if (e.state !== 'up' || e.body) { // he comes up without hurry, and a big or a tired man takes his time
     if (t > 0.3 && !e.ai.calm) { if (e !== hero) relax(e, g, !!hero && e.team !== H.team && WORTH[H.kind] > 1); e.ai.lazy = e === hero ? -0.6 : clamp(0.38 * own(e, g, 10) + 0.12 * clamp01((e.mass - 100) / 35) + 0.2 * weary(e), 0, 0.5); } if (e.state === 'getup') e.stateT -= dt * (e.ai.lazy || 0); return;
   }
-  e.ai.helps = mine ? mine.on : his ? his.by : -1; if (mine && !e.act && e !== hero) return help(sim, e, sim.players[mine.on], mine, t, dt);
+  e.ai.helps = mine ? mine.on : his ? his.by : -1; e.ai.near = !!mine && away(e, sim.players[mine.on]) < 3; if (mine && !e.act && e !== hero) return help(sim, e, sim.players[mine.on], mine, t, dt);
   if (e.act && !WALKING.has(e.act.clip)) return enjoy(sim, e); if (over ? !H : !r) return hold(e);
   const c = over ? null : cast(sim, g, H)[e.id]; if (c && !c.done && t > c.at && !e.act && (WALKING.has(c.clip) || t > c.at + 0.8 || clear(sim, e))) { c.done = true; cheer(e, c.clip, { turn: g.playNo }); return; }
   if (over && e.ai.cheered && g.phaseT % 5 < 0.02) e.ai.cheered = false;                      // they keep at it

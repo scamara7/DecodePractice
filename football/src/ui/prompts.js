@@ -20,7 +20,7 @@ export const padName = (btn, brand = 'xbox') => NAME[brand]?.[btn] || (WAYS[btn]
 
 const svg = (cls, w, title, inner) => `<svg class="pg ${cls}" viewBox="0 0 ${w} 24" style="--gw:${(w / 24).toFixed(3)}" role="img" aria-label="${title}">${inner}</svg>`;
 const TIP = { u: '12 .9 15.4 5H8.6', d: '12 23.1 8.6 19H15.4', l: '.9 12 5 8.6V15.4', r: '23.1 12 19 15.4V8.6' };
-const tip = (k) => `<path class="g-tip" d="M${TIP[k]}z"/>`;
+const tip = (k) => `<path class="g-tip g-way" d="M${TIP[k]}z"/>`; // (outside the round piece: in the colour of the words beside it, on white paper too)
 
 export function padGlyph(id, brand = 'xbox') {
   const [btn, way = ''] = String(id).split(':'), name = padName(btn, brand);

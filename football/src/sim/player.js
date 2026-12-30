@@ -57,4 +57,3 @@ export function startAct(e, name, dur, extra) {
 
 export const speedOf = (e) => Math.sqrt(e.v.x * e.v.x + e.v.z * e.v.z);
 export const canAct = (e) => e.state === 'up' && !e.body;
-export const onFeet = (e) => e.state === 'up' || e.state === 'air' || e.state === 'contact';

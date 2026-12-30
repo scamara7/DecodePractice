@@ -99,8 +99,8 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
   function flag({ on, x = 0, y = 0, z = 0, spin = 0, flat = 0 }) {
     const p = chainGeometry.attributes.position, a = p.array, c = Math.cos(spin), s = Math.sin(spin);
     for (let i = 0; i < tags.length; i++) if (tags[i] === 3) {
+      if (!on) { a[i * 3] = a[i * 3 + 2] = 0; a[i * 3 + 1] = -9; continue; }   // one single point: a cloth that only lay under the grass still put a black spot on it from above
       const X = home0[i * 3], Y = home0[i * 3 + 1] * (flat ? 0.45 : 1.6), Z = home0[i * 3 + 2]; // it tumbles as it flies, and lies spread on the grass
-      if (!on) { a[i * 3] = a[i * 3 + 2] = 0; a[i * 3 + 1] = -9; continue; } // all in one point: spread out it would throw a black shadow up through the grass
       a[i * 3] = x + X * c + (flat ? Z : Y) * s; a[i * 3 + 1] = flat ? y + Math.max(0.005, Y) : y + Y * c - X * s; a[i * 3 + 2] = z + (flat ? Z * c - X * s : Z);
     }
     p.needsUpdate = true;

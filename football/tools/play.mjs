@@ -2,6 +2,7 @@
 //
 //   node tools/play.mjs scout --seeds 1-12 [--seconds 70]          plays without painting and tells what happened, one line per play
 //   node tools/play.mjs shots --seed 4 --at 12.5,18,31 --out dir   single pictures at those seconds
+//   node tools/play.mjs strip --seed 4 --plays 3 --out dir [--every 0.4] [--touch]   whole plays, a picture every 0.4 s from the snap until the card is up; --touch: the picture a phone shows
 //   node tools/play.mjs film  --seed 4 --from 8 --to 68 --out a.mp4 [--fps 60]   every picture painted in full, however long it takes
 //
 // Common: --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
@@ -17,13 +18,13 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import { open } from './shoot.mjs';
 
-const mode = process.argv[2], arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, list = (k) => (arg(k, '') ? arg(k, '').split(',') : []);
+const mode = process.argv[2], touch = process.argv.includes('--touch'), arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; }, list = (k) => (arg(k, '') ? arg(k, '').split(',') : []);
 const FPS = +arg('fps', 60), size = arg('size', '1920x1080'), tier = arg('tier', 'ultra'), secs = +arg('seconds', 70), seeds = arg('seeds', arg('seed', '1')).split(',').flatMap((x) => { const [a, b] = x.split('-').map(Number); return b ? Array.from({ length: b - a + 1 }, (_, i) => a + i) : [a]; });
-const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), fps: FPS, diary: process.argv.includes('--diary') };
+const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), fps: FPS, touch, diary: process.argv.includes('--diary') };
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7), ...a);
 
 const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: true, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
-const S = await open({ page: 'index.html', size, dpr: +arg('dpr', 1), timeout: 240000, init: store + fs.readFileSync(new URL('./play/page.js', import.meta.url), 'utf8') }), { tab, errors, close } = S;
+const S = await open({ page: 'index.html', size, dpr: +arg('dpr', 1), touch, timeout: 240000, init: store + fs.readFileSync(new URL('./play/page.js', import.meta.url), 'utf8') }), { tab, errors, close } = S;
 let code = 0;
 try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 120000 });
@@ -41,7 +42,7 @@ try {
       }
       FILM.n = 0; FILM.pilot.log.length = 0;
     };
-    FILM.frame = (hidden) => { blind = !!hidden; P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
+    FILM.frame = (hidden) => { blind = !!hidden; if (o.touch && app.ui.root.dataset.device !== 'touch') app.bus.emit('device', { kind: 'touch' }); P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
     FILM.run = (n, hidden) => { for (let i = 0; i < n; i++) FILM.frame(hidden); return FILM.n; };
   }, setup);
   say('ready');
@@ -51,6 +52,15 @@ try {
     await tab.evaluate((s) => window.FILM.begin(s), seed); say('seed', seed);
     if (mode === 'scout') { await run(Math.round(secs * FPS), true); for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${String(p.s).padStart(6)}s ${p.off === setup.user ? 'OFF' : 'DEF'} ${p.down}. ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s ${p.score} | ${p.did}`); say('played'); }
     else if (mode === 'shots') { const out = arg('out', '.'); fs.mkdirSync(out, { recursive: true }); let n = 0; for (const at of arg('at', '5').split(',').map(Number)) { const to = Math.round(at * FPS); await run(Math.max(0, to - n - 2), true); await run(2, false); n = to; fs.writeFileSync(`${out}/${seed}-${String(at).padStart(5, '0')}.jpg`, await picture()); say('picture', at); } }
+    else if (mode === 'strip') {
+      const out = arg('out', '.'), every = Math.round(+arg('every', 0.4) * FPS), last = +arg('plays', 3), after = +arg('after', 2.4); fs.mkdirSync(out, { recursive: true }); let done = 0, open_ = '', guard = 0;
+      while (done < last && guard++ < 9000) {
+        const g = await tab.evaluate(() => { const s = window.PL.sim, g = s.game; return { ph: g.phase, pt: g.phaseT, t: s.play.t, no: g.playNo, sp: !!s.play.special, scene: !!window.PL.app.show.scene, replay: !!window.PL.app.replay }; }), id = `${g.ph}${g.no}`;
+        const take = !g.sp && !g.scene && (g.ph === 'live' || g.ph === 'dead' && (g.pt < after || g.replay) || g.ph === 'presnap' && g.pt > 0.7 && open_ !== id); if (!take) { await run(6, true); continue; } if (g.ph === 'live' && !open_.startsWith('live')) done++; if (open_.startsWith('live') && done > last) break; open_ = id;
+        await run(2, false); const name = `${seed}-${String(g.no).padStart(2, '0')}-${g.ph === 'presnap' ? 'a' : g.ph === 'live' ? 'b' : 'c'}${(g.ph === 'live' ? g.t : g.pt).toFixed(1).padStart(4, '0')}`; fs.writeFileSync(`${out}/${name}.jpg`, await picture()); await run(every - 2, true);
+        if (done === last && g.ph === 'dead' && g.pt + 0.4 > after && !g.replay) break;
+      } for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${p.n}. ${p.down}. down ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s | ${p.did}`);
+    }
     else if (mode === 'film') {
       const from = Math.round(+arg('from', 0) * FPS), to = Math.round(+arg('to', 10) * FPS), out = arg('out', 'film.mp4'); await run(Math.max(0, from - 30), true); await run(Math.min(30, from), false); await tab.evaluate(async () => { window.FILM.sound.length = 0; await window.PL.app.audio.record(); });
       const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', arg('crf', '16'), '-pix_fmt', 'yuv420p', '-color_range', 'tv', out], { stdio: ['pipe', 'inherit', 'inherit'] });

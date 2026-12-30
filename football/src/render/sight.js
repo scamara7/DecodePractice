@@ -1,0 +1,51 @@
+// Nobody stands in the lens. The cameras of the live game stand close behind one man, so somebody else is for ever about to walk
+// between: the passer who has just handed the ball over, a blocker, the referee. Two answers, and the first one is a cameraman's:
+// go round him (round, used by the shots). The second is for what is left over: he lets the light through (veil, a share of his
+// pixels in a fine pattern, src/render/athlete.js), quickly, and is solid again as soon as he is out of the way.
+import { clamp, clamp01, smooth, DEG } from '../core/math.js';
+
+const TURNS = 13, STEP = 4 * DEG;
+
+/** How much of the line from the lens to a man's chest somebody at (x, z), h metres tall, blocks: 0..1. */
+function blocks(ex, ey, ez, tx, ty, tz, x, z, h) {
+  const dx = tx - ex, dz = tz - ez, D = Math.hypot(dx, dz) || 1, ax = x - ex, az = z - ez, u = (ax * dx + az * dz) / (D * D); if (u <= 0.02 || u >= 1) return 0;
+  return smooth(clamp01((0.68 - Math.abs(ax * dz - az * dx) / D) / 0.34)) * smooth(clamp01((h - (ey + (ty - ey) * u)) / 0.3)) * smooth(clamp01(((1 - u) * D - 0.65) / 0.5));
+}
+
+export class Sight {
+  constructor(n) { this.veil = new Float32Array(n); this.turn = 0; this.side = 0.5; }
+
+  /**
+   * How far to turn round `r`, and where in its room the lens stands (0..1, the shots call it hx), so that nobody is in the way: the
+   * least of both that does it, and what it was before if that still does. room: metres the lens can slide; want: where it would like to be.
+   */
+  round(men, r, yaw, D, up, room, want, fresh, most = 24 * DEG) {
+    const bx = -Math.sin(yaw), bz = -Math.cos(yaw), was = fresh ? 0 : this.turn, stood = fresh ? want : this.side; let best = 1e9, turn = 0, side = want;
+    for (let i = 0; i < TURNS; i++) {
+      const a = (i - (TURNS - 1) / 2) * STEP; if (Math.abs(a) > most + 1e-6) continue; const s = Math.sin(a), c = Math.cos(a), x = bx * c + bz * s, z = bz * c - bx * s; // from him back to the lens
+      for (let k = 0; k <= 4; k++) {
+        const h = k / 4, off = (h - 0.5) * room, ex = r.x + x * D + z * off, ez = r.z + z * D - x * off; let cost = a * a * 2.4 + (a - was) * (a - was) * 1.2 + (h - want) * (h - want) * 0.5 + (h - stood) * (h - stood) * 0.35;
+        for (let j = 0; j < men.length && cost < best; j++) { const m = men[j]; if (m === r || (m.x - r.x) * (m.x - r.x) + (m.z - r.z) * (m.z - r.z) < 0.04) continue; const b = blocks(ex, up, ez, r.x, 1.2, r.z, m.x, m.z, m.y * 2 + 0.05); if (b) cost += b * 0.9; }
+        if (cost < best) { best = cost; turn = a; side = h; }
+      }
+    }
+    this.turn = turn; this.side = side; return this;
+  }
+
+  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there. */
+  update(dt, on, eye, yaw, see, all, fresh) {
+    const { veil } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? Math.max(3, Math.hypot(a.x - eye.x, a.z - eye.z)) : 1;
+    for (let i = 0; i < veil.length; i++) {
+      const m = all[i]; let want = 0;
+      if (on && a && m && !m.off) {
+        const x = m.x - eye.x, z = m.z - eye.z, deep = x * sx + z * sz, d = Math.hypot(x, z); let mine = false;
+        for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
+        if (!mine && deep > -0.6) {
+          for (const t of see) if (t) want = Math.max(want, 0.74 * blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 1.2), t.z, m.x, m.z, m.y * 2 + 0.05));
+          want = Math.max(want, 1 - smooth(clamp01((d / far - 0.36) / 0.2))); // so close to the glass that he would fill it
+        }
+      }
+      const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -dt * 4.5, dt * 9); // gone in a tenth of a second
+    }
+  }
+}

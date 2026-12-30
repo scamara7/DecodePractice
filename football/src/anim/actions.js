@@ -9,12 +9,13 @@ const SIDES = {
   jukeL: ['jukeL', false], jukeR: ['jukeL', true], spinL: ['spinL', false], spinR: ['spinL', true],
   stiffarmL: ['stiffarmL', false], stiffarmR: ['stiffarmL', true], swimL: ['swimL', false], swimR: ['swimL', true],
 };
-const CELEBRATIONS = ['celebrateA', 'celebrateB', 'celebrateC', 'celebrateD', 'celebrateE', 'celebrateF', 'celebrateG'];
-const joyOf = (id) => CELEBRATIONS[Math.abs(id * 5 + 1) % CELEBRATIONS.length];
+/** Ways to be happy that need neither a ball nor a second man. */
+export const JOYS = ['joyJump', 'joyPump', 'joyLoud', 'joyFlex', 'joyPound', 'joyDance', 'joyHammer', 'joyStomp'];
+const joyOf = (id) => JOYS[Math.abs(id * 5 + 1) % JOYS.length];
 /** How long this man's own way of celebrating takes, in seconds. */
 export const celebrateTime = (id) => TIMES[joyOf(id)].dur;
 
-export const ACTIONS = { ...TIMES, celebrate: { ...TIMES.celebrateC } };
+export const ACTIONS = { ...TIMES, celebrate: { ...TIMES.joyLoud } };
 for (const [name, [clip]] of Object.entries(SIDES)) ACTIONS[name] = { ...TIMES[clip] };
 Object.freeze(ACTIONS);
 

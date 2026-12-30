@@ -149,7 +149,7 @@ def('jumpCatch', [
   [0.60, { hips: [0, 0.95, 0], turn: [8, 0, 0], spine: [14, -4, 0], look: [0, 1.4, 1.5], ...reach(1.42, 0.24, 0.105), FL: { at: [0.17, 0.12, 0.15], heel: 24 }, FR: { at: [-0.16, 0.12, 0.02], heel: 30 } }],
   [0.74, { ...CARRY, hips: [0, 0.80, 0], turn: [24, 0, 0], FL: { at: [0.18, 0.20], heel: 4 }, FR: { at: [-0.17, 0.07], heel: 8 } }],
   [0.90, CARRY],
-], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.9 } });
+], { marks: { launch: 0.12, contact: 0.36, land: 0.68 }, blend: 0.1, still: all, move: { ...all, legs: 0.95 }, legs: [[0, 0.5], [0.10, 1], [0.56, 1], [0.72, 0]] }); // he lands running
 
 // ---- the other ways a ball arrives. Contact always 0.12 s in, like the plain catch.
 const basket = (y, z, w = 0.075) => ({
@@ -448,54 +448,144 @@ def('signalIncomplete', [
   [0, {}], [0.25, { curl: [0, 0], turn: [8, 0, 0], spine: [8, 0, 0], ...arms(washL(0.38), washR(-0.38)) }], [0.47, arms(washL(-0.09), washR(0.09))], [0.70, arms(washL(0.38), washR(-0.38))], [0.92, arms(washL(-0.09), washR(0.09))], [1.18, arms(washL(0.40), washR(-0.40))], [1.7, STAND],
 ], { base: STAND, marks: {}, ...upper(), blend: 0.15 });
 
-// Three ways to be happy: a jump with both fists, a low pump of the arm, arms wide to the crowd.
-const FIST = { curl: [0.95, 0.95] };
-def('celebrateA', [
-  [0, FIST], [0.18, { hips: [0, 0.78, 0], turn: [24, 0, 0], spine: [16, 0, 0], look: [0, 2, 8], ...arms({ hand: [0.30, 1.12, -0.02], elbow: [0.6, 0, -1], fingers: [0, -0.4, 1], palm: [-1, 0, 0] }, { hand: [-0.30, 1.12, -0.02], elbow: [-0.6, 0, -1], fingers: [0, -0.4, 1], palm: [1, 0, 0] }) }],
-  [0.36, { hips: [0, 1.10, 0], turn: [-4, 0, 0], spine: [-8, 0, 0], ...arms({ hand: [0.34, 1.98, 0.06], elbow: [1, 0, 0], fingers: [0, 1, 0], palm: [-1, 0, 0], shrug: [20, 0] }, { hand: [-0.34, 1.98, 0.06], elbow: [-1, 0, 0], fingers: [0, 1, 0], palm: [1, 0, 0], shrug: [20, 0] }), FL: { at: [0.13, 0.12, 0.0], heel: 50 }, FR: { at: [-0.13, 0.14, -0.06], heel: 56 } }],
-  [0.48, { hips: [0, 1.26, 0], FL: { at: [0.13, 0.29, -0.05], heel: 58 }, FR: { at: [-0.13, 0.38, -0.20], heel: 72 } }],
-  [0.62, { hips: [0, 1.06, 0], FL: { at: [0.14, 0.09, 0.10], heel: 34 }, FR: { at: [-0.14, 0.09, 0.04], heel: 40 } }],
-  [0.76, { hips: [0, 0.83, 0], turn: [18, 0, 0], spine: [12, 0, 0], FL: { at: [0.17, 0.19], heel: 0 }, FR: { at: [-0.17, 0.07], heel: 5 }, ...arms({ hand: [0.36, 1.62, 0.24] }, { hand: [-0.36, 1.62, 0.24] }) }],
-  [1.05, { hips: [0, 0.93, 0], turn: [6, 0, 0], spine: [4, 0, 0] }], [1.3, READY], [1.6, READY],
-], { marks: { jump: 0.34, land: 0.70 }, loop: true, ...upper(), blend: 0.16 });
-def('celebrateB', [
-  [0, FIST], [0.30, { hips: [0, 0.88, 0], turn: [8, -12, 0], spine: [2, -14, 4], look: [-1, 1.6, 6], R: { hand: [-0.42, 1.80, 0.16], in: 'chest', elbow: [-1, 0, 0.2], fingers: [0, 1, 0], palm: [0.4, 0, 1], shrug: [16, 0] } }],
-  [0.46, { hips: [0, 0.77, 0], turn: [26, 10, 0], spine: [20, 14, 0], R: { hand: [-0.24, 1.18, 0.20], elbow: [-0.6, -0.2, -1], fingers: [0.2, 0.7, 0.8], palm: [0.6, 0, -1], shrug: [0, 0] } }],
-  [0.70, { R: { hand: [-0.42, 1.74, 0.16], elbow: [-1, 0, 0.2], fingers: [0, 1, 0], palm: [0.4, 0, 1], shrug: [16, 0] }, hips: [0, 0.88, 0], turn: [10, -8, 0], spine: [4, -10, 4] }],
-  [0.86, { hips: [0, 0.77, 0], turn: [26, 10, 0], spine: [20, 14, 0], R: { hand: [-0.24, 1.18, 0.20], elbow: [-0.6, -0.2, -1], fingers: [0.2, 0.7, 0.8], palm: [0.6, 0, -1], shrug: [0, 0] } }], [1.5, READY],
-], { marks: { pump: 0.46 }, loop: true, ...upper(), blend: 0.16 });
-def('celebrateC', [
-  [0, {}], [0.45, { hips: [0, 0.97, 0], turn: [-4, 0, 0], spine: [-12, 0, 0], look: null, head: [-14, 0, 0], curl: [0.05, 0.05], ...arms({ hand: [0.68, 1.62, 0.12], elbow: [0, -1, -0.3], fingers: [1, 0.3, 0.2], palm: [0, 0.6, 0.8], shrug: [8, 0] }, { hand: [-0.68, 1.62, 0.12], elbow: [0, -1, -0.3], fingers: [-1, 0.3, 0.2], palm: [0, 0.6, 0.8], shrug: [8, 0] }) }],
-  [0.85, { ...arms({ hand: [0.55, 1.86, 0.10], fingers: [0.7, 0.8, 0.2] }, { hand: [-0.55, 1.86, 0.10], fingers: [-0.7, 0.8, 0.2] }), spine: [-14, 10, 0] }], [1.25, { ...arms({ hand: [0.68, 1.62, 0.12], fingers: [1, 0.3, 0.2] }, { hand: [-0.68, 1.62, 0.12], fingers: [-1, 0.3, 0.2] }), spine: [-10, -10, 0] }],
-  [1.65, { ...arms({ hand: [0.55, 1.86, 0.10] }, { hand: [-0.55, 1.86, 0.10] }) }], [2.2, { ...READY, look: null, head: [-6, 0, 0] }],
-], { marks: { open: 0.45 }, loop: true, ...upper(), blend: 0.2 });
-
-// Both arms bent at the shoulder, chest out: strong man.
-const flexed = arms({ hand: [0.40, 1.80, 0.06], elbow: [1, -0.35, 0], fingers: [-0.7, 0.6, 0], palm: [-0.6, -0.7, 0], shrug: [10, 0] }, { hand: [-0.40, 1.80, 0.06], elbow: [-1, -0.35, 0], fingers: [0.7, 0.6, 0], palm: [0.6, -0.7, 0], shrug: [10, 0] });
-def('celebrateD', [
-  [0, FIST], [0.26, { hips: [0, 0.82, 0], turn: [28, 0, 0], spine: [22, 0, 0], look: [0, 0.8, 3], ...arms({ hand: [0.26, 1.02, 0.22], elbow: [1, -0.2, -0.4], fingers: [-0.6, -0.8, 0.2], palm: [-0.6, 0, -1] }, { hand: [-0.26, 1.02, 0.22], elbow: [-1, -0.2, -0.4], fingers: [0.6, -0.8, 0.2], palm: [0.6, 0, -1] }) }],
-  [0.52, { hips: [0, 0.93, 0], turn: [-2, 0, 0], spine: [-10, 0, 0], look: [0, 1.9, 8], ...flexed, FL: { at: [0.22, 0.12], yaw: 16 }, FR: { at: [-0.22, 0.10], yaw: -16 } }],
-  [0.95, { spine: [-10, 16, 0] }], [1.35, { spine: [-10, -16, 0] }], [1.65, { spine: [-6, 0, 0] }], [2.0, READY],
-], { marks: { flex: 0.52 }, loop: true, ...upper(), blend: 0.18 });
-// Right fist on the breastplate twice, then one finger up.
+// ---- joy. Every one of these has its first big picture within 0.35 seconds: the next play is never far away.
+const FIST = { curl: [0.95, 0.95] }, WIDE = { FL: { at: [0.31, 0.12], yaw: 24, heel: 0, knee: [0.4, 0, 1] }, FR: { at: [-0.31, 0.06], yaw: -24, heel: 0, knee: [-0.4, 0, 1] } };
+const both = (hand, elbow, fingers, palm, shrug = [0, 0]) => arms({ hand, elbow, fingers, palm, shrug }, { hand: [-hand[0], hand[1], hand[2]], elbow: [-elbow[0], elbow[1], elbow[2]], fingers: [-fingers[0], fingers[1], fingers[2]], palm: [-palm[0], palm[1], palm[2]], shrug });
+// Chest out, fists torn down and apart, head back: he lets it out.
+const ROAR = { hips: [0, 0.80, -0.04], turn: [2, 0, 0], spine: [-17, 0, 0], look: null, head: [-14, 0, 0], curl: [1, 1], ...WIDE, FL: { at: [0.37, 0.12], yaw: 28, heel: 0, knee: [0.6, 0, 1] }, FR: { at: [-0.37, 0.06], yaw: -28, heel: 0, knee: [-0.6, 0, 1] }, ...both([0.43, 1.23, 0.27], [1, 0.35, -0.6], [-0.1, -0.1, 1], [-0.4, 0.9, 0.1], [12, -8]) };
+const UP = both([0.33, 2.02, 0.06], [1, 0, 0.1], [0, 1, 0], [-1, 0, 0.1], [20, 0]);
+// Both fists up in a jump, one knee under him.
+def('joyJump', [
+  [0, FIST], [0.16, { hips: [0, 0.74, 0], turn: [28, 0, 0], spine: [16, 0, 0], look: [0, 2, 8], ...both([0.32, 1.08, -0.08], [0.6, 0, -1], [0, -0.4, 1], [-1, 0, 0]) }],
+  [0.32, { hips: [0, 1.12, 0.02], turn: [-6, 0, 0], spine: [-10, 0, 0], ...UP, FL: { at: [0.14, 0.13, 0.02], heel: 52 }, FR: { at: [-0.14, 0.16, -0.10], heel: 60 } }],
+  [0.46, { hips: [0, 1.34, 0.03], FL: { at: [0.14, 0.60, 0.22], heel: 30, knee: [0.2, 0.6, 1] }, FR: { at: [-0.14, 0.36, -0.26], heel: 74 } }],
+  [0.60, { hips: [0, 1.12, 0.03], FL: { at: [0.16, 0.12, 0.12], heel: 34 }, FR: { at: [-0.16, 0.10, 0.02], heel: 44 } }],
+  [0.74, { hips: [0, 0.78, 0.02], turn: [22, 0, 0], spine: [12, 0, 0], FL: { at: [0.21, 0.18], heel: 0 }, FR: { at: [-0.21, 0.06], heel: 4 }, ...both([0.40, 1.66, 0.26], [1, -0.3, -0.2], [0, 1, 0.3], [-1, 0, 0]) }],
+  [0.98, { hips: [0, 0.90, 0], turn: [4, 0, 0], spine: [-6, 0, 0], ...UP }], [1.3, READY],
+], { marks: { jump: 0.30, land: 0.68 }, ...upper(), blend: 0.1 });
+// The fist from the sky to the hip, twice, all of him behind it.
+const PUMP_UP = { hips: [0.02, 0.92, 0], turn: [2, -16, 3], spine: [-6, -18, 6], look: [-0.5, 1.9, 6], ...WIDE, R: { hand: [-0.38, 1.98, 0.10], in: 'chest', elbow: [-1, 0, 0.3], fingers: [0, 1, 0.1], palm: [0.5, 0, 1], shrug: [20, 0] }, L: { hand: [0.30, 1.16, 0.24], in: 'chest', elbow: [1, -0.4, -0.6], fingers: [-0.3, 0.3, 1], palm: [-1, 0, 0] } };
+const PUMP_DOWN = { hips: [-0.02, 0.72, 0], turn: [36, 12, -3], spine: [26, 18, -4], look: [0, 0.8, 3], FL: { at: [0.24, 0.30, 0.16], heel: 6, knee: [0.2, 0.5, 1] }, R: { hand: [-0.28, 1.06, 0.12], in: 'chest', elbow: [-0.6, -0.1, -1], fingers: [0.2, 0.6, 0.9], palm: [0.6, 0, -1], shrug: [-4, 0] } };
+def('joyPump', [
+  [0, FIST], [0.20, PUMP_UP], [0.36, PUMP_DOWN], [0.60, PUMP_UP], [0.78, { ...PUMP_DOWN, FL: { at: [0.28, 0.16], heel: 0 }, FR: { at: [-0.26, 0.24, -0.02], heel: 30, knee: [-0.2, 0.5, 1] } }], [1.0, ROAR], [1.35, {}], [1.6, READY],
+], { marks: { pump: 0.36 }, ...upper(), blend: 0.1 });
+// Arms wide to the stands, walking backward in his mind: more, more. The palms lift three times and he goes with them.
+const LOW = { hips: [0, 0.80, 0], turn: [18, 0, 0], spine: [6, 0, 0], look: [0, 3, 8], ...WIDE, curl: [0.05, 0.05], ...both([0.50, 1.02, 0.34], [1, -0.4, -0.7], [0.4, 0, 1], [0, 1, 0]) }, HIGH = { hips: [0, 0.965, 0], turn: [-4, 0, 0], spine: [-12, 0, 0], ...both([0.58, 1.86, 0.20], [1, -0.4, -0.2], [0.4, 0.7, 0.5], [-0.2, 1, -0.2], [16, 0]) };
+def('joyLoud', [
+  [0, {}], [0.16, LOW], [0.36, HIGH], [0.60, LOW], [0.80, HIGH], [1.04, LOW], [1.24, HIGH], [1.6, READY],
+], { marks: { open: 0.36 }, loop: true, ...upper(), blend: 0.12 });
+// Strong man: wound up small, then both arms bent over the shoulders on wide legs, and he turns to show it to everybody.
+const FLEX = both([0.41, 1.83, 0.05], [1, -0.2, 0], [-0.75, 0.55, 0], [-0.6, -0.7, 0], [12, 0]);
+def('joyFlex', [
+  [0, FIST], [0.17, { hips: [0, 0.70, 0], turn: [36, 0, 0], spine: [28, 0, 0], look: [0, 0.6, 3], ...WIDE, ...both([0.10, 1.02, 0.30], [1, -0.2, -0.2], [-0.8, -0.6, 0.2], [-0.4, 0, -1]) }],
+  [0.38, { hips: [0, 0.845, 0], turn: [-3, 0, 0], spine: [-14, 0, 0], look: [0, 2.2, 8], ...FLEX }], [0.62, { hips: [0, 0.80, 0], spine: [-8, 0, 0], ...both([0.36, 1.76, 0.10], [1, -0.2, 0], [-0.75, 0.55, 0], [-0.6, -0.7, 0], [14, 0]) }],
+  [0.80, { hips: [0.06, 0.835, 0], turn: [-3, 22, 3], spine: [-12, 24, 6], ...FLEX }], [1.15, { hips: [-0.06, 0.835, 0], turn: [-3, -22, -3], spine: [-12, -24, -6], ...FLEX }], [1.45, ROAR], [1.8, READY],
+], { marks: { flex: 0.38 }, ...upper(), blend: 0.1 });
+// Fist on the breastplate twice, then the finger up and the head back.
 const chestR = (z) => ({ hand: [-0.02, 1.42, z], in: 'chest', elbow: [-1, -0.3, 0.2], fingers: [1, 0.3, 0], palm: [0, 0, -1], shrug: [2, 10] });
-def('celebrateE', [
-  [0, { curl: [0.6, 0.95] }], [0.22, { hips: [0, 0.93, 0], turn: [4, 0, 0], spine: [0, 0, 0], R: chestR(0.36) }], [0.34, { R: chestR(0.235) }], [0.50, { R: chestR(0.38) }], [0.62, { R: chestR(0.235) }],
-  [1.0, { hips: [0, 0.97, 0], turn: [-2, 0, 0], spine: [-10, 0, 2], look: null, head: [-20, 0, 0], R: { hand: [-0.24, 2.05, 0.10], elbow: [-1, 0, 0.2], fingers: [0.05, 1, 0], palm: [0.3, 0, 1], shrug: [22, 0] } }],
-  [1.6, {}], [2.0, { ...READY, look: null, head: [0, 0, 0] }],
-], { marks: { pound: 0.34 }, ...upper({ armL: 0.6 }), blend: 0.18 });
-// Side to side with loose shoulders and rolling fists.
-const roll = (s) => ({ hips: [0.09 * s, 0.86, 0], turn: [12, 10 * s, -5 * s], spine: [6, 12 * s, -8 * s], look: [1.5 * s, 1.5, 7],
-  ...arms({ hand: [0.20 + 0.10 * s, 1.36 + 0.09 * s, 0.34], elbow: [1, 0.1, -0.2], fingers: [-0.8, 0, 0.6], palm: [0, -0.6, -0.8], shrug: [4 + 8 * s, 4] }, { hand: [-0.20 + 0.10 * s, 1.36 - 0.09 * s, 0.34], elbow: [-1, 0.1, -0.2], fingers: [0.8, 0, 0.6], palm: [0, -0.6, -0.8], shrug: [4 - 8 * s, 4] }),
-  FL: { at: [0.24, s > 0 ? 0.045 : 0.09, 0.12], heel: s > 0 ? 0 : 34, yaw: 14 }, FR: { at: [-0.24, s > 0 ? 0.09 : 0.045, 0.10], heel: s > 0 ? 34 : 0, yaw: -14 } });
-def('celebrateF', [
-  [0, FIST], [0.30, roll(1)], [0.62, roll(-1)], [0.94, roll(1)], [1.26, roll(-1)], [1.58, roll(1)], [1.9, READY],
-], { marks: {}, loop: true, ...upper(), blend: 0.18 });
-// Arms folded high, slow nod: he knew it.
-def('celebrateG', [
-  [0, {}], [0.40, { hips: [0, 0.97, 0], turn: [-3, 0, 0], spine: [-8, 0, 0], look: null, head: [-4, 0, 0], FL: { at: [0.20, 0.12], yaw: 14 }, FR: { at: [-0.20, 0.10], yaw: -14 }, L: { hand: [-0.13, 1.36, 0.235], in: 'chest', elbow: [1, -0.6, 0.2], fingers: [-1, 0.25, -0.1], palm: [0, -0.1, -1], shrug: [2, 10] }, R: { hand: [0.13, 1.32, 0.275], in: 'chest', elbow: [-1, -0.6, 0.2], fingers: [1, 0.25, -0.1], palm: [0, -0.1, -1], shrug: [2, 10] } }],
-  [0.75, { head: [14, 0, 0] }], [1.05, { head: [-6, 0, 0] }], [1.35, { head: [14, 0, 0] }], [1.7, { head: [-4, 10, 0] }], [2.1, { ...READY, look: null, head: [0, 0, 0] }],
-], { marks: {}, ...upper(), blend: 0.22 });
+def('joyPound', [
+  [0, { curl: [0.6, 0.95] }], [0.15, { hips: [0, 0.92, 0], turn: [6, -6, 0], spine: [2, -8, 0], ...WIDE, R: chestR(0.44) }], [0.25, { hips: [0, 0.90, 0], spine: [-6, 6, 0], R: chestR(0.235) }], [0.40, { R: chestR(0.44) }], [0.50, { R: chestR(0.235) }],
+  [0.80, { hips: [0, 0.97, 0], turn: [-4, 0, 0], spine: [-14, 0, 3], look: null, head: [-24, 0, 0], curl: [0.4, 0.45], R: { hand: [-0.22, 2.10, 0.06], elbow: [-1, 0, 0.2], fingers: [0.05, 1, 0], palm: [0.3, 0, 1], shrug: [24, 0] }, L: { hand: [0.44, 1.30, 0.10], in: 'chest', elbow: [1, -0.4, -0.6], fingers: [0.4, -0.3, 1], palm: [0, 0.6, 1] } }],
+  [1.3, {}], [1.6, { ...READY, look: null, head: [0, 0, 0] }],
+], { marks: { pound: 0.25 }, ...upper({ armL: 0.6 }), blend: 0.1 });
+// A dance of his own: down in the knees, hips from side to side, the free foot kicks across, forearms roll.
+const roll = (s) => ({ hips: [0.13 * s, 0.76, 0], turn: [14, 16 * s, -8 * s], spine: [8, 16 * s, -12 * s], look: [1.8 * s, 1.5, 7],
+  ...arms({ hand: [0.20 + 0.12 * s, 1.38 + 0.13 * s, 0.36], elbow: [1, 0.3 * s, -0.1], fingers: [-0.8, 0, 0.6], palm: [0, -0.6, -0.8], shrug: [6 + 10 * s, 4] }, { hand: [-0.20 + 0.12 * s, 1.38 - 0.13 * s, 0.36], elbow: [-1, -0.3 * s, -0.1], fingers: [0.8, 0, 0.6], palm: [0, -0.6, -0.8], shrug: [6 - 10 * s, 4] }),
+  FL: s > 0 ? { at: [0.26, 0.10], heel: 0, yaw: 18, knee: [0.3, 0, 1] } : { at: [0.10, 0.20, 0.34], heel: 10, yaw: -6, knee: [0.1, 0.5, 1] }, FR: s > 0 ? { at: [-0.10, 0.20, 0.34], heel: 10, yaw: 6, knee: [-0.1, 0.5, 1] } : { at: [-0.26, 0.10], heel: 0, yaw: -18, knee: [-0.3, 0, 1] } });
+def('joyDance', [
+  [0, FIST], [0.20, roll(1)], [0.44, roll(-1)], [0.68, roll(1)], [0.92, roll(-1)], [1.16, roll(1)], [1.36, ROAR], [1.75, READY],
+], { marks: {}, ...upper(), blend: 0.12 });
+// The strong man of the fair: takes the hammer over his shoulder, swings it down with both hands, watches the bell and throws his arms up.
+const grip2 = (x, y, z, f, p) => arms({ hand: [x + 0.045, y, z], elbow: [1, -0.4, -0.2], fingers: f, palm: p }, { hand: [x - 0.045, y - 0.05, z], elbow: [-1, -0.4, -0.2], fingers: f, palm: [-p[0], p[1], p[2]] });
+def('joyHammer', [
+  [0, FIST], [0.26, { hips: [-0.06, 0.93, -0.06], turn: [-8, -22, 4], spine: [-10, -26, 6], look: [0, 0.6, 2.4], ...WIDE, ...grip2(-0.22, 1.95, -0.16, [-0.1, 0.4, -1], [-1, 0, 0]), FL: { at: [0.26, 0.10, 0.24], heel: 0, knee: [0.2, 0.4, 1] } }],
+  [0.44, { hips: [0.02, 0.66, 0.10], turn: [46, 6, 0], spine: [34, 4, 0], look: [0, 0.1, 1.2], ...grip2(0, 1.02, 0.55, [0, -0.5, 1], [-1, 0, 0]), FL: { at: [0.28, 0.44], heel: 0 } }],
+  [0.62, { hips: [0.02, 0.68, 0.10] }], [0.82, { hips: [0, 0.88, 0.10], turn: [4, 0, 0], spine: [-6, 0, 0], look: null, head: [-20, 0, 0] }],
+  [1.02, { hips: [0, 0.97, 0.12], turn: [-6, 0, 0], spine: [-14, 0, 0], head: [-14, 0, 0], ...both([0.42, 2.00, 0.10], [1, 0, 0.1], [0.3, 1, 0], [-1, 0, 0.2], [20, 0]), FL: { at: [0.26, 0.30] } }], [1.5, {}], [1.8, { ...READY, look: null, head: [0, 0, 0] }],
+], { marks: { strike: 0.44 }, ...upper(), blend: 0.1 });
+// One foot stamped into the grass with both fists: that is where the passer lies.
+def('joyStomp', [
+  [0, FIST], [0.20, { hips: [-0.06, 0.95, 0], turn: [-6, 0, 3], spine: [-10, 0, 4], look: [0, 0.4, 2], ...UP, FL: { at: [0.20, 0.52, 0.22], heel: 8, knee: [0.2, 0.8, 1] }, FR: { at: [-0.20, 0.04], yaw: -14, heel: 14 } }],
+  [0.34, { hips: [0.02, 0.70, 0.04], turn: [32, 0, 0], spine: [28, 0, 0], ...both([0.34, 1.02, 0.26], [1, 0.1, -0.5], [0, -0.8, 0.6], [-0.3, -0.2, -1]), ...WIDE, FL: { at: [0.32, 0.26], yaw: 18, heel: 0, knee: [0.4, 0, 1] } }],
+  [0.46, {}], [0.66, ROAR], [0.90, { spine: [-17, 9, 0] }], [1.14, { spine: [-15, -9, 0] }], [1.5, READY],
+], { marks: { stamp: 0.34 }, ...upper(), blend: 0.1 });
+// ---- with the ball, for a touchdown. It lies in his right hand.
+const palmed = { curl: [0.6, 0.3] };
+def('tdSpike', [
+  [0, palmed], [0.24, { hips: [0, 0.95, -0.05], turn: [-8, -22, 0], spine: [-16, -20, 4], look: [0, 0.6, 2.4], R: { hand: [-0.30, 2.04, -0.20], in: 'chest', elbow: [-1, 0.1, 0.3], fingers: [0.1, 0.7, -0.7], palm: [0.2, 0.3, 1], shrug: [20, -10] }, L: { hand: [0.36, 1.66, 0.42], in: 'chest', elbow: [1, -0.2, 0], fingers: [0, 0.4, 1], palm: [-0.3, -1, 0], shrug: [6, 8] }, FL: { at: [0.16, 0.42, 0.30], heel: 0, knee: [0.1, 0.8, 1] }, FR: { at: [-0.16, -0.04], yaw: -34, heel: 10 } }],
+  [0.38, { hips: [0, 0.80, 0.14], turn: [36, 14, 0], spine: [32, 14, -4], look: [0, 0.1, 1.2], R: { hand: [-0.14, 1.32, 0.62], elbow: [-1, 0.3, 0], fingers: [0, -0.7, 0.7], palm: [0.1, -0.8, -0.6], shrug: [4, 16] }, L: { hand: [0.38, 1.20, -0.10], elbow: [0.8, 0, -1], fingers: [0, -0.6, 0.8], palm: [-1, 0, 0] }, FL: { at: [0.20, 0.50], heel: 0 }, FR: { at: [-0.20, -0.02], yaw: -20, heel: 48 } }],
+  [0.50, { hips: [0, 0.74, 0.18], turn: [44, 18, 0], spine: [36, 18, -4], curl: [0.6, 0.15], R: { hand: [0.04, 0.98, 0.42], fingers: [0.4, -0.9, 0.2] }, FR: { at: [-0.24, 0.14, 0.16], heel: 40 } }],
+  [0.76, { ...ROAR, hips: [0, 0.86, 0.22], FL: { at: [0.32, 0.36], yaw: 24, heel: 0, knee: [0.4, 0, 1] }, FR: { at: [-0.32, 0.26], yaw: -24, heel: 0, knee: [-0.4, 0, 1] } }], [1.1, { spine: [-18, 8, 0] }], [1.4, { spine: [-15, -8, 0] }], [1.8, { ...READY, look: null, head: [0, 0, 0] }],
+], { marks: { release: 0.37 }, still: all, move: all, blend: 0.1 });
+// High over the fence with it: somebody up there goes home with a ball. Then a finger at him.
+def('tdGift', [
+  [0, palmed], [0.24, { hips: [0, 0.86, -0.10], turn: [4, -40, 4], spine: [-10, -22, 6], look: [0, 3.4, 8], R: { hand: [-0.40, 1.52, -0.16], in: 'chest', elbow: [-1, -0.4, -0.4], fingers: [0.1, 0.9, -0.5], palm: [0.3, 0.3, 1], shrug: [8, -10] }, L: { hand: [0.34, 1.86, 0.38], in: 'chest', elbow: [1, 0, 0], fingers: [0, 0.7, 0.8], palm: [-0.3, -1, 0], shrug: [14, 8] }, FL: { at: [0.16, 0.16, 0.36], heel: 0 }, FR: { at: [-0.18, -0.14], yaw: -60, heel: 4 } }],
+  [0.42, { hips: [0, 0.96, 0.10], turn: [-4, 8, -4], spine: [-6, 12, -8], R: { hand: [-0.30, 2.08, 0.26], elbow: [-0.9, 0, 0.3], fingers: [0, 0.8, 0.6], palm: [0.1, 0.2, 1], shrug: [22, 10] }, L: { hand: [0.34, 1.30, 0.06], fingers: [-0.2, 0.2, 1], palm: [-1, 0, 0], shrug: [0, 0] }, FL: { at: [0.16, 0.36], heel: 0 }, FR: { at: [-0.18, -0.06], yaw: -24, heel: 52 } }],
+  [0.60, { spine: [10, 20, -6], curl: [0.3, 0.1], R: { hand: [-0.12, 1.62, 0.56], fingers: [0, 0, 1], palm: [0, -1, 0], shrug: [6, 12] }, FR: { at: [-0.22, 0.24, 0.12], heel: 30 } }],
+  [0.92, { hips: [0, 0.96, 0.12], turn: [0, 0, 0], spine: [-6, 8, 0], curl: [0.3, 0.25], R: { hand: [-0.26, 1.82, 0.52], elbow: [-1, -0.4, 0], fingers: [0, 0.45, 1], palm: [0.4, -1, 0], shrug: [10, 12] }, FL: { at: [0.18, 0.28], heel: 0 }, FR: { at: [-0.20, 0.10], yaw: -14, heel: 6 } }],
+  [1.4, {}], [1.75, READY],
+], { marks: { release: 0.42 }, still: all, move: all, blend: 0.12 });
+// The ball lifted to the lights in one hand, the other arm wide, slowly from one side to the other.
+def('tdShow', [
+  [0, palmed], [0.30, { hips: [0, 0.965, 0], turn: [-5, 0, 0], spine: [-14, -6, 2], look: null, head: [-16, -8, 0], ...WIDE, R: { hand: [-0.28, 2.10, 0.08], in: 'chest', elbow: [-1, 0, 0.2], fingers: [0.1, 1, 0.1], palm: [0.2, 0.4, 1], shrug: [24, 0] }, L: { hand: [0.66, 1.58, 0.14], in: 'chest', elbow: [0.2, -1, -0.3], fingers: [1, 0.2, 0.2], palm: [0, 0.6, 0.8], shrug: [6, 0] } }],
+  [0.75, { hips: [0.04, 0.95, 0], turn: [-5, 20, 2], spine: [-14, 16, 2] }], [1.25, { hips: [-0.04, 0.95, 0], turn: [-5, -20, -2], spine: [-14, -16, -2] }], [1.7, { ...READY, R: ARM.tuckR, look: null, head: [0, 0, 0] }],
+], { marks: { up: 0.30 }, still: all, move: all, blend: 0.12 });
+// The bar comes up from the floor to the chest, then over his head on split legs, shakes, and is thrown down.
+def('tdLift', [
+  [0, FIST], [0.24, { hips: [0, 0.56, -0.14], turn: [58, 0, 0], spine: [12, 0, 0], look: [0, 1.0, 5], ...WIDE, L: { hand: [0.36, 0.34, 0.16], in: 'body', elbow: [1, 0.1, -0.2], fingers: [0, -1, 0.1], palm: [0, 0, -1], shrug: [-8, 6] }, R: { hand: [-0.36, 0.34, 0.16], in: 'body', elbow: [-1, 0.1, -0.2], fingers: [0, -1, 0.1], palm: [0, 0, -1], shrug: [-8, 6] } }],
+  [0.50, { hips: [0, 0.78, 0], turn: [6, 0, 0], spine: [-4, 0, 0], look: [0, 1.7, 8], ...both([0.33, 1.47, 0.24], [0.8, -0.2, 1], [0, 0.4, -1], [0, 1, 0.3], [10, 6]) }], [0.68, { hips: [0, 0.70, 0] }],
+  [0.88, { hips: [0, 0.80, 0.04], turn: [2, 0, 0], spine: [-6, 0, 0], ...both([0.40, 2.02, 0.02], [1, 0, 0], [0, 0.2, 1], [0, 1, 0], [24, 0]), FL: { at: [0.20, 0.42], yaw: 4, heel: 0 }, FR: { at: [-0.20, -0.36], yaw: -6, heel: 38 } }],
+  [1.02, { hips: [0.015, 0.81, 0.04] }], [1.12, { hips: [-0.015, 0.80, 0.04] }], [1.22, { hips: [0.015, 0.815, 0.04] }], [1.34, { hips: [0, 0.86, 0.02] }],
+  [1.50, { hips: [0, 0.72, 0], turn: [36, 0, 0], spine: [22, 0, 0], look: [0, 0.4, 2], curl: [0.1, 0.1], ...both([0.44, 1.14, 0.44], [1, 0, -0.2], [0.1, -0.3, 1], [0, -1, 0]), ...WIDE }], [1.68, ROAR], [2.0, READY],
+], { marks: { press: 0.88 }, still: all, move: all, blend: 0.12 });
+// On his knees through the grass, body back, arms wide. The simulation lets him slide.
+const KNEES = { FL: { at: [0.20, 0.07, -0.44], heel: 84, yaw: 6, knee: [0.35, -0.6, 1] }, FR: { at: [-0.20, 0.07, -0.44], heel: 84, yaw: -6, knee: [-0.35, -0.6, 1] } };
+def('tdSlide', [
+  [0, {}], [0.16, { hips: [0, 0.70, 0.02], turn: [6, 0, 0], spine: [4, 0, 0], ...both([0.44, 1.30, 0.10], [1, -0.2, -0.4], [0.4, 0, 1], [0, -1, 0.2]), FL: { at: [0.16, 0.08, 0.24], heel: 30 }, FR: { at: [-0.18, 0.10, -0.24], heel: 70 } }],
+  [0.30, { hips: [0, 0.46, -0.04], turn: [-8, 0, 0], spine: [-10, 0, 0], look: null, head: [-12, 0, 0], ...KNEES }],
+  [0.46, { hips: [0, 0.44, -0.06], turn: [-14, 0, 0], spine: [-18, 0, 0], head: [-18, 0, 0], curl: [0.6, 0.9], ...both([0.60, 1.72, 0.10], [0.4, -1, -0.2], [0.8, 0.6, 0.2], [-0.2, 0.6, 0.8], [12, 0]) }], [1.05, { turn: [-10, 0, 0] }], [1.2, FIST],
+  [1.45, { hips: [0, 0.60, 0.02], turn: [20, 0, 0], spine: [10, 0, 0], head: [0, 0, 0], ...both([0.30, 1.20, 0.30], [1, -0.4, -0.6], [0, 0.2, 1], [-1, 0, 0]), FL: { at: [0.18, 0.26], heel: 0, knee: [0.2, 0.4, 1] }, FR: { at: [-0.18, 0.06, -0.34], heel: 74 } }], [1.8, { ...READY, look: null, head: [0, 0, 0] }],
+], { marks: { down: 0.30 }, still: all, move: all, blend: 0.1 });
+// Two men run at each other, jump and hit side against side in the air. Left hip to left hip: the other one does the same.
+def('joyBump', [
+  [0, FIST], [0.13, { hips: [0, 0.74, 0.02], turn: [24, 16, 0], spine: [12, 10, 0], look: [0, 1.7, 3], ...both([0.34, 1.10, -0.06], [0.6, 0, -1], [0, -0.4, 1], [-1, 0, 0]) }],
+  [0.28, { hips: [0, 1.12, 0.06], turn: [0, -48, -6], spine: [-4, -26, -8], look: [0.6, 1.9, 2], L: { hand: [0.42, 1.80, 0.02], in: 'chest', elbow: [1, 0, -0.2], fingers: [0.2, 1, 0], palm: [-1, 0, 0.4], shrug: [18, 0] }, R: { hand: [-0.36, 1.92, 0.10], in: 'chest', elbow: [-1, 0, 0], fingers: [0, 1, 0], palm: [1, 0, 0.2], shrug: [18, 0] }, FL: { at: [0.10, 0.22, 0.08], heel: 40 }, FR: { at: [-0.14, 0.14, -0.10], heel: 60 } }],
+  [0.42, { hips: [0, 1.36, 0.08], turn: [0, -78, -10], spine: [-4, -10, -12], FL: { at: [0.10, 0.62, 0.02], heel: 40, knee: [0.4, 0.4, 1] }, FR: { at: [-0.12, 0.46, -0.24], heel: 66 } }],
+  [0.58, { hips: [0, 1.10, -0.02], turn: [0, -52, 0], spine: [0, -8, 0], FL: { at: [0.16, 0.12, 0.08], heel: 36 }, FR: { at: [-0.16, 0.10, -0.06], heel: 46 } }],
+  [0.72, { hips: [0, 0.76, -0.06], turn: [24, -26, 0], spine: [12, 0, 0], look: [0, 1.6, 3], ...WIDE, FL: { at: [0.26, 0.08] }, FR: { at: [-0.26, -0.06] }, ...both([0.42, 1.44, 0.30], [1, -0.4, -0.4], [0, 0.8, 0.6], [-1, 0, 0]) }],
+  [0.95, { ...ROAR, turn: [-2, -10, 0] }], [1.35, READY],
+], { marks: { jump: 0.26, hit: 0.42, land: 0.64 }, still: all, move: all, blend: 0.08 });
+// ---- on the move, arms and chest only: he claps, he points at the one who did it, he runs with both arms up.
+const clapped = (d) => both([d, 1.42, 0.40], [1, -0.5, -0.1], [-0.18, 0.7, 0.75], [-1, 0, -0.1], [2, 8]);
+def('clapping', [
+  [0, { curl: [0.1, 0.1] }], [0.12, clapped(0.24)], [0.20, clapped(0.045)], [0.34, clapped(0.24)], [0.42, clapped(0.045)], [0.56, clapped(0.24)], [0.64, clapped(0.045)], [0.80, clapped(0.18)], [1.05, {}],
+], { base: STAND, marks: { clap: 0.20 }, ...upper({ root: 0, legs: 0, pelvis: 0 }), blend: 0.12 });
+def('pointing', [
+  [0, { curl: [0.35, 0.25] }], [0.16, { R: { hand: [-0.26, 1.60, 0.24], in: 'chest', elbow: [-1, -0.5, -0.2], fingers: [0.1, 0.9, 0.5], palm: [0.8, -0.4, 0], shrug: [8, 0] } }],
+  [0.28, { turn: [6, 6, 0], spine: [2, 10, 0], R: { hand: [-0.16, 1.54, 0.66], elbow: [-0.7, -1, 0], fingers: [0, 0.05, 1], palm: [0.7, -0.7, 0], shrug: [4, 14] } }], [0.44, { R: { hand: [-0.20, 1.60, 0.48] } }], [0.56, { R: { hand: [-0.16, 1.54, 0.66] } }], [0.95, {}], [1.25, STAND],
+], { base: STAND, marks: { point: 0.28 }, ...upper({ armL: 0.3, root: 0, legs: 0 }), blend: 0.12 });
+def('armsUp', [
+  [0, FIST], [0.18, UP], [0.40, both([0.40, 1.80, 0.12], [1, -0.2, 0], [0, 1, 0.1], [-1, 0, 0.1], [14, 0])], [0.58, UP], [0.80, both([0.40, 1.80, 0.12], [1, -0.2, 0], [0, 1, 0.1], [-1, 0, 0.1], [14, 0])], [0.98, UP], [1.3, READY],
+], { marks: {}, still: { ...all, root: 0, legs: 0 }, move: { root: 0, pelvis: 0, chest: 0.4, head: 0.4, armL: 1, armR: 1, legs: 0 }, blend: 0.12 });
+// First down: the arm comes from behind his ear and chops down the field, one foot stamped after it.
+def('firstDown', [
+  [0, { curl: [0.4, 0.15] }], [0.17, { hips: [-0.02, 0.93, -0.04], turn: [-2, -20, 2], spine: [-6, -22, 4], look: [0, 1.7, 9], R: { hand: [-0.36, 1.90, -0.06], in: 'chest', elbow: [-1, 0, 0.2], fingers: [0.1, 1, -0.3], palm: [0.9, 0, 0.4], shrug: [16, -8] }, FL: { at: [0.15, 0.26, 0.30], heel: 0, knee: [0.1, 0.6, 1] }, FR: { at: [-0.16, -0.04], yaw: -24, heel: 4 } }],
+  [0.32, { hips: [0.02, 0.80, 0.14], turn: [16, 14, 0], spine: [12, 20, -2], R: { hand: [-0.12, 1.50, 0.66], elbow: [-0.8, -0.6, 0], fingers: [0, 0.0, 1], palm: [1, -0.1, 0], shrug: [4, 16] }, L: { hand: [0.26, 1.10, 0.02], in: 'chest', elbow: [0.6, -0.2, -1], fingers: [0, 0.2, 1], palm: [-1, 0, 0] }, FL: { at: [0.18, 0.50], heel: 0 }, FR: { at: [-0.18, -0.06], yaw: -24, heel: 34 } }],
+  [0.44, { R: { hand: [-0.12, 1.56, 0.62] } }], [0.95, {}], [1.3, READY],
+], { marks: { point: 0.32 }, ...upper({ armL: 0.5 }), blend: 0.1 });
+// Not today: arms crossed low and torn apart, three times, and the head says no.
+const cross = { hips: [0, 0.80, 0], turn: [18, 0, 0], spine: [14, 0, 0], look: null, head: [-8, 14, 0], ...WIDE, curl: [0.05, 0.05], ...both([-0.13, 1.14, 0.42], [1, -0.4, -0.3], [-0.7, -0.4, 0.8], [0, -1, 0.1]) }, open = { hips: [0, 0.83, 0], head: [-8, -14, 0], ...both([0.60, 1.12, 0.26], [1, -0.3, -0.5], [0.8, -0.2, 0.6], [0, -1, 0]) };
+def('noGood', [
+  [0, {}], [0.14, cross], [0.28, open], [0.44, cross], [0.58, open], [0.74, cross], [0.90, { ...open, head: [-8, 0, 0] }], [1.3, { ...READY, look: null, head: [0, 0, 0] }],
+], { marks: { open: 0.28 }, ...upper(), blend: 0.1 });
+// ---- and the others. A fist through the air and away with it; both palms up to the man in stripes: where is the flag?
+def('damn', [
+  [0, { curl: [0.5, 0.95] }], [0.18, { hips: [0, 0.93, 0], turn: [4, -14, 0], spine: [2, -16, 0], R: { hand: [-0.40, 1.52, 0.10], in: 'chest', elbow: [-1, -0.2, -0.2], fingers: [0.1, 0.9, 0.3], palm: [0.9, 0, 0.3], shrug: [10, 0] } }],
+  [0.32, { hips: [0, 0.80, 0.02], turn: [30, 14, 0], spine: [24, 18, 0], look: [0, 0.2, 1.6], R: { hand: [0.02, 1.00, 0.36], elbow: [-1, 0.1, -0.3], fingers: [0.6, -0.6, 0.6], palm: [0.4, -0.3, -0.9], shrug: [0, 14] } }], [0.55, { hips: [0, 0.86, 0], turn: [26, 4, 0], spine: [26, 4, 0] }], [1.2, extend(STAND, { turn: [10, 0, 0], spine: [18, 0, 0], look: null, head: [22, 0, 0] })],
+], { marks: { swing: 0.32 }, ...upper({ armL: 0.5 }), blend: 0.12 });
+def('noFlag', [
+  [0, { curl: [0.05, 0.05] }], [0.22, { hips: [0, 0.94, 0], turn: [6, 0, 0], spine: [0, 0, 0], look: [0, 1.7, 6], ...both([0.46, 1.28, 0.36], [0.8, -1, -0.3], [0.5, 0.1, 1], [0, 1, 0], [12, 0]) }], [0.50, { ...both([0.50, 1.36, 0.36], [0.8, -1, -0.3], [0.5, 0.2, 1], [0, 1, 0], [16, 0]) }], [0.70, { ...both([0.46, 1.26, 0.36], [0.8, -1, -0.3], [0.5, 0.1, 1], [0, 1, 0], [10, 0]) }], [1.0, {}], [1.3, STAND],
+], { base: STAND, marks: { up: 0.22 }, ...upper({ root: 0, legs: 0 }), blend: 0.14 });
 
 export const ACTIONS_AUTHORED = A;
 
@@ -510,6 +600,11 @@ export const POSES = {
   folded: extend(extend(STANCES.official, EASY), { L: { hand: [-0.13, 1.32, 0.215], in: 'chest', elbow: [1, -0.8, 0.1], fingers: [-1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] }, R: { hand: [0.13, 1.28, 0.255], in: 'chest', elbow: [-1, -0.8, 0.1], fingers: [1, 0.2, -0.1], palm: [0, -0.1, -1], shrug: [0, 8] } }),
   knees: extend(STANCES.official, { hips: [0, 0.90, -0.15], turn: [47, 0, 0], spine: [14, 0, 0], look: [0, 1.2, 6], curl: [0.3, 0.3], FL: { at: [0.19, 0.10], yaw: 10, knee: [0.15, 0, 1] }, FR: { at: [-0.19, 0.04], yaw: -10, knee: [-0.15, 0, 1] },
     L: { hand: [0.20, 0.625, 0.10], in: 'body', elbow: [1, 0.2, -0.3], fingers: [-0.15, -0.9, 0.5], palm: [-0.2, -0.5, -0.9], shrug: [6, 8] }, R: { hand: [-0.20, 0.625, 0.04], in: 'body', elbow: [-1, 0.2, -0.3], fingers: [0.15, -0.9, 0.5], palm: [0.2, -0.5, -0.9], shrug: [6, 8] } }),
+  // It went wrong: both hands on the helmet; shoulders down and eyes on his shoes; one knee on the grass with an arm across the other.
+  handsOnHead: extend(extend(STANCES.official, EASY), { turn: [2, 0, 1], spine: [-3, 0, -1], look: null, head: [10, 0, 0], curl: [0.35, 0.35], L: { hand: [0.115, 1.93, 0.075], in: 'chest', elbow: [1, 0.1, 0.25], fingers: [-0.8, 0.5, -0.2], palm: [-0.5, -0.85, 0], shrug: [16, 6] }, R: { hand: [-0.115, 1.93, 0.075], in: 'chest', elbow: [-1, 0.1, 0.25], fingers: [0.8, 0.5, -0.2], palm: [0.5, -0.85, 0], shrug: [16, 6] } }),
+  dejected: extend(extend(STANCES.official, EASY), { hips: [-0.05, 0.955, -0.02], turn: [7, 4, 3], spine: [17, -4, -4], look: null, head: [26, 0, 0], L: { hand: [0.23, 0.86, 0.15], elbow: [0.8, 0, -0.8], fingers: [-0.1, -1, 0.1], palm: [-0.7, 0, -0.7], shrug: [-10, 12] }, R: { hand: [-0.23, 0.86, 0.11], elbow: [-0.8, 0, -0.8], fingers: [0.1, -1, 0.1], palm: [0.7, 0, -0.7], shrug: [-10, 12] } }),
+  kneel: extend(READY, { hips: [0, 0.50, -0.06], turn: [16, 0, 0], spine: [18, 0, 0], look: null, head: [20, 0, 0], curl: [0.4, 0.4], FL: { at: [0.17, 0.30], yaw: 8, heel: 0, knee: [0.2, 0.6, 1] }, FR: { at: [-0.16, 0.06, -0.42], yaw: -4, heel: 78, knee: [-0.2, -0.7, 1] },
+    L: { hand: [0.06, 0.66, 0.30], in: 'body', elbow: [1, 0.2, -0.2], fingers: [-1, -0.1, 0.3], palm: [0, -1, 0], shrug: [0, 14] }, R: { hand: [-0.24, 0.36, 0.14], in: 'body', elbow: [-1, 0, -0.5], fingers: [0.1, -1, 0.3], palm: [0.9, 0, -0.3], shrug: [-6, 8] } }),
   // Before the snap, arms only (waiting.js lays them over a stance): pointing at a man, pulling a glove tight, clapping for the ball. B is the other end of the movement.
   point: extend(STANCES.lb, { R: { hand: [-0.27, 1.24, 0.86], elbow: [-0.8, -0.7, 0], fingers: [0.18, 0.06, 1], palm: [0.55, -0.8, 0], shrug: [4, 12] }, curl: [0.35, 0.22] }),
   gloves: extend(STANCES.lb, { curl: [0.55, 0.25], L: { hand: [0.085, 0.99, 0.54], elbow: [1, -0.3, -0.3], fingers: [-1, -0.25, 0.1], palm: [0, -0.9, -0.35] }, R: { hand: [-0.10, 0.92, 0.55], elbow: [-1, -0.35, -0.3], fingers: [1, 0.05, 0.25], palm: [0, 0.75, -0.65] } }),
@@ -527,6 +622,8 @@ export const POSES = {
   give: extend(READY, give), pocket: extend(READY, pocket),                               // just before a hand-off: he who gives, he who takes
   coverR: extend(CARRY, { L: ARM.coverL }),
   hold: extend(QB, { turn: [12, -18, 0], spine: [8, 8, 0], FL: { at: [0.16, 0.20], yaw: -6 }, FR: { at: [-0.17, 0.0], yaw: -30 } }),
+  // A passer with a man in front of his face who has not let go of it: both arms round the ball, chin down, shoulders up, knees bent for what is coming.
+  cover: extend(QB, { hips: [0, 0.79, -0.05], turn: [20, -40, 0], spine: [27, 6, 0], look: [0, 1.2, 5], curl: [0.55, 0.55], L: { hand: [-0.075, 1.225, 0.245], in: 'chest', elbow: [1, -0.75, 0], fingers: [-1, 0.15, 0.1], palm: [0, -0.1, -1], shrug: [10, 14] }, R: { hand: [0.055, 1.165, 0.215], in: 'chest', elbow: [-1, -0.75, 0], fingers: [1, 0.05, 0.1], palm: [0, -0.1, -1], shrug: [10, 14] } }),
   // The trenches. Sitting on his man: hips sunk, chest up, hands inside. Driving him: hips under low pads, back flat. Beaten: stood up, back on his heels, elbows flying.
   engage: extend(SET, { hips: [0, 0.73, -0.01], turn: [31, 0, 0], spine: [3, 0, 0], ...punch(0.38, 1.55, 0.115) }),
   push: extend(SET, { hips: [0, 0.775, 0.02], turn: [49, 0, 0], spine: [2, 0, 0], look: [0, 1.35, 8], ...punch(0.33, 1.58, 0.12) }),

@@ -36,13 +36,13 @@ try {
     const TELL = new Set(['throw', 'catch', 'drop', 'breakup', 'intercept', 'incomplete', 'breakTackle', 'miss', 'juke', 'spin', 'hurdle', 'stiffarm', 'fumble', 'sack', 'hit', 'touchdown']), ear = app.audio && app.audio.event;
     if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
     FILM.begin = async (seed) => {
-      P.on = false;                                    // while the game is being set up time runs as usual
-      app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60));
+      P.on = false; blind = false;                     // while the game is being set up time runs as usual, and the light that falls on the men from all around is painted: muted, they stand there black
+      app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60)); blind = true;
       P.take(); P.plug(); FILM.pilot = createPilot(app, P, { seed: seed * 7 + 1, calls: o.calls, defense: o.defense, show: o.show, diary: o.diary }); FILM.plays.length = 0; FILM.n = 0; FILM.last = -1;
       if (o.start !== 'kickoff') { // straight to the first snap of a drive: the coin and the kick are played by the rules, only faster
         const want = o.start === 'offense'; let guard = 0; while (guard++ < 60000) { const g = window.PL.sim.game; if (g.phase === 'playcall' && (g.possession === o.user) === want && !app.show.scene && !window.PL.sim.play.special?.kind) break; FILM.frame(true); if (FILM.where && false) break; }
       }
-      if (o.goal) window.PL.sim.game.newDrive(100 - o.goal);
+      if (o.goal) { const g = window.PL.sim.game; g.begin({ t: g.possession, next: 'scrimmage', spot: 100 - o.goal, line: Math.min(100, 110 - o.goal), x: 0, down: 1, fresh: true }); }
       FILM.n = 0; FILM.sound.length = 0; FILM.pilot.log.length = 0;
     };
     FILM.frame = (hidden) => { blind = !!hidden; if (o.touch && app.ui.root.dataset.device !== 'touch') app.bus.emit('device', { kind: 'touch' }); P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };

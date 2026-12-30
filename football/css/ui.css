@@ -84,11 +84,10 @@
 .toast { background: var(--paper); color: var(--ink); padding: .7rem 1rem; font-weight: 650; animation: rise .18s ease-out; }
 .toast.bye { opacity: 0; transition: opacity .2s; }
 @keyframes rise { from { transform: translateY(1rem); opacity: 0; } }
-.wipe { position: absolute; inset: 0 -20%; display: none; transform: skewX(-12deg); }
-.wipe.in, .wipe.out { display: flex; }
-.wipe i { flex: 1; background: var(--ink); margin: 0 -1px; }
-.wipe i:nth-child(even) { background: var(--paper); }
-.wipe.in i { animation: stripe-in .2s cubic-bezier(.5, 0, .9, .6) both; transform-origin: 0 0; }
-.wipe.out i { animation: stripe-in .22s cubic-bezier(.5, 0, .9, .6) reverse both; transform-origin: 100% 0; }
-@keyframes stripe-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.wipe { position: absolute; inset: 0; display: none; overflow: hidden; } .wipe.in, .wipe.out { display: block; }
+.wipe div { position: absolute; left: -80%; width: 260%; top: 0; bottom: 0; display: flex; transform: skewX(-14deg); }
+.wipe i { flex: 1; background: var(--ink); } .wipe i:nth-of-type(even) { background: var(--paper); } .wipe u { flex: 0 0 1.1rem; background: var(--flag); }
+.wipe b { flex: 0 0 46%; display: grid; place-items: center; background: linear-gradient(180deg, #202329, #0c0d0f 62%); } .wipe svg { display: block; width: min(15rem, 52vw, 60vh); transform: skewX(7deg); }
+.wipe.in div { animation: wipe-in .22s cubic-bezier(.3, .2, .3, 1) both; } .wipe.in svg { animation: wipe-sign .22s cubic-bezier(.2, .7, .3, 1) both; } .wipe.out div { animation: wipe-out .26s cubic-bezier(.6, 0, .85, .7) both; }
+@keyframes wipe-in { from { transform: translateX(-84%) skewX(-14deg); } } @keyframes wipe-out { to { transform: translateX(84%) skewX(-14deg); } } @keyframes wipe-sign { from { transform: skewX(7deg) scale(1.7); } }
 @media (prefers-reduced-motion: reduce) { .ui * { animation: none !important; transition: none !important; } }

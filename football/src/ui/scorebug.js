@@ -57,8 +57,8 @@ export function createScorebug(env) {
       const v = g.score[i], cell = sides[s]; cell.score(String(v), cell.last !== null && v > cell.last); if (cell.last !== null && v > cell.last) replay(r[s], 'scored');
       cell.last = v; cell.tos(g.timeouts[i]); cell.has(g.possession === i);
     }
-    c.clock(clockText(g.clock)); c.clockHot((g.quarter === 2 || g.quarter >= 4) && g.clock <= 120 && g.phase !== 'halftime');
-    c.quarter(g.phase === 'final' ? 'Final' : g.phase === 'halftime' ? 'Half' : quarterText(g.quarter));
+    c.clock(g.untimed ? 'OT' : clockText(g.clock)); c.clockHot((g.quarter === 2 || g.quarter >= 4) && g.clock <= 120 && g.phase !== 'halftime');
+    c.quarter(g.phase === 'final' ? 'Final' : g.phase === 'halftime' ? 'Half' : g.untimed ? '' : quarterText(g.quarter));
 
     const kick = KICKS[g.kick], scrimmage = !kick && g.down >= 1 && g.down <= 4 && !NONE[g.phase], yards = Math.max(1, Math.round(g.toGo)), flag = !!g.flag;
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.

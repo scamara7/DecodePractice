@@ -31,7 +31,7 @@ test('his route starts from where he stands at the snap, moving or not', () => {
 });
 
 test('turned around: the same button on the other side brings him back', () => {
-  const sim = scenario({ seed: 9, off: 'mesh', def: 'c1', spot: 40, settings: { user: 0, auto: false, fast: false } }), g = sim.game; const go = (n, a) => { for (let i = 0; i < n; i++) { sim.setUser(i || !a ? still() : { ...still(), actions: [a] }); sim.step(); } }; go(5); const x = sim.slot('H').p.x; go(90, 'motionR'); assert.ok(Math.abs(sim.slot('H').p.x - x) > 3); go(300, 'motionL'); assert.ok(Math.abs(sim.slot('H').p.x - x) < 0.6);
+  const sim = scenario({ seed: 9, off: 'mesh', def: 'c1', spot: 40, settings: { user: 0, auto: false, fast: false } }), g = sim.game; const go = (n, a) => { for (let i = 0; i < n; i++) { sim.setUser(i || !a ? still() : { ...still(), actions: [a] }); sim.step(); } }; go(60); const x = sim.slot('H').p.x; go(90, 'motionR'); // (a second to come over from the look they stood in while he chose) assert.ok(Math.abs(sim.slot('H').p.x - x) > 3); go(300, 'motionL'); assert.ok(Math.abs(sim.slot('H').p.x - x) < 0.6);
 });
 
 test('the computer uses it, and the same game comes out twice', () => {

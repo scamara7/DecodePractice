@@ -17,7 +17,7 @@ const rgb = (r, g, b) => new THREE.Color(r, g, b);
 const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
-const RING = [[250, 50, 1.3], [66, 46, 0.8], [158, 46, 0.95], [336, 46, 0.95]];
+const RING = [[250, 50, 1.3], [48, 46, 0.8], [158, 46, 0.95], [336, 46, 0.95]];
 
 // Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
 // below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
@@ -30,25 +30,28 @@ const RING = [[250, 50, 1.3], [66, 46, 0.8], [158, 46, 0.95], [336, 46, 0.95]];
 //
 // Measured on photos of games, white cloth, card white = 1: at night 0.95 in front, 1.4 on the shoulders, 0.3 under the
 // chest; by day 1.3 in the sun and 0.25 in the shade. The distance between those numbers is what reads as light.
+// And whichever way he looks: the lamps of a stadium stand all round, a man who runs at the lens gets two thirds of the light
+// a man gets who runs across. With less than half of it dark shirts and dark faces were black from the front (a dark green shirt
+// read 19 in the picture where photos have 36 to 64, a dark face behind the bars 21 where they have 84).
 const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 3.8 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.7, flood: true, star: 1, turf: [0.62, 0.84], ambient: rgb(0.56, 0.61, 0.64),
-    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.40, 0.64, 0.13), power: 0.32 }, envPower: 0.50, mirror: rgb(0.050, 0.056, 0.066), glow: 0.72,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.7 }, rim: 1.7, flood: true, star: 1, turf: [0.673, 0.47], ambient: rgb(0.56, 0.61, 0.64),
+    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.40, 0.64, 0.13), power: 0.68 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 0.72,
     env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.135, 0.225, 0.045), lamps: 34, sun: 0 },
-    look: { exposure: 1.08, glare: 0.95, vignette: 0.20, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
+    look: { exposure: 1.08, glare: 0.95, vignette: 0.20, grain: 0.012, grade: { contrast: 1.15, saturation: 1.10, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
   dusk: { // the last sun comes in low through the open end: long shadows down the field, a burning edge on everybody, and the lamps are already on
     key: { dir: toward(-15, 15), color: rgb(1.0, 0.76, 0.50), power: 4.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.2 }, rim: 0.9, star: 0.5, turf: [0.92, 0.50], ambient: rgb(0.66, 0.82, 1.16),
     edge: [plan(15.5, ROOF.d0), 0],                                                       // the shadow of the upper stands ends in a line down the field
-    hemi: { sky: rgb(0.62, 0.78, 1.12), ground: rgb(0.42, 0.56, 0.14), power: 0.68 }, envPower: 0.86, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
+    hemi: { sky: rgb(0.62, 0.78, 1.12), ground: rgb(0.42, 0.56, 0.14), power: 1.05 }, envPower: 1.25, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
     env: { zenith: rgb(0.13, 0.20, 0.40), horizon: rgb(0.80, 0.46, 0.28), stands: rgb(0.15, 0.125, 0.125), turf: rgb(0.120, 0.170, 0.040), lamps: 12, sun: 26 },
     look: { exposure: 1.26, glare: 1.2, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.08, shadows: [0.0, 0.0, 0.004], highlights: [1.0, 0.988, 0.955] } },
   },
   day: {
-    key: { dir: toward(-104, 50), color: rgb(1.0, 0.95, 0.86), power: 4.5 }, fill: { dir: toward(60, 35), color: rgb(0.88, 0.95, 1.0), power: 0.22 }, rim: 0.55, star: 0, turf: [0.96, 1.2], ambient: rgb(1.36, 1.70, 2.22),
+    key: { dir: toward(-104, 50), color: rgb(1.0, 0.95, 0.86), power: 4.5 }, fill: { dir: toward(60, 35), color: rgb(0.88, 0.95, 1.0), power: 0.36 }, rim: 0.55, star: 0, turf: [0.96, 0.733], ambient: rgb(1.36, 1.70, 2.22),
     edge: [plan(24, ROOF.d0), 1],                                                         // the roof over the west stand
-    hemi: { sky: rgb(0.62, 0.79, 1.08), ground: rgb(0.44, 0.66, 0.16), power: 0.64 }, envPower: 0.64, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
+    hemi: { sky: rgb(0.62, 0.79, 1.08), ground: rgb(0.44, 0.66, 0.16), power: 1.08 }, envPower: 1.00, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
     env: { zenith: rgb(0.24, 0.42, 0.86), horizon: rgb(0.62, 0.74, 0.92), stands: rgb(0.20, 0.18, 0.165), turf: rgb(0.150, 0.245, 0.050), lamps: 0, sun: 70 },
     look: { exposure: 0.98, glare: 0.7, vignette: 0.18, grain: 0.009, grade: { contrast: 1.13, saturation: 1.07, shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.996, 0.98] } },
   },

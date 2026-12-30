@@ -41,8 +41,8 @@ def outline(v):
     return np.where((y > 1.46) & (x < 0.16), np.minimum(f, pads.collar(x, y, z)), f)
 
 
-def solids(step):
-    g, body, pad = pads.build('athletic', 1.0, step)
+def solids(step, kind='athletic'):
+    g, body, pad = pads.build(kind, step)
     body, pad = np.maximum(body, g.Y - 1.648), np.maximum(pad, g.Y - 1.660)     # without his head: the collar lies on the pads, not on the jaw
     # The waistband holds the jersey off the body.
     hard = np.minimum(F.blur(pad, 0.003, step), F.close(body, 0.012, step))
@@ -52,10 +52,14 @@ def solids(step):
     return g, body, pad, hard
 
 
+def spanned(g, pad, hard):
+    """What a tight cloth lies on: pads and body with the hollows bridged."""
+    return F.blur(F.close(np.minimum(pad, hard), 0.026, g.step), 0.005, g.step)
+
+
 def start_mesh(step):
     g, body, pad, hard = solids(0.005)
-    solid = F.blur(F.close(np.minimum(pad, hard), 0.026, g.step), 0.005, g.step)
-    lvl = solid - 0.004
+    lvl = spanned(g, pad, hard) - 0.004
 
     def project(p):
         return p - g.gradient(lvl, p) * g.sample(lvl, p)[:, None]

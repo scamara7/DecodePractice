@@ -140,11 +140,13 @@ def fill(a):
     return a[tuple(i)]
 
 
-def tile(smooth, folded, tri, how, tall, rough=0.0):
-    """Heights of the folds over the smooth cloth as slopes and openness."""
+def tile(smooth, folded, tri, how, tall, calm=None):
+    """Heights of the folds over the smooth cloth as slopes and openness. calm: how much of them stays, per vertex."""
     n = F.vertex_normals(smooth, tri)
     base = unroll(smooth, tri, how, np.einsum('ij,ij->i', n, how(smooth)[3]))
     h = (unroll(folded, tri, how)[..., 0] - base[..., 0]) * np.clip(base[..., 1], 0.2, 1)
+    if calm is not None:
+        h = h * unroll(smooth, tri, how, calm)[..., 1]
     h = fill(np.clip(h, -0.03, 0.03))
     du, dv = 2 * np.pi * R / W, tall / H
     h = gaussian_filter(h, 0.7, mode=('nearest', 'wrap'))
@@ -174,7 +176,9 @@ def main(only=()):
         for n in names:
             v = j['v'] if n in ('stand', 'legs') else drape(n, binder)
             if kind == 'pants':
-                tiles[n] = tile(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1])[0]
+                # a tight crotch pulls into a few long folds, not into a bundle of small ones
+                fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - 0.845) / 0.075) ** 2)
+                tiles[n] = tile(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1 - 0.65 * fork)[0]
                 continue
             along, ribs = J.along(mid), J.toward_ribs(mid)
             tiles[n] = tile(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL)[0]

@@ -25,24 +25,25 @@ def shape(kind):
         h.macro(muscle=1.0, weight=0.60, height=0.6, proportions=0.6, race=race)
         h.add('neck/measure-neck-circ-incr', 0.35)
     elif kind == 'athletic':    # 109 kg: linebackers, tight ends, big backs
-        h.macro(muscle=1.0, weight=0.92, height=0.6, proportions=0.6, race=race)
+        h.macro(muscle=1.0, weight=0.88, height=0.6, proportions=0.6, race=race)
         h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5)
-        h.both('legs/{s}-upperleg-muscle-incr', 0.15)
-        h.add('torso/measure-waist-circ-incr', 0.55).add('torso/measure-underbust-circ-incr', 0.35)
-        h.add('torso/measure-hips-circ-incr', 0.25).add('buttocks/buttocks-volume-incr', 0.4)
+        h.both('legs/{s}-upperleg-muscle-incr', 0.40).both('legs/{s}-lowerleg-muscle-incr', 0.35)
+        h.add('torso/torso-vshape-incr', 0.35).add('torso/torso-muscle-dorsi-incr', 0.4).add('neck/measure-neck-circ-incr', 0.20)
+        h.add('torso/measure-waist-circ-incr', 0.25).add('torso/measure-underbust-circ-incr', 0.25)
+        h.add('torso/measure-hips-circ-incr', 0.20).add('buttocks/buttocks-volume-incr', 0.65)
     elif kind == 'heavy':       # 145 kg: linemen, strong first and round second
         h.macro(muscle=0.90, weight=1.0, height=0.6, proportions=0.6, race=race)
-        h.add('stomach/stomach-pregnant-incr', 0.45).add('stomach/stomach-tone-decr', 0.4)
-        h.add('torso/measure-waist-circ-incr', 1.0).add('torso/measure-underbust-circ-incr', 0.9)
-        h.add('torso/measure-hips-circ-incr', 0.8).add('torso/torso-scale-depth-incr', 0.3)
-        h.both('arms/{s}-upperarm-fat-incr', 0.4).both('arms/{s}-upperarm-muscle-incr', 0.2).both('arms/{s}-lowerarm-fat-incr', 0.3)
-        h.both('legs/{s}-upperleg-fat-incr', 0.6).both('legs/{s}-upperleg-muscle-incr', 0.3).both('legs/{s}-lowerleg-fat-incr', 0.4)
-        h.add('neck/measure-neck-circ-incr', 0.5).add('buttocks/buttocks-volume-incr', 0.8).add('head/head-fat-incr', 0.5)
+        h.add('stomach/stomach-pregnant-incr', 0.70).add('stomach/stomach-tone-decr', 0.5).add('stomach/stomach-navel-down', 0.4)
+        h.add('torso/measure-waist-circ-incr', 1.0).add('torso/measure-underbust-circ-incr', 1.0)
+        h.add('torso/measure-hips-circ-incr', 0.9).add('torso/torso-scale-depth-incr', 0.4)
+        h.both('arms/{s}-upperarm-fat-incr', 0.4).both('arms/{s}-upperarm-muscle-incr', 0.3).both('arms/{s}-lowerarm-fat-incr', 0.3)
+        h.both('legs/{s}-upperleg-fat-incr', 0.6).both('legs/{s}-upperleg-muscle-incr', 0.5).both('legs/{s}-lowerleg-fat-incr', 0.5).both('legs/{s}-lowerleg-muscle-incr', 0.7)
+        h.add('neck/measure-neck-circ-incr', 0.6).add('buttocks/buttocks-volume-incr', 0.9).add('head/head-fat-incr', 0.5)
     elif kind == 'lean':        # 85 kg: receivers and corners
-        h.macro(muscle=1.0, weight=0.70, height=0.6, proportions=0.6, race=race)
-        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.3)
-        h.both('legs/{s}-upperleg-muscle-incr', 0.2)
-        h.add('torso/measure-waist-circ-incr', 0.35).add('torso/measure-underbust-circ-incr', 0.25).add('buttocks/buttocks-volume-incr', 0.3)
+        h.macro(muscle=1.0, weight=0.60, height=0.6, proportions=0.6, race=race)
+        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.25)
+        h.both('legs/{s}-upperleg-muscle-incr', 0.30).both('legs/{s}-lowerleg-muscle-incr', 0.15).add('torso/torso-vshape-incr', 0.35)
+        h.add('torso/measure-waist-circ-incr', 0.10).add('torso/measure-underbust-circ-incr', 0.10).add('buttocks/buttocks-volume-incr', 0.4)
     return h
 
 
@@ -171,6 +172,12 @@ def build():
     out, face = {}, warp(shape('face'), w, None)
     for kind in ('athletic', 'heavy', 'lean'):
         out[kind] = warp(shape(kind), w, None)
+    # Linemen are wide where others have a waist: MakeHuman's heavy man only grows a belly.
+    v, y = out['heavy'], out['heavy'][:, 1]
+    step = lambda a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((y - a) / (b - a), 0, 1))
+    trunk = np.clip(w['hips'] + w['spine'] + w['chest'], 0, 1)
+    v[:, 0] *= 1 + 0.17 * trunk * step(0.84, 1.02) * (1 - step(1.18, 1.40))
+    v[:, 2] -= 0.016 * trunk * step(0.98, 1.10) * (1 - step(1.16, 1.36)) * np.clip(-v[:, 2] / 0.05, 0, 1)
     top = np.clip(w['head'] * 1.25 - 0.125, 0, 1)[:, None]
     move = (face - out['athletic']) * top
     for kind in out:            # everybody carries the same skull; what differs between the bodies stays as it is

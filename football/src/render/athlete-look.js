@@ -126,7 +126,7 @@ export class LookTable {
     put(SLOT.hair, grey ? '#8E8B88' : tone < 1.4 ? ['#5A3A20', '#2A1B12', '#8A5F31', '#6E3218'][Math.floor(rnd(1) * 3.99)] : '#0F0C0B', look.sweat ?? 0.35);
 
     // bulk 0 lean, 0.4 athletic, 1 lineman: the mesh is the athletic man plus a share of one of two differences
-    const bulk = Math.max(0, Math.min(1, look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
+    const bulk = Math.max(0, Math.min(1, kind === 2 ? 0.35 + 0.6 * rnd(27) : look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
     const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0);
     raw(SLOT.figure, lean, heavy, parts, kind);
     this.style(raw, look, { kind, bulk, sleeves, rnd, tone: tone / (SKIN.length - 1) });

@@ -14,6 +14,7 @@ import bpy
 import cloth
 import field as F
 import helmet
+import jersey as J
 import parts as PT
 import rig
 import weights as wt
@@ -23,6 +24,8 @@ from rig import B, BIND_P
 from weights import I, NA
 
 OUT = os.path.join(rig.ROOT, 'assets/models/athlete.bin')
+# Big screens load a second file with finer cloth and shoes; everything else of a man stays as it is in the first.
+FINE_OUT, FINE = os.path.join(rig.ROOT, 'assets/models/athlete-fine.bin'), dict(jersey=8200, pants=6400, belt=0, towel=0, socks=2000, shoes=7600)
 CENTRE, REACH, MORPH = (0.0, 0.95, 0.0), 1.0, 0.12
 
 
@@ -104,7 +107,7 @@ class Binder:
             W[:, I['chest']] = (1 - t) * c
             W[:, I['neck']] = (1 - t) * (1 - c)
             return W
-        blur = 0.030 if part.bind in ('jersey', 'shirt', 'legs') else 0.012
+        blur = 0.030 if part.bind in ('jersey', 'shirt', 'legs', 'headset') else 0.012
         W = wt.skeleton_weights(v, self.src.at(v, k=32 if blur > 0.02 else 12, blur=blur))
         W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         if part.bind == 'legs':
@@ -117,6 +120,10 @@ class Binder:
                 W = W * (1 - t[:, None]) + on * t[:, None]
         if part.bind == 'shirt':
             W = wt.smooth_on(tri, W, 25)
+        if part.bind == 'headset':     # his head carries it, the cable hangs down his back, the box sits on the belt
+            t, low = wt.ss(v[:, 1], 1.60, 1.70)[:, None], wt.ss(v[:, 1], 1.09, 1.07)[:, None]
+            head, hips = np.eye(NA)[I['head']], np.eye(NA)[I['hips']]
+            W = (W * (1 - t) + head * t) * (1 - low) + hips * low
         if part.bind == 'jersey':
             W = wt.smooth_on(tri, W, 40)
             # Over the plates the cloth goes where the pads go: chest in the middle, half with the shoulder outside.
@@ -136,7 +143,28 @@ class Binder:
             W = W * (1 - pit) + wt.smooth_on(tri, W, 220) * pit
         return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
 
-    def morphs(self, part, v):
+    def padded(self, v, tri):
+        """Where the jersey lies on a lean man with small pads and on a heavy man with big ones, minus where it lies here."""
+        if not hasattr(self, 'solids'):
+            self.solids = {}
+            for k in ('athletic', 'lean', 'heavy'):
+                g, _, pad, hard = J.solids(0.006, k)
+                self.solids[k] = g, J.spanned(g, pad, hard)
+        g, here = self.solids['athletic']
+        gap, A, out = g.sample(here, v), cloth.neighbours(tri, len(v)), []
+        for k in ('lean', 'heavy'):
+            there, p = self.solids[k][1], v.copy()
+            for _ in range(12):
+                p -= g.gradient(there, p) * (0.7 * (g.sample(there, p) - gap))[:, None]
+            d = p - v
+            for _ in range(60):
+                d = 0.5 * d + 0.5 * (A @ d)
+            out.append(d)
+        return np.stack(out)
+
+    def morphs(self, part, v, tri=None):
+        if hasattr(part, 'own'):
+            return np.stack(part.own)
         if not part.morph:
             return np.zeros((2, len(v), 3))
         d, i = self.tree.query(v, k=24)
@@ -144,28 +172,29 @@ class Binder:
         w = np.exp(-((d - d[:, :1]) / blur) ** 2)
         w /= w.sum(1, keepdims=True)
         out = np.stack([np.einsum('ij,ijk->ik', w, m[i]) for m in self.d])
-        if part.bind == 'jersey':   # pads already carry the shoulders; the body under them grows less
-            out *= (1 - 0.45 * ramp(v[:, 1], 1.38, 1.48))[None, :, None]
+        if part.bind == 'jersey':   # the pads make his shoulders, the waistband holds the end
+            t = ramp(v[:, 1], 1.045, 1.110)[None, :, None]
+            out = out * (1 - t) + self.padded(v, tri) * t
         if part.bind == 'head':     # a thicker neck, but a face that still fits the helmet
             out *= (1 - 0.75 * ramp(v[:, 1], 1.62, 1.70))[None, :, None]
         return out
 
 
-def level(part, l, binder):
-    """One part at one level of detail: dict of arrays."""
+def level(part, l, binder, fine=0):
+    """One part at one level of detail: dict of arrays. fine: triangles in the file for big screens, where the big folds are real."""
     if part.levels is not None:
-        v, tri = part.levels[l][:2]
+        v, tri, uv = (part.levels[l] if not fine else part.levels[-1])[:3]
         if not len(v):
             return None
-        n, uv, inside = F.vertex_normals(v, tri), part.levels[l][2] if len(part.levels[l]) > 2 else np.zeros((len(v), 2)), np.zeros(len(v))
-        return dict(v=v, tri=tri, n=n, uv=uv, inside=inside, W=binder.weights(part, v, tri), m=binder.morphs(part, v))
-    if not part.tris[l]:
+        return dict(v=v, tri=tri, n=F.vertex_normals(v, tri), uv=uv, inside=np.zeros(len(v)), W=binder.weights(part, v, tri), m=binder.morphs(part, v))
+    if not (fine or part.tris[l]):
         return None
-    v, tri = PT.thin(part.v, part.tri, part.tris[l])
+    shape = getattr(part, 'loose', part.v) if fine else part.v
+    v, tri = PT.thin(shape, part.tri, fine or part.tris[l])
     good = np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1) > 1e-10
     v, tri = cloth.compact(v, tri[good])
     own = F.vertex_normals(v, tri)
-    d, i = part.tree.query(v, k=8)
+    d, i = (cKDTree(shape) if fine else part.tree).query(v, k=8)
     hn = part.n[i]
     w = np.exp(-(d / (0.004 + 0.003 * l)) ** 2) * np.clip(np.einsum('ijk,ik->ij', hn, own), 0, 1) ** 2 + 1e-9 * (d == d[:, :1])
     n = np.einsum('ij,ijk->ik', w, hn)
@@ -176,9 +205,9 @@ def level(part, l, binder):
     size = np.linalg.norm(n, axis=1, keepdims=True)
     n = np.where(size > 1e-6, n / np.maximum(size, 1e-6), [0, 1, 0])
     uv = part.uv[i[:, 0]]
-    if part.paint not in (PT.JERSEY,):
+    if part.paint in (PT.SHOE, PT.SHELL):
         uw = np.exp(-(d / 0.004) ** 2) + 1e-12
-        uv = np.einsum('ij,ijk->ik', uw / uw.sum(1, keepdims=True), part.uv[i]) if part.paint in (PT.SHOE, PT.SHELL) else uv
+        uv = np.einsum('ij,ijk->ik', uw / uw.sum(1, keepdims=True), part.uv[i])
     if part.paint == PT.SHELL:   # openings must not dent the reflections around them: the outer skin knows its own normal
         e = 0.0015 * np.eye(3)
         g = np.stack([helmet.outer(*(v + e[k]).T) - helmet.outer(*(v - e[k]).T) for k in range(3)], 1)
@@ -192,6 +221,15 @@ def level(part, l, binder):
         n2 = n[src]
         n2[inside > 0.5] *= -1
         n, uv, W, m, v = n2, uv[src], W[src], m[:, src], v2
+    if hasattr(part, 'collar') and l < 2:
+        ev, et, eu = part.collar
+        v, tri, n, uv, W, m, inside = np.concatenate([v, ev]), np.concatenate([tri, et + len(v)]), np.concatenate([n, F.vertex_normals(ev, et)]), np.concatenate([uv, eu]), \
+            np.concatenate([W, binder.weights(part, ev, et)]), np.concatenate([m, binder.morphs(part, ev)], 1), np.concatenate([inside, np.zeros(len(ev))])
+    if fine and hasattr(part, 'extra'):     # laces
+        uv = uv + [1, 0]
+        ev, et, eu = part.extra
+        v, tri, n, uv, W, m, inside = np.concatenate([v, ev]), np.concatenate([tri, et + len(v)]), np.concatenate([n, F.vertex_normals(ev, et)]), np.concatenate([uv, eu]), \
+            np.concatenate([W, binder.weights(part, ev, et)]), np.concatenate([m, np.stack(part.extra_own)], 1), np.concatenate([inside, np.zeros(len(ev))])
     return dict(v=v, tri=tri, n=n, uv=uv, inside=inside, W=W, m=m)
 
 
@@ -285,14 +323,31 @@ def main():
         p.n = F.vertex_normals(p.v, p.tri)
         p.tree = cKDTree(p.v)
         if p.levels is None:
-            p.W, p.m = binder.weights(p, p.v, p.tri), binder.morphs(p, p.v)
+            p.W, p.m = binder.weights(p, p.v, p.tri), binder.morphs(p, p.v, p.tri)
     print('bound', flush=True)
     header = dict(format=1, centre=CENTRE, reach=REACH, morph=MORPH, bones=wt.ALL,
                   joints=dict(arm=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('upperArmL', 'forearmL', 'handL')], leg=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('thighL', 'shinL', 'footL')],
                               footX=[round(float(x), 5) for x in rig.BIND_R[B['footL']].apply([1, 0, 0])]),
                   bind=[[float(f'{x:.6f}') for x in r.as_quat()] for r in rig.BIND_LOCAL], paint=dict((n, getattr(PT, n)) for n in
                   'SKIN JERSEY PANTS SOCK SHOE SHELL MASK STRAP VISOR BELT EYE TOWEL CAP SHIRT SLACKS BULL'.split()), models={})
-    blob, size = [], 0
+    def store(g, blob):
+        rec = dict(vertices=len(g['v']), triangles=len(g['tri']), arrays={})
+        size = sum(map(len, blob))
+        for k, x in pack(g).items():
+            b = x.tobytes()
+            b += b'\0' * (-len(b) % 4)
+            rec['arrays'][k] = [size, x.size]
+            blob.append(b); size += len(b)
+        return rec
+
+    def write(path, header, blob):
+        h = json.dumps(header, separators=(',', ':')).encode()
+        h += b' ' * (-len(h) % 4)
+        with open(path, 'wb') as f:
+            f.write(struct.pack('<I', len(h)) + h + b''.join(blob))
+        print('wrote', path, os.path.getsize(path), flush=True)
+
+    blob = []
     for name, names in (('player', PT.PLAYER), ('staff', PT.STAFF)):
         levels = [[(parts[k], level(parts[k], l, binder)) for k in names] for l in range(3)]
         occ = [c for p, c in levels[0] if c is not None and p.paint not in (PT.VISOR, PT.TOWEL)]
@@ -312,21 +367,24 @@ def main():
                     d, i = cKDTree(np.c_[f['v'], f['n'] * 0.03]).query(np.c_[c['v'], c['n'] * 0.03], k=4)
                     c['ao'] = f['ao'][i].mean(1)
             g = merge([(p.paint, c) for p, c in lv if c is not None])
-            a = pack(g)
-            rec = dict(vertices=len(g['v']), triangles=len(g['tri']), arrays={})
-            for k, x in a.items():
-                b = x.tobytes()
-                b += b'\0' * (-len(b) % 4)
-                rec['arrays'][k] = [size, x.size]
-                blob.append(b); size += len(b)
+            rec = store(g, blob)
             header['models'][name].append(rec)
             print(name, l, rec['vertices'], 'verts', rec['triangles'], 'tris', {k: int((g['part'] == getattr(PT, k)).sum()) for k in header['paint'] if (g['part'] == getattr(PT, k)).any()}, flush=True)
             np.savez(os.path.join(WORK, f'{name}{l}.npz'), **g)
-    h = json.dumps(header, separators=(',', ':')).encode()
-    h += b' ' * (-len(h) % 4)
-    with open(OUT, 'wb') as f:
-        f.write(struct.pack('<I', len(h)) + h + b''.join(blob))
-    print('wrote', OUT, os.path.getsize(OUT))
+        if name == 'player':
+            sky, chunks = np.concatenate([first[p.paint, id(p)]['ao'] for p, c in levels[0] if c is not None and (p.paint, id(p)) in first]), []
+            f = {k: np.concatenate([c[k] for p, c in levels[0] if c is not None]) for k in 'vn'}
+            for k, count in FINE.items():
+                c = level(parts[k], 0, binder, count or 1)
+                _, i = cKDTree(np.c_[f['v'], f['n'] * 0.03]).query(np.c_[c['v'], c['n'] * 0.03], k=4)
+                chunks.append((parts[k].paint, {**c, 'ao': sky[i].mean(1)}))
+            g = merge(chunks)
+            np.savez(os.path.join(WORK, 'fine.npz'), **g)
+            blob2 = []
+            fine = dict(format=1, bones=wt.ALL, models=dict(fine=[store(g, blob2)]))
+            print('fine', len(g['v']), 'verts', len(g['tri']), 'tris')
+            write(FINE_OUT, fine, blob2)
+    write(OUT, header, blob)
 
 
 if __name__ == '__main__':

@@ -16,7 +16,7 @@ while (todo.length) {
 const mods = [...seen].filter((f) => f !== 'src/app/manifest.js').sort();
 for (const f of walk('assets')) if (f.endsWith('.bin')) writeFileSync(join(ROOT, f.replace(/bin$/, 'json')), JSON.stringify({ bytes: readFileSync(join(ROOT, f)).toString('base64') })); // what the page loads, see src/core/bytes.js
 const data = [...walk('assets'), ...walk('css')].filter((f) => !/\.(md|txt|json5|bin)$|audio.voice/.test(f)).sort(); // the recorded voices come late, not while the bar runs
-const files = Object.fromEntries([...mods, ...data].map((f) => [f, statSync(join(ROOT, f)).size])), total = Object.values(files).reduce((a, b) => a + b, 0);
+const files = Object.fromEntries([...mods, ...data].map((f) => [f, statSync(join(ROOT, f)).size])), total = Object.entries(files).reduce((a, [f, n]) => a + (f.includes('-fine') ? 0 : n), 0);      // -fine: only fetched on big screens, later
 writeFileSync(join(ROOT, 'src/app/manifest.js'), `// Written by tools/manifest.mjs. Do not edit.\nexport const TOTAL = ${total};\nexport const FILES = ${JSON.stringify(files, null, 1)};\n`);
 const html = readFileSync(join(ROOT, 'index.html'), 'utf8'), links = mods.map((f) => `<link rel="modulepreload" href="./${f}">`).join('\n');
 writeFileSync(join(ROOT, 'index.html'), html.replace(/<!-- modules:begin -->[\s\S]*<!-- modules:end -->/, `<!-- modules:begin -->\n${links}\n<!-- modules:end -->`));

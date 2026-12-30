@@ -41,7 +41,7 @@ void paintJersey(inout Paint o, inout Where w) {
   vec2 c = vec2(0.0);
   if (n1.a > -0.5) {
     if (abs(bn.z) > 0.30 && p.y > 1.13) c = back > 0.5 ? number(q - vec2(0.0, 1.335), 0.350, n0.a, n1.a, yoke.a) : number(q - vec2(0.0, 1.345), 0.300, n0.a, n1.a, yoke.a);
-    if (bn.y > 0.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.014), (0.196 - ax)), 0.125, n0.a, n1.a, yoke.a));
+    if (bn.y > 0.45 && p.y > 1.45 && ax > 0.10 && u < 0.075) c = max(c, number(vec2(-side * (p.z + 0.014), (0.196 - ax)), 0.125, n0.a, n1.a, yoke.a));
   }
   o.color = mix(o.color, n1.rgb, c.y); o.color = mix(o.color, n0.rgb, c.x);
   float print = c.y;
@@ -106,27 +106,6 @@ void paintSock(inout Paint o, inout Where w) {
   ${SHUT}
 }
 
-void paintShoe(inout Paint o, inout Where w) {
-  ${OPEN}
-  vec4 shoe = slot(${SLOT.shoe}); vec3 team = slot(${SLOT.jersey}).rgb, dark = vec3(0.022);
-  vec3 trim = dot(abs(team - shoe.rgb), vec3(1.0)) > 0.25 ? team : slot(${SLOT.number}).rgb;
-  o.color = shoe.rgb; o.rough = 0.42; o.sheen = 0.05;
-  if (shoe.a > 0.5) {
-    float swash = band(u - 0.030 - 0.22 * max(v - 0.02, 0.0), 0.0, 0.012) * band(v, -0.035, 0.095);
-    o.color = mix(o.color, trim, max(swash, (1.0 - above(v, -0.052)) * above(u, 0.03)));
-  }
-  if (gear.w > 2.5 && shoe.a > 0.5) { float wrap = band(v, -0.09, 0.085 + 0.02 * sin(v * 60.0 + u * 90.0)) * above(u, 0.030); o.color = mix(o.color, vec3(0.74) * (1.0 - 0.22 * smoothstep(0.8, 1.0, abs(sin(v * 200.0 + u * 120.0)))), wrap); o.rough = mix(o.rough, 0.7, wrap); }
-  float across = dot(q0 - LEG2, ${v3(J.footX)}), top = smoothstep(0.25, 0.5, bn.y), throat = 0.017 + 0.10 * max(v - 0.05, 0.0);
-  float stay = (1.0 - above(abs(across), throat + 0.010)) * band(v, 0.018, 0.112) * top, gap = (1.0 - above(abs(across), throat)) * band(v, 0.014, 0.106) * top;
-  float row = (v - 0.016) * 92.0 + abs(across) * 14.0, lace = smoothstep(0.24, 0.30, abs(fract(row) - 0.5)) * gap;
-  o.color = mix(o.color, shoe.rgb * 0.62, stay); o.color = mix(o.color, shoe.rgb * 0.22 + 0.01, gap); o.color = mix(o.color, mix(vec3(0.75), trim, step(0.6, seed)), lace * uDetail);
-  o.height = uDetail * (0.0016 * lace + 0.0008 * stay + 0.0009 * above(v, 0.150 - across * across * 12.0)); o.color *= 1.0 - 0.25 * near * (1.0 - smoothstep(0.0, 0.0012, abs(v - 0.150 + across * across * 12.0)));
-  float sole = 1.0 - above(u, 0.0205);
-  o.color = mix(o.color, mix(vec3(0.03), vec3(0.62), shoe.a * step(0.5, seed)), sole); o.color = mix(o.color, dark, 1.0 - above(u, 0.0065)); o.rough = mix(o.rough, 0.5, sole);
-  soil = 0.8;
-  ${SHUT}
-}
-
 void paintBelt(inout Paint o, inout Where w) {
   ${OPEN}
   if (slot(${SLOT.figure}).w < 0.5) {   // a player: the elastic waistband of his pants and its white draw string
@@ -159,4 +138,42 @@ void paintShirt(inout Paint o, inout Where w) {
   o.color *= 1.0 - 0.72 * vPaint.w;
   ${SHUT}
 }
+
+// Cleats: knit upper, glossy pieces sewn on (the outlines are those of shoe_panels in tools/model/parts.py), laces, a sole plate
+// with studs. u counts the height above the ground; the fine model adds 1 where its laces are real and 2 on the laces.
+void paintCleat(inout Paint o, inout Where w) {
+  ${OPEN}
+  vec4 shoe = slot(${SLOT.shoe}); vec3 team = slot(${SLOT.jersey}).rgb, white = vec3(0.70);
+  vec3 trim = dot(abs(team - shoe.rgb), vec3(1.0)) > 0.25 ? team : slot(${SLOT.number}).rgb;
+  float piece = floor(u + 0.5), x = dot(q0 - LEG2, ${v3(J.footX)}), top = smoothstep(0.25, 0.5, bn.y), kind = fract(seed * 7.3); u -= piece;
+  bool plain = shoe.a < 0.5;      // the black shoes of the officials
+  vec3 lace = plain ? vec3(0.03) : mix(white, trim, step(0.62, kind)), panel = plain ? shoe.rgb * 0.7 : mix(shoe.rgb, trim, step(0.35, kind));
+  o.sheen = 0.05;
+  if (piece > 1.5) { o.color = lace; o.rough = 0.8; o.height = uDetail * near * 0.0002 * sin((x + v) * 5200.0); }
+  else {
+    float throat = 0.017 + 0.10 * max(v - 0.05, 0.0), lean = v - 0.016 - 0.85 * (u - 0.02);
+    float toe = above(0.024 + 0.16 * max(v - 0.10, 0.0), u) * above(v, 0.05);
+    float heel = above(-0.016 + 0.38 * (u - 0.02), v) * above(0.072, u);
+    float stay = band(abs(x), throat, throat + 0.011) * band(v, 0.020, 0.118) * above(u, 0.045), quarter = band(lean, 0.0, 0.030) * above(u, 0.018) * above(abs(x), 0.019);
+    float sewn = max(max(toe, heel), max(stay, quarter)), gap = (1.0 - above(abs(x), throat)) * band(v, 0.014, 0.112) * top;
+    o.color = shoe.rgb * (1.0 - 0.22 * near * smoothstep(0.2, 0.5, length(fract(vec2(x * 1.3 + u * 0.6, v) * 420.0) - 0.5))); o.rough = mix(0.82, 0.50, sewn);
+    o.color = mix(o.color, panel, max(quarter, heel)); o.color = mix(o.color, mix(shoe.rgb * 0.78, trim * 0.8, step(0.70, kind)), toe * (1.0 - heel)); o.color = mix(o.color, shoe.rgb * 0.72, stay);
+    float hem = max(abs(fract(v * 210.0 + x * x * 900.0) - 0.5) * 2.0 - 0.72, 0.0) * band(v, 0.112, 0.150) * (1.0 - toe); o.color *= 1.0 - 0.8 * hem; o.height -= uDetail * hem * 0.0012;      // where the forefoot bends
+    o.color = mix(o.color, shoe.rgb * 0.30 + 0.008, gap);
+    if (piece < 0.5) {
+      float row = (v - 0.016) * 92.0 + abs(x) * 14.0, cord = smoothstep(0.24, 0.30, abs(fract(row) - 0.5)) * gap;
+      o.color = mix(o.color, lace, cord * uDetail); o.height += uDetail * 0.0016 * cord;
+    }
+    float lining = above(u, 0.098 + 0.30 * max(v - 0.02, 0.0)) * (1.0 - top); o.color *= 1.0 - 0.45 * lining;
+    if (gear.w > 2.5 && !plain) { float wrap = band(v, -0.09, 0.085 + 0.02 * sin(v * 60.0 + u * 90.0)) * above(u, 0.030); o.color = mix(o.color, vec3(0.74) * (1.0 - 0.22 * smoothstep(0.8, 1.0, abs(sin(v * 200.0 + u * 120.0)))), wrap); o.rough = mix(o.rough, 0.7, wrap); o.height *= 1.0 - wrap; }
+    float bend = max(v - 0.12, 0.0) * 10.0, arch = (v - 0.045) / 0.026, spring = 0.011 * bend * bend + 0.0055 * exp(-arch * arch);
+    float sole = above(0.0212 + spring, u); vec3 plate = plain ? vec3(0.02) : kind < 0.5 ? white * 0.95 : kind < 0.75 ? vec3(0.025) : trim;
+    o.color = mix(o.color, plate, sole); o.color = mix(o.color, kind < 0.5 ? trim * 0.8 : vec3(0.03), sole * above(0.0078, u)); o.rough = mix(o.rough, 0.30, sole);
+  }
+  soil = 0.8;
+  ${SHUT}
+}
+
+// The headset of a coach
+void paintHeadset(inout Paint o, inout Where w) { o.color = vec3(0.018); o.rough = 0.38; }
 `;

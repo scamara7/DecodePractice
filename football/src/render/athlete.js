@@ -8,9 +8,10 @@
 //
 // Each person is one row in a bone texture and one row in a look texture. A mesh per body kind and level of detail
 // draws all the people who are at that level this frame, so the cost in draw calls does not depend on the crowd.
+// On big screens the cloth and the shoes of the near ones come from a second file with real folds, laces and studs.
 import * as THREE from 'three';
 import { readAthleteFile, levelAttributes, crowdGeometry } from './athlete-mesh.js';
-import { Rig, TEXELS } from './athlete-rig.js';
+import { Rig, TEXELS, BONES } from './athlete-rig.js';
 import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
 import { athleteMaterial, athleteDepthMaterial } from './athlete-shader.js';
@@ -22,14 +23,15 @@ const PEOPLE = 64;          // rows in the textures; more than any scene needs, 
 const ROW = TEXELS + STANCE / 4;        // texels per person: his bones and how he stands
 const REACH = 1.35;         // radius around the pelvis that holds a man in any pose, metres at scale 1
 const LEVELS = 3;
+const TOWEL = (BONES - 1) * 12;     // the last bone
 
 // How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, which
-// level casts the shadow, and whether cloth weave is drawn.
+// level casts the shadow, whether cloth weave is drawn, and from how many pixels on his cloth comes from the fine file.
 const BUDGET = {
   low: { finest: 2, near: 520, mid: 150, shadow: 2, detail: 0 },
   medium: { finest: 5, near: 430, mid: 115, shadow: 2, detail: 1 },
-  high: { finest: 14, near: 330, mid: 90, shadow: 1, detail: 1 },
-  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, detail: 1 },
+  high: { finest: 14, near: 330, mid: 90, shadow: 1, detail: 1, fine: 420 },
+  ultra: { finest: 48, near: 240, mid: 60, shadow: 1, detail: 1, fine: 260 },
 };
 
 /** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
@@ -41,7 +43,16 @@ export async function loadAthletes(renderer, baseURL) {
     loadFolds(base),
   ]);
   const { header, models } = readAthleteFile(file);
-  return { renderer, header, atlas, folds, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+  return { base, renderer, header, atlas, folds, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+}
+
+/** The finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
+async function loadFine(assets) {
+  const { models } = readAthleteFile(await fetchBytes(new URL('athlete-fine.json', assets.base))), cloth = models.fine[0], near = assets.levels.player[0];
+  const worn = new Set(); for (let i = 0; i < cloth.paint.length; i += 4) worn.add(cloth.paint[i]);
+  const paint = near.attributes.aPaint.array, index = near.index.array, rest = new Uint16Array(index.length); let n = 0;
+  for (let i = 0; i < index.length; i += 3) if (!worn.has(paint[index[i] * 4])) { rest[n++] = index[i]; rest[n++] = index[i + 1]; rest[n++] = index[i + 2]; }
+  return [{ ...near, index: new THREE.BufferAttribute(rest.slice(0, n), 1), triangles: n / 3 }, levelAttributes(cloth)];
 }
 
 export class AthleteRenderer {
@@ -62,12 +73,14 @@ export class AthleteRenderer {
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
     this.centre = new Float32Array(max * 4);                  // pelvis and size
+    this.towel = new Float32Array(max * 6);                   // of each man: how far its end hangs off (x, z), how fast, and his speed a moment ago
     this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
     for (const [kind, levels] of Object.entries(assets.levels)) {
       this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
       this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, true));
     }
+    this.meshes.fine = [];
     this.frustum = new THREE.Frustum(); this.matrix = new THREE.Matrix4(); this.sphere = new THREE.Sphere(); this.size = new THREE.Vector2();
     this.stats = { drawn: 0, triangles: 0, calls: 0 };
     for (let i = 0; i < max; i++) this.looks.set(i, { kind: 'player' });
@@ -108,10 +121,29 @@ export class AthleteRenderer {
     const s = W.scale ?? 1, o = i * 4, was0 = this.centre[o], was2 = this.centre[o + 2];
     this.assets.rig.write(W, this.bones, i * ROW * 4); stance(W, this.bones, (i * ROW + TEXELS) * 4);
     this.centre[o] = W.p[0]; this.centre[o + 1] = W.p[1]; this.centre[o + 2] = W.p[2]; this.centre[o + 3] = s;
+    if (this.posed[i] && this.visible[i]) this.swing(i, W.p[0] - was0, W.p[2] - was2);
     if (this.live && this.visible[i]) {           // on the ground: a stain for the fall, more for every metre he slides
       const low = W.p[1] < 0.46 * s; if (low) this.soil(i, this.down[i] ? Math.min(0.4, Math.hypot(W.p[0] - was0, W.p[2] - was2) * 0.5) : 0.8); this.down[i] = low ? 1 : 0;
     }
     this.posed[i] = 1;
+  }
+
+  /** A towel is a pendulum: it trails a man who runs and flies on when he stops. x, z: metres he moved since the last picture. */
+  swing(i, x, z) {
+    const t = this.towel, o = i * 6; if (Math.abs(x) + Math.abs(z) > 0.6) x = z = 0;        // a cut to another place
+    const m = this.bones, b = i * ROW * 4 + TOWEL, px = this.centre[i * 4], py = this.centre[i * 4 + 1] + 0.05, pz = this.centre[i * 4 + 2];
+    for (let k = 0; k < 2; k++) {
+      const go = (k ? z : x) * 60, jolt = Math.max(-40, Math.min(40, (go - t[o + 4 + k]) * 60)); t[o + 4 + k] = go;
+      t[o + 2 + k] += (-45 * t[o + k] - 4.5 * (t[o + 2 + k] + go * 0.35) - jolt * 0.35) / 60; t[o + k] = Math.max(-0.8, Math.min(0.8, t[o + k] + t[o + 2 + k] / 60));
+    }
+    const l = Math.hypot(t[o], t[o + 1]); if (l < 1e-4) return;
+    // the whole bone turns about the waistband toward where the end hangs
+    const s = Math.min(0.75, l), c = Math.sqrt(1 - s * s), ax = -t[o + 1] / l, az = t[o] / l, C = 1 - c;
+    const r = [c + ax * ax * C, -az * s, ax * az * C, az * s, c, -ax * s, ax * az * C, ax * s, c + az * az * C], q = [px, py, pz];
+    for (let k = 0; k < 4; k++) {
+      const v = [m[b + k], m[b + 4 + k], m[b + 8 + k]]; if (k === 3) for (let j = 0; j < 3; j++) v[j] -= q[j];
+      for (let j = 0; j < 3; j++) m[b + j * 4 + k] = r[j * 3] * v[0] + r[j * 3 + 1] * v[1] + r[j * 3 + 2] * v[2] + (k === 3 ? q[j] : 0);
+    }
   }
 
   setVisible(i, on) { this.visible[i] = on ? 1 : 0; }
@@ -135,13 +167,15 @@ export class AthleteRenderer {
       if (this.frustum.intersectsSphere(this.sphere)) order.push(i); else this.level[i] = -1;
       this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
     }
+    if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => { this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, false)); }, (e) => console.warn('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
     let finest = b.finest;
     for (const i of order) {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
-      this.level[i] = l; this.put(this.meshes[this.kind[i]][l], i, px);
+      this.level[i] = l;
+      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i, px); else this.put(this.meshes[this.kind[i]][l], i, px);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
     for (const k in this.meshes) for (const m of this.meshes[k]) {

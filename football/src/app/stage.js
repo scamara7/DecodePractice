@@ -68,7 +68,9 @@ const BLOCK = {
   title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -2.25, -6.2, 12], [0, 1, 'hips', -0.95, -7.4, 5]] }, // the others far enough back to stand below the name of the game
   teams: { men: [[0, 0, 'tuck', -0.60, 0, 10], [1, 0, 'tuck', 0.60, 0, -10], [0, 2, 'stand', -1.45, -0.95, 18], [1, 2, 'stand', 1.45, -0.95, -18], [0, 1, 'hips', -2.1, -0.25, 20], [1, 1, 'hips', 2.1, -0.25, -20]] },
 };
-const AT = { x: 3, z: -9 };                             // on the field, off the painted mark, with the whole bowl behind them
+// On the field, off the painted mark. They face the corner from which the first lamps, the sun and the evening light come over the
+// shoulder of the camera: the chest is lit from one side, the other lamps draw an edge, and the long stand lies behind them.
+const AT = { x: -7, z: -13 }, FACE = 300 * DEG, across = (x, z) => ({ x: AT.x + x * Math.cos(FACE) + z * Math.sin(FACE), z: AT.z - x * Math.sin(FACE) + z * Math.cos(FACE) });
 
 export class Stage {
   constructor(app) {
@@ -90,7 +92,7 @@ export class Stage {
     this.men = BLOCK[solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
       const side = s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
       app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1 });
-      return { m, side, pose: POSES[pick], x: AT.x + x, z: AT.z + z, yaw: yaw * DEG, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
+      return { m, side, pose: POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }
   render(dt) {
@@ -98,7 +100,7 @@ export class Stage {
     // the lens: the men fill the free part of the screen, whatever shape it has
     const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
     const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in
-    const fov = 30, span = Math.max(high, broad / free), dist = span / (w[3] - w[1]) / (2 * Math.tan(fov * DEG / 2)), ang = Math.sin(this.t * 0.11) * 0.07 + (solo ? 0.16 : 0), ty = Math.max(top - span / 2, solo ? 1.0 : 0.94);
+    const fov = 30, span = Math.max(high, broad / free), dist = span / (w[3] - w[1]) / (2 * Math.tan(fov * DEG / 2)), ang = FACE + Math.sin(this.t * 0.11) * 0.07 + (solo ? 0.16 : 0), ty = Math.max(top - span / 2, solo ? 1.0 : 0.94);
     const want = { x: AT.x + Math.sin(ang) * dist, y: solo ? 1.05 : 1.2, z: AT.z + Math.cos(ang) * dist, tx: AT.x, ty, tz: AT.z, sx: 1 - (w[0] + w[2]), sy: (w[1] + w[3]) - 1 }, k = C.fresh ? 1 : 1 - Math.exp(-6 * dt); C.fresh = false;
     for (const f in want) C[f] += (want[f] - C[f]) * k;
     const cam = app.camera; cam.position.set(C.x, C.y, C.z); cam.fov = fov; cam.aspect = aspect; cam.lookAt(C.tx, C.ty, C.tz);

@@ -142,7 +142,6 @@ void paintSkin(inout Paint o, inout Where w) {
   ${SHUT}
 }
 
-#ifdef HAIR_MESH
 // Hair on a bare head: layers over the scalp, each keeps fewer and shorter hairs than the one below. u: 0 at the skin, 1 at the tips.
 void paintHair(inout Paint o, inout Where w) {
   ${OPEN}
@@ -153,7 +152,7 @@ void paintHair(inout Paint o, inout Where w) {
   float grown = smoothstep(0.15, 0.75, hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b * 1.3 : scalp.r), curly = hairKind == 1 ? step(skin.g, 0.20) : 1.0;
   // straight hair lies forward on the top and down at the sides, curls stand
   vec3 comb = mix(vec3(0.0, -1.0, 0.25), vec3(side * 0.35, 0.0, 1.0), smoothstep(1.80, 1.85, p.y)); vec3 q = p - comb * u * 0.011 * (1.0 - curly);
-  float wide = length(fwidth(p)), up = smoothstep(1.815, 1.845, p.y), far = smoothstep(0.0009, 0.0020, wide);
+  float up = smoothstep(1.815, 1.845, p.y), far = smoothstep(0.0009, 0.0020, px);
   // single hairs are long one way: down at the sides, forward on the top
   float clump, fine; vec3 bend = q + 0.004 * noise3(q * 60.0);
   if (curly > 0.5) { clump = noise3(q * 330.0 + seed * 9.0); fine = noise3(q * 620.0); }
@@ -173,7 +172,6 @@ void paintLocks(inout Paint o, inout Where w) {
   o.height = uDetail * near * (felt * 0.0012 + turns * 0.0004); soil = 0.0;
   ${SHUT}
 }
-#endif
 
 // Normal of the smooth shell under p: the gradient of _form() in tools/model/helmet.py. Worked out here and not taken from
 // the mesh, so that a lamp mirrored in the lacquer stays a clean dot at any size.

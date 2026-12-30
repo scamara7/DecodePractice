@@ -86,8 +86,9 @@ const STATES = {
   film() { m.game.phase = 'dead'; m.film = { t: 2.4, dur: 6.2, speed: 0.25, playing: false, cam: 'all22', snapAt: 0.8, throwAt: 3.3, title: 'Dagger against Quarters', layers: { zones: true, eyes: true, routes: false }, notes: [{ t: 1.2, text: 'Two safeties, and both turn to run with the seam.' }, { t: 2.3, text: 'You are still looking left. The near safety takes one step that way, and that is the whole window.' }, { t: 3.3, text: 'Out of your hand as he plants, 2.5 seconds after the snap.' }] }; },
   pause() { m.game.phase = 'presnap'; m.paused = true; },
   boxscore() { m.game.phase = 'final'; m.stats = stats(); m.game.quarter = 4; m.game.clock = 0; return ['post']; },
-  measured() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="measured"]').click(); return ['post']; },
-  men() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="receiving"]').click(); return ['post']; },
+  won() { STATES.boxscore(); m.story = { quick: true, over: 'Final', title: `${home.city} wins it with 0:12 left`, won: true, star: { team: 0, num: 11, last: 'Okafor', line: '8 catches, 121 yards, 2 touchdowns', ball: true }, figures: [['402', 'yards', `${away.city} 318`], ['34', 'yard catch', 'Okafor'], ['1,640', 'pound hit', 'Castellano']], film: 1 }; return ['post']; },
+  measured() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="measured"]').click(); return ['box']; },
+  men() { STATES.boxscore(); after = () => root.querySelector('.boxs [data-tab="receiving"]').click(); return ['box']; },
   // Exactly what the game hands over when it has nothing to say: everything optional is null or missing.
   nothing() { m.mode = 'watch'; m.userTeam = null; for (const k of ['user', 'passing', 'runner', 'kick', 'result', 'playSheet', 'adjust', 'choice', 'film', 'stats', 'playbook', 'ratings', 'films', 'callouts', 'audibles']) m[k] = null; m.game.spot = null; m.game.possession = null; },
 };

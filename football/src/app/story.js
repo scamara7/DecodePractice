@@ -31,13 +31,13 @@ function figures(sim, t) {
   return out;
 }
 
-/** { over, title, won: true | false | null, star: { team, num, last, line, ball }, figures, film: { id, title } } */
+/** { over, title, won: true | false | null, star: { team, num, last, line, ball }, figures, film: its id or null } */
 export function storyOf(sim, films = []) {
   const g = sim.game, u = sim.settings.user, d = u === null ? 0 : g.score[u] - g.score[1 - u], won = u === null || !d ? null : d > 0, man = playerOfGame(sim, won === false ? u : undefined); // whoever lost sees his own best man
   let best = null; for (const f of films) if (!best || f.worth > best.worth) best = f;
   return {
     quick: !!sim.settings.quick, over: g.quarter > 4 ? 'Final, overtime' : 'Final', title: headline(g, (t) => sim.teams[t].city), won, figures: figures(sim, u ?? (g.score[0] >= g.score[1] ? 0 : 1)),
     star: man && man.line ? { team: man.team, num: man.num, last: man.last, line: man.line, ball: !/tackle|sack|broken|^\d+ interception/.test(man.line) } : null,
-    film: best ? { id: best.id, title: best.detail.split('. ')[0], yards: best.yards } : null,
+    film: best ? best.id : null, // the play worth seeing again
   };
 }

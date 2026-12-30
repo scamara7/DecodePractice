@@ -208,11 +208,11 @@ const texts = new Map();
 /** The text of one program, written once however many meshes it paints. */
 function write(header, s, { parts, close, name }) {
   const P = header.paint; if (texts.has(name)) return texts.get(name);
-  const hair = parts.includes('HAIR'), all = library(P, header.joints, header.bones.indexOf('head') * 3, close);
+  const hair = parts.includes('HAIR'), skin = parts.includes('SKIN'), all = library(P, header.joints, header.bones.indexOf('head') * 3, close);
   const table = {
-    // The inside of a sleeve, of a hem, of the shell is dark. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too.
+    // The inside of a sleeve, of a hem, of the shell is dark. Thinned meshes have folded slivers: a side counts as the inside only when the smooth normal says so too. Skin has no inside, only creases.
     '#include <color_fragment>': `
-        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) ${hair ? 'discard' : 'pt.color *= 0.3'}; diffuseColor.rgb = pt.color;`,
+        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); ${skin ? '' : `if (!gl_FrontFacing && dot(normalize(vNormal), normalize(vViewPosition)) < -0.12) ${hair ? 'discard' : 'pt.color *= 0.3'};`} diffuseColor.rgb = pt.color;`,
     // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
     '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     '#include <dithering_fragment>': `#include <dithering_fragment>\n${GLASS}`,

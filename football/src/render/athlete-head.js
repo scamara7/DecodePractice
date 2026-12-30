@@ -85,7 +85,7 @@ void paintArm(inout Paint o, inout Where w) {
   vec2 line = vec2((u - 0.4605) * 28.6, (round_ + 0.5) * 23.9 + 5.5); float words = step(0.42, grit(vec3(line.x * 1.06, floor(line.y) * 0.22, w.seed * 0.16))) * clamp(4.2 - 10.0 * abs(fract(line.y) - 0.5), 0.0, 1.0) * step(abs(fract(line.x) - 0.42), 0.38);
   sheet = mix(vec3(0.70), vec3(0.64, 0.56, 0.30), step(fract(line.y * 0.5), 0.5)) * (1.0 - 0.6 * words);
   cc.rgb *= (1.0 - 0.18 * smoothstep(0.75, 1.0, abs(sin(u * 260.0 + p.x * 40.0))) * step(abs((p.x > 0.0 ? w.gear.x : w.gear.y) - ${f(ARM.tape)}), 0.5)) * (1.0 - 0.25 * clamp(1.0 - edge * 167.0, 0.0, 1.0));
-  o.height = cloth * grit(vec3(p.x * 1.25, u * 2.97, p.z * 1.25)) * (0.0009 + 0.0026 * clamp(1.22 - abs(u - 0.305) * 11.1, 0.0, 1.0));`}
+  o.height = cloth * grit(vec3(p.x * 1.25, u * 2.97, p.z * 1.25)) * (0.0009 + 0.0026 * clamp(1.22 - abs(u - 0.305) * 11.1, 0.0, 1.0)) * min(1.3 * length(fwidth(vViewPosition)) / (abs(dot(d, w.gx)) + abs(dot(d, w.gy)) + 1e-6), 1.0);      // where a bent arm presses them together they would be scribble`}
   o.color = mix(o.color, mix(cc.rgb, sheet, card), cloth); o.rough = mix(o.rough, mix(0.70, 0.30, card), cloth); o.sheen = cloth * 0.35; o.skin = 1.0 - cloth; o.slope *= 1.0 - 0.75 * cloth;
   // gloves: the back in the glove's colour with a second one in the seams, the palm in leather
   float make = fract(w.seed * 41.0); vec3 second = slot(${SLOT.number}).rgb, skin_ = mix(glove.rgb * 0.86, make > 0.62 ? glove.rgb * 0.72 : glove.rgb * 0.30 + 0.012, palm);
@@ -94,9 +94,8 @@ void paintArm(inout Paint o, inout Where w) {
   w.soil = 0.5; w.spot = clamp(1.3 - abs(u - 0.305) * 14.3, 0.0, 1.0) * clamp(0.17 - (w.bn.y + w.bn.z) * 1.67, 0.0, 1.0);
 }
 void paintSkin(inout Paint o, inout Where w) {
-  // sweat lies on him in patches, and from close by in drops
+  // sweat lies on him in patches
   float sweat = slot(${SLOT.hair}).a; o.color = w.skin.rgb * (0.91 + 0.16 * grit(w.p * 1.1)); o.rough = mix(0.58, 0.30, sweat * clamp(2.0 * grit(w.p * vec3(2.19, 1.06, 2.19) + w.seed * 0.16) - 0.5, 0.0, 1.0)); o.skin = 1.0;
-  ${fine`float drop = w.near * sweat * clamp(12.5 * grit(w.p * 13.4) - 8.5, 0.0, 1.0); o.rough = mix(o.rough, 0.16, drop); o.height = drop * 0.0006;`}
   if (w.u < -0.5) paintHead(o, w); else paintArm(o, w);
 }
 void paintEye(inout Paint o, inout Where w) {

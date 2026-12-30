@@ -9,7 +9,7 @@
 import { open } from './shoot.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const LIMIT = { pixel: 14, corner: 8, both: 20, vectors: 12, values: 16, flat: 0 }, MEN = 11;      // a little under what is promised: where we stand now, so that nobody creeps back up unseen
+const LIMIT = { pixel: 14, corner: 8, both: 20, vectors: 12, values: 16, flat: 0 }, MEN = 12;      // five kinds of cloth and skin near and close, hair, shadow; the numbers: a little under what is promised: where we stand now, so that nobody creeps back up unseen
 
 /** Runs in the page: what every program of the renderer really uses. */
 function measure() {

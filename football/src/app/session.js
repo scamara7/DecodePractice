@@ -61,7 +61,7 @@ export class Session {
   notes() { return filmNotes(this.sim, this.facts); }
   pose(released = false, caught = false) {
     const s = this.sim, b = s.ball, v = this.ballCur;
-    for (let i = 0; i < MEN; i++) this.motion.poseWorld(s.players[i], this.cur[i]);
+    for (let i = 0; i < MEN; i++) { this.motion.poseWorld(s.players[i], this.cur[i]); this.motion.calm(s.players[i], this.prev[i], this.cur[i]); }
     if (b.state === 'held') {
       const x = this.ballPrev.p.x, y = this.ballPrev.p.y, z = this.ballPrev.p.z, S = this.slip; this.inHands(s.players[b.holder], v);
       // a caught ball flies the last bit into the hands instead of being there at once

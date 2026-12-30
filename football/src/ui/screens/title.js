@@ -7,7 +7,7 @@ import { TEAM } from '../../football/teams.js';
 import { logoSVG } from '../../football/logos.js';
 import { weekName } from '../../football/season.js';
 import { readySetup } from './teams.js';
-import { kickoffOf, setupLine } from '../setup.js';
+import { kickoffOf, setupLine, record } from '../setup.js';
 import { dailyTile } from './daily.js';
 
 const BALL = 'Your ball at the 25';
@@ -38,7 +38,7 @@ export function createTitle(env, bus, nav) {
   };
   return {
     el, covers: false,
-    enter(p, model) { el.classList.remove('waits'); line(BALL); last = model; rated = model?.ratings || rated; readySetup(nav, model); draw(); full(setupLine(true)); requestAnimationFrame(show); },
+    enter(p, model) { el.classList.remove('waits'); line(record() ? `You are ${record()}. ${BALL}` : BALL); last = model; rated = model?.ratings || rated; readySetup(nav, model); draw(); full(setupLine(true)); requestAnimationFrame(show); },
     relayout() { requestAnimationFrame(show); },
     /** He has pressed Play and not everything stands yet: the button fills up. */
     progress(f, text) { r.play.style.setProperty('--p', f.toFixed(3)); if (el.classList.contains('waits')) line(`${text}...`); },

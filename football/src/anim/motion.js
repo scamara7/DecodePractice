@@ -589,14 +589,19 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
 }
 
 /** Final foot targets in his frame (metres for his size): lean, then hold every planted foot where it landed. */
-const HOLD = 0.17; // how far the body may pull away from a planted foot before the foot has to move
+const REACH = 0.66, HOLD = 0.17; // how far from under his hips he sets a foot; how far the body may pull away from a planted foot before the foot has to move
 function plant(e, a, sc, sy, cy, dt, active) {
   a.strain = 0;                                                  // how far the worst foot is from where it would like to be: the next step comes sooner
   // Leaning into a turn he sets the outside foot well out and the inside one under him.
-  const lx = Math.sin(a.leanX) * 0.9 * 0.62, out = smoothstep(0.1, 0.4, Math.abs(a.leanX)) * (a.fam[0] + a.fam[7] + a.fam[8]), lz = Math.sin(a.leanZ) * 0.9 * 0.62;
+  const lx = Math.sin(a.leanX) * 0.9 * 0.62, out = smoothstep(0.1, 0.4, Math.abs(a.leanX)) * (a.fam[0] + a.fam[7] + a.fam[8]), lz = Math.sin(a.leanZ) * 0.9 * 0.62, hx = a.f[0] + Math.sin(a.leanX) * 0.34 + a.over, hz = a.f[2] + Math.sin(a.leanZ) * 0.34 - a.back; // (hx, hz: where his hips are)
   for (let s = 0; s < 2; s++) {
     const l = F.leg + s * F.legSize, i = s * 3;
-    const x = (a.f[l] - lx * (1 + (a.leanX > 0 === (s === 1) ? 0.6 : -0.45) * out) + a.over + (s ? -a.grapple.wide : a.grapple.wide)) * sc, z = (a.f[l + 2] - lz - a.back + a.grapple.feet + ((s === 0) === (a.grapple.side > 0) ? a.grapple.split : -a.grapple.split)) * sc, wx = e.p.x + a.slipX + x * cy + z * sy, wz = e.p.z + a.slipZ + z * cy - x * sy;
+    let x = a.f[l] - lx * (1 + (a.leanX > 0 === (s === 1) ? 0.6 : -0.45) * out) + a.over + (s ? -a.grapple.wide : a.grapple.wide), z = a.f[l + 2] - lz - a.back + a.grapple.feet + ((s === 0) === (a.grapple.side > 0) ? a.grapple.split : -a.grapple.split);
+    { // beside him and in front of him a foot stands no further out than a bent leg reaches, or it would pull him down to the grass
+      const u = x - hx, w = Math.max(0, z - hz), r = Math.hypot(u, w), R = Math.max(REACH, Math.hypot(a.f[l] - a.f[0], Math.max(0, a.f[l + 2] - a.f[2])));
+      if (r > R) { const k = 1 - (1 - R / r) * (1 - smoothstep(0.03, 0.2, a.f[l + 1] - BALL_Y)); x = hx + u * k; if (w > 0) z = hz + w * k; }
+    }
+    x *= sc; z *= sc; const wx = e.p.x + a.slipX + x * cy + z * sy, wz = e.p.z + a.slipZ + z * cy - x * sy;
     a.leg[i] = x; a.leg[i + 1] = a.f[l + 1] * sc; a.leg[i + 2] = z;
     if (active && (a.f[l + 10] > 0.5 || a.speed < 0.15 && a.f[l + 1] < BALL_Y + 0.02)) { // (coming to a stop, a foot near the turf is a foot on it)
       if (a.stepT[s] >= 0) { // a small corrective step: unhurried while standing, quick on the move
@@ -663,7 +668,8 @@ function build(e, W, dt = 0) {
   // hips over his ground point
   const sinX = Math.sin(a.leanX), sinZ = Math.sin(a.leanZ);
   const rx = (f[0] + sinX * 0.34 + a.tipX * 0.86 + a.over) * s, rz = (f[2] + sinZ * 0.34 + a.tipZ * 0.86 - a.back) * s;
-  let ry = (f[1] - a.drop - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 - coil * 0.17 + breath * 0.004 * calm) * s;
+  let ry = f[1] - a.drop - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 - coil * 0.17; const seat = Math.min(f[1], 0.66); if (ry < seat) ry = seat - (seat - ry) * 0.35; // braking and cutting he sits low, but he does not sit down
+  ry = (ry + breath * 0.004 * calm) * s;
   const bx = e.p.x + a.slipX, bz = e.p.z + a.slipZ; P[0] = bx + rx * cy + rz * sy; P[2] = bz + rz * cy - rx * sy;
   // A planted leg is never longer than it is: sink until both reach.
   let sink = 0; const give = 0.985 - 0.065 * smoothstep(0.12, 0.34, Math.abs(a.leanX)) * (1 - smoothstep(4, 7, a.speed)); // (and in a hard change of direction he keeps some bend in the knee that pushes)

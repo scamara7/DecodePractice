@@ -52,7 +52,7 @@ float weaveOf(vec2 q, float soft) { vec4 k = slot(${SLOT.weave}); return (dot(te
 void paintJersey(inout Paint o, inout Where w) {
   vec3 p = w.p; float ax = w.ax, soft = w.soft, back = step(w.bn.z, 0.0), hem = w.part == ${P.SHIRT} ? 0.226 - w.u : w.u;
   vec4 cloth = slot(${SLOT.cloth}), fit = slot(${SLOT.fit}), yoke = slot(${SLOT.yoke}), collar = slot(${SLOT.collar}), n0 = slot(${SLOT.number}), n1 = slot(${SLOT.outline}); vec3 s0 = slot(${SLOT.sleeve0}).rgb, s1 = slot(${SLOT.sleeve1}).rgb;
-  o.rough = mix(0.66, 0.54, clamp(p.y * 10.0 - 13.6, 0.0, 1.0)); o.sheen = 0.40;      // stretched over the pads it shines
+  o.rough = w.part == ${P.SHIRT} ? 0.76 : mix(0.66, 0.54, clamp(p.y * 10.0 - 13.6, 0.0, 1.0)); o.sheen = 0.40;      // stretched over the pads it shines, a cotton shirt does not
   vec4 t = cutAt(clamp((p.xy - vec2(${f(FRAME.trunk[0])}, ${f(FRAME.trunk[1])})) * vec2(${f(1 / FRAME.trunk[2])}, ${f(1 / FRAME.trunk[3])}), 0.004, 0.996), cloth.x + back, ${f(FRAME.trunk[2])}, soft);
   o.color = mix(mix(mix(slot(${SLOT.jersey}).rgb, yoke.rgb, t.x), s1, t.z), s0, t.y);
   // turns around the opening of the sleeve, 0 on top, or around the arm in the longer one of a shirt; or metres over the shoulder, 0 on its ridge

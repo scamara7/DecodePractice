@@ -1,6 +1,6 @@
 // Skeleton tables and forward kinematics. Pure JS: used headless by the simulation as well as on screen.
 import { BONES, TIPS, REF_HEIGHT } from './skeleton-data.js';
-import { qMul, qRot, qIdent, qCopy, qConj, qNorm, qSet } from '../core/math.js';
+import { qMul, qRot, qIdent, qCopy, qConj, qNorm } from '../core/math.js';
 
 export { REF_HEIGHT };
 export const N = BONES.length;
@@ -36,7 +36,6 @@ export function makePose() {
   for (let i = 0; i < N; i++) qIdent(p.q, i * 4);
   return p;
 }
-export function copyPose(out, a) { out.root.set(a.root); out.q.set(a.q); return out; }
 
 /** World transforms of every joint. */
 export function makeWorldPose() { return { p: new Float32Array(N * 3), q: new Float32Array(N * 4), scale: 1 }; }
@@ -74,14 +73,4 @@ export function poseFromWorld(W, pose) {
     qNorm(pose.q, i * 4);
   }
   return pose;
-}
-
-/** Mirror a pose left to right (across the character's own midline; root position is left alone). */
-export function mirrorPose(out, a) {
-  for (let i = 0; i < N; i++) {
-    const m = MIRROR[i] * 4, o = i * 4;
-    qSet(out.q, o, a.q[m], -a.q[m + 1], -a.q[m + 2], a.q[m + 3]);
-  }
-  out.root.set(a.root);
-  return out;
 }

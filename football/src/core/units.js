@@ -13,6 +13,8 @@ export const TICK = 1 / 60;
 export const toYd = (m) => m / YD;
 export const toMph = (ms) => ms / MPH;
 export const toLb = (kg) => kg / LB;
+/** 1234 as 1,234. The browser's own way of writing numbers takes ten milliseconds the first time, and that was the whistle after the first big hit. */
+export const thousands = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 
 // World axes: x = across the field, y = up, z = along the field. Right handed, same as three.js.
 // Midfield is the origin. Goal lines sit at z = +-GOAL_Z, end lines at z = +-END_Z.

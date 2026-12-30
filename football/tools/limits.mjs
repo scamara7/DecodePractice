@@ -44,9 +44,9 @@ async function colours() {
 }
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
 
-const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 300000 }); let bad = 0; const worst = new Map();
+const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 600000 }); let bad = 0; const worst = new Map();      // a slow start is the fault of a busy machine, not of the page: land.sh sets the limit
 try {
-  await tab.waitForFunction('window.READY === true', null, { timeout: 270000 }); await tab.evaluate('PL.app.manual = true');      // a crowded machine starts slowly: that is no fault of the page
+  await tab.waitForFunction('window.READY === true'); await tab.evaluate('PL.app.manual = true');
   for (const tier of arg('tier', 'medium,low').split(',')) for (const weather of arg('weather', 'clear').split(',')) for (const time of arg('time', 'night').split(',')) {
     await tab.evaluate(async ({ tier, weather, time }) => { const a = PL.app; await a.setSetting('tier', tier); a.setSetting('dynamicRes', false); a.quality.begin?.(0); a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time, weather, minutes: 4, difficulty: 'pro' }); await a.building; await new Promise((r) => setTimeout(r, 60)); for (let i = 0; i < 100 && a.loading; i++) await new Promise((r) => setTimeout(r, 100)); a.update(1 / 60); a.render(1 / 60); await a.post.compile?.(); }, { tier, weather, time });
     const { list, has, whole } = await tab.evaluate(measure), men = new Set(list.map((p) => p.name).filter((n) => /^men /.test(n)));

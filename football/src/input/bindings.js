@@ -43,6 +43,7 @@ export const CONTROLS = [
   { id: 'preSwitch', label: 'Switch defender', group: 'line', key: 'KeyJ', alt: 'KeyQ', pad: 'B', action: 'switch', only: 'defPre' },
   { id: 'coverage', label: 'Coverage', group: 'line', key: 'KeyC', pad: 'Y', ui: 'coverage', only: 'defPre' },
   { id: 'deepMan', label: 'Take the deep man', group: 'line', key: 'KeyE', pad: 'LB', action: 'deepMan', only: 'defPre' },
+  { id: 'giveBack', label: 'Get the ball back', group: 'line', key: 'Digit5', pad: 'RB', ui: 'giveback', only: 'defPre' },
 
   { id: 'charge', label: 'Throw where he looks (hold, let go)', group: 'pass', key: 'Space', pad: 'RT', hold: true, start: 'chargeStart', end: 'chargeEnd' },
   { id: 'man1', label: 'Throw to the man on the left', group: 'pass', key: 'KeyJ', alt: 'Digit1', pad: 'X', hold: true, man: 1 },
@@ -118,6 +119,12 @@ export const loadKeys = (store = safeStore()) => load('padlevel.keys', defaultKe
 export const loadPads = (store = safeStore()) => load('padlevel.pads', defaultPads(), store), savePads = (pads, store = safeStore()) => save('padlevel.pads', pads, store);
 /** Buttons that can be given to something else. The sticks steer and look, the trigger that sprints also throws, and Start always pauses. */
 export const movable = (c) => PAD[c.pad] !== undefined && c.id !== 'sprint' && c.id !== 'charge' && c.id !== 'pause';
+/** The pads the browser shows us. A page inside another page may be forbidden to look: then nobody holds one. */
+export function plugged() { try { return [...(navigator.getGamepads?.() || [])]; } catch { return []; } }
+/** The page around the game does not let it see any (or the browser knows none). */
+export function barred() { try { navigator.getGamepads(); return false; } catch { return true; } }
+/** Which of them is in his hands (-1: none yet): the input code says so, the drawn controller and the rumble follow. */
+export const grip = { at: -1 };
 export function safeStore() { try { return globalThis.localStorage || null; } catch { return null; } }
 
 /** The controls awake in a HUD mode. */
@@ -147,6 +154,11 @@ export function conflicts(keys, id, code) {
     for (const c of list) if (c.id !== id && keys[c.id] === code) out.add(c.id);
   }
   return [...out];
+}
+/** Another button for a control. What had it in the same moments takes the old one, so nothing is left without. The sticks, the trigger that sprints and Start stay what they are. */
+export function rebind(pads, id, btn) {
+  const who = conflicts(pads, id, btn); if (PAD[btn] === undefined || btn === 'START' || ![id, ...who].every((x) => movable(CONTROL[x]))) return pads;
+  const out = { ...pads, [id]: btn }; for (const x of who) out[x] = pads[id]; return out;
 }
 const MOMENTS = [['offPre', 'O'], ['defPre', 'D'], ['pass', 'O'], ['mesh', 'O'], ['rpo', 'O'], ['run', 'O'], ['air', 'O'], ['air', 'D'], ['def', 'D'], ['kick', 'O'], ['field', 'D']];
 

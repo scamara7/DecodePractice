@@ -16,7 +16,7 @@ export function scenario({ seed = 1, off, def, flip = false, spot = 35, hash = 0
   g.los = -FIELD.GOAL_Z + spot * YD; g.ballX = hash; g.down = down; g.setSticks();
   if (toGo !== 10) g.first = Math.min(FIELD.GOAL_Z, g.los + toGo * YD);
   g.playCall(); g.callPlay('O', off, flip); g.callPlay('D', def); if (adjust) g.call.adjust = adjust;
-  g.setPlay(); sim.takeEvents();
+  g.lined = false; g.setPlay(); sim.takeEvents(); // everybody stands exactly where the play wants him: no shift from another look
   return sim;
 }
 

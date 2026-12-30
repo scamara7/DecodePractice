@@ -41,9 +41,11 @@ export function readStep(sim, e) {
  */
 export function bites(sim, e) {
   const a = e.ai, play = sim.play; if (a.bite === undefined) {
-    const F = runFits(sim).get(e.id), role = F ? F.role : 'edge', man = e.assign && e.assign.do === 'man', pass = clamp01((play.toGo - 5) / 5) * (sim.game.down >= 3 ? 0.85 : sim.game.down === 2 ? 0.35 : 0), read = (e.rt.playRec ?? 70) / 100, r = sim.rng.ai;
+    const F = runFits(sim).get(e.id), role = F ? F.role : 'edge', man = e.assign && e.assign.do === 'man', zone = e.assign && e.assign.do === 'zone' ? e.assign.zone : '', pass = clamp01((play.toGo - 5) / 5) * (sim.game.down >= 3 ? 0.85 : sim.game.down === 2 ? 0.35 : 0), read = (e.rt.playRec ?? 70) / 100, r = sim.rng.ai;
     const after = Math.max(0.05, lerp(0.95, 0.30, read) + r.normal(0, 0.14)) * (1 - pass) * (role === 'fill' ? 1 : role === 'line' ? (play.off.boot && Math.abs(F.u) > 3.5 ? 1.25 : 0.55) : role === 'edge' ? 0.55 : 0.25);
-    a.bite = man && sim.slot(e.assign.on)?.slot !== 'RB' ? 0 : r.chance(0.12 + 0.5 * pass) ? 0.35 : -after; // below zero: seconds after the fake
+    // whoever is deep watches his man and the space behind him, not the ball: he is not fooled. Only a safety in Quarters has the tight end to read, and he is wrong now and then
+    const deep = zone && ZONES[zone].deep && zone !== 'pole', never = man && sim.slot(e.assign.on)?.slot !== 'RB' || deep && (zone !== 'quarterIn' || !r.chance((0.62 - 0.45 * read) * (1 - pass)));
+    a.bite = never ? 0 : r.chance(0.12 + 0.5 * pass) ? 0.35 : -after; // below zero: seconds after the fake
   }
   return a.bite >= 0 ? play.t < a.bite : play.t < (play.faked ?? play.t) - a.bite;
 }

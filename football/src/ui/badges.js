@@ -15,7 +15,7 @@ export function createBadges(env) {
   const el = node('<div class="badges"></div>'), pool = [], boxes = [], blocks = [], beyond = [], aside = box(0, 0, 0, 0);
   for (let i = 0; i < POOL; i++) {
     const e = node('<button class="bd" tabindex="-1" hidden><i class="bd-ln"></i><i class="bd-ar"></i><i class="bd-c"><i class="bd-r"></i><b></b></i></button>'); el.append(e);
-    pool.push({ e, id: null, move: moveCell(e), show: attrCell(e, 'hidden'), look: attrCell(e, 'data-look'), man: attrCell(e, 'data-man'), read: attrCell(e, 'data-read'), name: attrCell(e, 'aria-label'), text: htmlCell(e.querySelector('b')), open: attrCell(e, 'data-open'), on: classCell(e, 'on'), dim: classCell(e, 'dim'), off: classCell(e, 'off'), power: varCell(e, '--p'), way: varCell(e, '--a'), led: classCell(e, 'led'), stem: lineCell(e.querySelector('.bd-ln')), was: { x: 0, y: 0 }, dx: 0, dy: 0 });
+    pool.push({ e, id: null, move: moveCell(e), show: attrCell(e, 'hidden'), look: attrCell(e, 'data-look'), man: attrCell(e, 'data-man'), read: attrCell(e, 'data-read'), name: attrCell(e, 'aria-label'), text: htmlCell(e.querySelector('b')), open: attrCell(e, 'data-open'), on: classCell(e, 'on'), dim: classCell(e, 'dim'), off: classCell(e, 'off'), rim: varCell(e, '--lane'), pre: classCell(e, 'pre'), power: varCell(e, '--p'), way: varCell(e, '--a'), led: classCell(e, 'led'), stem: lineCell(e.querySelector('.bd-ln')), was: { x: 0, y: 0 }, dx: 0, dy: 0 });
   }
 
   function update(m, dt) {
@@ -45,7 +45,7 @@ export function createBadges(env) {
       const on = p.charging && p.to === x.id, lead = on && p.pull && Math.hypot(p.pull.x, p.pull.y) > 0.15;
       c.man(x.man || null); c.text(touch ? String(x.num) : manGlyph(env, x)); c.on(on); c.dim(!!p.charging && !on); c.off(off && !lead); c.power(on ? p.charge.toFixed(2) : '0'); c.led(lead);
       if (lead) c.way(`${Math.atan2(p.pull.x, p.pull.y).toFixed(2)}rad`); else if (off) { const a = Math.atan2(ex, -ey), way = mx > w / 2 ? 1 : -1; c.way(`${(way * clamp(a * way < -1.6 ? 1.57 : Math.abs(a), 0.95, 2.2)).toFixed(1)}rad`); }
-      c.open((colour && x.colour) || null);
+      c.open((colour && x.colour) || null); c.pre(pre); if (pre) c.rim(x.lane || '#fff'); // before the snap the rim says which of the lines on the grass is his
     }
   }
   return { el, update, /** Where they stand now, for whatever else wants to stand on the field. */ boxes };

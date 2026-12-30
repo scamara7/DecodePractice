@@ -176,7 +176,7 @@ export class App {
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
     on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open((this.screen === 'title' || this.finished && this.screen === 'game') && !['game', 'loading', 'pause'].includes(name) ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
-    on('device', ({ kind, brand }) => { this.pace.device = `${kind} ${brand || ''}`.trim(); if (kind === 'pad') wake(); });       // somebody who only ever touches the controller hears the game too, where the browser lets him
+    on('device', ({ kind, brand }) => { this.brand = kind === 'pad' ? brand : ''; this.pace.device = `${kind} ${brand || ''}`.trim(); if (kind === 'pad') wake(); });       // somebody who only ever touches the controller hears the game too, where the browser lets him
     const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
@@ -292,7 +292,7 @@ export class App {
     else {
       this.ground.group.visible = true;
       const L = film?.layers, pre = s && s.phase === 'presnap', art = mine && !(this.school.on && this.school.holdsCamera()) && this.settings.art !== false && s.phase !== 'dead' ? Math.max(0, Math.min(1, 1.6 - (s.phase === 'live' ? s.t : 0))) : 0;
-      this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null, lens: { at: this.camera.position, half: Math.tan(this.camera.fov * Math.PI / 360) } });
+      this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null, lanes: film ? null : this.hud.lanes, lens: { at: this.camera.position, half: Math.tan(this.camera.fov * Math.PI / 360) } });
     }
     this.fx.update(film ? goes : dt * Math.max(0.3, this.impact.rate)); athletes.veil = director.veil; athletes.update(this.camera);          // nobody stands in the lens
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;

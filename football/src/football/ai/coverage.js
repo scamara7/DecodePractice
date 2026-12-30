@@ -151,8 +151,10 @@ function zone(sim, e, as) {
       const w = clamp01(1 - off / 6) * clamp01((ad - 6) / 7) * (vd > 3 ? 1 : 0.4) * Math.pow(2, (ad - 18) / 3); if (w < 0.02) continue;
       su += au * w; sw += w; if (w > top) { top = w; tv = vd; man = { u: pu, d: pd, vu, vd }; }
     }
-    if (man) { u = lerp(u0, su / sw, 0.85); d = Math.max(Z.match ? 9 : Z.d - TU.third, man.d + (Z.match ? 1.6 : 3.4) - 0.25 * Math.max(0, play.t - 2.6)); fd = Math.max(0, tv) * (man.d > md - 7 ? 1 : clamp01(1.5 - (md - man.d) * 0.1)); fu = man.vu * 0.7; }
-    else d = clamp(md + (play.t < 1.2 ? 2 : 0), Z.match ? 9.5 : 11.5, Z.d - 4);   // nothing going up his part of the field: sit where he can see it all
+    // He backs off from the snap, whatever the line does in front of him, and is always deeper than the deepest man he can see. The time he has for that is the time before the cut
+    const floor = Z.match ? 9.5 : Math.min(Z.d, md + 3);
+    if (man) { u = lerp(u0, su / sw, 0.85); d = Math.max(Z.match ? 9 : Math.min(floor, man.d + 9), man.d + (Z.match ? 1.6 : 4.6) - 0.4 * Math.max(0, play.t - 2.6)); fd = Math.max(0, tv) * (man.d > md - 7 ? 1 : clamp01(1.5 - (md - man.d) * 0.1)); fu = man.vu * 0.7; }
+    else d = Z.match ? clamp(md + (play.t < 1.2 ? 2 : 0), 9.5, Z.d - 4) : floor;
   } else {
     // eyes on the passer: a man in front of him he sees a moment late, one who has gone behind him he can only feel
     // two routes at two depths in one area cannot both be covered. Which one he leans to is his mind that day, and the passer's to read
@@ -182,7 +184,7 @@ function zone(sim, e, as) {
   const fake = play.pump, F = fake && play.t - fake.t < 0.55 ? sim.players[fake.to] : null; if (F) { const p = sim.toPlay(F.p.x, F.p.z, _q), near = Math.abs(p.u / YD - u) < 13; if (near) { const bite = 0.75 - 0.5 * iq; d -= Z.deep ? 5 * bite : 0; u += clamp(p.u / YD - u, -4, 4) * bite; fd *= 1 - bite; } }
   if (play.cov === 'over' && Z.deep) d += 2; else if (play.cov === 'under' && !Z.deep) d -= 2;
   const w = sim.toWorld(u * YD, d * YD, _w); w.x = clamp(w.x, -FIELD.HALF_W + 1, FIELD.HALF_W - 1); if (w.z * dir > FIELD.END_Z - 2) { w.z = dir * (FIELD.END_Z - 2); fd = 0; }
-  match(e, w.x, w.z, -fu * dir * YD, fd * dir * YD, Z.deep ? 1.0 : 2.0, 99, qb.p.x, qb.p.z);
+  match(e, w.x, w.z, -fu * dir * YD, fd * dir * YD, Z.deep ? 1.5 : 2.0, 99, qb.p.x, qb.p.z);
   eyes(e, qb.p.x, 1.7, qb.p.z);
 }
 

@@ -13,6 +13,9 @@ import { zoneOf } from './cards.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
 const _w = {}, QUIET = new Set(['coin', 'halftime', 'try', 'final']);
+/** The way a man runs has the colour of the button that throws to him: 0 nobody's button, 1..5 as the buttons lie (src/app/hud.js hands). */
+const LANES = { any: ['#ffffff', '#ff9fe0', '#5fe8bd', '#ff8a6b', '#aeb0ff', '#ffffff'], xbox: ['#ffffff', '#64b0ff', '#ffd23e', '#ff7a62', '#a6f57c', '#ffffff'] };
+export const lane = (man, brand) => (LANES[brand] || LANES.any)[man] || '#ffffff';
 
 /** Everything the paint needs to know about this instant, as plain data that can be kept. */
 export function describe(sim) {
@@ -62,7 +65,7 @@ export class FieldPaint {
   constructor(ground) { this.g = ground; this.eye = 0; this.mine = -1; this.call = 0; this.on = 1; this.made = 0; this.past = true; }
 
   /** where(id) gives the position used for rendering, so rings never trail their man. */
-  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null, lens = null }) {
+  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null, lens = null, lanes = null }) {
     const g = this.g; g.begin(time);
     if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
@@ -75,7 +78,7 @@ export class FieldPaint {
       if (this.made > 0) { this.made = Math.max(0, this.made - dt * 1.7); const L = (1 - this.made * this.made) * 62, k = this.made; g.line(Math.max(-W, this.madeX - L), s.first, Math.min(W, this.madeX + L), s.first, '#fff6c8', k, { width: 0.23 + 0.1 * k, grass: 0.45 * (1 - k) }); }
     }
     if (zones) this.coverage(s, where, user ? user.id : -1);
-    if (routes > 0) this.routes(s, where, routes, lens);
+    if (routes > 0) this.routes(s, where, routes, lens, lanes);
     if (openness) for (const o of openness) { const p = where(o.id); g.ring(p.x, p.z, 0.95, o.open > 0.62 ? '#46e08a' : o.open > 0.32 ? INK.gain : INK.man, 0.95, { width: 0.1, part: Math.max(0.06, o.open) }); }
     if (extra) extra(g, where, time);
     this.eye = lerp(this.eye, eyes && s.eyes && (live || s.phase === 'presnap') ? 1 : 0, 1 - Math.exp(-dt * 12));
@@ -118,7 +121,7 @@ export class FieldPaint {
       if (d.do === 'rush' && s.phase === 'presnap') { const q = where(s.qb); g.line(p.x, p.z, lerp(p.x, q.x, 0.45), lerp(p.z, q.z, 0.45), INK.rush, 0.8 * k, { width: 0.07 * w }); }
     }
   }
-  routes(s, where, fade, lens) {
+  routes(s, where, fade, lens, lanes) {
     const g = this.g;
     for (const r of s.R) {
       const p = where(r.id), pts = [{ x: p.x, z: p.z }]; let len = 0;
@@ -128,8 +131,8 @@ export class FieldPaint {
         len += d; pts.push({ x: q.x, z: q.z });
       }
       if (pts.length > 1 && len > 0.8) {
-        const first = r.id === s.focus, width = first ? 0.17 : 0.11, line = soften(pts); if (lens) for (const q of line) q.w = Math.min(1, Math.max(0.03, thin(lens, q.x, q.z)) / width);
-        g.path(line, first ? INK.gain : INK.route, (first ? 0.9 : 0.5) * fade, { width, head: 0.38 * Math.max(0.5, line[line.length - 1].w ?? 1) });
+        const first = r.id === s.focus, width = first ? 0.42 : 0.32, line = soften(pts), end = line[line.length - 1]; if (lens) for (let i = 0; i < line.length; i++) line[i].w = even(lens, line[i], line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)], first ? 1.4 : 1, width);
+        const own = lanes?.get(r.id); g.path(line, own || (first ? INK.gain : INK.route), (first ? 0.95 : own ? 0.82 : 0.62) * fade, { width: lens ? width : 0.12, head: lens ? Math.min(0.8, Math.max(0.2, 5.6 * thin(lens, end.x, end.z) * (first ? 1.2 : 1))) : 0.38 });
       }
     }
   }
@@ -137,6 +140,11 @@ export class FieldPaint {
 
 /** How wide a line on the grass has to be at this place to look equally fine wherever the camera stands. */
 const thin = (lens, x, z) => 0.0125 * Math.hypot(lens.at.x - x, lens.at.y, lens.at.z - z) * lens.half;
+/** The same for a path at q, between the points a and b: across the picture a line on the grass is seen at a low angle and has to be wider than one that runs away. In shares of the width most. */
+function even(lens, q, a, b, k, most) {
+  const vx = q.x - lens.at.x, vz = q.z - lens.at.z, flat = Math.hypot(vx, vz) || 1, d = Math.hypot(flat, lens.at.y), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, along = (dx * vx + dz * vz) / (l * flat), across = (dx * vz - dz * vx) / (l * flat) * lens.at.y / d;
+  return Math.min(most, Math.max(0.03, 0.0142 * k * d * lens.half / Math.max(0.2, Math.hypot(along, across)))) / most;
+}
 /** '#rrggbb' with some white in it: paint on grass, not a hole. */
 const lighter = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(lerp(parseInt(hex.slice(i, i + 2), 16), 255, k)).toString(16).padStart(2, '0')).join('')}`;
 /** Soften the corners of a path so it reads as something a man can run. */

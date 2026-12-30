@@ -20,7 +20,7 @@
 //              t [+] seconds since the snap,
 //              mph [+] ball speed the current charge would give,
 //              qb [+] { x, y } CSS pixels beside his throwing shoulder: the charge ruler stands there,
-//              receivers: [{ id, slot, num, order 1..5, open 0..1, colour 'yes'|'some'|'no'|'' (thrown to now, will he catch it?), x, y, onScreen,
+//              receivers: [{ id, slot, num, order 1..5, open 0..1, colour 'yes'|'some'|'no'|'' (thrown to now, will he catch it?), lane '#rrggbb' (his line on the grass before the snap), x, y, onScreen,
 //                            last [+] name, route [+] 'Dig', sep [+] yards to the nearest defender now,
 //                            breakAt [+] seconds after the snap when he makes his cut }] } | null
 //              x, y are CSS pixels of a point just above the helmet. In 'offPre' the same list places the

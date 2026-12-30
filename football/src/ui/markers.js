@@ -29,7 +29,7 @@ export function createMarkers(env) {
     pool.push({
       e, move: moveCell(e), num: textCell(q('.mk-n')), sub: textCell(q('.mk-sub')), jl: moveCell(q('.jaw.l')), jr: moveCell(q('.jaw.r')),
       on: classCell(e, 'on'), off: attrCell(e, 'data-off'), tone: attrCell(e, 'data-open'), show: attrCell(e, 'hidden'), look: attrCell(q('.mk-hit'), 'data-look'),
-      name: attrCell(q('.mk-hit'), 'aria-label'), man: attrCell(q('.mk-hit'), 'data-man'), read: attrCell(q('.mk-hit'), 'data-read'), bt: htmlCell(q('.mk-bt')), ring: varCell(q('.mk-bt'), '--o'), who: htmlCell(q('.mk-who')), rank: (z) => { if (e.style.zIndex !== z) e.style.zIndex = z; }, ch: scaleCell(q('.mk-ch u'), 'Y'), charging: classCell(e, 'charging'), pre: classCell(e, 'pre'), gone: classCell(e, 'gone'),
+      name: attrCell(q('.mk-hit'), 'aria-label'), man: attrCell(q('.mk-hit'), 'data-man'), read: attrCell(q('.mk-hit'), 'data-read'), bt: htmlCell(q('.mk-bt')), ring: varCell(q('.mk-bt'), '--o'), who: htmlCell(q('.mk-who')), rank: (z) => { if (e.style.zIndex !== z) e.style.zIndex = z; }, ch: scaleCell(q('.mk-ch u'), 'Y'), lane: varCell(e, '--lane'), charging: classCell(e, 'charging'), pre: classCell(e, 'pre'), gone: classCell(e, 'gone'),
       stem: lineCell(q('.mk-ln')), dx: 0, dy: 0, was: { x: 0, y: 0 }, id: null,
     });
   }
@@ -88,7 +88,7 @@ export function createMarkers(env) {
       // And a line down to him when it could not stay.
       const ex = x.x - mx, ey = x.y - my, sx = clamp(ex, -hw, hw), sy = clamp(ey, -up, down); if (!out && Math.hypot(ex - sx, ey - sy) > 0.6 * rem) c.stem(sx, sy, ex, ey); else c.stem(0, 0, 0, 0);
 
-      c.man(x.man || null); c.read(x.order); if (big) c.bt(manGlyph(env, x));
+      c.man(x.man || null); c.read(x.order); if (big) c.bt(manGlyph(env, x)); if (pre) c.lane(x.lane || 'transparent'); // (his line on the grass has the same colour)
       const open = m.settings?.openness === false && !on ? 0.5 : clamp(x.open ?? 0.5, 0, 1), gap = Math.round(open * 14) / 14, charging = on && p.charging;
       c.tone((big && !pre && m.settings?.openness !== false && x.colour) || null); // (green, yellow, red as on the badges)
       if (big) { c.ring(charging ? p.charge.toFixed(2) : pre ? '0' : gap.toFixed(2)); c.who(pre ? `<b>${label}</b>` : on ? `<b>${x.last || ''}</b>${x.sep !== undefined ? `<em>${fixed(Math.max(0, x.sep), 1)}</em>` : ''}` : ''); }

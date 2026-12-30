@@ -60,7 +60,7 @@ export class FieldPaint {
   constructor(ground) { this.g = ground; this.eye = 0; this.mine = -1; this.call = 0; this.on = 1; this.made = 0; this.past = true; }
 
   /** where(id) gives the position used for rendering, so rings never trail their man. */
-  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null }) {
+  draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null, lens = null }) {
     const g = this.g; g.begin(time);
     if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
@@ -91,10 +91,10 @@ export class FieldPaint {
     this.on = s.phase === 'dead' ? Math.max(0, this.on - dt * 0.8) : 1; // after the whistle the picture belongs to the players, not to the game
     if (user && this.on > 0) {
       const u = where(user.id); if (user.id !== this.mine) { this.mine = user.id; this.call = live ? 1 : 0; } // another man is his now: a wide ring closes round him, so that the eye finds him
-      if (this.call > 0) { this.call = Math.max(0, this.call - dt * 2.6); g.ring(u.x, u.z, 0.72 + 3.4 * this.call * this.call, INK.user, 1 - 0.5 * this.call, { width: 0.12 }); }
-      const on = this.on; g.glow(u.x, u.z, 1.3, '#000000', 0.4 * on);
-      g.ring(u.x, u.z, 0.76, INK.user, on, { width: 0.11, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 }); g.ring(u.x, u.z, 0.88, INK.user, 0.5 * on, { width: 0.022 });
-      g.arrow(u.x + Math.sin(user.yaw) * 1.1, u.z + Math.cos(user.yaw) * 1.1, user.yaw, 0.21, INK.user, 0.95 * on);
+      if (this.call > 0) { this.call = Math.max(0, this.call - dt * 2.6); g.ring(u.x, u.z, 0.72 + 3.4 * this.call * this.call, INK.user, 1 - 0.5 * this.call, { width: 0.10 }); }
+      const on = this.on, w = lens ? Math.min(0.11, Math.max(0.032, 0.0125 * Math.hypot(lens.at.x - u.x, lens.at.y, lens.at.z - u.z) * lens.half)) : 0.08; // equally fine in the picture, wherever the camera stands: a line, not a hoop
+      g.glow(u.x, u.z, 1.1, '#000000', 0.16 * on); g.ring(u.x, u.z, 0.74, INK.user, on, { width: w, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 }); g.ring(u.x, u.z, 0.76 + w, INK.user, 0.45 * on, { width: w * 0.22 });
+      g.arrow(u.x + Math.sin(user.yaw) * 1.04, u.z + Math.cos(user.yaw) * 1.04, user.yaw, 0.09 + w * 1.1, INK.user, 0.95 * on);
       if (user.id === s.holder) for (const c of s.near) { const p = where(c.id); g.arc(u.x, u.z, 1.7 - 0.62 * c.k, Math.atan2(p.x - u.x, p.z - u.z), 0.16 + 0.12 * c.k, INK.man, (0.35 + 0.65 * c.k) * on, 0.1 + 0.14 * c.k); } // from where it comes, and how soon
     }
     g.end();

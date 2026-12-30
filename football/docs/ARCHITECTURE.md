@@ -96,7 +96,9 @@ When `player.body` is set, `player.body.W` holds the world pose (same layout as 
 cycles (`fwd easy strut back side chop set pocket drive`, and `drop burst brake`) are blended by speed and by the way he goes relative to his hips; a foot
 that is down stays down in the world (`plant`) and is let go with a real step, never by sliding. **Trunk**: lean from the acceleration he really has,
 absorbed at every step. **Block**: `grapple.js` lets both men trade blows, `apart` keeps two helmets out of one place, `engaged.past` is the outside of a
-double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The library is written by
+double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The picture changes 1.3 seconds
+after an ordinary play, so nobody waits lying down: the heap comes apart from the top (`untangle` in `tackle.js`), and whoever is on his knees or sits rises from
+there (`rise` starts his `stateT` further on, the clip begins at the same place). The library is written by
 `tools/motion/build.mjs` from mirrored motion capture and `tools/motion/author/*.mjs`; it also writes the times of all actions (`action-times.js`).
 What to run after a change: `tests/motion`, `motion-man`, `after`, `athlete`, and `tools/bodycheck.mjs 16` (sliding feet, limbs in the turf, bodies in each other).
 

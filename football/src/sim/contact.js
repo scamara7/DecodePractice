@@ -5,7 +5,7 @@ import { slipped } from './timing.js';
 import { clamp01 } from '../core/math.js';
 
 export function stepContact(sim, dt) {
-  for (const e of sim.players) e.crouch = e.meet = 0;           // how low he gets for what is coming, and how near a man is whom he meets face to face, 0..1: only the animator reads it
+  for (const e of sim.players) e.crouch = e.meet = 0;           // how low he gets for what is coming, and how near a man is whom he meets face to face, 0..1 (minus: past him on the right): only the animator reads it
   if (sim.play.snapped) stepBlocks(sim, dt);
   separate(sim, dt);
   stepTackles(sim, dt);

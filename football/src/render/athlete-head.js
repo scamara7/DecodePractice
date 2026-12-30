@@ -1,12 +1,12 @@
 // Paint for the man himself and what he wears on his head: skin, face, hair, gloves and sleeves on bare arms, eyes, helmet,
 // face mask, chin strap, visor, cap. GLSL, see athlete-parts.js for the shape of a paint function.
-import { SLOT, ARM } from './athlete-look.js';
+import { SLOT, ARM, EDGE } from './athlete-look.js';
 import { NAME, WORDS } from './athlete-atlas.js';
 import { f, OPEN, SHUT } from './athlete-parts.js';
 
 export const headPaint = (P, head) => /* glsl */`
 const int HEAD = ${head};                          // first texel of the head in the bone texture
-uniform sampler2D uFaces, uHair, uRelief, uMarks, uWords;
+uniform sampler2D uFaces, uHair, uRelief, uMarks;
 uniform vec3 uBall;
 const vec3 SHELL = vec3(0.0, 1.772, 0.027);       // centre of the helmet
 void paintSkin(inout Paint o, inout Where w) {
@@ -100,7 +100,10 @@ void paintShell(inout Paint o, inout Where w) {
   n = normalize(n + (vec3(0.0, 1.0, 0.0) - e * (n.y / e.x)) * g.x + (vec3(0.0, 0.0, 1.0) - e * (n.z / e.x)) * g.y); n.x *= side;
   o.turn = mix(bn, n, smoothstep(0.35, 0.75, dot(bn, n)));                  // on the cut edges the mesh knows better
   o.color = shell.rgb; o.rough = shell.a; o.metal = metal;
-  if (a.a > 0.0) { float out_ = above(ax, a.a + b.a), in_ = above(ax, a.a); o.color = mix(mix(a.rgb, b.rgb, in_), o.color, out_); o.metal *= out_; }
+  if (a.a > 0.0) {                                                         // Orlando's middle stripe is a bolt, San Antonio's a woven border
+    float edge = slot(${SLOT.cut}).x, along = atan(p.z, p.y - 1.772) * 0.140 + 0.03, all_ = a.a + b.a, x = edge > ${f(EDGE.bolt - 0.5)} && edge < ${f(EDGE.bolt + 0.5)} ? abs(p.x - (edgeOf(along, edge) - 0.5) * 0.020) : ax, out_ = above(ax, all_), in_ = above(x, a.a);
+    vec3 band_ = edge > ${f(EDGE.step - 0.5)} && edge < ${f(EDGE.step + 0.5)} ? blanket(p.x / all_, along, fwidth(p.x) * 0.75 / all_, b.rgb, a.rgb, b.rgb) : mix(a.rgb, b.rgb, in_); o.color = mix(band_, o.color, out_); o.metal *= out_;
+  }
   if (logo.z > 0.0 && ax > 0.055) {
     vec2 q = (p.zy - vec2(-0.022, 1.8060)) / 0.122 + 0.5;                 // the mark looks forward on both sides
     if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { vec4 t = texture2D(uLogos, logo.xy + vec2(q.x, 1.0 - q.y) * logo.zw); o.color = o.color * (1.0 - t.a) + t.rgb; o.metal *= 1.0 - t.a; }

@@ -28,3 +28,10 @@ export function pickKits(home, away, want = [null, null], last = 0) {
   const order = other ? ['away', 'home', 'alt'] : ['home', 'away', 'alt'], best = order.find((k) => contrast(team.uniforms[k], mine) >= ENOUGH) || order.reduce((a, b) => (contrast(team.uniforms[b], mine) > contrast(team.uniforms[a], mine) ? b : a));
   kits[other] = best; return kits;
 }
+
+/** What a team trains in: a plain shirt in one colour, light on one side of the ball and dark on the other, grey pants, no name and no
+ * stripe. The quarterback's is red: nobody hits him. */
+export function practiceKit(team, light, pos) {
+  const c = team.colors, dark = lab(c.primary)[0] < 72 ? c.primary : c.dark, h = team.uniforms.home, red = pos === 'QB', shirt = red ? '#B0241C' : light ? '#EDEFEF' : dark;
+  return { ...h, name: 'Practice', jersey: { ...h.jersey, base: shirt, yoke: null, number: light && !red ? dark : '#F2F3F1', outline: light && !red ? dark : '#F2F3F1', sleeve: [], collar: shirt, cut: 'bands', trim: 'plain', shade: null, weave: 'none' }, pants: { base: '#A9AEB1', stripe: [], cut: 'stripe' }, socks: { base: '#EDEFEF', bands: [] }, practice: true };
+}

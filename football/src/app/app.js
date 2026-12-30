@@ -214,9 +214,9 @@ export class App {
     if (this.screen === 'game' && !this.practice) this.talk.tick(sim, ev);
   }
   dress() {
-    const sim = this.session.sim; this.dressed = this.session.dressed; this.adj = null; if (this.hud) this.hud.m.adjust = null;
-    for (const e of sim.players) this.athletes.setLook(e.id, { kind: 'player', team: sim.teams[e.team], kit: this.kits[e.team], number: e.num, name: e.last, pos: e.pos, height: e.height, bulk: e.ph.bulk, ...e.appearance });
-    this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: this.kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0 }));
+    const sim = this.session.sim, kits = sim.settings.practice ? ['practice0', 'practice1'] : this.kits; this.dressed = this.session.dressed; this.adj = null; if (this.hud) this.hud.m.adjust = null;
+    for (const e of sim.players) this.athletes.setLook(e.id, { kind: 'player', team: sim.teams[e.team], kit: kits[e.team], number: e.num, name: e.last, pos: e.pos, height: e.height, bulk: e.ph.bulk, ...e.appearance });
+    this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0 }));
   }
   onEvent(e, sim) {
     const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud;

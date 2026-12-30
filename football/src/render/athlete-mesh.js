@@ -17,10 +17,30 @@ export function readAthleteFile(buffer) {
     models[name] = levels.map((l) => {
       const a = { vertices: l.vertices, triangles: l.triangles };
       for (const [k, [at, count]] of Object.entries(l.arrays)) a[k] = new (k === 'index' ? Uint16Array : TYPES[k][0])(buffer, base + at, count);
+      measureSleeves(a, header);
       return a;
     });
   }
   return { header, models };
+}
+
+/**
+ * How far every point of the jersey is from the edge of its sleeve, in tenths of a millimetre, written into the first painting
+ * number: sleeve stripes are sewn parallel to that edge, whatever shape the shoulder has.
+ */
+function measureSleeves(a, { paint, reach, centre }) {
+  const at = (i, k) => (a.position[i * 4 + k] / 32767) * reach + centre[k], mine = (i) => a.paint[i * 4] === paint.JERSEY, spot = new Map(), edges = new Map(), n = a.position.length / 4;
+  const key = (i) => { const k = `${a.position[i * 4]},${a.position[i * 4 + 1]},${a.position[i * 4 + 2]}`; if (!spot.has(k)) spot.set(k, i); return spot.get(k); };
+  for (let t = 0; t < a.index.length; t += 3) if (mine(a.index[t])) for (let e = 0; e < 3; e++) { const i = key(a.index[t + e]), j = key(a.index[t + ((e + 1) % 3)]), k = i < j ? i * 65536 + j : j * 65536 + i; edges.set(k, (edges.get(k) || 0) + 1); }
+  const rim = [...edges].filter(([, c]) => c === 1).map(([k]) => [Math.floor(k / 65536), k % 65536].map((i) => [at(i, 0), at(i, 1), at(i, 2)])).filter(([p]) => Math.abs(p[0]) > 0.15 && p[1] > 1.25);
+  for (let i = 0; i < n; i++) if (mine(i)) {
+    const p = [at(i, 0), at(i, 1), at(i, 2)]; let best = 0.3;
+    for (const [s, e] of rim) {
+      if (s[0] * p[0] < 0) continue; let dd = 0, dp = 0; for (let k = 0; k < 3; k++) { dd += (e[k] - s[k]) ** 2; dp += (e[k] - s[k]) * (p[k] - s[k]); }
+      const t = dd > 0 ? Math.max(0, Math.min(1, dp / dd)) : 0; best = Math.min(best, Math.hypot(p[0] - s[0] - (e[0] - s[0]) * t, p[1] - s[1] - (e[1] - s[1]) * t, p[2] - s[2] - (e[2] - s[2]) * t));
+    }
+    a.paint[i * 4 + 1] = Math.round(best * 10000);
+  }
 }
 
 /** Vertex buffers of one level, shared by every mesh that draws it. */

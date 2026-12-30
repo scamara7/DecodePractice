@@ -64,7 +64,7 @@ export function crowdGeometry(shared, max) {
 /** GLSL for the vertex shader: what loose cloth does to the outline of a man, worked out on the undeformed body from how he
  *  stands (stance() in athlete-folds.js). The fine folds inside the outline are painted there; here they are big enough to be seen
  *  against the grass: cloth that bellies out between the shoulder blades and rolls over the belt when he bends, sleeves that
- *  open when an arm goes up, wrinkles behind a bent knee, and a tail that has come out of the pants on some men. The passer wears a
+ *  open when an arm goes up, wrinkles behind a bent knee, and a tail that has come out of the pants of some men late in the game. The passer wears a
  *  rib protector and a back plate under his shirt, linemen a hinged brace beside each knee. */
 export const looseCloth = (paint) => /* glsl */`
 float hump(float x, float at, float wide) { float t = (x - at) / wide; return exp(-t * t); }
@@ -80,9 +80,9 @@ void loose(inout vec3 p, inout vec3 n, int who, int part) {
     off += (0.003 + 0.007 * fract(seed * 5.1)) * trunk * hump(q.y, 1.085, 0.035) * (0.65 + 0.35 * sin(around * 5.0 + seed * 20.0));
     if (int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).y + 0.5) == 1) off += trunk * (0.0065 * smoothstep(1.150, 1.166, q.y) * (1.0 - smoothstep(1.30, 1.36, q.y)) + 0.009 * back * smoothstep(1.112, 1.126, q.y) * smoothstep(0.088, 0.074, ax) * (1.0 - smoothstep(1.24, 1.32, q.y)));
     p += n * off;
-    // the end of the shirt: over the belt on one side of him, never all around
-    float out_ = step(0.80, fract(seed * 11.7)) * smoothstep(-0.25, 0.45, cos(around - (seed - 0.5) * 9.0)), t = out_ * smoothstep(1.105, 1.030, q.y);
-    p.xz += normalize(vec2(q.x, q.z + 0.01)) * min(t * 2.5, 1.0) * (0.040 + 0.007 * sin(around * 9.0 + seed * 30.0)); p.y -= t * (0.052 + 0.012 * sin(around * 4.0 + seed * 12.0));
+    // the end of the shirt: tucked in when the game begins, pulled out behind one hip of some men who have been on the ground
+    float out_ = step(0.70, fract(seed * 11.7)) * smoothstep(0.12, 0.40, texelFetch(uLook, ivec2(${SLOT.wear}, who), 0).x) * smoothstep(0.35, 0.90, cos(around - (seed > 0.5 ? 2.3 : -2.3))), t = out_ * smoothstep(1.095, 1.035, q.y);
+    p.xz += normalize(vec2(q.x, q.z + 0.01)) * min(t * 2.5, 1.0) * (0.024 + 0.005 * sin(around * 9.0 + seed * 30.0)); p.y -= t * (0.060 + 0.014 * sin(around * 4.0 + seed * 12.0));
     if (aPaint.y > 300.0) { float open = smoothstep(0.050, 0.110, aPaint.y * 1e-4) * smoothstep(0.35, 0.90, up); p += n * open * 0.012; }
   } else {
     bool left = q.x > 0.0; float hip = left ? w1.x : w1.y, knee = left ? w1.z : w1.w, u = aPaint.y * 1e-4, back = smoothstep(0.02, -0.06, q.z);

@@ -12,10 +12,10 @@ const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin:
 // ---------------------------------------------------------------- poses, in metres of a man of 1.88 who faces +z; his left is +x
 // hips [x, down, z, yaw, roll]  chest [yaw, pitch, roll]  head [yaw, pitch]  hand/elbow: where they are, foot [x, z, turned out]
 const POSES = {
-  tuck: { hips: [0.045, 0.012, 0, -4, 2], chest: [-6, -3, -2], head: [5, 1], handR: [-0.2, 1.19, 0.3], poleR: [-1, -0.1, -0.35], curlR: 80, turnR: 118, handL: [0.335, 0.865, 0.085], poleL: [0.45, 0, -0.9], curlL: 38, turnL: 8, footL: [0.155, 0.055, 16], footR: [-0.135, -0.035, 24], ball: true },
-  hips: { hips: [-0.035, 0.012, 0, 5, -2], chest: [4, -4, 1], head: [-6, 1], handR: [-0.235, 1.075, 0.075], poleR: [-1, 0, -0.55], curlR: 30, turnR: -40, handL: [0.235, 1.075, 0.075], poleL: [1, 0, -0.55], curlL: 30, turnL: 40, footL: [0.17, 0.02, 20], footR: [-0.17, 0.0, 22] },
-  stand: { hips: [0, 0.03, 0, 0, 0], chest: [0, 3, 0], head: [0, -5], handR: [-0.385, 0.885, 0.13], poleR: [-0.8, 0, -0.75], curlR: 70, turnR: -14, handL: [0.385, 0.885, 0.13], poleL: [0.8, 0, -0.75], curlL: 70, turnL: 14, footL: [0.2, 0.03, 18], footR: [-0.2, -0.02, 20] },
-  lean: { hips: [0.02, 0.035, -0.02, 14, 1], chest: [20, 6, -2], head: [-24, -5], handR: [-0.36, 0.9, 0.2], poleR: [-0.9, 0, -0.6], curlR: 66, turnR: -20, handL: [0.36, 0.86, 0.02], poleL: [0.6, 0, -0.9], curlL: 60, turnL: 12, footL: [0.16, 0.14, 12], footR: [-0.17, -0.09, 34] },
+  tuck: { hips: [0.040, 0.022, 0, -16, 3], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: 80, turnR: 112, handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 74, turnL: -6, footL: [0.205, 0.105, 18], footR: [-0.165, -0.050, 32], ball: true },
+  hips: { hips: [-0.040, 0.022, 0, 9, -3], chest: [5, -6, 2], head: [-6, 1], handR: [-0.232, 1.055, 0.070], poleR: [-1, 0.05, -0.50], curlR: 30, turnR: -40, handL: [0.232, 1.055, 0.070], poleL: [1, 0.05, -0.50], curlL: 30, turnL: 40, footL: [0.215, 0.060, 24], footR: [-0.180, -0.020, 18] },
+  stand: { hips: [0.015, 0.036, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 84, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 84, turnL: 4, footL: [0.215, 0.060, 18], footR: [-0.210, -0.040, 24] },
+  lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 80, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 80, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
 };
 
 const q = new Float64Array(4), r = new Float64Array(4), v = new Float64Array(3), T3 = () => [0, 0, 0];

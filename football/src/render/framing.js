@@ -6,8 +6,9 @@
 // picture at one metre. That is a straight line in Ca and Cc, so every pair of edges allows one largest Cc, and the smallest
 // of them all is as close as it gets. The same up and down. No search, no trembling: the answer moves as smoothly as the men.
 //
-// The first point is the one the picture is about. When they will not all fit from `far`, the camera stops there and what
-// sticks out sticks out equally on both sides. For the first `keep` points it goes back further, as far as `most`.
+// The first man is the one the picture is about, and he never leaves his window. When they will not all fit from `far`, the camera
+// stops there and what sticks out sticks out equally on both sides. For the first `keep` points it goes back further, as far as
+// `most`, and the lens slides for them before it slides for the rest.
 const MAX = 40, W = 7;
 
 export class Framing {
@@ -32,11 +33,15 @@ export class Framing {
     out.fits = H >= q[2] - most; C = Math.min(Math.max(C, q[2] - far), Math.max(H, q[2] - most)); const A = this.place(0, th, 4, 3, C, keep, hx); let B = this.place(1, t, 6, 5, C, keep, hy); if (B * cp + C * sp < low) B = (low - C * sp) / cp; // a camera needs ground to stand on
     out.x = -A * cy - B * sy * sp + C * sy * cp; out.y = B * cp + C * sp; out.z = A * sy - B * cy * sp + C * cy * cp; out.d = q[2] - C; return out;
   }
-  /** Sideways (k 0) or up (k 1) at depth C: between what everybody asks for, and never outside what the first ones need. */
+  /** Sideways (k 0) or up (k 1) at depth C: what the first man needs, then the others of the `keep` most important, then everybody: each may only choose in the room those before him have left. */
   place(k, t, hi, lo, C, keep, h) {
-    const { a, q } = this; let l = -1e9, u = 1e9, L = -1e9, U = 1e9;
-    for (let i = 0; i < this.n; i++) { const c = q[i * 3 + 2] - C, o = i * W, p = q[i * 3 + k], x = p - a[o + hi] * t * c, y = p - a[o + lo] * t * c; l = Math.max(l, x); u = Math.min(u, y); if (i < keep) { L = l; U = u; } }
-    const v = l < u ? l + (u - l) * h : (l + u) / 2; return L < U ? Math.max(L, Math.min(U, v)) : (L + U) / 2;
+    const { a, q, n } = this; let from = -1e9, to = 1e9, i = 0;
+    for (let g = 0; g < 3; g++) {
+      const end = Math.min(n, g === 0 ? 2 : g === 1 ? keep : n); if (i >= end) continue; let l = -1e9, u = 1e9;
+      for (; i < end; i++) { const c = q[i * 3 + 2] - C, o = i * W, p = q[i * 3 + k]; l = Math.max(l, p - a[o + hi] * t * c); u = Math.min(u, p - a[o + lo] * t * c); }
+      if (l > u) l = u = (l + u) / 2; if (l > to) from = to; else if (u < from) to = from; else { from = Math.max(from, l); to = Math.min(to, u); }
+    }
+    return from + (to - from) * h;
   }
 }
 /** The largest depth at which point i still lies inside its far edge (hi) and point j inside its near one (lo). */

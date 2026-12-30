@@ -40,15 +40,17 @@ export async function loadAthletes(renderer, baseURL) {
   const [file, atlas, folds] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
     new Atlas(PEOPLE).load(base),
-    loadFolds(base),
+    loadFolds(renderer, base, '-half'),
   ]);
   const { header, models } = readAthleteFile(file);
   return { base, renderer, header, atlas, folds, rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
 }
 
-/** The finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
+/** What a big screen shows: faces, arms and folds at full size, the finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
 async function loadFine(assets) {
-  const { models } = readAthleteFile(await fetchBytes(new URL('athlete-fine.json', assets.base))), cloth = models.fine[0], near = assets.levels.player[0];
+  const { base, renderer, atlas } = assets, [[faces, arms], folds, file] = await Promise.all([atlas.skins(base), loadFolds(renderer, base), fetchBytes(new URL('athlete-fine.json', base))]);
+  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds;
+  const { models } = readAthleteFile(file), cloth = models.fine[0], near = assets.levels.player[0];
   const worn = new Set(); for (let i = 0; i < cloth.paint.length; i += 4) worn.add(cloth.paint[i]);
   const paint = near.attributes.aPaint.array, index = near.index.array, rest = new Uint16Array(index.length); let n = 0;
   for (let i = 0; i < index.length; i += 3) if (!worn.has(paint[index[i] * 4])) { rest[n++] = index[i]; rest[n++] = index[i + 1]; rest[n++] = index[i + 2]; }
@@ -177,7 +179,9 @@ export class AthleteRenderer {
       if (this.frustum.intersectsSphere(this.sphere)) order.push(i); else this.level[i] = -1;
       this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
     }
-    if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => { this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, false)); }, (e) => console.warn('no fine cloth', e));
+    if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => {
+      const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, false));
+    }, (e) => console.warn('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
     let finest = b.finest;
     for (const i of order) {

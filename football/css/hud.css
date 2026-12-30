@@ -2,65 +2,16 @@
    The middle of the picture belongs to the game, so everything here keeps to an edge. */
 .hud { position: absolute; inset: 0; visibility: hidden; }
 .hud.show { visibility: visible; }
-.filming .bug, .bug-net { display: none; }
+.filming .bug { display: none; }
 .edge { position: absolute; visibility: hidden; width: 0; height: 0; padding: var(--st) var(--sr) var(--sb) var(--sl); }
 
-/* ---- scorebug ---- */
-.bug { position: absolute; top: calc(var(--st) + .5rem); left: calc(var(--sl) + .5rem); right: calc(var(--sr) + .5rem); display: grid; grid-template-columns: 1fr 5.5rem 1fr; background: var(--ink); }
-.bug-team { display: flex; align-items: center; gap: .25rem; height: 2.8rem; padding: 0 .4rem; min-width: 0; }
-.bug-team.away { background: var(--away); color: var(--on-away); }
-.bug-team.home { background: var(--home); color: var(--on-home); flex-direction: row-reverse; }
-.bug-logo svg { display: block; width: 1.6rem; height: 1.6rem; }
-.bug-name { display: grid; gap: .22rem; }
-.bug-name b { font-size: 1.15rem; line-height: 1; font-weight: 800; font-stretch: 78%; }
-.bug-ball { visibility: hidden; }
-.bug-ball .ic { width: .9rem; height: .9rem; }
-.has .bug-ball { visibility: inherit; }
-.bug-score { margin-left: auto; font-size: 2.5rem; line-height: 1; letter-spacing: -.01em; }
-.home .bug-score { margin: 0 auto 0 0; }
-.bug-score b { font-weight: 820; display: block; }
-.bug-team.scored .bug-score b { animation: scored .7s steps(6) 2; }
-@keyframes scored { 50% { opacity: 0; } }
-.tos { display: flex; gap: .15rem; }
-.tos s { width: .55rem; height: .2rem; background: currentColor; }
-.tos s.used { opacity: .28; }
-.bug-clock { display: grid; align-content: center; justify-items: center; background: var(--ink); }
-.bug-clock b { font-size: 1.7rem; line-height: 1; }
-.bug-clock b.hot { color: var(--flag); }
-.bug-clock span { font-size: .85rem; line-height: 1.1; font-weight: 600; font-stretch: 88%; color: var(--dim); }
-.bug-down { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: 1.95rem; padding: 0 .6rem; background: var(--paper); color: var(--ink); white-space: nowrap; }
-.bug-down .dd { font-size: 1.3rem; font-weight: 850; font-stretch: 122%; letter-spacing: -.01em; flex: 1 0 auto; }
-.bug-down .spot { font-weight: 650; font-stretch: 88%; }
-.bug-down .spot.won { color: var(--flag); font-weight: 800; font-size: 1.3rem; line-height: 1; font-stretch: 78%; }
-.bug-down .readout { min-width: 4.6rem; text-align: right; }
-.readout b { font-size: 1.5rem; line-height: 1; }
-.readout i { font-size: .9rem; font-weight: 600; margin-left: .15rem; }
-.readout.hot b { background: var(--flag); color: var(--ink); padding: 0 .3rem; margin-right: -.3rem; }
-.bug-ruler { grid-column: 1 / -1; position: relative; height: 1.6rem; overflow: hidden; background: var(--paper); color: var(--ink); border-top: 1px solid #d4d4d2; }
-.live .bug-down, .live .bug-ruler { background: var(--ink); color: var(--paper); border-color: var(--line); }
-.scale { position: absolute; inset: 0; visibility: hidden; }
-[data-scale=yards] .yards, [data-scale=secs] .secs, [data-scale=tape] .tape, .scale.on { visibility: inherit; }
+/* ---- a strip with a scale on it: the film room, and the way through the loading screen ---- */
+.bug-ruler { position: relative; height: 1.6rem; overflow: hidden; background: var(--paper); color: var(--ink); }
+.scale { position: absolute; inset: 0; visibility: hidden; } .scale.on { visibility: inherit; }
 .field { position: absolute; inset: 0 8.3333%; }
-.ez { position: absolute; top: 0; bottom: 0; width: 8.3333%; }
-.ez.l { left: 0; background: var(--away); }
-.ez.r { right: 0; background: var(--home); }
-.secs .el-t u { background: #45474c; }
-.now { z-index: 2; }
-.now s { left: -1.5px; width: 3px; height: 100%; border: 0; background: var(--flag); }
-.tag { position: absolute; top: 0; z-index: 1; }
-.tag { height: 100%; }
-.tag b { position: absolute; bottom: 0; left: -.5rem; width: 1rem; height: .74rem; background: var(--paper); color: var(--ink); text-align: center; font-size: .8rem; line-height: .76rem; }
-.tag::after { content: ''; position: absolute; left: -1px; top: .82rem; bottom: .7rem; width: 2px; background: var(--paper); }
-.secs .nums b { top: .06rem; font-size: .74rem; }
-.tag.on b, .tag.on::after { background: var(--flag); }
-.tag.past { opacity: .4; }
-.tape-w { position: absolute; top: 0; bottom: 0; left: 0; will-change: transform; }
-.tape-w .chain-t u { background: #7d6400; }
-.stick-t s { position: absolute; top: 0; bottom: 0; left: -2px; width: 4px; background: var(--flag); }
-.idx { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--flag); }
 
 /* ---- under the scorebug: the call, and one line of talk that a notice, a tip and the booth take turns in ---- */
-.under { position: absolute; top: 0; left: calc(var(--sl) + .5rem); right: calc(var(--sr) + 3.75rem); display: grid; justify-items: start; gap: .3rem; padding-top: .3rem; }
+.under { position: absolute; top: 0; left: calc(var(--sl) + .4rem); right: calc(var(--sr) + 3.75rem); display: grid; justify-items: start; gap: .3rem; padding-top: .3rem; }
 .call { display: none; align-items: baseline; gap: .6rem; padding: .42rem .65rem; max-width: 100%; background: var(--ink); white-space: nowrap; overflow: hidden; }
 .call.show { display: flex; }
 .call b { font-size: 1.1rem; line-height: 1.1; font-weight: 800; font-stretch: 110%; }
@@ -72,9 +23,6 @@
 .hint { display: none; padding: .42rem .65rem .46rem; background: var(--paper); color: var(--ink); font-weight: 620; line-height: 1.24; max-width: 21rem; border-left: .3rem solid var(--flag); animation: rise .16s ease-out; }
 .hint.show { display: block; }
 .hint .kb { background: var(--ink); color: var(--paper); }
-.pause-b { position: absolute; display: none; top: calc(var(--st) + 7.15rem); right: calc(var(--sr) + .5rem); width: max(2.75rem, 44px); height: max(2.75rem, 44px); place-items: center; background: var(--ink); pointer-events: auto; }
-.pause-b.show { display: grid; }
-.pause-b .ic { width: 1.35rem; height: 1.35rem; }
 
 /* ---- receivers: a pair of calipers around the read number ---- */
 .markers, .callouts { position: absolute; inset: 0; }
@@ -191,6 +139,7 @@
 .res-head { display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem .55rem; min-width: 0; }
 .res-head > div { min-width: 0; }
 .res-fig { font-size: 3.7rem; line-height: .8; letter-spacing: -.02em; padding: .15rem 0; }
+.res-num { display: grid; place-items: center; align-self: center; min-width: 1.35em; padding: 0 .16em; background: var(--team); color: var(--on-team); font-size: 3rem; line-height: 1.16; clip-path: polygon(.16em 0, 100% 0, calc(100% - .16em) 100%, 0 100%); }
 .res-head h2 { font-size: 1.45rem; line-height: 1.02; font-weight: 850; font-stretch: 112%; letter-spacing: -.015em; }
 .res-head p { margin-top: .15rem; color: var(--dim); font-size: .95rem; line-height: 1.18; }
 .stripes { width: 2.4rem; height: 2.6rem; flex: none; background: repeating-linear-gradient(90deg, var(--paper) 0 .4rem, var(--ink) .4rem .8rem); }
@@ -206,14 +155,6 @@
 .res-act .ink { background: #232427; }
 .res-act .again { display: none; } .res-act.four .again { display: flex; border-left: 1px solid var(--line); white-space: nowrap; }
 [data-layout=tall]:not(.tablet) .res-act.four .ink:not(.again) { flex: 0 0 3.6rem; flex-direction: column; justify-content: center; gap: .1rem; font-size: .74rem; padding: 0; }
-.moment { display: none; position: absolute; inset: 0; overflow: hidden; }
-.moment.go { display: block; animation: moment-off .01s 1.3s forwards; }
-.moment .bars { position: absolute; inset: 0 -20%; display: flex; transform: skewX(-12deg); }
-.moment .bars i { flex: 1; margin: 0 -1px; background: var(--bg); transform-origin: 0 0; animation: bar 1.3s cubic-bezier(.3, 0, .2, 1) both; }
-.moment b { position: absolute; left: 0; right: 0; top: 50%; text-align: center; transform: translateY(-50%); color: var(--fg); font-weight: 900; font-stretch: 62%; line-height: .85; white-space: nowrap; font-size: calc(94vw / (var(--n) * .47)); max-height: 100%; animation: word 1.3s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes bar { 0%, 100% { transform: scaleX(0); } 22%, 78% { transform: scaleX(1.02); } }
-@keyframes word { 0%, 12% { opacity: 0; transform: translateY(-50%) scaleX(1.6); } 30%, 76% { opacity: 1; transform: translateY(-50%); } 86%, 100% { opacity: 0; transform: translateY(-50%); } }
-@keyframes moment-off { to { visibility: hidden; } }
 
 /* ---- the film room ---- */
 .film { display: none; position: absolute; inset: 0; }
@@ -244,23 +185,10 @@
 /* ======== landscape phone ========
    Along the top: the score as one flat bar with a ruler as long as the screen, and one row of words under it. Along the
    bottom: the thumbs, or one low strip. Between the two nothing stands but the game. */
-[data-layout=short] .bug { right: calc(var(--sr) + .9rem + 44px); grid-template-columns: 8rem 4.6rem 8rem 1fr; }
-[data-layout=short] .bug-team { height: 2.45rem; padding: 0 .45rem; gap: .3rem; }
-[data-layout=short] .bug-logo svg { width: 1.5rem; height: 1.5rem; }
-[data-layout=short] .bug-name { gap: .16rem; }
-[data-layout=short] .bug-score { font-size: 2.15rem; }
-[data-layout=short] .bug-clock b { font-size: 1.35rem; }
-[data-layout=short] .bug-clock span { font-size: .82rem; line-height: 1; }
-[data-layout=short] .bug-down { grid-column: auto; height: auto; justify-content: flex-start; gap: .9rem; padding: 0 .6rem 0 .8rem; }
-[data-layout=short] .bug-down .dd { font-size: 1.3rem; flex: 0 0 auto; }
-[data-layout=short] .bug-down .readout { margin-left: auto; min-width: 0; }
-[data-layout=short] .readout b { font-size: 1.45rem; }
-[data-layout=short] .bug-ruler { height: 1.5rem; }
 [data-layout=short] .under { right: calc(var(--sr) + .5rem); display: flex; align-items: flex-start; }
 [data-layout=short] .call { flex: 0 1 auto; padding: .3rem .6rem; }
 [data-layout=short] .hint { max-width: none; padding: .3rem .6rem; }
 [data-layout=short] .note { padding: .3rem .65rem; font-size: 1rem; }
-[data-layout=short] .pause-b { top: calc(var(--st) + .5rem); height: max(3.95rem, 44px); }
 [data-layout=short] .charge.dock .charge-in { height: 8.4rem; }
 [data-layout=short] .cluster { bottom: calc(var(--sb) + .9rem); }
 [data-layout=short] .result { grid-template: 'head gauges act' minmax(3.6rem, auto) 'coach coach act' auto / minmax(12rem, 1fr) auto auto; }
@@ -279,7 +207,6 @@
 [data-layout=short] .res-act.four { width: 13.4rem; } [data-layout=short] .res-act.four .flag { grid-column: auto; font-size: 1rem; } [data-layout=short] .res-act.four .again { border-left: 0; }
 [data-layout=short] .res-rows { grid-area: gauges; align-self: center; width: 17rem; margin: 0 .7rem 0 0; }
 [data-layout=short] .kickm { bottom: calc(var(--sb) + 1rem); width: 17rem; }
-[data-layout=short] .moment b { font-size: min(calc(94vw / (var(--n) * .47)), 80vh); }
 [data-layout=short] .film-h { right: auto; width: 24rem; }
 [data-layout=short] .film-desk { display: grid; grid-template-columns: 1fr 1fr; }
 [data-layout=short] .film-note { min-height: 0; font-size: .95rem; line-height: 1.22; padding: .45rem .7rem; }
@@ -289,6 +216,4 @@
 [data-layout=short] .film-opts .seg:not(:first-child) { display: none; }
 
 /* ======== portrait tablet ======== */
-.tablet .bug { right: auto; width: 26rem; }
 .tablet .result { right: auto; width: 28rem; }
-.tablet .pause-b { top: calc(var(--st) + .5rem); }

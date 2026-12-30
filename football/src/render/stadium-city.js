@@ -69,7 +69,7 @@ function hills(c, place) {
 
 /** Trees between the building and the streets, tall enough to look over the open end. */
 function trees(c, [sort, count, tall], green) {
-  const m = new THREE.Matrix4(), put = (g, color, x, y, z, turn, sx, sy, sz) => { const k = g.clone(); k.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(sx, sy, sz))); c.solid(k, color, KIND.leaf, c.rnd()); }, cone = new THREE.ConeGeometry(1, 1, 7, 1, true), lump = new THREE.IcosahedronGeometry(1, 1), tint = new THREE.Color();
+  const m = new THREE.Matrix4(), copy = new Map(), put = (g, color, x, y, z, turn, sx, sy, sz) => { if (!copy.has(g)) copy.set(g, g.clone()); const k = copy.get(g); for (const n of ['position', 'normal']) k.attributes[n].copy(g.attributes[n]); k.applyMatrix4(m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), new THREE.Vector3(sx, sy, sz))); c.solid(k, color, KIND.leaf, c.rnd()); }, cone = new THREE.ConeGeometry(1, 1, 7, 1, true), lump = new THREE.IcosahedronGeometry(1, 1), tint = new THREE.Color();
   for (let i = 0; i < count; i++) {
     const a = c.range(-0.95, 0.95), r = c.range(134, 250), x = Math.sin(a) * r, z = Math.cos(a) * r + 10, h = tall * c.range(1.4, 2.7); tint.set(green).multiplyScalar(c.range(0.75, 1.35)); const color = `#${tint.getHexString()}`;
     if (sort === 'fir') for (let k = 0; k < 5; k++) put(cone, color, x, h * (0.24 + k * 0.17), z, c.rnd() * 6, h * (0.19 - k * 0.032), h * 0.32, h * (0.19 - k * 0.032));
@@ -105,7 +105,7 @@ function cityOf(home) {
 export function createCity({ shared, home, fine = true }) {
   const { geometry, snow, peak } = cityOf(home);
   const material = stadiumMaterial(shared, {
-    side: THREE.DoubleSide, defines: fine ? {} : { PLAIN: '' }, uniforms: { uSnow: { value: peak ? peak * 0.52 : snow }, uTeam: { value: new THREE.Color(home.colors.accent) } },
+    side: THREE.DoubleSide, defines: fine ? {} : { PLAIN: '' }, uniforms: { uSnow: { value: peak ? peak * 0.52 : snow }, uTeam: { value: new THREE.Color(home.colors.accent) }, uGlow: { value: new THREE.Vector3(0.046, 0.044, 0.070) } },      // the light dome over a town at night, as in sky.js
     vertex: /* glsl */`
       attribute vec3 color; attribute vec2 aKind; varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec2 vKind; varying float vFar;
       void main() { vPos = position; vNor = normal; vColor = color; vUv = uv; vKind = aKind; vec4 mvPosition = modelViewMatrix * vec4(position, 1.); vFar = -mvPosition.z; gl_Position = projectionMatrix * mvPosition; }`,
@@ -114,7 +114,7 @@ export function createCity({ shared, home, fine = true }) {
       #ifdef PLAIN
         #define vnoise(p) .5
       #endif
-      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec2 vKind; varying float vFar; uniform float uSnow; uniform vec3 uTeam;
+      varying vec3 vPos, vNor, vColor; varying vec2 vUv; varying vec2 vKind; varying float vFar; uniform float uSnow; uniform vec3 uTeam, uGlow;
       void main() {
         int kind = int(vKind.x + .5); float seed = floor(vKind.y * 256. + .5) / 256., seed2 = fract(seed * 7.31); vec3 n = normalize(vNor), eye = normalize(cameraPosition - vPos); if (dot(n, eye) < 0. && kind != ${KIND.rock}) n = -n;
         vec2 wide = fwidth(vUv); vec3 col = vColor, glow = vec3(0.), sky = uSky * .32 * (.55 + .45 * n.y) + uSun * .035, sun = uSun * max(0., dot(n, uSunDir)) * .3183; float shine = 0.;
@@ -129,16 +129,16 @@ export function createCity({ shared, home, fine = true }) {
           bool glass = kind == ${KIND.glass}, bands = kind == ${KIND.bands}, mill = kind == ${KIND.mill};
           vec2 cell = vec2(glass ? 1.6 : bands ? 3.2 : mill ? 3.6 : 2.5 + seed, mill ? 4.4 : 3.55 + .5 * seed2), c = vUv / cell, w = wide / cell, id = floor(c), f = abs(fract(c) - .5); float far = clamp(max(w.x, w.y) * 1.5 - .45, 0., 1.);
           vec2 half_ = glass ? vec2(.455, .37) : bands ? vec2(.60, .24) : mill ? vec2(.34, .36) : vec2(.26 + .08 * seed2, .30); vec2 e = smoothstep(half_ + w * .6, half_ - w * .6, f); float pane = mix(e.x * e.y, min(1., half_.x * 2.) * half_.y * 2., far);
-          float tenant = floor(id.x / (3. + floor(seed * 5.))), storey = hash1(id.y * 3.7 + seed * 91.), use = hash2(vec2(tenant * 1.7 + seed * 53., id.y)), late = .40 + .34 * seed2 - .22 * step(.72, storey) + .4 * step(.93, storey), on = step(1. - late, use) * step(.10, hash2(id + seed * 17.));
-          vec3 warm = use > .97 - .12 * seed ? vec3(.62, .82, 1.) : mix(vec3(1., .70, .40), vec3(1., .88, .70), hash1(tenant + id.y * .37 + seed)); float room = mix(on * (.35 + .65 * hash2(id * 1.3 + 3.)) * (.65 + .35 * smoothstep(-.5, .5, fract(c.y) - .5)), late * .55, far);
-          glow += warm * room * pane * 1.0 * smoothstep(.25, .9, uDark) + vec3(1., .78, .52) * smoothstep(7., 3., vPos.y) * .35 * uDark;
+          float tenant = floor(id.x / (3. + floor(seed * 5.))), storey = hash1(id.y * 3.7 + seed * 91.), use = hash2(vec2(tenant * 1.7 + seed * 53., id.y)), late = .13 + .30 * seed2 * seed2 - .08 * step(.72, storey) + .5 * step(.95, storey), on = step(1. - late, use) * step(.10, hash2(id + seed * 17.));
+          vec3 warm = use > .97 - .12 * seed ? vec3(.62, .82, 1.) : mix(vec3(1., .70, .40), vec3(1., .88, .70), hash1(tenant + id.y * .37 + seed)); float room = mix(on * (.35 + .65 * hash2(id * 1.3 + 3.)) * (.65 + .35 * smoothstep(-.5, .5, fract(c.y) - .5)), late * .42, far);
+          glow += warm * room * pane * .42 * smoothstep(.25, .9, uDark) + vec3(1., .78, .52) * smoothstep(7., 3., vPos.y) * .35 * uDark;
           if (seed > .82 && vPos.y > 60.) glow += uTeam * uDark * .30 * (1. - pane);                                    // one or two towers wear the colours tonight
           col *= .80 + .24 * vnoise(vec2(vUv.x * .25, vPos.y * .07) + seed * 30.); col *= 1. - .22 * smoothstep(.40, .5, f.y) * (1. - far); if (glass) col *= .8;
           vec3 r = reflect(-eye, n); float open = smoothstep(-.12, .35, r.y + .25 * (vnoise(vec2(vUv.x * .05 + seed * 9., vPos.y * .035)) - .5)); vec3 mirror = mix(vec3(.10, .115, .125), mix(fogColor * 1.05, uSky * .30, clamp(r.y * 1.6, 0., 1.)) * 1.1, open) * (1. - uDark * .85); mirror += uSun * .30 * pow(max(0., dot(r, uSunDir)), 60.);
           float cover = pane * (glass ? .82 : .75); vec3 lit = col * (sky + sun); gl_FragColor.rgb = mix(lit, mirror, cover); col = vec3(0.); glow += gl_FragColor.rgb;
         }
-        vec3 lit = col * (sky + sun) + glow + shine * mix(fogColor, uSky * .3, .5) * .5; lit += col * (kind == ${KIND.rock} ? vec3(.040, .052, .080) : vec3(.050, .042, .036)) * uDark + vec3(.012, .009, .007) * uDark * exp(-vPos.y * .02);
-        float haze = 1. - exp(-pow(vFar * (kind == ${KIND.rock} ? .00095 : .00078), 1.25)); lit = mix(lit, fogColor * mix(1.0, 1.5, uDark), haze);
+        vec3 lit = col * (sky + sun) + glow + shine * mix(fogColor, uSky * .3, .5) * .5; lit += col * (kind == ${KIND.rock} ? vec3(.040, .052, .080) : vec3(.060, .062, .080)) * uDark + vec3(.030, .021, .014) * uDark * exp(-vPos.y * .022);      // the town lights its own houses from below
+        float haze = 1. - exp(-pow(vFar * (kind == ${KIND.rock} ? .00095 : .00078), 1.25)); lit = mix(lit, mix(fogColor, uGlow, uDark), haze);
         gl_FragColor = vec4(lit, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

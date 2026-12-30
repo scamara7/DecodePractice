@@ -1,0 +1,83 @@
+/* The score strip (src/ui/scorebug.js). One set of pieces, cut like the stripes of a shirt that leans forward: two teams, the clock,
+   the down, the measuring chain, and whatever matters this second. Two rows on an upright phone, one everywhere else. */
+.bug { --cut: .5rem; --row: 2.35rem; position: absolute; top: calc(var(--st) + .4rem); left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); display: grid; grid-template: var(--row) 1.72rem / minmax(0, 1fr) 5.2rem minmax(0, 1fr); background: #0a0b0d; box-shadow: 0 .2rem .9rem rgba(0, 0, 0, .42); }
+.bug > * { min-width: 0; }
+.bug-net { display: none; }
+.bug-team { display: flex; align-items: center; gap: .3rem; padding: 0 .4rem 0 .35rem; position: relative; overflow: hidden; }
+.bug-team.away { background: linear-gradient(100deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, .26)), var(--away); color: var(--on-away); clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); margin-right: calc(var(--cut) * -.5); padding-right: .8rem; }
+.bug-team.home { background: linear-gradient(260deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, .26)), var(--home); color: var(--on-home); flex-direction: row-reverse; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); margin-left: calc(var(--cut) * -.5); padding: 0 .35rem 0 .8rem; }
+.bug-logo { flex: none; } .bug-logo svg { display: block; width: 1.9rem; height: 1.9rem; }
+.bug-name { display: grid; gap: .2rem; }
+.bug-name b { font-size: 1.32rem; line-height: .86; font-weight: 880; font-stretch: 74%; letter-spacing: .005em; }
+.tos { display: flex; gap: .14rem; } .tos s { width: .52rem; height: .16rem; background: currentColor; } .tos s.used { opacity: .28; }
+.home .tos { flex-direction: row-reverse; }
+.bug-ball { visibility: hidden; margin: 0 -.05rem; } .bug-ball .ic { width: .92rem; height: .92rem; color: var(--flag); filter: drop-shadow(0 0 .1rem rgba(0, 0, 0, .7)); } .has .bug-ball { visibility: inherit; }
+.bug-score { margin-left: auto; height: 1em; overflow: hidden; font-size: 2.3rem; line-height: 1; letter-spacing: -.015em; transform: skewX(-7deg); }
+.home .bug-score { margin: 0 auto 0 0; }
+.bug-score b { display: block; font-weight: 880; } .bug-score i { display: block; font-style: normal; height: 1em; text-align: center; }
+.bug-score .roll { animation: counter .5s cubic-bezier(.3, 0, .15, 1) both; }
+@keyframes counter { from { transform: translateY(0); } to { transform: translateY(-1em); } }
+.bug-team.scored::after { content: ''; position: absolute; inset: 0 -30%; background: repeating-linear-gradient(102deg, #fff 0 .7rem, #0c0c0d .7rem 1.4rem); animation: sweep .9s cubic-bezier(.4, 0, .3, 1) both; }
+@keyframes sweep { from { transform: translateX(-130%); } to { transform: translateX(130%); } }
+.bug-clock { display: flex; align-items: center; justify-content: center; gap: .3rem; background: none; }
+.bug-clock b { font-size: 1.62rem; line-height: 1; font-weight: 820; } .bug-clock b.hot { color: var(--flag); }
+.bug-clock span { font-size: .82rem; line-height: 1; font-weight: 720; font-stretch: 76%; color: var(--dim); }
+
+/* the down. White as long as nobody plays, yellow when it is short and late, striped when it is made */
+.bug-down { grid-area: 2 / 1 / 3 / -1; display: flex; align-items: center; gap: .55rem; padding-right: 2.85rem; background: #17191d; color: var(--paper); white-space: nowrap; overflow: hidden; }
+.bug-down .dd { flex: none; position: relative; display: grid; align-items: center; align-self: stretch; min-width: 6.4rem; padding: 0 1rem 0 .55rem; background: var(--paper); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); overflow: hidden; }
+.bug-down .dd b { position: relative; z-index: 1; display: block; font-size: 1.42rem; line-height: 1; font-weight: 900; font-stretch: 78%; letter-spacing: -.012em; transform: skewX(-7deg); }
+.live .dd { background: #0a0b0d; color: var(--paper); }
+.loud .dd, .flagged .dd { background: var(--flag); color: var(--ink); } .loud .bug-down { background: #2a2400; }
+.made .dd { background: var(--flag); color: var(--ink); } .made .dd::before { content: ''; position: absolute; inset: 0 -40%; background: repeating-linear-gradient(102deg, #fff 0 .6rem, #0c0c0d .6rem 1.2rem); animation: sweep .62s cubic-bezier(.4, 0, .3, 1) both; z-index: 2; }
+.bug-down.new .dd b { animation: down-in .26s cubic-bezier(.2, .8, .2, 1); }
+@keyframes down-in { from { transform: translateY(1.1em) skewX(-24deg); } }
+.loud .new .dd { animation: loud .42s cubic-bezier(.2, 1.4, .3, 1); } @keyframes loud { 30% { transform: scale(1.14); } }
+
+/* the chain */
+.chain { flex: 1 1 5rem; min-width: 3.6rem; max-width: 14rem; display: flex; align-items: stretch; align-self: stretch; padding: .3rem 0; }
+.plain .chain { visibility: hidden; }
+.run { position: relative; flex: 1; margin: 0 .04rem; }
+.run svg:not(.ic) { position: absolute; left: 0; top: 50%; width: 100%; height: .62rem; margin-top: -.31rem; fill: none; stroke: rgba(255, 255, 255, .42); stroke-width: 1.9; }
+.lit { position: absolute; inset: 0; overflow: hidden; } .lit > div { position: absolute; inset: 0; } .lit svg:not(.ic) { stroke: var(--flag); stroke-width: 2.6; }
+.at { position: absolute; inset: 0; } .at .ic { position: absolute; left: -.42rem; top: 50%; width: .84rem; height: .84rem; margin-top: -.42rem; color: #fff; filter: drop-shadow(0 0 .12rem #000) drop-shadow(0 0 .12rem #000); }
+.pole { flex: none; position: relative; width: .2rem; margin: -.08rem 0; background: #b9bcc2; } .pole.b { background: #ff7a1a; }
+.pole::before { content: ''; position: absolute; left: 50%; top: -.02rem; width: .56rem; height: .56rem; margin-left: -.28rem; border-radius: 50%; background: radial-gradient(#0c0c0d 0 24%, #fff 26% 54%, currentColor 56%); color: #b9bcc2; } .pole.b::before { color: #ff7a1a; }
+.goal .pole.b { background: #ff7a1a; width: .42rem; } .goal .pole.b::before { display: none; }
+.made .pole.b { background: var(--flag); } .made .pole.b::before { color: var(--flag); }
+
+.spot { flex: none; font-size: 1rem; font-weight: 720; font-stretch: 78%; color: #e3e5e8; }
+.spot[data-won] { font-size: 1.3rem; line-height: 1; font-weight: 880; color: var(--flag); transform: skewX(-7deg); } .spot[data-won=less] { color: #ff8d76; }
+.readout { flex: none; min-width: 3rem; text-align: right; }
+.readout b { font-size: 1.42rem; line-height: 1; font-weight: 820; } .readout i { font-size: .82rem; font-weight: 700; font-stretch: 80%; margin-left: .12rem; color: var(--dim); }
+.readout.hot b { padding: 0 .28rem; background: var(--flag); color: var(--ink); } .readout.hot i { display: none; }
+
+/* pause: the last cell. A finger gets more room than one sees */
+.pause-b { --in: .35rem .4rem 1.1rem .6rem; display: none; grid-area: 2 / 3; justify-self: end; position: relative; width: 3.5rem; height: 3.17rem; margin: -.35rem -.4rem 0 0; padding: .35rem .4rem 1.1rem .9rem; place-items: center; color: var(--paper); pointer-events: auto; } .pause-b.show { display: grid; }
+.pause-b::before { content: ''; position: absolute; inset: var(--in); background: #0a0b0d; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); }
+.pause-b .ic { position: relative; width: 1.2rem; height: 1.2rem; }
+
+/* ======== a phone held sideways: one row, the pause button at its end ======== */
+[data-layout=short] .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.9rem minmax(0, 1fr) 3.1rem; }
+[data-layout=short] .bug > .away { order: 1; } [data-layout=short] .bug > .home { order: 2; } [data-layout=short] .bug > .bug-clock { order: 3; } [data-layout=short] .bug > .bug-down { order: 4; grid-area: auto; }
+[data-layout=short] .bug-team.home { flex-direction: row; margin: 0 0 0 calc(var(--cut) * -1 + 2px); padding: 0 .7rem 0 .75rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=short] .home .tos { flex-direction: row; } [data-layout=short] .home .bug-score { margin: 0 0 0 auto; }
+[data-layout=short] .bug-team.away { margin: 0; padding-right: .7rem; }
+[data-layout=short] .bug-logo svg { width: 2rem; height: 2rem; } [data-layout=short] .bug-name b { font-size: 1.36rem; } [data-layout=short] .bug-score { font-size: 2.3rem; }
+[data-layout=short] .bug-down .dd { min-width: 6.2rem; padding: 0 .95rem 0 1rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=short] .bug-down .dd b { font-size: 1.6rem; }
+[data-layout=short] .bug > .pause-b { --in: .4rem .4rem .8rem .3rem; order: 5; grid-area: auto; justify-self: end; width: 3.8rem; height: 3.75rem; margin: -.4rem -.4rem 0 0; padding: .4rem .4rem .8rem .6rem; } [data-layout=short] .pause-b .ic { width: 1.35rem; height: 1.35rem; }
+[data-layout=short] .bug-down { padding-right: .4rem; } [data-layout=short] .chain { padding: .56rem 0; } [data-layout=short] .readout { min-width: 2.7rem; }
+
+/* ======== portrait tablet ======== */
+.tablet .bug { right: auto; width: 26rem; }
+
+/* ======== a big screen: the same strip along the lower edge, with the station's sign at its head ======== */
+[data-layout=wide] .bug { --row: var(--bug-h); --cut: .72rem; top: auto; right: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); grid-template: var(--row) / 3.6rem 11.7rem 11.7rem 7rem minmax(0, 1fr); box-shadow: var(--lift); }
+[data-layout=wide] .bug > .bug-net { order: 0; display: grid; align-content: center; justify-content: center; padding-right: .5rem; background: linear-gradient(180deg, #ffd735, #f5bf00); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
+[data-layout=wide] .bug-net svg { display: block; width: 2rem; fill: currentColor; } [data-layout=wide] .bug-net i { height: .15rem; margin: .11rem 0; background: currentColor; }
+[data-layout=wide] .bug > .away { order: 1; } [data-layout=wide] .bug > .home { order: 2; } [data-layout=wide] .bug > .bug-clock { order: 3; } [data-layout=wide] .bug > .bug-down { order: 4; grid-area: auto; }
+[data-layout=wide] .bug-team { flex-direction: row; gap: .4rem; margin: 0 0 0 calc(var(--cut) * -1 + 3px); padding: 0 .9rem 0 .95rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=wide] .home .tos { flex-direction: row; } [data-layout=wide] .home .bug-score { margin: 0 0 0 auto; }
+[data-layout=wide] .bug-logo svg { width: 2.55rem; height: 2.55rem; } [data-layout=wide] .bug-name { gap: .26rem; } [data-layout=wide] .bug-name b { font-size: 1.62rem; } [data-layout=wide] .bug-ball .ic { width: 1.05rem; height: 1.05rem; } [data-layout=wide] .bug-score { font-size: 2.7rem; }
+[data-layout=wide] .bug-clock { gap: .5rem; } [data-layout=wide] .bug-clock b { font-size: 1.86rem; } [data-layout=wide] .bug-clock span { order: -1; font-size: 1.05rem; }
+[data-layout=wide] .bug-down { gap: .75rem; padding-right: 1rem; background: var(--slab); } [data-layout=wide] .bug-down .dd { min-width: 8.2rem; padding: 0 1.3rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=wide] .bug-down .dd b { font-size: 1.86rem; }
+[data-layout=wide] .chain { padding: .66rem 0; } [data-layout=wide] .run svg:not(.ic) { height: .8rem; margin-top: -.4rem; } [data-layout=wide] .at .ic { width: 1.1rem; height: 1.1rem; left: -.55rem; margin-top: -.55rem; }
+[data-layout=wide] .spot { font-size: 1.16rem; } [data-layout=wide] .spot[data-won] { font-size: 1.55rem; } [data-layout=wide] .readout { min-width: 3.9rem; } [data-layout=wide] .readout b { font-size: 1.7rem; } [data-layout=wide] .readout i { font-size: .95rem; }

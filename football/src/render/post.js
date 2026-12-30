@@ -391,7 +391,7 @@ export function createPost(renderer, scene, camera, quality) {
   };
   const pass = (name) => (passes[name] ||= optional[name]());
   const finals = {};
-  const lut = new THREE.Data3DTexture(bakeLut({}), LUT_SIZE, LUT_SIZE, LUT_SIZE);
+  const lut = new THREE.Data3DTexture(new Uint8Array(LUT_SIZE ** 3 * 4), LUT_SIZE, LUT_SIZE, LUT_SIZE);      // followLook fills it
   lut.minFilter = lut.magFilter = THREE.LinearFilter; lut.wrapS = lut.wrapT = lut.wrapR = THREE.ClampToEdgeWrapping; lut.unpackAlignment = 1; lut.needsUpdate = true;
   let look = NEUTRAL_LOOK, seenLook = null, seenVersion = -1, css = null, live = null, frame = 0, drawn = 0;
 

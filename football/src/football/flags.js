@@ -116,7 +116,7 @@ export function judgement(g, before, facts, n, done) {
     if (m.next === 'scrimmage' && m.team === 'A' && !kept && m.clock === 'snap') m.clock = 'ready'; if (g.clock <= 0 && p.by === 'B' && m.next === 'scrimmage' && m.team === 'A') { m.untimed = true; m.clock = 'snap'; } // a half cannot end on their foul
     done(m, { title: F.name, detail: `${manOf(g, p)}. ${inWords(g, m)}`, tone: 'flag', team: p.team, gauges: [], coach: WHY[p.foul] || '' }, !kept, null);
   };
-  if (opts.length === 1 || !g.mine(hurt)) return finish(best);
+  if (opts.length === 1 || !g.mine(hurt) || g.sim.settings.quick) return finish(best); // no questions in a quick game: his captain takes what is worth more
   g.setPhase('dead'); g.clockRunning = false; g.result = null;
   g.ask({ title: F.name, detail: `${manOf(g, p)}, ${g.sim.teams[p.team].city}.`, options: [...real, ...opts.filter((x) => x.id === 'decline')].map((x) => ({ id: x.id, label: x.id === 'decline' ? 'Decline' : real.length > 1 ? x.label : 'Accept', detail: inWords(g, x.n), primary: x === best })), then: (id) => finish(opts.find((x) => x.id === id)) });
 }

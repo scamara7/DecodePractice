@@ -65,9 +65,10 @@ export function arc(b, d) {
 
 /** Inverse of arc() near a known bay: the b whose arc length at depth d is s. */
 export function bayAtArc(s, d, near) {
-  let lo = near - 1.5, hi = near + 1.5;
-  for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (arc(m, d) < s) lo = m; else hi = m; }
-  return (lo + hi) / 2;
+  const lap = LEN[COUNT] + d * TURN[COUNT], at = (i) => { const k = Math.floor(i / COUNT), j = i - k * COUNT; return k * lap + LEN[j] + d * TURN[j]; };
+  let lo = Math.floor((near - 1.5) * SUB), hi = Math.ceil((near + 1.5) * SUB);
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at(m) < s) lo = m; else hi = m; }
+  const a = at(lo); return (lo + (s - a) / (at(hi) - a)) / SUB;
 }
 
 /** Signed distance from the field wall, metres: negative on the field side. Also returns the bay coordinate. */

@@ -41,6 +41,7 @@ const ALIAS = {
   stiffarmL: ['stiffarm', 1], stiffarmR: ['stiffarm', -1],
 };
 const ACT = { juke: 'juke', jumpcut: 'juke', deadleg: 'juke', spin: 'spin', stiffarm: 'stiffarm', truck: 'truck', hurdle: 'hurdle', dive: 'dive', slide: 'slide' };
+const CLIP = { jumpcut: 'jumpcutL', deadleg: 'deadleg' };       // moves that go by another one's name and look like themselves
 const EVENT = { juke: 'juke', jumpcut: 'juke', deadleg: 'juke', spin: 'spin', hurdle: 'hurdle' };
 
 export const carryOf = (e) => e.carry || (e.carry = { side: 'R', cover: 0, reach: 0, loose: 0, want: 'R', switchT: 0 });
@@ -76,7 +77,7 @@ export function runnerMove(sim, e, name, opt = null) {
   e.mv = mv; e.guard = null; e.spinT = null;
   e.stamina = clamp01(e.stamina - def.cost);
   const act = ACT[key];
-  if (act) startAct(e, act + (act === 'juke' || act === 'spin' || act === 'stiffarm' ? (side > 0 ? 'L' : 'R') : ''), def.dur, { kind: key });
+  if (act) startAct(e, act + (act === 'juke' || act === 'spin' || act === 'stiffarm' ? (side > 0 ? 'L' : 'R') : ''), def.dur, { kind: key, clip: CLIP[key], side: side > 0 ? 'L' : 'R' });
   if (EVENT[key]) sim.emit(EVENT[key], { by: e.id, kind: key });
   return true;
 }

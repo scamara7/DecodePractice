@@ -9,6 +9,7 @@
 .ui:not([data-device=touch]) .bd { font-size: .84rem; } /* no finger has to find it: more of the field stays free */
 .bd-r { position: absolute; inset: -.42em; border-radius: 50%; opacity: 0; background: conic-gradient(var(--flag) calc(var(--p, 0) * 1turn), rgba(12, 12, 13, .6) 0); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - .42em), #000 calc(100% - .4em)); mask: radial-gradient(farthest-side, transparent calc(100% - .42em), #000 calc(100% - .4em)); }
 .bd[data-open=yes] { --rim: #35e07f; } .bd[data-open=some] { --rim: var(--flag); } .bd[data-open=no] { --rim: #ff5140; } .bd[data-open=no] .bd-c { box-shadow: 0 0 0 .14em var(--rim), 0 .1em .5em rgba(0, 0, 0, .55); }
+.bd.pre { --rim: var(--lane, var(--paper)); } .bd.pre .bd-c { box-shadow: 0 0 0 .24em var(--rim), 0 .1em .5em rgba(0, 0, 0, .55); }
 .bd-ln { position: absolute; left: calc(50% - 1px); top: 50%; width: 2px; height: 1px; background: var(--rim, var(--paper)); transform-origin: 0 0; transform: scaleY(0); }
 .bd.on { z-index: 9; --rim: var(--paper); } .bd.on .bd-c { background: var(--flag); color: var(--ink); transform: scale(1.16); } .bd.on .bd-r { opacity: 1; }
 .bd.dim { opacity: .45; }
@@ -38,7 +39,7 @@
 .ui.mouse .kc:hover { background: #33363d; } .ui.mouse .kc.main:hover { background: #ffd83a; } .kc:active { background: var(--paper); color: var(--ink); }
 [data-layout=wide] .legend .kc:not(.main) { padding-left: .3rem; }
 /* the Snap button lies in the corner below: the rest stands on it */
-.snapping .legend { bottom: calc(var(--sb) + 8.9rem); left: calc(var(--sl) + .5rem); } [data-layout=short] .snapping .legend { bottom: calc(var(--sb) + 6.7rem); left: calc(var(--sl) + .8rem); } [data-layout=wide] .snapping .legend { bottom: calc(var(--bug-y) + 5.7rem); left: calc(var(--sl) + 1.6rem); } @media (max-width: 1240px) { [data-layout=wide] .snapping .legend { bottom: calc(var(--over) + 5.7rem); left: calc(var(--sl) + .8rem); } }
+.snapping .legend { bottom: calc(var(--sb) + 8.9rem); left: calc(var(--sl) + .5rem); } [data-layout=short] .snapping .legend { bottom: calc(var(--sb) + 6.7rem); left: calc(var(--sl) + .8rem); } [data-layout=wide] .snapping .legend { bottom: calc(var(--bug-y) + 5.7rem); left: calc(var(--sl) + 1.6rem); } @media (max-width: 1240px) { [data-layout=wide] .legend { bottom: calc(var(--over) + 2.85rem); left: calc(var(--sl) + .8rem); max-width: 15rem; } [data-layout=wide] .snapping .legend { bottom: calc(var(--over) + 8.55rem); left: calc(var(--sl) + .8rem); } }
 .ui.mouse :is(.bd, .mk-hit) { cursor: pointer; } .ui.mouse .bd:hover .bd-c { transform: scale(1.1); }
 
 /* ---- the moves: which way is which ----

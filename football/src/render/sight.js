@@ -13,7 +13,7 @@ function blocks(ex, ey, ez, tx, ty, tz, x, z, h, arm) {
 }
 
 export class Sight {
-  constructor(n) { this.veil = new Float32Array(n); this.turn = 0; this.side = 0.5; }
+  constructor(n) { this.veil = new Float32Array(n); this.long = new Float32Array(n); this.turn = 0; this.side = 0.5; }
 
   /**
    * How far to turn round `r`, and where in its room the lens stands (0..1, the shots call it hx), so that nobody is in the way: the
@@ -33,20 +33,22 @@ export class Sight {
     this.turn = turn; this.side = side; return this;
   }
 
-  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there, busy: a blocker or held by one. over: the whistle has gone, and a crowd around a man on the ground is what there is to see. */
-  update(dt, on, over, eye, yaw, see, all, fresh) {
-    const { veil } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? clamp(Math.hypot(a.x - eye.x, a.z - eye.z), 3, 9) : 1;
+  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there, busy: a blocker or held by one, crew: an official or somebody from the sideline, whom nobody misses: he is there or he is not, idle: the passer whose work is done, the same. over: the whistle has gone, and a crowd around a man on the ground is what there is to see. alone: he has scored, and nobody may stand before him. */
+  update(dt, on, over, eye, yaw, see, all, fresh, alone = false) {
+    const { veil, long } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? clamp(Math.hypot(a.x - eye.x, a.z - eye.z), 3, 9) : 1;
     for (let i = 0; i < veil.length; i++) {
-      const m = all[i]; let want = 0;
+      const m = all[i]; let want = 0, hides = 0;
       if (on && a && m && !m.off) {
         const x = m.x - eye.x, z = m.z - eye.z, deep = x * sx + z * sz, d = Math.hypot(x, z); let mine = false;
         for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
         if (!mine && deep > -0.6) {
-          if (!over) for (const t of see) if (t) want = Math.max(want, 0.74 * blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 0.9), t.z, m.x, m.z, m.y * 2 + 0.22, m.busy ? 0.25 : 0.95)); // (to his hips: a crouching blocker right before him hides him too)
+          if (!over || alone) for (const t of see) if (t) hides = Math.max(hides, blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 0.9), t.z, m.x, m.z, m.y * 2 + 0.22, alone || m.busy ? 0.25 : 0.95)); // (to his hips: a crouching blocker right before him hides him too)
+          // Glass men look like a mistake: whoever is not needed is there or he is not, and the others get a moment to pass by first.
+          if (hides > (m.crew && veil[i] > 0.5 ? 0.03 : 0.1)) want = alone || m.crew || d < far * 0.68 ? 1 : m.idle ? (hides > 0.3 && long[i] > 0.12 || veil[i] > 0.5 ? 1 : 0) : long[i] > 0.28 || veil[i] > 0.05 ? 0.74 * hides : 0;
           if (d < far * ((over ? 0.5 : 0.4) + (veil[i] > 0.5 ? 0.08 : 0))) want = 1; // so close to the glass that he would fill it: gone or there, never half
         }
       }
-      const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -dt * 4.5, dt * 9); // gone in a tenth of a second
+      long[i] = fresh ? 0 : hides > 0.1 ? long[i] + dt : Math.max(0, long[i] - 2 * dt); const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -dt * (over ? 9 : 4.5), dt * (over ? 18 : 9)); // gone in a tenth of a second, and after the whistle in half of that
     }
   }
 }

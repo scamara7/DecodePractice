@@ -9,13 +9,14 @@ import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup, overall } from './roster.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
 import { settle, lateGame, twoMinuteMark, overtimeDecided, isFree } from './rules.js';
-import { setKick, startKick, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
+import { setKick, startKick, climb, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
 import { kickCard } from './kickcard.js';
 import * as Coach from './decide.js';
 import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
 import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 import * as Motion from './motion.js';
+import { level } from './gameplan.js';
 import { comeUp } from './ai/between.js';
 import { honour } from './ai/after.js';
 import { tell, stepPaper, hurryPaper } from './paper.js';
@@ -233,7 +234,7 @@ export class Game {
     for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
-    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def);
+    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def); level(sim);
   }
   giveRoute(e, what) {
     const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];
@@ -297,6 +298,7 @@ export class Game {
       }
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
+      climb(this, dt);
       if (this.hasty && !this.restless()) { this.hasty = false; return this.snap(); }
       if (this.playClock <= 0 && this.mine(this.possession) && !s.practice && !sim.play.quick && !(sim.play.special && isFree(sim.play.special.kind))) return deadFoul(this, 'delay', sim.play.qb);
       const cpu = user !== this.possession || s.auto, sp = sim.play.special, moving = Motion.step(this, dt) || !!this.planned; if (this.planned && this.phaseT > 0.9) { this.move(this.planned.side, this.planned.kind); this.planned = null; }
@@ -308,8 +310,8 @@ export class Game {
   }
   /** Seconds the picture stays on the end of a play: long enough to see who is under there and what it was worth. hold: somebody shows it again. */
   rest() {
-    const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; if (s.user === null || s.auto) return 2.6; if (this.hold) return 9;
-    return !r ? 1.2 : r.why === 'touchdown' ? 2.8 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.2 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
+    const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; const td = r?.why === 'touchdown'; if (s.user === null || s.auto) return td ? 4 : 2.6; if (this.hold) return 9;
+    return !r ? 1.2 : td ? honour(this.sim)?.team === s.user ? 5 : 3.3 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.6 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {
@@ -387,7 +389,7 @@ export class Game {
     const sim = this.sim, play = sim.play, sp = play.special, o = play.offTeam, a = why === 'touchback' ? Math.max(100.5, aOf(this, z)) : aOf(this, z), spot = aOf(this, play.losZ); play.dead = true; sp.stage = 'dead'; sp.meter = false; sp.endA = a;
     const pat = sp.kind === 'pat', poss = c && why !== 'good' && why !== 'miss' ? (c.team === o ? 'A' : 'B') : null;
     const before = { kind: pat ? 'try' : sp.kind, down: this.down, spot, line: spot + this.toGoYards(), from: spot - 7.5 };
-    const facts = { why: why === 'touchdown' ? 'down' : why, a, poss, last: sp.touched && !sp.blocked ? 'B' : 'A', changed: sp.changed, landed: sp.landed, touched: sp.touched || sp.blocked, first: sp.first };
+    const facts = { why: why === 'touchdown' ? 'down' : why, a, poss, last: sp.touched && !sp.blocked ? 'B' : 'A', changed: sp.changed, landed: sp.landed, touched: sp.touched, blocked: sp.blocked, first: sp.first };
     const r = { why: why === 'touchdown' ? 'touchdown' : 'kick', yards: 0, by: c ? c.id : sp.good !== null ? sp.by : sp.retBy ?? sp.by, t: play.t, turnover: !!c && c.team !== o };
     const x = c ? c.p.x : sim.ball.p.x;
     judgement(this, before, facts, settle(before, facts), (n, card, wiped, note) => {

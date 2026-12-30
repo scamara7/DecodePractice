@@ -36,6 +36,15 @@ test('kicks: spots after touchbacks, misses and kicks that go out', () => {
   is(settle(S({ kind: 'fieldgoal', down: 4, spot: 60, from: 52.5 }), { why: 'miss', a: 103, poss: null }), { team: 'B', spot: 47.5 });
   is(settle(S({ kind: 'fieldgoal', down: 4, spot: 90, from: 82.5 }), { why: 'miss', a: 103, poss: null }), { team: 'B', spot: 20 });
 });
+test('a blocked kick: the kickers may pick it up, but they still need the line to gain; a muff beyond the line is a new series', () => {
+  const K = S({ kind: 'fieldgoal', down: 4, spot: 71, line: 75, from: 63.5 });
+  is(settle(K, { why: 'down', a: 66, poss: 'A', blocked: true }), { team: 'B', spot: 34, down: 1, turnover: 'BLOCK' });
+  is(settle(K, { why: 'down', a: 78, poss: 'A', blocked: true }), { team: 'A', spot: 78, down: 1, first: true });
+  is(settle({ ...K, down: 3 }, { why: 'down', a: 66, poss: 'A', blocked: true }), { team: 'A', spot: 66, down: 4 });
+  is(settle(K, { why: 'down', a: 60, poss: 'B', blocked: true, changed: true }), { team: 'B', spot: 40, turnover: 'BLOCK' });
+  is(settle(K, { why: 'rest', a: 58, poss: null, blocked: true }), { team: 'B', spot: 42, turnover: 'BLOCK' });
+  is(settle(S({ kind: 'punt', down: 4 }), { why: 'down', a: 82, poss: 'A', touched: true }), { team: 'A', spot: 82, first: true, turnover: 'MUFF' });
+});
 test('overtime: both teams get the ball once, a safety on the first possession ends it', () => {
   assert.equal(overtimeDecided([7, 0], [true, false]), false);
   assert.equal(overtimeDecided([7, 0], [true, true]), true);
@@ -73,6 +82,15 @@ test('every kind of kick ends with a ruling and never leaves a man or the ball o
     while (g.phase !== 'dead' && i++ < 1800) { s.step(); s.takeEvents(); if (i % 20 === 0) for (const e of s.players) assert.ok(Number.isFinite(e.p.x + e.p.z) && Math.abs(e.p.x) < 40 && Math.abs(e.p.z) < 75, `${kind} ${seed}`); }
     assert.equal(g.phase, 'dead', `${kind} ${seed} never ended`); assert.ok(g.up && g.result?.kick?.title, `${kind} ${seed}`);
   }
+});
+test('his long field goal takes no longer than a short one: the power is set before the snap, and it gets away', () => {
+  let blocked = 0, good = 0;
+  for (let seed = 1; seed <= 8; seed++) {
+    const s = new Sim({ seed, settings: { quarterLen: 900, user: 0, auto: false } }), g = s.game, thumb = (...actions) => { s.setUser({ moveX: 0, moveY: 0, sprint: 0, camYaw: 0, actions }); s.step(); }; g.blind = true; g.choice = null; g.quarter = 1; g.possession = 0; g.attack = 1; g.trying = null; g.ballX = 0; g.down = 4; g.openDrive(62); at(g, 62, 6); setKick(g, 'fieldgoal');
+    for (let i = 0; i < 30; i++) thumb(); const sp = s.play.special; assert.equal(sp.step, 'aim'); thumb('kick'); assert.equal(g.phase, 'presnap'); assert.equal(sp.step, 'power'); let i = 0; while (sp.power < 0.95 && i++ < 100) thumb(); thumb('kick'); i = 0; while (g.phase === 'presnap' && i++ < 60) thumb();
+    if (g.phase !== 'live') continue; assert.ok(sp.power > 0.9 && sp.contactAt < 1.35, `${sp.power} ${sp.contactAt}`); let done = false; while (g.phase === 'live' && i++ < 900) { const now = !done && s.play.t > sp.setAt + 0.46 * sp.sweep; if (now) done = true; thumb(...(now ? ['kick'] : [])); for (const e of s.takeEvents()) { if (e.type === 'blocked') blocked++; if (e.type === 'fieldgoal' && e.good) good++; } }
+  }
+  assert.ok(blocked <= 1, `${blocked} blocked`); assert.ok(good >= 6, `${good} good`);
 });
 test('the user is asked about a penalty against the other team, the computer answers for itself', () => {
   const s = new Sim({ seed: 4, settings: { quarterLen: 900, user: 0, auto: false } }), g = s.game; g.choice = null; g.quarter = 1; g.possession = 0; g.down = 2; g.openDrive(40); at(g, 40); g.up = null; g.playCall(); g.callPlay('O', 'stick'); let i = 0; while (g.phase !== 'presnap' && i++ < 400) s.step();

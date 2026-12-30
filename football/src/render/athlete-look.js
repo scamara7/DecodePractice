@@ -61,7 +61,7 @@ const EDGE_OF = { bolt: 'bolt', blanket: 'step', ridge: 'ridge', wave: 'wave' },
 const SPAN = [[-9, -9], [-1, 0.545], [0.225, 0.385], [0.492, 0.545], [0.275, 0.545], [0.188, 0.208], [0.488, 0.590], [0.445, 0.545]];
 
 /** Men of tools/model/face.py by tone of skin, from light to dark, and which of them look right on a heavy body. */
-const MEN = [[6, 7, 8, 9, 10, 11], [8, 10, 5], [5, 4, 0], [0, 1, 2, 3, 4]], BROAD = [2, 3, 5, 7, 11];
+const MEN = [[6, 7, 8, 9, 10, 11], [8, 10, 5], [5, 4, 0], [0, 1, 2, 3, 4]], BROAD = [2, 3, 5, 7, 11], STRONG = ['HB', 'FB', 'TE', 'DE', 'OLB', 'MLB', 'LS'];
 
 /** Face masks by position, as bits: 1 two bars and an open view, 2 three bars, 4 a closed mouth, 8 full cage. */
 const CAGE = { QB: 1, K: 1, P: 1, WR: 2, CB: 2, FS: 2, SS: 4, HB: 4, FB: 4, TE: 4, OLB: 4, MLB: 4, LS: 4, T: 8, G: 8, C: 8, DT: 8, DE: 8 };
@@ -179,9 +179,9 @@ export class LookTable {
   style(raw, put, look, { kind, bulk, sleeves, vain, rnd, seed, under, tone }) {
     const pos = look.pos || '', line = bulk > 0.62 && kind === 0, qb = pos === 'QB', age = kind ? 0.5 : 0;
     const hair = HAIR[look.hair] ?? pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.13 + age * 0.2, HAIR.short, 0.22, HAIR.fade, 0.27 - age * 0.3, HAIR.afro, kind ? 0 : 0.12, HAIR.locks, kind ? 0 : line ? 0.10 : 0.20, HAIR.rows, kind ? 0 : 0.10, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
-    // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next
-    const fat = clamp01((bulk - 0.42) / 0.5) * (kind || 'TGCDT'.includes(pos) ? 1 : 0.25);
-    raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), fat * (0.6 + 0.5 * rnd(3)), kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), VOLUME[hair] * (0.7 + 0.6 * rnd(26)));
+    // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next; who runs men over or brings them down has the thighs for it
+    const fat = clamp01((bulk - 0.42) / 0.5) * (kind || 'TGCDT'.includes(pos) ? 1 : 0.25), limbs = Math.max(fat * (0.6 + 0.5 * rnd(3)), kind === 0 && STRONG.includes(pos) ? 0.4 + 0.3 * rnd(3) : 0);
+    raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), limbs, kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), VOLUME[hair] * (0.7 + 0.6 * rnd(26)));
     raw(SLOT.face, wide(rnd(5)) * 0.8 + fat * 0.7, wide(rnd(6)) * 0.7 + (tone - 0.45) * 0.7, wide(rnd(7)), wide(rnd(8)) * 0.6 + fat * 0.9);
     let L = ARM.bare, R = ARM.bare, knee = 0, sock = 0;
     if (kind === 0) {

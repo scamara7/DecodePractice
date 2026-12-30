@@ -102,6 +102,18 @@ test('a man he points at is his: before the snap on defense, and while somebody 
   const his = sim.offense()[3]; say([{ take: his.id }]); assert.notEqual(sim.play.userDef, his.id, 'not one of the others');
 });
 
+test('on the first level the runner helps himself with his shoulder or his arm, on the others and for whoever makes his own moves he does not', () => {
+  const did = (level, own) => { const sim = scenario({ seed: 6, off: 'izr', def: 'c1', settings: { user: 0, auto: false, difficulty: level } }), L = new Set(); sim.game.snap(); for (let i = 0; i < 200 && sim.game.phase === 'live'; i++) { const c = sim.carrier(), runs = !!c?.ai.runner; sim.setUser({ ...NONE, team: 0, moveY: runs ? 1 : 0, sprint: 1, actions: own && runs ? [own] : [] }); sim.step(); if (c?.mv) L.add(c.mv.name); } return [...L]; };
+  const his = ['truck', 'stiffarm'], got = did('rookie'); assert.ok(got.length && got.every((x) => his.includes(x)), `${got}`); assert.deepEqual(did('pro'), []); assert.ok(!did('rookie', 'jukeL').some((x) => his.includes(x)));
+});
+
+test('on the first level the others see everything later, and run and hit as always; on Pro, for the computer alone and for his own men nothing is changed', () => {
+  const men = (level, more) => { const sim = scenario({ seed: 6, off: 'stick', def: 'c3sky', settings: { user: 0, auto: false, difficulty: level, ...more } }); return { sim, his: sim.offense(), theirs: sim.defense() }; }, seen = (L, k) => L.reduce((a, e) => a + e.rt[k] - e.entry.rt[k], 0) / L.length;
+  const one = men('rookie'); assert.ok(seen(one.theirs, 'awareness') < -25 && seen(one.theirs, 'zoneCover') < -20, `${seen(one.theirs, 'awareness')}`); for (const k of ['speed', 'accel', 'hitPower', 'tackle']) assert.equal(seen(one.theirs, k), 0, k); assert.equal(seen(one.his, 'awareness'), 0);
+  assert.equal(seen(men('pro').theirs, 'awareness'), 0); assert.equal(seen(men('rookie', { user: null }).theirs, 'awareness'), 0);
+  one.sim.settings.difficulty = 'pro'; scenario({ off: 'stick', def: 'c3sky', sim: one.sim }); assert.equal(seen(one.sim.defense(), 'awareness'), 0, 'and it lets go in the middle of a game');
+});
+
 /** A desk: 848 x 988, a mouse and keys. way: where the pointer is as seen from the man, beyond and under: what lies below it. */
 function desk(pads = []) {
   const G = createGlass({ w: 848, h: 988, pads }), at = { way: null, out: false, who: null }; G.input.field = { toward: (x, y, out) => (at.way ? Object.assign(out, at.way) : null), beyond: () => at.out, under: () => at.who }; return Object.assign(G, { at });
@@ -109,7 +121,7 @@ function desk(pads = []) {
 const ended = (x) => x === 'chargeEnd' || !!x.chargeEnd;
 test('the mouse alone: a click is the snap, the throw, the move and the tackle, and the pointer leads', () => {
   const G = desk(), one = new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 }), click = (x, y, b = 0, on) => { G.mouse('pointerdown', x, y, b, on); G.wait(80); G.mouse('pointerup', x, y, b); }, grass = () => G.heard.filter(([n, p]) => n === 'ui' && p.name === 'grass').length; G.root.kids = [one];
-  G.take('offPre'); G.wait(100); click(500, 700); assert.equal(grass(), 0, 'the second half of the click on the card'); G.wait(400); click(210, 340); assert.equal(grass(), 0, 'a man is meant'); click(500, 700); assert.equal(grass(), 1, 'the snap');
+  G.take('offPre'); G.wait(100); click(500, 700); assert.equal(grass(), 0, 'the second half of the click on the card'); G.wait(400); G.take('offPre'); click(210, 340); assert.equal(grass(), 0); assert.deepEqual(G.take('offPre'), [{ look: 7 }], 'a man is meant'); click(200, 250); assert.equal(grass(), 1, 'above his badge: the snap'); click(500, 700); assert.equal(grass(), 2);
   G.take('pass'); click(200, 300, 0, one); const a = G.take('pass'); assert.equal(a[0].chargeTo, 7); assert.ok(a.some(ended), 'and off it goes'); G.at.out = true; click(20, 500); assert.deepEqual(G.take('pass'), ['throwAway']); G.at.out = false;
   G.take('run'); G.at.way = { x: 0.6, y: 0.8, far: 8, right: 0.6 }; G.mouse('pointermove', 500, 500); G.mouse('pointermove', 540, 460); let c = G.input.poll('run'); assert.ok(Math.abs(c.moveX - 0.6) < 0.01 && c.sprint === 1, 'he runs to the pointer'); c.actions = []; click(540, 460); assert.deepEqual(G.take('run'), ['jukeR'], 'to the side it is on');
   G.key('keydown', 'KeyW'); G.key('keyup', 'KeyW'); c = G.input.poll('run'); assert.equal(c.moveX, 0, 'whoever steers with keys is not led by the pointer'); c.actions = [];
@@ -128,6 +140,10 @@ test('two controllers: the one he presses is his, a thing that only calls itself
   G.input.poll('run'); G.frame(); G.wait(1000); G.input.poll('run'); press(his, 0, true); let c = G.input.poll('run'); assert.ok(!c.moveX && !c.moveY, 'what lies there bent steers nobody'); assert.deepEqual(c.actions, ['stiffarm']); c.actions = []; press(his, 0, false); his.axes[1] = -1; c = G.input.poll('run'); assert.ok(c.moveY > 0.99 && !c.moveX, 'his own stick does');
   const one = make('DualSense Wireless Controller'), two = make('Xbox 360 Controller'), H = desk([one, two]); H.frame(); one.axes[1] = two.axes[1] = -1; H.wait(1000); H.input.poll('run'); one.axes[1] = two.axes[1] = 0; H.input.poll('run'); one.axes[1] = two.axes[1] = -1; let n = 0;
   for (let i = 0; i < 6; i++) { H.wait(i % 2 ? 100 : 1500); const [a, b] = i % 3 ? [one, two] : [two, one]; press(a, 1, true); n += H.take('run').length; press(b, 1, true); H.wait(16); n += H.take('run').length; press(a, 1, false); press(b, 1, false); c = H.input.poll('run'); assert.ok(c.moveY > 0.99, 'and he runs on'); n += c.actions.length; c.actions = []; } assert.equal(n, 6);
+});
+test('what he holds since before the cards or a pause counts again: a key by its repeat, a thumb as soon as it moves', () => {
+  const G = desk(), cards = (X) => { X.bus.emit('menu', { open: true }); X.bus.emit('menu', { open: false }); return X.input.poll('run').moveY; }; G.input.poll('run'); G.key('keydown', 'KeyW'); assert.equal(cards(G), 0); G.key('keydown', 'KeyW', { repeat: true }); assert.ok(G.input.poll('run').moveY > 0.9); G.key('keydown', 'Space', { repeat: true }); assert.deepEqual(G.take('run'), [], 'a move does not');
+  const P = createGlass(), on = (y) => P.fire(P.win, 'pointermove', { pointerId: 1, clientX: 90, clientY: y, pointerType: 'touch', buttons: 1 }); P.input.poll('run'); P.touch('pointerdown', 1, 90, 700); on(640); assert.ok(P.input.poll('run').moveY > 0.9); assert.equal(cards(P), 0); on(638); on(590); assert.ok(P.input.poll('run').moveY > 0.9);
 });
 test('keys that go to another window: the play waits for him, the huddle does not mind', () => {
   const G = desk(), paused = () => G.heard.filter(([n]) => n === 'pause').length; G.input.poll('offPre'); G.key('keydown', 'KeyW'); G.fire(G.win, 'blur'); assert.equal(paused(), 0);

@@ -21,9 +21,13 @@ export function refs(root) {
   return out;
 }
 
+/** The words of an element. They are changed, not exchanged: for a new child the browser goes through every :has() of the style sheets again. */
 export function textCell(el) {
-  let last;
-  return (v) => { if (v !== last) { last = v; el.textContent = v; writes++; } };
+  let last, text = null;
+  return (v) => {
+    if (v === last) return; last = v; writes++;
+    if (text && v && text.parentNode === el) text.data = v; else { el.textContent = v; text = el.firstChild; }
+  };
 }
 
 /** A number that rolls on like a counter when it changes: only transform moves, and only then. */

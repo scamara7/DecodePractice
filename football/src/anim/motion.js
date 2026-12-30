@@ -509,7 +509,7 @@ function chooseAction(e, a, dt) {
       if (lies && a.lying && a.clip) { a.act = want; return; } // already on the ground: stay as he landed
       if (lies) { const f = e.v.x * Math.sin(e.yaw) + e.v.z * Math.cos(e.yaw); a.clip = LIB.clips[f > -0.6 ? 'fallFront' : 'fallBack']; a.lying = f > -0.6 ? 'front' : 'back'; }
       else { const front = a.hadBody ? faceDown(a.bodyW) : a.lying !== 'back'; a.clip = LIB.clips[front ? 'getupFront' : 'getupBack']; face(a, e, front); a.lying = ''; }
-      a.act = want; a.mirrored = false; a.actT = 0; a.actKey = want;
+      a.act = want; a.mirrored = false; a.actT = lies ? 0 : Math.min(e.stateT, a.clip.dur / 2); a.actKey = want;
     } else a.actT = Math.min(a.clip.dur, a.actT + dt * (1 - (e.ai && e.ai.lazy || 0)));
     return;
   }
@@ -670,8 +670,8 @@ function build(e, W, dt = 0) {
   // hips over his ground point
   const sinX = Math.sin(a.leanX), sinZ = Math.sin(a.leanZ);
   const rx = (f[0] + sinX * 0.34 + a.tipX * 0.86 + a.over) * s, rz = (f[2] + sinZ * 0.34 + a.tipZ * 0.86 - a.back) * s;
-  let ry = f[1] - a.drop - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 - coil * 0.17; const seat = Math.min(f[1], 0.66); if (ry < seat) ry = seat - (seat - ry) * 0.35; // braking and cutting he sits low, but he does not sit down
-  ry = (ry + breath * 0.004 * calm) * s;
+  let ry = f[1] - a.drop - coil * 0.17; const seat = Math.min(f[1], 0.66); if (ry < seat) ry = seat - (seat - ry) * 0.35; // braking and cutting he sits low, but he does not sit down
+  ry = (ry - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 + breath * 0.004 * calm) * s;
   const bx = e.p.x + a.slipX, bz = e.p.z + a.slipZ; P[0] = bx + rx * cy + rz * sy; P[2] = bz + rz * cy - rx * sy;
   // A planted leg is never longer than it is: sink until both reach.
   let sink = 0; const give = 0.985 - 0.065 * smoothstep(0.12, 0.34, Math.abs(a.leanX)) * (1 - smoothstep(4, 7, a.speed)); // (and in a hard change of direction he keeps some bend in the knee that pushes)

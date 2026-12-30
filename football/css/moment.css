@@ -17,7 +17,7 @@
 [data-layout=tall] .mo-r b:nth-child(1) { top: 17%; } [data-layout=tall] .mo-r b:nth-child(2) { bottom: 9%; }
 @keyframes mo-l { from { transform: translateX(-4%); } to { transform: translateX(-16%); } } @keyframes mo-rr { from { transform: translateX(-24%); } to { transform: translateX(-12%); } }
 
-.mo-l { position: absolute; left: 50%; top: 38%; width: 82vw; height: 82vw; margin: -41vw 0 0 -41vw; animation: mo-logo .42s .2s cubic-bezier(.2, 1.5, .36, 1) both; } .mo-l svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 .6rem 1.1rem rgba(0, 0, 0, .42)); }
+.mo-l { --s: min(82vw, 56vh); position: absolute; left: 50%; top: min(38%, calc(62% - var(--s) / 2 + 1rem)); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); animation: mo-logo .42s .2s cubic-bezier(.2, 1.5, .36, 1) both; } .mo-l svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 .6rem 1.1rem rgba(0, 0, 0, .42)); }
 @keyframes mo-logo { from { transform: scale(2.6) rotate(-16deg); opacity: 0; } 45% { opacity: 1; } to { transform: none; } }
 .mo-w { position: absolute; left: 0; right: 0; top: 62%; display: flex; justify-content: center; font-weight: 900; font-stretch: 62%; line-height: .84; text-transform: uppercase; color: var(--fg); font-size: calc(90vw / (var(--n) * .505)); transform: skewX(-9deg); }
 .mo-w i { font-style: normal; display: block; text-shadow: 0 .05em 0 var(--dk), 0 .09em .12em rgba(0, 0, 0, .4); animation: mo-c .3s calc(.26s + var(--i) * .026s) cubic-bezier(.2, 1.5, .4, 1) both; } @keyframes mo-c { from { transform: translateY(1.1em) scaleY(1.9) skewX(-24deg); opacity: 0; } 30% { opacity: 1; } }

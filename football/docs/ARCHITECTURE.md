@@ -96,7 +96,9 @@ When `player.body` is set, `player.body.W` holds the world pose (same layout as 
 cycles (`fwd easy strut back side chop set pocket drive`, and `drop burst brake`) are blended by speed and by the way he goes relative to his hips; a foot
 that is down stays down in the world (`plant`) and is let go with a real step, never by sliding. **Trunk**: lean from the acceleration he really has,
 absorbed at every step. **Block**: `grapple.js` lets both men trade blows, `apart` keeps two helmets out of one place, `engaged.past` is the outside of a
-double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The library is written by
+double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The picture changes 1.3 seconds
+after an ordinary play, so nobody waits lying down: the heap comes apart from the top (`untangle` in `tackle.js`), and whoever is on his knees or sits rises from
+there (`rise` starts his `stateT` further on, the clip begins at the same place). The library is written by
 `tools/motion/build.mjs` from mirrored motion capture and `tools/motion/author/*.mjs`; it also writes the times of all actions (`action-times.js`).
 What to run after a change: `tests/motion`, `motion-man`, `after`, `athlete`, and `tools/bodycheck.mjs 16` (sliding feet, limbs in the turf, bodies in each other).
 
@@ -128,13 +130,15 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
 * `sim.settings`: `quick`; `defense` 'none' | 'big' (their third and fourth downs and the last twenty yards) | 'all'; `first`: somebody's very first game (four
   plays that work against a defense that sits back, no flags, weaker drives told).
 * Phase `paper` (`src/football/paper.js`): the part of their drive that he does not play comes from `quick-game.js` with the state of this game, one row after the other
-  in `g.paper`, shown by `src/ui/ticker.js`. `g.giveBack()` tells the rest of a drive that has begun. How good such a drive is goes by the level (`LIFT`).
+  in `g.paper`, shown by `src/ui/ticker.js`: five lines at most (scores, flags, sacks, third downs, long gains, how it ended), half a second each, the plays between them only
+  counted. `g.paper.ball` runs over the field, `FieldPaint.way` draws the way it has come, `Show.along` films it. When one story follows another, both together are kept short. `g.giveBack()` tells the rest of a drive that has begun. How good such a drive is goes by the level (`LIFT`).
 * `src/ui/setup.js` keeps what is played next and his record. Everybody begins as a rookie; `book(won)` makes him a pro after his second win.
 * `src/ui/spot.js`: the very first times two or three words stand where the thumb has to go, each until he has done it once (`env.learned`).
 * `HASTE` in `src/app/app.js`: how fast the game runs (1, 1.15, 1.25). A pass play gets a third of that, somebody new less.
 * After the game: `src/app/story.js` (headline, three figures, the man of the game, the play worth seeing again) and `src/ui/screens/post.js`.
 * A place for something of the day: `dailyTile(env, bus, nav, where)` in `src/ui/screens/daily.js` returns `{ el, update?(model) }` or null; where is 'title' or 'post'.
 `tests/tempo.test.mjs` counts the taps and the seconds.
+Menus are walked through with arrows, the cross or a stick (`src/ui/focus.js`): everything that can be pressed carries `data-focus`, what a button does at once `data-pad`.
 
 ## User commands (`sim.setUser(cmd)` once per tick)
 
@@ -149,6 +153,8 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
 Actions: `snap nextRead prevRead {look:id} chargeStart {chargeTo:id, stay, tap, finger} chargeEnd {chargeEnd:{x,y}} chargeCancel throwAway tuck keep
 pumpfake skill (the right move) lower (truck, or dive near a line) jukeL jukeR spin stiffarm truck hurdle dive slide switch switchL switchR {take:id}
 tackle hitstick strip swat pick catchHigh catchSecure catchRun fairCatch kickAim{v} kickPower kickSwing motion motionL motionR`.
+What a level changes: how wide the right moment is (`EASY` in src/sim/timing.js), and on 'rookie' also that the computer's men see everything later
+(`level()` in src/football/gameplan.js: what they read, never how they run or hit) and that his runner helps himself (`help()` in src/sim/user.js).
 When a move is worth something is written in src/sim/timing.js; `input.field` (src/app/app.js) tells the mouse what lies under it on the grass.
 
 ## HUD model (what the UI is given each frame)

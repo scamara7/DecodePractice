@@ -225,7 +225,7 @@ export function createUI(rootElement, bus) {
       if (root.dataset.device !== kind) root.dataset.device = kind; root.dataset.brand = env.brand;
       env.keysVersion++; screens.relayout();
     }),
-    bus.on('pad', ({ on, brand, mine }) => { env.lost = !on && !!mine; if (on) toast('Controller ready'); if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
+    bus.on('pad', ({ on, brand, mine }) => { env.lost = !on && !!mine; if (on) { const deaf = navigator.userActivation && !navigator.userActivation.hasBeenActive; toast(deaf ? 'Controller ready. Click once for the sound' : 'Controller ready', deaf ? 5 : 2.6); } if (on && brand && env.device !== 'pad') root.dataset.brand = env.brand = brand; }),      // the drawn controller looks like his before he has touched it
     bus.on('hand', ({ mouse }) => { env.mouse = mouse; }), bus.on('keymap', (keys) => { env.keys = { ...env.keys, ...keys }; env.keysVersion++; }), bus.on('padmap', (pads) => { env.pads = { ...env.pads, ...pads }; env.keysVersion++; }),
     bus.on('ui', ({ name }) => command(name)),
     bus.on('act', ({ name, id }) => {
@@ -234,6 +234,7 @@ export function createUI(rootElement, bus) {
     }),
     bus.on('hotRoute', () => tips.did('hotRoute')), bus.on('callPlay', () => tips.did('call')),
     bus.on('nav', ({ dir, btn }) => {
+      if (btn && screens.press(btn)) return; // the page is waiting for a button
       if (model?.two && !screens.open) { command(btn === 'Y' ? 'two' : 'next'); return; } // his touchdown is shown again: Y asks for two, everything else goes on
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }

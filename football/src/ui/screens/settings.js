@@ -3,7 +3,7 @@
 // the pixels the screen has, so "resolution" is something you can see and not a word.
 import { node, refs, htmlCell, textCell, scaleCell, clamp } from '../dom.js';
 import { CAMERAS, DEFAULT_SETTINGS } from '../model.js';
-import { CONTROLS, GROUPS, conflicts, defaultKeys, keyName, saveKeys, CONTROL } from '../../input/bindings.js';
+import { CONTROL, CONTROLS, GROUPS, conflicts, defaultKeys, defaultPads, keyName, movable, rebind, saveKeys, savePads } from '../../input/bindings.js';
 import { padGlyph } from '../prompts.js';
 import { segment, field, toggle, slider } from '../widgets.js';
 import { rulerSVG } from '../ruler.js';
@@ -63,17 +63,17 @@ export function createSettings(env, bus) {
       row('Handling', segment('handling', [{ id: 'quick', label: 'Quick' }, { id: 'real', label: 'Real' }], s.handling), s.handling === 'real' ? 'The man you steer starts, stops and cuts as his ratings allow.' : 'The man you steer starts, stops and cuts better than his ratings. His top speed stays his own.');
       row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
       row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
-      row('Show the controller', toggle('showPad', s.showPad), 'Draws your gamepad in the corner with every press. For streams, clips and learning the buttons.');
+      row('Show the controller', toggle('showPad', s.showPad), 'Draws your controller in the corner with every press. For streams, clips and learning the buttons.');
       row('Tips you have had', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
-      r.fields.append(node('<h3 class="keys-h">Keyboard and gamepad</h3>'));
+      r.fields.append(node('<h3 class="keys-h">Keyboard and controller</h3>'));
       for (const g of GROUPS) {
         const list = CONTROLS.filter((c) => c.group === g.id);
         r.fields.append(node(`<div class="keys"><h4>${g.label}</h4>${list.map((c) => {
           const clash = conflicts(env.keys, c.id, env.keys[c.id]);
-          return `<button class="key-row${asking === c.id ? ' ask' : ''}" data-key="${c.id}" data-focus><span>${c.label}${clash.length ? `<em>Same key as ${CONTROL[clash[0]].label.toLowerCase()}</em>` : ''}</span>${asking === c.id ? '<b>Press a key</b>' : `<kbd class="kb">${keyName(env.keys[c.id])}</kbd>`}${padGlyph(c.pad, env.brand)}</button>`;
+          return `<button class="key-row${asking === c.id ? ' ask' : ''}" data-key="${c.id}" data-focus><span>${c.label}${clash.length ? `<em>Same key as ${CONTROL[clash[0]].label.toLowerCase()}</em>` : ''}</span>${asking === c.id ? `<b>Press a ${env.device === 'pad' ? 'button' : 'key'}</b>` : `<kbd class="kb">${keyName(env.keys[c.id])}</kbd>`}${padGlyph(env.pads[c.id], env.brand)}</button>`;
         }).join('')}</div>`));
       }
-      r.fields.append(node('<button class="tool ink wide" data-cmd="keys" data-focus>Put the keys back</button>'));
+      r.fields.append(node('<button class="tool ink wide" data-cmd="keys" data-focus>Put them all back</button>'));
     },
   };
 
@@ -96,6 +96,7 @@ export function createSettings(env, bus) {
   }
 
   function setKeys(keys) { env.keys = keys; saveKeys(keys); bus.emit('keymap', keys); asking = null; draw(); }
+  function setPads(pads) { env.pads = pads; savePads(pads); bus.emit('padmap', pads); asking = null; draw(); }
   // Capture phase, so the key being chosen never also moves the focus or closes the page.
   const choose = (e) => {
     if (!asking) return;
@@ -110,8 +111,8 @@ export function createSettings(env, bus) {
     if (!b) return;
     const d = b.dataset;
     if (d.tab) { tab = d.tab; asking = null; r.fields.scrollTop = 0; } else if (d.set) send(d.set, BOOLS.has(d.set) ? d.val === '1' : NUMBERS.has(d.set) ? +d.val : d.val);
-    else if (d.key) asking = asking === d.key ? null : d.key;
-    else if (d.cmd === 'keys') { setKeys(defaultKeys()); return; } else if (d.cmd === 'hints') { env.tips.reset(); b.textContent = 'They are back'; return; } else return;
+    else if (d.key) asking = asking === d.key || env.device === 'pad' && !movable(CONTROL[d.key]) ? null : d.key;
+    else if (d.cmd === 'keys') { setKeys(defaultKeys()); setPads(defaultPads()); return; } else if (d.cmd === 'hints') { env.tips.reset(); b.textContent = 'They are back'; return; } else return;
     bus.emit('sound', { name: 'move' });
     draw();
   });
@@ -124,6 +125,7 @@ export function createSettings(env, bus) {
       if (m.settings) for (const k in sliders) if (m.settings[k] !== undefined && m.settings[k] !== s[k]) { s[k] = m.settings[k]; sliders[k].set(s[k]); }
       wait -= dt; if (wait <= 0) { wait = 0.25; measure(m.settings?.draw); }
     },
+    press(btn) { if (!asking || env.device !== 'pad') return false; setPads(rebind(env.pads, asking, btn)); return true; }, // a pad chooses its button the same way
     back() { if (asking) { asking = null; draw(); return true; } return false; },
     step(d) { const i = TABS.findIndex((t) => t[0] === tab); tab = TABS[(i + d + TABS.length) % TABS.length][0]; asking = null; r.fields.scrollTop = 0; draw(); },
   };

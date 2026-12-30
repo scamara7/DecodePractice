@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createGlass, El } from '../tools/play/glass.js';
 import { scenario } from '../src/football/scenario.js';
 import { threat } from '../src/sim/timing.js';
+import { defaultPads, rebind } from '../src/input/bindings.js';
 
 const TICK = 1000 / 60, NONE = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, glass: true };
 /** A play that is on, with fingers on it. mode(sim) says what the interface would show. */
@@ -114,8 +115,23 @@ test('the mouse alone: a click is the snap, the throw, the move and the tackle, 
   G.key('keydown', 'KeyW'); G.key('keyup', 'KeyW'); c = G.input.poll('run'); assert.equal(c.moveX, 0, 'whoever steers with keys is not led by the pointer'); c.actions = [];
   G.take('def'); G.at.who = 'ball'; G.mouse('pointerdown', 400, 400); assert.equal(G.input.poll('def').chase, true, 'held on the ball he goes after it'); G.mouse('pointerup', 400, 400); G.take('def'); click(400, 400, 2); assert.ok(G.take('def').includes('hitstick')); G.at.who = 5; G.wait(400); G.take('def'); click(300, 300); assert.deepEqual(G.take('def'), [{ take: 5 }]);
 });
+test('a pad\'s buttons can be changed: whoever had the button takes the old one, and the sprint, the sticks and Start stay', () => {
+  const pads = defaultPads(), a = rebind(pads, 'spin', 'Y'); assert.equal(a.spin, 'Y'); assert.equal(a.hurdle, 'B', 'the hurdle gets what the spin had'); assert.equal(a.catchHigh, 'Y', 'another moment is not touched'); assert.equal(pads.spin, 'B');
+  for (const [id, btn] of [['spin', 'START'], ['truck', 'RT'], ['jukeL', 'A'], ['sprint', 'A']]) assert.equal(rebind(pads, id, btn), pads, `${id} on ${btn}`);
+});
 test('a page that may not look at the controllers plays on with keys', () => {
   const G = createGlass({ pads: null }); G.fire(G.win, 'gamepadconnected'); G.frame(); G.input.poll('offPre'); G.key('keydown', 'Space'); assert.deepEqual(G.take('offPre'), ['snap']);
+});
+test('two controllers: the one he presses is his, a thing that only calls itself one is nobody\'s, and one that is listed twice does nothing twice', () => {
+  const make = (id, axes = [0, 0, 0, 0]) => ({ connected: true, id, axes, buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }), press = (p, b, on) => { p.buttons[b].value = +on; p.buttons[b].pressed = on; };
+  const odd = make('HID device', [-1, -1, 1, 0]), his = make('Xbox 360 Controller'), G = desk([odd, his]);
+  G.input.poll('run'); G.frame(); G.wait(1000); G.input.poll('run'); press(his, 0, true); let c = G.input.poll('run'); assert.ok(!c.moveX && !c.moveY, 'what lies there bent steers nobody'); assert.deepEqual(c.actions, ['stiffarm']); c.actions = []; press(his, 0, false); his.axes[1] = -1; c = G.input.poll('run'); assert.ok(c.moveY > 0.99 && !c.moveX, 'his own stick does');
+  const one = make('DualSense Wireless Controller'), two = make('Xbox 360 Controller'), H = desk([one, two]); H.frame(); one.axes[1] = two.axes[1] = -1; H.wait(1000); H.input.poll('run'); one.axes[1] = two.axes[1] = 0; H.input.poll('run'); one.axes[1] = two.axes[1] = -1; let n = 0;
+  for (let i = 0; i < 6; i++) { H.wait(i % 2 ? 100 : 1500); const [a, b] = i % 3 ? [one, two] : [two, one]; press(a, 1, true); n += H.take('run').length; press(b, 1, true); H.wait(16); n += H.take('run').length; press(a, 1, false); press(b, 1, false); c = H.input.poll('run'); assert.ok(c.moveY > 0.99, 'and he runs on'); n += c.actions.length; c.actions = []; } assert.equal(n, 6);
+});
+test('keys that go to another window: the play waits for him, the huddle does not mind', () => {
+  const G = desk(), paused = () => G.heard.filter(([n]) => n === 'pause').length; G.input.poll('offPre'); G.key('keydown', 'KeyW'); G.fire(G.win, 'blur'); assert.equal(paused(), 0);
+  G.input.poll('run'); G.key('keydown', 'KeyW'); assert.ok(G.input.poll('run').moveY > 0); G.fire(G.win, 'blur'); assert.equal(paused(), 1); assert.equal(G.input.poll('run').moveY, 0, 'and he does not run on by himself');
 });
 test('a controller: the stick at its edge is a sprint, and one that drops out in the middle of a play lets everything go', () => {
   const pad = { connected: true, id: 'Xbox Wireless Controller', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }, pads = [pad], G = desk(pads); G.root.kids = [new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 })]; G.frame();

@@ -4,7 +4,7 @@
 //
 // It looks at the pad itself instead of asking the input code, so it shows what the thumbs do and not what became of it.
 import { node, refs } from './dom.js';
-import { PAD, awake, plugged } from '../input/bindings.js';
+import { PAD, awake, grip, plugged } from '../input/bindings.js';
 import { padGlyph } from './prompts.js';
 
 const FACE = { A: [0, 25], B: [25, 0], X: [-25, 0], Y: [0, -25] };
@@ -60,7 +60,7 @@ export function createPadView(env, bus) {
     el,
     /** Called every frame, before the input code reads the same pad: want = the setting. */
     update(m, dt, want, menu) {
-      const gp = want ? plugged().find((g) => g && g.connected && g.buttons.length >= 10) : null, see = !!gp;
+      const gp = want && plugged()[grip.at] || null, see = !!gp;
       if (see !== shown) { shown = see; el.hidden = !see; } if (!see) return;
       t += dt; if (env.brand !== brand) look(env.brand); mode = menu ? 'menu' : m.hands || m.mode; fit(); if (mode === 'def' || mode === 'defPre') side = 'D'; else if (['pass', 'offPre', 'mesh', 'rpo'].includes(mode)) side = 'O';
       const list = menu ? null : awake(mode, side); fresh = false;

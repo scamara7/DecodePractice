@@ -3,6 +3,7 @@
 //   node tools/play.mjs scout --seeds 1-12 [--seconds 70]          plays without painting and tells what happened, one line per play
 //   node tools/play.mjs shots --seed 4 --at 12.5,18,31 --out dir   single pictures at those seconds
 //   node tools/play.mjs strip --seed 4 --plays 3 --out dir [--every 0.4] [--touch]   whole plays, a picture every 0.4 s from the snap until the card is up; --touch: the picture a phone shows
+//   node tools/play.mjs moment --seed 4 --seconds 90 [--n 3] [--big 0.3] --out dir    the next big hits as the player sees them, from the contact until the replay is over
 //   node tools/play.mjs film  --seed 4 --from 8 --to 68 --out a.mp4 [--fps 60]   every picture painted in full, however long it takes
 //
 // Common: --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
@@ -35,12 +36,13 @@ try {
     const TELL = new Set(['throw', 'catch', 'drop', 'breakup', 'intercept', 'incomplete', 'breakTackle', 'miss', 'juke', 'spin', 'hurdle', 'stiffarm', 'fumble', 'sack', 'hit', 'touchdown']), ear = app.audio && app.audio.event;
     if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
     FILM.begin = async (seed) => {
+      P.on = false;                                    // while the game is being set up time runs as usual
       app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60));
       P.take(); P.plug(); FILM.pilot = createPilot(app, P, { seed: seed * 7 + 1, calls: o.calls, defense: o.defense, show: o.show, diary: o.diary }); FILM.plays.length = 0; FILM.n = 0; FILM.last = -1;
       if (o.start !== 'kickoff') { // straight to the first snap of a drive: the coin and the kick are played by the rules, only faster
         const want = o.start === 'offense'; let guard = 0; while (guard++ < 60000) { const g = window.PL.sim.game; if (g.phase === 'playcall' && (g.possession === o.user) === want && !app.show.scene && !window.PL.sim.play.special?.kind) break; FILM.frame(true); if (FILM.where && false) break; }
       }
-      FILM.n = 0; FILM.pilot.log.length = 0;
+      FILM.n = 0; FILM.sound.length = 0; FILM.pilot.log.length = 0;
     };
     FILM.frame = (hidden) => { blind = !!hidden; if (o.touch && app.ui.root.dataset.device !== 'touch') app.bus.emit('device', { kind: 'touch' }); P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
     FILM.run = (n, hidden) => { for (let i = 0; i < n; i++) FILM.frame(hidden); return FILM.n; };
@@ -60,6 +62,14 @@ try {
         await run(2, false); const name = `${seed}-${String(g.no).padStart(2, '0')}-${g.ph === 'presnap' ? 'a' : g.ph === 'live' ? 'b' : 'c'}${(g.ph === 'live' ? g.t : g.pt).toFixed(1).padStart(4, '0')}`; fs.writeFileSync(`${out}/${name}.jpg`, await picture()); await run(every - 2, true);
         if (done === last && g.ph === 'dead' && g.pt + 0.4 > after && !g.replay) break;
       } for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${p.n}. ${p.down}. down ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s | ${p.did}`);
+    }
+    else if (mode === 'moment') { // plays on without painting until somebody is hit hard enough, and paints what the player sees from then on
+      const out = arg('out', '.'), last = +arg('n', 3); fs.mkdirSync(out, { recursive: true }); let done = 0, left = Math.round(secs * FPS);
+      while (done < last && left > 0) {
+        const e = await tab.evaluate(([n, big]) => { const F = window.FILM; for (let i = 0; i < n; i++) { const k = F.sound.length; F.frame(true); for (let j = k; j < F.sound.length; j++) { const x = F.sound[j].event; if (x.type === 'impact' && x.big >= big) return { ...x, n: i }; } } return null; }, [Math.min(300, left), +arg('big', 0.3)]); left -= e ? e.n + 1 : 300; if (!e) continue;
+        const name = `${out}/${seed}-${String(++done).padStart(2, '0')}-${e.name.replace(/ /g, '')}`; let k = 0, n = 0; const shot = async (to) => { if (to - n > 2) await run(to - n - 2, true); await run(Math.min(2, to - n), false); n = to; fs.writeFileSync(`${name}-${String(k++).padStart(2, '0')}.jpg`, await picture(90)); };
+        for (const t of [2, 5, 10, 16, 23, 31, 40, 50, 62, 78, 96, 116]) await shot(t); for (let i = 0; i < 40; i++) { const r = await tab.evaluate(() => !!window.PL.app.replay); if (r) await shot(n + 16); else if (i > 9) break; else { await run(10, true); n += 10; } } say(name, e.big.toFixed(2), k, 'pictures');
+      }
     }
     else if (mode === 'film') {
       const from = Math.round(+arg('from', 0) * FPS), to = Math.round(+arg('to', 10) * FPS), out = arg('out', 'film.mp4'); await run(Math.max(0, from - 30), true); await run(Math.min(30, from), false); await tab.evaluate(async () => { window.FILM.sound.length = 0; await window.PL.app.audio.record(); });

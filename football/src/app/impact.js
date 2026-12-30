@@ -32,15 +32,21 @@ export class Impact {
     return this.rate = this.slow ? THIRD + (1 - THIRD) * smoothstep(this.slow, this.slow + BACK, t) : 1;
   }
 
-  /** The lens after the director has placed it: thrown along with the force, a little closer for as long as it is slow. */
+  /** The lens after the director has placed it: thrown along with the force; as long as it is slow it comes closer and turns to the man who was hit. */
   lens(cam, dt) {
     if (this.lensT > 1.6) return; const t = this.lensT += dt, shake = this.app.settings.shake ?? 1, kick = this.k * shake * 0.42 * clamp01(t / 0.035) * Math.exp(-7 * t) * Math.cos(9 * t), hold = this.still + this.slow, near = this.k * this.wide * smoothstep(0, 0.1, t) * (1 - smoothstep(hold, hold + 0.6, t));
-    cam.position.x += this.nx * kick; cam.position.z += this.nz * kick; cam.position.y -= 0.35 * kick; cam.fov *= 1 - 0.2 * near; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.position.x += this.nx * kick; cam.position.z += this.nz * kick; cam.position.y -= 0.35 * kick;
+    const h = this.best, p = h && this.app.spots[h.on], turn = this.slow && p ? 0.6 * near : 0; if (turn > 0.01) { const q = this.q ||= cam.quaternion.clone(); q.copy(cam.quaternion); cam.lookAt(p.x, Math.max(0.9, p.y), p.z); q.slerp(cam.quaternion, turn); cam.quaternion.copy(q); }
+    cam.fov *= 1 - 0.2 * near; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
-  /** The names that stand in the picture now, for src/ui/hits.js. */
+  /** The biggest hit of this play, or null. */
+  of(playNo) { return this.play === playNo ? this.best : null; }
+
+  /** The names that stand in the picture now, for src/ui/hits.js. In a replay it is one, in the corner, from the contact on. */
   model(hud) {
-    const out = this.tags; out.length = 0; if (this.app.film || this.app.replay || this.app.screen !== 'game') return out;
+    const out = this.tags, { replay: R, film, screen } = this.app; out.length = 0; if (film || screen !== 'game') return out;
+    if (R) { const h = R.hit; if (h && R.clips[R.i]?.hit && R.t >= h.at) out.push(h.tag ||= { corner: true, name: h.name, n: 1, value: Math.round(h.force), unit: `lb at ${Math.round(h.mph)} mph`, left: 9 }); return out; }
     for (const h of this.list) { const q = hud.project(h.x, h.y + 1.25, h.z, h.q ||= {}); if (q.front) { h.sx = q.x; h.sy = q.y; h.left = h.life - (this.clock - h.at); out.push(h); } }
     if (out.length) hud.m.keep = hud.kept(this.app.session); return out;
   }

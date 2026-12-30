@@ -31,7 +31,7 @@ export function createCallSheet(env, bus) {
     <div class="hand" data-ref="hand"></div>
     <button class="turn r" data-turn="1" aria-label="More plays">${icon('next')}</button>
     <p class="leaf" data-ref="leaf"></p></section>`), go = node(`<button class="go">${hint('A', 'Space')}<b>Snap</b><span></span></button>`);
-  const r = refs(el), called = textCell(go.lastElementChild), ready = classCell(go, 'show');
+  const r = refs(el), called = textCell(go.lastElementChild), ready = classCell(go, 'show'), corner = classCell(go, 'low');
   const c = { was: htmlCell(r.was), hasWas: classCell(r.was, 'on'), tone: attrCell(r.was, 'data-tone'), tabs: htmlCell(r.tabs), hand: htmlCell(r.hand), leaf: htmlCell(r.leaf), show: classCell(el, 'show'), flip: classCell(r.flip, 'on'), side: attrCell(el, 'data-side'), many: classCell(el, 'many') };
   const tos = [...r.tos.children].map((e) => classCell(e, 'used'));
   let sheet = null, sheetKey = '', groups = [], tab = 0, flip = false, leaf = 0, from = null, swiped = 0, spot = null, at = 0;
@@ -65,10 +65,10 @@ export function createCallSheet(env, bus) {
   }
   function group(i) { const d = i - tab; tab = (i + groups.length) % groups.length; leaf = 0; render(); deal(d); }
   function toggleFlip() { flip = !flip; render(); bus.emit('sound', { name: 'move' }); }
-  /** The call. The Snap button lies where the card was, as large as the card. */
+  /** The call. The Snap button lies where the card was, as large as the card: the same thumb, the same spot. On a screen that is wider than high the cards lie across the men: there it waits in the corner where the left thumb rests. */
   function call(b) {
-    const q = b.getBoundingClientRect(), o = env.root.getBoundingClientRect(); spot = sheet.side === 'O' && env.device !== 'pad' ? groups[tab].items.find((x) => x.play.id === b.dataset.play)?.play : null; at = performance.now();
-    if (spot) { go.style.cssText = `left:${q.left - o.left}px;top:${q.top - o.top}px;width:${q.width}px;height:${q.height}px`; called(spot.name); }
+    const q = b.getBoundingClientRect(), o = env.root.getBoundingClientRect(), low = env.layout.kind !== 'tall'; spot = sheet.side === 'O' && env.device !== 'pad' ? groups[tab].items.find((x) => x.play.id === b.dataset.play)?.play : null; at = performance.now();
+    if (spot) { corner(low); go.style.cssText = low ? '' : `left:${q.left - o.left}px;top:${q.top - o.top}px;width:${q.width}px;height:${q.height}px`; called(spot.name); }
     bus.emit('sound', { name: 'select' }); bus.emit('callPlay', { id: b.dataset.play, flip });
   }
 
@@ -89,7 +89,7 @@ export function createCallSheet(env, bus) {
       sheet = s; was(m.last); tos.forEach((t, i) => t(i >= m.game.timeouts[m.userTeam ?? 0]));
     } else if (sheet) sheet = null;
     c.show(!!s); if (spot && !s && m.mode !== 'offPre' && performance.now() - at > 400) spot = null;
-    ready(!blocked && !!spot && !s && m.mode === 'offPre' && !env.more); env.snapAt = go.classList.contains('show');
+    const on = !blocked && !!spot && !s && m.mode === 'offPre' && !env.more; ready(on); env.snapAt = on; env.places.set('go', on ? go.style.cssText || 'corner' : '', go);
   }
   return {
     el, go, update, toggleFlip,

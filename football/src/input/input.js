@@ -27,6 +27,7 @@ import { loadSettings } from '../config.js';
 import { feelOf, TICK } from './feel.js';
 
 const DEAD = 0.16;               // of a stick's travel; a pad's own is a setting, for no two are worn alike
+const ALL_THE_WAY = 0.92;        // of that same stick, dead zone taken out: from here on he runs as fast as he can
 const THUMB = [0.07, 0.70];      // the drawn stick: it stands where the thumb came down, so nothing has to be hidden, and two thirds of the way is all he has
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
 const TAP_MS = 280, HOLD_MS = 150, TWICE_MS = 130; // a second tap comes that soon after the first, or it is another one
@@ -55,7 +56,7 @@ const MENU_KEYS = {
 };
 const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT', Digit6: 'RT', KeyT: 'BACK' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
 const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
-const SONY = /054c|playstation|dualshock|dualsense|wireless controller/i;
+const SONY = /054c|playstation|dualshock|dualsense|^wireless controller/i; // (Sony's own call themselves nothing but "Wireless Controller", one from Microsoft "Xbox Wireless Controller")
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -337,6 +338,7 @@ export function createInput(canvas, uiRoot, bus) {
       if (!simple()) { if (mk) act('look', +mk.dataset.look); charge(true, 'mouse'); return; }
       const id = mk ? +mk.dataset.look : nearMan(x, y)?.id; if (id !== undefined) { charge(true, 'mouse', id); return; } if (field?.beyond(x, y)) { act('throwAway'); return; }
     } else if (mk) { act('look', +mk.dataset.look); return; }
+    if (M === 'offPre') { if (now() - modeAt > SETTLE.offPre && !nearMan(x, y)) bus.emit('ui', { name: 'grass' }); return; } // a click beside everything: the snap, or away with the list that lies open
     if (M === 'def' || M === 'defPre') { const who = field?.under(x, y); if (who === 'ball') { if (M === 'def') mouse.does = 'hunt'; } else if (who !== null && who !== undefined) { act('take', who); return; } }
     if (M === 'run') { if (byKeys() || leads()) { sidestep(); return; } mouse.click = true; } // whoever is on his way there already need not wait for the button to come up
     if (!mouse.does && LEADS.has(mode)) mouse.does = 'run';
@@ -436,7 +438,7 @@ export function createInput(canvas, uiRoot, bus) {
       const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; }
       if (held.has(keys.sprint) || n && !AIMS.has(mode)) sprint = 1;                    // a key is all the way, and with no finger to spare for speed he runs: only a passer keeps his feet unless he is told
       if (!n && device === 'keys' && (mouse.does === 'run' && seen() && way.far > 0.8 || leads())) { x = way.x; y = way.y; if (!AIMS.has(mode) || way.far > 5) sprint = 1; }
-      if (pad.on && Math.hypot(pad.lx, pad.ly) > Math.hypot(x, y)) { x = pad.lx; y = -pad.ly; }
+      if (pad.on && Math.hypot(pad.lx, pad.ly) > Math.hypot(x, y)) { x = pad.lx; y = -pad.ly; if (Math.hypot(x, y) > ALL_THE_WAY && !AIMS.has(mode)) sprint = 1; } // whoever pushes the stick to its edge wants to run; the trigger does it too, for hands that are used to holding it
       sprint = Math.max(sprint, pad.on ? pad.sprint : 0);
       for (const p of pointers.values()) {
         if (p.kind === 'stick') { shape((p.x - p.x0) / p.R, (p.y - p.y0) / p.R, v3, ...THUMB); x = v3[0]; y = -v3[1]; if (p.full || !AIMS.has(mode)) sprint = 1; } // a thumb has nothing free to hold for speed: he always runs as fast as it pushes
@@ -447,7 +449,6 @@ export function createInput(canvas, uiRoot, bus) {
       }
       if (tapped.at > 0 && t - tapped.at > TWICE_MS) { tapped.at = -1e9; if (mode === 'run') act('skill'); }
       if (!steered && Math.hypot(x, y) > 0.3 && STICKY.has(mode)) { steered = true; bus.emit('act', { name: 'stick', device }); }
-      if (set.autoSprint && device === 'pad' && (x || y)) sprint = sprint > 0 ? 0 : 1;
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }
     cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.real = set.handling === 'real'; cmd.glass = device !== 'pad'; cmd.easy = simple();

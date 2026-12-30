@@ -160,6 +160,7 @@ export class App {
     on('school', async (o) => { await this.stands(); const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { this.paused = false; this.ui?.show('game'); });
+    on('pad', (p) => { if (!p.on && p.mine && this.session?.sim.game.phase !== 'final') b.emit('pause'); }); // the battery is flat or the plug came out: nobody runs on without him
     on('quit', () => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = taught ? 'school' : back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
     on('teach', ({ id }) => { this.teach = id; });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });

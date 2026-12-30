@@ -8,7 +8,7 @@ import { PART } from './body.js';
 
 const R = (e, k, d = 65) => ((e.rt && e.rt[k]) ?? d) / 100;
 /** Seconds after which a man who had it under him and lost it may try again, how near his chest or his arms have to come, and how long it may go on. */
-const AGAIN = 0.35, REACH = 0.40, LONG = 3.5;
+const AGAIN = 0.35, REACH = 0.40, LONG = 2;
 /** With an opponent two steps away: who would rather pick it up and run than fall on it. */
 const SCOOP = { OT: 0.05, OG: 0.05, C: 0.05, DT: 0.12, DE: 0.3, QB: 0 };
 
@@ -44,12 +44,14 @@ export function scramble(sim) {
     if (e.state !== 'up' || b.p.y > 1.2) continue; const x = b.p.x - e.p.x, z = b.p.z - e.p.z, D = hypot2(x, z) || 1e-3; if (D > 2.4) continue;
     let rival = 9; for (const o of sim.players) if (o.team !== e.team && o.onField && o.state !== 'down') rival = Math.min(rival, hypot2(o.p.x - b.p.x, o.p.z - b.p.z));
     if (rival > 3.2 || rival > 1.7 && (e.ai.scoop ??= sim.rng.phys.chance(SCOOP[e.pos] ?? 0.55))) { if (D < 0.6 && grab(sim, e, 0.62 + 0.3 * R(e, 'hands', 50))) return; continue; }
-    const into = (e.v.x * x + e.v.z * z) / D; if (D < 0.75 + 0.17 * clamp(into, 0, 6)) pounce(sim, e, x / D, z / D, into);
+    const into = (e.v.x * x + e.v.z * z) / D; if (D < 0.75 + 0.17 * clamp(into, 0, 6)) pounce(sim, e, x / D, z / D, D);
   }
 }
-/** Chest first on top of it, with both arms. */
-function pounce(sim, e, x, z, into) {
-  const b = makeBody(sim, e), j = e.mass * clamp(3.1 - 0.25 * into, 1.2, 3.1); setState(e, 'falling'); e.act = null; e.hurry = 1.1; gather(b); b.blow(x * j, -e.mass * 0.7, z * j, e.p.x, 1.25 * e.ph.scale, e.p.z, 0.2); e.ai.grabAt = sim.t + 0.12;
+/** Chest first on top of it, with both arms: as fast as he has to be to come down on it and not two steps behind, whatever he ran with. D: how far off it is. */
+function pounce(sim, e, x, z, D) {
+  const b = makeBody(sim, e), rx = sim.ball.v.x, rz = sim.ball.v.z, t = 0.42, m = e.mass; setState(e, 'falling'); e.act = null; e.hurry = 1.1; gather(b);
+  const vx = clamp(x * (D - 0.25) / t + rx, -5, 5) - e.v.x, vz = clamp(z * (D - 0.25) / t + rz, -5, 5) - e.v.z, turn = 1.9 * m;
+  b.blow(vx * m + x * turn, -m * 0.7, vz * m + z * turn, e.p.x, 1.25 * e.ph.scale, e.p.z, 0.2); b.blow(-x * turn, 0, -z * turn, e.p.x, 0.25 * e.ph.scale, e.p.z, 0.3); e.ai.grabAt = sim.t + 0.12;
 }
 /** He has it, or it squirts out again. */
 function grab(sim, e, p) {

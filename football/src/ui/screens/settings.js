@@ -11,7 +11,7 @@ import { footer } from '../screens.js';
 
 const TABS = [['picture', 'Picture'], ['game', 'Game'], ['sound', 'Sound'], ['controls', 'Controls']];
 const TIERS = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
-const BOOLS = new Set(['dynamicRes', 'speedNotes', 'readClock', 'openness', 'art', 'autoSprint', 'haptics', 'leftHanded', 'showPad']);
+const BOOLS = new Set(['dynamicRes', 'speedNotes', 'readClock', 'openness', 'art', 'haptics', 'leftHanded', 'showPad']);
 const NUMBERS = new Set(['fps']);
 
 export function createSettings(env, bus) {
@@ -52,7 +52,6 @@ export function createSettings(env, bus) {
       row('Brackets show who is open', toggle('openness', s.openness), 'Off: only on the man you are looking at.');
       row('Routes on the field', toggle('art', s.art), 'Drawn on the grass until the ball is snapped.');
       row('Tips', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Every play' }, { id: 'off', label: 'Never' }], s.hints));
-      row('Sprint without holding', toggle('autoSprint', s.autoSprint));
     },
     sound() {
       row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. Words only writes what they say under the score.');

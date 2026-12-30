@@ -116,7 +116,7 @@ export const START = {
  "src/render/athlete-parts.js": 4131,
  "src/render/athlete-rig.js": 5816,
  "src/render/athlete-shader.js": 28855,
- "src/render/athlete.js": 16484,
+ "src/render/athlete.js": 16634,
  "src/render/ball.js": 5605,
  "src/render/crowd-fan.js": 2644,
  "src/render/crowd-people.js": 5469,

@@ -27,12 +27,14 @@ export const TIERS = {
     dpr: 2, pixels: 5.0e6, least: 0.6, msaa: 4, small: false, aniso: 8, turf: 1024,
     shadow: 2048, shadowTaps: 12, shade: 1536, armSteps: 15,
     stamp: 1536, words: 4096, logo: 2048, sky: 4096,
+    blades: { reach: 7.5, near: 170, far: 70 }, // single blades of grass around the camera: how far, how many in a quarter of a metre
     bloom: 6, ao: 6, motion: 8, dofTaps: 40, sharpen: 0.10, particles: 1, env: 256,
   },
   ultra: {                    // desktop cards with power to spare; 4K and supersampling
     dpr: 3, pixels: 8.9e6, least: 0.6, msaa: 8, small: false, aniso: 16, turf: 2048,
     shadow: 4096, shadowTaps: 16, shade: 2048, armSteps: 16,
     stamp: 2048, words: 4096, logo: 2048, sky: 4096,
+    blades: { reach: 11, near: 300, far: 130 },
     bloom: 6, ao: 12, motion: 12, dofTaps: 60, sharpen: 0.08, particles: 1.6, env: 512,
   },
 };

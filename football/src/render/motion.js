@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { castersIn } from './shade.js';
 
-const SHUTTER = 1 / 100;                                      // seconds: what a camera at a night game can afford
+const SHUTTER = 1 / 120;                                      // seconds: what a camera at a night game can afford
 const LEAP = 0.9;                                             // metres in one frame: nobody moves that far, he was put there
 
 const FRAGMENT = /* glsl */`

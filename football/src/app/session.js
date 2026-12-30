@@ -38,7 +38,7 @@ export class Session {
     this.facts.tick(s);
     for (const e of ev) this.facts.event(e, s, separation);
     if (g.phase === 'dead' && !this.card && g.result) this.card = resultCard(s, this.facts);
-    for (const e of ev) if (e.type !== 'footstep') this.rec.events.push({ ...e, at: this.rec.n / 60 });
+    for (const e of ev) this.rec.events.push({ ...e, at: this.rec.n / 60 });
     if (g.phase === 'presnap' || g.phase === 'live' || (g.phase === 'dead' && g.phaseT < 3)) {
       if (g.phase === 'presnap' && this.rec.n >= 150) this.rec.keepLast(75);
       for (let i = 0; i < MEN; i++) this.rec.scale[i] = s.players[i].ph.scale;

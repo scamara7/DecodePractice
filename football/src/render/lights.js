@@ -10,51 +10,56 @@
 // looks the same on every tier.
 import * as THREE from 'three';
 import { createShade } from './shade.js';
+import { plan, ROOF } from './stadium-shape.js';
 
 const rgb = (r, g, b) => new THREE.Color(r, g, b);
 const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
-const RING = [[238, 43, 1], [58, 39, 1], [148, 37, 1], [328, 37, 1]];
+const RING = [[250, 42, 1.3], [66, 38, 0.8], [158, 37, 0.95], [336, 37, 0.95]];
 
 // Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
 // below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
 // everywhere else. flood: the lamps carry the picture, so shadows are stars; without it the key is the sun. star: how
 // much of the lamps' light throws shadows of its own. env: what helmets, wet cloth and the shaded side of a jersey see:
 // sky, horizon, stands, turf, lamps, sun. mirror: what a wet field shows far away, glow: how strongly it shows the lamps.
-// look: how the camera sees it all (post.js).
+// look: how the camera sees it all (post.js). rim: a light behind the men wherever the camera stands (high and ultra).
+// edge: where the building ends that stands in the sun: a corner whose shadow is a line on the grass, and whether that is
+// an upright (0) or the edge of a roof that runs along the field (1).
 //
 // Measured on photos of games, white cloth, card white = 1: at night 0.95 in front, 1.4 on the shoulders, 0.3 under the
 // chest; by day 1.3 in the sun and 0.25 in the shade. The distance between those numbers is what reads as light.
 const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 3.0 }, fill: { dir: toward(...RING[1]), color: COOL, power: 2.2 }, flood: true, star: 1, turf: [0.86, 0.92], ambient: rgb(0.98, 1.0, 0.92),
-    hemi: { sky: rgb(0.96, 0.98, 1.0), ground: rgb(0.34, 0.52, 0.12), power: 0.62 }, envPower: 0.80, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
-    env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.105, 0.180, 0.036), lamps: 36, sun: 0 },
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.4 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.7, flood: true, star: 1, turf: [0.92, 1.30], ambient: rgb(0.98, 1.0, 0.90),
+    hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.40, 0.64, 0.13), power: 0.32 }, envPower: 0.50, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
+    env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.135, 0.225, 0.045), lamps: 34, sun: 0 },
     look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },
   },
   dusk: { // the last sun comes in low through the open end: long shadows down the field, a burning edge on everybody, and the lamps are already on
-    key: { dir: toward(-14, 14.5), color: rgb(1.0, 0.63, 0.33), power: 4.4 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.62 }, star: 0.5, turf: [1.0, 1.0], ambient: rgb(0.44, 0.50, 0.66),
-    hemi: { sky: rgb(0.70, 0.80, 1.0), ground: rgb(0.40, 0.44, 0.12), power: 0.50 }, envPower: 0.75, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
-    env: { zenith: rgb(0.13, 0.20, 0.40), horizon: rgb(0.80, 0.46, 0.28), stands: rgb(0.15, 0.125, 0.115), turf: rgb(0.105, 0.125, 0.034), lamps: 9, sun: 26 },
-    look: { exposure: 1.30, glare: 1.2, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.08, tint: [1.01, 1.0, 0.99], shadows: [0.0, 0.0, 0.003], highlights: [1.0, 0.985, 0.95] } },
+    key: { dir: toward(-15, 15), color: rgb(1.0, 0.76, 0.50), power: 4.6 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.42 }, rim: 0.9, star: 0.5, turf: [1.06, 1.5], ambient: rgb(0.66, 0.82, 1.16),
+    edge: [plan(15.5, ROOF.d0), 0],                                                       // the shadow of the upper stands ends in a line down the field
+    hemi: { sky: rgb(0.62, 0.78, 1.12), ground: rgb(0.42, 0.56, 0.14), power: 0.36 }, envPower: 0.58, mirror: rgb(0.30, 0.22, 0.20), glow: 1.0,
+    env: { zenith: rgb(0.13, 0.20, 0.40), horizon: rgb(0.80, 0.46, 0.28), stands: rgb(0.15, 0.125, 0.125), turf: rgb(0.120, 0.170, 0.040), lamps: 12, sun: 26 },
+    look: { exposure: 1.26, glare: 1.2, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.08, shadows: [0.0, 0.0, 0.004], highlights: [1.0, 0.988, 0.955] } },
   },
   day: {
-    key: { dir: toward(-104, 42), color: rgb(1.0, 0.95, 0.85), power: 4.7 }, fill: { dir: toward(60, 35), color: rgb(0.92, 0.96, 1.0), power: 0.28 }, star: 0, turf: [1.0, 1], ambient: rgb(0.62, 0.74, 0.92),
-    hemi: { sky: rgb(0.66, 0.80, 1.0), ground: rgb(0.42, 0.62, 0.15), power: 0.52 }, envPower: 0.62, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
-    env: { zenith: rgb(0.24, 0.42, 0.86), horizon: rgb(0.62, 0.74, 0.92), stands: rgb(0.20, 0.18, 0.165), turf: rgb(0.140, 0.225, 0.050), lamps: 0, sun: 70 },
-    look: { exposure: 0.95, glare: 0.7, vignette: 0.18, grain: 0.009, grade: { contrast: 1.13, saturation: 1.07, shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.995, 0.975] } },
+    key: { dir: toward(-104, 50), color: rgb(1.0, 0.95, 0.86), power: 4.5 }, fill: { dir: toward(60, 35), color: rgb(0.88, 0.95, 1.0), power: 0.22 }, rim: 0.55, star: 0, turf: [1.04, 1.2], ambient: rgb(0.82, 1.02, 1.34),
+    edge: [plan(24, ROOF.d0), 1],                                                         // the roof over the west stand
+    hemi: { sky: rgb(0.62, 0.79, 1.08), ground: rgb(0.44, 0.66, 0.16), power: 0.38 }, envPower: 0.48, mirror: rgb(0.40, 0.46, 0.55), glow: 0,
+    env: { zenith: rgb(0.24, 0.42, 0.86), horizon: rgb(0.62, 0.74, 0.92), stands: rgb(0.20, 0.18, 0.165), turf: rgb(0.150, 0.245, 0.050), lamps: 0, sun: 70 },
+    look: { exposure: 0.98, glare: 0.7, vignette: 0.18, grain: 0.009, grade: { contrast: 1.13, saturation: 1.07, shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.996, 0.98] } },
   },
   greydusk: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.9 }, fill: { dir: toward(...RING[1]), color: COOL, power: 1.35 }, flood: true, star: 0.9, turf: [0.86, 0.9], ambient: rgb(0.62, 0.65, 0.70),
-    hemi: { sky: rgb(0.88, 0.93, 1.0), ground: rgb(0.34, 0.50, 0.14), power: 0.60 }, envPower: 0.8, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 2.3 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.75 }, rim: 1.2, flood: true, star: 0.9, turf: [0.78, 1.2], ambient: rgb(0.62, 0.65, 0.70),
+    hemi: { sky: rgb(0.88, 0.93, 1.0), ground: rgb(0.36, 0.56, 0.14), power: 0.40 }, envPower: 0.58, mirror: rgb(0.13, 0.135, 0.15), glow: 1.8,
     env: { zenith: rgb(0.16, 0.17, 0.20), horizon: rgb(0.22, 0.22, 0.25), stands: rgb(0.16, 0.15, 0.145), turf: rgb(0.080, 0.130, 0.034), lamps: 20, sun: 0 },
     look: { exposure: 1.30, glare: 1.0, vignette: 0.24, grain: 0.012, grade: { contrast: 1.13, saturation: 1.05, tint: [1.0, 1.0, 1.0], shadows: [0.0, 0.0, 0.002], highlights: [1.0, 0.99, 0.97] } },
   },
   greyday: { // no sun: a white sky all round, and the lamps switched on to give the men some shape
-    key: { dir: toward(...RING[0]), color: LAMP, power: 1.5 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, flood: true, star: 0.8, turf: [1.0, 1.0], ambient: rgb(1.36, 1.42, 1.44),
-    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.36, 0.52, 0.16), power: 1.05 }, envPower: 0.8, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
+    key: { dir: toward(...RING[0]), color: LAMP, power: 1.8 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.55 }, rim: 0.8, flood: true, star: 0.8, turf: [0.90, 1.4], ambient: rgb(1.36, 1.42, 1.44),
+    hemi: { sky: rgb(0.92, 0.96, 1.0), ground: rgb(0.38, 0.58, 0.16), power: 0.70 }, envPower: 0.62, mirror: rgb(0.30, 0.32, 0.34), glow: 1.5,
     env: { zenith: rgb(0.48, 0.51, 0.55), horizon: rgb(0.44, 0.46, 0.50), stands: rgb(0.20, 0.19, 0.18), turf: rgb(0.105, 0.165, 0.045), lamps: 14, sun: 0 },
     look: { exposure: 0.95, glare: 0.7, vignette: 0.20, grain: 0.009, grade: { contrast: 1.12, saturation: 1.04, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.998, 0.99] } },
   },
@@ -86,27 +91,35 @@ void main() {
   if (el < 0.) c = uTurfLight * mix(1.25, .8, smoothstep(0., -50., el));                   // lit grass
   // banks of lamps under the edge of the roof
   float n = 20., k = az / 6.2831853 * n, w = abs(fract(k) - .5) / n * 360., h = abs(el - roof - 1.6);
-  c += uLamps * vec3(1., .98, .94) * smoothstep(4.6, 3.6, w) * smoothstep(1.3, .8, h) * (1. - open);
+  c += uLamps * vec3(1., .98, .94) * smoothstep(3.2, 2.2, w) * smoothstep(1.1, .6, h) * (1. - open);
   c += uSunColor * uSun * smoothstep(.9975, .9992, dot(d, uSunDir));
   gl_FragColor = vec4(c, 1.);
 }`;
 
 export function createLights(renderer, scene, { config, group, colors }) {
   const key = new THREE.DirectionalLight(), fill = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), target = new THREE.Object3D();
+  // Wherever the camera stands, a bank of lamps (or the bright sky) is behind the men: it draws the edge of light on helmets
+  // and shoulders that lifts them off the field. High and ultra give it a light of its own.
+  const rim = config.ao > 0 ? new THREE.DirectionalLight() : null; if (rim) { rim.target = target; group.add(rim); }
   key.target = fill.target = target; group.add(key, fill, hemi, target);
   const mapped = config.shadow > 0;
   if (mapped) {
-    key.castShadow = true; const s = key.shadow; s.mapSize.set(config.shadow, config.shadow); s.radius = config.shadowTaps > 8 ? 2.4 : 1.7; s.bias = -0.0006; s.normalBias = 0.022;
+    key.castShadow = true; const s = key.shadow; s.mapSize.set(config.shadow, config.shadow); s.radius = config.shadowTaps > 8 ? 1.5 : 1.3; s.bias = -0.0006; s.normalBias = 0.022;
     Object.assign(s.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 20, far: 130 }); s.camera.updateProjectionMatrix();
   }
   renderer.shadowMap.enabled = mapped; renderer.shadowMap.type = THREE.PCFShadowMap;
+
+  // One side of the field lies in the shadow of the stands, with a clean edge that runs down the turf and over the men. The
+  // shadow map cannot hold the building; a plate that only the sun sees stands in for it, always at the right distance.
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(-0.5, 0, 0), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: THREE.DoubleSide })), across = new THREE.Vector3(), along = new THREE.Vector3(); let reach = 0;
+  plate.castShadow = true; plate.frustumCulled = plate.matrixAutoUpdate = false; plate.visible = false; group.add(plate);
 
   const shade = createShade(renderer, { size: config.shade, steps: config.armSteps });
   // what the turf shader needs; the same objects are shared by reference. uSunMap: 1 when the key has a shadow map of its own.
   const field = {
     uKeyDir: { value: new THREE.Vector3(0, 1, 0) }, uKey: { value: new THREE.Color() }, uFillDir: { value: new THREE.Vector3(0, 1, 0) }, uFill: { value: new THREE.Color() }, uAmbient: { value: new THREE.Color() },
     uMirror: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-    uShade: { value: shade.texture }, uSlabs: { value: shade.slabs }, uSlabSize: { value: shade.size }, uShadeTo: { value: shade.to }, uSunMap: { value: 0 },
+    uShade: { value: shade.texture }, uSlabs: { value: shade.slabs }, uSlabSize: { value: shade.size }, uShadeTo: { value: shade.to }, uSunMap: { value: 0 }, uEdge: { value: new THREE.Vector4() },          // the line where the shadow of the stands ends: lit where dot(xz, p) > z; w: how soft
   };
 
   // ---- what shiny things reflect ----
@@ -122,13 +135,18 @@ export function createLights(renderer, scene, { config, group, colors }) {
     key, fill, hemi, field, shade,
     set(time, weather) {
       const h = situation(time, weather), k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
-      key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k;
+      key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k; if (rim) { rim.color.copy(h.rimColor || h.fill.color); rim.intensity = (h.rim || 0) * k; }
       field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = sunMap ? 1 : 0;
       field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]); field.uAmbient.value.copy(h.ambient).multiplyScalar(k);
       field.uMirror.value.copy(h.mirror); field.uGlow.value.copy(LAMP).multiplyScalar(h.glow);
       const e = envUniforms; e.uZenith.value.copy(h.env.zenith); e.uHorizon.value.copy(h.env.horizon); e.uStands.value.copy(h.env.stands); e.uTurfLight.value.copy(h.env.turf); if (weather === 'snow') e.uTurfLight.value.lerp(rgb(0.42, 0.44, 0.47), 0.7);
       e.uSunColor.value.copy(h.key.color); e.uLamps.value = h.env.lamps; e.uSun.value = h.env.sun; scene.environmentIntensity = h.envPower;
-      const d = h.key.dir; shade.setLamps(RING.map(([az, el, w], i) => { const r = 1 / Math.tan(el * RAD); return [Math.sin(az * RAD) * r, Math.cos(az * RAD) * r, i || h.flood ? w : 0]; }), h.flood || mapped ? null : [d.x / d.y, d.z / d.y, 1], 1 - h.star);
+      const d = h.key.dir; plate.visible = !!h.edge && mapped;
+      if (h.edge) {                                                                           // seen along the sun, the building ends in a straight line
+        const [p, roof] = h.edge, q = roof ? [p.x - d.x / d.y * ROOF.y0, p.z - d.z / d.y * ROOF.y0] : [p.x, p.z]; along.set(roof ? 0 : -d.x, 0, roof ? 1 : -d.z).normalize(); across.crossVectors(along, d).normalize(); if (across.x < 0) across.negate();
+        reach = across.x * q[0] + across.z * q[1]; const l = Math.hypot(across.x, across.z); field.uEdge.value.set(across.x / l, across.z / l, reach / l, roof ? 0.55 : 0.8); along.crossVectors(across, d);
+      } else field.uEdge.value.set(0, 0, -1, 0);
+      shade.setLamps(RING.map(([az, el, w], i) => { const r = 1 / Math.tan(el * RAD); return [Math.sin(az * RAD) * r, Math.cos(az * RAD) * r, i || h.flood ? w : 0]; }), h.flood || mapped ? null : [d.x / d.y, d.z / d.y, 1], 1 - h.star);
       drawEnvironment();
     },
     update(focus, camera, casters) {
@@ -136,9 +154,11 @@ export function createLights(renderer, scene, { config, group, colors }) {
       const m = camera.matrixWorld.elements, l = Math.hypot(m[8], m[10]) || 1, x = Math.max(-14, Math.min(14, focus.x * 0.8)) - (m[8] / l) * 5, z = focus.z - (m[10] / l) * 5;
       const step = 50 / 1024, sx = Math.round(x / step) * step, sz = Math.round(z / step) * step;
       target.position.set(sx, 0, sz); key.position.copy(field.uKeyDir.value).multiplyScalar(75).add(target.position); fill.position.copy(field.uFillDir.value).multiplyScalar(75).add(target.position);
+      if (plate.visible) { const d = field.uKeyDir.value, c = target.position, k = reach - across.dot(c); plate.matrix.makeBasis(across, along, d).scale(new THREE.Vector3(150, 300, 1)).setPosition(c.x + d.x * 45 + across.x * k, d.y * 45 + across.y * k, c.z + d.z * 45 + across.z * k); }
+      if (rim) { const side = (m[8] * field.uKeyDir.value.z - m[10] * field.uKeyDir.value.x) / l > 0 ? 1 : -1; rim.position.set((-m[8] + m[10] * side * 0.45) / l * 60, 46, (-m[10] - m[8] * side * 0.45) / l * 60).add(target.position); }
       shade.draw(camera, focus, casters);
     },
-    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); },
+    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); plate.geometry.dispose(); plate.material.dispose(); },
   };
   return api;
 }

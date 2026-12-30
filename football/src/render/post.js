@@ -18,11 +18,11 @@ const smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (
 export const encodeSRGB = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
 
 /** Film curve: a soft toe, a straight middle so that team colours stay true, a long shoulder. 1 = display white. */
-export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.38 } = {}) {
+export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.5 } = {}) {
   if (x <= 0) return 0;
   const l0 = ((1 - from) * length) / slope, s0 = from + l0, s1 = from + slope * l0, k = slope / (1 - s1);
   const low = 1 - smooth(0, from, x), high = x > s0 ? 1 : 0;
-  return from * Math.pow(x / from, toe) * low + (from + slope * (x - from)) * (1 - low - high) + (1 - (1 - s1) * Math.exp(-k * (x - s0))) * high;
+  return from * Math.pow(x / from, toe) * low + (from + slope * (x - from)) * (1 - low - high) + (1 - (1 - s1) / (1 + k * (x - s0))) * high;
 }
 
 /** Scene light (linear, 1 = card white) to display colour (sRGB encoded, 0..1) for a grade. */
@@ -126,9 +126,9 @@ void main() {
     float f = (float(i) + start) / float(TAPS), a = turn + float(i) * 2.39996323;
     vec3 v = viewAt(vUv + vec2(cos(a), sin(a)) * reach * mix(.12, 1., f)) - p;
     float k = dot(v, v), c = dot(v, n) * inversesqrt(k + 1e-6);
-    sum += max(0., c - .12) * max(0., 1. - k / (uRadius * uRadius));
+    sum += max(0., c - .10) * max(0., 1. - k / (uRadius * uRadius));
   }
-  outColor = vec4(clamp(1. - sum * 2.3 / float(TAPS), 0., 1.));
+  float open = clamp(1. - sum * 2.6 / float(TAPS), 0., 1.); outColor = vec4(open * mix(open, 1., .35));
 }`;
 const AO_BLUR = /* glsl */`${HEAD}${DEPTH}
 uniform sampler2D tMap; uniform vec2 uTexel;
@@ -145,7 +145,7 @@ void main() {
 // Blur size in pixels of the half-size picture; negative in front of the focus. A whole man is sharp, not a plane through him.
 const COC = /* glsl */`
 uniform vec4 uLens;                                               // sharp from x to y metres; largest blur in front of that and behind it
-float cocOf(float z) { return z > uLens.y ? uLens.w * (z - uLens.y) / z : -uLens.z * clamp((uLens.x - z) / z, 0., 1.); }
+float cocOf(float z) { return z > uLens.y ? uLens.w * (z - uLens.y) / z : -uLens.z * smoothstep(0., 1., (uLens.x - z) / z); }
 `;
 const LENS_FIRST = /* glsl */`${HEAD}${DEPTH}${COC}
 uniform sampler2D tMap; uniform vec2 uTexel;
@@ -190,7 +190,7 @@ const BLUR = /* glsl */`${HEAD}
 uniform sampler2D tMap, tColor; uniform vec2 uTexel; uniform float uLargest; layout(location = 1) out vec4 outNear;
 void main() {
   outNear = vec4(0);
-  vec4 c = texture(tMap, vUv); float own = max(c.a, 0.), total = 1., turn = ign(gl_FragCoord.xy) * 6.2831853; vec3 sum = texture(tColor, vUv).rgb;
+  vec4 c = texture(tMap, vUv); float own = max(c.a, 0.), total = 1.; vec3 sum = texture(tColor, vUv).rgb;
 #ifdef USE_NEAR
   float widest = uLargest; vec4 front = vec4(0);
 #else
@@ -198,7 +198,7 @@ void main() {
   if (own < .3) { outColor = vec4(sum, own); return; }
 #endif
   for (int i = 0; i < TAPS; i++) {
-    float r = sqrt((float(i) + .5) / float(TAPS)) * widest, a = turn + float(i) * 2.39996323; vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
+    float r = sqrt((float(i) + .5) / float(TAPS)) * widest, a = float(i) * 2.39996323; vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
     float s = texture(tMap, uv).a, k = smoothstep(r - 1., r + 1., min(s, own * 2.)); vec3 it = texture(tColor, uv).rgb;
     sum += it * k; total += k;
 #ifdef USE_NEAR
@@ -210,7 +210,8 @@ void main() {
   if (front.a > 0.) outNear = vec4(front.rgb / front.a, 1.) * min(front.a, 1.);
 #endif
 }`;
-// Every pixel gathers in its own direction, which shows as hatching: neighbours together have looked everywhere.
+// Every pixel has gathered from the same few directions, which would show a lamp as a flower of dots: a second, small blur as
+// wide as the gaps between them makes it a round disc.
 const SMOOTH = /* glsl */`${HEAD}
 uniform sampler2D tMap, tNear; uniform vec2 uTexel; layout(location = 1) out vec4 outNear;
 void main() {
@@ -218,8 +219,9 @@ void main() {
 #ifdef USE_NEAR
   vec4 front = texture(tNear, vUv);
 #endif
+  float wide = max(1., abs(c.a) * .12);
   for (int i = 0; i < 8; i++) {
-    float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * uTexel; vec4 s = texture(tMap, uv);
+    float a = float(i) * .7853982 + .3927; vec2 uv = vUv + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 1.3 : 2.3) * wide * uTexel; vec4 s = texture(tMap, uv);
     float k = min(s.a, 3.); sum += s.rgb * k; w += k;
 #ifdef USE_NEAR
     front += texture(tNear, uv);
@@ -376,13 +378,13 @@ export function createPost(renderer, scene, camera, quality) {
   };
   const lens = { tDepth: null, uProj: V4(), uNearFar: V2() };
   const optional = {                                            // built the first time they are needed
-    ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.55 }, { defines: { TAPS: q.config.ao } }),
+    ao: () => new Pass(AO, { ...lens, uProj: V4(), uNearFar: V2(), uTexel: V2(), uRadius: 0.62 }, { defines: { TAPS: q.config.ao } }),
     aoBlur: () => new Pass(AO_BLUR, { ...lens, uProj: V4(), uNearFar: V2(), tMap: null, uTexel: V2() }),
     first: () => new Pass(LENS_FIRST, { ...lens, uProj: V4(), uNearFar: V2(), uLens: V4(), tMap: null, uTexel: V2() }),
     speed: () => new Pass(SPEED, { ...lens, uProj: V4(), uNearFar: V2(), uBack: motion.back.value, uOpen: motion.open.value }),
     fastest: () => new Pass(FASTEST, { tMap: null, uStep: 1 }),
     move: () => new Pass(MOVE, { tMap: null, tSpeed: null, tFastest: null, uTexel: V2() }, { defines: { TAPS: q.config.motion } }),
-    far: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: 14 } }),
+    far: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: 22 } }),
     both: () => new Pass(BLUR, { tMap: null, tColor: null, uTexel: V2(), uLargest: 1 }, { defines: { TAPS: q.config.dofTaps, USE_NEAR: 1 } }),
     smoothFar: () => new Pass(SMOOTH, { tMap: null, uTexel: V2() }),
     smoothBoth: () => new Pass(SMOOTH, { tMap: null, tNear: null, uTexel: V2() }, { defines: { USE_NEAR: 1 } }),
@@ -436,8 +438,9 @@ export function createPost(renderer, scene, camera, quality) {
   }
   /** Sharp from .. to, and the largest blur before and behind, for a picture this high. dof 1 is a long lens wide open; without it only the stands go soft. */
   function lensFor(o, wholeHeight) {
-    const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), deep = 0.45 + 0.02 * focus, half = wholeHeight * 0.5, most = half * 0.026 * (o.dof || 0);
-    return [focus - deep, mix(Math.max(30, focus + 18), focus + deep, close), most, Math.max(q.config.motion ? half * 0.0042 : 0, most)];
+    const focus = Math.max(0.3, o.focusDist ?? 10), close = smooth(0, 0.15, o.dof || 0), half = wholeHeight * 0.5, most = half * 0.024 * (o.dof || 0);
+    // the man in focus and whoever stands with him are sharp; what stands in front of them never dissolves as far as what lies behind
+    return [focus * 0.90 - 0.55, mix(Math.max(34, focus + 20), focus * 1.12 + 0.7, close), most * 0.42, Math.max(q.config.motion ? half * 0.0105 : 0, most)];
   }
   /** Motion blur and depth of field. Returns the pictures the last pass mixes in. */
   function drawLens(b, cam, o, l, moves) {

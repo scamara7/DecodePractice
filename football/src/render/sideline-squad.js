@@ -71,38 +71,39 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
     spots.forEach((s, i) => { aSpot.array.set(s.spot, i * 4); aMan.array.set(s.man, i * 4); }); aSpot.needsUpdate = aMan.needsUpdate = true;
   }
 
-  // ---- the photographs ----
-  const seeds = SITTERS.map(() => [rnd(), rnd(), rnd(), rnd(), rnd()]);
-  /** False when nothing was drawn: a tool that steps through a game quickly switches the renderer off. */
-  function photograph(lights) {
-    const rough = new THREE.WebGLRenderTarget(COLS * w * 2, h * 2, { type: format.type, format: format.format }), lens = new THREE.PerspectiveCamera(2 * Math.atan(TALL / 2 / AWAY) / RAD, COLS * WIDE / TALL, 10, 80);
-    const print = new THREE.ShaderMaterial({ uniforms: { tMap: { value: rough.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+  // ---- the photographs: one at a time, because no picture of the game waits for all of them ----
+  const seeds = SITTERS.map(() => [rnd(), rnd(), rnd(), rnd(), rnd()]), lens = new THREE.PerspectiveCamera(2 * Math.atan(TALL / 2 / AWAY) / RAD, COLS * WIDE / TALL, 10, 80), to = new THREE.Vector3(); let shot = 0, desk = null;
+  function layOut() {
+    const rough = new THREE.WebGLRenderTarget(COLS * w * 2, h * 2, { type: format.type, format: format.format }), print = new THREE.ShaderMaterial({ uniforms: { tMap: { value: rough.texture } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D tMap; varying vec2 vUv; void main() { vec4 t = texture2D(tMap, vUv); vec3 c = t.rgb / max(t.a, .01); gl_FragColor = vec4(sqrt(c / (1. + c)) * t.a, t.a); }' });
-    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print), table = new THREE.Scene(), flat = new THREE.Camera(); sheet.frustumCulled = false; table.add(sheet);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), print), table = new THREE.Scene(); sheet.frustumCulled = false; table.add(sheet); return { rough, table, flat: new THREE.Camera(), clear() { rough.dispose(); print.dispose(); sheet.geometry.dispose(); } };
+  }
+  /** Takes the next one. True when it was the last, false when more are to come or nothing was drawn: a tool that steps through a game quickly switches the renderer off. */
+  function photograph(lights) {
+    desk ||= layOut(); const { rough, table, flat } = desk, side = shot < rows ? 0 : 1, v = shot % rows, before = renderer.info.render.frame;
     // everybody and everything else leaves the picture; only the lamps stay
     const gone = [], hide = (o) => { if (o.visible && !o.isLight && o !== people.group && o !== group) { o.visible = false; gone.push(o); } }; scene.children.forEach(hide); group.children.forEach(hide);
-    const was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), tone = renderer.toneMapping, target = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true; renderer.setClearColor(0, 0);
-    const to = new THREE.Vector3(), before = renderer.info.render.frame, sun = lights.key.intensity;
-    for (const side of [0, 1]) {
-      const s = side ? 1 : -1, x = s * (FIELD.HALF_W + 4), yaw = -s * Math.PI / 2, e = uniforms.uEdge.value, line = spots.filter((o) => o.man[0] === side), dim = e.w > 0 && line.filter((o) => e.x * o.x + e.y * o.z < e.z).length > line.length / 2;
-      uniforms.uDim.value.setComponent(side, dim ? 1 : 0); lights.key.intensity = dim ? 0 : sun;                      // a side that lies in the shadow of the stands is photographed there
-      for (const [v, deg] of VIEWS.entries()) {
-        to.set(Math.sin(yaw + deg * RAD), 0, Math.cos(yaw + deg * RAD));
-        SITTERS.forEach(([job, posture, wears, helmet], c) => {
-          const [a, b, d, e, f] = seeds[c], big = wears === 'kit' && b < 0.45, at = (c - (COLS - 1) / 2) * WIDE;
-          people.sit(c, { job, wears, side, helmet: !!helmet, x: x + to.z * at, z: -to.x * at, yaw: yaw + (a - 0.5) * 0.5, seed: d, skin: e, number: 10 + Math.floor(((f + side * 0.37) % 1) * 88), height: big ? 1.92 : 1.78 + a * 0.1, bulk: big ? 0.72 + f * 0.28 : 0.25 + f * 0.25 }, posture, v === 0);
-        });
-        lens.position.set(x + to.x * AWAY * Math.cos(UP), TALL / 2 - LOW + AWAY * Math.sin(UP), to.z * AWAY * Math.cos(UP)); lens.lookAt(x, TALL / 2 - LOW, 0); lens.updateMatrixWorld();
-        lights.update({ x: s * 18, z: 0 }, lens, []); people.pose(lens); renderer.setRenderTarget(rough); renderer.render(scene, lens);
-        men.texture.generateMipmaps = side === 1 && v === rows - 1; men.viewport.set(0, (side * rows + v) * h, COLS * w, h); men.scissor.copy(men.viewport); men.scissorTest = true; renderer.setRenderTarget(men); renderer.render(table, flat);
-      }
-    }
+    const was = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), tone = renderer.toneMapping, target = renderer.getRenderTarget(), auto = renderer.autoClear, sun = lights.key.intensity; renderer.toneMapping = THREE.NoToneMapping; renderer.autoClear = true; renderer.setClearColor(0, 0);
+    const s = side ? 1 : -1, x = s * (FIELD.HALF_W + 4), yaw = -s * Math.PI / 2, edge = uniforms.uEdge.value, line = spots.filter((o) => o.man[0] === side), dim = edge.w > 0 && line.filter((o) => edge.x * o.x + edge.y * o.z < edge.z).length > line.length / 2, deg = VIEWS[v];
+    uniforms.uDim.value.setComponent(side, dim ? 1 : 0); lights.key.intensity = dim ? 0 : sun;                        // a side that lies in the shadow of the stands is photographed there
+    to.set(Math.sin(yaw + deg * RAD), 0, Math.cos(yaw + deg * RAD));
+    SITTERS.forEach(([job, posture, wears, helmet], c) => {
+      const [a, b, d, e, f] = seeds[c], big = wears === 'kit' && b < 0.45, at = (c - (COLS - 1) / 2) * WIDE;
+      people.sit(c, { job, wears, side, helmet: !!helmet, x: x + to.z * at, z: -to.x * at, yaw: yaw + (a - 0.5) * 0.5, seed: d, skin: e, number: 10 + Math.floor(((f + side * 0.37) % 1) * 88), height: big ? 1.92 : 1.78 + a * 0.1, bulk: big ? 0.72 + f * 0.28 : 0.25 + f * 0.25 }, posture, v === 0);
+    });
+    lens.position.set(x + to.x * AWAY * Math.cos(UP), TALL / 2 - LOW + AWAY * Math.sin(UP), to.z * AWAY * Math.cos(UP)); lens.lookAt(x, TALL / 2 - LOW, 0); lens.updateMatrixWorld();
+    lights.update({ x: s * 18, z: 0 }, lens, []); people.pose(lens); renderer.setRenderTarget(rough); renderer.render(scene, lens);
+    men.texture.generateMipmaps = side === 1 && v === rows - 1; men.viewport.set(0, (side * rows + v) * h, COLS * w, h); men.scissor.copy(men.viewport); men.scissorTest = true; renderer.setRenderTarget(men); renderer.render(table, flat);
     lights.key.intensity = sun; for (const o of gone) o.visible = true; people.leave(); renderer.setRenderTarget(target); renderer.setClearColor(was, alpha); renderer.toneMapping = tone; renderer.autoClear = auto;
-    rough.dispose(); print.dispose(); sheet.geometry.dispose(); return mesh.visible = renderer.info.render.frame !== before;
+    if (renderer.info.render.frame !== before) shot++; if (shot < rows * 2) return false; desk.clear(); desk = null; shot = 0; return mesh.visible = true;
   }
   let glad = 0, side = 0;
   return {
-    mesh, photograph,
+    mesh,
+    /** The next photograph, or all that are left; true when none is. */
+    develop(lights, all = false) { for (;;) { const n = shot; if (photograph(lights)) return true; if (!all || shot === n) return false; } },
+    /** Other clothes, other light: from the first one on. */
+    again() { shot = 0; },
     /** light: what the turf knows about it (lights.js): who stands in the shadow of the building gets the light of the sky only. */
     lit({ uEdge, uAmbient, uKey, uSunMap }) { uniforms.uEdge.value.copy(uEdge.value); const a = uAmbient.value, b = uKey.value; uniforms.uShade.value.set(a.r / (a.r + b.r * 0.45), a.g / (a.g + b.g * 0.45), a.b / (a.b + b.b * 0.45)); },
     react(kind, good) { const long = { touchdown: 6, turnover: 4, sack: 2.6, score: 3 }[kind]; if (!long) return; glad = long; side = good > 0 ? 0 : 1; },

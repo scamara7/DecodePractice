@@ -17,7 +17,8 @@ export function nameHit(sim, d, c, H, up) {
   const passer = c.id === P.qb && !c.ai.runner, k = clamp01((H.J - 260) / 440); let name = '', big = k;
   if (w && w.on === c.id && sim.t - w.t < 0.3 && w.by !== d.id && w.J > 170 && H.J > 200 && w.nx * H.nx + w.nz * H.nz < -0.25) { name = 'Sandwich'; big = clamp01((H.J + w.J - 320) / 480); }
   else if ((view < -0.25 && !H.low || passer && view < 0.1) && H.J > 330) { name = 'Blindside'; big = k + 0.1; }
-  else if (up > 1.0 && H.edge > 0.05 && H.J > 380) { name = 'Decleater'; big = k + 0.1; }
+  else if (!H.low && up > 0.9 && H.edge > -0.3 && H.J > 400) { name = 'Decleater'; big = k + 0.1; }   // both feet off the ground, taken from the front
+  else if (H.low && H.J > 430) name = 'Upended';
   else if (H.J > LOUD) name = 'Big hit';
   P.struck = { t: sim.t, on: c.id, by: d.id, nx: H.nx, nz: H.nz, J: H.J };
   if (name && P.out !== sim.t) call(sim, name, d, c, H, clamp01(big), name === 'Blindside' && !passer ? 'mph' : 'lb');
@@ -29,7 +30,7 @@ export function nameStop(sim, d, c, H) { if (H.J > 350 && Math.abs(H.edge) < 0.2
 /** His hand was stronger than the other man's arms. */
 export function nameArm(sim, c, d, J) { call(sim, 'Stiff arm', c, d, { J, h: 1.3 }, clamp01(0.15 + J / 1200)); }
 /** A blocker has put his man on the grass: said once a play, and only where the ball is. */
-export function namePancake(sim, o, d, J) { const P = sim.play, b = sim.ball.p; if (P.cake || hypot2(d.p.x - b.x, d.p.z - b.z) > 4.5) return; P.cake = true; call(sim, 'Pancake', o, d, { J, h: 0.7 }, clamp01(0.1 + J / 2400)); }
+export function namePancake(sim, o, d, J) { const P = sim.play, b = sim.ball.p; if (P.cake || hypot2(d.p.x - b.x, d.p.z - b.z) > 4.5) return; P.cake = true; call(sim, 'Pancake', o, d, { J, h: 0.7 }, Math.min(0.3, 0.1 + J / 4000)); }
 /** His chest looks at the grass from above and his feet are over it: that is a flip, whoever did it. */
 export function nameFlip(sim, e) { const w = sim.play.struck; if (w && w.on === e.id && sim.t - w.t < 0.8) sim.emit('named', { name: 'Flipped', on: e.id, by: w.by }); }
 /** The runner has put him on the grass without a hit: he fell over his own feet, or dived under him (timing.js). */

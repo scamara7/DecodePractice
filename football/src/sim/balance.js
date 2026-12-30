@@ -5,6 +5,7 @@
 //   e.tipV  { x, z } how fast that is growing
 //   e.free  0..1 how free his legs are to step (a man held by the ankles has none)
 //
+//   e.jar   { n, x, z, turn } the last blow he took on his feet: how fast it throws his shoulders which way (m/s) and turns them about him; n counts. Only for the eye
 //   e.save  { t, x, z } he was all but down and has put a hand on the turf in this direction: for a moment that carries him
 //
 // The number that decides is the capture point, tip + tipV / w with w = sqrt(g / height): where he would have to put a
@@ -31,6 +32,9 @@ export function shove(e, jx, jz, height) {
   balanceOf(e); const im = 1 / e.mass, share = clamp(0.5 + (height / (COM_Y * e.height) - 1) * 0.95, -0.35, 1.0) * (1 - 0.35 * clamp01((e.padLevel ?? 0.3) - 0.3));
   e.v.x += jx * im * (1 - share); e.v.z += jz * im * (1 - share); e.tipV.x += jx * im * share; e.tipV.z += jz * im * share;
 }
+
+/** Pads have met and he stands: his shoulders are thrown back and round, and his head goes after them (motion.js). turn: how far beside his middle he was hit, metres. */
+export function jar(e, x, z, turn = 0) { const j = e.jar || (e.jar = { n: 0, x: 0, z: 0, turn: 0 }), v = Math.sqrt(x * x + z * z), k = v > 4.5 ? 4.5 / v : 1; j.n++; j.x = x * k; j.z = z * k; j.turn = turn * v * k; }
 
 /** Once a tick for every man on his feet: the feet chase the mass. Returns true if he is past saving. */
 export function stepBalance(e, dt, env) {

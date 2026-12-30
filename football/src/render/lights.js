@@ -10,6 +10,7 @@
 // looks the same on every tier.
 import * as THREE from 'three';
 import { createShade } from './shade.js';
+import { instead } from './ahead.js';
 import { plan, ROOF } from './stadium-shape.js';
 
 const rgb = (r, g, b) => new THREE.Color(r, g, b);
@@ -128,11 +129,8 @@ export function createLights(renderer, scene, { config, group, colors }) {
   // ---- what shiny things reflect ----
   const envScene = new THREE.Scene(), envUniforms = { uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uStands: { value: new THREE.Color() }, uTurfLight: { value: new THREE.Color() }, uBand: { value: new THREE.Color(colors.primary).lerp(new THREE.Color(colors.accent), 0.4) }, uSunDir: field.uKeyDir, uSunColor: { value: new THREE.Color() }, uLamps: { value: 0 }, uSun: { value: 0 } };
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: envUniforms, toneMapped: false, vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: ENV_FRAGMENT })));
-  let env = null;
-  function drawEnvironment() {
-    const maker = new THREE.PMREMGenerator(renderer), next = maker.fromScene(envScene, 0, 0.1, 20, { size: config.env });
-    env?.dispose(); env = next; scene.environment = env.texture; maker.dispose();
-  }
+  const maker = new THREE.PMREMGenerator(renderer), make = () => maker.fromScene(envScene, 0, 0.1, 20, { size: config.env }); let env = instead(renderer, make); scene.environment = env.texture;      // empty until set(), but its shaders are on their way
+  function drawEnvironment() { const next = make(); env?.dispose(); env = next; scene.environment = env.texture; }
 
   const FIRE = rgb(1.0, 0.46, 0.13), blaze = new THREE.Vector3(); let calm = null;
   const api = {
@@ -170,7 +168,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
       if (rim) { const side = (m[8] * field.uKeyDir.value.z - m[10] * field.uKeyDir.value.x) / l > 0 ? 1 : -1; rim.position.set((-m[8] + m[10] * side * 0.45) / l * 60, 46, (-m[10] - m[8] * side * 0.45) / l * 60).add(target.position); }
       shade.draw(camera, focus, casters);
     },
-    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.depthTexture.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); plate.geometry.dispose(); plate.material.dispose(); },
+    dispose() { env?.dispose(); maker.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.depthTexture.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); plate.geometry.dispose(); plate.material.dispose(); },
   };
   return api;
 }

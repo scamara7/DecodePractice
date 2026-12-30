@@ -191,8 +191,8 @@ export function huddleBrain(sim, e, dt = 1 / 60) {
 }
 
 /** The row in the box score that decided the game: yards, scores and plays on defense on one scale, a little extra for winning. */
-export function decider(g) { // of the winners, when somebody won
-  const win = g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1; let best = null, top = -1;
+export function decider(g, team) { // of the winners, when somebody won, or of one team
+  const win = team ?? (g.score[0] > g.score[1] ? 0 : g.score[1] > g.score[0] ? 1 : -1); let best = null, top = -1;
   for (const r of g.box.players.values()) {
     if (win >= 0 && r.team !== win) continue;
     const v = r.passYds * 0.045 + r.passTD * 4 - r.int * 3.5 - r.sacked * 0.6 + r.rushYds * 0.1 + r.rushTD * 5 + r.recYds * 0.1 + r.recTD * 5 + r.rec * 0.4 + r.tkl * 0.8 + r.sack * 3.5 + r.tfl + r.pick * 6 + r.pd * 1.5 + r.ff * 4;

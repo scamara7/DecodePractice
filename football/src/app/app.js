@@ -168,7 +168,7 @@ export class App {
     on('filmCam', ({ id }) => { if (this.film) { this.film.cam = id; this.film.cut = true; this.director.free = null; } });
     on('filmFocus', ({ id }) => { if (this.film) this.film.focusId = id; }); on('filmLayer', ({ key, on: v }) => { if (this.film) this.film.layers[key] = v; });
     on('setting', ({ key, value }) => this.setSetting(key, value));
-    on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open(this.screen === 'title' && name !== 'game' && name !== 'loading' ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
+    on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open((this.screen === 'title' || this.finished && this.screen === 'game') && !['game', 'loading', 'pause'].includes(name) ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
     on('device', ({ kind, brand }) => { this.pace.device = `${kind} ${brand || ''}`.trim(); });
     const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
@@ -202,7 +202,8 @@ export class App {
   }
   closeFilm() {
     if (!this.film) return; this.film = null; this.director.free = null;
-    if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
+    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : 'post');
+    else if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
     else { this.dressed = -1; this.director.s.fresh = true; }
   }
   resize() {

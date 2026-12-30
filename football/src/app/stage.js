@@ -5,7 +5,7 @@ import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
 import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
 import { facesOf } from '../football/scouting.js';
 
-const COVERED = new Set(['match', 'practice', 'howto', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
+const COVERED = new Set(['match', 'practice', 'howto', 'credits', 'films', 'season', 'box']); // pages of paper: nothing behind them is drawn
 const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
 
@@ -15,6 +15,9 @@ const POSES = {
   tuck: { hips: [0.040, 0.022, 0, -16, 3], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: 80, turnR: 112, handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 40, turnL: -6, footL: [0.205, 0.105, 18], footR: [-0.165, -0.050, 32], ball: true },
   hips: { hips: [-0.040, 0.022, 0, 9, -3], chest: [5, -6, 2], head: [-6, 1], handR: [-0.232, 1.055, 0.070], poleR: [-1, 0.05, -0.50], curlR: 30, turnR: -40, handL: [0.232, 1.055, 0.070], poleL: [1, 0.05, -0.50], curlL: 30, turnL: 40, footL: [0.215, 0.060, 24], footR: [-0.180, -0.020, 18] },
   stand: { hips: [0.015, 0.036, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 46, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 38, turnL: 4, footL: [0.215, 0.060, 18], footR: [-0.210, -0.040, 24] },
+  // it is over, and they have won: the ball in one arm, the other fist up; without the ball both
+  win: { hips: [0.030, 0.020, 0, -12, 3], chest: [-6, -9, -3], head: [8, -5], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: 80, turnR: 112, handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.235, 0.095, 20], footR: [-0.185, -0.050, 30], ball: true },
+  flex: { hips: [0.020, 0.020, 0, 4, 2], chest: [3, -9, 0], head: [-3, -5], handR: [-0.450, 1.645, 0.200], poleR: [-0.75, -0.85, 0.10], curlR: 88, turnR: 10, handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.235, 0.075, 20], footR: [-0.225, -0.020, 24] },
   lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 44, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 40, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
 };
 
@@ -66,6 +69,7 @@ function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
 // Where they stand and where the lens is, for each kind of screen. men: [0 the player's team or 1 the other, face, pose, x, z, yaw in degrees]
 const BLOCK = {
   title: { men: [[0, 0, 'tuck', 0, 0, 4], [0, 2, 'stand', -2.25, -6.2, 12], [0, 1, 'hips', -0.95, -7.4, 5]] }, // the others far enough back to stand below the name of the game
+  post: { men: [[0, 0, 'win', -0.07, 0, 4], [0, 2, 'stand', -2.25, -6.2, 12], [0, 1, 'hips', -0.95, -7.4, 5]] }, // the man who decided it, and two who did not
   teams: { men: [[0, 0, 'tuck', -0.60, 0, 10], [1, 0, 'tuck', 0.60, 0, -10], [0, 2, 'stand', -1.45, -0.95, 18], [1, 2, 'stand', 1.45, -0.95, -18], [0, 1, 'hips', -2.1, -0.25, 20], [1, 1, 'hips', 2.1, -0.25, -20]] },
 };
 // On the field, off the painted mark. They face the corner from which the first lamps, the sun and the evening light come over the
@@ -81,22 +85,23 @@ export class Stage {
   open(name) {
     const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
     if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
-    this.on = on; if (on) { this.scene = name === 'teams' ? 'teams' : 'title'; this.hidden = COVERED.has(name); }
+    this.on = on; if (on) { this.scene = name === 'teams' || name === 'post' ? name : 'title'; this.hidden = COVERED.has(name); }
   }
   /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
   pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; } }
 
   cast() {
-    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene === 'title', w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
-    const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}`; if (key === this.key) return; this.key = key;
-    this.men = BLOCK[solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
-      const side = s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
-      app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
+    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', star = this.scene === 'post' ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
+    const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
+    const rest = star && facesOf(star.team ? away : home).filter((m) => m.num !== star.num), hero = star && app.session.sim.rosters[star.team].men.find((m) => m.num === star.num);
+    this.men = BLOCK[star ? 'post' : solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
+      const side = star ? star.team : s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = star ? i ? rest[i - 1] : hero : facesOf(team)[face], pick = star && !i ? (star.won ? (star.ball ? 'win' : 'flex') : star.ball ? 'tuck' : 'stand') : m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
+      app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
       return { m, side, pose: POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }
   render(dt) {
-    const { app, cam: C } = this, a = app.athletes, solo = this.scene === 'title', w = this.window || [0, 0, 1, 1]; this.t += dt; if (this.hidden) { app.after(dt, 0); return; } this.cast();
+    const { app, cam: C } = this, a = app.athletes, solo = this.scene !== 'teams', w = this.window || [0, 0, 1, 1]; this.t += dt; if (this.hidden) { app.after(dt, 0); return; } this.cast();
     // the lens: the men fill the free part of the screen, whatever shape it has
     const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
     const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in

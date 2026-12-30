@@ -154,7 +154,7 @@ export class Show {
     d.s.zoom = 0.82 + 0.36 * (st.camHeight ?? 0.5);
     if (g.phase === 'coin') { if (d.shot !== 'scene') this.captains(); return undefined; }
     if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
-    if (g.lined) return d.go('line', { cut: true, side: mine ? 1 : -1 }); if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
+    if (g.lined) { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); } if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');

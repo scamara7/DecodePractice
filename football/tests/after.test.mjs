@@ -27,7 +27,7 @@ test('after the whistle: nobody stops dead or stands about in a stance, everyone
   let hands = 0, hard = 0, steps = 0, ready = 0, men = 0; const poses = new Set(), left = new Set(), paces = new Set();
   for (const [seed, off, def] of [[20, 'izr', 'c3sky'], [22, 'ozr', 'mike'], [26, 'duo', 'tampa2'], [23, 'slantflat', 'palms']]) {
     const s = scenario({ seed, off, def, spot: 40, animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }), g = s.game; for (let k = 0; k < 40; k++) s.step(); g.snap(); for (let k = 0; k < 900 && g.phase === 'live'; k++) { s.step(); s.takeEvents(); }
-    s.settings.user = 0; s.settings.auto = false; const was = s.players.map(() => 0), gone = s.players.map(() => 0), fast = s.players.map(() => 0); // with a user to wait for they have five seconds
+    s.settings.user = 0; s.settings.auto = false; g.hold = true; const was = s.players.map(() => 0), gone = s.players.map(() => 0), fast = s.players.map(() => 0); // somebody looks at it again, so they have all the time
     for (let k = 0; k < 270 && g.phase === 'dead'; k++) {
       s.step(); s.takeEvents(); const t = g.phaseT;
       for (const e of s.players) {

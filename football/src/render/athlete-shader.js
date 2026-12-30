@@ -51,7 +51,6 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
     p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; ${shadow ? 'return;' : 'if (!head) return;'}      // one cap fits every skull
     n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); athSky = shod ? 0.35 + 0.65 * mod(aPaint.w, 256.0) / 255.0 : texelFetch(uHeads, ivec2(k, 24), 0).r;      // light finds its way through the bars, off the pads and the bright grass
-    if (texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).w > 0.5) p -= n * 0.012 * smoothstep(1.550, 1.520, p.y) * smoothstep(0.040, 0.065, q.x);      // a shirt lies closer to the shoulders than pads do: bent forward, his neck came through it
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
     p.xz += (p.xz - vec2(0.0, -0.012)) * vec2(0.26, 0.14) * b.z * neck;

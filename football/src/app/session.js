@@ -2,6 +2,7 @@
 // Poses are worked out once per tick, so the picture can run at any frame rate or in slow motion.
 import { Sim } from '../sim/sim.js';
 import { makeWorldPose, B, TIP, tipWorld } from '../anim/skeleton.js';
+import { crook } from '../anim/crook.js';
 import { Recorder, blendWorld } from '../render/replay.js';
 import { describe } from './paint.js';
 import { separation } from './hud.js';
@@ -99,11 +100,7 @@ export class Session {
       else { v.p.x = h[0]; v.p.y = h[1] + 0.02; v.p.z = h[2]; const f = B.forearmR * 3, q = B.handR * 3; axis(v, W.p[q] - W.p[f], W.p[q + 1] - W.p[f + 1], W.p[q + 2] - W.p[f + 2], W, false); }
       return;
     }
-    const f = (left ? B.forearmL : B.forearmR) * 3, fx = W.p[f], fy = W.p[f + 1], fz = W.p[f + 2], c = B.chest * 3;
-    // along the forearm, pressed toward the ribs, point of the ball in the hand
-    let x = h[0] * 0.62 + fx * 0.38, y = h[1] * 0.62 + fy * 0.38, z = h[2] * 0.62 + fz * 0.38, ix = W.p[c] - x, iz = W.p[c + 2] - z; const l = Math.hypot(ix, iz) || 1;
-    v.p.x = x + ix / l * 0.075; v.p.y = y + 0.015; v.p.z = z + iz / l * 0.075;
-    axis(v, h[0] - fx, h[1] - fy, h[2] - fz, W, false);
+    crook(W, left, v);
     const A = e.act, k = A && A.clip && A.clip.startsWith('td') ? Math.min(1, A.t / 0.2) : e.anim ? e.anim.strut : 0; if (k > 0) { v.p.x += (h[0] - v.p.x) * k; v.p.y += (h[1] - v.p.y) * k; v.p.z += (h[2] - v.p.z) * k; } // he shows it: out of the elbow, into the palm
   }
   settle() { for (let i = 0; i < MEN; i++) { this.prev[i].p.set(this.cur[i].p); this.prev[i].q.set(this.cur[i].q); this.prev[i].scale = this.cur[i].scale; } copyBall(this.ballPrev, this.ballCur); this.slip.x = this.slip.y = this.slip.z = 0; }

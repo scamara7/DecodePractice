@@ -50,7 +50,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     if (shod && head) d *= 1.0 - 0.6 * smoothstep(1.692, 1.672, p.y) * smoothstep(0.06, 0.09, p.z);         // the cup of the strap holds the chin
     bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
     p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; ${shadow ? 'return;' : 'if (!head) return;'}      // one cap fits every skull
-    n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); if (!shod) athSky = texelFetch(uHeads, ivec2(k, 24), 0).r;
+    n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); athSky = shod ? 0.35 + 0.65 * mod(aPaint.w, 256.0) / 255.0 : texelFetch(uHeads, ivec2(k, 24), 0).r;      // light finds its way through the bars, off the pads and the bright grass
     if (texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).w > 0.5) p -= n * 0.012 * smoothstep(1.550, 1.520, p.y) * smoothstep(0.040, 0.065, q.x);      // a shirt lies closer to the shoulders than pads do: bent forward, his neck came through it
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
@@ -170,7 +170,7 @@ const uniformPaint = (P, parts, close) => /* glsl */`
 void uniformPaint(inout Paint o, float up) {
   vId = ivec2(vWho + 0.5); ${parts.length > 1 ? 'int part = vId.x;' : `const int part = ${P[parts[0]]};`}
   vec3 p = vBind, right = vec3(sign(p.x), 1.0, 1.0); vec4 wear = slot(${SLOT.wear}); int bits = int(wear.a + 0.5);
-  Where w = Where(p, normalize(vBindNormal), vec3(abs(p.x), p.yz), vPaint.x, vPaint.y, sign(p.x), abs(p.x), slot(${SLOT.extra}).y, 0.0, 0.0, 0.0, 0.0, slot(${SLOT.skin}), slot(${SLOT.gear}), wear, part, bits, bits & 7, (bits >> 3) & 7, 0.0, right * dFdx(p), right * dFdy(p));
+  Where w = Where(p, normalize(vBindNormal), vec3(abs(p.x), p.yz), vPaint.x, vPaint.y, sign(p.x), abs(p.x), slot(${SLOT.extra}).y, 0.0, 0.0, 0.0, 0.0, slot(${SLOT.skin}), slot(${SLOT.gear}), wear, part, bits, bits & 7, (bits >> 3) & 7, 0.0, right * dFdx(p), right * dFdy(p), 1.3 * length(fwidth(vViewPosition)));
   w.soft = 0.75 * sqrt(sqrt(dot(w.gx, w.gx) * dot(w.gy, w.gy))); ${close ? 'w.px = length(fwidth(p)); w.near = clamp(1.25 - w.px * 900.0, 0.0, 1.0);' : ''}
   ${calls(P, parts)}
   float cloth = o.sheen > 0.0 ? 1.0 : 0.0; o.color *= 1.0 - 0.22 * cloth * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture

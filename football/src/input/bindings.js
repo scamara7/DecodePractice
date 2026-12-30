@@ -43,7 +43,7 @@ export const CONTROLS = [
   { id: 'preSwitch', label: 'Switch defender', group: 'line', key: 'KeyJ', alt: 'KeyQ', pad: 'B', action: 'switch', only: 'defPre' },
   { id: 'coverage', label: 'Coverage', group: 'line', key: 'KeyC', pad: 'Y', ui: 'coverage', only: 'defPre' },
   { id: 'deepMan', label: 'Take the deep man', group: 'line', key: 'KeyE', pad: 'LB', action: 'deepMan', only: 'defPre' },
-  { id: 'giveBack', label: 'Get the ball back', group: 'line', key: 'Digit5', pad: 'RB', ui: 'giveback', only: 'defPre' },
+  { id: 'giveBack', label: 'Get the ball back', group: 'line', key: 'Digit5', pad: 'DOWN', ui: 'giveback', only: 'defPre' }, // (on the cross, where no thumb lands by accident)
 
   { id: 'charge', label: 'Throw where he looks (hold, let go)', group: 'pass', key: 'Space', pad: 'RT', hold: true, start: 'chargeStart', end: 'chargeEnd' },
   { id: 'man1', label: 'Throw to the man on the left', group: 'pass', key: 'KeyJ', alt: 'Digit1', pad: 'X', hold: true, man: 1 },

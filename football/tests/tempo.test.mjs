@@ -7,7 +7,7 @@ import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
 import { playCard, callCard } from '../src/app/cards.js';
 import { firstSteps, suggest, withKick } from '../src/football/advice.js';
 import { headline, storyOf } from '../src/app/story.js';
-import { kickoffOf, promote, changeSetup } from '../src/ui/setup.js';
+import { kickoffOf, book, record, changeSetup } from '../src/ui/setup.js';
 
 const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
 const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settings: { user: HIM, auto: false, quarterLen: 120, difficulty: 'pro', quick: true, defense: 'big', ...o } });
@@ -18,7 +18,7 @@ const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settin
  * Returns what happened: [{ at, what: 'cards' | 'call' | 'snap' | 'whistle' | 'told' | 'final', mine, taps, ... }]
  */
 function person(sim, { stop = () => false, pick = null, tap = 0, most = 900, eye = EYE } = {}) {
-  const g = sim.game, log = []; let t = 0, taps = 0, last = ''; const note = (what, more = {}) => log.push({ at: t, what, mine: g.possession === HIM, taps, no: g.playNo, ...more });
+  const g = sim.game, log = []; let t = 0, taps = 0, last = ''; const note = (what, more = {}) => log.push({ at: t, what, mine: g.possession === HIM, taps, no: g.playNo, half: g.quarter > 2, ...more });
   while (g.phase !== 'final' && t < most && !stop(g, log)) {
     if (g.phase !== last) { if (g.phase === 'playcall') note('cards', { down: g.down, ytg: g.yardsToGoal() }); else if (g.phase === 'dead') note('whistle', { why: g.result?.why, turnover: !!g.result?.turnover, kick: !!g.result?.kick, score: g.score.join() }); else if (g.phase === 'paper') note('told', { rows: g.paper.rows.length }); else if (g.phase === 'live') note('snap', { down: g.down, ytg: g.yardsToGoal(), kick: !!sim.play.special }); last = g.phase; }
     if (g.choice) { taps++; g.choose((g.choice.options.find((o) => o.primary) || g.choice.options[0]).id); }
@@ -50,8 +50,8 @@ test('Between plays: the cards are there before two and a half seconds are over,
 });
 
 test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
-  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [(told[i + 1].at - x.at) / FAST] : [])); // (around the half two of theirs can follow each other)
-  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
+  const told = person(quick(3, { defense: 'none' }), { most: 260 }), all = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [{ s: (told[i + 1].at - x.at) / FAST, half: told[i + 1].half !== x.half }] : [])), waits = all.filter((x) => !x.half).map((x) => x.s); // (around the half two of theirs can follow each other, and the break itself takes its time)
+  assert.ok(all.length >= 3 && waits.length >= 2, `${all.length} drives`); assert.ok(all.every((x) => x.s < 9), 'with the half between them nine seconds at most'); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
   const big = person(quick(3), { most: 300 }).filter((x) => x.what === 'cards' && !x.mine); assert.ok(big.length >= 2, 'he does defend'); assert.ok(big.every((x) => x.down >= 3 || x.ytg <= 20.5), 'third and fourth down, or inside the twenty');
   const sim = quick(4, { defense: 'all' }), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' && G.possession !== HIM }); assert.equal(g.phase, 'playcall'); const from = sim.t; g.giveBack(); person(sim, { stop: (G) => G.phase === 'playcall' && G.possession === HIM }); assert.ok(sim.t - from < 7.5, `one tap, and it is his ball ${(sim.t - from).toFixed(1)} s later`);
 });
@@ -84,8 +84,9 @@ test('The coach has more than one idea, does not repeat what has just failed, an
   at(4, 8, 25); assert.equal(kick(table()), 0, 'fourth and eight at his own 25: away with it'); at(4, 8, 80); assert.equal(table()[0], 'fg'); at(4, 8, 45, { quarter: 4, clock: 30, score: [0, 5] }); assert.equal(kick(table()), 3, 'no time left: a kick would be the end of it');
 });
 
-test('Everybody begins as a rookie, his first win makes him a pro, and the drives he does not play know the level', () => {
-  assert.equal(kickoffOf({}).difficulty, 'rookie'); assert.ok(promote()); assert.equal(kickoffOf({}).difficulty, 'pro'); assert.ok(!promote(), 'once'); changeSetup('difficulty', 'rookie'); assert.ok(!promote(), 'he wants it that way');
+test('Everybody begins as a rookie, his second win makes him a pro, and the drives he does not play know the level', () => {
+  const level = () => kickoffOf({}).difficulty; assert.equal(level(), 'rookie'); assert.equal(record(), ''); assert.equal(book(true), 'You are 1-0'); assert.equal(level(), 'rookie'); assert.equal(book(false), 'You are 1-1');
+  assert.match(book(true), /Pro/); assert.equal(level(), 'pro'); assert.equal(book(true), '2 wins in a row'); changeSetup('difficulty', 'rookie'); book(true); assert.equal(level(), 'rookie', 'he wants it that way'); assert.equal(record(), '4-1');
   const theirs = (difficulty) => { const sim = quick(9, { defense: 'none', difficulty }), g = sim.game; let points = 0; sim.step(); for (let i = 0; i < 60; i++) { g.quarter = 1; g.clock = 110; g.score[0] = g.score[1] = 0; g.takeOver(1, 29); for (let k = 0; g.phase === 'paper' && k < 200; k++) { g.skip(); sim.step(); } points += g.score[1]; } return points / 60; };
   const easy = theirs('rookie'), pro = theirs('pro'), hard = theirs('real'); assert.ok(easy < pro && pro < hard, `${easy.toFixed(1)}, ${pro.toFixed(1)}, ${hard.toFixed(1)} points a drive`); assert.ok(easy < 2.1 && pro > 1.6 && pro < 2.8, `${easy.toFixed(1)}, ${pro.toFixed(1)}`);
 });

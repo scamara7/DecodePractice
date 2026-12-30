@@ -195,6 +195,7 @@ const TRUCK = { edge: -0.38, J: 220, jolt: 1.35, keep: 0.42 };
  * below. What the arms still hold after that they hold; two men who fly apart hold nothing.
  */
 const FLY = 5.2; // m/s: nobody is thrown back faster than this, however hard it was
+const DRIVE = { legs: 0.25, under: 0.26 }; // what the legs of the one who wins the hit take of it, and how far under his middle (metres) the rest goes through him
 function blast(sim, d, c, H) {
   const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = Math.min(H.J * (1 + more * win), c.mass * (FLY - c.v.x * H.nx - c.v.z * H.nz)), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (H.low ? 1 : 0.35 + 0.65 * win); // (hit in the legs his own speed carries him up and over)
   const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass) > 0.9 && !H.low, vc = c.v.x * H.nx + c.v.z * H.nz, vd = d.v.x * H.nx + d.v.z * H.nz;
@@ -203,7 +204,9 @@ function blast(sim, d, c, H) {
   // the one whose hit it was may well keep his feet, and then he stands over the man
   const stands = apart && H.edge > 0.1 && d.p.y <= 0 && !d.engaged && jolted(d, -H.nx * back, -H.nz * back, H.h) < 0.85;
   if (stands) { d.over = c.id; d.lunge = null; shove(d, -H.nx * back, -H.nz * back, H.h); jar(d, -H.nx * back / d.mass * 0.7, -H.nz * back / d.mass * 0.7); } else hold(sim, d, c, H.q, H.h);
-  drop(sim, c, 'hit', apart ? d : null); knock(c, H, 1, push, up, H.h - 0.5 * (1 - win)); if (!stands) knock(d, H, -1, back, H.J * 0.08 * (1 - win), H.h); nameHit(sim, d, c, H, up / c.mass, fly);
+  drop(sim, c, 'hit', apart ? d : null); knock(c, H, 1, push, up, H.h - 0.5 * (1 - win));
+  // the one whose hit it was leans into it with his legs under him: what comes back goes through his hips into the grass. It takes his speed, not his feet, and he goes on over the man; whoever loses the collision gets it in the chest
+  const mine = H.low ? 0 : win; if (!stands) knock(d, H, -1, back * (1 - DRIVE.legs * mine), H.J * 0.08 * (1 - win), lerp(H.h, COM_Y * d.height - DRIVE.under, mine)); nameHit(sim, d, c, H, up / c.mass, fly);
 }
 /**
  * The push of a collision on one of the two: dir 1 the runner, -1 the tackler. Off his middle it turns him about himself as well; a

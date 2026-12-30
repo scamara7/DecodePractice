@@ -45,7 +45,8 @@
 [data-layout=wide] .sheet :is(.tabs button, .tool) { min-height: 2rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); }
 .ui[data-layout=wide]:not([data-device=touch]) .pick:is(:hover, :focus) { --paper: var(--flag); outline: 0; transform: translateY(-.3rem); }
 [data-layout=wide] .turn { display: grid; place-items: center; position: absolute; top: 0; height: 9.4rem; width: 3rem; color: rgba(255, 255, 255, .85); } [data-layout=wide] .turn.l { right: 100%; } [data-layout=wide] .turn.r { left: 100%; } [data-layout=wide] .sheet:not(.many) .turn { visibility: hidden; }
-.tablet .sheet { left: 50%; right: auto; width: 32rem; margin-left: -16rem; }
+.tablet .hand { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; } .tablet .sheet { left: .5rem; right: .5rem; }
+.tablet .pick { height: 7.5rem; } .tablet .pick b { font-size: min(1.14rem, 2.5vw); } .tablet .pick i:not(.pk) { font-size: min(.86rem, 1.82vw); }
 
 /* ---- what it was worth: a moment after the whistle, on the edge where the next cards will lie ---- */
 .result.brief { border-top: 0; } .result.brief :is(.res-gauges, .res-coach, .res-who, .res-rows) { display: none; }
@@ -91,7 +92,7 @@
 
 /* ---- one button, any time: his ball again ---- */
 .back-b { display: none; align-items: center; gap: .1rem; min-height: max(2.3rem, 38px); padding: 0 .4rem 0 .75rem; background: rgba(12, 12, 13, .84); color: var(--flag); font-size: 1rem; font-weight: 780; font-stretch: 92%; pointer-events: auto; }
-.back-b.show { display: flex; } .back-b .ic { width: 1.2rem; height: 1.2rem; } .back-b:active { background: var(--flag); color: var(--ink); }
+.back-b.show { display: flex; } .back-b .pk { margin-right: .4rem; } .back-b[data-ui=giveback] .pk { display: none; } .back-b .ic { width: 1.2rem; height: 1.2rem; } .back-b:active { background: var(--flag); color: var(--ink); }
 [data-layout=wide] .back-b { position: absolute; top: calc(var(--st) + 1.4rem); right: calc(var(--sr) + 5rem); min-height: 2.75rem; }
 .sheet .give { display: none; color: var(--flag); } .sheet[data-side=D] .give { display: flex; } .sheet[data-side=D] [data-sheet=flip], .ui:not([data-layout=wide]) .sheet[data-side=D] [data-ui=timeout] { display: none; }
 
@@ -101,6 +102,7 @@
 .spot b { display: flex; align-items: center; gap: .45rem; position: relative; padding: .5rem .95rem .55rem; background: var(--paper); color: var(--ink); font-size: 1.35rem; line-height: 1.1; font-weight: 860; font-stretch: 92%; white-space: nowrap; box-shadow: 0 .15rem .9rem rgba(0, 0, 0, .55); animation: nod .7s ease-in-out infinite alternate; }
 .spot b::after { content: ''; position: absolute; left: calc(50% - .6rem); top: 100%; border: .6rem solid transparent; border-top-color: var(--paper); border-bottom: 0; }
 @keyframes nod { to { transform: translateY(-.45rem); } }
+.ui[data-teach=call] .sheet :is(.tabs, .sheet-t) { visibility: hidden; } /* the very first time there are four plays and nothing else */
 .ui[data-teach=snap] .go { animation: beat .55s ease-in-out infinite alternate; } @keyframes beat { to { transform: scale(1.045); } }
 .ui[data-teach=steer] .stick .knob { animation: sway 1.1s ease-in-out infinite alternate; } @keyframes sway { from { transform: translate(-1.5rem, -.9rem); } to { transform: translate(1.5rem, -.9rem); } }
 .ui[data-teach=throw] .bd[data-read="1"] .bd-c { background: var(--flag); color: var(--ink); animation: beat .3s ease-in-out infinite alternate; }

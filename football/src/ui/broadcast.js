@@ -2,8 +2,8 @@
 // just ended, the replay. One at a time, at an edge, gone by themselves; a tap takes them away. Told through model.air:
 //   { type: 'title' | 'lower' | 'strip' | 'replay', team, num, first, last, name, sub, title, line, cells: [[value, label]], scores, gauge, speed, skip, hot }
 import { node, refs, htmlCell, textCell, classCell, attrCell, esc, replay } from './dom.js';
-import { hint } from './prompts.js';
 import { logoSVG } from '../football/logos.js';
+import { hint } from './prompts.js';
 
 /** How fast the tape runs, in words that do not flicker while it slows down. */
 const SPEED = (v) => (v > 0.85 ? 'Full speed' : v > 0.6 ? '\u00be speed' : v > 0.42 ? '\u00bd speed' : v > 0.29 ? '\u2153 speed' : '\u00bc speed');
@@ -24,7 +24,7 @@ export function createBroadcast() {
     const a = hidden ? null : m.air, g = a && a.gauge; hasG(!!g); if (g) gauge(`<b class="n">${esc(g.value)}<i>${esc(g.unit || '')}</i></b><span>${esc(g.label)}</span>`);
     on(!!a); if (!a) { last = null; key = ''; return; } if (a === last) { if (tape) tape(SPEED(a.speed ?? 1)); return; }
     const t = m.teams[a.team ?? 0], fresh = !last || last.type !== a.type || last.name !== a.name || last.title !== a.title; last = a; key = `air${++n}`; type(a.type); hot(!!a.hot); r.box.style.cssText = kit(t);
-    html(WAYS[a.type](a, t, m) + (a.skip || a.type === 'replay' ? `<span class="air-skip">${hint('A', 'Space')}Skip</span>` : '')); const q = r.box.querySelector('.air-r i'); tape = q ? textCell(q) : null; if (fresh) replay(r.box, 'in');
+    html(WAYS[a.type](a, t, m) + (a.skip || a.type === 'replay' ? `<span class="air-skip">${hint('A', 'Space')}<i>Skip</i><i>Tap to skip</i></span>` : '')); const q = r.box.querySelector('.air-r i'); tape = q ? textCell(q) : null; if (fresh) replay(r.box, 'in');
   }
   return { el, update, get key() { return key; } };
 }

@@ -2,7 +2,8 @@
 // At the line that is Snap, and one small button behind which the rest waits. A passer throws by touching the men themselves
 // (src/ui/badges.js). A runner swipes: the ring shows which way is which move, and the whole right half of the screen takes the
 // swipe. Those who would rather have buttons for the moves, or wind up on one button (Pro passing), find both in the settings.
-// With a pad or a keyboard the same table draws a list of prompts instead.
+// With a pad, or keys and a mouse, there is a short row of keys instead: what this moment needs and he has not shown he knows. Each
+// of them takes a click, so that somebody who has only a mouse can do all of it. The rest waits behind "Change" here too.
 //
 // The buttons only carry data attributes. src/input/input.js listens for them:
 //   data-act="snap"        sends the action the moment it is touched, or on release if it can also be flicked
@@ -14,7 +15,7 @@
 import { node, refs, classCell, textCell, htmlCell, attrCell, esc } from './dom.js';
 import { CONTROL } from '../input/bindings.js';
 import { icon } from './icons.js';
-import { glyph } from './prompts.js';
+import { glyph, padGlyph } from './prompts.js';
 
 const main = (label, attrs, flicks = '') => `<button class="rb main" ${attrs} tabindex="-1"><b>${label}</b>${flicks}</button>`;
 const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-1"><b>${label}</b></button>`;
@@ -46,28 +47,31 @@ const CLUSTERS = {
 };
 const STICK = new Set(['pass', 'passPro', 'mesh', 'rpo', 'rpoPro', 'run', 'runButtons', 'airO', 'airOButtons', 'airD', 'airDButtons', 'def', 'defButtons', 'defPre', 'defMore', 'field', 'loose']);
 
-// What the prompt list shows, most useful first. While the ball is live the one that matters now stands beside the man himself
-// (src/ui/reads.js), so the list is for the line, and for what a quarterback has never tried.
-const PROMPTS = {
-  offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['hot', 'Hot route'], ['motion', 'Motion'], ['protect', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
-  pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
-  mesh: [['keep', 'Keep it']],
-  rpo: [['charge', 'Throw where he looks']],
-  run: [['sprint', 'Sprint'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
-  airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']],
-  airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
-  defPre: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible']],
-  def: [['switch', 'Switch'], ['tackle', 'Wrap up'], ['hitstick', 'Big hit'], ['strip', 'Go for the ball'], ['defDive', 'Dive']],
-  loose: [['sprint', 'Run to the ball'], ['switch', 'Switch']],
-  kick: [['kick', 'Start, set, strike']],
-  field: [['fairCatch', 'Fair catch']],
-};
+// The row of keys. FEW: until he knows them. ALL: for those who want every key on the screen ("Tips: every play"). While the ball is
+// live the one that matters now also stands beside the man himself (src/ui/reads.js), and the men wear theirs (src/ui/badges.js).
+const FEW = {
+  offPre: [['snap', 'Snap'], ['more', 'Change']],
+  offMore: [['snap', 'Snap'], ['audible', 'Audible'], ['hot', 'Hot route'], ['motion', 'Motion'], ['protect', 'Protection'], ['flip', 'Flip'], ['timeout', 'Timeout'], ['more', 'Close']],
+  pass: [['throwAway', 'Throw away']], passPro: [['charge', 'Hold, let go: throw'], ['nextRead', 'Next read'], ['throwAway', 'Throw away']],
+  mesh: [['keep', 'Keep it']], rpoPro: [['charge', 'Throw']],
+  run: [['skill', 'Make him miss'], ['jukeL', 'Juke'], ['spin', 'Spin'], ['truck', 'Lower the pads']],
+  airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['switch', 'Switch']],
+  defPre: [['preSwitch', 'Switch'], ['more', 'Change']], defMore: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout'], ['more', 'Close']],
+  def: [['tackle', 'Tackle (hold: after him)'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
+  loose: [['switch', 'Switch']], kick: [['kick', 'Start, set, strike']], field: [['fairCatch', 'Fair catch']],
+}, ALL = {
+  offPre: FEW.offMore.slice(0, -1), pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
+  run: [['skill', 'Best move'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower the pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
+  airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']], defPre: FEW.defMore.slice(0, -1), def: [...FEW.def, ['strip', 'Go for the ball'], ['defDive', 'Dive']],
+}, STAY = new Set(['snap', 'more', 'kick', 'fairCatch', 'keep']);
 
 /** Which arrow of the ring a move belongs to. */
 const ARROW = { hitstick: 'u', catchHigh: 'u', catchSecure: 'd', hurdle: 'u', jukeL: 'l', jukeR: 'r', lower: 'd', truck: 'd', dive: 'd', stiffarm: 'c', spin: 's', spinL: 's', spinR: 's' }, SWUNG = ['hurdle', 'jukeL', 'jukeR', 'lower', 'spin', 'stiffarm'], HANDS = ['catchHigh', 'catchSecure', 'catchRun'];
-const LIVE = new Set(['mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
+const KNOWN = 4;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
+/** A key, what it does, and the same for a click. */
+const chip = (env, [id, label]) => { const c = CONTROL[id], ui = c.ui || c.bus; return `<button class="kc${id === 'snap' || id === 'kick' ? ' main' : ''}"${c.action ? ` data-act="${c.action}"` : ui ? ` data-ui="${ui}"` : ''} tabindex="-1">${env.device === 'pad' && label === 'Juke' ? padGlyph('RSTICK:h', env.brand) : glyph(id, env.device, env.keys, env.brand, env.pads)}${label}</button>`; };
 
 export function createControls(env) {
   const el = node(`<div class="controls">
@@ -85,15 +89,14 @@ export function createControls(env) {
     return m.mode === 'def' && m.loose ? 'loose' : m.hands || m.mode;
   }
 
-  /** Which set of buttons a thumb gets: what the moment asks for, the way this player wants to play. */
-  function thumbKey(key, m) {
-    if (key !== 'offPre' && key !== 'defPre') env.more = false;
-    if (key === 'offPre') return env.more ? 'offMore' : key; if (key === 'defPre') return env.more ? 'defMore' : key;
-    if (key === 'pass' || key === 'rpo') return m.settings?.passing === 'pro' ? `${key}Pro` : key; return m.settings?.moves === 'buttons' && CLUSTERS[`${key}Buttons`] ? `${key}Buttons` : key;
+  /** Which set he gets: what the moment asks for, the way this player wants to play. */
+  function setOf(key, m, touch) {
+    if (key !== 'offPre' && key !== 'defPre') env.more = false; else return env.more ? key.replace('Pre', 'More') : key;
+    if (key === 'pass' || key === 'rpo') return m.settings?.passing === 'pro' ? `${key}Pro` : key; return touch && m.settings?.moves === 'buttons' && CLUSTERS[`${key}Buttons`] ? `${key}Buttons` : key;
   }
 
   function update(m, blocked) {
-    const touch = env.device === 'touch', mode = modeKey(m), key = touch ? thumbKey(mode, m) : mode, has = CLUSTERS[key] && !blocked && m.userTeam !== null;
+    const touch = env.device === 'touch', key = setOf(modeKey(m), m, touch), has = CLUSTERS[key] && !blocked && m.userTeam !== null;
     const stick = has && touch && STICK.has(key);
     c.touch(has && touch); c.stick(stick);
     if (has && touch) {
@@ -106,13 +109,14 @@ export function createControls(env) {
     }
     const how = m.settings?.hints || 'auto';
     const big = env.layout.kind === 'wide', call = big && !touch && !blocked ? (m.mode === 'offPre' ? m.play.off : m.mode === 'defPre' ? m.play.def : null) : null; // the play and its buttons are one thing
-    let list = has && !touch && how !== 'off' ? PROMPTS[key] || [] : []; if (how === 'auto' && big) list = LIVE.has(key) ? [] : list.filter(([id]) => done(env, id) < KNOWN || id === 'kick' || id === 'fairCatch');
+    let list = !has || touch || how === 'off' ? [] : how === 'on' && ALL[key] || FEW[key] || []; const pad = env.device === 'pad';
+    list = list.filter(([id]) => (pad ? id !== 'skill' : key !== 'run' || how === 'on' || id === 'skill') && !(id === 'snap' && env.snapAt) && (how === 'on' || env.more || STAY.has(id) || done(env, id) < KNOWN)); // a hand on a pad has the moves on a stick; keys need to know one: it makes the right move by itself
     c.leg(list.length > 0 || !!call);
     if (list.length || call) {
-      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}|${call?.name}|${list.map((x) => x[0])}`;
+      const k = `${key}|${env.device}|${env.brand}|${env.keysVersion}|${call?.name}|${env.snapAt}|${list.map((x) => x[0])}`;
       if (k !== legendKey) {
         legendKey = k;
-        c.legend((call ? `<header><b>${esc(call.name)}</b><i>${esc(call.formation || call.front || '')}</i></header>` : '') + `<div>${list.map(([id, label]) => `<span>${glyph(id, env.device, env.keys, env.brand, env.pads)}${label}</span>`).join('')}</div>`);
+        c.legend((call ? `<header><b>${esc(call.name)}</b><i>${esc(call.formation || call.front || '')}</i></header>` : '') + `<div>${list.map((x) => chip(env, x)).join('')}</div>`);
       }
     }
     // Whose place the lower corners are: the thumbs', as round as the buttons are.

@@ -8,14 +8,14 @@
 //   before  s = { kind, down, spot, line, from? }
 //             kind  'scrimmage' 'punt' 'fieldgoal' 'kickoff' 'safetykick' 'onside' 'try'
 //             spot  where the ball was put in play, line = the line to gain, from = where a field goal was held
-//   facts   f = { why, a, poss, last?, changed?, push?, held?, fumbled?, landed?, touched?, first?, tries? }
+//   facts   f = { why, a, poss, last?, changed?, push?, held?, fumbled?, landed?, touched?, blocked?, first?, tries? }
 //             why     'down' 'out' 'incomplete' 'rest' 'good' 'miss' 'fair' 'touchback' 'short'
 //             poss    'A' 'B' or null: who has the ball when it dies     last: who had it last if nobody has
 //             changed possession went over to B at some point             push: whose force sent it into the end zone
 //             held    where B secured the ball when his own momentum then took him into his end zone (11-5-1)
 //             fumbled where the ball was lost, if it went forward from there
 //             landed  free kick: 'zone' (landing zone first) or 'end' (end zone on the fly)
-//             touched the receiving team touched a kick beyond the line   first: spot of first touching by the kickers
+//             touched the receiving team touched a kick beyond the line   blocked: it never got there   first: spot of first touching by the kickers
 //   ruling  n = { next, team, spot, down, line, points: [A, B], score, turnover, first, clock }
 //             next 'scrimmage' 'try' 'kickoff' 'safetykick'; team 'A' or 'B' puts the ball in play next, spot and line
 //             are yards from THAT team's own goal line; clock 'run' 'ready' 'snap' = when the clock starts again
@@ -79,7 +79,8 @@ export function settle(s, f) {
   if (f.changed) return ball('A', f.a, { first: true });                                  // lost it and got it back
   let a = f.a;
   if (!f.poss && f.fumbled !== undefined && f.fumbled !== null && f.a > f.fumbled && s.down !== 4) a = f.fumbled; // forward and out: back to where he lost it (8-7-3)
-  return nextDown(s, a, f.why === 'out' || !f.poss ? 'ready' : 'run');
+  const n = nextDown(s, a, f.why === 'out' || !f.poss ? 'ready' : 'run'); if (f.blocked && n.turnover) n.turnover = 'BLOCK'; // the kickers have their blocked kick back: they still need the line to gain
+  return n;
 }
 
 function nextDown(s, a, clock) {
@@ -87,9 +88,9 @@ function nextDown(s, a, clock) {
   if (s.down >= 4) return ball('B', own(a), { turnover: 'DOWNS' });
   return ball('A', a, { down: s.down + 1, line: s.line, clock });
 }
-const turnoverOf = (s, f) => (s.kind === 'punt' ? 'PUNT' : s.kind === 'fieldgoal' ? (f.changed || f.touched ? 'BLOCK' : 'MISS') : isFree(s.kind) ? null : f.changed ? f.how || 'FUMBLE' : null);
+const turnoverOf = (s, f) => (s.kind === 'punt' ? 'PUNT' : s.kind === 'fieldgoal' ? (f.changed || f.touched || f.blocked ? 'BLOCK' : 'MISS') : isFree(s.kind) ? null : f.changed ? f.how || 'FUMBLE' : null);
 /** Where B starts when a kick or a pass died behind its goal line. A long miss comes back to the spot of the hold. */
-const deadKickSpot = (s, f) => (s.kind === 'fieldgoal' && !f.touched ? Math.max(BOOK.touchback, own(s.from)) : BOOK.touchback);
+const deadKickSpot = (s, f) => (s.kind === 'fieldgoal' && !f.touched && !f.blocked ? Math.max(BOOK.touchback, own(s.from)) : BOOK.touchback);
 /** Receivers may take the ball where the kickers first touched it, if that is better for them (9-2-2). */
 const firstTouch = (s, f, spot) => (f.first !== undefined && f.first !== null && f.poss !== 'A' ? Math.max(spot, own(f.first)) : spot);
 

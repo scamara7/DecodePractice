@@ -43,7 +43,8 @@ export class Framing {
     const { a, q, n } = this; let from = -1e9, to = 1e9, i = 0;
     for (let g = 0; g < 3; g++) {
       const end = Math.min(n, g === 0 ? 2 : g === 1 ? keep : n); if (i >= end) continue; let l = -1e9, u = 1e9;
-      for (; i < end; i++) { const c = q[i * 3 + 2] - C, o = i * W, p = q[i * 3 + k]; l = Math.max(l, p - a[o + hi] * t * c); u = Math.min(u, p - a[o + lo] * t * c); }
+      for (; i < end; i++) { const c = q[i * 3 + 2] - C, o = i * W, p = q[i * 3 + k]; if (c < 1.5 && i > 1) continue; // (beside the lens or behind it: nothing can be done for him, and he pushes nobody to the edge)
+        l = Math.max(l, p - a[o + hi] * t * c); u = Math.min(u, p - a[o + lo] * t * c); }
       if (l > u) l = u = (l + u) / 2; if (l > to) from = to; else if (u < from) to = from; else { from = Math.max(from, l); to = Math.min(to, u); }
     }
     return from + (to - from) * h;

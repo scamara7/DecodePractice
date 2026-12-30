@@ -16,6 +16,8 @@ import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
 import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 import * as Motion from './motion.js';
+import { comeUp } from './ai/between.js';
+import { honour } from './ai/after.js';
 import { tell, stepPaper, hurryPaper } from './paper.js';
 
 const _q = {}, STEP = 1.9; // metres somebody may still have to go when the picture cuts to the new look
@@ -107,7 +109,7 @@ export class Game {
   /** Whoever plays does not wait in a huddle: both teams are at the line, the other side in what it has called, his own in the look of the first card. He chooses from there. */
   lineUp() {
     const O = this.mine(this.possession), c = this.call; this.advice = suggest(this.sim, O ? 'O' : 'D'); this.autoCall(O ? 'D' : 'O'); if (O) c.off = OFF[this.advice[0].id]; else c.def = DEF[this.advice[0].id];
-    this.deploy(); if (O) c.off = null; else c.def = null; this.lined = true;
+    this.deploy(false, true); if (O) c.off = null; else c.def = null; this.lined = true;
   }
 
   callPlay(side, id, flip) {
@@ -202,14 +204,14 @@ export class Game {
     sim.emit('playCalled', { off: this.call.off.id, def: this.call.def.id });
     this.motion = null; this.planned = this.call.auto ? Motion.plan(this) : null; if (this.planned && sim.settings.fast) { if (this.move(this.planned.side, this.planned.kind)) Motion.atOnce(this); this.planned = null; }
   }
-  /** Where everybody stands for the two calls. shift: they are at the line already; who stands near walks over, the others come in a step away. */
-  deploy(shift = false) {
+  /** Where everybody stands for the two calls. shift: they are at the line already; who stands near walks over, the others come in a step away. walks: they are just coming up to the line. */
+  deploy(shift = false, walks = false) {
     const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir; this.jumped = !shift; this.motion = null;
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base';
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
-    this.place(o, A, dir, shift); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir, shift); if (this.jumped) this.placed++;
+    this.place(o, A, dir, shift, walks); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir, shift, walks); if (this.jumped) this.placed++;
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
     p.qb = by.QB.id; p.cov = this.cov; p.pump = null;
@@ -239,16 +241,16 @@ export class Game {
     e.ai.legs = routePoints(name, a.u, a.d, side).map((q) => { const w = sim.toWorld(q.u * YD, q.d * YD); w.x = clamp(w.x, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9); w.z = clamp(w.z, -FIELD.END_Z + 1, FIELD.END_Z - 1); return { x: w.x, z: w.z, how: q.how }; });
     e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
   }
-  place(team, spots, face, shift = false) {
+  place(team, spots, face, shift = false, walks = false) {
     const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos)), eleven = sim.players.slice(team * 11, team * 11 + 11), yaw = face > 0 ? 0 : Math.PI, who = shift ? eleven.map((e) => men.indexOf(e.entry)) : null; // who stays on the field keeps his body
     slots.forEach((slot, i) => {
       let k = i, same = false; if (shift) { k = who.indexOf(i); same = k >= 0; if (!same) { k = who.indexOf(-1); who[k] = i; } } const e = eleven[k], s = spots[slot];
       if (e.entry && !shift) e.entry.stamina = Math.min(1, e.stamina + 0.12);
       if (!same) dressEntity(e, men[i]); resetForPlay(e);
       e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = s.stance; e.flank = Math.sign(s.u) * (e.side === 'O' ? 1 : -1); e.onField = true;
-      sim.toWorld(s.u * YD, s.d * YD, _q); if (!shift) { e.p.x = _q.x; e.p.z = _q.z; e.yaw = yaw; return; }
+      sim.toWorld(s.u * YD, s.d * YD, _q); if (!shift) { e.p.x = _q.x; e.p.z = _q.z; e.yaw = yaw; e.cut = true; if (walks) comeUp(e, this, yaw, s.stance, face); return; }
       const dx = e.p.x - _q.x, dz = e.p.z - _q.z, far = hypot2(dx, dz); e.ai.home = { x: _q.x, z: _q.z, yaw, stance: s.stance, v: 6.5 }; if (far > 0.12) e.stance = null; if (same && far < STEP) return;
-      const r = Math.min(1, STEP * 0.8 / (far || 1)); e.p.x = _q.x + dx * r; e.p.z = _q.z + dz * r; e.v.x = -dx / (far || 1) * 4 * r; e.v.z = -dz / (far || 1) * 4 * r; e.yaw = yaw; this.jumped = true;
+      const r = Math.min(1, STEP * 0.8 / (far || 1)); e.p.x = _q.x + dx * r; e.p.z = _q.z + dz * r; e.v.x = -dx / (far || 1) * 4 * r; e.v.z = -dz / (far || 1) * 4 * r; e.yaw = yaw; e.cut = this.jumped = true;
     });
   }
   /** Who blocks whom: linemen take the nearest rusher in order, a back takes the man left over. */
@@ -308,7 +310,7 @@ export class Game {
   /** Seconds the picture stays on the end of a play: long enough to see who is under there and what it was worth. hold: somebody shows it again. */
   rest() {
     const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; if (s.user === null || s.auto) return 2.6; if (this.hold) return 9;
-    return !r ? 1.2 : r.why === 'touchdown' ? 2.8 : r.turnover || r.why === 'safety' ? 2.2 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
+    return !r ? 1.2 : r.why === 'touchdown' ? 2.8 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.2 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {

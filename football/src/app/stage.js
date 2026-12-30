@@ -12,10 +12,10 @@ const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin:
 // ---------------------------------------------------------------- poses, in metres of a man of 1.88 who faces +z; his left is +x
 // hips [x, down, z, yaw, roll]  chest [yaw, pitch, roll]  head [yaw, pitch]  hand/elbow: where they are, foot [x, z, turned out]
 const POSES = {
-  tuck: { hips: [0.040, 0.022, 0, -16, 3], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: 80, turnR: 112, handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 74, turnL: -6, footL: [0.205, 0.105, 18], footR: [-0.165, -0.050, 32], ball: true },
+  tuck: { hips: [0.040, 0.022, 0, -16, 3], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: 80, turnR: 112, handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 40, turnL: -6, footL: [0.205, 0.105, 18], footR: [-0.165, -0.050, 32], ball: true },
   hips: { hips: [-0.040, 0.022, 0, 9, -3], chest: [5, -6, 2], head: [-6, 1], handR: [-0.232, 1.055, 0.070], poleR: [-1, 0.05, -0.50], curlR: 30, turnR: -40, handL: [0.232, 1.055, 0.070], poleL: [1, 0.05, -0.50], curlL: 30, turnL: 40, footL: [0.215, 0.060, 24], footR: [-0.180, -0.020, 18] },
-  stand: { hips: [0.015, 0.036, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 84, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 84, turnL: 4, footL: [0.215, 0.060, 18], footR: [-0.210, -0.040, 24] },
-  lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 80, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 80, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
+  stand: { hips: [0.015, 0.036, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 46, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 38, turnL: 4, footL: [0.215, 0.060, 18], footR: [-0.210, -0.040, 24] },
+  lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 44, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 40, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
 };
 
 const q = new Float64Array(4), r = new Float64Array(4), v = new Float64Array(3), T3 = () => [0, 0, 0];
@@ -53,7 +53,7 @@ function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
     const cl = B[`clavicle${s}`], ua = B[`upperArm${s}`], fa = B[`forearm${s}`], ha = B[`hand${s}`], fi = B[`fingers${s}`], f2 = B[`fingers2${s}`], th = B[`thumb${s}`], h = P[`hand${s}`], c = P[`curl${s}`];
     put(W, cl, B.chest); turn(W, cl, B.chest, 0, 0, 1, -side * (7 - breath * 0.5)); put(W, ua, cl);
     reach(W, ua, fa, ha, [h[0] + sway * 0.004, h[1] + breath * 0.004, h[2]], P[`pole${s}`], [side, 0, 0], [0, -side, 0], L.arm, L.fore);
-    turn(W, ha, fa, 1, 0, 0, side * P[`turn${s}`]); put(W, fi, ha); turn(W, fi, ha, 0, 0, 1, -side * c); put(W, f2, fi); turn(W, f2, fi, 0, 0, 1, -side * c * 1.2); put(W, th, ha); turn(W, th, ha, 0, side, 0, -c * 0.5);
+    turn(W, ha, fa, 1, 0, 0, side * P[`turn${s}`]); put(W, fi, ha); turn(W, fi, ha, 0, 0, 1, -side * c); put(W, f2, fi); turn(W, f2, fi, 0, 0, 1, -side * c * 1.2); put(W, th, ha); turn(W, th, ha, 0, side, 0, c * 0.35);
     const tg = B[`thigh${s}`], sh = B[`shin${s}`], fo = B[`foot${s}`], to = B[`toe${s}`], [fx, fz, out] = P[`foot${s}`], a = side * out * DEG;
     put(W, tg, B.hips); reach(W, tg, sh, fo, [fx, L.ankle, fz], [Math.sin(a), 0, Math.cos(a)], [0, -1, 0], [1, 0, 0], L.thigh, L.shin);
     euler(E, side * out, 0, 0); set(fo, E); put(W, to, fo); set(to, E);
@@ -114,9 +114,10 @@ export class Stage {
   }
   /** The ball lies in the bend of the arm: along the forearm, against the ribs, its nose in the hand. */
   hold(m, W) {
-    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, d = norm([p[h] - p[e], p[h + 1] - p[e + 1], p[h + 2] - p[e + 2]]), H = this.HOLD || { along: 0.2, in: 0.085, up: 0.05, tilt: -0.12 }, k = m.scale;
+    const ALONG = 0.20, IN = 0.085, UP = 0.05, TILT = -0.12;      // metres from the elbow, toward the body and up; nose down
+    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, d = norm([p[h] - p[e], p[h + 1] - p[e + 1], p[h + 2] - p[e + 2]]), k = m.scale;
     const side = [Math.cos(m.yaw), 0, -Math.sin(m.yaw)], dot = side[0] * d[0] + side[2] * d[2], n = norm([side[0] - d[0] * dot, -d[1] * dot, side[2] - d[2] * dot]), u = cross(d, n); // toward the body, and up, square to the forearm
-    const up = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u, at = (i) => p[e + i] + (d[i] * H.along + n[i] * H.in + up[i] * H.up) * k;
-    this.app.ball.set({ x: at(0), y: at(1), z: at(2) }, { x: d[0] + up[0] * H.tilt, y: d[1] + up[1] * H.tilt, z: d[2] + up[2] * H.tilt }, 0.4);
+    const up = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u, at = (i) => p[e + i] + (d[i] * ALONG + n[i] * IN + up[i] * UP) * k;
+    this.app.ball.set({ x: at(0), y: at(1), z: at(2) }, { x: d[0] + up[0] * TILT, y: d[1] + up[1] * TILT, z: d[2] + up[2] * TILT }, 0.4);
   }
 }

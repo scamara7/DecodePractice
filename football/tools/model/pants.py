@@ -47,11 +47,11 @@ def solid(g, d):
     t = np.exp(-(((p[..., 1] - 0.90) / 0.120) ** 2 + (p[..., 0] / 0.120) ** 2) ** 2) * (1 - ramp(g.Z, 0.02, 0.06))
     s = s + (np.minimum(seat, s) - s) * t
     s = F.smin(s, F.ellipsoid(p, (0, 0.925, 0.092), (0.042, 0.062, 0.046)), 0.030)
-    board = plate(u, a, 0.222, 1.16, 0.084, 0.060, 0.030, 0.014) * (0.86 + 0.14 * np.cos((u - 0.228) * 30))
-    cup = plate(u, a, FORE + 0.004, 1.42, 0.072, 0.058, 0.040, 0.015)
+    board = plate(u, a, 0.222, 1.16, 0.084, 0.060, 0.026, 0.011) * (0.86 + 0.14 * np.cos((u - 0.228) * 30))
+    cup = plate(u, a, FORE + 0.004, 1.42, 0.072, 0.058, 0.036, 0.012)
     k = np.abs(d) < 0.06
     out = s.copy()
-    out[k] -= 0.0130 * board[k] + 0.0125 * cup[k]
+    out[k] -= 0.0155 * board[k] + 0.0145 * cup[k]
     hip = plate(u, a, 0.015, 0.25, 0.060, 0.050, 0.030, 0.030)
     out[k] -= 0.008 * hip[k]
     return fork(g, out)
@@ -94,16 +94,21 @@ def start_mesh(step, d=None):
     return v, tri, g, hard
 
 
-def rest_shape(v, narrow=-0.060, long=0.016):
-    """Narrower around the leg, longer down it: that is what gathers behind the knee and in the crotch."""
+def rest_shape(v, narrow=-0.055, long=0.012, crease=0.05, gather=0.03):
+    """Narrower around the leg and longer down it where a leg bends: that is what lies in folds in the crotch and around the
+    knee, while the cloth over the thigh board stays tight. Under the waistband it is wider than the man and gathers."""
     p = np.stack([np.abs(v[:, 0]), v[:, 1], v[:, 2]], 1)
     t1, t2 = (p - HIP) @ (KNEE - HIP) / FORE, (p - KNEE) @ (ANKLE - KNEE) / AFT
     axis = np.where(t2[:, None] > 0, KNEE + t2[:, None] / AFT * (ANKLE - KNEE), HIP + np.maximum(t1, 0)[:, None] / FORE * (KNEE - HIP))
     w = (ramp(t1, 0.02, 0.12) * np.maximum(ramp(p[:, 0], 0.01, 0.06), 1 - ramp(p[:, 1], FORK - 0.03, FORK)))[:, None]
     r = p + (p - axis) * narrow * w
     along = np.where(t2 > 0, FORE + t2, np.maximum(t1, -0.02))
+    u = np.linspace(-0.02, 0.60, 311)
+    spare = long + crease * (np.exp(-((u - 0.065) / 0.045) ** 2) + np.exp(-((u - FORE + 0.075) / 0.028) ** 2) + 0.4 * np.exp(-((u - FORE - 0.070) / 0.022) ** 2))
     down = np.where(t2[:, None] > 0, (ANKLE - KNEE) / AFT, (KNEE - HIP) / FORE)
-    r = r + down * (along * long)[:, None]
+    r = r + down * np.interp(along, u, np.cumsum(spare) * (u[1] - u[0]))[:, None]
+    top = 1 + gather * ramp(p[:, 1], TOP - 0.100, TOP - 0.030)
+    r[:, 0], r[:, 2] = r[:, 0] * top, (r[:, 2] - 0.015) * top + 0.015
     r[:, 0] *= np.where(v[:, 0] < 0, -1, 1)
     return r
 

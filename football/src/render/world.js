@@ -49,7 +49,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
   const api = {
     group, stadium, field, lights, sideline, conditions, age: null, get weather() { return now.weather; },
     async setConditions(next = {}) {
-      fire.stop(); field.clean(); played = shareOfGame(); line.z = null;                                  // whoever sets the weather starts something new: fresh turf
+      fire.stop(); field.clean(); played = shareOfGame(); line.z = null; stadium.react('begin', 1);       // whoever sets the weather starts something new: fresh turf, and the stand is up
       now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear; if (painted === t + w) return; painted = t + w;      // the same light: nothing to paint again
       Object.assign(conditions, { traction: c.traction, ballGrip: c.ballGrip }); Object.assign(conditions.wind, c.wind);     // same objects: the simulation may hold them
       stadium.setTime(t); if (sunOf(t)) stadium.shared.uSunDir.value.copy(sunOf(t)); if (w !== 'clear') { stadium.shared.uSun.value.multiplyScalar(w === 'cloudy' ? 0.28 : 0.1); stadium.shared.uSky.value.multiplyScalar(t === 'night' ? 1.6 : 1.35); }

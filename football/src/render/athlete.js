@@ -16,6 +16,7 @@ import { Atlas } from './athlete-atlas.js';
 import { LookTable } from './athlete-look.js';
 import { athleteMaterials, hairMaterial, athleteDepthMaterial, noiseBlock } from './athlete-shader.js';
 import { tierOf } from './quality.js';
+import { cutPictures } from './athlete-cuts.js';
 import { loadFolds, stance, STANCE } from './athlete-folds.js';
 import { fetchBytes } from '../core/bytes.js';
 
@@ -38,13 +39,14 @@ const BUDGET = {
 /** Downloads and prepares everything shared between scenes. baseURL ends in assets/models/. */
 export async function loadAthletes(renderer, baseURL) {
   const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
-  const [file, atlas, folds] = await Promise.all([
+  const [file, atlas, folds, cuts] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
     new Atlas().load(base),
     loadFolds(renderer, base, '-half'),
+    cutPictures(128),
   ]);
   const { header, models } = readAthleteFile(file);
-  return { base, renderer, header, atlas, folds, noise: noiseBlock(), rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
+  return { base, renderer, header, atlas, folds, cuts, noise: noiseBlock(), rig: new Rig(header.bind, header.bones), levels: Object.fromEntries(Object.entries(models).map(([k, v]) => [k, v.map(levelAttributes)])) };
 }
 
 /** What a big screen shows: faces, arms and folds at full size, the finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
@@ -57,7 +59,7 @@ async function loadFine(assets) {
   const bare = { index: rest.slice(0, n), paint }; sortTriangles(bare, header.paint);
   const sets = [{ ...near, index: new THREE.BufferAttribute(bare.index, 1), ranges: bare.ranges, triangles: n / 3 }, levelAttributes(cloth)];
   // The small pictures go when everything big is there, not a line earlier: a man whose folds and skin are thrown away is black.
-  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds; return sets;
+  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds; assets.finer = 1; return sets;
 }
 
 export class AthleteRenderer {
@@ -71,7 +73,7 @@ export class AthleteRenderer {
     this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
-      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
+      uFolds: { value: assets.folds }, uFiner: { value: assets.finer || 0 }, uCuts: { value: assets.cuts }, uNoise: { value: assets.noise }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
     const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), hair: hairMaterial(assets.header, this.uniforms) };
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
@@ -190,7 +192,7 @@ export class AthleteRenderer {
       this.put(this.shadows[this.kind[i]][(distance[i] < 14 ? b.shadow : 2) - 1], i);
     }
     if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => {
-      const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
+      const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; u.uFiner.value = 1; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
     }, (e) => console.error('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
     let finest = b.finest; const sharp = this.assets.sharp !== false;                  // false while the finest paint is still being built (src/app/warm.js)

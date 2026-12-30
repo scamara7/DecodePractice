@@ -8,7 +8,7 @@
 import { clamp, clamp01, lerp, damp, smooth, smoothstep, wrap, DEG } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
 import { KICK_SHOTS } from './kick-shots.js';
-import { Framing } from './framing.js';
+import { Framing, by } from './framing.js';
 import { Sight } from './sight.js';
 import { insideWall } from './stadium-shape.js';
 
@@ -23,8 +23,6 @@ function out(px, py, pz, tx, ty, tz, fov, w = 6, vx = 0, vz = 0, dof = 0, sx = 0
 const TALL = (c) => c.aspect < 0.7;
 const SHORT = (c) => c.aspect > 1.95;
 const SQUARE = (c) => c.aspect >= 0.7 && c.aspect < 1.25; // a window on a desk may have any shape
-/** The numbers of a shot go with the shape of the window: those of an upright phone, those of a television, or between them; short: a phone held sideways. */
-const by = (c, tall, big, short = big) => (c.thumbs ? short : lerp(tall, big, clamp01((c.aspect - 0.47) / 0.9)));
 const face = (dir) => (dir > 0 ? 0 : Math.PI);
 
 // The part of the glass that belongs to the players, -1..1: left, right, bottom, top (who has the rest: src/ui/places.js).
@@ -175,9 +173,9 @@ const SHOTS = {
   },
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
-    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), k = Math.min(3, s.t) / 3, pitch = -by(c, 0.48, 0.24, 0.36), near = lerp(by(c, 9, 8.8), by(c, 7.2, 6.6), k);
-    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45); F.clear().man(h, G.open, 1.6); if (c.heroes[1]) F.man(c.heroes[1], G.open);
-    return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 3, ZERO, { hy: 0.5 });
+    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
+    return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },
   // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.
   stand(c, s) {
@@ -220,6 +218,7 @@ const PICK = {                                              // what the cards le
   mid: [-0.36, 0.36, -0.30, 0.50], midst: [-0.36, 0.36, -0.54, 0.50],                                              // the passer stays in the middle
   square: [-0.86, 0.86, -0.48, 0.66], nigh: [-0.86, 0.86, -0.66, 0.66], short: [-0.80, 0.80, -0.30, 0.47], wide: [-0.80, 0.80, -0.32, 0.74],
 };
+const lies = (m) => clamp((m.y ?? 1) * 2, 0.9, 1.9); // how high he reaches now: a man on the ground is no two metres tall
 const ZERO = { x: 0, z: 0 }, _h = { x: 0, z: 0 }, AIR = [-0.62, 0.50, -0.62, 0.40], OVER = [-0.80, 0.56, -0.40, 0.47], HERO = { az: 0.6, r: 5.8, h: 1.25, fov: 34 };
 export const SHOT_NAMES = Object.keys(SHOTS);
 
@@ -284,7 +283,10 @@ export class Director {
       if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000 * ctx.aspect, 1000, -sx * 500 * ctx.aspect, sy * 500, 1000 * ctx.aspect, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix(); // (three sets the aspect from the offset, so it has to be a true one)
     }
     c.updateMatrixWorld();
-    const see = this.seen, line = this.shot === 'line'; see.length = 0; if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); } s.sight.update(dt, W.on && see.length > 0, ctx.over || line, p, f.yaw.x, see, ctx.all || ctx.men || see, cut); // (at the line everybody is whole while he chooses: only who fills the glass goes)
+    const see = this.seen, line = this.shot === 'line'; see.length = 0;
+    if (this.shot === 'pile' && ctx.heroes[0]) see.push(ctx.heroes[0]); // the whistle has gone: nobody else has a right to stand in the lens, not even his own man
+    else if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); }
+    s.sight.update(dt, W.on && see.length > 0, ctx.over || line, p, f.yaw.x, see, ctx.all || ctx.men || see, cut); // (at the line everybody is whole while he chooses: only who fills the glass goes)
   }
   /** How far each man lets the light through, because he stands in front of the one who matters: 0 solid .. 1 gone. */
   get veil() { return this.s.sight.veil; }

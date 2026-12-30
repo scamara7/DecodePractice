@@ -197,7 +197,7 @@ void main() {
   blades = vec4(.26 + .36 * vBlade.x, .2 + .6 * vBlade.w, .2 + .6 * vBlade.x, .5);
 #endif
   bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
-  float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.46, .24, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
+  float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.72, .36, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
   vec2 lie = (blades.gb - .5) * 1.1 + (mid.gb - .5) * .3;                       // blades, and the uneven ground under them
   // A sports camera sees turf more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
   vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.056, .104, .034), PLASTIC), mix(vec3(.174, .262, .066), vec3(.142, .212, .064), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
@@ -206,14 +206,14 @@ void main() {
   // ---- wear: between the hashes and where men have been digging in: nothing at kickoff, plenty at the end ----
   // Worn grass is thin and dry, and only where men have really dug in does the soil show, with torn blades lying across it.
   float used = clamp(vWorld.w * (.35 + 1.3 * marks.a) + marks.r * .5, 0., 1.), n = mid.a * .55 + chip * .45, dry = used * smoothstep(.34, .66, n + used * .16 - (blades.r - .43) * .2);
-  float dirt = (1. - PLASTIC) * clamp(smoothstep(.0, .13, n + used * .46 - (blades.r - .43) * .22 - .92) + smoothstep(.10, .50, marks.r + (chip + blades.r * .4 - .62) * .8) * marks.r * 1.3, 0., 1.);
+  float dirt = (1. - PLASTIC) * clamp(smoothstep(.0, .26, n + used * .46 - (blades.r - .43) * .42 - .90) + smoothstep(.10, .50, marks.r + (chip + blades.r * .4 - .62) * .8) * marks.r * 1.3, 0., 1.);
 #ifdef FIBRE
   col = mix(col, vec3(.145, .165, .085) * (.4 + 1.3 * blades.r), clamp(used * .8 + marks.g * .3, 0., 1.) * .45);          // fibres pressed flat, shining
   #ifndef BLADE
-  col = mix(col, vec3(.020, .021, .021), close * smoothstep(.40, .16, blades.r) * .75);                                  // black crumbs between them
+  col = mix(col, vec3(.020, .021, .021), close * smoothstep(.36, .12, blades.r) * .46);                                  // black crumbs between them
   #endif
 #else
-  col = mix(col, vec3(.250, .226, .088) * (.25 + 1.6 * blades.r), dry * .55); col = mix(col, vec3(.178, .118, .058) * (.34 + 1.5 * blades.r), dirt * .82);
+  col = mix(col, vec3(.250, .226, .088) * (.25 + 1.6 * blades.r), dry * .55); col = mix(col, vec3(.178, .118, .058) * (.34 + 1.5 * blades.r), dirt * .74);
 #endif
 
   // ---- paint ---------------------------------------------------------------------------------------------------

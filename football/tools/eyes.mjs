@@ -10,7 +10,8 @@ const { Session } = await import(at('../src/app/session.js')), { Extras } = awai
 
 /** The part of the glass that belongs to the players, 0..1 across and down: under the score, clear of both thumbs; on a television over the score. */
 export function free(x, y, w, h) {
-  if (x < 0.01 || x > 0.99 || y > 0.985) return false; if (w > h && h >= 520) return y < 0.865 || x < 0.21 || x > 0.79; if (h > w) return y > 0.165 && (y < 0.735 || x > 0.40 && x < 0.52);
+  if (x < 0.01 || x > 0.99 || y > 0.985) return false; if (w > h && h >= 520) return y < 0.865 || x < 0.21 || x > 0.79; if (w >= 600 && h >= 600) return y > 0.065; // (a window on a desk, about square: the strip lies on top, and nobody's thumbs)
+  if (h > w) return y > 0.165 && (y < 0.735 || x > 0.40 && x < 0.52);
   return y > 0.135 && (y < 0.46 || x > 0.27 && x < 0.67 || x >= 0.67 && y < 0.62 && x < 0.71 || x <= 0.27 && y < 0.52);
 }
 /** A game that is filmed for the user of team `user`, played by the computer. */

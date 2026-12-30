@@ -23,11 +23,11 @@ const WIDE = {
   MEM: [72, 30, 64, 64, 72, 65, 70, 64, 71, 70],
   SAC: [66, 41, 66, 65, 69, 66, 66, 63, 65, 66],
 };
-/** Where the two figures of a number stand, measured from its middle in cell heights: [tens, ones]. */
+/** Where the two figures of a number stand, in texels from its middle: [middle of the tens, middle of the ones, the line between them]. */
 export function digitPlaces(id, n) {
-  if (n < 10) return [0, 0];
+  if (n < 10) return [0, 0, -999];
   const w = WIDE[id] || WIDE.POR, a = w[Math.floor(n / 10)], b = w[n % 10], all = a + b + 11;
-  return [(a - all) / 2 / DIGIT.h, (all - b) / 2 / DIGIT.h];
+  return [(a - all) / 2, (all - b) / 2, a + (11 - all) / 2];
 }
 
 function board(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); }

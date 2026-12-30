@@ -10,28 +10,27 @@
 .card span { display: block; margin-top: .1rem; font-size: .9rem; line-height: 1.2; font-weight: 550; color: #3b3d41; }
 .card:active, .card.on { background: var(--flag); --paper: var(--flag); }
 
-/* ---- questions at the line ---- */
+/* ---- questions at the line: a dark board like every other graphic of the broadcast ---- */
 .panels { position: absolute; inset: 0; }
-.panel { display: none; position: absolute; left: calc(var(--sl) + .5rem); right: calc(var(--sr) + .5rem); bottom: calc(var(--sb) + .5rem); background: #fff; color: var(--ink); --paper: #fff; pointer-events: auto; }
+.panel { display: none; position: absolute; left: calc(var(--sl) + .5rem); right: calc(var(--sr) + .5rem); bottom: calc(var(--sb) + .5rem); background: #0d0e11; color: #f4f5f6; --paper: #15171b; --ink: #f4f5f6; --hair: rgba(255, 255, 255, .13); box-shadow: 0 .5rem 1.6rem rgba(0, 0, 0, .42); pointer-events: auto; }
 .panel.show { display: block; animation: rise .16s ease-out; }
-.panel header { position: relative; padding: .5rem 3.4rem .45rem .9rem; border-bottom: 2px solid var(--ink); }
-.panel h2 { font-size: 1.35rem; line-height: 1.1; font-weight: 850; font-stretch: 112%; letter-spacing: -.01em; }
-.panel header p { margin-top: .15rem; font-size: .95rem; line-height: 1.25; }
+.panel header { position: relative; padding: .55rem 3.4rem .5rem 1.1rem; background: linear-gradient(180deg, #24262b, #101114 70%); box-shadow: inset .3rem 0 0 var(--flag), inset 0 1px 0 rgba(255, 255, 255, .16); }
+.panel h2 { font-size: 1.5rem; line-height: 1; font-weight: 900; font-stretch: 74%; transform: skewX(-7deg); transform-origin: 0 100%; }
+.panel header p { margin-top: .22rem; font-size: .95rem; line-height: 1.2; color: var(--dim); }
 .panel .x { position: absolute; right: 0; top: 0; width: 3.25rem; height: 3.25rem; display: grid; place-items: center; }
 .routes { display: grid; grid-template-columns: repeat(5, 1fr); }
-.routes button { min-height: 4.5rem; padding: .25rem 0 .4rem; text-align: center; border-right: 1px solid #c9c9c6; border-bottom: 1px solid #c9c9c6; }
+.routes button { min-height: 4.5rem; padding: .25rem 0 .4rem; text-align: center; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
 .routes button:nth-child(5n) { border-right: 0; }
 .routes .art { width: 2.9rem; margin: 0 auto; }
 .routes span { font-size: .95rem; font-weight: 700; font-stretch: 85%; line-height: 1; }
-.routes button.on, .routes button:active { background: var(--flag); --paper: var(--flag); }
-.opts button { position: relative; display: block; width: 100%; min-height: 3.3rem; padding: .55rem 3rem .55rem .9rem; border-bottom: 1px solid #c9c9c6; }
+.opts button { position: relative; display: block; width: 100%; min-height: 3.3rem; padding: .55rem 3rem .55rem 1.1rem; border-bottom: 1px solid var(--hair); }
 .opts button:last-child { border-bottom: 0; }
 .opts b { display: block; font-size: 1.1rem; line-height: 1.15; font-weight: 750; }
-.opts span { display: block; font-size: .95rem; line-height: 1.25; color: #3b3d41; }
-.opts .on, .opts button:active { background: var(--flag); }
-.opts .on span { color: var(--ink); }
+.opts span { display: block; font-size: .95rem; line-height: 1.25; color: var(--dim); }
 .opts .ic { position: absolute; right: .9rem; top: calc(50% - .75rem); }
 .cards { display: grid; grid-template-columns: 1fr 1fr; }
+.panel .card { border-color: var(--hair); --team: var(--flag); --team-d: var(--flag); } .panel .card span { color: var(--dim); }
+.panel :is(.on, .card:active, .opts button:active, .routes button:active) { background: var(--flag); color: #0c0c0d; --ink: #0c0c0d; --paper: var(--flag); --team: #0c0c0d; --team-d: #0c0c0d; } .panel :is(.on, .card:active, .opts button:active) span { color: #2c2d30; }
 .ui:not([data-layout=wide]) .cards .card { display: grid; grid-template-columns: 4.7rem 1fr; grid-template-rows: auto 1fr; column-gap: .5rem; align-items: start; min-height: 4.4rem; padding: .45rem .5rem; }
 .ui:not([data-layout=wide]) .cards .card .art { grid-row: 1 / 3; }
 .ui:not([data-layout=wide]) .cards .card b { margin: 0; font-size: 1.02rem; line-height: 1.05; }
@@ -55,28 +54,30 @@
 [data-layout=short] .grid { grid-template-columns: repeat(4, 1fr); }
 [data-layout=short] .card:nth-child(even) { border-right: 1px solid var(--ink); }
 [data-layout=short] .card:nth-child(4n) { border-right: 0; }
-/* A question lies along the bottom as one low strip: the men it is about stay in sight above it. */
-[data-layout=short] .panel.show { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-right: 3rem; }
-[data-layout=short] .panel.ask { padding-right: 0; }
-[data-layout=short] .panel header { position: static; display: grid; align-content: center; width: 10.5rem; padding: .35rem .8rem; border-bottom: 0; border-right: 2px solid var(--ink); }
-[data-layout=short] .panel h2 { font-size: 1.2rem; }
+/* A question lies along the bottom as one low strip: the men it is about stay in sight above it. The same in a window on a desk that is about square. */
+:is([data-layout=short], .tablet) .panel.show { display: grid; grid-template-columns: auto minmax(0, 1fr); padding-right: 3rem; }
+:is([data-layout=short], .tablet) .panel.ask { padding-right: 0; }
+:is([data-layout=short], .tablet) .panel header { position: static; display: grid; align-content: center; width: 10.5rem; padding: .35rem .8rem .35rem 1.1rem; border-right: 1px solid var(--hair); }
+[data-layout=short] .panel h2 { font-size: 1.35rem; }
 [data-layout=short] .panel header p { font-size: .9rem; line-height: 1.15; }
-[data-layout=short] .panel .x { width: 3rem; height: 100%; border-left: 1px solid #c9c9c6; }
-[data-layout=short] .routes { grid-template-columns: repeat(10, 1fr); }
-[data-layout=short] .routes button { min-height: 4.5rem; border-bottom: 0; }
-[data-layout=short] .routes button:nth-child(5n) { border-right: 1px solid #c9c9c6; }
-[data-layout=short] .routes button:last-child { border-right: 0; }
-[data-layout=short] .routes .art { width: 2.7rem; }
-[data-layout=short] .routes span { font-size: .9rem; font-stretch: 78%; }
-[data-layout=short] .opts { display: flex; }
-[data-layout=short] .opts button { flex: 1 1 0; min-width: 0; min-height: 4.3rem; padding: .35rem .6rem; border-bottom: 0; border-right: 1px solid #c9c9c6; }
-[data-layout=short] .opts button:last-child { border-right: 0; }
-[data-layout=short] .opts b { font-size: 1.02rem; line-height: 1.08; }
-[data-layout=short] .opts span { font-size: .86rem; line-height: 1.12; }
-[data-layout=short] .opts .ic { right: .35rem; top: .35rem; width: 1rem; height: 1rem; }
-[data-layout=short] .cards { grid-template-columns: repeat(4, 1fr); }
-[data-layout=short] .cards .card { border-bottom: 0; }
+:is([data-layout=short], .tablet) .panel .x { width: 3rem; height: 100%; border-left: 1px solid var(--hair); }
+:is([data-layout=short], .tablet) .routes { grid-template-columns: repeat(10, 1fr); }
+:is([data-layout=short], .tablet) .routes button { min-height: 4.5rem; border-bottom: 0; }
+:is([data-layout=short], .tablet) .routes button:nth-child(5n) { border-right: 1px solid var(--hair); }
+:is([data-layout=short], .tablet) .routes button:last-child { border-right: 0; }
+:is([data-layout=short], .tablet) .routes .art { width: 2.7rem; }
+:is([data-layout=short], .tablet) .routes span { font-size: .9rem; font-stretch: 78%; }
+:is([data-layout=short], .tablet) .opts { display: flex; }
+:is([data-layout=short], .tablet) .opts button { flex: 1 1 0; min-width: 0; min-height: 4.3rem; padding: .35rem .7rem; border-bottom: 0; border-right: 1px solid var(--hair); }
+:is([data-layout=short], .tablet) .opts button:last-child { border-right: 0; }
+:is([data-layout=short], .tablet) .opts b { font-size: 1.02rem; line-height: 1.08; }
+:is([data-layout=short], .tablet) .opts span { font-size: .86rem; line-height: 1.12; }
+:is([data-layout=short], .tablet) .opts .ic { right: .35rem; top: .35rem; width: 1rem; height: 1rem; }
+:is([data-layout=short], .tablet) .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+:is([data-layout=short], .tablet) .cards .card { border-bottom: 0; border-right: 1px solid var(--hair); }
+.ui[data-layout=short]:not([data-layout=wide]) .cards .card { grid-template-columns: 3.6rem minmax(0, 1fr); column-gap: .4rem; padding: .4rem; } .ui[data-layout=short]:not([data-layout=wide]) .cards .card b { font-size: .95rem; font-stretch: 84%; } .ui[data-layout=short]:not([data-layout=wide]) .cards .card span { font-size: .8rem; font-stretch: 88%; }
+.ui.tablet:not([data-layout=wide]) .cards .card { grid-template: auto auto 1fr / minmax(0, 1fr); padding: .5rem .55rem .6rem; } .ui.tablet:not([data-layout=wide]) .cards .card .art { grid-row: auto; height: 4.4rem; } .ui.tablet:not([data-layout=wide]) .cards .card b { margin-top: .3rem; }
+.tablet .opts button:has(.pk) { padding-left: 3.4rem; } .tablet .opts .pk { position: absolute; left: .9rem; top: calc(50% - .95rem); --gs: 1.9rem; }
 
-.ui:not([data-device=touch]) .card:hover { background: var(--flag); --paper: var(--flag); }
-.ui:not([data-device=touch]) .opts button:hover, .ui:not([data-device=touch]) .routes button:hover { background: #ececea; }
-.tablet .panel { right: auto; width: 27rem; }
+.ui:not([data-device=touch]) .card:hover { background: var(--flag); --paper: var(--flag); } .ui:not([data-device=touch]) .panel .card:hover { color: #0c0c0d; --ink: #0c0c0d; --team: #0c0c0d; --team-d: #0c0c0d; } .ui:not([data-device=touch]) .panel .card:hover span { color: #2c2d30; }
+.ui:not([data-device=touch]) :is(.opts, .routes) button:not(.on):hover { background: rgba(255, 255, 255, .14); }

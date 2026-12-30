@@ -50,6 +50,9 @@ test('a move has its moment: as he throws himself it beats him, too early it doe
   assert.ok(right > none + 0.25, `past him: ${right} with a cut at the right moment, ${none} without`); assert.ok(early < right - 0.25, `${early} too early`);
   assert.ok(duel(101, 'jukeL', 0.9).seen.some((x) => x.type === 'timing' && x.how === 'early')); const good = [100, 101, 102, 103].map((s) => duel(s, 'jukeL', 0.25).seen.find((x) => x.type === 'beat')).find(Boolean); assert.ok(good.runner && good.by >= 0 && good.on >= 0);
 });
+test('a hurdle goes over the man who has gone low, and never hangs in the air before one who stands', () => {
+  assert.ok(rate('hurdle', 0.3) > 0.6, 'over him'); const how = Array.from({ length: 15 }, (_, k) => duel(100 + k, 'hurdle', 0.1)); assert.ok(how.every((r) => !r.by && r.seen.some((x) => x.type === 'hit')), 'too late, and he is hit out of the air');
+});
 test('the same move three times in a row is read', () => {
   const log = { key: '', n: 0 }, how = [0, 1, 2].map((s) => { const e = duel(100 + s, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing' || x.type === 'beat'); return e?.how || e?.type; });
   assert.equal(how[2], 'read'); assert.ok(!how.slice(0, 2).includes('read')); duel(104, 'spin', 0.25, { log }); assert.notEqual(duel(105, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing')?.how, 'read', 'something else in between, and he has to guess again');
@@ -71,4 +74,23 @@ test('the big hit: at the right moment he goes down there and then, from too far
   assert.ok(right <= held, `past him: ${right.toFixed(2)} after a hit at the right moment, ${held.toFixed(2)} with the button held`); assert.ok(early > right + 0.15, `${early.toFixed(2)} after one that came too early, ${right.toFixed(2)} at the right moment`);
   const J = (how) => { let j = 0; for (let s = 0; s < 21; s++) j += Math.max(0, ...stop(100 + s, how, 0.2).seen.filter((x) => x.type === 'hit').map((x) => x.impulse)); return j; }; assert.ok(J('hitstick') > 1.15 * J(null), 'and it is the harder hit');
   assert.ok([100, 101, 102, 103, 104, 105, 106].some((s) => stop(s, 'hitstick', 0.55).seen.some((x) => x.type === 'timing' && x.how === 'early')), 'he is told why');
+});
+/** A whole play on defense with the tackle key held down and nothing else. Who was his when the runner went down? */
+function hunt(off, def, seed, { chase = true } = {}) {
+  const sim = scenario({ seed, off, def, settings: { user: 1, auto: false, difficulty: 'pro' } }), first = sim.play.userDef, seen = []; sim.game.snap(); let near = 0;
+  for (let i = 0; i < 900 && sim.game.phase === 'live'; i++) {
+    if (i === 90) { const me = sim.players[first], q = sim.slot('QB'); near = Math.hypot(me.p.x - q.p.x, me.p.z - q.p.z); }
+    sim.setUser({ ...NONE, team: 1, chase }); sim.step(); for (const e of sim.takeEvents()) seen.push({ ...e, his: sim.play.userDef });
+  }
+  return { near, seen, tackle: seen.find((e) => e.type === 'tackle') };
+}
+test('held down, the tackle key goes after the ball, and nobody is taken away from the thumb while he has the runner', () => {
+  const pass = hunt('drive', 'c3sky', 3), zone = hunt('drive', 'c3sky', 3, { chase: false }); assert.ok(pass.near < zone.near - 4, `after a second and a half he is ${pass.near.toFixed(1)} m from the passer, left alone ${zone.near.toFixed(1)}`);
+  let made = 0, all = 0; for (let s = 0; s < 14; s++) { const t = hunt(['duo', 'izr'][s % 2], ['c3sky', 'c1'][s >> 1 & 1], 20 + s).tackle; if (!t) continue; all++; if (t.by === t.his) made++; }
+  assert.ok(made / all > 0.4, `his own man made ${made} of ${all} tackles`);
+});
+test('a man he points at is his: before the snap on defense, and while somebody runs with the ball', () => {
+  const sim = scenario({ seed: 4, off: 'duo', def: 'c1', settings: { user: 1, auto: false, difficulty: 'pro' } }), one = sim.defense().find((d) => d.id !== sim.play.userDef), say = (a) => { sim.setUser({ ...NONE, team: 1, actions: a }); sim.step(); };
+  say([{ take: one.id }]); assert.equal(sim.play.userDef, one.id); sim.game.snap(); for (let i = 0; i < 90; i++) say([]); const two = sim.defense().find((d) => d.id !== sim.play.userDef && d.state === 'up' && !d.body); say([{ take: two.id }]); assert.equal(sim.play.userDef, two.id);
+  const his = sim.offense()[3]; say([{ take: his.id }]); assert.notEqual(sim.play.userDef, his.id, 'not one of the others');
 });

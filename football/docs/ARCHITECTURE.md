@@ -74,9 +74,11 @@ kicker punter holder official`.
 
 ## Physics (src/sim/)
 
-`move.js` locomotion with force limits; `balance.js` staying on two feet (`e.tip`, `shove`, the hand on the turf); `tackle.js` commit,
+`move.js` locomotion with force limits; `balance.js` staying on two feet (`e.tip`, `shove`, the hand on the turf `e.save`, and `e.jar`:
+a blow he survives, which `motion.js` shows as a twist of the trunk and a whip of the head); `tackle.js` commit,
 lunge, contact, and then one of: wrap (`held`), hang on (`hangOn`: his whole body pulls at the runner, who stays on his feet), knocked off his feet
-(`blast`), run over (`trample`), a miss; the pile and getting up. `body.js` is the physical body of a man off his feet: 13 rigid parts with real
+(`blast`), run over (`trample`), a miss; the pile and getting up. Who hits instead of holding is decided three steps away (`thumps` in
+`src/football/ai/pursuit.js`, rating `hitPower`). `body.js` is the physical body of a man off his feet: 13 rigid parts with real
 masses, joints with limits and muscles, grips, contacts (XPBD, 7 substeps); `Ghost` stands in for a man still on his feet. `loose.js` how the ball gets
 out and the scramble for it. `impact.js` gives a hit its name from what the collision did, never from dice, and emits `impact`; `src/app/impact.js`
 makes the moment of it (time, lens, tag), `src/app/highlights.js` plans the replay, `src/render/angles.js` finds the place for the lens. `ball.js`
@@ -111,10 +113,15 @@ uncontrolled side calls its own plays, and a controlled side that waits too long
 ```
 { team: 0|1|null, moveX, moveY: -1..1 camera relative (moveY + = away from the camera), sprint 0..1,
   lookX, lookY: right stick, screen space, camYaw: camera heading,
+  leadX, leadY: how far the finger pulls the badge it holds, camera relative: where in front of his man the ball goes,
+  real: handling by the numbers alone, glass: no stick in his hand (whoever lets go runs on), easy: the men are the buttons ("Pro passing" is off),
+  chase: the tackle button is held down: his defender goes after the ball by himself, assist 0..1: help with the aim of a kick,
   actions: [ ...edge-triggered since the last tick ] }
 ```
-Actions: `snap nextRead prevRead {look:id} chargeStart chargeEnd throwAway tuck pumpfake jukeL jukeR spin stiffarm truck
-hurdle dive slide switch tackle hitstick swat pick catchHigh catchSecure catchRun kickAim{v} kickPower kickSwing`.
+Actions: `snap nextRead prevRead {look:id} chargeStart {chargeTo:id, stay, tap, finger} chargeEnd {chargeEnd:{x,y}} chargeCancel throwAway tuck keep
+pumpfake skill (the right move) lower (truck, or dive near a line) jukeL jukeR spin stiffarm truck hurdle dive slide switch switchL switchR {take:id}
+tackle hitstick strip swat pick catchHigh catchSecure catchRun fairCatch kickAim{v} kickPower kickSwing motion motionL motionR`.
+When a move is worth something is written in src/sim/timing.js; `input.field` (src/app/app.js) tells the mouse what lies under it on the grass.
 
 ## HUD model (what the UI is given each frame)
 

@@ -54,6 +54,7 @@ const NUDGE = 0.02;              // of the stick's way past its dead zone: from 
 const DIG = 0.36;                // seconds in which a new direction gets everything his feet can give
 const TAKEN = 0.5;               // seconds in which a man who has just become his does not yet listen to where the thumb still points
 const AT_HIM = 2;               // metres from the man with the ball inside which nobody is taken away from the thumb any more
+const GLANCE = 0.4;              // seconds: longer than that his passer never seems to stare at one man, when the men themselves are the buttons
 const LET_GO = 0.45;             // seconds a runner coasts after the thumb has left the glass, before his own head takes over
 
 export function applyUser(sim, cmd, dt) {
@@ -84,6 +85,7 @@ export function applyUser(sim, cmd, dt) {
   }
   if (g.phase !== 'live') return;
   const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name); }
+  if (cmd.easy && play.focusT > GLANCE) play.focusT = GLANCE;                          // he does not say where to look, so nobody is led anywhere by the passer's eyes
   if (play.charge && (e.id !== play.qb || e.ai.runner)) play.charge = null;            // over the line, or hit: it is too late to throw
   const c = play.charge; if (c) windUp(sim, e, c, cmd, dt); else if (e.act?.wait && e.ai.throwTo === undefined) e.act = null;
   if (!off && !e.hasBall) { const w = e.ai.way; relieve(sim, e, cmd, w ? w.off || 0 : 9); }

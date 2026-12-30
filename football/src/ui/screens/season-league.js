@@ -5,6 +5,7 @@ import { RECORDS } from '../../football/offseason.js';
 import { report } from '../../football/scout.js';
 import { dateOf } from '../../football/climate.js';
 import { clockText, quarterText } from '../dom.js';
+import { thousands } from '../../core/units.js';
 
 export function league(X) {
   const { L, v } = X, page = v.league || 'table'; const body = { table, games, leaders, stats, past }[page](X);
@@ -36,7 +37,7 @@ function past({ L }) {
   const H = [...L.history].reverse(), R = L.records; if (!H.length) return '<p class="nb">The first season is being written. Champions, awards and records are kept here from the day it ends.</p>';
   const titles = S.IDS.map((id) => [id, H.filter((h) => h.champ === id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   return head('Champions') + H.map((h) => btn('go', `yearpage:${h.y}`, `<i class="n">${h.y}</i>${logoSVG(h.champ, { size: 30 })}<div><b>${team(h.champ).city}</b><span>${h.score[0]}-${h.score[1]} over ${team(h.second).city}. You: ${h.me.rec}</span></div>`, 'champ')).join('') + (H.length > 1 ? `<p class="nb">Titles: ${titles.map(([id, n]) => `${team(id).city} ${n}`).join(', ')}.</p>` : '') +
-    ['season', 'career'].map((k) => head(k === 'season' ? 'Best season' : 'Best career') + `<table class="men rec">${RECORDS.filter(([f]) => R[k]?.[f]).map(([f, name]) => { const r = R[k][f]; return `<tr><td>${name}<br><b>${esc(r.name)}</b> <span>${TEAM[r.team].abbr}, season ${r.y}</span></td><td class="n">${r.v.toLocaleString('en-US')}</td></tr>`; }).join('')}</table>`).join('');
+    ['season', 'career'].map((k) => head(k === 'season' ? 'Best season' : 'Best career') + `<table class="men rec">${RECORDS.filter(([f]) => R[k]?.[f]).map(([f, name]) => { const r = R[k][f]; return `<tr><td>${name}<br><b>${esc(r.name)}</b> <span>${TEAM[r.team].abbr}, season ${r.y}</span></td><td class="n">${thousands(r.v)}</td></tr>`; }).join('')}</table>`).join('');
 }
 export const AWARD = { mvp: 'Most valuable player', off: 'Offensive player', def: 'Defensive player', rookie: 'Rookie of the year', final: 'Best in the championship', all: 'All-league' };
 export const awardsOf = (L, h) => Object.entries(h.awards).filter(([, a]) => a).map(([k, a]) => btn(S.findMan(L, a.pid) ? 'man' : 'none', a.pid, `<i style="background:${TEAM[a.team].colors.primary}"></i><div><span>${AWARD[k]}</span><b>${esc(a.name)}</b><p>${a.pos}, ${team(a.team).city}. ${sayLine(unpackLine(a.line), true)}</p></div>`, 'award')).join('');

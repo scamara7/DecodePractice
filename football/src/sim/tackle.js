@@ -288,6 +288,7 @@ const _w1 = makeWorldPose();
 function drawn(sim, e, W) { balanceOf(e); if (sim.animate && e.anim) sim.animate.poseWorld(e, W); else { plainPose(e, W); lean(W, e); } }
 export function makeBody(sim, e) {
   if (e.body) return e.body; const b = e.bodyStore || (e.bodyStore = new Body()); drawn(sim, e, _w1);
+  if (sim.animate && e.anim) { const dx = clamp(e.p.x - e.anim.px, -0.3, 0.3), dz = clamp(e.p.z - e.anim.pz, -0.3, 0.3); for (let i = 0; i < _w1.p.length; i += 3) { _w1.p[i] -= dx; _w1.p[i + 2] -= dz; } } // (his legs have carried him through this tick already, and now his body does it once more)
   b.start(e, _w1, e.v);
   const h = 0.56 * e.height; for (let i = 0; i < 13; i++) { const y = b.X[i * 3 + 1] / h; b.V[i * 3] += e.tipV.x * y; b.V[i * 3 + 2] += e.tipV.z * y; b.O[i * 3] += e.tipV.z / h; b.O[i * 3 + 2] -= e.tipV.x / h; }
   e.body = b; e.hands.L.w = e.hands.R.w = 0; e.lunge = null; e.mv = null; e.guard = null; if (e.engaged) release(e); return b;

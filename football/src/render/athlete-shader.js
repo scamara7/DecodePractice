@@ -150,14 +150,15 @@ ${WHERE}
 // Metres down the arm from the shoulder joint and down the leg from the hip joint, following the bend of the joint in
 // the modelling pose. Second number for the leg: metres around it from the outer seam.
 const vec3 ARM0 = ${v3(J.arm[0])}, ARM1 = ${v3(J.arm[1])}, ARM2 = ${v3(J.arm[2])}, LEG0 = ${v3(J.leg[0])}, LEG1 = ${v3(J.leg[1])}, LEG2 = ${v3(J.leg[2])};
+// One measure passes into the other over a few centimetres: with a jump the stripes would wiggle there and the light would tear.
 float armCoord(vec3 p) {
-  float a = distance(ARM0, ARM1), t = dot(p - ARM1, normalize(ARM2 - ARM1));
-  return t > 0.0 ? a + t : min(dot(p - ARM0, normalize(ARM1 - ARM0)), a);
+  vec3 e = p - ARM1; float s = dot(e, normalize(ARM1 - ARM0)), t = dot(e, normalize(ARM2 - ARM1));
+  return distance(ARM0, ARM1) + mix(s, t, smoothstep(-0.06, 0.06, s + t));
 }
 vec2 legCoord(vec3 p) {
-  float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2), t = dot(p - LEG1, (LEG2 - LEG1) / b), h = min(dot(p - LEG0, (LEG1 - LEG0) / a), a);
-  vec3 r = p - (t > 0.0 ? mix(LEG1, LEG2, min(t / b, 1.0)) : mix(LEG0, LEG1, h / a));
-  h = t > 0.0 ? a + t : h;
+  float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2); vec3 d0 = (LEG1 - LEG0) / a, d1 = (LEG2 - LEG1) / b, e = p - LEG1; float s = dot(e, d0), t = dot(e, d1), k = smoothstep(-0.08, 0.08, s + t), h = mix(s, t, k);
+  vec3 r = e - mix(d0, d1, k) * min(h, b);
+  h += a;
   float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * (0.100 - 0.026 * smoothstep(0.20, 0.44, h) - 0.022 * smoothstep(0.55, 0.85, h));      // by a round leg, not by the bumps of the pads: stripes and straps run smoothly
   return vec2(h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
 }
@@ -198,7 +199,7 @@ void uniformPaint(inout Paint o, float up) {
   // grass and mud: caught on the parts that hit the ground first, more with every fall
   if (soil > 0.0 && wear.x + wear.y > 0.0) {
     float n = noise3(p * 11.0 + seed * 40.0) * 0.55 + noise3(p * vec3(60.0, 18.0, 60.0) + seed * 9.0) * 0.45, where = soil * (0.30 + 0.90 * spot);
-    float green = smoothstep(1.0 - wear.x * where, 1.35 - wear.x * where * 0.8, n + 0.28), brown = smoothstep(1.0 - wear.y * where, 1.25 - wear.y * where * 0.7, 1.10 - n + 0.10 * noise3(p * 90.0));
+    vec2 k = wear.xy * where, on = min(k * 7.0, 1.0); float green = on.x * smoothstep(0.92 - k.x, 1.24 - k.x, n + 0.30), brown = on.y * smoothstep(0.94 - k.y, 1.12 - k.y, 1.10 - n + 0.10 * noise3(p * 90.0));
     o.color = mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);      // he gets up white from a field of snow
     o.color = mix(o.color, vec3(0.085, 0.052, 0.028) * (0.7 + 0.6 * noise3(p * 70.0)), brown * 0.85); o.rough = mix(o.rough, 0.92, max(green * 0.5, brown)); o.metal *= 1.0 - brown;
   }

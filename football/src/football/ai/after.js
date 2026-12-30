@@ -94,8 +94,8 @@ function loose(sim, e) {
 export const own = (e, g, k) => { const v = (e.id + 1) * (0.618 + 0.1371 * k) + g.playNo * (0.3819 + 0.0713 * k); return v - Math.floor(v); };
 const away = (a, b) => hypot2(a.p.x - b.p.x, a.p.z - b.p.z);
 const lies = (e) => !!e.body || e.state === 'down' || e.state === 'getup';
-/** Nobody with time on his hands slams on the brakes: his speed changes by no more than a walker's three metres a second, every second. */
-function gently(e, dt) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = 3.2 * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
+/** Nobody with time on his hands slams on the brakes or turns on his heel: his speed changes by no more than a walker's three metres a second, every second. */
+function gently(e, dt, rate = 3.2) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = rate * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
 /** Turns on the spot without hurry. */
 const unhurried = (e, h, most = 0.05) => e.yaw + clamp(wrap(h - e.yaw), -most, most);
 /** Walks or jogs somewhere like a man with time: gathers speed over a few steps and comes round while he goes. */
@@ -219,7 +219,7 @@ export function sidelineBrain(sim, e) {
 
 /** Phases 'dead' and 'final'. */
 export function afterBrain(sim, e, dt = 1 / 60) {
-  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1); if (e.ai.calm) gently(e, dt);
+  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1); if (e.ai.calm) gently(e, dt); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
 }
 function act(sim, e, dt) {
   const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;

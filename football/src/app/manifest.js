@@ -235,7 +235,7 @@ export const START = {
  "assets/models/arms-half.webp": 83640,
  "assets/models/athlete.json": 653945,
  "assets/models/faces-half.webp": 133962,
- "assets/models/folds-half.jpg": 312063,
+ "assets/models/folds-half.jpg": 264975,
  "assets/models/hair.webp": 67846,
  "assets/models/heads.webp": 99796,
  "assets/models/helmet-marks.webp": 24246,

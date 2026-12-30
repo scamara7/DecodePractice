@@ -104,7 +104,7 @@ export const DEFAULT_SETTINGS = {
   pace: 'auto', defense: 'auto',   // how fast the game runs: 'real' 'quick' 'fast'; how much of their ball he plays: 'all' 'big' 'none'; auto: by the kind of game
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60, speedNotes: true,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
-  passing: 'tap', moves: 'swipe', handling: 'quick',
+  passing: 'tap', moves: 'swipe', handling: 'quick', contact: 'big',   // contact: how far a big hit throws a man, 'real' or 'big'
   throwAssist: 0.5, readClock: true, openness: true, art: true, hints: 'auto', autoSprint: false, deadZone: 0.35,
   haptics: true, leftHanded: false, showPad: false,
   master: 0.8, crowd: 0.7, hits: 0.9, field: 0.7, voices: 0.7, music: 0.7, commentary: 'voice', booth: 0.9,

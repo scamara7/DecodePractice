@@ -64,6 +64,7 @@ export class Extras {
   react(ev, sim) {
     const sig = { touchdown: 'signalTD', firstDown: 'signalFirst', incomplete: 'signalIncomplete', fieldgoal: ev.good ? 'signalTD' : 'signalIncomplete' }[ev.type];
     if (sig) { const near = [...this.crew].sort((a, b) => hypot2(a.p.x - sim.ball.p.x, a.p.z - sim.ball.p.z) - hypot2(b.p.x - sim.ball.p.x, b.p.z - sim.ball.p.z)); for (const m of near.slice(0, ev.type === 'firstDown' ? 1 : 2)) m.act = { name: sig, t: 0, dur: 1.9 }; }
+    if (ev.type === 'impact' && ev.big > 0.4) for (const m of this.men) if (m.kind !== 'official' && m.team === sim.players[ev.by]?.team && !m.act && Math.abs(m.p.z - ev.z) < 22) m.act = { name: 'celebrate', t: -0.12 - 0.05 * (m.id % 6), dur: 1.5 + (m.id % 4) * 0.2 }; // the bench jumps
     if (ev.type === 'touchdown') for (const m of this.men) if (m.kind !== 'official' && m.team === ev.team && !m.act) m.act = { name: 'celebrate', t: 0, dur: 2.4 + (m.id % 5) * 0.2 };
   }
 }

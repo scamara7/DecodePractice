@@ -34,7 +34,7 @@ export function spill(sim, c, d, J, how) {
 
 /** Every tick as long as it lies there and counts. */
 export function scramble(sim) {
-  const b = sim.ball; if (b.kind === 'pass') return; // an incompletion is dead
+  const b = sim.ball; if (b.kind === 'pass' || sim.t - (sim.play.out ?? -9) < 0.22) return; // an incompletion is dead; and nobody is that quick
   for (const e of sim.players) {
     if (!e.onField || sim.t < (e.ai.grabAt ?? 0)) continue;
     if (e.body) { // whoever lies there and gets an arm around it

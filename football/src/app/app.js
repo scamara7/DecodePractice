@@ -215,7 +215,7 @@ export class App {
   /** A quick game runs a little faster than life, until he stands in the pocket and has to find somebody: reading takes as long as it takes.
    *  Somebody who looks for the stick or for his man for the first time gets more of it (src/ui/spot.js). */
   haste(dt) {
-    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null, want = on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1, to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
+    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null; S.hits = this.settings.contact; const want = on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1, to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
     return this.rate = on ? this.rate + (to - this.rate) * Math.min(1, dt * 6) : 1;
   }
 

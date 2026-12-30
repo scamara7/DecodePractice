@@ -214,8 +214,8 @@ export class App {
     else { this.dressed = -1; this.director.s.fresh = true; }
   }
   resize() {
-    this.width = this.canvas.clientWidth || innerWidth; this.height = this.canvas.clientHeight || innerHeight;
-    this.post.setSize(this.width, this.height);
+    const b = this.canvas.getBoundingClientRect(), w = b.width || innerWidth, h = b.height || innerHeight; this.width = Math.round(w); this.height = Math.round(h);
+    this.post.setSize(w, h);      // with the fraction: at 150 % the page is no whole number high, and one line too many makes the picture soft in its middle
   }
 
   // ---------------------------------------------------------------- the loop

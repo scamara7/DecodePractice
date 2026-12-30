@@ -89,7 +89,7 @@ void jerseyFolds(inout Paint o, vec3 p, float strength) {
   }
   if (cap > 0.005) {
     vec3 r = q - along * ${v3(arm)}; Cloth c = wrapped(r.z, -ribs, along, ${f(SLEEVE[0])}, ${f(SLEEVE[1])});
-    lay(o, c, mix(foldTile(c, ${f(TILE.sleeve)}, ${f(SLEEVE[1])}), foldTile(c, ${f(TILE.sleeveUp)}, ${f(SLEEVE[1])}), up), strength * cap * smoothstep(0.018, 0.050, length(vec2(r.z, ribs))) * smoothstep(0.99, 0.93, c.at.y));      // in the armpit the cloth is pressed flat; past the end of a tile its last row would be smeared
+    lay(o, c, mix(foldTile(c, ${f(TILE.sleeve)}, ${f(SLEEVE[1])}), foldTile(c, ${f(TILE.sleeveUp)}, ${f(SLEEVE[1])}), up), 0.66 * strength * cap * smoothstep(0.018, 0.050, length(vec2(r.z, ribs))) * smoothstep(0.99, 0.93, c.at.y));      // a sleeve is tight on the pad, in the armpit it is pressed flat; past the end of a tile its last row would be smeared
   }
 }
 void pantsFolds(inout Paint o, vec3 p, float strength) {

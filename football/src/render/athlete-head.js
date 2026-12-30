@@ -92,7 +92,7 @@ void paintSkin(inout Paint o, inout Where w) {
     }
     float cut = hairKind == 0 ? scalp.r * 0.30 : hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b : scalp.r;
     float beard = beardKind == 0 ? 0.0 : beardKind == 1 ? beards.r * 0.75 : beardKind == 2 ? beards.g : beardKind == 3 ? beards.b : beards.b * step(1.698, p.y);
-    float hairy = max(cut, beard); o.color = mix(o.color, mix(hair.rgb * 0.85, skin.rgb * 0.22, beard > cut ? 0.6 : 0.0) * strands, hairy * 0.96);      // a grey man's beard is not white paint: skin shows between the hairs
+    float hairy = max(cut, beard); o.color = mix(o.color, mix(hair.rgb * 0.85, skin.rgb * 0.22, beard > cut ? 0.6 + 0.2 * smoothstep(0.2, 0.5, hair.g) : 0.0) * strands, hairy * 0.96);      // a grey man's beard is not white paint: skin shows between the hairs
     o.rough = mix(o.rough, 0.86, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
     // a guard between the teeth
     vec4 guard = slot(${SLOT.mouth}); if (guard.a > 0.5) { vec2 g = vec2(p.x / 0.0205, (p.y - 1.6950 - 8.0 * p.x * p.x) / 0.0058); float in_ = (1.0 - smoothstep(0.86, 1.0, dot(g, g))) * front; o.color = mix(o.color, guard.rgb * (0.72 + 0.28 * smoothstep(0.0, 0.0014, abs(p.y - 1.6950))), in_); o.rough = mix(o.rough, 0.18, in_); o.skin *= 1.0 - in_; }

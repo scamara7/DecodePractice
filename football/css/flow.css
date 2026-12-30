@@ -31,7 +31,8 @@
 .go:active { background: #fff; }
 .go.low { left: calc(var(--sl) + .8rem); bottom: calc(var(--sb) + .8rem); width: 8.4rem; height: 5.4rem; } .go.low b { font-size: 2rem; } .go.low span { font-size: .9rem; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } [data-hand=left] .go.low { left: auto; right: calc(var(--sr) + .8rem); }
 @keyframes ready { from { transform: scale(.9); } }
-.snapping .cluster[data-mode=offPre] { bottom: calc(var(--sb) + 13.6rem); height: 4rem; } .snapping .cluster[data-mode=offPre] .rb:not(.s1) { display: none; } .snapping .cluster[data-mode=offPre] .s1 { right: 0; bottom: 0; }
+/* and "Change" keeps to the other side of it: the men stand above both */
+.snapping .cluster[data-mode=offPre] { bottom: calc(var(--sb) + 1.4rem); height: 4rem; } [data-layout=tall] .snapping .cluster[data-mode=offPre] { width: 3.5rem; height: 3.5rem; } [data-layout=tall] .snapping[data-snap=l] .cluster[data-mode=offPre] { left: auto; right: calc(var(--sr) + .9rem); } [data-layout=tall] .snapping[data-snap=r] .cluster[data-mode=offPre] { right: auto; left: calc(var(--sl) + .9rem); } .snapping .cluster[data-mode=offPre] .rb:not(.s1) { display: none; } .snapping .cluster[data-mode=offPre] .s1 { right: 0; bottom: 0; }
 
 /* ======== a phone held sideways: four in a row ======== */
 [data-layout=short] .sheet { gap: .25rem .3rem; } [data-layout=short] .hand { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -100,12 +101,15 @@
 .sheet .give { display: none; color: var(--flag); } .sheet[data-side=D] .give { display: flex; } .sheet[data-side=D] [data-sheet=flip], .ui:not([data-layout=wide]) .sheet[data-side=D] [data-ui=timeout] { display: none; }
 
 /* ---- the first time: the words on the spot where the thumb goes ---- */
-.spot { display: none; position: absolute; left: 0; top: 0; pointer-events: none; }
-.spot.show { display: block; }
-.spot b { display: flex; align-items: center; gap: .45rem; position: relative; padding: .5rem .95rem .55rem; background: var(--paper); color: var(--ink); font-size: 1.35rem; line-height: 1.1; font-weight: 860; font-stretch: 92%; white-space: nowrap; box-shadow: 0 .15rem .9rem rgba(0, 0, 0, .55); animation: nod .7s ease-in-out infinite alternate; }
-.spot b::after { content: ''; position: absolute; left: calc(50% - .6rem); top: 100%; border: .6rem solid transparent; border-top-color: var(--paper); border-bottom: 0; }
+.here { display: none; position: absolute; left: 0; top: 0; pointer-events: none; }
+.here.show { display: block; }
+.here b { display: flex; align-items: center; gap: .45rem; position: relative; padding: .5rem .95rem .55rem; background: var(--paper); color: var(--ink); font-size: 1.35rem; line-height: 1.1; font-weight: 860; font-stretch: 92%; white-space: nowrap; box-shadow: 0 .15rem .9rem rgba(0, 0, 0, .55); animation: nod .7s ease-in-out infinite alternate; }
+.here b .kb { background: var(--ink); color: var(--paper); }
+.here b::after { content: ''; position: absolute; left: calc(var(--tip, 50%) - .6rem); top: 100%; border: .6rem solid transparent; border-top-color: var(--paper); border-bottom: 0; }
+.here[data-aside] b::after { top: calc(50% - .6rem); border: .6rem solid transparent; } .here[data-aside=l] b::after { left: 100%; border-left-color: var(--paper); border-right: 0; } .here[data-aside=r] b::after { left: -.6rem; border-right-color: var(--paper); border-left: 0; }
 @keyframes nod { to { transform: translateY(-.45rem); } }
 .ui[data-teach=call] .sheet :is(.tabs, .sheet-t) { visibility: hidden; } /* the very first time there are four plays and nothing else */
+.ui[data-teach=snap] .tg[data-tone=name] { visibility: hidden; } /* (they stand where his name does) */
 .ui[data-teach=snap] .go { animation: beat .55s ease-in-out infinite alternate; } @keyframes beat { to { transform: scale(1.045); } }
 .ui[data-teach=steer] .stick .knob { animation: sway 1.1s ease-in-out infinite alternate; } @keyframes sway { from { transform: translate(-1.5rem, -.9rem); } to { transform: translate(1.5rem, -.9rem); } }
 .ui[data-teach=throw] .bd[data-read="1"] .bd-c { background: var(--flag); color: var(--ink); animation: beat .3s ease-in-out infinite alternate; }

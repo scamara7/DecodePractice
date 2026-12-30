@@ -118,6 +118,8 @@ export const loadKeys = (store = safeStore()) => load('padlevel.keys', defaultKe
 export const loadPads = (store = safeStore()) => load('padlevel.pads', defaultPads(), store), savePads = (pads, store = safeStore()) => save('padlevel.pads', pads, store);
 /** Buttons that can be given to something else. The sticks steer and look, the trigger that sprints also throws, and Start always pauses. */
 export const movable = (c) => PAD[c.pad] !== undefined && c.id !== 'sprint' && c.id !== 'charge' && c.id !== 'pause';
+/** The pads the browser shows us. A page inside another page may be forbidden to look: then nobody holds one. */
+export function plugged() { try { return [...(navigator.getGamepads?.() || [])]; } catch { return []; } }
 export function safeStore() { try { return globalThis.localStorage || null; } catch { return null; } }
 
 /** The controls awake in a HUD mode. */

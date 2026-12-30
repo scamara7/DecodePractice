@@ -22,7 +22,7 @@
 // held longer the ball comes harder, and pulled aside before it lifts the finger says where in front of him. "Pro passing" is
 // the other way: look at a man, wind up on one button, let go.
 
-import { PAD, awake, controlFor, loadKeys, loadPads } from './bindings.js';
+import { PAD, awake, controlFor, loadKeys, loadPads, plugged } from './bindings.js';
 import { loadSettings } from '../config.js';
 import { feelOf, TICK } from './feel.js';
 
@@ -366,7 +366,7 @@ export function createInput(canvas, uiRoot, bus) {
   let armed = true, navDir = '', navAt = 0, raf = 0;
 
   function scanPad() {
-    const gp = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10);
+    const gp = plugged().find((g) => g && g.connected && g.buttons.length >= 10);
     if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
     if (!pad.on) { pad.on = true; pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; bus.emit('pad', { on: true, brand: pad.brand }); }
     const dead = 0.04 + 0.32 * (set.deadZone ?? 0.35);
@@ -405,7 +405,7 @@ export function createInput(canvas, uiRoot, bus) {
   const spin = () => { scanPad(); raf = pad.on ? requestAnimationFrame(spin) : 0; };
   const wake = () => { if (!raf) raf = requestAnimationFrame(spin); };
   listen(window, 'gamepadconnected', wake); listen(window, 'gamepaddisconnected', scanPad);
-  if ([...(navigator.getGamepads?.() || [])].some(Boolean)) wake();
+  if (plugged().some(Boolean)) wake();
 
   // ---------------------------------------------------------------- the rest of the world
   listen(window, 'blur', release);
@@ -472,7 +472,7 @@ export function createInput(canvas, uiRoot, bus) {
   function rumble(heavy, light, ms, times = 1) {
     const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; const over = until = t + times * (ms + PAUSE) - PAUSE;
     if (device === 'pad') {
-      const go = () => { if (until !== over) return; const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator); gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
+      const go = () => { if (until !== over) return; const gp = plugged().find((g) => g?.vibrationActuator); gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
       go(); for (let i = 1; i < times; i++) setTimeout(go, i * (ms + PAUSE));
     } else if (device === 'touch') { const on = Math.round(Math.max(9, ms * Math.min(1, 0.2 + heavy))); navigator.vibrate?.(times > 1 ? Array.from({ length: 2 * times - 1 }, (_, i) => (i % 2 ? PAUSE : on)) : on); }
   }

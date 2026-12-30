@@ -49,7 +49,7 @@ export function createSettings(env, bus) {
       row('Hits', segment('contact', [{ id: 'real', label: 'Real' }, { id: 'big', label: 'Big' }], s.contact), 'Big throws a man further than life does. Who wins and how many yards it costs stays the same.');
       bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.');
       row('Read clock', toggle('readClock', s.readClock), 'When each receiver makes his cut.');
-      row('Brackets show who is open', toggle('openness', s.openness), 'Off: only on the man you are looking at.');
+      row('Colours show who is open', toggle('openness', s.openness), 'Green: free. Yellow: even odds. Red: covered. On Rookie and Pro only.');
       row('Routes on the field', toggle('art', s.art), 'Drawn on the grass until the ball is snapped.');
       row('Tips', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Every play' }, { id: 'off', label: 'Never' }], s.hints));
     },

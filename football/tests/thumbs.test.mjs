@@ -9,7 +9,8 @@ const TICK = 1000 / 60, NONE = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, glass
 /** A play that is on, with fingers on it. mode(sim) says what the interface would show. */
 function field(off, def, { level = 'pro', seed = 5 } = {}) {
   const G = createGlass(), sim = scenario({ seed, off, def, settings: { user: 0, auto: false, difficulty: level } }), seen = [];
-  const step = (n = 1, mode = 'pass') => { for (let i = 0; i < n; i++) { G.wait(TICK); const c = G.input.poll(mode); c.team = 0; c.camYaw = 0; sim.setUser(c); sim.step(); for (const e of sim.takeEvents()) seen.push({ ...e, at: sim.play.t }); } };
+  /** per: ticks to every picture. A slow machine asks the hands only once per picture. */
+  const step = (n = 1, mode = 'pass', per = 1) => { for (let i = 0; i < n; i++) { if (i % per === 0) { G.wait(TICK * per); const c = G.input.poll(mode); c.team = 0; c.camYaw = 0; sim.setUser(c); } sim.step(); for (const e of sim.takeEvents()) seen.push({ ...e, at: sim.play.t }); } };
   return { G, sim, seen, step, badge(man) { const e = new El({ look: String(man.id) }, { x: 200, y: 300, r: 25 }); G.root.kids = [e]; return e; } };
 }
 /** One pass to the first man who has come out of his break. The finger stays so many ticks and pulls so far (px). */
@@ -25,10 +26,15 @@ test('a tap on a man throws to him: the arm goes back at once, held longer the b
   const plain = pass(10); assert.ok(plain.target.x - lead.target.x > 0.5, `pulled to the right it goes further to the right: ${plain.target.x.toFixed(1)} ${lead.target.x.toFixed(1)}`); // right in the picture is -x on the field
 });
 
+test('twelve pictures a second: a tap between two of them still throws, a hold is still the hard ball', () => {
+  const slow = (ms) => { const F = field('stick', 'c3sky'), { G, sim } = F; G.input.poll('offPre'); sim.game.snap(); F.step(75, 'pass', 5); const b = F.badge(sim.players[sim.play.reads[0]]), n = Math.floor(ms / TICK / 5) * 5; G.touch('pointerdown', 7, 200, 300, b); F.step(n, 'pass', 5); G.wait(ms - n * TICK); G.touch('pointerup', 7, 200, 300); F.step(60, 'pass', 5); return F.seen.find((x) => x.type === 'throw'); };
+  const tap = slow(60), hold = slow(560); assert.ok(tap && hold); assert.ok(hold.speed > tap.speed + 2, `${tap.speed.toFixed(1)} m/s against ${hold.speed.toFixed(1)}`);
+});
+
 test('the right thumb: every way of the finger is its own move', () => {
   const G = createGlass(), go = (pts, last = 60) => { G.input.poll('run'); G.take('run'); G.wait(600); G.touch('pointerdown', 3, ...pts[0]); for (const p of pts.slice(1)) { G.wait(TICK); G.touch('pointermove', 3, ...p); } G.wait(last); const before = G.take('run'); G.touch('pointerup', 3, ...pts.at(-1)); G.wait(20); const a = [...before, ...G.take('run')]; G.wait(200); return [...a, ...G.take('run')]; };
   const line = (dx, dy) => [0, 1, 2, 3].map((k) => [300 + dx * k * 12, 600 + dy * k * 12]);
-  assert.deepEqual(go(line(-1, 0)), ['jukeL']); assert.deepEqual(go(line(1, 0)), ['jukeR']); assert.deepEqual(go(line(0, -1)), ['hurdle']); assert.deepEqual(go(line(0, 1)), ['lower']);
+  assert.deepEqual(go(line(-1, 0)), ['jukeL']); assert.deepEqual(go(line(1, 0)), ['jukeR']); assert.deepEqual(go(line(0, -1)), ['hurdle']); assert.deepEqual(go(line(0, 1)), ['lower']); assert.deepEqual(go([[300, 600], [338, 604]], 0), ['jukeR'], 'one move of the finger is all a slow machine sees');
   assert.deepEqual(go(Array.from({ length: 12 }, (_, k) => [300 + 26 * Math.sin(k * 0.6), 600 - 26 * Math.cos(k * 0.6)])), ['spin'], 'round and round');
   assert.deepEqual(go([[300, 600]], 40), ['skill'], 'a tap: he picks the move');
   assert.deepEqual(go([[300, 600]], 260), ['stiffarm'], 'a thumb that rests holds the arm out');
@@ -107,6 +113,9 @@ test('the mouse alone: a click is the snap, the throw, the move and the tackle, 
   G.take('run'); G.at.way = { x: 0.6, y: 0.8, far: 8, right: 0.6 }; G.mouse('pointermove', 500, 500); G.mouse('pointermove', 540, 460); let c = G.input.poll('run'); assert.ok(Math.abs(c.moveX - 0.6) < 0.01 && c.sprint === 1, 'he runs to the pointer'); c.actions = []; click(540, 460); assert.deepEqual(G.take('run'), ['jukeR'], 'to the side it is on');
   G.key('keydown', 'KeyW'); G.key('keyup', 'KeyW'); c = G.input.poll('run'); assert.equal(c.moveX, 0, 'whoever steers with keys is not led by the pointer'); c.actions = [];
   G.take('def'); G.at.who = 'ball'; G.mouse('pointerdown', 400, 400); assert.equal(G.input.poll('def').chase, true, 'held on the ball he goes after it'); G.mouse('pointerup', 400, 400); G.take('def'); click(400, 400, 2); assert.ok(G.take('def').includes('hitstick')); G.at.who = 5; G.wait(400); G.take('def'); click(300, 300); assert.deepEqual(G.take('def'), [{ take: 5 }]);
+});
+test('a page that may not look at the controllers plays on with keys', () => {
+  const G = createGlass({ pads: null }); G.fire(G.win, 'gamepadconnected'); G.frame(); G.input.poll('offPre'); G.key('keydown', 'Space'); assert.deepEqual(G.take('offPre'), ['snap']);
 });
 test('a controller: the stick at its edge is a sprint, and one that drops out in the middle of a play lets everything go', () => {
   const pad = { connected: true, id: 'Xbox Wireless Controller', index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }, pads = [pad], G = desk(pads); G.root.kids = [new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 })]; G.frame();

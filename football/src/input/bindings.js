@@ -167,10 +167,13 @@ const NAMES = {
   Enter: 'Enter', Escape: 'Esc', Tab: 'Tab', Backspace: 'Back', CapsLock: 'Caps', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: 'Left', ArrowRight: 'Right',
   Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backslash: '\\', Backquote: '`',
 };
+/** What is printed on his keyboard, where the browser tells (a French W is a Z). Comes true when it is not what stands on an American one. */
+let print = null;
+export const printed = Promise.resolve().then(() => globalThis.navigator?.keyboard?.getLayoutMap?.()).then((m) => { print = m || null; return ['W', 'A', 'Q', 'Y', 'Z', 'M'].some((k) => m && m.get(`Key${k}`) !== k.toLowerCase()); }).catch(() => false);
 export function keyName(code) {
   if (!code) return 'None';
   if (NAMES[code]) return NAMES[code];
-  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Key')) return (print?.get(code) || code.slice(3)).toUpperCase();
   if (code.startsWith('Digit')) return code.slice(5);
   if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
   return code;

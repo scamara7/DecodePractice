@@ -210,5 +210,6 @@
 [data-layout=short] .film-opts { grid-column: 2; grid-row: 2; grid-template-columns: 1fr; }
 [data-layout=short] .film-opts .seg:not(:first-child) { display: none; }
 
-/* ======== portrait tablet ======== */
+/* ======== portrait tablet, and a window on a desk that is about square ======== */
+.tablet .kickm { left: 50%; right: auto; margin-left: -13.5rem; bottom: calc(var(--sb) + 1.4rem); width: 27rem; }
 .tablet .result { right: auto; width: 28rem; }

@@ -64,7 +64,7 @@ export function createScorebug(env) {
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.
     const made = scrimmage && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = Math.max(0, shout - dt); was = made;
     if (g.phase !== 'dead') told = ''; else if (m.result && m.result.tone === 'big') told = m.result.title; const big = told; // a touchdown stays there until the next play is up
-    const loud = scrimmage && !made && !big && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage);
+    const loud = scrimmage && !made && !big && shout <= 0 && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || scrimmage && (made || shout > 0)); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big);
     say(big ? big : flag ? 'Flag' : scrimmage && (made || shout > 0) ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
 
     // The chain. A long way to go makes the links longer, there are always ten.

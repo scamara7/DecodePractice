@@ -179,7 +179,7 @@ const SHOTS = {
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
     const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
-    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0.25); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
     return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },
   // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.
@@ -189,7 +189,7 @@ const SHOTS = {
   },
   // One man, waist high, from the angle that was found free (s.look, see angles.js). Drifts a little, like a steady hand.
   hero(c, s) {
-    const h = c.heroes[0] || c.ball, L = s.look || HERO, a = L.az + s.t * 0.05 * (L.drift || 1), r = L.r - Math.min(1, s.t * 0.16), y = (h.y === undefined ? 1 : h.y) > 0.55 ? 1.42 : 0.55, v = c.heroV || ZERO;
+    const h = c.heroes[0] || c.ball, L = s.look || HERO, a = L.az + s.t * 0.05 * (L.drift || 1), r = L.r - Math.min(L.r * 0.14, s.t * 0.16), y = (h.y === undefined ? 1 : h.y) > 0.55 ? 1.42 : 0.55, v = c.heroV || ZERO;
     const A = s.stand ||= v3(h.x, 0, h.z); // the operator stands still and turns with the man
     return out(A.x + Math.sin(a) * r, L.h, A.z + Math.cos(a) * r, h.x, y, h.z, L.fov, 5, v.x, v.z, 0.75, L.sx || 0, L.sy || 0);
   },
@@ -290,10 +290,10 @@ export class Director {
       if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000 * ctx.aspect, 1000, -sx * 500 * ctx.aspect, sy * 500, 1000 * ctx.aspect, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix(); // (three sets the aspect from the offset, so it has to be a true one)
     }
     c.updateMatrixWorld();
-    const see = this.seen, line = this.shot === 'line'; see.length = 0;
-    if (this.shot === 'pile' && ctx.heroes[0]) see.push(ctx.heroes[0]); // the whistle has gone: nobody else has a right to stand in the lens, not even his own man
+    const see = this.seen, line = this.shot === 'line', near = this.shot === 'hero' && s.look?.gone; see.length = 0;
+    if ((this.shot === 'pile' || near) && ctx.heroes[0]) see.push(ctx.heroes[0]); // the whistle has gone: nobody else has a right to stand in the lens, not even his own man
     else if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); }
-    s.sight.update(dt, W.on && see.length > 0, ctx.over || line, p, f.yaw.x, see, ctx.all || ctx.men || see, cut); // (at the line everybody is whole while he chooses: only who fills the glass goes)
+    s.sight.update(dt, (W.on || near) && see.length > 0, ctx.over || line || near, p, f.yaw.x, see, ctx.all || ctx.men || see, cut, near); // (at the line everybody is whole while he chooses: only who fills the glass goes)
   }
   /** How far each man lets the light through, because he stands in front of the one who matters: 0 solid .. 1 gone. */
   get veil() { return this.s.sight.veil; }

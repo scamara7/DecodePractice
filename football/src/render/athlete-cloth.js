@@ -123,7 +123,7 @@ void paintPants(inout Paint o, inout Where w) {
   float bent = mix(mix(vWork1.y, vWork1.x, left), mix(vWork1.w, vWork1.z, left), clamp(u * 6.25 - 1.06, 0.0, 1.0)), y = (u + ${f(-LEG[0])}) * ${f(1 / LEG[1])};
   crease(o, w, vec2(turn, y), 1.0, vec4(${TILE.legs}, ${TILE.stride}, ${TILE.legs}, ${TILE.legs}), vec4(1.0 - bent, bent, 0.0, 0.0), (vec3(-0.10, 0.0, 1.0) * out_ - vec3(1.0, 0.0, 0.10) * across) * (${f(TRUNK.r)} / max(across * across + out_ * out_, 1.2e-3)), d, (1.0 - 0.45 * knit) * (1.0 - fork) * clamp(33.0 - y * 33.3, 0.0, 1.0)); o.open *= 1.0 - 0.45 * fork;
   if (satin) {      // satin: a broad gleam on what looks at the lamps, dull beside it
-    ${fine`o.color *= 1.0 + 0.045 * weaveOf(vec2(v, u), soft); o.color = mix(o.color, p0, marks(vec2(0.070 - v, 0.095 - u), 0.024, vec2(${f(MARK.maker)}), soft).x * left);`}
+    ${fine`vec4 tone = slot(${SLOT.weave}); if (tone.x + tone.w > ${f(layer('weave') + 0.5)}) o.color *= 1.0 + 0.045 * weaveOf(vec2(v, u), soft); o.color = mix(o.color, p0, marks(vec2(0.070 - v, 0.095 - u), 0.024, vec2(${f(MARK.maker)}), soft).x * left);`}
     o.rough = mix(0.45, 0.72, knit); o.metal = 0.14 * (1.0 - knit); o.color *= 1.0 - 0.10 * cover(u - 0.5175, soft);
     ${fine`o.height = -0.0006 * smoothstep(0.0022, 0.0006, abs(u - 0.5175));`}
     if (w.gear.z > 0.5) {      // a hinged brace over the pants, or a black sleeve

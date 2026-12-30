@@ -164,7 +164,7 @@ export const START = {
  "src/sim/play-ball.js": 13043,
  "src/sim/player.js": 2793,
  "src/sim/sim.js": 4455,
- "src/sim/tackle.js": 46856,
+ "src/sim/tackle.js": 47015,
  "src/sim/timing.js": 10181,
  "src/sim/user.js": 20828,
  "src/ui/badges.js": 5479,

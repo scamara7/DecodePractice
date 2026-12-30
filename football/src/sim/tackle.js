@@ -217,7 +217,7 @@ function release(d) { const g = d.engaged; if (g) { g.o.engaged = null; g.d.enga
 /** The hands come off. */
 export function letGo(sim, H, broke) {
   const { d, c } = H, i = c.holds.indexOf(H); if (i >= 0) c.holds.splice(i, 1); d.hold = null; d.hands.L.w = d.hands.R.w = 0; if (d.state === 'contact') setState(d, 'up');
-  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
+  if (H.hang && d.body) { const b = d.body; b.grips = b.grips.filter((g) => g.other !== c.ghost); b.work = null; b.t = 0.3; d.hurry = 0.9; brace(b, d); if (broke) { beaten(sim, d, true); if (H.arms) nameArm(sim, c, d, H.arms); sim.emit('breakTackle', { by: c.id, from: d.id }); lurch(c, 0.8 + 0.9 * H.q); } return; } // he lies where he lost him
   if (broke && !H.arm) lurch(c, (H.h < 0.75 ? 1.7 : 0.9) * (0.5 + 0.8 * H.q)); // the hands on his legs trip him most
   if (broke) { beaten(sim, d); if (H.arms) nameArm(sim, c, d, H.arms); sim.emit('breakTackle', { by: c.id, from: d.id }); d.ai.missUntil = sim.t + 0.85; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += (c.v.x - d.v.x) * 0.35; d.tipV.z += (c.v.z - d.v.z) * 0.35; }
 }
@@ -228,7 +228,7 @@ function held(sim, c, dt) {
   if (!c.hasBall) { while (c.holds.length) letGo(sim, c.holds[0], false); c.free = 1; return; }
   let legs = 1, grip = 0, weight = 0; const strong = R(c, 'trucking', 65) * 0.5 + R(c, 'strength', 65) * 0.5;
   for (const H of [...c.holds]) {
-    const d = H.d; H.t += dt; if (d.body && !H.hang || d.state === 'down') { letGo(sim, H, false); continue; }
+    const d = H.d; H.t += dt; if (d.state === 'down' || d.body && H.arm) { letGo(sim, H, false); continue; } if (d.body && !H.hang) { hangOn(sim, H); continue; } // off his feet himself, and he still has him
     const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz) || 1, nx = dx / dist, nz = dz / dist, settle = clamp01(H.t / 0.22);
     if (H.hang) { // all of him pulls: how much, the bodies have worked out (bodies() below). Here is what it does to the legs
       let hands = 0; for (const g of d.body.grips) if (g.other === c.ghost && !g.gone) { hands++; g.force = clasping(H) * (c.mv && c.mv.name === 'spin' ? 0.5 : 1); } if (!hands) { letGo(sim, H, true); continue; }

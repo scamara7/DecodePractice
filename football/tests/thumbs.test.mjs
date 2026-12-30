@@ -107,6 +107,13 @@ test('on the first level the runner helps himself with his shoulder or his arm, 
   const his = ['truck', 'stiffarm'], got = did('rookie'); assert.ok(got.length && got.every((x) => his.includes(x)), `${got}`); assert.deepEqual(did('pro'), []); assert.ok(!did('rookie', 'jukeL').some((x) => his.includes(x)));
 });
 
+test('on the first level the others see everything later, and run and hit as always; on Pro, for the computer alone and for his own men nothing is changed', () => {
+  const men = (level, more) => { const sim = scenario({ seed: 6, off: 'stick', def: 'c3sky', settings: { user: 0, auto: false, difficulty: level, ...more } }); return { sim, his: sim.offense(), theirs: sim.defense() }; }, seen = (L, k) => L.reduce((a, e) => a + e.rt[k] - e.entry.rt[k], 0) / L.length;
+  const one = men('rookie'); assert.ok(seen(one.theirs, 'awareness') < -25 && seen(one.theirs, 'zoneCover') < -20, `${seen(one.theirs, 'awareness')}`); for (const k of ['speed', 'accel', 'hitPower', 'tackle']) assert.equal(seen(one.theirs, k), 0, k); assert.equal(seen(one.his, 'awareness'), 0);
+  assert.equal(seen(men('pro').theirs, 'awareness'), 0); assert.equal(seen(men('rookie', { user: null }).theirs, 'awareness'), 0);
+  one.sim.settings.difficulty = 'pro'; scenario({ off: 'stick', def: 'c3sky', sim: one.sim }); assert.equal(seen(one.sim.defense(), 'awareness'), 0, 'and it lets go in the middle of a game');
+});
+
 /** A desk: 848 x 988, a mouse and keys. way: where the pointer is as seen from the man, beyond and under: what lies below it. */
 function desk(pads = []) {
   const G = createGlass({ w: 848, h: 988, pads }), at = { way: null, out: false, who: null }; G.input.field = { toward: (x, y, out) => (at.way ? Object.assign(out, at.way) : null), beyond: () => at.out, under: () => at.who }; return Object.assign(G, { at });

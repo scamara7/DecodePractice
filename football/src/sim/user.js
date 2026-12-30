@@ -3,13 +3,15 @@
 // around waiting for a thumb.
 import { inMesh, keep, pull } from '../football/ai/options.js';
 import { clamp, headingOf, hypot2, lerp } from '../core/math.js';
-import { toMph } from '../core/units.js';
+import { FIELD, toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
-export const CHARGE = 0.55;       // seconds of holding from the softest throw to the hardest
+export const CHARGE = 0.55;       // Pro passing: seconds of holding from the softest throw to the hardest
+const SOFT = 0.20, HARD = 0.36;  // on a man's own button: up to here it is a tap, the ball leaves his hand as he likes it best; from there so long to the hardest he has
+const COCK = 0.15;               // seconds of the throw that happen before anybody has let go: the ball goes up to his ear and waits there
 
 /** The ball has changed hands, or lies there for anybody: from now on the offense is the side that tackles, its user too. */
 export const turned = (sim) => { const c = sim.carrier(), b = sim.ball; return !sim.play.special && (c ? c.team !== sim.play.offTeam : b.state === 'loose' && !!b.live); };
@@ -57,20 +59,21 @@ export function applyUser(sim, cmd, dt) {
       if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart' || name === 'chargeTo') { if (pull(sim, name === 'chargeTo' ? sim.players[a.chargeTo] : null)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
       continue;
     }
-    const passer = off && e.id === play.qb && e.hasBall && !e.ai.runner && play.off.kind === 'pass';
-    if (passer && PASSER.has(name)) pocket(sim, e, name, a);
+    const passer = off && e.id === play.qb && (e.hasBall || sim.ball.kind === 'snap') && !e.ai.runner && play.off.kind === 'pass'; // the ball may still be on its way to him: what he is asked for is done when it is there
+    if (passer && PASSER.has(name)) pocket(sim, e, name, a, cmd.camYaw || 0);
     else if (e.hasBall && (e.ai.runner || !off)) { if (!move(sim, e, name)) play.wish = { name, by: e.id, till: sim.t + EARLY }; }
     else if (CATCH[name]) e.ai.catchMode = CATCH[name];
     else if (!off) defend(sim, e, name);
   }
   if (g.phase !== 'live') return;
   const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name); }
-  const c = play.charge; if (c) { c.t += dt; c.power = clamp(c.t / CHARGE, 0, 1); c.mph = toMph(lerp(14.5, 22.5 + 4.8 * (sim.players[play.qb].rt.throwPower ?? 80) / 100, c.power)); }
+  if (play.charge && (e.id !== play.qb || e.ai.runner)) play.charge = null;            // over the line, or hit: it is too late to throw
+  const c = play.charge; if (c) windUp(sim, e, c, cmd, dt); else if (e.act?.wait && e.ai.throwTo === undefined) e.act = null;
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
   let mx = cmd.moveX || 0, my = cmd.moveY || 0, m = hypot2(mx, my); const carrying = e.hasBall && e.ai.runner, cy = cmd.camYaw || 0, sx = Math.sin(cy), cz = Math.cos(cy); // stick up = away from the camera
   const W = e.ai.way || (e.ai.way = { x: 0, y: 0, m: 0, t: 0 }); if (m > 0.12 && mx * W.x + my * W.y > 0.8 * W.m * m) W.t += dt; else { W.x = mx; W.y = my; W.m = m; W.t = 0; } // how long he has been pushing that way
-  if (c && !carrying) { // While he winds up the stick says where the ball goes: ahead of his man, behind him, high, low. The way he was already running is not meant.
+  if (c && !c.finger && !carrying) { // While he winds up the stick says where the ball goes: ahead of his man, behind him, high, low. The way he was already running is not meant.
     if (!c.from) c.from = W.t > 0.3 ? { x: mx, y: my, m } : { x: 0, y: 0, m: 0 }; const f = c.from, same = f.m > 0.35 && m > 0.12 && mx * f.x + my * f.y > 0.8 * f.m * m, placed = m > 0.3 && !same;
     c.lead = placed ? { x: sx * my - cz * mx, z: cz * my + sx * mx } : null; if (placed) { mx = f.x; my = f.y; m = f.m; }
   }
@@ -85,14 +88,36 @@ export function applyUser(sim, cmd, dt) {
 
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
 const EARLY = 0.16;
-function move(sim, e, name) { const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) sim.play.wish = null; return ok; }
-function pocket(sim, e, name, a) {
+function move(sim, e, name) {
+  if (name === 'lower') name = lineAhead(sim, e) ? 'dive' : 'truck'; else if (name === 'spin') { const B = bestMoves(sim, e); name = B && !B.left ? 'spinL' : 'spinR'; } // round him on the side where he is not
+  const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) sim.play.wish = null; return ok;
+}
+/** The goal line, or the line to gain with somebody in the way: near enough to be worth laying himself out for. */
+function lineAhead(sim, e) {
+  const g = sim.game, p = sim.play, dir = e.team === p.offTeam ? p.dir : -p.dir, goal = (dir * FIELD.GOAL_Z - e.p.z) * dir, first = e.team === p.offTeam && !p.special ? (g.first - e.p.z) * dir : 99;
+  return goal > 0 && goal < 3.2 || first > 0 && first < 2 && !!nearest(sim, e, 2.6);
+}
+/**
+ * The arm goes back the moment he is asked, not when he is told to let go. How long the button is held is how hard; a finger that
+ * pulls the badge aside says where instead, and for as long as it does the ball gets no harder.
+ */
+function windUp(sim, e, c, cmd, dt) {
+  const max = 22.5 + 4.8 * (e.rt.throwPower ?? 80) / 100;
+  if (c.finger) { const m = hypot2(cmd.leadX || 0, cmd.leadY || 0); c.lead = m > 0.15 ? inPicture(cmd.leadX, cmd.leadY, cmd.camYaw || 0) : null; }
+  if (!c.finger || !c.lead) c.t += dt;
+  if (c.tap) { c.hard = clamp((c.t - SOFT) / HARD, 0, 1); c.power = c.hard > 0 ? 1 + c.hard : null; } else { c.power = clamp(c.t / CHARGE, 0, 1); c.hard = c.power; }
+  c.mph = c.tap && !c.hard ? 0 : toMph(lerp(c.tap ? 20 : 14.5, max, c.hard));
+  if (e.hasBall && !e.act) startAct(e, 'throw', 0.85, { wait: true }); if (e.act?.wait) e.act.t = Math.min(e.act.t, COCK);
+}
+/** A direction as it lies in the picture (x to the right, y away from the camera), on the field. */
+const inPicture = (x, y, yaw) => ({ x: Math.sin(yaw) * y - Math.cos(yaw) * x, z: Math.cos(yaw) * y + Math.sin(yaw) * x });
+function pocket(sim, e, name, a, yaw = 0) {
   const play = sim.play;
   if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1);
   else if (name === 'look') setFocus(sim, a.look);
   else if (name === 'chargeStart' || name === 'chargeTo') { // straight to one man, or to whomever he looks at when he lets go. stay: he goes on looking where he looks
-    if (play.throwing) return; const to = name === 'chargeTo' ? a.chargeTo : -1; if (to >= 0 && !a.stay) setFocus(sim, to); play.charge = { t: 0, power: 0, mph: 0, to, lead: null, from: null };
-  } else if (name === 'chargeEnd') { const c = play.charge; if (c) { e.ai.throwTo = c.to >= 0 ? c.to : play.focus; e.ai.power = c.power; e.ai.lead = c.lead; play.charge = null; } }
+    if (play.throwing) return; const to = name === 'chargeTo' ? a.chargeTo : -1; if (to >= 0 && !a.stay) setFocus(sim, to); play.charge = { t: 0, power: a.tap ? null : 0, hard: 0, mph: 0, to, lead: null, from: null, tap: !!a.tap, finger: !!a.finger };
+  } else if (name === 'chargeEnd') { const c = play.charge; if (c) { e.ai.throwTo = c.to >= 0 ? c.to : play.focus; e.ai.power = c.power; e.ai.lead = a.chargeEnd ? inPicture(a.chargeEnd.x, a.chargeEnd.y, yaw) : c.lead; play.charge = null; } }
   else if (name === 'chargeCancel') play.charge = null;
   else if (name === 'pumpfake') { play.charge = null; if (!e.act) { startAct(e, 'pumpfake', 0.55); play.pump = { t: play.t, to: play.focus }; sim.emit('pumpfake', { by: e.id }); } }
   else if (name === 'throwAway') { play.charge = null; e.ai.throwAway = true; }

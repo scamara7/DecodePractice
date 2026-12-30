@@ -61,13 +61,13 @@ export function createScreens(host, env, bus, { wipe }) {
     bus.emit('screen', { name: next });
   }
 
-  function show(next, params, { returning = false } = {}) {
+  function show(next, params, { returning = false, cut = false } = {}) {
     if (next !== 'game' && !FACTORY[next]) throw new Error(`No screen called ${next}`);
     const mine = ++turn; // a wipe takes a moment: if another screen was asked for meanwhile, the older one must not come back over it
     if (next === name) { if (next !== 'game') live.get(next).enter?.(params || {}, model); return; }
     if (ROOTS.has(next)) stack = [];
     else if (!returning && !['game', 'loading'].includes(name)) stack.push(name);
-    if (WIPES.has(`${name}>${next}`)) wipe(() => { if (mine === turn) swap(next, params); }); else swap(next, params);
+    if (!cut && WIPES.has(`${name}>${next}`)) wipe(() => { if (mine === turn) swap(next, params); }); else swap(next, params);
   }
   function back() {
     const s = live.get(name);

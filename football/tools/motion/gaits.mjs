@@ -82,29 +82,41 @@ function loopCurve(keys) {
  * swinging from the pocket to the chin, shoulders against hips, and a trunk that leans ten to twenty degrees all the time.
  */
 const RUNS = {
+  creep: { // picking his way in the middle of a play: low, short, flat steps, ready to go anywhere
+    speed: 1.3, stride: 1.05, duty: 0.56, hips: 0.865, bounce: 0.008, back: -0.03, pelvis: 17, chest: 30, twist: 7, hip: 5, width: 0.135, arm: [16, 13], elbow: [84, 6],
+    thigh: [[0, 34], [0.28, 20], [0.56, 2], [0.66, 14], [0.78, 34], [0.90, 41]],
+    knee: [[0, 38], [0.28, 46], [0.56, 44], [0.66, 66], [0.78, 72], [0.90, 52]],
+    foot: [[0, 0], [0.28, 2], [0.56, 34], [0.66, 40], [0.78, 18], [0.90, 2]],
+  },
+  trot: { // three to four metres a second with the play still on: nobody jogs here, he digs
+    speed: 3.6, stride: 2.15, duty: 0.37, hips: 0.888, bounce: 0.018, back: 0.03, pelvis: 21, chest: 34, twist: 12, hip: 8, width: 0.095, arm: [8, 36], elbow: [92, 14],
+    thigh: [[0, 40], [0.18, 17], [0.37, -16], [0.44, -17], [0.56, 10], [0.68, 43], [0.80, 58], [0.90, 52]],
+    knee: [[0, 36], [0.18, 46], [0.37, 24], [0.44, 44], [0.56, 92], [0.68, 102], [0.80, 78], [0.90, 48]],
+    foot: [[0, 2], [0.18, 9], [0.37, 60], [0.44, 78], [0.56, 88], [0.68, 58], [0.80, 18], [0.90, -2]],
+  },
   stride: { // six metres a second, still building speed
-    speed: 6.2, stride: 3.35, duty: 0.275, hips: 0.935, bounce: 0.020, back: 0.03, pelvis: 18, chest: 28, twist: 14, hip: 9, width: 0.07, arm: [4, 42], elbow: [96, 20],
-    thigh: [[0, 34], [0.13, 8], [0.275, -22], [0.34, -24], [0.44, -8], [0.53, 16], [0.62, 41], [0.73, 63], [0.82, 63], [0.90, 53], [0.96, 42]],
-    knee: [[0, 24], [0.13, 36], [0.275, 20], [0.34, 46], [0.44, 94], [0.53, 117], [0.62, 115], [0.73, 90], [0.82, 62], [0.90, 36], [0.96, 24]],
-    foot: [[0, 2], [0.13, 10], [0.275, 70], [0.34, 92], [0.44, 104], [0.53, 96], [0.62, 68], [0.73, 28], [0.82, 4], [0.90, -7], [0.96, -3]],
+    speed: 6.2, stride: 3.20, duty: 0.275, hips: 0.918, bounce: 0.026, back: 0.05, pelvis: 24, chest: 37, twist: 16, hip: 10, width: 0.07, arm: [6, 48], elbow: [94, 20],
+    thigh: [[0, 37], [0.13, 9], [0.275, -25], [0.34, -27], [0.44, -8], [0.53, 19], [0.62, 47], [0.73, 70], [0.82, 69], [0.90, 57], [0.96, 45]],
+    knee: [[0, 26], [0.13, 38], [0.275, 16], [0.34, 44], [0.44, 96], [0.53, 121], [0.62, 118], [0.73, 92], [0.82, 64], [0.90, 38], [0.96, 26]],
+    foot: [[0, 2], [0.13, 10], [0.275, 72], [0.34, 95], [0.44, 107], [0.53, 98], [0.62, 68], [0.73, 26], [0.82, 3], [0.90, -7], [0.96, -3]],
   },
-  sprint: { // flat out
-    speed: 9.4, stride: 4.2, duty: 0.225, hips: 0.950, bounce: 0.022, back: 0.02, pelvis: 13, chest: 21, twist: 16, hip: 10, width: 0.055, arm: [7, 48], elbow: [94, 23],
-    thigh: [[0, 32], [0.11, 6], [0.225, -21], [0.285, -22], [0.38, -6], [0.48, 21], [0.58, 49], [0.70, 75], [0.79, 73], [0.88, 57], [0.95, 41]],
-    knee: [[0, 21], [0.11, 33], [0.225, 20], [0.285, 50], [0.38, 105], [0.48, 134], [0.58, 131], [0.70, 101], [0.79, 68], [0.88, 34], [0.95, 19]],
-    foot: [[0, 3], [0.11, 8], [0.225, 70], [0.285, 94], [0.38, 108], [0.48, 97], [0.58, 66], [0.70, 25], [0.79, 1], [0.88, -9], [0.95, -4]],
+  sprint: { // flat out: a man in pads never comes up as straight as a sprinter on a track
+    speed: 9.4, stride: 4.2, duty: 0.225, hips: 0.938, bounce: 0.026, back: 0.04, pelvis: 19, chest: 30, twist: 17, hip: 11, width: 0.055, arm: [8, 53], elbow: [92, 24],
+    thigh: [[0, 34], [0.11, 7], [0.225, -23], [0.285, -25], [0.38, -7], [0.48, 23], [0.58, 54], [0.70, 81], [0.79, 78], [0.88, 60], [0.95, 43]],
+    knee: [[0, 22], [0.11, 34], [0.225, 17], [0.285, 50], [0.38, 108], [0.48, 138], [0.58, 134], [0.70, 103], [0.79, 69], [0.88, 35], [0.95, 20]],
+    foot: [[0, 3], [0.11, 8], [0.225, 72], [0.285, 96], [0.38, 110], [0.48, 98], [0.58, 66], [0.70, 23], [0.79, 0], [0.88, -9], [0.95, -4]],
   },
-  burst: { // the first steps out of a stance: hips low, feet under and behind him, one leg long, the other knee driving through low
-    speed: 3.2, stride: 1.8, duty: 0.50, hips: 0.825, bounce: 0.008, back: 0.10, pelvis: 24, chest: 29, twist: 15, hip: 9, width: 0.12, arm: [6, 50], elbow: [92, 14],
-    thigh: [[0, 50], [0.22, 24], [0.42, -10], [0.50, -20], [0.60, 4], [0.70, 42], [0.80, 68], [0.90, 66]],
-    knee: [[0, 72], [0.22, 58], [0.42, 24], [0.50, 22], [0.60, 80], [0.70, 106], [0.80, 102], [0.90, 86]],
-    foot: [[0, 12], [0.22, 20], [0.42, 50], [0.50, 68], [0.60, 78], [0.70, 58], [0.80, 30], [0.90, 14]],
+  burst: { // the first steps out of a stance: chest over the knee, one leg long behind him, the other knee driving through low and hard
+    speed: 3.2, stride: 1.8, duty: 0.47, hips: 0.815, bounce: 0.010, back: 0.16, pelvis: 34, chest: 46, twist: 17, hip: 11, width: 0.12, arm: [6, 58], elbow: [92, 16],
+    thigh: [[0, 55], [0.20, 28], [0.38, -10], [0.47, -29], [0.55, -14], [0.66, 38], [0.78, 80], [0.89, 76]],
+    knee: [[0, 78], [0.20, 62], [0.38, 26], [0.47, 13], [0.55, 52], [0.66, 104], [0.78, 114], [0.89, 100]],
+    foot: [[0, 16], [0.20, 22], [0.38, 50], [0.47, 74], [0.55, 88], [0.66, 66], [0.78, 30], [0.89, 14]],
   },
-  brake: { // stopping: sits down behind his feet, short hard steps with the heels ahead of him, chest up, hands out for balance
-    speed: 5, stride: 2.2, duty: 0.44, hips: 0.84, bounce: 0.010, back: -0.05, pelvis: 7, chest: 19, twist: 7, hip: 5, width: 0.17, arm: [16, 24], elbow: [82, 10],
-    thigh: [[0, 58], [0.20, 44], [0.44, 8], [0.54, 12], [0.66, 38], [0.78, 60], [0.90, 65]],
-    knee: [[0, 40], [0.20, 74], [0.44, 62], [0.54, 88], [0.66, 104], [0.78, 92], [0.90, 58]],
-    foot: [[0, -12], [0.20, 0], [0.44, 34], [0.54, 48], [0.66, 34], [0.78, 8], [0.90, -10]],
+  brake: { // stopping: the hips sink behind the feet, the chest stays over the knees, short hard steps on the heels, hands out for balance
+    speed: 4.6, stride: 1.72, duty: 0.46, hips: 0.815, bounce: 0.012, back: -0.10, pelvis: 20, chest: 36, twist: 8, hip: 6, width: 0.18, arm: [20, 22], elbow: [78, 10],
+    thigh: [[0, 60], [0.22, 47], [0.46, 20], [0.56, 24], [0.67, 46], [0.78, 64], [0.90, 67]],
+    knee: [[0, 46], [0.22, 78], [0.46, 74], [0.56, 94], [0.67, 104], [0.78, 90], [0.90, 60]],
+    foot: [[0, -12], [0.22, 0], [0.46, 32], [0.56, 44], [0.67, 28], [0.78, 4], [0.90, -12]],
   },
 };
 /** An arm in the frame of the chest: swung forward by f at the shoulder, bent by e at the elbow. */
@@ -230,19 +242,22 @@ function shuffle({ speed, cadence, duty, hips, lift, width, pitch = 31, spine = 
   });
 }
 
-/** Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. behind: how far the outside (right) foot stays back. */
-function chop({ stance, hips, width, lift, speed, cadence, duty, sway, behind = 0 }) {
+/**
+ * Short choppy steps on a wide base: how a blocker moves his feet while his hands are busy. behind: how far the outside (right) foot
+ * stays back. ahead: where the middle of his steps is, seen from the hips; a man who pushes has it behind him and digs off his toes.
+ */
+function chop({ stance, hips, width, lift, speed, cadence, duty, sway, behind = 0, ahead = 0.14, dig = 0, bob = 0.012, yaw = 10, knee = 0.3 }) {
   const hand = (side) => ({ hand: [side * 0.155, 1.235, 0.335], in: 'chest', elbow: [side * 0.8, -1, -0.5], fingers: [-side * 0.1, 0.9, 0.75], palm: [-side * 0.35, -0.6, 1] });
   const base = extend(stance, { hips: [0, hips, 0], L: hand(1), R: hand(-1) }), turn = base.turn;
   return authoredCycle({
     speed, cadence, duty,
     body: (p) => {
       const s = extend(base, {}), c = Math.cos(2 * Math.PI * (p - duty / 2));
-      s.hips = [sway * c, hips - 0.008 * Math.cos(4 * Math.PI * (p - duty / 2)), 0];
+      s.hips = [sway * c, hips - bob * Math.cos(4 * Math.PI * (p - duty / 2)), 0];
       s.turn = [turn[0], 2 * Math.sin(2 * Math.PI * p), -2.5 * c]; s.spine = [base.spine[0], -2 * Math.sin(2 * Math.PI * p), 2.5 * c];
       return s;
     },
-    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, 0.14 + a + side * behind / 2], heel: 5 + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * 10, roll: 0, knee: [side * 0.3, 0, 1] }; },
+    foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { pull: 0.95 })(p), side = s ? -1 : 1; return { at: [side * width, y, ahead + a + side * behind / 2], heel: 5 + dig * (p < D ? smooth(p / D) : 1 - smooth((p - D) / (1 - D) * 1.4)) + 14 * smooth(1 - Math.abs(p - D - 0.1) / 0.3), yaw: side * yaw, roll: 0, knee: [side * knee, 0, 1] }; },
   });
 }
 
@@ -271,18 +286,22 @@ export const GAIT_CLIPS = ['style:Neutral_FW', 'cmu:16_35', 'cmu:16_36', 'cmu:02
 /** All gaits: [{ name, family, speed, stride, duty, neutral, data }]. */
 export function buildGaits(clips) {
   const out = [], add = (name, family, c, dir, curl) => { const { data, neutral } = cycleFrames(c, dir, curl); out.push({ name, family, speed: c.speed, stride: c.stride, duty: c.duty, neutral, data, poses: c.poses }); };
+  // Captured: how they get about when nothing is on. Written: how they move while the ball is alive.
   const walk = setLean(capturedCycle(clips, ['style:Neutral_FW'], 0.85, 1.1, 6), 3, 5);
   const jog = setLean(capturedCycle(clips, ['cmu:16_35', 'cmu:16_36', 'cmu:02_03'], 2.5, 3.3), 9, 14);
   const run = setLean(capturedCycle(clips, ['cmu:16_45', 'cmu:16_46', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11'], 3.4, 4.8), 13, 21);
   jog.stride *= 0.93; for (const c of [jog, run]) c.edge = [0.05, 0.08]; // in the capture room they lope; men in pads at this speed take shorter steps
-  add('walk', 'fwd', walk, 1, 0.45); add('jog', 'fwd', jog, 1, 0.55); add('run', 'fwd', run, 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55); add('burst', 'burst', runner(RUNS.burst), 1, 0.6); add('brake', 'brake', runner(RUNS.brake), 1, 0.35);
+  add('walk', 'easy', walk, 1, 0.45); add('jog', 'easy', jog, 1, 0.55); add('run', 'easy', run, 1, 0.6);
+  add('creep', 'fwd', runner(RUNS.creep), 1, 0.35); add('trot', 'fwd', runner(RUNS.trot), 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55); add('burst', 'burst', runner(RUNS.burst), 1, 0.6); add('brake', 'brake', runner(RUNS.brake), 1, 0.35);
   add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.2, duty: 0.60, hips: 0.90, pitch: 17, spine: 13, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
   add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.835, pitch: 29, spine: 19, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
   add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.0, duty: 0.55, hips: 0.875, lift: 0.045, width: 0.225, pitch: 20, spine: 12 }), 0, 0.3);
   add('shuffle', 'side', shuffle({ speed: 3.0, cadence: 4.6, duty: 0.36, hips: 0.81, lift: 0.06, width: 0.285 }), 0, 0.3);
-  add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.79, width: 0.27, lift: 0.06, speed: 1.0, cadence: 4.0, duty: 0.58, sway: 0.03 }), 1, 0.3);
+  add('chop', 'chop', chop({ stance: STANCES.two, hips: 0.77, width: 0.27, lift: 0.12, speed: 1.1, cadence: 4.0, duty: 0.55, sway: 0.045, bob: 0.018 }), 1, 0.3);
+  // Moving a man against his will: the feet behind the hips, the knees coming up under him, every step off the toes.
+  add('drive', 'drive', chop({ stance: STANCES.two, hips: 0.76, width: 0.19, lift: 0.17, speed: 1.6, cadence: 4.2, duty: 0.54, sway: 0.035, ahead: -0.02, dig: 40, bob: 0.02, yaw: 7, knee: 0.16 }), 1, 0.3);
   // The pass set: sunk between feet that never come together, flat quick steps back, the outside foot behind the inside one.
-  add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.04, speed: 2.2, cadence: 4.6, duty: 0.6, sway: 0.03, behind: 0.24 }), 1, 0.3);
+  add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.085, speed: 2.2, cadence: 4.4, duty: 0.56, sway: 0.05, behind: 0.24, bob: 0.018 }), 1, 0.3);
   add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.62, hips: 0.850, lift: 0.05, dir: 1, pelvis: -58, swing: 4, chest: -48, L: [0.12, 0.37, -30], R: [-0.14, -0.33, -82], shift: 0.045, heel: 14 }), 1, 0.3);
   add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.875, lift: 0.075, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
   return out;

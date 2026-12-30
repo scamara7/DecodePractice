@@ -8,7 +8,7 @@ export function createTicker(env, bus) {
   const c = { show: classCell(el, 'show'), now: htmlCell(r.now), sum: textCell(r.sum), tone: attrCell(el, 'data-tone') }; let was = null, at = -1, up = false;
   /** The number in front: yards, or the points it was worth to them. */
   const figure = (x) => { const p = x.points ? x.points[0] + x.points[1] : 0, y = Math.round(x.y || 0); return p ? `<b class="n">+${p}</b>` : x.how === 'flag' ? '<i class="stripes"></i>' : ['run', 'pass', 'sack', 'scramble'].includes(x.how) ? `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>` : ''; };
-  const small = (x) => `<li><span class="n">${figure(x)}</span>${esc(x.text)}<i>${esc(x.at)}</i></li>`;
+  const small = (x) => `<li><span class="n">${figure(x)}</span><b>${esc(x.text)}</b><i>${esc(x.at)}</i></li>`;
   return {
     el,
     update(m, blocked) {

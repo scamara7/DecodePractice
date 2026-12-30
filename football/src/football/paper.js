@@ -16,7 +16,7 @@ import { startAct } from '../sim/player.js';
 import { clamp } from '../core/math.js';
 
 /** Seconds one line stays: a short list is told calmly, a long one still ends in about three. The last one, where it all led, stays longest. */
-const each = (n) => clamp(2.4 / n, 0.28, 0.7), LAST = 1.3, STOP = 0.75, SEEN = 0.9;
+const each = (n) => clamp(2.4 / n, 0.28, 0.7), LAST = 1.3, STOP = 0.75, SEEN = { fg: 0.9, try: 0.6 };
 
 /**
  * Go on without the field, from the situation of the game.
@@ -45,30 +45,34 @@ function step(g) {
   if (x.off || x.two) { g.call.off = OFF[x.off || 'glflat']; g.call.def = DEF[x.def || 'goal']; g.call.flip = P.i % 2 === 1; g.deploy(); }
   else if (KICK[x.how]) { // the kicking teams on their places; where that is, the play has to know first
     const b = g.sim.ball, L = alignSpecial(KICK[x.how], { roomL: FIELD.HALF_W / YD, roomR: FIELD.HALF_W / YD, toGoal: 100 - own }); Object.assign(g.sim.play, { dir: g.dir, losZ: g.los, ballX: 0, offTeam: g.possession });
-    g.place(g.possession, L.A, g.dir); g.place(1 - g.possession, L.D, -g.dir); b.p.x = 0; b.p.z = g.los; g.placed++; if (x.before) runUp(g, P, x);
+    g.place(g.possession, L.A, g.dir); g.place(1 - g.possession, L.D, -g.dir); b.p.x = 0; b.p.z = g.los; g.placed++; if (!x.two) runUp(g, P, x, L.spot);
   }
   g.sim.emit('paper', { how: x.how, y: x.y, td: x.td, team: P.team, last: P.i === P.rows.length - 1 });
 }
 export function stepPaper(g, dt) {
   const P = g.paper, n = P.rows.length, last = P.i >= n - 1, x = P.rows[P.i]; P.t += dt; if (P.kick && P.t >= FOOT) away(g, P, x); if (x.before && !x.known && P.t >= x.wait) pay(g, x);
-  if (P.t < (x.before ? x.wait + SEEN : last ? (P.end.stopped ? STOP : LAST) : each(n))) return; if (last) finish(g); else step(g);
+  if (P.t < (x.before ? x.wait + SEEN[x.how] : last ? (P.end.stopped ? STOP : LAST) : each(n))) return; if (last) finish(g); else step(g);
 }
 /** He has seen enough: straight to the end of the story, and once more: on. */
 export function hurryPaper(g) { const P = g.paper; if (P.i >= P.rows.length - 1) { if (P.t > 0.15) finish(g); return; } while (P.i < P.rows.length - 1) step(g); P.t = 0.5; }
 /** What a row was worth goes on the board, once. */
-function pay(g, x) { if (x.known) return; x.known = true; if (x.points) for (const i of [0, 1]) if (x.points[i]) addScore(g, i, x.points[i]); }
+function pay(g, x) { if (x.known) return; x.known = true; if (x.points) for (const i of [0, 1]) if (x.points[i]) addScore(g, i, x.points[i]); if (x.before) g.sim.emit('paper', { how: x.how, good: !!x.good, team: g.paper.team }); }
 
-// The kicker is already on his way: his foot is there after FOOT seconds. The ball flies as every kicked ball flies, only the aim is
-// chosen so that it comes out as it has to: between the posts, or just past one of them.
-const FOOT = 0.24, SWING = 0.42, HOLD = 7, _p = { x: 0, z: 0 }, _a = {};
-function runUp(g, P, x) {
-  const sim = g.sim, b = sim.ball, k = sim.players.find((e) => e.slot === 'K'); x.wait = 0; if (!k) return; sim.toWorld(-0.5 * YD, -(HOLD + 0.6) * YD, _p); k.p.x = _p.x; k.p.z = _p.z; k.stance = null; startAct(k, 'kick', 0.95); if (k.act) k.act.t = SWING - FOOT;
-  sim.toWorld(0, -HOLD * YD, _p); b.state = 'tee'; b.holder = -1; b.p.x = _p.x; b.p.z = _p.z; b.p.y = 0.1; b.v.x = b.v.y = b.v.z = 0; b.axis.x = b.axis.z = 0; b.axis.y = 1; P.kick = k; x.wait = 9; sim.play.qb = k.id; x.tee = { x: _p.x, z: _p.z, yaw: g.dir > 0 ? 0 : Math.PI, place: true, away: false }; // (what the camera of the kicks wants to know)
+// The kicker is already on his way: his foot is there after FOOT seconds. The ball flies as every kicked ball flies, only the aim of
+// one at the posts is chosen so that it comes out as it has to: between them, or just past one of them.
+const FOOT = 0.2, _p = { x: 0, z: 0 }, _a = {};
+function runUp(g, P, x, [u, d]) {
+  const sim = g.sim, b = sim.ball, punt = x.how === 'punt', k = sim.players.find((e) => e.slot === (punt ? 'P' : 'K')); x.wait = 0; if (!k) return;
+  sim.toWorld((u - (punt ? 0.1 : 0.5)) * YD, (d - 0.6) * YD, _p); k.p.x = _p.x; k.p.z = _p.z; k.stance = null; startAct(k, punt ? 'punt' : 'kick', punt ? 1.1 : 0.95); if (k.act) k.act.t = (punt ? 0.54 : 0.42) - FOOT; // (when the foot meets the ball in these two: src/football/special.js)
+  sim.toWorld(u * YD, d * YD, _p); b.state = 'tee'; b.holder = -1; b.p.x = _p.x; b.p.z = _p.z; b.p.y = punt ? 0.8 : 0.1; b.v.x = b.v.y = b.v.z = 0; b.axis.x = b.axis.z = 0; b.axis.y = 1; P.kick = k; x.wait = 9;
+  sim.play.qb = k.id; x.tee = { x: _p.x, z: _p.z, yaw: g.dir > 0 ? 0 : Math.PI, place: !punt, away: false }; // (what the camera of the kicks wants to know)
 }
 function away(g, P, x) {
-  const sim = g.sim, k = P.kick, leg = k.rt.kickPower ?? 80, far = Math.abs(g.dir * FIELD.END_Z - sim.ball.p.z), kind = KICK[x.how], s = swing(kind, { power: clamp(powerFor(kind, far / YD + 5, leg), 0.7, 1), leg }), want = x.good ? 0 : (P.i + g.playNo) % 2 ? FIELD.POST_HALF_W + 1.3 : -FIELD.POST_HALF_W - 1.3; P.kick = null; let turn = 0, w = null;
+  const sim = g.sim, k = P.kick, leg = k.rt.kickPower ?? 80; P.kick = null; x.tee.away = true;
+  if (x.how === 'punt') { const s = swing('punt', { power: 0.9, leg }); launch(sim, k, 'punt', x.tee.yaw, s); sim.ball.live = false; sim.emit('punt', { by: k.id, speed: s.speed, told: true }); return; }
+  const far = Math.abs(g.dir * FIELD.END_Z - sim.ball.p.z), kind = KICK[x.how], s = swing(kind, { power: clamp(powerFor(kind, far / YD + 5, leg), 0.7, 1), leg }), want = x.good ? 0 : (P.i + g.playNo) % 2 ? FIELD.POST_HALF_W + 1.3 : -FIELD.POST_HALF_W - 1.3; let turn = 0, w = null;
   for (let i = 0; i < 4; i++) { launch(sim, k, kind, x.tee.yaw, { ...s, turn }); w = atPlane(sim.ball, sim.env, g.dir * FIELD.END_Z, _a); if (!w) break; turn += (w.x - want) * g.dir / far; }
-  x.wait = P.t + (w ? w.t : 0.6); x.tee.away = true; sim.ball.live = false; sim.emit('kick', { by: k.id, speed: s.speed, told: true });
+  x.wait = P.t + (w ? w.t : 0.6); sim.ball.live = false; sim.emit('kick', { by: k.id, speed: s.speed, told: true });
 }
 
 function finish(g) {

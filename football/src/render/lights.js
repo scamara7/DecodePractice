@@ -16,7 +16,7 @@ const rgb = (r, g, b) => new THREE.Color(r, g, b);
 const RAD = Math.PI / 180, toward = (az, el) => new THREE.Vector3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), Math.cos(az * RAD) * Math.cos(el * RAD));
 
 // The floodlights: [azimuth, elevation, share], degrees. Four groups; the first two are the key and the fill at night.
-const RING = [[250, 42, 1.3], [66, 38, 0.8], [158, 37, 0.95], [336, 37, 0.95]];
+const RING = [[250, 50, 1.3], [66, 46, 0.8], [158, 46, 0.95], [336, 46, 0.95]];
 
 // Five situations. key, fill: the two directional lights, "turf" how much of them the grass gets. hemi: light from above and
 // below; what comes from below is light the lit grass throws back, so it is green. ambient: what level turf gets from
@@ -32,7 +32,7 @@ const RING = [[250, 42, 1.3], [66, 38, 0.8], [158, 37, 0.95], [336, 37, 0.95]];
 const LAMP = rgb(1.00, 0.985, 0.95), COOL = rgb(0.98, 0.99, 1.0);
 const HOURS = {
   night: {
-    key: { dir: toward(...RING[0]), color: LAMP, power: 3.4 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.7, flood: true, star: 1, turf: [0.92, 1.30], ambient: rgb(0.98, 1.0, 0.90),
+    key: { dir: toward(...RING[0]), color: LAMP, power: 3.8 }, fill: { dir: toward(...RING[1]), color: COOL, power: 0.95 }, rim: 1.7, flood: true, star: 1, turf: [0.62, 0.84], ambient: rgb(0.56, 0.61, 0.64),
     hemi: { sky: rgb(0.94, 0.97, 1.0), ground: rgb(0.40, 0.64, 0.13), power: 0.32 }, envPower: 0.50, mirror: rgb(0.050, 0.056, 0.066), glow: 2.1,
     env: { zenith: rgb(0.010, 0.014, 0.024), horizon: rgb(0.030, 0.038, 0.058), stands: rgb(0.20, 0.180, 0.165), turf: rgb(0.135, 0.225, 0.045), lamps: 34, sun: 0 },
     look: { exposure: 1.0, glare: 0.95, vignette: 0.24, grain: 0.012, grade: { contrast: 1.15, saturation: 1.08, shadows: [0.0, 0.0, 0.001], highlights: [1.0, 0.996, 0.985] } },

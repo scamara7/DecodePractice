@@ -6,6 +6,7 @@ import { clamp, headingOf, hypot2, lerp } from '../core/math.js';
 import { FIELD, toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
+import { timeToReach } from './move.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
@@ -15,13 +16,19 @@ const COCK = 0.15;               // seconds of the throw that happen before anyb
 
 /** The ball has changed hands, or lies there for anybody: from now on the offense is the side that tackles, its user too. */
 export const turned = (sim) => { const c = sim.carrier(), b = sim.ball; return !sim.play.special && (c ? c.team !== sim.play.offTeam : b.state === 'loose' && !!b.live); };
-/** Of the men on their feet the one who gets to the ball first: where the runner will be counts, not where he is. */
-function chaser(sim, list) {
-  const c = sim.carrier(), p = c ? c.p : sim.ball.p, v = c ? c.v : NONE; let best = null, bt = 1e9;
-  for (const e of list) { if (!e.onField || e.state !== 'up' || e.body) continue; let t = 0.5; for (let i = 0; i < 3; i++) t = Math.min(4, hypot2(p.x + v.x * t - e.p.x, p.z + v.z * t - e.p.z) / e.ph.vmax); if (e.engaged) t += 0.8; if (t < bt) { bt = t; best = e; } }
-  return best;
+/**
+ * Seconds until a man can do something about it: meets the runner where he will be by then, or is where the ball comes down.
+ * What carries him the wrong way now has to be killed first, so nobody is ever offered who is on his way out of the play.
+ */
+function soon(sim, d) {
+  const c = sim.carrier(), b = sim.ball; let t = 0.4;
+  if (!c) { const T = b.state === 'air' && b.target ? b.target : b.p; t = timeToReach(d, T.x, T.z, 0.5); } else for (let i = 0; i < 3; i++) t = Math.min(5, timeToReach(d, c.p.x + c.v.x * t, c.p.z + c.v.z * t, 0.6));
+  return t + (d.engaged ? 0.9 : 0) + (d.lunge || (d.ai.missUntil ?? 0) > sim.t ? 0.6 : 0);
 }
-const NONE = { x: 0, z: 0 };
+const fit = (d) => d.onField && d.state === 'up' && !d.body;
+/** The first of them to get there, and how long it takes him. */
+function chaser(sim, list, not = null) { FIRST.man = null; FIRST.t = 1e9; for (const d of list) { if (!fit(d) || d === not) continue; const t = soon(sim, d); if (t < FIRST.t) { FIRST.t = t; FIRST.man = d; } } return FIRST.man; }
+const FIRST = { man: null, t: 0 };
 
 /** Which entity the user controls right now. */
 export function userPlayer(sim) {
@@ -42,6 +49,7 @@ const SWITCH = { switch: 2, switchL: -1, switchR: 1 };
 const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
 const NUDGE = 0.02;              // of the stick's way past its dead zone: from here on he moves
 const DIG = 0.36;                // seconds in which a new direction gets everything his feet can give
+const TAKEN = 0.5;               // seconds in which a man who has just become his does not yet listen to where the thumb still points
 const LET_GO = 0.45;             // seconds a runner coasts after the thumb has left the glass, before his own head takes over
 
 export function applyUser(sim, cmd, dt) {
@@ -55,10 +63,10 @@ export function applyUser(sim, cmd, dt) {
     if (g.phase === 'presnap') {
       if (sp) continue;
       if (off) { if (name === 'snap') g.snap(); else if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1); else if (name === 'look') setFocus(sim, a.look); else if (name === 'motion') g.sendMan(play.focus); else if (name === 'motionL' || name === 'motionR') g.move(name === 'motionR' ? 1 : -1); }
-      else if (name === 'switch') switchDefender(sim); else if (name === 'deepMan') { let d = null; for (const q of sim.defense()) if (!d || (q.p.z - d.p.z) * play.dir > 0) d = q; if (d) play.userDef = d.id; }
+      else if (name === 'switch') switchDefender(sim, cmd); else if (name === 'deepMan') { let d = null; for (const q of sim.defense()) if (!d || (q.p.z - d.p.z) * play.dir > 0) d = q; if (d) play.userDef = d.id; }
       continue;
     }
-    if (g.phase !== 'live') continue; if (SWITCH[name]) { if (!off) switchDefender(sim, SWITCH[name], cmd.camYaw || 0); continue; }
+    if (g.phase !== 'live') continue; if (SWITCH[name]) { if (!off) switchDefender(sim, cmd, SWITCH[name]); continue; }
     if (off && inMesh(sim)) { // keep it, throw it, or do nothing and let him have it
       if (name === 'tuck' || name === 'keep') { if (play.off.option.keep) { if (play.ride !== undefined) keep(sim); else play.wantKeep = true; } } else if (name === 'chargeStart' || name === 'chargeTo') { if (pull(sim, name === 'chargeTo' ? sim.players[a.chargeTo] : null)) pocket(sim, e, name, a); } else if (name === 'nextRead' || name === 'prevRead' || name === 'look') pocket(sim, e, name, a);
       continue;
@@ -73,6 +81,7 @@ export function applyUser(sim, cmd, dt) {
   const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name); }
   if (play.charge && (e.id !== play.qb || e.ai.runner)) play.charge = null;            // over the line, or hit: it is too late to throw
   const c = play.charge; if (c) windUp(sim, e, c, cmd, dt); else if (e.act?.wait && e.ai.throwTo === undefined) e.act = null;
+  if (!off && !e.hasBall) { const w = e.ai.way; relieve(sim, e, cmd, w ? w.off || 0 : 9); }
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
   let mx = cmd.moveX || 0, my = cmd.moveY || 0, m = hypot2(mx, my); const carrying = e.hasBall && e.ai.runner, cy = cmd.camYaw || 0, sx = Math.sin(cy), cz = Math.cos(cy); // stick up = away from the camera
@@ -81,13 +90,16 @@ export function applyUser(sim, cmd, dt) {
     if (!c.from) c.from = W.t > 0.3 ? { x: mx, y: my, m } : { x: 0, y: 0, m: 0 }; const f = c.from, same = f.m > 0.35 && m > NUDGE && mx * f.x + my * f.y > 0.8 * f.m * m, placed = m > 0.3 && !same;
     c.lead = placed ? { x: sx * my - cz * mx, z: cz * my + sx * mx } : null; if (placed) { mx = f.x; my = f.y; m = f.m; }
   }
+  if (!off && !e.hasBall && cmd.chase) { W.off = 0; return; }                        // the button is held: he takes the shortest way to the man with the ball, better than a thumb could, and gets him when he is there
+  const took = play.took; if (took && took.id === e.id && m > NUDGE) { if (sim.t - took.at < TAKEN && mx * took.x + my * took.y > 0.8 * m * hypot2(took.x, took.y)) return; play.took = null; }
   if (m > NUDGE) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet
     const x = sx * my - cz * mx, z = cz * my + sx * mx, passer = e.id === play.qb && e.hasBall && !e.ai.runner, push = lerp(0.12, 1, Math.min(1, m)); // the smallest push is a step already
     const v = push * e.ph.vmax * (cmd.sprint ? 1 : carrying ? 0.86 : passer ? lerp(0.5, 0.92, clamp((W.t - 0.25) / 0.35, 0, 1)) : 0.92); // in the pocket a short push is a step to the side with his eyes up, a long one is a run
     e.cmd.x = (x / m) * v; e.cmd.z = (z / m) * v; e.cmd.sprint = cmd.sprint || 0; e.ai.steered = true; W.off = 0; if (!cmd.real) quicken(sim, e, W.t);
     if (passer) { const r = sim.players[play.focus]; e.cmd.yaw = r && v < 5.4 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null; if ((e.p.z - play.losZ) * play.dir > -0.2) e.ai.runner = true; } else e.cmd.yaw = null;
-  } else if (carrying && e.ai.steered) { // He had the wheel and let go. With a stick in the hand that means stop. A thumb on glass is often only on its way back to where it is comfortable: he runs on, easier, and if it stays away he goes on as he thinks best.
+  } else if (!carrying) W.off = (W.off || 0) + dt;
+  else if (e.ai.steered) { // He had the wheel and let go. With a stick in the hand that means stop. A thumb on glass is often only on its way back to where it is comfortable: he runs on, easier, and if it stays away he goes on as he thinks best.
     W.off = (W.off || 0) + dt; const s = hypot2(e.v.x, e.v.z), k = cmd.glass ? 0.8 : 0; e.cmd.x = e.v.x * k; e.cmd.z = e.v.z * k; e.cmd.sprint = k; e.cmd.yaw = null; if (!cmd.real && s > 0.5) quicken(sim, e, W.off);
     if (cmd.glass && W.off > LET_GO) e.ai.steered = false;
   }
@@ -170,20 +182,34 @@ export function cycleRead(sim, step) {
   setFocus(sim, r[(i + step + r.length) % r.length]);
 }
 
+/** His men while the others have the ball, and where it is written down which of them he is. */
+const mine = (sim) => (sim.settings.user === sim.play.offTeam ? sim.offense() : sim.defense()), slotOf = (sim) => (sim.settings.user === sim.play.offTeam ? 'userCover' : 'userDef');
+/** From now on it is this one. The thumb is still where the last man needed it: until it moves he goes on as he thinks best. */
+function give(sim, d, cmd) { const p = sim.play; p[slotOf(sim)] = d.id; p.took = { id: d.id, at: sim.t, x: cmd.moveX || 0, y: cmd.moveY || 0 }; }
 /**
- * Another man. Whoever could be at the ball first, one after the other when the button is pressed again. side -1, 1: the next one
- * to the left or right of the picture.
+ * Another man. Whoever could do something about it first, one after the other when the button is pressed again. side -1, 1: the
+ * next one to the left or right of the picture.
  */
-function switchDefender(sim, side = 2, camYaw = 0) {
-  const pre = sim.game.phase === 'presnap', c = sim.ball.state === 'air' && sim.ball.target ? sim.ball.target : sim.ball.p, h = sim.carrier(), had = sim.settings.user === sim.play.offTeam, key = had ? 'userCover' : 'userDef', now = sim.play[key]; let list = (had ? sim.offense() : sim.defense()).filter((d) => d.state === 'up' && d.onField);
-  if (pre) { // walk across the back seven from left to right
-    list = list.filter((d) => !d.assign || d.assign.do !== 'rush').sort((a, b) => (b.p.x - a.p.x) * sim.play.dir); if (!list.length) return; const i = list.findIndex((d) => d.id === now); sim.play.userDef = list[(i + 1) % list.length].id; return;
+function switchDefender(sim, cmd, side = 2) {
+  const play = sim.play, now = play[slotOf(sim)], me = sim.players[now], yaw = cmd.camYaw || 0; let list = mine(sim).filter(fit);
+  if (sim.game.phase === 'presnap') { // walk across the back seven from left to right
+    list = list.filter((d) => !d.assign || d.assign.do !== 'rush').sort((a, b) => (b.p.x - a.p.x) * play.dir); if (list.length) play.userDef = list[(list.findIndex((d) => d.id === now) + 1) % list.length].id; return;
   }
-  const S = sim.play.swap && sim.t - sim.play.swap.at < 1.6 ? sim.play.swap : (sim.play.swap = { at: 0, seen: [] }), me = sim.players[now]; S.at = sim.t; if (now >= 0 && !S.seen.includes(now)) S.seen.push(now); if (side === 2 && list.every((d) => S.seen.includes(d.id))) S.seen = [now];
+  const S = play.swap && sim.t - play.swap.at < 1.6 ? play.swap : (play.swap = { at: 0, seen: [] }); S.at = sim.t; if (now >= 0 && !S.seen.includes(now)) S.seen.push(now); if (side === 2 && list.every((d) => S.seen.includes(d.id))) S.seen = [now];
   let best = null, bd = 1e9; for (const d of list) {
-    if (d.id === now || side === 2 && S.seen.includes(d.id)) continue; let t = 0.4; if (h) for (let i = 0; i < 2; i++) t = Math.min(4, Math.hypot(c.x + h.v.x * t - d.p.x, c.z + h.v.z * t - d.p.z) / d.ph.vmax); else t = Math.hypot(c.x - d.p.x, c.z - d.p.z) / d.ph.vmax;
-    let q = t + (d.engaged ? 0.8 : 0); if (side !== 2 && me) { const r = ((d.p.z - me.p.z) * Math.sin(camYaw) - (d.p.x - me.p.x) * Math.cos(camYaw)) * side; if (r < 0.7) continue; q = r / 7 + q * 0.6; }
+    if (d.id === now || side === 2 && S.seen.includes(d.id)) continue; let q = soon(sim, d); if (side !== 2 && me) { const r = ((d.p.z - me.p.z) * Math.sin(yaw) - (d.p.x - me.p.x) * Math.cos(yaw)) * side; if (r < 0.7) continue; q = r / 7 + q * 0.6; }
     if (q < bd) { bd = q; best = d; }
   }
-  if (best) sim.play[key] = best.id;
+  if (best) give(sim, best, cmd);
+}
+/**
+ * Nobody should have to look for his man. When the one he has is out of it (on the ground, held by a blocker, left behind) or the
+ * thumb is not on him, the one who can do something about it becomes his. A man who is being steered is only taken away from a
+ * thumb when a pass is thrown that he cannot get to.
+ */
+function relieve(sim, e, cmd, idle) {
+  const play = sim.play, c = sim.carrier(), b = sim.ball, A = play.relief || (play.relief = { next: 0, held: 0, ball: '' }); A.held = e.engaged || !fit(e) ? A.held + 1 : 0;
+  const flying = !c && b.state === 'air' && b.kind === 'pass', loose = !c && b.state === 'loose'; if (!flying && !loose && !(c && c.ai.runner) || sim.t < A.next) return; A.next = sim.t + 0.1;
+  const is = c ? `c${c.id}` : b.state, fresh = is !== A.ball; A.ball = is; const out = A.held > 24 || !fit(e), far = out ? 0.1 : fresh ? 0.25 : 0.5; if (!out && idle < 0.35 && !(fresh && flying)) return;
+  const d = chaser(sim, mine(sim), e); if (!d) return; const t = FIRST.t, own = fit(e) ? soon(sim, e) : 9; if (t > own - far || !out && idle < 0.35 && own < 1.6) return; give(sim, d, cmd); A.next = sim.t + 0.9; A.held = 0;
 }

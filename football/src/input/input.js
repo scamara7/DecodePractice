@@ -53,7 +53,7 @@ const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
 };
-const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT', Digit6: 'RT' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
+const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT', Digit6: 'RT', KeyT: 'BACK' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
 const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
 const SONY = /054c|playstation|dualshock|dualsense|wireless controller/i;
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };

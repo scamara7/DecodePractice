@@ -52,12 +52,35 @@ export class Beat {
   }
 }
 
+/** What the parts of a picture cost on the graphics chip itself, in milliseconds. Chrome and Edge on a computer can tell; elsewhere nothing is noted. */
+class Stopwatch {
+  constructor(app) { this.app = app; this.gl = app.renderer.getContext(); this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.asked = []; this.part = ''; this.off = null; this.left = { line: 6, play: 6 }; }
+  /** From here on the chip works for this part. */
+  to(when, part) {
+    if (part === this.part) return; const { gl, ext } = this; if (this.part) gl.endQuery(ext.TIME_ELAPSED_EXT); this.part = part; if (!part) return;
+    const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); this.asked.push([when, part, q]);
+  }
+  /** Has the next picture timed, a few times at the line and a few in a play. What is drawn into the picture goes by its name; square targets hold shadows, all others belong to the passes after it. */
+  next(when) {
+    this.off?.(); if (!this.ext || !this.left[when]) return; this.left[when]--;
+    const { renderer: r, scene } = this.app, { gl } = this, draw = r.renderBufferDirect;
+    r.renderBufferDirect = (...a) => { const t = r.getRenderTarget(); this.to(when, !t ? 'last' : t.texture === scene.userData.picture ? (a[4].name || 'other').split(' ')[0] : t.width === t.height ? 'shadows' : 'passes'); draw.apply(r, a); };
+    gl.blitFramebuffer = (...a) => { this.to(when, 'resolve'); Object.getPrototypeOf(gl).blitFramebuffer.apply(gl, a); };
+    this.off = () => { this.off = null; this.to('', ''); r.renderBufferDirect = draw; delete gl.blitFramebuffer; };
+  }
+  /** The answers come some pictures later. */
+  read(log) {
+    const { gl, ext, asked } = this; if (!asked.length) return; if (gl.getParameter(ext.GPU_DISJOINT_EXT)) { for (const a of asked) gl.deleteQuery(a[2]); asked.length = 0; log.unsure = true; return; }
+    while (asked.length && gl.getQueryParameter(asked[0][2], gl.QUERY_RESULT_AVAILABLE)) { const [when, part, q] = asked.shift(), sum = log[when] ||= {}; sum[part] = Math.round(((sum[part] || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 6e6) * 1000) / 1000; gl.deleteQuery(q); }
+  }
+}
+
 const place = (a, share) => a[Math.min(a.length - 1, Math.floor(a.length * share))] || 0, r1 = (v) => Math.round(v * 10) / 10;
 
 /** The record. It holds the graphics chip, the browser, sizes and times and one small picture of the field, nothing about the person, and goes nowhere but into the database of this very page, which only its owner can read. */
 export class Pace {
   constructor(app) {
-    this.app = app; this.beat = new Beat(); this.log = { start: Math.round(performance.now()) }; this.ms = []; this.js = [0, 0, 0]; this.worst = []; this.count = 0; this.late = 0; this.db = null; this.id = ''; this.sent = 0; this.at = 0; this.t = 0; this.second = [0, 0]; this.asked = 0; this.calm = 0; this.seen = '';
+    this.app = app; this.beat = new Beat(); this.log = { start: Math.round(performance.now()) }; this.ms = []; this.js = [0, 0, 0]; this.worst = []; this.count = 0; this.late = 0; this.db = null; this.id = ''; this.sent = 0; this.at = 0; this.t = 0; this.second = [0, 0]; this.asked = 0; this.calm = 0; this.live = 0; this.seen = ''; this.clock = null;
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.send(true); });       // whoever leaves after ten seconds tells the most
   }
   /** Once per picture shown: the time since the last one, and what the game itself took of it. */
@@ -65,9 +88,11 @@ export class Pace {
     if (!(ms > 0) || ms > 4000) return; const { app } = this, q = app.quality; this.t += ms; this.count++;
     if (this.ms.length >= 900) this.ms.shift(); this.ms.push(ms); this.js[0] += update; this.js[1] += render; this.js[2]++; if (ms > 50) this.late++;
     if (ms > 100 && (this.worst.length < 8 || ms > this.worst[7][0])) { this.worst.push([Math.round(ms), app.screen === 'game' ? app.session.sim.game.phase : app.menu, Math.round(this.t / 1000), Math.round(update), Math.round(render)]); this.worst.sort((a, b) => b[0] - a[0]); this.worst.length = Math.min(8, this.worst.length); }
-    if (!this.seen && app.screen === 'game' && ['playcall', 'presnap'].includes(app.session.sim.game.phase) && ++this.calm === 45) { this.look(); this.at = this.t + 400; }
+    const phase = app.screen === 'game' ? app.session.sim.game.phase : '', still = ['playcall', 'presnap'].includes(phase); if (still) this.calm++; if (phase === 'live') this.live++;
+    if (!this.seen && this.calm === 45) { this.look(); this.at = this.t + 400; this.clock = new Stopwatch(app); }
+    else if (this.clock) this.clock.next(still && this.calm > 60 ? 'line' : this.live > 45 ? 'play' : '');
     this.second[0] += ms; this.second[1]++;
-    if (this.second[0] >= 1000) { const i = app.post.info?.(); if (i?.render) q.draw = { w: i.render.width, h: i.render.height, fps: Math.round(this.second[1] * 1000 / this.second[0]), tier: q.tier }; this.second = [0, 0]; this.adapt(ms); this.send(); }
+    if (this.second[0] >= 1000) { const i = app.post.info?.(); if (i?.render) q.draw = { w: i.render.width, h: i.render.height, fps: Math.round(this.second[1] * 1000 / this.second[0]), tier: q.tier }; this.second = [0, 0]; this.clock?.read(this.log.chip ||= {}); this.adapt(ms); this.send(); }
   }
   /** The picture has nothing left to give: a lighter one, at the next quiet moment, or at once when nobody could play like this. */
   adapt(ms) {

@@ -68,7 +68,7 @@ export function createInput(canvas, uiRoot, bus) {
   let aim = 0, charging = null;                       // who is holding the throw: 'key:Space' 'pad:7' 'mouse' or a pointer id
   let steered = false, again = null;
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
-  const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, pro: false, real: false, actions: [] };
+  const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, pro: false, real: false, glass: false, actions: [] };
 
   const offs = [], listen = (t, name, fn, o) => { t.addEventListener(name, fn, o); offs.push(() => t.removeEventListener(name, fn, o)); };
   const moment = () => (mode === 'air' ? `air${side}` : mode);
@@ -416,7 +416,7 @@ export function createInput(canvas, uiRoot, bus) {
       if (set.autoSprint && device !== 'touch' && (x || y)) sprint = sprint > 0 ? 0 : 1;
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }
-    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.pro = !simple(); cmd.real = set.handling === 'real';
+    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.pro = !simple(); cmd.real = set.handling === 'real'; cmd.glass = device === 'touch';
     const f = charging === null ? null : charging === 'mouse' ? hand : pointers.get(charging); cmd.leadX = f?.lx || 0; cmd.leadY = f?.ly || 0;
     cmd.lookX = idle || !pad.on ? 0 : pad.rx; cmd.lookY = idle || !pad.on ? 0 : -pad.ry;
 

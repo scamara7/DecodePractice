@@ -2,17 +2,20 @@
 
 MakeHuman's base mesh stands in its own A-pose with its own limb lengths. Each limb is moved onto our joints with a
 rotation, a translation and a stretch along the bone only, blended with MakeHuman's own weights, so muscles keep
-their shape. Output: work/body.npz.
+their shape. Then every level of the trunk and the legs is brought to the girth of a football player (TRUNK and LEG
+below: measured in photos against the helmet, docs/PLAYERS.md). Output: work/body.npz.
 """
 import os
 import numpy as np
 import scipy.sparse as sp
+from scipy.interpolate import PchipInterpolator
 import mh
 import rig
 
 WORK = os.environ.get('ATHLETE_WORK', '/tmp/claude-0/s/702652787206/scratchpad/athlete/work')
 os.makedirs(WORK, exist_ok=True)
 NB = 13380  # vertices of the visible body in the MakeHuman base mesh
+Z0 = -0.012 # depth of the axis of the trunk
 
 HAND_SCALE = 0.93
 
@@ -26,7 +29,7 @@ def shape(kind):
         h.add('neck/measure-neck-circ-incr', 0.35)
     elif kind == 'athletic':    # 109 kg: linebackers, tight ends, big backs
         h.macro(muscle=1.0, weight=0.88, height=0.6, proportions=0.6, race=race)
-        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5)
+        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.5).both('arms/{s}-lowerarm-muscle-incr', 0.6)
         h.both('legs/{s}-upperleg-muscle-incr', 0.40).both('legs/{s}-lowerleg-muscle-incr', 0.35)
         h.add('torso/torso-vshape-incr', 0.35).add('torso/torso-muscle-dorsi-incr', 0.4).add('neck/measure-neck-circ-incr', 0.20)
         h.add('torso/measure-waist-circ-incr', 0.25).add('torso/measure-underbust-circ-incr', 0.25)
@@ -36,12 +39,12 @@ def shape(kind):
         h.add('stomach/stomach-pregnant-incr', 0.70).add('stomach/stomach-tone-decr', 0.5).add('stomach/stomach-navel-down', 0.4)
         h.add('torso/measure-waist-circ-incr', 1.0).add('torso/measure-underbust-circ-incr', 1.0)
         h.add('torso/measure-hips-circ-incr', 0.9).add('torso/torso-scale-depth-incr', 0.4)
-        h.both('arms/{s}-upperarm-fat-incr', 0.4).both('arms/{s}-upperarm-muscle-incr', 0.3).both('arms/{s}-lowerarm-fat-incr', 0.3)
+        h.both('arms/{s}-upperarm-fat-incr', 0.4).both('arms/{s}-upperarm-muscle-incr', 0.6).both('arms/{s}-lowerarm-fat-incr', 0.3).both('arms/{s}-lowerarm-muscle-incr', 0.7)
         h.both('legs/{s}-upperleg-fat-incr', 0.6).both('legs/{s}-upperleg-muscle-incr', 0.5).both('legs/{s}-lowerleg-fat-incr', 0.5).both('legs/{s}-lowerleg-muscle-incr', 0.7)
         h.add('neck/measure-neck-circ-incr', 0.6).add('buttocks/buttocks-volume-incr', 0.9).add('head/head-fat-incr', 0.5)
     elif kind == 'lean':        # 85 kg: receivers and corners
         h.macro(muscle=1.0, weight=0.60, height=0.6, proportions=0.6, race=race)
-        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.25)
+        h.both('arms/{s}-upperarm-shoulder-muscle-incr', 0.5).both('arms/{s}-upperarm-muscle-incr', 0.35).both('arms/{s}-lowerarm-muscle-incr', 0.35)
         h.both('legs/{s}-upperleg-muscle-incr', 0.30).both('legs/{s}-lowerleg-muscle-incr', 0.15).add('torso/torso-vshape-incr', 0.35)
         h.add('torso/measure-waist-circ-incr', 0.10).add('torso/measure-underbust-circ-incr', 0.10).add('buttocks/buttocks-volume-incr', 0.4)
     return h
@@ -95,6 +98,94 @@ def group_weights():
     for k in out:
         out[k] = out[k] / np.maximum(total, 1e-9)
     return out
+
+
+# Metres from the axis: of the trunk by height (half the width, front, back), of the leg by the distance down from the hip joint
+# (outer side, inner side, front, back). A photographed waist is nearly as wide as the chest above it, and the outer line of
+# a leg in trousers runs straight from the hip to the knee: no wasp waist, no cyclist's thigh, no egg on two sticks.
+TRUNK = dict(
+    lean=[(0.86, .190, .160, .048), (0.93, .181, .140, .092), (1.00, .170, .137, .094), (1.06, .161, .136, .078), (1.13, .156, .136, .070), (1.20, .155, .139, .084), (1.27, .164, .143, .102), (1.34, .188, .143, .112), (1.41, .178, .134, .118)],
+    athletic=[(0.86, .206, .172, .066), (0.93, .197, .153, .108), (1.00, .187, .151, .110), (1.06, .180, .152, .092), (1.13, .177, .153, .086), (1.20, .178, .158, .100), (1.27, .189, .168, .122), (1.34, .214, .169, .132), (1.41, .190, .150, .138)],
+    heavy=[(0.86, .236, .188, .096), (0.93, .230, .180, .134), (1.00, .224, .200, .134), (1.06, .221, .215, .122), (1.13, .221, .220, .118), (1.20, .222, .216, .130), (1.27, .226, .206, .146), (1.34, .232, .194, .154), (1.41, .200, .166, .156)])
+LEG = dict(
+    lean=[(0.10, .086, .100, .122, .078), (0.17, .086, .100, .121, .070), (0.24, .079, .094, .115, .068), (0.31, .067, .082, .099, .064), (0.38, .059, .072, .080, .058), (0.45, .058, .060, .062, .070), (0.52, .066, .050, .045, .092), (0.60, .074, .058, .036, .100), (0.68, .067, .046, .030, .083), (0.76, .050, .028, .029, .062), (0.84, .037, .021, .041, .052)],
+    athletic=[(0.10, .096, .106, .134, .093), (0.17, .099, .112, .132, .086), (0.24, .093, .109, .126, .082), (0.31, .079, .098, .110, .075), (0.38, .068, .084, .088, .067), (0.45, .066, .068, .068, .078), (0.52, .074, .062, .050, .104), (0.60, .085, .071, .041, .118), (0.68, .076, .057, .034, .101), (0.76, .055, .033, .033, .073), (0.84, .040, .025, .046, .056)],
+    heavy=[(0.10, .118, .110, .147, .112), (0.17, .119, .121, .142, .104), (0.24, .114, .123, .134, .100), (0.31, .101, .114, .120, .092), (0.38, .088, .099, .097, .080), (0.45, .080, .080, .074, .088), (0.52, .085, .075, .056, .112), (0.60, .093, .083, .049, .131), (0.68, .083, .067, .039, .114), (0.76, .062, .042, .038, .084), (0.84, .045, .029, .049, .061)])
+
+
+def _reach(at, r, edges, levels, wide=0.012):
+    """How far r reaches where the surface crosses each of the levels of `at` (mean of three cuts close together)."""
+    i, j = edges.T
+    out = []
+    for m in levels:
+        cuts = []
+        for h in (m - wide, m, m + wide):
+            k = (at[i] - h) * (at[j] - h) < 0
+            f = (h - at[i][k]) / (at[j][k] - at[i][k])
+            q = r[i][k] + (r[j][k] - r[i][k]) * f
+            if len(q) > 2:
+                cuts.append(q.max())
+        out.append(np.mean(cuts) if cuts else np.nan)
+    return np.array(out)
+
+
+def _factors(rows, at, rs, edges, first=None):
+    """For each column of the table the factor that brings the surface to it, a smooth curve along `at`."""
+    rows = np.array(rows)
+    out = []
+    for c, r in enumerate(rs):
+        now = _reach(at, r, edges, rows[:, 0])
+        if first and c in first:                               # above the crotch a leg has no inner side
+            now[:first[c]] = np.nan
+        k = rows[:, 1 + c] / now
+        good = ~np.isnan(k)
+        out.append(PchipInterpolator(rows[good, 0], k[good])(np.clip(at, rows[good, 0][0], rows[good, 0][-1])))
+    return out
+
+
+def girth(v, w, kind, faces):
+    """The body with the girths of the tables above. The shape between them (muscles, hollows) stays MakeHuman's."""
+    ramp = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 3]], faces[:, [3, 0]]])
+    pick = lambda k: edges[k[edges].all(1)]
+    x, y = v[:, 0], v[:, 1]
+    d = np.zeros_like(v)
+    # trunk
+    t = np.clip(w['hips'] + w['spine'] + w['chest'], 0, 1)
+    z = v[:, 2] - Z0
+    fx, ff, fb = _factors(TRUNK[kind], y, (np.abs(x), z, -z), pick(t + w['thighL'] + w['thighR'] > 0.6))
+    on = t * (1 - ramp(y, 1.36, 1.46))
+    d[:, 0] = x * (fx - 1) * on
+    d[:, 2] = z * (fb + (ff - fb) * ramp(z, -0.05, 0.05) - 1) * on
+    # legs, in a frame that follows the bones: down, outward, forward
+    P, B = rig.BIND_P, rig.B
+    H, K, A = (P[B[n]] for n in ('thighL', 'shinL', 'footL'))
+    fore, aft = np.linalg.norm(K - H), np.linalg.norm(A - K)
+    d1, d2 = (K - H) / fore, (A - K) / aft
+    for s, m in (('L', 1), ('R', -1)):
+        q, lw = v * [m, 1, 1], np.clip(w['thigh' + s] + w['shin' + s] + w['foot' + s], 0, 1)
+        # place along the leg: the plane between thigh and shin halves the knee
+        cut = (q - K) @ ((d1 + d2) / np.linalg.norm(d1 + d2))
+        u = np.where(cut > 0, fore + (q - K) @ d2, (q - H) @ d1)
+        axis = np.where((cut > 0)[:, None], K + ((q - K) @ d2)[:, None] * d2, H + ((q - H) @ d1)[:, None] * d1)
+        down = d1 + (d2 - d1) * ramp(cut, -0.08, 0.08)[:, None]
+        down /= np.linalg.norm(down, axis=1, keepdims=True)
+        ahead = np.cross(down, [1.0, 0, 0])
+        ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+        out_ = np.cross(ahead, down)
+        r = q - axis
+        a, f = np.einsum('ij,ij->i', r, out_), np.einsum('ij,ij->i', r, ahead)
+        fo, fi, ff, fb = _factors(LEG[kind], u, (a, -a, f, -f), pick((lw + t > 0.6) & (q[:, 0] > -0.001)), {1: 1})
+        on = lw * (1 - ramp(u, 0.80, 0.875))
+        d += (((a * (fi + (fo - fi) * ramp(a, -0.04, 0.04) - 1))[:, None] * out_
+               + (f * (fb + (ff - fb) * ramp(f, -0.04, 0.04) - 1))[:, None] * ahead) * on[:, None]) * [m, 1, 1]
+    return v + d
+
+
+def volume(v, faces):
+    """Litres."""
+    a, b, c, e = (v[faces[:, i]] for i in range(4))
+    return abs(np.einsum('ij,ij->i', a, np.cross(b, c)).sum() + np.einsum('ij,ij->i', a, np.cross(c, e)).sum()) / 6 * 1000
 
 
 def adjacency(faces, n):
@@ -172,12 +263,7 @@ def build():
     out, face = {}, warp(shape('face'), w, None)
     for kind in ('athletic', 'heavy', 'lean'):
         out[kind] = warp(shape(kind), w, None)
-    # Linemen are wide where others have a waist: MakeHuman's heavy man only grows a belly.
-    v, y = out['heavy'], out['heavy'][:, 1]
-    step = lambda a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((y - a) / (b - a), 0, 1))
-    trunk = np.clip(w['hips'] + w['spine'] + w['chest'], 0, 1)
-    v[:, 0] *= 1 + 0.17 * trunk * step(0.84, 1.02) * (1 - step(1.18, 1.40))
-    v[:, 2] -= 0.016 * trunk * step(0.98, 1.10) * (1 - step(1.16, 1.36)) * np.clip(-v[:, 2] / 0.05, 0, 1)
+        out[kind] = girth(out[kind], w, kind, faces)
     top = np.clip(w['head'] * 1.25 - 0.125, 0, 1)[:, None]
     move = (face - out['athletic']) * top
     for kind in out:            # everybody carries the same skull; what differs between the bodies stays as it is
@@ -190,4 +276,4 @@ def build():
 if __name__ == '__main__':
     out, faces = build()
     for k, v in out.items():
-        print(k, np.round(v.min(0), 3), np.round(v.max(0), 3))
+        print(f'{k:9s}{volume(v, faces):6.1f} litres')

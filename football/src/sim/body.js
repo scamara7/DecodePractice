@@ -43,6 +43,8 @@ const CA = Float64Array.from(CAP.flatMap((c, i) => c[0].map((v, k) => v - COM[i 
 const CF = Float64Array.from(CAP.map((c, i) => Math.max(Math.hypot(CA[i * 3], CA[i * 3 + 1], CA[i * 3 + 2]), Math.hypot(CB[i * 3], CB[i * 3 + 1], CB[i * 3 + 2]))));
 /** Touching the ground with one of these ends the run. Hands and feet do not count, the forearm from the elbow does. */
 const DOWN = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0];
+/** What comes back of the speed with which a part hits the turf: a helmet jumps, pads and hips give, arms and legs just drop. */
+const BOUNCE = [0.16, 0.2, 0.36, 0, 0, 0, 0, 0.08, 0, 0, 0.08, 0, 0];
 const n3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
 // joints: child, parent, anchor at rest, then how it may move. k = muscle stiffness of a 100 kg man in Nm per radian.
 //   ball:  dir = the bone's own direction, cone = where it may point in the parent's frame, swing and twist in radians
@@ -65,6 +67,7 @@ const J = [
 export const JOINT = Object.freeze({ waist: 0, neck: 1, shoulderL: 2, elbowL: 3, shoulderR: 4, elbowR: 5, hipL: 6, kneeL: 7, ankleL: 8, hipR: 9, kneeR: 10, ankleR: 11 });
 const NJ = J.length;
 for (const j of J) { j.ac = j.a.map((v, k) => v - COM[j.c * 3 + k]); j.ap = j.a.map((v, k) => v - COM[j.p * 3 + k]); j.cosSwing = Math.cos(j.swing || 0); }
+const LEFT = [7, 8, 9], RIGHT = [10, 11, 12], STRIDE = [0.4, 0.8, 1], WHIP = new Float64Array(NP); // a leg from the hip down, and how much of its swing each part of it has
 // parts of the same man that must not pass through each other
 const SELF = [[4, 1], [6, 1], [4, 0], [6, 0], [7, 10], [8, 11], [8, 10], [11, 7], [4, 6], [2, 4], [2, 6], [9, 12]];
 
@@ -85,19 +88,20 @@ export class Body {
     this.X0 = new Float64Array(NP * 3); this.Q0 = new Float64Array(NP * 4);
     this.im = new Float64Array(NP); this.ii = new Float64Array(NP * 3); this.m = new Float64Array(NP);
     this.tq = new Float64Array(NJ * 4); this.goal = new Float64Array(NJ * 4); this.k = new Float64Array(NJ).fill(1); this.want = new Float64Array(NJ).fill(1);
+    this.hop = new Float64Array(NP);
     this.keep = new Float32Array(N * 4);           // hands, fingers, toes and collarbones keep the pose they had
     this.W = makeWorldPose(); this.reset();
   }
-  reset() { this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; this.off = null; this.on = null; this.under = false; this.away = null; this.sorted = false; this.said = 0; this.work = null; this.feet = 0; }
+  reset() { this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; this.off = null; this.on = null; this.under = false; this.away = null; this.sorted = false; this.said = 0; this.work = null; this.feet = 0; this.daze = 0; }
   /** Where he is on the field: his centre of mass, reached without a jump from the point under his feet where he stood. */
   where(p) {
     if (!this.off) this.off = { x: p.x + this.vel.x / 60 - this.com.x, z: p.z + this.vel.z / 60 - this.com.z };
     const k = Math.max(0, 1 - this.t / 0.3); p.x = this.com.x + this.off.x * k * k; p.z = this.com.z + this.off.z * k * k; p.y = 0;
   }
 
-  /** Take over from animation. W = the pose now, before = the pose one tick ago or null, dt between them, v = how fast he moves. */
-  start(e, W, before, dt, v) {
-    this.reset(); this.e = e; const s = this.s = e.ph.scale, M = e.mass;
+  /** Take over from animation. W = the pose now, v = how fast he moves. A runner's legs keep their stride: the foot on the turf stands still, the other one swings through. */
+  start(e, W, v) {
+    this.reset(); this.e = e; const s = this.s = e.ph.scale, M = e.mass, go = Math.sqrt(v.x * v.x + v.z * v.z) > 1.5 && e.p.y < 0.05;
     for (let i = 0; i < NP; i++) {
       const b = BONE[i], i3 = i * 3, i4 = i * 4, h = T[i][4], m = this.m[i] = M * SHARE[i] / SUM;
       this.im[i] = 1 / m;
@@ -105,18 +109,12 @@ export class Body {
       for (let k = 0; k < 4; k++) this.Q[i4 + k] = W.q[b * 4 + k];
       norm(this.Q, i4);
       rot(this.Q, i4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
-      const x = W.p[b * 3] + _r[0], y = W.p[b * 3 + 1] + _r[1], z = W.p[b * 3 + 2] + _r[2]; this.X[i3] = x; this.X[i3 + 1] = y; this.X[i3 + 2] = z;
-      let vx = v.x, vy = v.y || 0, vz = v.z, ox = 0, oy = 0, oz = 0;
-      if (before) {
-        rot(before.q, b * 4, (COM[i3] - REST[b * 3]) * s, (COM[i3 + 1] - REST[b * 3 + 1]) * s, (COM[i3 + 2] - REST[b * 3 + 2]) * s);
-        const px = before.p[b * 3] + _r[0], py = before.p[b * 3 + 1] + _r[1], pz = before.p[b * 3 + 2] + _r[2];
-        const dx = (x - px) / dt, dy = (y - py) / dt, dz = (z - pz) / dt;
-        // a pose that jumped is not a motion: trust it only near what the man himself is doing
-        const ox2 = dx - vx, oz2 = dz - vz, l = Math.sqrt(ox2 * ox2 + dy * dy + oz2 * oz2), f = l > 7 ? 7 / l : 1;
-        vx += ox2 * f; vy += dy * f; vz += oz2 * f;
-        angular(this.Q, i4, before.q, b * 4, dt); const w = Math.sqrt(_r[0] * _r[0] + _r[1] * _r[1] + _r[2] * _r[2]), g = w > 14 ? 14 / w : 1; ox = _r[0] * g; oy = _r[1] * g; oz = _r[2] * g;
-      }
-      this.V[i3] = vx; this.V[i3 + 1] = vy; this.V[i3 + 2] = vz; this.O[i3] = ox; this.O[i3 + 1] = oy; this.O[i3 + 2] = oz;
+      this.X[i3] = W.p[b * 3] + _r[0]; this.X[i3 + 1] = W.p[b * 3 + 1] + _r[1]; this.X[i3 + 2] = W.p[b * 3 + 2] + _r[2];
+      this.V[i3] = v.x; this.V[i3 + 1] = v.y || 0; this.V[i3 + 2] = v.z; this.O[i3] = this.O[i3 + 1] = this.O[i3 + 2] = 0;
+    }
+    if (go) for (const leg of [LEFT, RIGHT]) {
+      const y = this.X[leg[2] * 3 + 1], other = this.X[(leg === LEFT ? RIGHT : LEFT)[2] * 3 + 1], swing = y > other + 0.04 * s ? 0.75 : y < 0.1 * s ? -1 : 0, turn = -swing / (0.95 * s);
+      for (let k = 0; k < 3; k++) { const i3 = leg[k] * 3, f = 1 + swing * STRIDE[k]; this.V[i3] = v.x * f; this.V[i3 + 2] = v.z * f; if (k < 2) { this.O[i3] = v.z * turn; this.O[i3 + 2] = -v.x * turn; } }
     }
     for (let j = 0; j < NJ; j++) { rel(this.tq, j * 4, this.Q, J[j].p * 4, this.Q, J[j].c * 4); this.goal.set(this.tq.subarray(j * 4, j * 4 + 4), j * 4); this.k[j] = this.want[j] = 1; }
     for (let i = 1; i < N; i++) rel(this.keep, i * 4, W.q, PARENT[i] * 4, W.q, i * 4);
@@ -128,23 +126,24 @@ export class Body {
   bend(j, angle, strength = 1) { const a = J[j].axis, s = Math.sin(angle / 2); this.aim(j, a[0] * s, a[1] * s, a[2] * s, Math.cos(angle / 2), strength); }
   relax(s) { for (let j = 0; j < NJ; j++) this.want[j] = Math.min(this.want[j], s); }
 
-  /** Kick a part: impulse in newton seconds at a world point. */
-  strike(i, x, y, z, jx, jy, jz) {
-    const i3 = i * 3, im = this.im[i]; this.V[i3] += jx * im; this.V[i3 + 1] += jy * im; this.V[i3 + 2] += jz * im;
-    const ax = x - this.X[i3], ay = y - this.X[i3 + 1], az = z - this.X[i3 + 2];
-    unrot(this.Q, i * 4, ay * jz - az * jy, az * jx - ax * jz, ax * jy - ay * jx); rot(this.Q, i * 4, _r[0] * this.ii[i3], _r[1] * this.ii[i3 + 1], _r[2] * this.ii[i3 + 2]);
-    this.O[i3] += _r[0]; this.O[i3 + 1] += _r[1]; this.O[i3 + 2] += _r[2];
-  }
-  /** The same impulse shared by the whole body: turns him about his own centre like a rigid man, height above ground given. */
-  shove(jx, jy, jz, height, stiff = 0.6) {
-    let M = 0, cx = 0, cy = 0, cz = 0; for (let i = 0; i < NP; i++) { const m = this.m[i]; M += m; cx += m * this.X[i * 3]; cy += m * this.X[i * 3 + 1]; cz += m * this.X[i * 3 + 2]; } cx /= M; cy /= M; cz /= M;
-    let I = 0; for (let i = 0; i < NP; i++) { const dy = this.X[i * 3 + 1] - cy, dx = this.X[i * 3] - cx, dz = this.X[i * 3 + 2] - cz; I += this.m[i] * (dy * dy + 0.5 * (dx * dx + dz * dz) + 0.01); }
-    const arm = height - cy, wx = -arm * jz / I * -1, wz = arm * jx / I * -1; // torque r x J with r = (0, arm, 0): (arm*jz, 0, -arm*jx)
-    for (let i = 0; i < NP; i++) {
-      const i3 = i * 3, dx = this.X[i3] - cx, dy = this.X[i3 + 1] - cy, dz = this.X[i3 + 2] - cz;
-      this.V[i3] += (jx / M + (0 * dz - wz * dy)) * stiff; this.V[i3 + 1] += (jy / M + (wz * dx - wx * dz)) * stiff; this.V[i3 + 2] += (jz / M + (wx * dy - 0 * dx)) * stiff;
-      this.O[i3] += wx * stiff; this.O[i3 + 2] += wz * stiff;
+  /**
+   * A blow: an impulse (N s) at a point of the world. The parts near it take it first and drag the others along a moment later, which
+   * is the whip in the neck and the arms. As a whole he gets exactly the push and the turn that the impulse gives a man of his mass;
+   * most = the fastest he may be sent spinning (rad/s). Returns how fast he turns about a level axis.
+   */
+  blow(jx, jy, jz, px, py, pz, whip = 0.6, most = 12) {
+    const { X, V, O, m } = this, s = this.s; let M = 0, S = 0, cx = 0, cy = 0, cz = 0;
+    for (let i = 0; i < NP; i++) { const a = i * 3, d = Math.hypot(X[a] - px, X[a + 1] - py, X[a + 2] - pz) / s; M += m[i]; S += m[i] * (WHIP[i] = 1 - whip * clamp((d - 0.25) / 0.7, 0, 1)); cx += m[i] * X[a]; cy += m[i] * X[a + 1]; cz += m[i] * X[a + 2]; } cx /= M; cy /= M; cz /= M;
+    let tx = (py - cy) * jz - (pz - cz) * jy, ty = (pz - cz) * jx - (px - cx) * jz, tz = (px - cx) * jy - (py - cy) * jx, flat = 0, up = 0;
+    for (let i = 0; i < NP; i++) { // the turn that the uneven push already gives him is not given twice
+      const a = i * 3, x = X[a] - cx, y = X[a + 1] - cy, z = X[a + 2] - cz, f = m[i] * WHIP[i] / S; tx -= (y * jz - z * jy) * f; ty -= (z * jx - x * jz) * f; tz -= (x * jy - y * jx) * f; flat += m[i] * (y * y + 0.5 * (x * x + z * z) + 0.012); up += m[i] * (x * x + z * z + 0.012);
     }
+    let wx = tx / flat, wy = ty / up, wz = tz / flat; const w = Math.sqrt(wx * wx + wy * wy + wz * wz); if (w > most) { wx *= most / w; wy *= most / w; wz *= most / w; }
+    for (let i = 0; i < NP; i++) {
+      const a = i * 3, x = X[a] - cx, y = X[a + 1] - cy, z = X[a + 2] - cz, f = WHIP[i] / S;
+      V[a] += jx * f + wy * z - wz * y; V[a + 1] += jy * f + wz * x - wx * z; V[a + 2] += jz * f + wx * y - wy * x; O[a] += wx; O[a + 1] += wy; O[a + 2] += wz;
+    }
+    return Math.sqrt(wx * wx + wz * wz);
   }
 
   /** Hold on: a point of my part to a point of another body's part. force = newtons before the hand opens. */
@@ -167,10 +166,11 @@ export class Body {
     for (let i = 0; i < NP; i++) {
       const i3 = i * 3; V[i3] = (X[i3] - X0[i3]) * f; V[i3 + 1] = (X[i3 + 1] - X0[i3 + 1]) * f; V[i3 + 2] = (X[i3 + 2] - X0[i3 + 2]) * f;
       norm(Q, i * 4); angular(Q, i * 4, Q0, i * 4, h); O[i3] = _r[0]; O[i3 + 1] = _r[1]; O[i3 + 2] = _r[2];
+      if (this.hop[i] > 0) { if (V[i3 + 1] < this.hop[i]) V[i3 + 1] = this.hop[i]; this.hop[i] = 0; }
     }
     // joints are not frictionless: damp the motion between neighbours, without changing the pair's total spin
     for (let j = 0; j < NJ; j++) {
-      const q = J[j], c = q.c * 3, p = q.p * 3, r = Math.min(0.5, q.d * h * (0.5 + 0.5 * this.k[j])), Ic = 3 / (this.ii[c] + this.ii[c + 1] + this.ii[c + 2]), Ip = 3 / (this.ii[p] + this.ii[p + 1] + this.ii[p + 2]), a = Ip / (Ic + Ip), b = 1 - a;
+      const q = J[j], c = q.c * 3, p = q.p * 3, r = Math.min(0.5, q.d * h * (0.15 + 0.85 * this.k[j])), Ic = 3 / (this.ii[c] + this.ii[c + 1] + this.ii[c + 2]), Ip = 3 / (this.ii[p] + this.ii[p + 1] + this.ii[p + 2]), a = Ip / (Ic + Ip), b = 1 - a;
       for (let k = 0; k < 3; k++) { const d = (O[c + k] - O[p + k]) * r; O[c + k] -= d * a; O[p + k] += d * b; }
     }
     for (let i = 0; i < NP * 3; i++) { V[i] = clamp(V[i], -16, 16); O[i] = clamp(O[i], -28, 28); }
@@ -222,13 +222,14 @@ export class Body {
   }
 
   ground(h, mu) {
-    const { X, Q, X0, Q0 } = this, s = this.s; let feet = 0;
+    const { X, Q, V, O, X0, Q0 } = this, s = this.s; let feet = 0;
     for (let i = 0; i < NP; i++) {
       const i3 = i * 3, i4 = i * 4, r = CR[i] * s; if (X[i3 + 1] > r + 0.34 * s) continue;
       for (let k = 0; k < 2; k++) {
         const C = k ? CB : CA; rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const ax = _r[0], ay = _r[1] - r, az = _r[2], deep = -(X[i3 + 1] + ay);
         if (deep <= 0) continue;
         if (DOWN[i]) { if (!this.down) this.down = { part: i, t: this.t, x: X[i3] + ax, z: X[i3 + 2] + az }; this.touch = 0.1; } else feet++;
+        const vy = V[i3 + 1] + O[i3 + 2] * ax - O[i3] * az; if (vy < -1.6 && BOUNCE[i] > 0) this.hop[i] = Math.max(this.hop[i], -vy * BOUNCE[i]);
         const L = Math.min(deep, 0.02) / this.soft(i, ax, ay, az, 0, 1, 0);
         this.push(i, ax, ay, az, 0, L, 0);
         // friction: undo this step's slide of the contact point as far as the load allows

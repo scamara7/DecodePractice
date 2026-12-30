@@ -1,8 +1,9 @@
 // Start here. The start picture is part of the page, the menu follows as soon as the code is there, and the stadium is fetched and
 // built behind both. What is pressed meanwhile begins by itself when everything stands (App.stands).
 import { START } from './app/manifest.js';
+import { again, ahead } from './core/bytes.js';
 
-const $ = (id) => document.getElementById(id), soon = (ms) => new Promise((done) => setTimeout(done, ms));
+const $ = (id) => document.getElementById(id);
 /** What is being done, and how much of the way lies behind us when it begins. */
 const STEPS = { title: ['Taping ankles', 0], athletes: ['Taping ankles', 0.1], stadium: ['Turning on the lights', 0.35], kickoff: ['Teams taking the field', 0.7], light: ['Focusing the cameras', 0.8] };
 
@@ -15,11 +16,9 @@ function progress() {
   return { of(a) { app = a; a.parts.bus.on('screen', ({ name }) => { if (name === 'loading') show(); }); }, say(name) { step = STEPS[name] || step; show(); }, stop() { po?.disconnect(); } };
 }
 
-/** A phone in a tunnel: ask again, a little later each time, before anybody is told. */
-async function again(load) { for (const wait of [500, 2000, 5000]) { try { return await load(); } catch { await soon(wait); } } return load(); }
-
 async function boot() {
   const line = progress(), parts = await again(() => import('./app/parts.js')), { App, motion, athlete } = parts;
+  ahead(Object.keys(START).filter((f) => /^assets\/.*(json|webp|jpg)$/.test(f)).map((f) => new URL('../' + f, import.meta.url)));      // the code is here: now everything else at once, while it is being set up
   const moves = motion.loadMotion(new URL('../assets/anim/motion.json', import.meta.url));
   const app = new App($('field'), $('ui'), {
     motion, createQuality: parts.createQuality, renderStill: parts.renderStill, createWorld: parts.createWorld, createPost: parts.createPost, SIDELINE_SPOTS: parts.SIDELINE_SPOTS,

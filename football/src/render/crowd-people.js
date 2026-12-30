@@ -3,6 +3,8 @@
 // graphics card as two mipmapped atlases: one with skin, hair and trousers in their own colours, one with the light that falls
 // on whatever cloth the game wants to dye, plus the direction every point faces so that the sun can pick a side.
 import * as THREE from 'three';
+import { fetchJson } from '../core/bytes.js';
+import { loadTexture } from './pictures.js';
 
 const ROOT = new URL('../../assets/stadium/', import.meta.url).href;
 export const SLOTS = 14, VIEWS = 5;                                   // poses per person; seen from 0, 42, 86, 138 and 180 degrees
@@ -11,12 +13,12 @@ const ANGLES = [0, 42, 86, 138, 180];
 const SIZES = { low: ['S', 0.75], medium: ['S', 1], high: ['L', 0.75], ultra: ['L', 1] };
 
 async function picture(name) {
-  const t = await new THREE.TextureLoader().loadAsync(ROOT + name); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t;
+  const t = await loadTexture(ROOT + name); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = t.magFilter = THREE.LinearFilter; return t;
 }
 
 /** Loads and develops the pictures. Returns { uniforms, people: [{ top, side }], width, height, dispose } */
 export async function loadPeople(renderer, tier) {
-  const [file, scale] = SIZES[tier] || SIZES.high, [info, color, masks] = await Promise.all([fetch(`${ROOT}people.json`).then((r) => r.json()), picture(`people-${file}.webp`), picture(`people-${file}-m.webp`)]);
+  const [file, scale] = SIZES[tier] || SIZES.high, [info, color, masks] = await Promise.all([fetchJson(`${ROOT}people.json`), picture(`people-${file}.webp`), picture(`people-${file}-m.webp`)]);
   const [W, H] = info.size, k = scale * (file === 'S' ? 0.5 : 1), width = Math.round(W * k / 4) * 4, height = Math.round(H * k / 4) * 4;
   const options = { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter };
   const own = new THREE.WebGLRenderTarget(width, height, { ...options, colorSpace: THREE.SRGBColorSpace }), dye = new THREE.WebGLRenderTarget(width, height, options);

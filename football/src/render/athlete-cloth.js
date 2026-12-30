@@ -57,9 +57,9 @@ void paintJersey(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 base = slot(${SLOT.jersey}), yoke = slot(${SLOT.yoke}), n0 = slot(${SLOT.number}), n1 = slot(${SLOT.outline}), collar = slot(${SLOT.collar}), s0 = slot(${SLOT.sleeve0}), cut = slot(${SLOT.cut}), place = slot(${SLOT.place});
   vec3 s1 = slot(${SLOT.sleeve1}).rgb, s2 = slot(${SLOT.sleeve2}).rgb; int shape = int(cut.y + 0.5);
-  float back = step(bn.z, 0.0), hem = u, px = length(fwidth(p));
+  float back = step(bn.z, 0.0), hem = u;
   u = ax > 0.17 ? dot(q0 - ARM0, normalize(ARM1 - ARM0)) : -0.2;
-  o.color = base.rgb; o.rough = 0.74; o.sheen = 0.45;
+  o.color = base.rgb; o.rough = mix(0.66, 0.54, smoothstep(1.36, 1.46, p.y)); o.sheen = 0.40;      // stretched over the pads it shines
   // metres around the opening of the sleeve, 0 on top; metres over the shoulder, 0 on its ridge, forward and down the chest positive
   float ring = atan(p.z + 0.050, p.y - 1.445) * 0.085, over = p.z + 0.035 + sign(p.z + 0.035) * max(1.600 - p.y, 0.0), line = 0.0, d;
   float sleeve = smoothstep(1.375, 1.385, p.y) * step(0.15, ax), rivet = 0.0; const float NAPE = 1.464;      // on the back every second colour ends in a level line between the name and the number
@@ -156,7 +156,7 @@ void paintJersey(inout Paint o, inout Where w) {
 
 void paintPants(inout Paint o, inout Where w) {
   ${OPEN}
-  vec4 base = slot(${SLOT.pants}); o.color = base.rgb; o.rough = part == ${P.PANTS} ? 0.55 : 0.80; o.sheen = 0.30;
+  vec4 base = slot(${SLOT.pants}); o.color = base.rgb; bool satin = part == ${P.PANTS}; o.rough = satin ? 0.42 : 0.80; o.metal = satin ? 0.16 : 0.0; o.sheen = 0.30;      // satin: a broad gleam on what looks at the lamps, dull beside it
   vec2 leg = legCoord(q0); u = leg.x; v = leg.y;
   vec4 cut = slot(${SLOT.cut}); vec3 p0 = slot(${SLOT.pants0}).rgb, p1 = slot(${SLOT.pants1}).rgb, p2 = slot(${SLOT.pants2}).rgb; int leg_ = part == ${P.PANTS} ? int(cut.w + 0.5) : 0;
   float half_ = part == ${P.PANTS} ? 0.0125 + 0.0065 * base.a : 0.014, x = v, e = fwidth(v) * 0.75 + 1e-6;
@@ -173,8 +173,8 @@ void paintPants(inout Paint o, inout Where w) {
   else if (leg_ == ${LEG.seam}) { half_ = 0.019; o.color = mix(o.color, p1, max(band(v, -0.019, -0.0125), band(v, 0.0125, 0.019))); o.color = mix(o.color, p0, band(v, -0.0065, 0.0065)); }
   else if (leg_ == ${LEG.pair}) { half_ = 0.017; o.color = mix(o.color, p0, band(abs(v), 0.0085, 0.0165)); }
   else { half_ = 0.021; float row = band(abs(abs(v) - 0.0265), -1.0, 0.0011) * mix(0.75, step(0.25, fract(u * 170.0)), near); o.color = mix(o.color, p0, band(v, -half_, half_)); o.color = mix(o.color, p1, max(row, band(v, -0.0085, 0.0085))); }
-  if (cut.z > ${f(WEAVE.grain + 0.5)} && length(fwidth(p)) < 0.0035) o.color *= 1.0 + 0.045 * weaveOf(vec3(0.0, u, 0.0), v, cut.z) * smoothstep(0.0035, 0.0014, length(fwidth(p))) * uDetail;
-  if (part == ${P.PANTS} && p.x > 0.0 && abs(u - 0.095) < 0.02 && length(fwidth(p)) < 0.004) o.color = mix(o.color, p0, mark(vec2(0.070 - v, 0.095 - u), 0.024, ${f(MARK.maker)}));
+  if (cut.z > ${f(WEAVE.grain + 0.5)} && px < 0.0035) o.color *= 1.0 + 0.045 * weaveOf(vec3(0.0, u, 0.0), v, cut.z) * smoothstep(0.0035, 0.0014, px) * uDetail;
+  if (part == ${P.PANTS} && p.x > 0.0 && abs(u - 0.095) < 0.02 && px < 0.004) o.color = mix(o.color, p0, mark(vec2(0.070 - v, 0.095 - u), 0.024, ${f(MARK.maker)}));
   float stitch = smoothstep(0.0016, 0.0004, abs(abs(v) - half_ - 0.004)) + smoothstep(0.0016, 0.0004, abs(ax - 0.002)) * step(0.93, p.y) * step(0.0, bn.z);
   o.color *= 1.0 - 0.30 * stitch * near; o.color *= 1.0 - 0.72 * vPaint.w;
   o.color *= 1.0 - 0.06 * near * step(0.5, fract((p.y + p.x * 0.5) * 800.0));
@@ -210,8 +210,9 @@ void paintSock(inout Paint o, inout Where w) {
 
 void paintBelt(inout Paint o, inout Where w) {
   ${OPEN}
-  if (slot(${SLOT.figure}).w < 0.5) {   // a player: the elastic waistband of his pants and its white draw string
-    o.color = mix(slot(${SLOT.pants}).rgb * (0.90 - 0.10 * near * step(0.5, fract(v * 260.0))), vec3(0.78), u); o.rough = 0.75; o.sheen = 0.3; o.height = uDetail * near * 0.0005 * abs(fract(v * 260.0) - 0.5);
+  if (slot(${SLOT.figure}).w < 0.5) {   // a player: a belt in the first colour of his stripes, held by loops of his pants, and the white draw string
+    float at = abs(atan(p.x, p.z + 0.01)), loop = 1.0 - above(min(min(abs(at - 0.75), abs(at - 1.75)), abs(at - 2.65)) * 0.17, 0.007);
+    o.color = mix(mix(slot(${SLOT.pants0}).rgb * (0.92 - 0.12 * near * step(0.5, fract(v * 260.0))), slot(${SLOT.pants}).rgb * 0.94, loop), vec3(0.78), u); o.rough = 0.62; o.sheen = 0.3; o.height = uDetail * near * 0.0005 * abs(fract(v * 260.0) - 0.5);
   } else { float buckle = band(ax, -1.0, 0.022) * step(0.0, p.z); o.color = mix(vec3(0.02), vec3(0.55), buckle); o.rough = mix(0.5, 0.3, buckle); o.metal = buckle; }
   ${SHUT}
 }

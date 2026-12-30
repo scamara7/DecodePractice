@@ -72,7 +72,7 @@ export function runnerMove(sim, e, name, opt = null) {
   const mv = e.mvStore || (e.mvStore = {});
   mv.name = key; mv.t = 0; mv.dur = def.dur; mv.side = side; mv.on = on; mv.sim = sim;
   mv.fx = go ? e.v.x / s : Math.sin(e.yaw); mv.fz = go ? e.v.z / s : Math.cos(e.yaw);
-  mv.v0 = s; mv.stage = 0; mv.mark = 0; mv.turned = 0;
+  mv.v0 = s; mv.stage = 0; mv.mark = 0; mv.turned = 0; mv.gain = 1;
   mv.yaw = e.yaw;
   e.mv = mv; e.guard = null; e.spinT = null;
   e.stamina = clamp01(e.stamina - def.cost);
@@ -113,7 +113,7 @@ function juke(e, mv, M) {
     M.foot = need; M.low = 0.55;
     if ((mv.t > 0.075 && g.foot === need) || mv.t > 0.15) { mv.stage = 1; mv.mark = mv.t; g.foot = need; g.phase = 0; dig(e, 0.23, 1); }
   } else if (mv.t - mv.mark < 0.23) {
-    const out = 3.6 + 1.5 * ag, keep = 0.70 + 0.10 * ag;
+    const out = 3.6 + 1.5 * ag, keep = (0.70 + 0.10 * ag) * mv.gain;
     M.x = mv.fx * mv.v0 * keep + lx * out; M.z = mv.fz * mv.v0 * keep + lz * out;
     M.foot = need; M.side = 1.10 + 0.14 * ag; M.low = 0.6;
     M.yaw = mv.yaw;                                             // shoulders stay square: he sees, and can go again
@@ -129,7 +129,7 @@ function jumpCut(e, mv, M) {
     if (mv.t > 0.09) { mv.stage = 1; mv.mark = mv.t; e.gait.foot = -mv.side; e.gait.phase = 0; dig(e, 0.17, 1); }
   } else if (mv.stage === 1) {
     const out = 4.0 + 1.4 * ag;
-    M.x = mv.fx * mv.v0 * 0.45 + lx * out; M.z = mv.fz * mv.v0 * 0.45 + lz * out;
+    M.x = mv.fx * mv.v0 * 0.45 * mv.gain + lx * out; M.z = mv.fz * mv.v0 * 0.45 * mv.gain + lz * out;
     M.foot = -mv.side; M.side = 1.30 + 0.15 * ag;               // both legs in it
     if (mv.t - mv.mark > 0.17) { mv.stage = 2; e.v.y = 0.95 + 0.25 * ag; e.p.y = 0.001; }
   } else {                                                      // landed: outside foot kills the drift, eyes already upfield
@@ -151,7 +151,7 @@ function spin(e, mv, M) {
   if (mv.turned < TWO_PI - 0.75) {
     mv.turned += Math.max(0, e.yawRate * mv.side) / 60;
     M.turn = mv.side * (12.2 + 2.6 * ag);
-    const p = mv.turned / TWO_PI, out = p < 0.6 ? 2.9 + 0.8 * ag : 1.2, keep = 0.78 + 0.08 * ag;
+    const p = mv.turned / TWO_PI, out = p < 0.6 ? 2.9 + 0.8 * ag : 1.2, keep = (0.78 + 0.08 * ag) * mv.gain;
     M.x = mv.fx * mv.v0 * keep + lx * out; M.z = mv.fz * mv.v0 * keep + lz * out;
     M.side = 0.95; M.low = 0.5;
     e.spinT = p; e.spinDir = mv.side;

@@ -13,6 +13,7 @@ import { overall, rosterOf } from '../football/roster.js';
 import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
+import { ripe } from '../sim/timing.js';
 import { untilBreak } from '../football/ai/routes.js';
 import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
@@ -24,7 +25,7 @@ const TITLE = {
 };
 export const routeTitle = (n) => (n ? TITLE[n] || n.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) : '');
 
-const NONE = [];
+const NONE = [], EASY = new Set(['rookie', 'pro']); // the levels that show when the moment has come
 export function spotText(g, teams) {
   const own = g.yardsToGoal() > 50, y = Math.round(own ? 100 - g.yardsToGoal() : g.yardsToGoal());
   if (y === 50) return { yard: 50, half: 0, text: '50' };
@@ -45,6 +46,11 @@ export class Hud {
     out.x = (v.x * 0.5 + 0.5) * this.app.width; out.y = (0.5 - v.y * 0.5) * this.app.height;
     out.front = v.z < 1 && v.z > -1; out.onScreen = out.front && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
     return out;
+  }
+
+  /** Does this place on the glass lie beyond the sideline? The grass under it does, or it is higher than any grass. */
+  beyond(x, y) {
+    const cam = this.app.camera, o = cam.position, d = _v.set(x / this.app.width * 2 - 1, 1 - y / this.app.height * 2, 0.5).unproject(cam).sub(o), t = d.y < -1e-4 ? -o.y / d.y : 0; return t > 0 && Math.abs(o.x + d.x * t) > FIELD.HALF_W + 0.5;
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
@@ -162,6 +168,7 @@ export class Hud {
     const sim = session.sim, play = sim.play, g = sim.game, P = sim.players, out = this.tag || (this.tag = []), mine = m.userTeam !== null && play.offTeam === m.userTeam && !play.special, now = sim.t; out.length = 0;
     if (this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.show.scene || m.school || g.phase !== 'presnap' && g.phase !== 'live') { this.eyed = null; return out; }
     const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, q = low ? this.project(W[0], 0, W[2], {}) : this.project(W[15], W[16] + 0.34, W[17], {}); if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
+    const T = this.moved; if (T && now - T.at < 0.8 && now >= T.at && T.id === e?.id) put('moved', T.id, '', T.text, T.tone);
     const M = m.mesh, w = g.motion; if (M) put('read', M.key, P[M.key].num, M.live && M.comes ? 'comes' : 'is your read', M.comes ? 'hot' : 'key');
     if (!w) this.told = null; else if (mine && w.told && g.phase === 'presnap') { const k = `${w.id}${w.side}`; if (this.told?.k !== k) this.told = { k, at: now }; if (now - this.told.at < 4) { if (w.chaser >= 0) put('tell', w.chaser, P[w.chaser].num, 'ran with him: man coverage', 'man'); else put('tell', w.id, '', 'Nobody followed: zone', 'zone'); } }
     if (m.mode === 'pass' && !play.charge) { // underneath defenders lean toward the man he stares at; one who has clearly started is named
@@ -173,14 +180,19 @@ export class Hud {
     return out;
   }
 
+  /** What became of a move the player made: a word over his man, so that he learns when the moment is (src/sim/timing.js). */
+  graded(e, now) {
+    const text = e.type === 'timing' ? { early: 'Too early', late: 'Too late', read: 'He was waiting for it' }[e.how] : e.fell ? '' : e.sweet ? 'Perfect' : ''; if (text) this.moved = { id: e.by, at: now, text, tone: e.type === 'beat' ? 'good' : 'cold' };
+  }
+
   /**
    * The one button worth pressing now, beside the man who can press it: which move a good back would make about the man in front
    * of him, when a tackler is close enough, how to go for the ball in the air. It stays a moment, so that it can be read.
    */
   prompt(session, m, e) {
-    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
+    const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; m.ripe = ''; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
-    if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && EASY.has(sim.settings.difficulty) && ripe(sim, e, B.order[0].replace(/[LR]$/, ''))) m.ripe = B.order[0]; if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
     else if (m.mode === 'def' && !m.loose) { const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {

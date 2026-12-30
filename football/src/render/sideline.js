@@ -91,15 +91,29 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
   const c = new Parts(), stake = (tag, x, colour, top, z = 0) => { c.tag = tag; c.tube(colour, x, 1.15, z, 0.035, 2.3); c.tube(top, x, 2.32, z, 0.17, 0.05, 0, 0, HALF_PI); c.tube('#17191c', x, 0.10, z, 0.05, 0.2); };
   const side = CHAIN_X; stake(1, side, '#ff6a13', '#ff6a13', -TEN / 2); stake(1, side, '#ff6a13', '#ff6a13', TEN / 2); c.box('#c9ced2', side, 0.05, 0, 0.03, 0.02, TEN);
   stake(2, -side, '#ff6a13', '#17191c'); c.box('#17191c', -side, 2.42, 0, 0.10, 0.42, 0.42); c.box('#ffb347', -side + 0.055, 2.42, 0, 0.01, 0.26, 0.20);
+  // tag 3: the flag of the officials, a yellow cloth with a weight in its knot. It lies under the grass until one of them throws it.
+  c.tag = 3; const cloth = (u, v) => { const a = u * TAU, f = Math.sin(a * 3), r = v * 0.23; return [Math.cos(a) * r * (1 + 0.3 * f), 0.05 - v * v * 0.09 + 0.05 * f * v, Math.sin(a) * r * (1 - 0.25 * f)]; };
+  c.sheet(12, 3, cloth, '#ffd40f'); c.sheet(12, 3, (u, v) => cloth(1 - u, v), '#e8b400'); c.ball('#ffd40f', 0, 0.045, 0, 0.035);
   const chainGeometry = c.build(), tags = c.s, home0 = chainGeometry.attributes.position.array.slice(), chains = new THREE.Mesh(chainGeometry, material); chains.castShadow = true; chains.frustumCulled = false; chains.visible = false; chains.name = 'chains'; group.add(chains);
+  /** The flag in the air or on the grass, or taken away again. */
+  function flag({ on, x = 0, y = 0, z = 0, spin = 0, flat = 0 }) {
+    const p = chainGeometry.attributes.position, a = p.array, c = Math.cos(spin), s = Math.sin(spin);
+    for (let i = 0; i < tags.length; i++) if (tags[i] === 3) {
+      const X = home0[i * 3], Y = home0[i * 3 + 1] * (flat ? 0.45 : 1.6), Z = home0[i * 3 + 2]; // it tumbles as it flies, and lies spread on the grass
+      a[i * 3] = x + X * c + (flat ? Z : Y) * s; a[i * 3 + 1] = !on ? -9 : flat ? y + Math.max(0.005, Y) : y + Y * c - X * s; a[i * 3 + 2] = z + (flat ? Z * c - X * s : Z);
+    }
+    p.needsUpdate = true;
+  }
+  flag({ on: false });
   const now = { box: 0, chain: 0 }, want = { box: 0, chain: 0 }; let placed = false;
   function lay() {
     const p = chainGeometry.attributes.position, a = p.array;
-    for (let i = 0; i < tags.length; i++) a[i * 3 + 2] = home0[i * 3 + 2] + (tags[i] === 1 ? now.chain : now.box);
+    for (let i = 0; i < tags.length; i++) if (tags[i] < 3) a[i * 3 + 2] = home0[i * 3 + 2] + (tags[i] === 1 ? now.chain : now.box);
     p.needsUpdate = true; people?.walk(now.box, now.chain);
   }
   return {
     props, chains, people,
+    flag,
     react(kind, good) { people?.react(kind, good); squads?.react(kind, good); },
     dress(next) { if (kits && next[0] === kits[0] && next[1] === kits[1]) return; kits = next; people?.dress(kits); squads?.again(); stale = 2; },   // asked before every play
     /** The light has changed: the men in the back rows have to be photographed again, as soon as one picture has been drawn with it. */

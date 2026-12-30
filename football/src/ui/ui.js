@@ -7,7 +7,7 @@
 //                      call input.poll('menu') then           screen  name of the open menu, or 'game'
 //            ready     promise: styles and typeface are in, the first frame can be shown
 
-import { node, refs, classCell, attrCell, varCell } from './dom.js';
+import { node, refs, classCell, attrCell, varCell, textCell } from './dom.js';
 import { watchLayout } from './layout.js';
 import { createScorebug } from './scorebug.js';
 import { createMarkers } from './markers.js';
@@ -29,11 +29,12 @@ import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
 import { createReads } from './reads.js';
+import { createTicker } from './ticker.js';
 import { createBadges } from './badges.js';
 import { createHits } from './hits.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow', 'hits'];
+const SHEETS = ['ui', 'strip', 'moment', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow', 'hits'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -53,6 +54,7 @@ export function createUI(rootElement, bus) {
     <div class="hud" data-ref="hud">
       <div class="under" data-ref="under"></div>
       <button class="pause-b" data-ref="pauseB" data-ui="pause" aria-label="Pause">${icon('pause')}</button>
+      <button class="back-b" data-ref="backB" data-ui="giveback"><span data-ref="backT"></span>${icon('next')}</button>
     </div>
     <div class="screens" data-ref="screens"></div>
     <div class="wipe" data-ref="wipe" aria-hidden="true">${'<i></i>'.repeat(10)}</div>
@@ -73,14 +75,14 @@ export function createUI(rootElement, bus) {
 
   const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env), hits = createHits(env);
   const air = createBroadcast(), strip = createBroadcast();
-  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
+  const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
-  r.hud.append(bug.el, kick.el, controls.el, post.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
+  r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
-  const lift = varCell(r.under, '--up'), pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
+  const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), giving = (s) => { backOn(!!s); if (s) backT(s === 'set' ? 'After this play' : 'Get the ball back'); }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
   function applyColors(m) {
@@ -124,21 +126,21 @@ export function createUI(rootElement, bus) {
     schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
-    bug.update(m);
+    bug.update(m, dt);
     film.update(m, menu); filming(film.open); calling(env.sheetOpen); playing(!!m.live);
     sheet.update(m, covered || env.why); snapping(env.snapAt);
     panels.update(m, covered || !!m.playSheet); asking(panels.open);
-    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal);
+    post.update(m, dt, covered || !!m.playSheet && !env.why || panels.modal); ticker.update(m, covered); giving(!covered && !m.playSheet && m.giveBack || '');
     const low = m.air && m.air.type !== 'strip'; air.update(m, covered || !low); strip.update(m, covered || low || talk.busy && env.sheetOpen); crowded(!!strip.key);
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
-    still = m.game.phase === 'dead' && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
+    still = (m.game.phase === 'dead' || m.game.phase === 'paper') && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
-    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
+    const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
     const top = !covered && !m.school; P.set('bug', top ? 'on' : '', bug.el); P.set('pause', top ? 'on' : '', r.pauseB); P.set('info', top ? strip.key || panels.stripKey : '', strip.key ? strip.el : panels.strip); P.set('talk', top ? said : '', talk.el);
-    P.set('card', panels.key || post.key || air.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : sheet.el); P.set('kick', kick.key, kick.el);
+    P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
     markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
@@ -155,7 +157,7 @@ export function createUI(rootElement, bus) {
     requestAnimationFrame(() => {
       const b = bug.el.getBoundingClientRect(), o = root.getBoundingClientRect(), s = getComputedStyle(r.edge), px = (k) => parseFloat(s[k]) || 0;
       env.safe = { t: px('paddingTop'), r: px('paddingRight'), b: px('paddingBottom'), l: px('paddingLeft') }; env.inside = box(env.safe.l + 4, env.safe.t + 4, l.w - env.safe.r - 4, l.h - env.safe.b - 4);
-      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); if (!low) r.under.append(reads.strip); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
+      const low = l.kind === 'wide'; env.bugTop = low ? b.top - o.top : l.h; env.bugBottom = low ? env.inside.y0 : b.bottom - o.top || 100; env.bugRight = b.right - o.left; r.under.style.top = low ? '' : `${env.bugBottom}px`; (low ? r.hud : r.under).append(talk.el); (low ? r.hud : bug.el).append(r.pauseB); if (!low) { r.under.append(reads.strip); r.under.insertBefore(r.backB, talk.el); } else r.hud.append(r.backB); /* on a big screen words stand in the corner over the stands, elsewhere under the score */ P.forget(); controls.relayout();
     });
     sheet.relayout(); screens.relayout();
   }
@@ -179,7 +181,7 @@ export function createUI(rootElement, bus) {
     else if (name === 'protection' || name === 'coverage') bus.emit('adjust', { open: name });
     else if (name === 'hot') panels.pickHot();
     else if (name === 'flip') { if (sheet.open) sheet.toggleFlip(); else bus.emit('flipPlay', {}); }
-    else if (name === 'timeout') bus.emit('timeout');
+    else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') bus.emit('replay');
     else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }

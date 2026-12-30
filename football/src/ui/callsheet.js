@@ -25,7 +25,7 @@ export function createCallSheet(env, bus) {
   const el = node(`<section class="sheet" aria-label="Plays">
     <button class="was" data-ref="was" data-ui="why" data-focus data-pad="RT"></button>
     <nav class="tabs" data-ref="tabs"></nav>
-    <div class="sheet-t"><button class="tool" data-ref="flip" data-sheet="flip" data-focus data-pad="LT" aria-label="Flip the plays">${hint('LT', 'Digit5')}${icon('flip')}</button>
+    <div class="sheet-t"><button class="tool" data-ref="flip" data-sheet="flip" data-focus data-pad="LT" aria-label="Flip the plays">${hint('LT', 'Digit5')}${icon('flip')}</button><button class="tool give" data-ui="giveback" data-focus data-pad="LT">${hint('LT', 'Digit5')}Get the ball back${icon('next')}</button>
       <button class="tool" data-ui="timeout" data-focus data-pad="BACK" aria-label="Timeout">${hint('BACK', 'KeyT')}<i class="tos" data-ref="tos"><s></s><s></s><s></s></i>Timeout</button></div>
     <button class="turn l" data-turn="-1" aria-label="Previous plays">${icon('back')}</button>
     <div class="hand" data-ref="hand"></div>
@@ -48,7 +48,7 @@ export function createCallSheet(env, bus) {
   /** The last play in one line. A tap on it tells why. */
   function was(x) {
     c.hasWas(!!x); if (!x) return; const y = typeof x.yards === 'number' ? Math.round(x.yards) : null; c.tone(x.tone || 'info');
-    c.was(`${y === null ? '' : `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>`}<span>${esc(x.title)}</span><i>${esc(x.coach || '')}</i>${x.coach || x.gauges?.length ? `<em>${hint('RT', 'KeyW')}Why${icon('next')}</em>` : ''}`);
+    c.was(`${y === null ? '' : `<b class="n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(y)}</b>`}<span>${esc(x.title)}</span><i>${esc(x.coach || '')}</i>${x.coach || x.gauges?.length ? `<em>${hint('RT', 'Digit6')}Why${icon('next')}</em>` : ''}`);
   }
   /** Four plays, and dots for how many more there are. */
   function render() {

@@ -54,7 +54,7 @@ export function suggest(sim, side) {
     if (h.last && h.last.kind === 'pass' && h.last.yards > 15) add('c6', 'That was too easy. Make him find out first which half is which.');
     if (g.down === 1) { one(['c3sky', 'Sound against run and pass. Watch the seams.'], ['c4', 'Safeties read number two and carry him if he goes.'], ['c1', 'Take away the easy throw and make him beat a man.'], ['c6', 'Quarters to the strong side, Cover 2 to the other.']); one(['c3buzz', 'Show two deep, then drop one into the throwing lane.'], ['fire3', 'First down is when they expect it least.'], ['palms', 'It looks like Quarters until the slot runs outside.']); }
     if (g.down === 2) { one(['c3buzz', 'Show two deep, then drop one into the throwing lane.'], ['c2', 'Corners sit on the quick throws outside.'], ['creep', 'Four rush, but not the four he counted.']); one(['c1', 'Tight on everyone, one safety deep.'], ['c4', 'Nothing over the top.'], ['mike', 'Get there before he is ready.']); }
-    add('c3sky', 'Three deep, four underneath. Hard to beat for free.'); add('c4', 'Nothing over the top.'); add('c2', 'Take the flats away.');
+    add('c3sky', 'Three deep, four underneath. Hard to beat for free.'); add('c4', 'Nothing over the top.'); add('c2', 'Take the flats away.'); add('c1', 'Everyone has a man, one safety deep.');
   }
   return out;
 }

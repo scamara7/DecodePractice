@@ -1,5 +1,6 @@
 // Does every shader fit into what a phone promises? WebGL 2 guarantees 16 pictures per stage, 15 vectors between corners
 // and pixels, 16 values per corner; the software renderer used here allows more and says nothing, a phone shows black men.
+// And, because it once went out black: is the grass in the finished picture green, are the men and the stands neither black nor burnt?
 //
 //   node tools/limits.mjs [--tier low,medium,high] [--weather clear,rain] [--time night,day]
 import { open } from './shoot.mjs';
@@ -26,6 +27,16 @@ function measure() {
   return { list: out, has: { pixel: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), corner: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), vectors: gl.getParameter(gl.MAX_VARYING_VECTORS) } };
 }
 
+/** Runs in the page: the first snap of a quick game as a person sees it. The grass to both sides of the passer, and how dark and how bright the whole picture gets. */
+function colours() {
+  const a = PL.app, gl = a.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, all = new Uint8Array(W * H * 4), at = (x, y) => { const i = ((y * H | 0) * W + (x * W | 0)) * 4; return [all[i], all[i + 1], all[i + 2]]; };
+  for (let i = 0; i < 8; i++) a.update(1 / 60); for (let i = 0; i < 3; i++) a.render(1 / 60); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, all);
+  const mid = (list) => list.sort((p, q) => p - q)[list.length >> 1], spots = []; for (let x = 0.03; x < 0.98; x += 0.02) for (let y = 0.2; y < 0.42; y += 0.02) if (Math.abs(x - 0.5) > 0.2) spots.push(at(x, y));
+  const light = []; for (let i = 0; i < all.length; i += 44) light.push(0.21 * all[i] + 0.72 * all[i + 1] + 0.07 * all[i + 2]); light.sort((p, q) => p - q); const part = (q) => Math.round(light[Math.floor(light.length * q)]);
+  return { grass: [0, 1, 2].map((c) => mid(spots.map((p) => p[c]))), dark: part(0.02), middle: part(0.5), bright: part(0.995) };
+}
+const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
+
 const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 90000 }); let bad = 0; const worst = new Map();
 try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 60000 }); await tab.evaluate('PL.app.manual = true');
@@ -33,6 +44,8 @@ try {
     await tab.evaluate(async ({ tier, weather, time }) => { const a = PL.app; await a.setSetting('tier', tier); a.setSetting('dynamicRes', false); a.quality.begin?.(0); a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time, weather, minutes: 4, difficulty: 'pro' }); await a.building; await new Promise((r) => setTimeout(r, 60)); for (let i = 0; i < 100 && a.loading; i++) await new Promise((r) => setTimeout(r, 100)); a.update(1 / 60); a.render(1 / 60); await a.post.compile?.(); }, { tier, weather, time });
     const { list, has } = await tab.evaluate(measure);
     for (const p of list) { const over = Object.keys(LIMIT).filter((k) => p[k] > LIMIT[k]); const key = p.name + p.pixel + p.vectors; if (over.length) bad++; if (over.length || !worst.has(key)) { worst.set(key, 1); if (over.length || p.pixel > 11 || p.vectors > 11) console.log(`${over.length ? 'TOO MUCH ' + over.join('+') : 'fits'}  ${tier} ${weather} ${time}  ${p.name}: ${p.pixel} pictures per pixel, ${p.corner} per corner, ${p.vectors} vectors (${p.loose} loose), ${p.values} values${p.flat ? `, ${p.flat} flat` : ''}\n    ${p.pictures}`); } }
+    const c = await tab.evaluate(async (o) => { const a = PL.app; a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, minutes: 4, quick: true, ...o }); await a.building; return null; }, { time, weather }).then(() => tab.evaluate(colours)), wrong = !(WANT[weather] || WANT.clear)(c.grass) || c.middle < 40 || c.bright < 130 || c.dark > 90;
+    if (wrong) bad++; console.log(`${wrong ? 'WRONG COLOURS' : 'colours'} ${tier} ${weather} ${time}: grass ${c.grass}, darkest ${c.dark}, middle ${c.middle}, brightest ${c.bright}`);
     console.log(`${tier} ${weather} ${time}: ${list.length} programs, this renderer allows ${JSON.stringify(has)}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }

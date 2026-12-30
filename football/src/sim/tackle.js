@@ -76,7 +76,7 @@ function lunge(sim, d, c, dt) {
   const L = d.lunge; L.t += dt;
   if (!c || c.id !== L.on || d.body || d.hold) { d.lunge = null; return; }
   const dupe = slipped(sim, d, c);                              // the runner's move has fooled him: he goes where he had thrown himself, and his arms close on little
-  if (d.state === 'up' && L.t < 0.26 && !dupe) { // the last steps still follow the man a little, the better he has broken down the more
+  if (d.state === 'up' && L.t < 0.26 && !dupe && !L.blind) { // the last steps still follow the man a little, the better he has broken down the more
     const x = c.p.x + c.v.x * 0.1 - d.p.x, z = c.p.z + c.v.z * 0.1 - d.p.z, l = hypot2(x, z) || 1, side = (L.x * z - L.z * x) / l, a = clamp(side, -1, 1) * (2.0 + 4.0 * R(d, 'tackle')) * clamp(1.5 - hypot2(c.v.x, c.v.z) / 6.5, 0.2, 1) * dt; const nx = L.x - L.z * a, nz = L.z + L.x * a, m = hypot2(nx, nz); L.x = nx / m; L.z = nz / m;
   }
   if (d.state === 'up') { const k = Math.min(1, dt * 9); d.v.x += (L.x * L.s - d.v.x) * k; d.v.z += (L.z * L.s - d.v.z) * k; d.cmd.x = L.x * L.s; d.cmd.z = L.z * L.s; d.cmd.yaw = null; d.cmd.sprint = 1; }
@@ -84,12 +84,13 @@ function lunge(sim, d, c, dt) {
   const reach = ARM * (0.9 + 0.1 * d.ph.scale) * (1 - 0.18 * clamp01(c.spinT > 0 ? 1 : 0)) * (dupe ? 0.72 - 0.12 * dupe : 1);
   if ((dist < CHEST + 0.05 - 0.1 * dupe) || (leaving && dist < reach)) { d.lunge = null; arrive(sim, d, c, L, dx, dz, dist); return; }
   if (L.t > L.dur && dist < reach) { d.lunge = null; arrive(sim, d, c, L, dx, dz, dist); return; }
-  if (leaving && dist > reach || L.t > L.dur) { d.lunge = null; whiff(sim, d); }
+  if (leaving && dist > reach || L.t > L.dur) { d.lunge = null; whiff(sim, d, L); }
 }
 
 /** Nothing but air. How long it costs him depends on how much he had thrown into it. */
-function whiff(sim, d) {
-  sim.emit('miss', { by: d.id }); const s = hypot2(d.v.x, d.v.z); d.ai.missUntil = sim.t + 0.55 + 0.07 * s; startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72; beaten(sim, d);
+function whiff(sim, d, L) {
+  sim.emit('miss', { by: d.id }); const s = hypot2(d.v.x, d.v.z), all = L && L.style === 'hit'; if (all && L.blind && !d.fooled) sim.emit('timing', { by: d.id, on: L.on, move: 'hitstick', how: 'early' });
+  d.ai.missUntil = sim.t + 0.55 + 0.07 * s; if (all && s > 4.5) { fall(sim, d); beaten(sim, d, true); return; } startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72; beaten(sim, d);
 }
 
 // ---------------------------------------------------------------- the second and the third man
@@ -129,13 +130,13 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   const side = dx * L.z - dz * L.x, off = Math.abs(side), flush = clamp01(1.18 - off / 0.62), low = L.style === 'dive' || L.style === 'ankle', hard = L.style === 'hit';
   // heights: a man's shoulder comes down with his pads; the contact lies between the two shoulders
   const shD = d.height * (0.80 - 0.26 * clamp01(d.padLevel ?? 0.4)), shC = c.height * (0.80 - 0.26 * clamp01(c.padLevel ?? 0.3)), h = low ? 0.42 + 0.25 * R(d, 'tackle') : L.legs ? 0.44 + 0.14 * R(d, 'tackle') : clamp((shD + Math.min(shC, shD + 0.12)) / 2, 0.55, 1.45);
-  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? 0.66 : L.style === 'strip' ? 0.55 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
+  let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? (L.full ? 1 : 0.62) : L.style === 'strip' ? 0.55 : (d.ai.sure ?? 0) > sim.t ? 1.22 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
   // the free arm: he meets it before he meets the man
   const dupe = lost(sim, d, c), move = dupe ? d.fooled.move : '', g = c.guard, arm = g && g.push > 0.3 && (g.x * -nx + g.z * -nz) > 0.55 ? Math.min(1.1, g.push * R(c, 'stiffArm', 70) * (move === 'stiffarm' ? 1 + 0.28 * dupe : 1)) : 0, glance = slipped(sim, d, c) ? (dupe > 1 ? 0.25 : 0.5) : 1; q *= glance;
   if (arm > 0) { const j = 85 + 130 * arm; shove(d, -nx * j, -nz * j, 1.35); shove(c, nx * j * 0.6, nz * j * 0.6, 1.2); q *= 1 - 0.78 * arm; sim.emit('stiffarm', { by: c.id, on: d.id }); }
   if (c.spinT > 0.12 && c.spinT < 0.85) q *= 0.42;
-  if (c.p.y > 0.45 && !low) q *= 0.5; else if (c.p.y > 0.35 && low) return whiff(sim, d);
-  const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * 1.12 * pad * (1 - 0.5 * arm) * glance;
+  if (c.p.y > 0.45 && !low) q *= 0.5; else if (c.p.y > 0.35 && low) return whiff(sim, d, L);
+  const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * (L.full ? 1.38 : 1.12) * pad * (1 - 0.5 * arm) * glance; // at the right moment the hips go through with it
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
   if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: pounds(J), x, y: h, z, big });
   loosen(sim, d, c, J, hard, L.style === 'strip');
@@ -148,7 +149,7 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   if (edge < TRUCK.edge && J > TRUCK.J && jolt < TRUCK.jolt && !H.low && c.p.y < 0.2 && !(c.holds && c.holds.length)) return trample(sim, d, c, H);
   if (J > 120 && (jolt > 1 || (low || L.legs && J > 280) && q > 0.35 || c.p.y > 0.3)) return blast(sim, d, c, H);
   shove(c, nx * J, nz * J, h); shove(d, -nx * J * 0.8, -nz * J * 0.8, Math.min(h + 0.12, shD));
-  if (q < 0.13) { sim.emit('breakTackle', { by: c.id, from: d.id }); return whiff(sim, d); }
+  if (q < 0.13) { sim.emit('breakTackle', { by: c.id, from: d.id }); return whiff(sim, d, L); }
   hold(sim, d, c, q, h);
 }
 const offFeet2 = (e, vx, vz) => { balanceOf(e); e.tipV.x += vx; e.tipV.z += vz; const o = offFeet(e); e.tipV.x -= vx; e.tipV.z -= vz; return o; };

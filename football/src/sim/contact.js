@@ -1,6 +1,7 @@
 // Who touches whom this tick, in order: blocks, bodies that overlap, tackles.
 import { stepBlocks } from './blocks.js';
 import { stepTackles } from './tackle.js';
+import { slipped } from './timing.js';
 import { clamp01 } from '../core/math.js';
 
 export function stepContact(sim, dt) {
@@ -45,6 +46,12 @@ function mesh(sim) {
 /** A man who runs into a block pushes the whole block. */
 function lean(e, jx, jz) { const g = e.engaged.lead || e.engaged, M = g.o.mass + g.d.mass; g.vx += jx / M; g.vz += jz / M; }
 
+/** The runner c has fooled this man, who has thrown his weight elsewhere: they brush shoulders, and nobody is stopped by it. */
+function brush(c, d, min) {
+  const s = Math.sqrt(c.v.x * c.v.x + c.v.z * c.v.z) || 1, x = c.v.z / s, z = -c.v.x / s, off = (c.p.x - d.p.x) * x + (c.p.z - d.p.z) * z, along = (c.p.x - d.p.x) * z - (c.p.z - d.p.z) * x;
+  const way = Math.abs(off) > 0.06 || !c.mv ? Math.sign(off) || 1 : c.mv.side, need = Math.sqrt(Math.max(0, min * min - along * along)) - way * off; if (need <= 0) return;
+  const p = Math.min(need * 0.3, 0.05) * way; c.p.x += x * p * 0.6; c.p.z += z * p * 0.6; d.p.x -= x * p; d.p.z -= z * p; d.v.x -= x * way * 0.12; d.v.z -= z * way * 0.12;
+}
 function separate(sim) {
   const ps = sim.players;
   for (let i = 0; i < ps.length; i++) {
@@ -54,6 +61,7 @@ function separate(sim) {
       let dx = b.p.x - a.p.x, dz = b.p.z - a.p.z;
       const min = a.ph.radius + b.ph.radius, d2 = dx * dx + dz * dz;
       if (d2 >= min * min || d2 < 1e-9) continue;
+      if (slipped(sim, a, b)) { brush(b, a, min); continue; } if (slipped(sim, b, a)) { brush(a, b, min); continue; }
       const d = Math.sqrt(d2); dx /= d; dz /= d;
       const im = 1 / a.mass, jm = 1 / b.mass, push = (min - d) / (im + jm) * 0.6;
       a.p.x -= dx * push * im; a.p.z -= dz * push * im; b.p.x += dx * push * jm; b.p.z += dz * push * jm;

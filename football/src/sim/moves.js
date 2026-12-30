@@ -111,7 +111,8 @@ function juke(e, mv, M) {
   if (mv.stage === 0) {
     M.x = mv.fx * mv.v0 * 0.86 - lx * 1.1; M.z = mv.fz * mv.v0 * 0.86 - lz * 1.1;
     M.foot = need; M.low = 0.55;
-    if ((mv.t > 0.075 && g.foot === need) || mv.t > 0.15) { mv.stage = 1; mv.mark = mv.t; g.foot = need; g.phase = 0; dig(e, 0.23, 1); }
+    // the man under the thumb does not look for the right foot as long
+    if (e.nimble > 0 ? mv.t > 0.09 || (mv.t > 0.04 && g.foot === need) : (mv.t > 0.075 && g.foot === need) || mv.t > 0.15) { mv.stage = 1; mv.mark = mv.t; g.foot = need; g.phase = 0; dig(e, 0.23, 1); }
   } else if (mv.t - mv.mark < 0.23) {
     const out = 3.6 + 1.5 * ag, keep = (0.70 + 0.10 * ag) * mv.gain;
     M.x = mv.fx * mv.v0 * keep + lx * out; M.z = mv.fz * mv.v0 * keep + lz * out;

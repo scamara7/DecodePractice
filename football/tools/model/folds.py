@@ -26,6 +26,7 @@ W, H = 1024, 512                       # one tile
 R, Z0, YC, RR, Y0, TALL = 0.17, -0.005, 1.30, 0.26, 1.00, 0.68          # trunk: nominal radius, axis, where the dome of the shoulders begins and its radius, lowest point, height on the picture
 SLEEVE = (-0.05, 0.20)                 # sleeve: start along the arm, length
 LEG = (-0.10, 0.66)                    # leg: start above the hip joint, length
+WIDE = 0.050                           # folds broader than this belong to the figure
 BEND = 0.10                            # half length of the knee's bend on the axis
 OUT = os.path.join(rig.ROOT, 'assets/models/folds.jpg')
 
@@ -140,17 +141,27 @@ def fill(a):
     return a[tuple(i)]
 
 
-def tile(smooth, folded, tri, how, tall, calm=None):
-    """Heights of the folds over the smooth cloth as slopes and openness. calm: how much of them stays, per vertex."""
+def blur(h, tall, size):
+    return gaussian_filter(h, (size * H / tall, size * W / (2 * np.pi * R)), mode=('nearest', 'wrap'))
+
+
+def heights(smooth, folded, tri, how, tall, lift, hold, calm=None):
+    """Heights of the folds over the smooth cloth, metres. calm: how much of them stays, per vertex. The solver's cloth is
+    thinner than a jersey: hold is what stays of the creases narrower than a finger, lift raises the folds as wide as a hand."""
     n = F.vertex_normals(smooth, tri)
     base = unroll(smooth, tri, how, np.einsum('ij,ij->i', n, how(smooth)[3]))
     h = (unroll(folded, tri, how)[..., 0] - base[..., 0]) * np.clip(base[..., 1], 0.2, 1)
     if calm is not None:
         h = h * unroll(smooth, tri, how, calm)[..., 1]
     h = fill(np.clip(h, -0.03, 0.03))
+    h -= blur(h, tall, WIDE)
+    broad = blur(h, tall, 0.006)
+    return broad * lift + (gaussian_filter(h, 0.7, mode=('nearest', 'wrap')) - broad) * hold
+
+
+def tile(h, tall):
+    """Heights as slopes and openness."""
     du, dv = 2 * np.pi * R / W, tall / H
-    h = gaussian_filter(h, 0.7, mode=('nearest', 'wrap'))
-    h -= gaussian_filter(h, (0.035 / dv, 0.035 / du), mode=('nearest', 'wrap'))
     sx, sy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * du), np.gradient(h, dv, axis=0)
     # openness: how high the cloth around a spot stands in sixteen directions
     sky = np.zeros_like(h)
@@ -162,7 +173,7 @@ def tile(smooth, folded, tri, how, tall, calm=None):
             top = np.maximum(top, (q - h) / s)
         sky += 1 - top / np.sqrt(1 + top * top)
     enc = lambda s: s / np.sqrt(1 + s * s) * 0.5 + 0.5
-    return np.stack([enc(sx), enc(sy), sky / 16], -1), h
+    return np.stack([enc(sx), enc(sy), sky / 16], -1)
 
 
 def main(only=()):
@@ -178,13 +189,16 @@ def main(only=()):
             if kind == 'pants':
                 # a tight crotch pulls into a few long folds, not into a bundle of small ones
                 fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - 0.845) / 0.075) ** 2)
-                tiles[n] = tile(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1 - 0.65 * fork)[0]
+                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.85, 1 - 0.65 * fork)
                 continue
             along, ribs = J.along(mid), J.toward_ribs(mid)
-            tiles[n] = tile(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL)[0]
+            tiles[n] = heights(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL, 1.5, 0.5)
             if n in ('stand', 'reach'):
-                tiles['sleeve ' + n] = tile(smooth, v, tri[(mid[:, 0] > 0.12) & (along > -0.02) & (ribs < 0.11) & (mid[:, 1] > 1.33)], sleeve, SLEEVE[1])[0]
+                tiles['sleeve ' + n] = heights(smooth, v, tri[(mid[:, 0] > 0.12) & (along > -0.02) & (ribs < 0.11) & (mid[:, 1] > 1.33)], sleeve, SLEEVE[1], 1.3, 0.7)
         print(kind, 'unrolled', flush=True)
+    tiles['stand'] += 0.45 * blur(tiles['turn'], TALL, 0.010)            # nobody stands quite square: a few long folds run from one shoulder to the other hip
+    for n in tiles:
+        tiles[n] = tile(tiles[n], dict(legs=LEG[1], stride=LEG[1]).get(n, SLEEVE[1] if 'sleeve' in n else TALL))
     for n, t in tiles.items():
         Image.fromarray(np.uint8(np.clip(t, 0, 1) * 255 + 0.5)).save(os.path.join(WORK, f'tile_{n.replace(" ", "_")}.png'))
     order = [['stand', 'bend'], ['turn', 'reach'], ['legs', 'stride'], ['sleeve stand', 'sleeve reach']]

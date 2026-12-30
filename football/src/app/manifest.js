@@ -1,5 +1,5 @@
 // Written by tools/manifest.mjs. Do not edit.
-export const TOTAL = 10752213;
+export const TOTAL = 10767217;
 export const FILES = {
  "src/anim/action-times.js": 2374,
  "src/anim/actions.js": 1996,
@@ -26,8 +26,8 @@ export const FILES = {
  "src/app/session.js": 9883,
  "src/app/show.js": 24197,
  "src/app/stage.js": 13131,
- "src/audio/audio.js": 23541,
- "src/audio/band.js": 3711,
+ "src/audio/audio.js": 22152,
+ "src/audio/band.js": 3743,
  "src/audio/bank.js": 2872,
  "src/audio/booth.js": 20027,
  "src/audio/booth/calls.js": 28981,
@@ -35,9 +35,9 @@ export const FILES = {
  "src/audio/booth/why.js": 22003,
  "src/audio/booth/words.js": 2457,
  "src/audio/caption.js": 2583,
- "src/audio/sprites.js": 1705,
+ "src/audio/desk.js": 15893,
  "src/audio/stands.js": 7719,
- "src/audio/voice.js": 6474,
+ "src/audio/voice.js": 8647,
  "src/config.js": 869,
  "src/core/bytes.js": 641,
  "src/core/math.js": 5274,

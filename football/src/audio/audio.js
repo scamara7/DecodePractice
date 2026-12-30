@@ -1,147 +1,134 @@
-// The sound of the game: recorded hits, voices and crowds (sprites.js), mixed for a phone. createAudio() is silent until
-// unlock() is called from a tap, as phones require. What the crowd feels is worked out in stands.js, the music in band.js.
-import { prefetch, loadSprite } from './sprites.js';
+// The sound of the game: listens to what happens and decides what is heard. It only writes cues; the desk (desk.js) plays them at
+// once, and a tape can take them down: audio.record() starts one, audio.tape() returns it, a list with everything heard since then,
+// booth and crowd included, that tools/audio/render.mjs turns into a file with the same desk. It runs on the time of the pictures, so a
+// film painted slower than real time has the right sound. What the crowd feels is worked out in stands.js, the music in band.js.
+// createAudio() is silent until unlock() is called from a tap, as phones require.
+import { createDesk, prefetch, Reel } from './desk.js';
+import { BANK } from './bank.js';
 import { Stands } from './stands.js';
 import { Band } from './band.js';
 
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), rnd = (a, b) => a + Math.random() * (b - a);
-const MAX_VOICES = 22;           // sounds at once, beds not counted: enough for a pile, few enough for a phone
-const BUSES = ['crowd', 'hits', 'field', 'voices', 'music', 'ui'];
-const TRIM = { crowd: 1.0, hits: 1.35, field: 0.85, voices: 0.8, music: 1.05, ui: 0.6 };   // balance at equal slider settings
-const FILES = ['field', 'crowd', 'beds', 'theme', 'band'];
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), r3 = (v) => Math.round(v * 1000) / 1000;
 
-/** options.context: a ready-made context, used by tests/pages/sound.html to render whole plays into a file. */
-export function createAudio(options = {}) {
-  let ctx = null, out, duck, grass, pa, lift, tune = null, bus = {}, far, room, sprites = {}, beds = null, view = null, sim = null, quiet = 1, closed = false, loading = null;
-  const lvl = { master: 1, crowd: 0.8, hits: 1, field: 0.8, voices: 0.8, music: 0.7, ui: 1 }, live = [], last = {}, stands = new Stands(), steps = new Map();
-  let lastPads = 0, padsIn = 0, lastPhase = '', sayAt = 0, nextNumber = 0, numberClip = 0, tick = 0, chantOn = null, talking = 0;
-  const awake = () => ctx.state === 'running' || !!options.context;
-  if (typeof fetch === 'function' && typeof window !== 'undefined') setTimeout(() => prefetch(FILES), 400);
+export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
+  let ctx = null, desk = null, view = null, sim = null, closed = false, T = 0, reelOf = null, from = 0, x = seed >>> 0, ids = 0;
+  const lvl = { master: 1, crowd: 0.8, hits: 1, field: 0.8, voices: 0.8, music: 0.7, ui: 1, booth: 0.8 }, last = {}, stands = new Stands(), steps = new Map(), level = new Map(), going = [], reel = new Reel();
+  let lastPads = 0, padsIn = 0, lastPhase = '', tick = 0, chantOn = null, flagSeen = null, scatter = 0, tune = false, warm = 0;
+  const rand = () => { x = (x + 0x6d2b79f5) >>> 0; let y = Math.imul(x ^ (x >>> 15), x | 1); y ^= y + Math.imul(y ^ (y >>> 7), y | 61); return ((y ^ (y >>> 14)) >>> 0) / 4294967296; }, rnd = (a, b) => a + rand() * (b - a), chance = (p) => rand() < p;
+  const awake = () => (!!desk && ctx.state === 'running' && !closed) || !!reelOf;
+  if (typeof fetch === 'function' && typeof window !== 'undefined') setTimeout(prefetch, 400);
 
-  // ---------------------------------------------------------------- the desk
-  function start() {
-    const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC && !options.context) return;
-    ctx = options.context || new AC({ latencyHint: 'interactive' });
-    out = ctx.createGain(); out.gain.value = lvl.master;
-    const glue = ctx.createDynamicsCompressor(), stop = ctx.createDynamicsCompressor();
-    glue.threshold.value = -16; glue.knee.value = 12; glue.ratio.value = 2.2; glue.attack.value = 0.02; glue.release.value = 0.24; // evens out the stands only: a hit must not be turned down because the crowd is loud
-    stop.threshold.value = -4; stop.knee.value = 0; stop.ratio.value = 20; stop.attack.value = 0.001; stop.release.value = 0.09;  // nothing leaves above full scale
-    out.connect(stop); const trim = ctx.createGain(); trim.gain.value = 0.84; stop.connect(trim); trim.connect(ctx.destination);
-    grass = ctx.createGain(); grass.connect(out); lift = ctx.createGain(); lift.connect(grass); duck = ctx.createGain(); glue.connect(duck); duck.connect(out);
-    room = ctx.createConvolver(); room.normalize = true; room.buffer = bowl(ctx, 1.5); const wet = ctx.createGain(); wet.gain.value = 0.9; room.connect(wet); wet.connect(grass);
-    for (const k of BUSES) { const g = bus[k] = ctx.createGain(); g.gain.value = (lvl[k] ?? 0.8) * TRIM[k]; g.connect(k === 'crowd' || k === 'music' ? glue : k === 'ui' ? out : k === 'hits' || k === 'field' ? lift : grass); }
-    for (const [k, v] of [['hits', 0.2], ['field', 0.34], ['voices', 0.42]]) { const s = ctx.createGain(); s.gain.value = v; bus[k].connect(s); s.connect(room); }
-    // the stadium loudspeakers: no real bass, no real top, and the bowl answers
-    pa = ctx.createBiquadFilter(); pa.type = 'highpass'; pa.frequency.value = 130; pa.Q.value = 0.5; const horn = ctx.createBiquadFilter(), ring = ctx.createGain(); horn.type = 'lowpass'; horn.frequency.value = 7200; horn.Q.value = 0.4; ring.gain.value = 0.3; pa.connect(horn); horn.connect(bus.music); horn.connect(ring); ring.connect(room);
-    // far away the air takes the top off a sound: one shared filter for each bus instead of one for each voice
-    far = {}; for (const k of ['hits', 'field', 'voices']) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3400; f.Q.value = 0.4; f.connect(bus[k]); far[k] = f; }
-    loading = (async () => { for (const n of FILES) { try { sprites[n] = await loadSprite(ctx, n); if (n === 'beds') makeBeds(); } catch (e) { console.warn('sound', n, e && e.message); } } })();
+  // ---------------------------------------------------------------- cues
+  function cue(c) { if (reelOf) reelOf.push({ at: r3(T - from), ...c }); if (desk && !closed && ctx.state === 'running') desk.cue(c, ctx.currentTime); }
+  /** A slow level: written down only when it has really moved. */
+  function set(n, v, s) { const was = level.get(n); if (was !== undefined && Math.abs(v - was) < Math.max(0.004, Math.abs(was) * 0.012)) return; level.set(n, v); cue({ k: 'l', n, v: r3(v), ...(s ? { s } : null) }); }
+  /** Play a clip. o: { gain, pan, rate, bus, pick, wait, rank 0..3, dist, loop } rank decides who gives way when all voices are taken. */
+  function play(f, clip, o = {}) {
+    const list = BANK[f] && BANK[f][clip]; if (!list || !(o.gain > 0.012)) return null; let i = o.pick;
+    if (i === undefined) { i = (rand() * list.length) | 0; if (list.length > 1 && i === last[clip]) i = (i + 1 + ((rand() * (list.length - 1)) | 0)) % list.length; last[clip] = i; } else i %= list.length;
+    const c = { k: 'p', f, c: clip, i, g: r3(o.gain), b: o.bus || 'field', q: o.rank ?? 1 }; if (o.pan) c.p = r3(clamp(o.pan, -1, 1)); if (o.rate && o.rate !== 1) c.r = r3(o.rate); if (o.wait) c.w = r3(o.wait); if (o.dist > 26) c.far = 1; if (o.loop) c.loop = 1;
+    const long = list[i][1] / (o.rate || 1), until = o.loop ? Infinity : T + (o.wait || 0) + long, v = { id: 0, until, seconds: until - T, c, at: T + (o.wait || 0) }; if (o.loop || long > 1.4 || o.keep) { v.id = c.id = ++ids; for (let j = going.length - 1; j >= 0; j--) if (going[j].until < T) going.splice(j, 1); going.push(v); }
+    cue(c); return v;
   }
-
-  /** Three beds that never end, each playing twice, left and right, half a loop apart: mono files, a wide stadium. */
-  function makeBeds() {
-    const { buffer, clips } = sprites.beds; beds = {};
-    for (const k of ['quiet', 'charged', 'roar']) {
-      const [[s, d]] = clips[k], g = ctx.createGain(), f = ctx.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 6000; f.Q.value = 0.3; f.connect(g); g.connect(bus.crowd);
-      [-0.85, 0.85].forEach((pan, i) => { const n = ctx.createBufferSource(); n.buffer = buffer; n.loop = true; n.loopStart = s; n.loopEnd = s + d; n.playbackRate.value = i ? 0.985 : 1; n.connect(panner(pan, f)); n.start(0, s + (i * 0.47 + 0.05) * d); });
-      beds[k] = { g, f };
-    }
-  }
-  function panner(pan, to) { if (!ctx.createStereoPanner) return to; const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(to); return p; }
-
-  // ---------------------------------------------------------------- one sound
-  /** Play a clip. o: { gain, pan, rate, bus, pick, wait, rank 0..3, dist, fade } rank decides who gives way when all voices are taken. */
-  function play(file, clip, o = {}) {
-    const S = sprites[file], list = S && S.clips[clip]; if (!list) return null;
-    const now = ctx.currentTime; for (let i = live.length - 1; i >= 0; i--) if (live[i].until < now) live.splice(i, 1);
-    const rank = o.rank ?? 1; if (live.length >= MAX_VOICES) { let w = -1; for (let i = 0; i < live.length; i++) if (live[i].rank < rank && (w < 0 || live[i].rank < live[w].rank)) w = i; if (w < 0) return null; const v = live[w]; try { v.g.gain.setTargetAtTime(0, now, 0.008); v.n.stop(now + 0.04); } catch { /* already over */ } live.splice(w, 1); }
-    let i = o.pick; if (i === undefined) { i = (Math.random() * list.length) | 0; if (list.length > 1 && i === last[clip]) i = (i + 1 + ((Math.random() * (list.length - 1)) | 0)) % list.length; last[clip] = i; } else i %= list.length;
-    const [s, d] = list[i], rate = o.rate || 1, t = now + (o.wait || 0), n = ctx.createBufferSource(), g = ctx.createGain(); n.buffer = S.buffer; n.playbackRate.value = rate; g.gain.value = o.gain ?? 1;
-    const k = o.bus || 'field', dest = k === 'pa' ? pa : o.dist > 26 && far[k] ? far[k] : bus[k]; n.connect(g); g.connect(o.pan ? panner(o.pan, dest) : dest);
-    if (o.loop) { n.loop = true; n.loopStart = s; n.loopEnd = s + d; n.start(t, s); } else n.start(t, s, d);
-    const v = { n, g, rank, until: o.loop ? Infinity : t + d / rate }; live.push(v); return v;
-  }
+  const fade = (v, s, g = 0) => { if (!v || v.until < T) return; if (g > 0) { v.c.g = r3(g); cue({ k: 'f', id: v.id, g: r3(g), s: r3(s) }); } else { v.until = T; cue({ k: 'f', id: v.id, s: r3(s), end: 1 }); } };
   /** The crowd is everywhere: the same voice twice, a few hundredths apart, left and right. */
   function crowd(clip, gain, pick, wait = 0) {
-    const n = sprites.crowd?.clips[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) { pick = (Math.random() * n) | 0; if (n > 1 && pick === last[clip]) pick = (pick + 1) % n; last[clip] = pick; }
-    const r = rnd(0.97, 1.03); play('crowd', clip, { pick, gain: gain * 0.8, pan: -0.7, rate: r, wait, bus: 'crowd', rank: 3 }); play('crowd', clip, { pick, gain: gain * 0.8, pan: 0.7, rate: r * 1.011, wait: wait + 0.021, bus: 'crowd', rank: 3 });
+    const n = BANK.crowd[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) { pick = (rand() * n) | 0; if (n > 1 && pick === last[clip]) pick = (pick + 1) % n; last[clip] = pick; }
+    const r = rnd(0.97, 1.03); play('crowd', clip, { pick, gain: gain * 0.8, pan: -0.8, rate: r, wait, bus: 'crowd', rank: 3 }); play('crowd', clip, { pick, gain: gain * 0.8, pan: 0.8, rate: r * 1.013, wait: wait + 0.021, bus: 'crowd', rank: 3 });
   }
+  const cheers = (c, wait) => { if (c && T - (last['at' + c.clip] ?? -9) > 0.5) { last['at' + c.clip] = T; crowd(c.clip, c.gain, c.pick, c.wait + wait); } };
   /** Where something is, as heard from the camera: how loud, how far left or right. Field microphones keep it closer than it is. */
   const PLACE = { g: 0.6, pan: 0, d: 10 };
-  function place(x, y, z, reach) {
+  function place(px, y, z, reach) {
     const o = PLACE; if (!view) { o.g = 0.6; o.pan = 0; o.d = 10; return o; }
-    const dx = x - view.x, dy = y - view.y, dz = z - view.z, d = Math.hypot(dx, dy, dz) || 1; o.g = 0.36 + 0.64 / (1 + (d / reach) ** 1.6); o.d = d;
+    const dx = px - view.x, dy = y - view.y, dz = z - view.z, d = Math.hypot(dx, dy, dz) || 1; o.g = 0.36 + 0.64 / (1 + (d / reach) ** 1.6); o.d = d;
     o.pan = clamp((-dx * Math.cos(view.yaw) + dz * Math.sin(view.yaw)) / d * 0.85, -0.85, 0.85) * clamp(d / 6, 0, 1); return o;
   }
   /** Everything behind the field steps back for an instant, so a hit reads as big without being louder than full scale. */
-  function dip(depth, hold = 0.1, back = 0.35) { const t = ctx.currentTime, g = duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - depth, t, 0.006); g.setTargetAtTime(talking > t ? 0.62 : 1, t + hold, back); }
-
-  // ---------------------------------------------------------------- music
-  const band = new Band((clip, p) => { const v = play('band', clip, { gain: p.gain, bus: 'pa', rank: 3, loop: p.loop }); return v && { seconds: v.until - ctx.currentTime, fade(sec) { const t = ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, sec / 3); try { v.n.stop(t + sec * 1.6); } catch { /* over */ } v.until = t + sec * 1.6; } }; });
-  /** The theme of the menus: four bars of waiting, eight of tune, again and again, each part laid over the end of the last. */
-  function theme(want) {
-    const S = sprites.theme, t = ctx.currentTime; if (!S) return;
-    if (!want) { if (tune) { tune.g.gain.cancelScheduledValues(t); tune.g.gain.setTargetAtTime(0, t, 0.35); const old = tune; tune = null; setTimeout(() => { for (const n of old.n) try { n.stop(); } catch { /* over */ } old.g.disconnect(); }, 2200); } return; }
-    if (!tune) { const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.6); g.connect(bus.music); tune = { g, n: [], next: t + 0.12, part: 0 }; }
-    if (t < tune.next - 1.2) return; if (tune.next < t) tune.next = t + 0.05; // the page was asleep
-    const [[s, d]] = S.clips[tune.part % 2 ? 'main' : 'intro'], n = ctx.createBufferSource(), g = ctx.createGain(), a = tune.next; n.buffer = S.buffer; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + 0.012); g.gain.setValueAtTime(1, a + d); g.gain.linearRampToValueAtTime(0, a + d + 0.03); n.connect(g); g.connect(tune.g); n.start(a, s, d + 0.05); tune.n.push(n); if (tune.n.length > 3) tune.n.shift(); tune.next = a + d; tune.part++;
-  }
+  const dip = (d, h = 0.1, b = 0.35) => cue({ k: 'd', d: r3(d), h: r3(h), b });
+  const band = new Band((clip, p) => { const v = play('band', clip, { gain: p.gain, bus: 'pa', rank: 3, loop: p.loop }); return v && { seconds: v.seconds, fade: (s) => fade(v, s) }; }, rand);
 
   // ---------------------------------------------------------------- what the field does
   function grunt(p, gain, wait = 0) { play('field', 'grunt', { gain: gain * p.g, pan: p.pan, dist: p.d, rate: rnd(0.9, 1.08), bus: 'voices', wait, rank: 1 }); }
+  /** Men shouting at each other. who = their place. */
+  function shout(clip, q, gain, wait = 0, rate = 1) { const p = place(q.x, 1.7, q.z, 20); return play('men', clip, { gain: gain * p.g, pan: p.pan, dist: p.d, rate: rate * rnd(0.96, 1.04), wait, bus: 'voices', rank: 2, keep: true }); }
+  /** One blow, as loud, as deep and as rich as it was hard. The impulse runs from a brush (60) to a man leaving his feet (600). */
+  function blow(p, J, wait = 0) {
+    const k = clamp((J - 50) / 500, 0, 1), big = J > 240, loud = 0.2 + 0.95 * k ** 0.8;
+    play('field', big ? 'big' : 'hit', { gain: loud * (big ? 1.15 : 1) * p.g, pan: p.pan * 0.7, dist: big ? 0 : p.d, rate: rnd(0.94, 1.06) * (1.1 - 0.2 * k), wait, bus: 'hits', rank: big ? 3 : 2 });
+    if (J > 110) play('field', 'pads', { gain: (0.25 + 0.5 * k) * p.g, pan: p.pan * 0.4 + rnd(-0.25, 0.25), rate: rnd(0.8, 1.1), wait: wait + rnd(0.012, 0.03), bus: 'hits', rank: 1 });
+    if (big) { for (let i = 0; i < 2; i++) play('field', i ? 'pads' : 'hit', { gain: (0.5 + 0.4 * k) * p.g, pan: i ? rnd(-0.4, 0.4) : -p.pan, rate: rnd(0.95, 1.25), wait: wait + 0.022 + i * rnd(0.03, 0.05), bus: 'hits', rank: 2 }); dip(clamp(0.3 + 0.45 * k, 0, 0.72), 0.12 + 0.16 * k); }
+    if (J > 150) grunt(p, 0.35 + 0.6 * k, wait + 0.03);
+  }
   const on = {
-    snap(e, P) { const q = P(e.by), p = place(q.x, 1.6, q.z, 24); if (!sim.play.special) play('field', 'hut', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, rate: voiceOf(e.by), bus: 'voices', rank: 2 }); for (let i = 0; i < 4; i++) play('field', 'pads', { gain: 0.32 * p.g, pan: clamp(p.pan + rnd(-0.4, 0.4), -1, 1), rate: rnd(0.8, 1.05), wait: 0.16 + i * rnd(0.03, 0.06), bus: 'hits', rank: 1 }); },
-    hit(e) {
-      const p = place(e.x, e.y, e.z, 17), k = clamp((e.impulse - 60) / 520, 0, 1), big = e.impulse > 260;
-      play('field', big ? 'big' : 'hit', { gain: (big ? 0.75 + 0.75 * k : 0.28 + 0.75 * k) * p.g, pan: p.pan * 0.7, dist: big ? 0 : p.d, rate: rnd(0.93, 1.07) * (big ? 1.02 - 0.1 * k : 1.04), bus: 'hits', rank: big ? 3 : 2 });
-      if (big) { for (let i = 0; i < 3; i++) play('field', i ? 'pads' : 'hit', { gain: (0.55 + 0.4 * k) * p.g, pan: i ? p.pan * 0.5 + rnd(-0.3, 0.3) : -p.pan, rate: rnd(0.95, 1.25), wait: 0.022 + i * rnd(0.025, 0.04), bus: 'hits', rank: 2 }); dip(clamp(0.4 + 0.45 * k, 0, 0.78), 0.12 + 0.14 * k); }
-      if (e.impulse > 150) grunt(p, 0.35 + 0.55 * k, 0.03);
+    snap(e, P) {
+      const q = P(e.by), p = place(q.x, 1.6, q.z, 24); if (!sim.play.special) { fade(line.v, 0.03); const V = voiceOf(sim.play.qb); if (!play('men', V + 'hut', { gain: 1.25 * p.g, pan: p.pan, bus: 'voices', rank: 3 })) play('field', 'hut', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, bus: 'voices', rank: 2 }); }
+      for (let i = 0; i < 5; i++) play('field', i ? 'pads' : 'hit', { gain: (i ? 0.34 : 0.26) * p.g, pan: p.pan + rnd(-0.45, 0.45), rate: rnd(0.8, 1.05), wait: 0.17 + i * rnd(0.03, 0.07), bus: 'hits', rank: 1 });
     },
+    hit(e) { blow(place(e.x, e.y, e.z, 17), e.impulse); },
     pads(e) {
-      const t = ctx.currentTime; if (t - lastPads > 0.25) padsIn = 0; if (t - lastPads < 0.035 || padsIn > 9) { if (t - lastPads > 0.12) padsIn = 0; return; } lastPads = t; padsIn++;
+      if (T - lastPads > 0.25) padsIn = 0; if (T - lastPads < 0.035 || padsIn > 9) return; lastPads = T; padsIn++;
       const p = place(e.x, e.y ?? 1.2, e.z, 13), k = clamp((e.impulse || 120) / 420, 0.08, 1);
-      play('field', k > 0.75 ? 'hit' : 'pads', { gain: (0.16 + 0.42 * k) * p.g, pan: p.pan, dist: p.d, rate: rnd(0.86, 1.14), bus: 'hits', rank: k > 0.5 ? 1 : 0 }); if (Math.random() < 0.16 * k + 0.05) grunt(p, 0.3, 0.02);
+      play('field', k > 0.75 ? 'hit' : 'pads', { gain: (0.14 + 0.46 * k) * p.g, pan: p.pan, dist: p.d, rate: rnd(0.86, 1.14), bus: 'hits', rank: k > 0.5 ? 1 : 0 }); if (chance(0.16 * k + 0.05)) grunt(p, 0.3, 0.02);
     },
     tackle(e, P) { const q = P(e.on), p = place(q.x, 0.2, q.z, 16); play('field', 'fall', { gain: 0.7 * p.g, pan: p.pan, dist: p.d, rate: rnd(0.9, 1.1), wait: 0.07, bus: 'hits', rank: 2 }); grunt(p, 0.4, 0.09); },
     breakTackle(e, P) { const q = P(e.by), p = place(q.x, 1.2, q.z, 13); play('field', 'pads', { gain: 0.7 * p.g, pan: p.pan, rate: rnd(0.95, 1.2), bus: 'hits', rank: 1 }); grunt(p, 0.55, 0.02); },
     stiffarm(e, P) { const q = P(e.by), p = place(q.x, 1.4, q.z, 13); play('field', 'pads', { gain: 0.8 * p.g, pan: p.pan, rate: 0.85, bus: 'hits', rank: 2 }); grunt(p, 0.45); },
-    throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field', rank: 2 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (e.speed > 21) grunt(p, 0.4); },
-    catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 2.3 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
-    handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); },
+    handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); if (chance(0.55)) shout('run', defender(), 0.5, 0.15); },
+    fake(e) { if (chance(0.4)) shout('run', defender(), 0.45, 0.2); },
+    throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field', rank: 2 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (e.speed > 21) grunt(p, 0.4); if (chance(0.7) && !e.away) shout('ball', defender(), 0.6, 0.12); },
+    catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 2.1 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
     breakup(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 20); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, rate: 1.25, rank: 2 }); },
+    fumble() { for (let i = 0; i < 2; i++) shout('loose', sim.ball.p, 0.8, 0.15 + i * 0.5); },
     bounce(e) { const p = place(e.x, 0, e.z, 14); if (e.speed > 3) play('field', 'step', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: 1.2 }); },
-    kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
+    kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
-    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown() { whistle('long', 0.12); }, twoMinute() { whistle('three'); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); }, flag(e) { if (e.dead) whistle('three'); },
-    timeout() { whistle('three'); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
+    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (!e.team) horn(['touchdown'], 2.2); }, twoMinute() { whistle('three'); horn(['two'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); }, flag(e) { if (e.dead) whistle('three'); },
+    timeout() { whistle('three'); horn(['timeout'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
+    audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
+    firstDown() { if (sim.play.offTeam === 0 && sim.game.result?.why !== 'touchdown') horn(['first'], 1.0, 0.8); },
   };
-  on.punt = on.kickoff = on.kick; on.fielded = on.catch; on.recover = on.catch;
+  on.punt = on.kickoff = on.kick; on.fielded = on.catch; on.recover = on.catch; on.intercept = (e, P) => { on.catch(e, P); shout('loose', P(e.by), 0.6, 0.3); };
+  const defender = () => { const L = sim.players.filter((e) => e.side === 'D' && (e.slot === 'MLB' || e.slot === 'SS' || e.slot === 'FS' || e.slot === 'WLB')); return (L[(rand() * L.length) | 0] || sim.players[0]).p; };
   let whistleAt = -9;
-  function whistle(kind, wait = 0.03) { const t = ctx.currentTime; if (t - whistleAt < 0.7) return; whistleAt = t; const clip = typeof kind === 'string' ? kind : 'whistle'; play('field', clip, { gain: 0.3, pan: rnd(-0.35, 0.35), rate: rnd(0.98, 1.02), wait: wait + rnd(0, 0.06), rank: 2 }); }
+  function whistle(kind, wait = 0.03) { if (T - whistleAt < 0.7) return; whistleAt = T; const clip = typeof kind === 'string' ? kind : 'whistle'; play('field', clip, { gain: 0.36, pan: rnd(-0.35, 0.35), rate: rnd(0.98, 1.02), wait: wait + rnd(0, 0.06), rank: 2 }); }
   /** Every quarterback keeps his own voice. */
-  const voiceOf = (id) => 0.93 + ((id * 37 + (sim?.players[id]?.num || 0) * 13) % 17) / 100;
+  const voiceOf = (id) => 'qb' + (((id * 37 + (sim?.players[id]?.num || 0) * 13) % 17) % 2) + '_';
+
+  // ---------------------------------------------------------------- loudspeakers
+  /** The stadium announcer: one clip after the other over the horns of the bowl. */
+  function horn(list, wait, gain = 0.9) { let w = wait; for (const c of list) { const v = play('men', 'pa_' + c, { gain, wait: w, bus: 'horn', rank: 3 }); if (v) w = v.seconds + 0.12; } return w; }
+  /** The referee switches his microphone on: "Holding, offense, number 67. Ten yard penalty. Repeat second down." */
+  function referee() {
+    const g = sim.game, p = g.lastFlag; if (!p || p === flagSeen) return; flagSeen = p; if (sim.settings.practice || !reel.index) return; const F = penalty(sim, p); if (!F) return;
+    const c = F.filter((k) => reel.find(k)); if (c.length < 2) return; const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0); quietUntil = T + 1.3 + s; later.push({ at: T + 1.3, c: { k: 's', c, g: c.map(() => 0.2), v: 1, b: 'horn' }, s });
+  }
+  const later = []; let quietUntil = 0;
 
   /** Replays and the film room have sound too: what is on the tape, slower and lower when the picture is. */
-  let reel = null, reelAt = 0;
+  let film = null, filmAt = 0;
   function tape(f) {
-    if (!f || !f.playing) { reel = null; return; } if (reel !== f || f.t < reelAt || f.t - reelAt > 0.4) { reel = f; reelAt = f.t; return; }
+    if (!f || !f.playing) { film = null; return; } if (film !== f || f.t < filmAt || f.t - filmAt > 0.4) { film = f; filmAt = f.t; return; }
     const slow = clamp(0.5 + 0.5 * f.speed, 0.5, 1), b = f.ball.p;
     for (const e of f.tape.events) {
-      if (e.at <= reelAt || e.at > f.t) continue;
+      if (e.at <= filmAt || e.at > f.t) continue;
       if (e.type === 'hit') { const p = place(e.x, e.y, e.z, 17), big = e.impulse > 240, k = clamp((e.impulse - 60) / 520, 0, 1); play('field', big ? 'big' : 'hit', { gain: (0.4 + 0.8 * k) * Math.max(0.5, p.g), pan: p.pan * 0.6, rate: slow * rnd(0.96, 1.03), bus: 'hits', rank: 3 }); if (big) dip(0.6, 0.25 / slow, 0.5); }
       else if (e.type === 'catch' || e.type === 'intercept' || e.type === 'kick' || e.type === 'throw') { const p = place(b.x, b.y, b.z, 22); play('field', e.type === 'intercept' ? 'catch' : e.type === 'throw' ? 'whoosh' : e.type, { gain: 1.2 * p.g, pan: p.pan, rate: slow, rank: 3 }); }
       else if (e.type === 'tackle') play('field', 'fall', { gain: 0.5, rate: slow, bus: 'hits', rank: 2 });
     }
-    reelAt = f.t;
+    filmAt = f.t;
   }
 
-  /** Before the snap: the quarterback calls numbers, the front talks. */
-  function line(dt, s) {
-    const g = sim.game; if (g.phase !== 'presnap' || sim.play.special) { nextNumber = 0; return; }
-    const t = ctx.currentTime, qb = sim.players[sim.play.qb]; if (!qb) return;
-    if (!nextNumber) { nextNumber = t + rnd(0.7, 1.4); numberClip = (Math.random() * 6) | 0; sayAt = 0; return; }
-    if (t > nextNumber && sayAt < 4) { const p = place(qb.p.x, 1.7, qb.p.z, 22); play('field', 'number', { pick: numberClip, gain: 0.85 * p.g, pan: p.pan, dist: p.d, rate: voiceOf(qb.id) * 0.98, bus: 'voices', rank: 2 }); sayAt++; nextNumber = t + (sayAt % 2 ? rnd(0.62, 0.72) : rnd(2.2, 3.6)); if (sayAt === 2) { numberClip = (numberClip + 1 + ((Math.random() * 4) | 0)) % 6; const d = sim.players.find((e) => e.side === 'D' && (e.slot === 'MLB' || e.slot === 'SS')); if (d && Math.random() < 0.7) { const c = place(d.p.x, 1.7, d.p.z, 20); play('field', 'chatter', { gain: 0.42 * c.g, pan: c.pan, dist: c.d, rate: rnd(0.92, 1.02), wait: rnd(0.8, 1.5), bus: 'voices' }); } } }
+  /** Before the snap: he names the middle linebacker, calls a colour and a number, sets them; the defense shouts its own. */
+  const line = { on: false, next: 0, n: 0, v: null, pick: 0 };
+  function cadence() {
+    const g = sim.game, L = line; if (g.phase !== 'presnap' || sim.play.special) { L.on = false; return; }
+    const qb = sim.players[sim.play.qb]; if (!qb) return; if (!L.on) { L.on = true; L.n = chance(0.4) ? 0 : 1; L.next = T + rnd(0.25, 0.6); L.pick = (rand() * 8) | 0; if (chance(0.8)) shout('defense', defender(), 0.55, rnd(0.5, 1.6)); return; }
+    if (T < L.next) return; const V = voiceOf(qb.id), p = place(qb.p.x, 1.7, qb.p.z, 22), say = (clip, pick) => play('men', V + clip, { pick, gain: 1.1 * p.g, pan: p.pan, bus: 'voices', rank: 2, keep: true }), kind = L.n === 0 ? 'mike' : L.n % 2 ? 'call' : 'set';
+    if (!BANK.men) { play('field', 'number', { gain: 0.85 * p.g, pan: p.pan, dist: p.d, bus: 'voices', rank: 2 }); L.next = T + rnd(1.6, 3); return; }
+    if (kind === 'call' && L.n > 1) L.pick += 1 + ((rand() * 3) | 0); L.v = say(kind, kind === 'mike' ? undefined : kind === 'call' ? L.pick : undefined); L.n++; L.next = L.v ? L.v.until + (kind === 'mike' ? rnd(0.35, 0.6) : kind === 'call' ? rnd(0.25, 0.4) : rnd(2.4, 3.8)) : T + 2;
+    if (kind === 'set' && chance(0.5)) shout('defense', defender(), 0.45, rnd(0.8, 1.6));
   }
   /** Feet: the ball carrier, whoever chases him, and the user's man. One sound for each time a foot comes down in the animation. */
   function feet() {
@@ -150,53 +137,48 @@ export function createAudio(options = {}) {
       const v = Math.hypot(e.v.x, e.v.z), ph = e.anim?.phase; if (v < 3.2 || ph === undefined || e.state !== 'up') { steps.delete(e.id); continue; }
       const half = (ph * 2) | 0, was = steps.get(e.id); steps.set(e.id, half); if (was === undefined || was === half || n > 2) continue;
       const p = place(e.p.x, 0.1, e.p.z, 7), mine = c && c.id === e.id; if (!mine && p.d > 13) continue; n++;
-      play('field', 'step', { gain: clamp(v / 9, 0.3, 1) * (mine ? 0.62 : 0.3) * Math.max(0, (p.g - 0.25) * 1.33), pan: p.pan, rate: rnd(0.88, 1.16), rank: 0 });
+      play('field', 'step', { gain: clamp(v / 9, 0.3, 1) * (mine ? 0.8 : 0.4) * Math.max(0, (p.g - 0.25) * 1.33), pan: p.pan, rate: rnd(0.88, 1.16), rank: 0 });
     }
   }
+  /** Single people in the stands: a whoop here, some hands there, more of them the louder it is. */
+  function people(b) { if (T < scatter) return; const L = b.L || 0; scatter = T + rnd(0.5, 2.6) * (1.3 - 0.8 * L); if (b.hush > 0.5 && chance(0.6)) return; play('crowd', chance(0.7) ? 'whoop' : 'clap', { gain: rnd(0.05, 0.16) * (0.6 + L), pan: rnd(-1, 1), rate: rnd(0.82, 1.22), bus: 'crowd', rank: 0 }); }
 
   const api = {
-    unlock() { closed = false; if (!ctx) start(); if (ctx && ctx.state !== 'running' && !options.context) ctx.resume?.()?.catch?.(() => {}); },
+    unlock() { closed = false; const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
     suspend() { closed = true; ctx?.suspend?.(); }, resume() { closed = false; ctx?.resume?.()?.catch?.(() => {}); },
-    setVolumes(v) { for (const k in v) if (Number.isFinite(v[k])) lvl[k] = v[k]; if (!ctx) return; const t = ctx.currentTime; out.gain.setTargetAtTime(lvl.master, t, 0.03); for (const k in bus) bus[k].gain.setTargetAtTime((lvl[k] ?? 0.8) * TRIM[k], t, 0.03); },
+    setVolumes(v) { for (const k in v) if (Number.isFinite(v[k])) lvl[k] = v[k]; if (ctx || reelOf) cue({ k: 'v', ...lvl }); },
+    /** Take everything down from now on: what is sounding already is written at second 0. */
+    record() { reelOf = []; from = T; x = seed >>> 0; reelOf.push({ at: 0, k: 'v', now: 1, ...lvl }); for (const [n, v] of level) reelOf.push({ at: 0, k: 'l', n, v: r3(v), now: 1 }); for (const v of going) if (v.until > T + 0.1) reelOf.push({ ...v.c, w: Math.max(0, r3(v.at - T)), at: 0, skip: Math.max(0, r3(T - v.at)) }); reel.load(); return reel.ready; },
+    tape() { return { seconds: r3(T - from), cues: reelOf || [] }; },
+    /** The recorded voices, for the booth: which sentences there are, and say one. parts: keys, gaps: pauses after each. Returns its seconds. */
+    reel,
+    say(parts, gaps, loud = 1) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); cue({ k: 's', c: parts, g: gaps.map(r3), v: loud, b: 'booth' }); cue({ k: 't', s: r3(s) }); return s; },
+    hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); },
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
-    speech(seconds) { if (!ctx) return; const t = ctx.currentTime; talking = seconds ? t + seconds : 0; duck.gain.cancelScheduledValues(t); duck.gain.setTargetAtTime(seconds ? 0.62 : 1, t, seconds ? 0.12 : 0.4); if (seconds) duck.gain.setTargetAtTime(1, t + seconds, 0.5); },
-    event(e, s) {
-      if (s.sim) sim = s.sim; if (!ctx || closed || !awake() || !sim) return;
-      if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 };
-      const P = (id) => sim.players[id]?.p || sim.ball.p; if (on[e.type]) on[e.type](e, P); band.event(e, sim);
-      const c = stands.event(e, sim); if (c && ctx.currentTime - (last['at' + c.clip] || -9) > 0.5) { last['at' + c.clip] = ctx.currentTime; crowd(c.clip, c.gain, c.pick, c.wait + 0.05); }
-    },
-    ui(name) {
-      if (!ctx || !awake()) return; const t = ctx.currentTime, blip = (f0, f1, d, g, at = 0) => { const o = ctx.createOscillator(), a = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(f0, t + at); o.frequency.exponentialRampToValueAtTime(f1, t + at + d); a.gain.setValueAtTime(0, t + at); a.gain.linearRampToValueAtTime(g, t + at + 0.003); a.gain.exponentialRampToValueAtTime(0.001, t + at + d); o.connect(a); a.connect(bus.ui); o.start(t + at); o.stop(t + at + d + 0.02); };
-      if (name === 'back') blip(520, 340, 0.07, 0.22); else if (name === 'confirm' || name === 'select') { play('field', 'pads', { gain: 0.3, rate: 1.5, bus: 'ui' }); blip(660, 990, 0.07, 0.16, 0.01); } else if (name === 'whoosh') play('field', 'whoosh', { gain: 0.35, bus: 'ui' }); else play('field', 'pads', { gain: 0.13, rate: 1.9, bus: 'ui' });
-    },
+    speech(seconds) { cue({ k: 't', s: r3(seconds) }); },
+    /** The referee is on the loudspeakers: the booth waits. */
+    get busy() { return T < quietUntil; },
+    event(e, s) { if (s.sim) sim = s.sim; if (!awake() || !sim) return; if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 }; on[e.type]?.(e, (id) => sim.players[id]?.p || sim.ball.p); band.event(e, sim); cheers(stands.event(e, sim), 0.05); },
+    ui(n) { if (awake()) cue({ k: 'u', n }); },
     update(dt, s) {
-      if (s.sim) sim = s.sim; if (!ctx || closed || !awake() || !sim) return;
-      view = view || {}; view.x = s.camera.x; view.y = s.camera.y; view.z = s.camera.z; view.yaw = s.camera.yaw;
-      const g = sim.game, title = s.screen === 'title', still = s.quiet;
-      const b = stands.update(still ? 0 : dt, sim, s.excitement);
-      if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { const c = stands.dead(sim); if (c && ctx.currentTime - (last['at' + c.clip] || -9) > 0.5) crowd(c.clip, c.gain, c.pick, c.wait); } lastPhase = g.phase; }
-      if (!still && !title && !s.film) { line(dt, s); feet(); } tape(s.paused ? null : s.film);
-      band.update(dt, sim, still || title); if ((tick = (tick + 1) % 5)) return; theme(title && !s.paused); if (!beds) return; // ten or so times a second is enough for the slow things
-      const t = ctx.currentTime; quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1; set(grass.gain, s.paused ? 0 : title ? 0.3 : 1, t); set(lift.gain, 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1), t); const wave = 1 + 0.07 * Math.sin(t * 0.7) + 0.05 * Math.sin(t * 1.9 + 1);
-      set(beds.quiet.g.gain, b.quiet * quiet * wave, t); set(beds.charged.g.gain, b.charged * quiet * wave * 0.9, t); set(beds.roar.g.gain, b.roar * quiet * (2 - wave) * 1.45, t); set(beds.roar.f.frequency, 2600 + 9000 * b.bright, t); set(beds.charged.f.frequency, 3000 + 7000 * b.bright, t);
-      const want = still || title ? 0 : b.chant;
-      if (want > 0.05 && !chantOn && sprites.crowd) { const a = play('crowd', 'defense', { loop: true, gain: 0, pan: -0.6, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0, pan: 0.6, wait: 0.026, bus: 'crowd', rank: 3 }); if (a && c) chantOn = [a, c]; }
-      if (chantOn) { for (const v of chantOn) v.g.gain.setTargetAtTime(want * 0.62, t, 0.25); if (want < 0.02) { for (const v of chantOn) { v.n.stop(t + 1); v.until = t + 1; } chantOn = null; } }
+      T += dt; if (s.sim) sim = s.sim; if (!awake() || !sim) return; view = view || {}; view.x = s.camera.x; view.y = s.camera.y; view.z = s.camera.z; view.yaw = s.camera.yaw;
+      const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !warm) { warm = 1; reel.load(); }
+      if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { cheers(stands.dead(sim), 0); if (chance(0.5) && !title) shout('after', defender(), 0.45, rnd(0.6, 1.4)); } lastPhase = g.phase; }
+      if (!still && !title && !s.film) { cadence(); feet(); people(b); referee(); } tape(s.paused ? null : s.film); for (let i = later.length - 1; i >= 0; i--) if (T >= later[i].at) { const l = later.splice(i, 1)[0]; cue(l.c); cue({ k: 't', s: r3(l.s) }); }
+      band.update(dt, sim, still || title); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
+      const want = title && !s.paused; if (want !== tune) { tune = want; cue({ k: 'm', on: want ? 1 : 0 }); }
+      const quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1, wave = 1 + 0.07 * Math.sin(T * 0.7) + 0.05 * Math.sin(T * 1.9 + 1); set('room', s.paused ? 0 : title ? 0.3 : 1); set('lift', 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1));
+      set('quiet', b.quiet * quiet * wave); set('charged', b.charged * quiet * wave * 0.9); set('roar', b.roar * quiet * (2 - wave) * 1.45); set('roarTop', 2600 + 9000 * b.bright); set('chargedTop', 3000 + 7000 * b.bright);
+      const loud = still || title ? 0 : b.chant; if (loud > 0.05 && !chantOn) { const a = play('crowd', 'defense', { loop: true, gain: 0.02, pan: -0.7, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0.02, pan: 0.7, wait: 0.026, bus: 'crowd', rank: 3 }); chantOn = a && c && [a, c]; }
+      if (chantOn) { const v = r3(loud * 0.62); if (loud < 0.02) { for (const c of chantOn) fade(c, 0.7); chantOn = null; } else if (Math.abs(v - chantOn[0].c.g) > 0.02) for (const c of chantOn) fade(c, 0.7, v); }
     },
-    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return live.length; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return loading; }, get output() { return out; }, get levels() { return beds && { quiet: beds.quiet.g.gain.value, charged: beds.charged.g.gain.value, roar: beds.roar.g.gain.value }; },
+    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return desk ? desk.voices : 0; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return desk && desk.loading; }, get output() { return desk && desk.out; }, get levels() { return desk && desk.beds && Object.fromEntries(level); },
   };
-  const set = (p, v, t) => p.setTargetAtTime(v, t, 0.12);
   return api;
 }
 
-/** The bowl: silence, two hard echoes from the stands, then a soft tail. */
-function bowl(ctx, len) {
-  const n = Math.floor(ctx.sampleRate * len), b = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = b.getChannelData(c); let lp = 0;
-    for (let i = 0; i < n; i++) { const t = i / ctx.sampleRate, k = 0.6 - 0.45 * (t / len); lp += k * ((Math.random() * 2 - 1) - lp); d[i] = t < 0.045 ? 0 : lp * Math.exp(-4.6 * t / len) * Math.min(1, (t - 0.045) * 20); }
-    for (const [at, g] of [[0.092 + 0.013 * c, 0.9], [0.171 - 0.017 * c, 0.6], [0.263 + 0.02 * c, 0.35]]) { const i = Math.floor(at * ctx.sampleRate); for (let j = 0; j < 40; j++) d[i + j] += g * Math.exp(-j / 9) * (Math.random() * 1.2 - 0.3); }
-  }
-  return b;
+/** What the referee says about the last flag, as clips of the recorded voices. */
+function penalty(sim, p) {
+  const g = sim.game, up = g.up, down = ['', 'First', 'Second', 'Third', 'Fourth'][up && up.down || 0], man = sim.players[p.who];
+  return ['ref/' + p.foul, man && 'ref/n' + man.num, 'ref/y' + ({ holding: 10, handsFaceO: 10, opi: 10, grounding: 10, blockBack: 10, roughPasser: 15, roughKicker: 15, faceMask: 15, horseCollar: 15, unnecessary: 15, kickCatch: 15, dpi: 0 }[p.foul] ?? 5), up && up.next === 'scrimmage' && 'ref/' + (up.first ? 'auto' : down)].filter(Boolean);
 }

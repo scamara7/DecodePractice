@@ -10,9 +10,8 @@ import { TEXELS } from './athlete-rig.js';
 import { looseCloth } from './athlete-mesh.js';
 import { headPaint, HAND } from './athlete-head.js';
 
-
-/** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
-const vertexHead = (paint, header) => /* glsl */`
+/** Skinning, body type and part switches. shadow: what only throws a shadow needs neither a face nor folds nor fingers, and is drawn several times. */
+const vertexHead = (paint, header, shadow = false) => /* glsl */`
 attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
 attribute vec2 aWho;       // row of this person, how far he lets the light through 0..1
 uniform highp sampler2D uBones, uLook, uHeads;
@@ -50,7 +49,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     vec3 d = (texelFetch(uHeads, ivec2(k, man), 0).rgb * 255.0 - 128.0) * ${f(0.032 / 127)};
     if (shod && head) d *= 1.0 - 0.6 * smoothstep(1.692, 1.672, p.y) * smoothstep(0.06, 0.09, p.z);         // the cup of the strap holds the chin
     bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
-    p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; if (!head) return;      // one cap fits every skull
+    p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; ${shadow ? 'return;' : 'if (!head) return;'}      // one cap fits every skull
     n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); if (!shod) athSky = texelFetch(uHeads, ivec2(k, 24), 0).r;
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
@@ -69,8 +68,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     }
   }
 }
-${looseCloth(paint)}
-${HAND}
+${shadow ? '' : looseCloth(paint) + HAND + `
 // The skeleton bends all fingers alike and in two places. A hand at rest closes from the little finger on, and every finger bends at its last joint too.
 void relax(inout vec3 p, inout vec3 n, int who) {
   float side = p.x < 0.0 ? -1.0 : 1.0; vec3 h = (vec3(abs(p.x), p.yz) - WRIST) * HAND_AXES; float t = clamp((h.x - 0.09) / 0.08, 0.0, 1.0); if (h.x < 0.096 || h.z > 0.066) return;
@@ -92,6 +90,7 @@ void unbutton(inout vec3 p, inout vec3 n) {
   float w = -1.75 * smoothstep(-0.004, 0.012, p.x - CUP.x); p = CUP + swing(p - CUP, UP, w); n = swing(n, UP, w);
   w = 1.35 * smoothstep(-0.012, 0.016, p.x - EAR.x + 0.4 * (p.z - EAR.z)); p = EAR + swing(p - EAR, DROP, -w); n = swing(n, DROP, -w);
 }
+`}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
@@ -102,10 +101,9 @@ void athlete() {
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
-  if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);
+  ${shadow ? '' : `if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);`}
   if (part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP} || part == ${paint.VISOR}) { const vec3 CHIN = vec3(0.0, 1.700, 0.085), SIZE = vec3(1.095, 1.075, 1.12); p = CHIN + (p - CHIN) * SIZE; n /= SIZE; }      // a real helmet is 26 centimetres wide and 31 long: it grows away from the chin, the paint stays where it is
-  loose(p, n, who, part);
-  athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
+  ${shadow ? '' : `loose(p, n, who, part); athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);`}
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];
@@ -223,9 +221,11 @@ export function noiseBlock() {
   const t = new THREE.Data3DTexture(d, NOISE, NOISE, NOISE); t.format = THREE.RedFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
-// The people stand where their bones say, so the matrices of the mesh are those of the camera. Fewer numbers to hand over: what does
-// not fit into the registers of a phone is read from memory at every corner, and that was two thirds of the work there.
+// The people stand where their bones say, so the matrices of the mesh are those of the camera, and of the camera only the numbers that
+// are not zero are read. What does not fit into the registers of a phone comes from memory at every corner: that was two thirds of the work there.
 const STILL = '#define modelMatrix mat4(1.0)\n#define modelViewMatrix viewMatrix\n#define normalMatrix mat3(viewMatrix)\n';
+const seen = (...rows) => `vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = vec4(${rows.join(', ')});`.replace(/P(\d)(\d)/g, 'projectionMatrix[$1][$2]');
+const LENS = seen('P00 * mvPosition.x + P20 * mvPosition.z', 'P11 * mvPosition.y + P21 * mvPosition.z', 'P22 * mvPosition.z + P32', '-mvPosition.z'), LAMP = seen('P00 * mvPosition.x + P30', 'P11 * mvPosition.y + P31', 'P22 * mvPosition.z + P32', '1.0');
 /** Questions about the part whose answer is known in this program. */
 const answered = (text, P, parts) => { const has = new Set(parts.map((n) => P[n])); return text.replace(/\bpart (==|!=) (\d+)/g, (m, op, n) => (has.has(+n) ? (parts.length > 1 ? m : String(op === '==')) : String(op === '!='))); };
 // A man who stands in the lens is drawn in dots.
@@ -286,7 +286,7 @@ function write(header, s, { parts, px, detail, thin, name }) {
     fragmentShader: swap(s.fragmentShader, { '#include <common>': `#include <common>\n${varyings(used)}\n${head}`, ...table }),
     vertexShader: swap(s.vertexShader, {
       '#include <common>': `#include <common>\n${STILL}${answered(vertexHead(P, header), P, parts)}\n${varyings(used)}`, ...skinned,
-      '#include <project_vertex>': `#include <project_vertex>\n ${used.map((n) => `${n} = ${CORNER[n]};`).join(' ')}`,
+      '#include <project_vertex>': `${LENS}\n ${used.map((n) => `${n} = ${CORNER[n]};`).join(' ')}`,
     }),
   };
   texts.set(name, out); return out;
@@ -308,12 +308,16 @@ export function athleteMaterials(header, uniforms, how) {
 }
 export const hairMaterial = (header, uniforms) => material(header, uniforms, { parts: ['HAIR', 'LOCKS'], px: 0, detail: 1, thin: false, name: 'men hair' });
 
-/** Material for shadow maps: the same body, no paint. */
+/** Material for shadow maps: the same body, no paint. OWN_CAMERA: somebody borrows it for a picture of his own (shade.js, motion.js). */
 export function athleteDepthMaterial(header, uniforms) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uBones: uniforms.uBones, uLook: uniforms.uLook, uHeads: uniforms.uHeads });
-    s.vertexShader = swap(s.vertexShader, { '#include <common>': `#include <common>\n${STILL}${vertexHead(header.paint, header)}`, '#include <begin_vertex>': 'athlete(); vec3 transformed = athPosition - normalize(athNormal) * 0.006;' });   // a little thinner than the man, so he does not speckle himself
+    s.vertexShader = swap(s.vertexShader, {
+      '#include <common>': `#include <common>\n${STILL}${vertexHead(header.paint, header, true)}`, '#include <begin_vertex>': 'athlete(); vec3 transformed = athPosition - normalize(athNormal) * 0.006;',      // a little thinner than the man, so he does not speckle himself
+      '#include <project_vertex>': `#ifdef OWN_CAMERA\n#include <project_vertex>\n#else\n${LAMP}\n#endif`, 'varying vec2 vHighPrecisionZW;': '', 'vHighPrecisionZW = gl_Position.zw;': '',
+    });
+    s.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }';      // the depth is all that counts, but the browser insists on a colour
   };
   return m;
 }

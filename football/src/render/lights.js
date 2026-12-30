@@ -106,6 +106,9 @@ export function createLights(renderer, scene, { config, group, colors }) {
   if (mapped) {
     key.castShadow = true; const s = key.shadow; s.mapSize.set(config.shadow, config.shadow); s.radius = config.shadowTaps > 8 ? 1.5 : 1.3; s.bias = -0.0006; s.normalBias = 0.022;
     Object.assign(s.camera, { left: -25, right: 25, top: 25, bottom: -25, near: 20, far: 130 }); s.camera.updateProjectionMatrix();
+    // three.js would add a colour picture nobody looks at and four bytes of depth where two hold a man's shadow to two millimetres: 18 MB on a phone, this way 7
+    const depthTexture = new THREE.DepthTexture(config.shadow, config.shadow, THREE.UnsignedShortType); depthTexture.compareFunction = THREE.LessEqualCompare; depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
+    s.map = new THREE.WebGLRenderTarget(config.shadow, config.shadow, { format: THREE.RedFormat, generateMipmaps: false, depthTexture });
   }
   renderer.shadowMap.enabled = mapped; renderer.shadowMap.type = THREE.PCFShadowMap;
 
@@ -158,7 +161,7 @@ export function createLights(renderer, scene, { config, group, colors }) {
       if (rim) { const side = (m[8] * field.uKeyDir.value.z - m[10] * field.uKeyDir.value.x) / l > 0 ? 1 : -1; rim.position.set((-m[8] + m[10] * side * 0.45) / l * 60, 46, (-m[10] - m[8] * side * 0.45) / l * 60).add(target.position); }
       shade.draw(camera, focus, casters);
     },
-    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); plate.geometry.dispose(); plate.material.dispose(); },
+    dispose() { env?.dispose(); scene.environment = null; shade.dispose(); key.shadow.map?.depthTexture.dispose(); key.shadow.map?.dispose(); envScene.children[0].geometry.dispose(); envScene.children[0].material.dispose(); key.dispose(); fill.dispose(); rim?.dispose(); plate.geometry.dispose(); plate.material.dispose(); },
   };
   return api;
 }

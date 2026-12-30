@@ -57,13 +57,23 @@ float touching(vec2 uv, float scale) { float l = log2(scale); return 1. - (1. - 
 // red: highest, green: lowest (upside down), blue: something is here, alpha: it is down in the grass
 const SLAB_FRAGMENT = `varying float vTall; void main() { float v = sqrt(clamp(vTall / ${TOP.toFixed(2)}, 0., 1.)); gl_FragColor = vec4(v, 1. - v, 1., smoothstep(.0, 1., (.15 - vTall) / .12)); }`;
 const SLAB = { side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, toneMapped: false };
+// what stripMatrices() leaves at zero is not read: a man has too many numbers for the registers of a phone anyway
+const FROM_ABOVE = /* glsl */`vec4 mvPosition = vec4(transformed, 1.);
+  #ifdef USE_BATCHING
+  mvPosition = batchingMatrix * mvPosition;
+  #endif
+  #ifdef USE_INSTANCING
+  mvPosition = instanceMatrix * mvPosition;
+  #endif
+  mvPosition = modelMatrix * mvPosition; vTall = mvPosition.y;
+  gl_Position = vec4(${[0, 1, 3].map((r) => `projectionMatrix[0][${r}] * mvPosition.x + projectionMatrix[2][${r}] * mvPosition.z + projectionMatrix[3][${r}]`).join(', ').replace(/, (?=[^,]*$)/, ', 0., ')});`;
 let serial = 0;
 /** The caster's own shadow material (it knows how the body bends), rewritten to leave lowest and highest point behind. */
 function slabMaterial(source, shoes) {
-  const m = new THREE.MeshDepthMaterial(SLAB), id = serial++;
+  const m = new THREE.MeshDepthMaterial(SLAB), id = serial++; m.defines = { OWN_CAMERA: 1 };
   m.onBeforeCompile = (s, r) => {
     source?.onBeforeCompile(s, r); if (s.uniforms.uBones) shoes.uniforms.uBones.value = s.uniforms.uBones.value;
-    s.vertexShader = 'varying float vTall;\n' + s.vertexShader.replace('#include <project_vertex>', 'vTall = (modelMatrix * vec4(transformed, 1.0)).y;\n#include <project_vertex>'); s.fragmentShader = SLAB_FRAGMENT;
+    s.vertexShader = 'varying float vTall;\n' + s.vertexShader.replace('#include <project_vertex>', FROM_ABOVE).replace(/varying vec2 vHighPrecisionZW;|vHighPrecisionZW = gl_Position.zw;/g, ''); s.fragmentShader = SLAB_FRAGMENT;
   };
   m.customProgramCacheKey = () => `slab ${id}`; return m;
 }

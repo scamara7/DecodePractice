@@ -158,8 +158,9 @@ float armCoord(vec3 p) {
 vec2 legCoord(vec3 p) {
   float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2), t = dot(p - LEG1, (LEG2 - LEG1) / b), h = min(dot(p - LEG0, (LEG1 - LEG0) / a), a);
   vec3 r = p - (t > 0.0 ? mix(LEG1, LEG2, min(t / b, 1.0)) : mix(LEG0, LEG1, h / a));
-  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * min(length(r.xz), 0.10);
-  return vec2(t > 0.0 ? a + t : h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
+  h = t > 0.0 ? a + t : h;
+  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * (0.100 - 0.026 * smoothstep(0.20, 0.44, h) - 0.022 * smoothstep(0.55, 0.85, h));      // by a round leg, not by the bumps of the pads: stripes and straps run smoothly
+  return vec2(h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
 }
 
 // Tilts the normal by a height in metres given at every pixel (Mikkelsen, 'Bump mapping unparametrized surfaces').
@@ -192,6 +193,7 @@ void uniformPaint(inout Paint o) {
 
   Where w = Where(p, bn, q0, u, v, side, ax, seed, near, px, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
   ${parts.map((n, i) => (i < parts.length - 1 ? `if (part == ${P[n]}) ` : '') + `paint${PAINT[n]}(o, w);`).join(' else ')}
+  if (o.sheen > 0.0) o.color *= 1.0 - 0.22 * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture
   float soil = w.soil, spot = w.spot;
 
   // grass and mud: caught on the parts that hit the ground first, more with every fall
@@ -254,6 +256,8 @@ function write(header, s, { parts, px, detail, thin, name }) {
           ${veil} return;
         }
         Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt); diffuseColor.rgb = pt.color;`,
+    // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
+    '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     // last of all, so that the slopes of what is painted are still those of a whole surface
     '#include <dithering_fragment>': `#include <dithering_fragment>\n${veil}`,
     '#include <roughnessmap_fragment>': 'float roughnessFactor = clamp(pt.rough, 0.04, 1.0);',
@@ -269,6 +273,8 @@ function write(header, s, { parts, px, detail, thin, name }) {
         #ifdef USE_ENVMAP
         if (pt.coat > 0.0) { vec3 smooth_ = normalize(mix(normalize(vNormal), normal, 0.35)); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, smooth_, 0.05) * (0.04 + 0.96 * pow(1.0 - saturate(dot(smooth_, geometryViewDir)), 5.0)) * pt.coat * sky; }
         #endif
+        // what the grass throws back is green, but a white leg stays white in its shade
+        const vec3 EYE = vec3(0.30, 0.59, 0.11); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * dot(reflectedLight.indirectDiffuse, EYE) / max(dot(diffuseColor.rgb, EYE), 1e-3), 0.6);
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;

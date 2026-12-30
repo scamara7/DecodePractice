@@ -29,17 +29,19 @@ FINE_OUT, FINE = os.path.join(rig.ROOT, 'assets/models/athlete-fine.bin'), dict(
 CENTRE, REACH, MORPH = (0.0, 0.95, 0.0), 1.0, 0.12
 
 
-def fan(v, tri, inset, depth):
-    """Turn the open edges in: a rolled edge and a band of inside cloth, so nobody looks through a sleeve."""
+def fan(v, tri, inset, depth, edge):
+    """Turn the open edges in: a rolled edge and a band of inside cloth, so nobody looks through a sleeve. edge: see Part."""
     n = F.vertex_normals(v, tri)
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     key = np.sort(e, 1)
     u, inv, c = np.unique(key[:, 0] * len(v) + key[:, 1], return_inverse=True, return_counts=True)
-    b = e[c[inv] == 1]
+    kind = edge(v)
+    open_ = (c[inv] == 1) & (kind[e] > 0).all(1)
+    b = e[open_]
     ids = np.unique(b)
     # inward direction along the cloth: away from the edge, averaged over the triangles that own it
     opp = np.zeros_like(v)
-    own = np.concatenate([tri[:, 2], tri[:, 0], tri[:, 1]])[c[inv] == 1]
+    own = np.concatenate([tri[:, 2], tri[:, 0], tri[:, 1]])[open_]
     for k in (0, 1):
         np.add.at(opp, b[:, k], v[own] - v[b[:, k]])
     opp -= n * np.einsum('ij,ij->i', opp, n)[:, None]
@@ -51,6 +53,8 @@ def fan(v, tri, inset, depth):
         s = opp.copy()
         np.add.at(s, b[:, 0], opp[b[:, 1]]); np.add.at(s, b[:, 1], opp[b[:, 0]])
         opp = s / np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-9)
+    hang = kind == 2      # the bag of a jersey: its end looks down, so the band goes up behind it and the edge toward the man
+    n, opp = np.where(hang[:, None], v * [1, 0, 1] / np.linalg.norm(v[:, [0, 2]], axis=1, keepdims=True), n), np.where(hang[:, None], [0, 1, 0], opp)
     r1 = v[ids] - n[ids] * inset
     r2 = v[ids] - n[ids] * inset * 1.8 + opp[ids] * depth
     n0 = len(v)
@@ -221,7 +225,7 @@ def level(part, l, binder, fine=0):
     m = part.m[:, i[:, 0]]
     inside = np.zeros(len(v))
     if part.hem and l < 2:
-        v2, tri, src, inside = fan(v, tri, 0.0030, part.hem)
+        v2, tri, src, inside = fan(v, tri, 0.0030, part.hem, part.edge)
         n2 = n[src]
         n2[inside > 0.5] *= -1
         n, uv, W, m, v = n2, uv[src], W[src], m[:, src], v2

@@ -3,6 +3,7 @@ it. parts() returns {name: Part}; export.py thins them out, binds them to the sk
 import json
 import os
 import numpy as np
+from scipy.spatial import cKDTree
 import cloth
 import field as F
 import helmet as H
@@ -21,11 +22,12 @@ HEM = PN.HEM
 
 class Part:
     """v, tri: the detailed mesh. paint: id. uv: two painting coordinates in metres (see the shader). tris: triangle
-    budget for the three levels of detail. fine: triangles of the extra level that only big screens load (cloth and shoes). bind: how it follows the skeleton. hem: depth of the turned-in edge."""
+    budget for the three levels of detail. fine: triangles of the extra level that only big screens load (cloth and shoes). bind: how it follows the skeleton. hem: depth of the turned-in edge.
+    edge: says for points on an open edge what becomes of it: 1 turned in, 2 the same for one that hangs free, 0 nothing, it lies under the belt."""
 
-    def __init__(self, v, tri, paint, uv, tris, bind='body', hem=0.0, levels=None, morph=1.0):
+    def __init__(self, v, tri, paint, uv, tris, bind='body', hem=0.0, levels=None, morph=1.0, edge=None):
         self.v, self.tri, self.paint, self.uv = np.asarray(v, float), np.asarray(tri), paint, np.asarray(uv, float)
-        self.tris, self.bind, self.hem, self.levels, self.morph = tris, bind, hem, levels, morph
+        self.tris, self.bind, self.hem, self.levels, self.morph, self.edge = tris, bind, hem, levels, morph, edge
 
 
 _body = np.load(os.path.join(WORK, 'body.npz'))
@@ -115,7 +117,7 @@ def ripped():
     for k in w:
         for _ in range(6):
             w[k] = 0.5 * w[k] + 0.5 * (adj @ w[k])
-    return body.warp(h, w, None)
+    return body.warp(h, w, body.adjacency(QUADS, body.NB))
 
 
 def arms():
@@ -202,6 +204,32 @@ def tuck(v, top):
     return v
 
 
+def bags(v):
+    """1 in front, where a jersey hangs over the waistband, 0 behind, where it goes into the pants."""
+    return 1 - pads.ramp(np.abs(np.arctan2(v[:, 0], v[:, 2] + 0.01)), 0.95, 1.65)
+
+
+def over_belt(v, h):
+    """Leads the lower end of a jersey: in front the bag lies outside the waistband with its hem against the pants, behind the
+    cloth is tucked in and rolls over the belt."""
+    g, s = _hips()
+    d, w, k = g.sample(s, v), pads.ramp(np.abs(v[:, 1] - waist(v) + 0.004), 0.050, 0.028), bags(v)
+    out = v + g.gradient(s, v) * (np.maximum(0.0115 + 0.0035 * pads.ramp(h, 1.040, 1.050) - d, 0) * w)[:, None]
+    return tuck(v, waist(v) + 0.004) * (1 - k)[:, None] + out * k[:, None]
+
+
+def edge_shirt(v):
+    return np.where(v[:, 1] > 1.15, 1, 0)
+
+
+def edge_jersey(v):
+    return np.where(v[:, 1] > 1.15, 1, np.where(bags(v) > 0.1, 2, 0))
+
+
+def edge_legs(v):
+    return np.where(v[:, 1] < 0.80, 1, 0)
+
+
 def draped(name):
     """A garment with its big folds only and the same without any, so that both are cut alike."""
     j = np.load(os.path.join(WORK, name + '_sim.npz'))
@@ -218,12 +246,14 @@ def jersey():
         k = w > 0
         gap = g.sample(d, x[k])
         x[k] -= g.gradient(d, x[k]) * ((gap - 0.0065) * w[k] * np.where(gap > 0.0065, 0.75, 1.0))[:, None]
-    f = np.minimum(v[:, 1] - 0.995, v[:, 1] - waist(v) + 0.030)
-    m, tri = cut(np.hstack([v, loose]), tri, f)
+    # Cut off at the end: in front at the lowest point of the bag (h: how high the cloth was before it sagged), behind inside the pants.
+    h = np.load(os.path.join(WORK, 'jersey_sim.npz'))['start'][:, 1:2]
+    k = bags(v)
+    m, tri = cut(np.hstack([v, loose, h]), tri, (h[:, 0] - 1.040) * k + (v[:, 1] - waist(v) + 0.012) * (1 - k))
     m, tri = cloth.largest_piece(m, tri)
-    v, loose = (tuck(x.copy(), waist(x) + 0.004) for x in (m[:, :3], m[:, 3:]))
+    v, loose = (over_belt(x.copy(), m[:, 6]) for x in (m[:, :3], m[:, 3:6]))
     neck = np.where((v[:, 1] > 1.46) & (np.abs(v[:, 0]) < 0.17), np.clip(pads.collar(v[:, 0], v[:, 1], v[:, 2]), 0, 0.05), 0.05)
-    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 400), 'jersey', hem=0.012)
+    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 400), 'jersey', hem=0.012, edge=edge_jersey)
     p.loose = loose
     return p
 
@@ -255,7 +285,7 @@ def pants():
     u, seam = leg_coord(v)
     # behind the knee the cloth is squeezed when he runs: folds that are there already would cross each other
     loose = loose + (v - loose) * (np.exp(-((u - 0.455) / 0.075) ** 2) * pads.ramp(v[:, 2], 0.030, -0.020))[:, None]
-    p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 820, 300), 'legs', hem=0.012)
+    p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 820, 300), 'legs', hem=0.012, edge=edge_legs)
     p.loose = loose
     return p
 
@@ -290,7 +320,7 @@ def belt():
         front = rows[2][0]
         if l != 2:
             for x, k in ((0.0075, 1.0), (-0.0085, 0.82)):
-                bow = np.array([[x * 0.4, -0.002, 0.0006], [x * 1.1, -0.012, 0.0045], [x * 1.4, -0.040 * k, 0.0060], [x * 1.9, -0.075 * k, 0.0085], [x * 1.5, -0.105 * k, 0.0125]])
+                bow = np.array([[x * 0.4, -0.004, -0.0060], [x * 1.1, -0.018, -0.0050], [x * 1.4, -0.044, 0.0030], [x * 1.9, -0.044 - 0.040 * k, 0.0070], [x * 1.5, -0.044 - 0.070 * k, 0.0110]])      # they come out from under the hem of the jersey
                 a, t = tube(front + bow, 0.0024, (5, 3, 0, 6)[l], (9, 4, 0, 16)[l])
                 tri = np.concatenate([tri, t + len(v)])
                 v, uv = np.concatenate([v, a]), np.concatenate([uv, np.stack([np.ones(len(a)), a[:, 1] - front[1]], 1)])
@@ -301,22 +331,25 @@ def belt():
 
 
 def towel():
-    """A hand towel hung over the waistband: gathered where it is tucked in, falling in pleats, one corner lower than the other."""
-    z = cached('belt').front[2] + 0.004
+    """A hand towel that comes out from under the jersey: gathered where it is tucked in, falling in pleats over the thigh board,
+    one corner lower than the other."""
+    q = cached('pants').v
+    q = q[(q[:, 2] > 0.02) & (np.abs(q[:, 0]) < 0.16) & (q[:, 1] > 0.72)]
+    near = cKDTree(q[:, :2])
     lv = []
     for nx, ny in ((7, 8), (4, 5), (3, 3), (25, 27)):
-        v, tri = [], []
-        for j in range(ny):
-            t = j / (ny - 1)
-            for i in range(nx):
-                s = i / (nx - 1) - 0.5
-                pleat = np.sin(s * 15.0 + 0.7 + 0.5 * np.sin(t * 3)) * 0.0085 * (0.35 + t) * (1 - 0.35 * t) + 0.004 * np.sin(s * 31.0 + t * 4.0) * (0.3 + 0.7 * (1 - t))
-                v.append([0.062 + s * (0.056 + 0.034 * t ** 0.7) - 0.006 * t, 1.030 - (0.245 + 0.030 * s + 0.010 * np.sin(s * 9)) * t, z - 0.018 * (s + 0.5) + 0.020 * np.sin(t * 2.4) + pleat])
+        tri = []
+        t, s = np.linspace(0, 1, ny)[:, None], np.linspace(-0.5, 0.5, nx)[None]
+        x, y = 0.062 + s * (0.056 + 0.034 * t ** 0.7) - 0.006 * t, 1.012 - (0.227 + 0.030 * s + 0.010 * np.sin(s * 9)) * t
+        lies = q[near.query(np.stack([x, y], 2), k=12)[1], 2].max(2) + 0.0005 + 0.006 * np.minimum(1, t * 7.5)
+        lies = np.maximum.accumulate(lies)      # it falls straight down from whatever sticks out
+        pleat = (1 + np.sin(s * 15.0 + 0.7 + 0.5 * np.sin(t * 3))) * 0.0075 * (0.35 + t) * (1 - 0.35 * t) + 0.003 * (1 + np.sin(s * 31.0 + t * 4.0)) * (0.3 + 0.7 * (1 - t))
+        v = np.stack([x + 0 * t, y, lies + pleat * np.minimum(1, 0.10 + 4 * t)], 2).reshape(-1, 3)
         for j in range(ny - 1):
             for i in range(nx - 1):
                 a = j * nx + i
                 tri += [[a, a + nx, a + 1], [a + 1, a + nx, a + nx + 1]]
-        v, tri = np.array(v), np.array(tri)
+        tri = np.array(tri)
         w = np.concatenate([v, v - F.vertex_normals(v, tri) * 0.0035])
         n = len(v)
         edge = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
@@ -703,7 +736,7 @@ def shirt():
     fold = np.sin((v[:, 1] * 0.9 + np.abs(v[:, 0]) * 0.8) * 90 + v[:, 2] * 25) * 0.0026 * pads.ramp(v[:, 1], 1.30, 1.12)
     v = crumple(v + n * fold[:, None], tri, 0.0012)
     v = tuck(v, waist(v) + 0.004)
-    p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 740, 330), 'shirt', hem=0.012)
+    p = Part(v, tri, SHIRT, np.stack([pads_along(v), np.full(len(v), 0.05)], 1), (2000, 740, 330), 'shirt', hem=0.012, edge=edge_shirt)
     # the collar: up along the neck and turned down, open in front, its points lying on the chest
     a = np.radians(np.linspace(9, 351, 37))
     rows = []
@@ -739,7 +772,7 @@ def slacks():
     f = np.sin(a * 85 + v[:, 2] * 30) * 0.0050 * np.exp(-((a - 0.41) / 0.05) ** 2) + np.sin(a * 80 + p * 40) * 0.0030 * np.exp(-(a / 0.07) ** 2)
     v = crumple(v + n * f[:, None], tri, 0.0014)
     u, seam = leg_coord(v)
-    return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012)
+    return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012, edge=edge_legs)
 
 
 def cap():
@@ -799,7 +832,6 @@ def _out(p, mesh, gap):
 def locks():
     """Dreadlocks. Those of the nape fall out of the helmet onto the shoulders, those of the crown are for bare heads.
     uv: 0..1 from root to tip, number of the lock / 100, crown: + 1."""
-    from scipy.spatial import cKDTree
     solid = []
     for m in (cached('jersey'), None):
         v, tri = (BODY, BTRI) if m is None else (m.v, m.tri)
@@ -919,7 +951,7 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, crumple) + ((ripped,) if name == 'arms' else (hairline, _out, cap, head) if name in ('hair', 'locks', 'headset') else ())) + repr((WIRES, UPRIGHT, STRAPS))
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, bags, over_belt, tube, screw, mask_level, thin, foot_field, shoe_panels, crumple) + ((ripped,) if name == 'arms' else (pants,) if name == 'towel' else (hairline, _out, cap, head) if name in ('hair', 'locks', 'headset') else ())) + repr((WIRES, UPRIGHT, STRAPS))
     files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [H.__file__ if name in ('shell', 'mask', 'strap', 'visor') else pads.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')

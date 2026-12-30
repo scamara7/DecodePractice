@@ -202,7 +202,7 @@ export class Show {
   /** Where to stand for a picture of one man now, with room for the card. */
   portrait(id, avoid = null, group = false, low = false) {
     const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, r = group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8];
-    const now = this.bodies(), yaw = up ? facing(W) : null, moments = [{ h, yaw, men: now, w: 0.8 }]; for (const u of AHEAD) moments.push({ h: this.later(id, u, now), yaw: null, men: now.map((m, i) => this.later(i, u, now)), w: 0.4 });
+    const now = this.bodies(), yaw = up ? app.session.sim.players[id]?.act?.yaw ?? facing(W) : null, moments = [{ h, yaw, men: now, w: 0.8 }]; for (const u of AHEAD) moments.push({ h: this.later(id, u, now), yaw: null, men: now.map((m, i) => this.later(i, u, now)), w: 0.4 });
     const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, heights: low ? [0.85, 1.25, 1.9] : group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); // low: the crowd behind him, not the paint under him
     if (!L) return null;
     this.frame(L, up, group); return L;

@@ -156,8 +156,9 @@ float armCoord(vec3 p) {
 vec2 legCoord(vec3 p) {
   float a = distance(LEG0, LEG1), b = distance(LEG1, LEG2), t = dot(p - LEG1, (LEG2 - LEG1) / b), h = min(dot(p - LEG0, (LEG1 - LEG0) / a), a);
   vec3 r = p - (t > 0.0 ? mix(LEG1, LEG2, min(t / b, 1.0)) : mix(LEG0, LEG1, h / a));
-  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * min(length(r.xz), 0.10);
-  return vec2(t > 0.0 ? a + t : h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
+  h = t > 0.0 ? a + t : h;
+  float around = atan(r.z - 0.10 * r.x, r.x + 0.10 * r.z) * (0.100 - 0.026 * smoothstep(0.20, 0.44, h) - 0.022 * smoothstep(0.55, 0.85, h));      // by a round leg, not by the bumps of the pads: stripes and straps run smoothly
+  return vec2(h, mix(around, p.z - 0.012, smoothstep(0.95, 1.01, p.y)));
 }
 
 // Tilts the normal by a height in metres given at every pixel (Mikkelsen, 'Bump mapping unparametrized surfaces').
@@ -176,9 +177,9 @@ ${headPaint(P, head)}
 
 const PAINT = { SKIN: 'Skin', JERSEY: 'Jersey', PANTS: 'Pants', SLACKS: 'Pants', SOCK: 'Sock', SHOE: 'Cleat', SHELL: 'Shell', MASK: 'Mask', STRAP: 'Strap', VISOR: 'Visor', BELT: 'Belt', EYE: 'Eye', TOWEL: 'Towel', CAP: 'Cap', SHIRT: 'Shirt', HEADSET: 'Headset', HAIR: 'Hair', LOCKS: 'Locks' };
 /** The paint of one program: where on the man the pixel lies, the paint of its part, then dirt and rain.
- *  px: metres of him under a pixel, or 0 to measure it. A man who is not close has no stitches, and his folds are the only thing on him with a depth. */
+ *  px: metres of him under a pixel, or 0 to measure it. up: 1 where he faces the sky. A man who is not close has no stitches, and his folds are the only thing on him with a depth. */
 const uniformPaint = (P, parts, px) => /* glsl */`
-void uniformPaint(inout Paint o) {
+void uniformPaint(inout Paint o, float up) {
   vId = ivec2(vWho + 0.5); ${parts.length > 1 ? 'int part = vId.x;' : `const int part = ${P[parts[0]]};`}
   vec3 p = vBind, bn = normalize(vBindNormal);
   float u = vPaint.x, v = vPaint.y, side = sign(p.x), ax = abs(p.x), seed = slot(${SLOT.extra}).y;
@@ -190,20 +191,25 @@ void uniformPaint(inout Paint o) {
 
   Where w = Where(p, bn, q0, u, v, side, ax, seed, near, px, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
   ${parts.map((n, i) => (i < parts.length - 1 ? `if (part == ${P[n]}) ` : '') + `paint${PAINT[n]}(o, w);`).join(' else ')}
+  if (o.sheen > 0.0) o.color *= 1.0 - 0.22 * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture
   float soil = w.soil, spot = w.spot;
 
   // grass and mud: caught on the parts that hit the ground first, more with every fall
   if (soil > 0.0 && wear.x + wear.y > 0.0) {
     float n = noise3(p * 11.0 + seed * 40.0) * 0.55 + noise3(p * vec3(60.0, 18.0, 60.0) + seed * 9.0) * 0.45, where = soil * (0.30 + 0.90 * spot);
     float green = smoothstep(1.0 - wear.x * where, 1.35 - wear.x * where * 0.8, n + 0.28), brown = smoothstep(1.0 - wear.y * where, 1.25 - wear.y * where * 0.7, 1.10 - n + 0.10 * noise3(p * 90.0));
-    o.color = mix(o.color, o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);
+    o.color = mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), green * 0.80);      // he gets up white from a field of snow
     o.color = mix(o.color, vec3(0.085, 0.052, 0.028) * (0.7 + 0.6 * noise3(p * 70.0)), brown * 0.85); o.rough = mix(o.rough, 0.92, max(green * 0.5, brown)); o.metal *= 1.0 - brown;
   }
-  // rain: soaked cloth is darker and shines a little, skin and shells run with water
-  if (uWet > 0.0) {
-    float cloth = o.sheen > 0.0 ? 1.0 : 0.0, soak = uWet * (0.65 + 0.5 * smoothstep(0.35, 0.65, noise3(p * 7.0 + seed * 20.0)));
+  // rain: soaked cloth is darker and shines a little, skin and shells run with water. Below 0: snow, which wets a man less
+  if (uWet != 0.0) {
+    float cloth = o.sheen > 0.0 ? 1.0 : 0.0, soak = max(uWet, -0.35 * uWet) * (0.65 + 0.5 * smoothstep(0.35, 0.65, noise3(p * 7.0 + seed * 20.0)));
     o.color *= 1.0 - 0.36 * soak * cloth; o.rough = mix(o.rough, mix(0.12, 0.40, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak;
-    if (cloth < 0.5) o.height += uDetail * near * uWet * smoothstep(0.62, 0.72, noise3(p * 260.0)) * 0.0010;
+    if (cloth < 0.5) o.height += uDetail * near * soak * smoothstep(0.62, 0.72, noise3(p * 260.0)) * 0.0010;
+    if (uWet < 0.0) {   // a dusting where it falls from above: on shoulders, on the back of a man in his stance, a little on the shell; on skin it melts
+      float lies = smoothstep(0.74, 1.12, up + 0.6 * noise3(p * 24.0 + seed * 5.0) - 0.30) * (0.35 + 0.65 * smoothstep(0.25, 0.80, noise3(p * 95.0 + seed * 30.0))) * mix(0.30, 0.62, cloth) * (1.0 - o.skin) * -uWet;
+      o.color = mix(o.color, vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, 0.85, lies); o.metal *= 1.0 - lies; o.coat *= 1.0 - lies;
+    }
   }
 }
 `;
@@ -253,7 +259,9 @@ function write(header, s, { parts, px, detail, thin, name }) {
           #include <fog_fragment>
           ${veil} return;
         }
-        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt); diffuseColor.rgb = pt.color;`,
+        Paint pt = Paint(vec3(1.0), 0.8, 0.0, 0.0, 0.0, 0.0, vec2(0.0), 1.0, vec3(0.0), 0.0); uniformPaint(pt, dot(normalize(vNormal), viewMatrix[1].xyz)); diffuseColor.rgb = pt.color;`,
+    // the soft edge of a shadow without the library's noise, which shows as dots on white cloth
+    '#include <shadowmap_pars_fragment>': THREE.ShaderChunk.shadowmap_pars_fragment.replace('interleavedGradientNoise( gl_FragCoord.xy ) * PI2', '0.6'),
     // last of all, so that the slopes of what is painted are still those of a whole surface
     '#include <dithering_fragment>': `#include <dithering_fragment>\n${veil}`,
     '#include <roughnessmap_fragment>': 'float roughnessFactor = clamp(pt.rough, 0.04, 1.0);',
@@ -269,6 +277,8 @@ function write(header, s, { parts, px, detail, thin, name }) {
         #ifdef USE_ENVMAP
         if (pt.coat > 0.0) { vec3 smooth_ = normalize(mix(normalize(vNormal), normal, 0.35)); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, smooth_, 0.05) * (0.04 + 0.96 * pow(1.0 - saturate(dot(smooth_, geometryViewDir)), 5.0)) * pt.coat * sky; }
         #endif
+        // what the grass throws back is green, but a white leg stays white in its shade
+        const vec3 EYE = vec3(0.30, 0.59, 0.11); reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, diffuseColor.rgb * dot(reflectedLight.indirectDiffuse, EYE) / max(dot(diffuseColor.rgb, EYE), 1e-3), 0.6);
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;

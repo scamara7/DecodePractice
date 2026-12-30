@@ -12,7 +12,7 @@ import { box, free, nearest } from './places.js';
 import { padGlyph, keyGlyph, badged } from './prompts.js';
 
 /** The button that throws to a man, for whatever is in the player's hands. */
-export const manGlyph = (env, x) => { const id = `man${env.device === 'pad' ? x.man : x.order}`; return env.device === 'touch' || env.device === 'pad' && !x.man ? `<b class="rd-n">${x.order || ''}</b>` : env.device === 'pad' ? padGlyph(env.pads[id], env.brand) : keyGlyph(env.keys[id]); };
+export const manGlyph = (env, x) => { const id = `man${x.man}`; return env.device === 'touch' || !x.man ? `<b class="rd-n">${x.order || ''}</b>` : env.device === 'pad' ? padGlyph(env.pads[id], env.brand) : keyGlyph(env.keys[id]); };
 
 const POOL = 7;
 const JAW = 13; // px of travel at 1rem = 16px

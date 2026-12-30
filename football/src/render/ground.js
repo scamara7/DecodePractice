@@ -3,14 +3,14 @@
 // ribbon mesh for curved paths. Two draw calls however much is shown.
 import * as THREE from 'three';
 
-const KIND = { zone: 0, disc: 1, ring: 2, line: 3, arrow: 4, chevron: 5, glow: 6, cone: 7 };
+const KIND = { zone: 0, disc: 1, ring: 2, line: 3, arrow: 4, chevron: 5, glow: 6, cone: 7, arc: 8 };
 const MAX = 160;
 
 const VERT = /* glsl */`
 attribute vec4 iPos;    // x, z, half width, half length
 attribute vec4 iDir;    // cos, sin, kind, p
 attribute vec4 iCol;
-attribute vec4 iEx;     // line width, dash length, phase, corner radius
+attribute vec4 iEx;     // line width, dash length, phase, corner radius (of a line: how much the grass shows through)
 uniform float uLift;
 varying vec2 vP; varying vec2 vH; varying vec4 vC; varying vec4 vE; varying float vK; varying float vPar;
 #include <common>
@@ -40,11 +40,13 @@ void main(){
     float t = atan(vP.x, vP.y) / 6.2831853 + 0.5; if (vPar < 0.999) a *= mix(0.22, 1.0, step(t, vPar));
     if (vE.y > 0.0) a *= smoothstep(0.35, 0.65, abs(fract(t * vE.y + uTime * 0.25) - 0.5) * 2.0);
   } else if (k == 3) { float d = box(vP, vec2(w * 0.5, vH.y), w * 0.5); a = smoothstep(px, -px, d);
+    a *= 1.0 - vE.w * clamp(1.6 - px * 30.0, 0.0, 1.0) * fract(sin(dot(floor(vP * vec2(44.0, 26.0)), vec2(12.9898, 78.233))) * 43758.5453); // blades of grass stand in it
     if (vE.y > 0.0) { float s = abs(fract((vP.y + vE.z) / vE.y) - 0.5) * vE.y; a *= smoothstep(px, -px, s - vE.y * 0.29); }
   } else if (k == 4) { // arrow head pointing along +y
     vec2 p = vP; float d = max(abs(p.x) * 0.86 + p.y * 0.5 - vH.x * 0.5, -p.y - vH.x * 0.5); a = smoothstep(px, -px, d);
   } else if (k == 5) { vec2 p = vP; p.y = mod(p.y - uTime * vE.z + vE.y * 40.0, vE.y) - vE.y * 0.5; float d = abs(p.y + abs(p.x) * 0.7) - w; a = smoothstep(px, -px, max(d, abs(p.x) - vH.x)); a *= smoothstep(-vH.y, -vH.y + 1.0, vP.y) * smoothstep(vH.y, vH.y - 1.0, vP.y);
   } else if (k == 7) { float y = vP.y / vH.y * 0.5 + 0.5; a = smoothstep(vH.x * y, vH.x * y * 0.3, abs(vP.x)) * smoothstep(0.02, 0.2, y) * smoothstep(1.0, 0.72, y); // a beam: narrow at -y, soft at its sides
+  } else if (k == 8) { float d = length(vP) - vH.x + w * 0.5, t = abs(atan(vP.x, vP.y)) / 3.14159265; a = smoothstep(px, -px, abs(d) - w * 0.5) * smoothstep(vPar, vPar * 0.55, t); // a piece of a ring, in the middle of it its direction
   } else { float d = length(vP / vH); a = pow(max(0.0, 1.0 - d), 1.6); }
   a *= vC.a; if (a < 0.004) discard;
   gl_FragColor = vec4(vC.rgb * uGain, a);
@@ -86,15 +88,17 @@ export class GroundGraphics {
   }
   begin(time) { this.n = 0; this.v = 0; this.ni = 0; this.uniforms.uTime.value = time; }
 
-  add(kind, x, z, hw, hl, color, alpha, { yaw = 0, width = 0.12, dash = 0, phase = 0, radius = 0.6, part = 1 } = {}) {
+  add(kind, x, z, hw, hl, color, alpha, { yaw = 0, width = 0.12, dash = 0, phase = 0, radius = 0.6, part = 1, grass = 0 } = {}) {
     if (this.n >= MAX) return; const i = this.n++ * 4; _c.set(color);
     this.P[i] = x; this.P[i + 1] = z; this.P[i + 2] = hw; this.P[i + 3] = hl;
     this.D[i] = Math.cos(yaw); this.D[i + 1] = Math.sin(yaw); this.D[i + 2] = KIND[kind]; this.D[i + 3] = part;
     this.C[i] = _c.r; this.C[i + 1] = _c.g; this.C[i + 2] = _c.b; this.C[i + 3] = alpha;
-    this.E[i] = width; this.E[i + 1] = dash; this.E[i + 2] = phase; this.E[i + 3] = radius;
+    this.E[i] = width; this.E[i + 1] = dash; this.E[i + 2] = phase; this.E[i + 3] = kind === 'line' ? grass : radius;
   }
   zone(x, z, w, h, color, alpha = 0.5) { this.add('zone', x, z, w, h, color, alpha, { width: 0.16, radius: Math.min(w, h) * 0.35 }); }
   ring(x, z, r, color, alpha = 1, o) { this.add('ring', x, z, r, r, color, alpha, o); }
+  /** A piece of a ring in the direction yaw; part: how much of the way round, 0..1. */
+  arc(x, z, r, yaw, part, color, alpha = 1, width = 0.14) { this.add('arc', x, z, r, r, color, alpha, { yaw, part, width }); }
   disc(x, z, r, color, alpha = 1) { this.add('disc', x, z, r, r, color, alpha); }
   glow(x, z, r, color, alpha = 0.5) { this.add('glow', x, z, r, r, color, alpha); }
   line(x0, z0, x1, z1, color, alpha = 1, o = {}) {

@@ -17,7 +17,7 @@
 // held longer the ball comes harder, and pulled aside before it lifts the finger says where in front of him. "Pro passing" is
 // the other way: look at a man, wind up on one button, let go.
 
-import { PAD, awake, loadKeys, loadPads } from './bindings.js';
+import { PAD, awake, controlFor, loadKeys, loadPads } from './bindings.js';
 import { loadSettings } from '../config.js';
 import { feelOf, TICK } from './feel.js';
 
@@ -68,7 +68,7 @@ export function createInput(canvas, uiRoot, bus) {
   let aim = 0, charging = null;                       // who is holding the throw: 'key:Space' 'pad:7' 'mouse' or a pointer id
   let steered = false, again = null;
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
-  const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, pro: false, real: false, glass: false, actions: [] };
+  const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, real: false, glass: false, chase: false, actions: [] };
 
   const offs = [], listen = (t, name, fn, o) => { t.addEventListener(name, fn, o); offs.push(() => t.removeEventListener(name, fn, o)); };
   const moment = () => (mode === 'air' ? `air${side}` : mode);
@@ -106,7 +106,7 @@ export function createInput(canvas, uiRoot, bus) {
   function uncharge() { if (charging !== null) { charging = null; push('chargeCancel'); } }
 
   function control(c, who) {
-    if (c.start) charge(true, who); else if (c.man) { const r = receivers().find((q) => (device === 'pad' ? q.man : q.read) === c.man); if (r) charge(true, who, r.id); } else if (c.action) act(c.action); else if (c.ui) bus.emit('ui', { name: c.ui }); else if (c.bus) bus.emit(c.bus);
+    if (c.start) charge(true, who); else if (c.man) { const r = receivers().find((q) => q.man === c.man); if (r) charge(true, who, r.id); } else if (c.action) act(c.action); else if (c.ui) bus.emit('ui', { name: c.ui }); else if (c.bus) bus.emit(c.bus);
   }
 
   /** Let go of everything: the window lost focus, a menu opened, or a call came in. */
@@ -128,12 +128,12 @@ export function createInput(canvas, uiRoot, bus) {
       setDevice('keys'); bus.emit('nav', btn ? { dir: '', btn } : { dir });
       return;
     }
-    const mine = awake(mode, side).filter((c) => keys[c.id] === e.code);
-    if (mine.length || ARROWS[e.code]) e.preventDefault(); // no scrolling, no quick find
+    const c = controlFor(keys, e.code, mode, side);
+    if (c || ARROWS[e.code]) e.preventDefault(); // no scrolling, no quick find
     if (e.repeat || held.has(e.code)) return;
     held.add(e.code);
-    if (mine.length || ARROWS[e.code]) setDevice('keys');
-    for (const c of mine) if (c.group !== 'move') { control(c, `key:${e.code}`); break; }
+    if (c || ARROWS[e.code]) setDevice('keys');
+    if (c && c.group !== 'move') control(c, `key:${e.code}`);
   });
   listen(window, 'keyup', (e) => {
     if (menu && e.code === 'Space') e.preventDefault(); // some browsers click the focused button on the way up
@@ -357,9 +357,9 @@ export function createInput(canvas, uiRoot, bus) {
       return;
     }
     navDir = '';
-    for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && pressed(b)) control(c, `pad:${PAD[b]}`); }
-    // The right trigger throws from the pocket and sprints everywhere else.
-    pad.sprint = AIMS.has(mode) ? 0 : pad.rt;
+    for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && !(c.start && simple()) && pressed(b)) control(c, `pad:${PAD[b]}`); }
+    // The right trigger sprints. With "Pro passing" it throws from the pocket.
+    pad.sprint = AIMS.has(mode) && !simple() ? 0 : pad.rt;
     if (looked < 0.35) armed = true;
     else if (armed && looked > 0.7) {
       armed = false;
@@ -416,10 +416,12 @@ export function createInput(canvas, uiRoot, bus) {
       if (set.autoSprint && device !== 'touch' && (x || y)) sprint = sprint > 0 ? 0 : 1;
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }
-    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.pro = !simple(); cmd.real = set.handling === 'real'; cmd.glass = device === 'touch';
+    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.real = set.handling === 'real'; cmd.glass = device === 'touch';
     const f = charging === null ? null : charging === 'mouse' ? hand : pointers.get(charging); cmd.leadX = f?.lx || 0; cmd.leadY = f?.ly || 0;
     cmd.lookX = idle || !pad.on ? 0 : pad.rx; cmd.lookY = idle || !pad.on ? 0 : -pad.ry;
 
+    // The tackle held down: he goes for the man by himself for as long as it is.
+    cmd.chase = mode === 'def' && !idle && ([...pointers.values()].some((p) => p.el?.dataset.act === 'tackle' && t - p.at > HOLD_MS) || held.has(keys.tackle) || pad.on && !!was[PAD[pads.tackle]]);
     if (again) { if (mode !== 'def' || t > again.until) again = null; else if (!queue.length && !cmd.actions.length) push(again.name); }
     if (queue.length) { for (const q of queue) { cmd.actions.push(q.action); stamps.push(q.at); } queue.length = 0; }
     if (!cmd.actions.length) stamps.length = 0;
@@ -430,14 +432,14 @@ export function createInput(canvas, uiRoot, bus) {
   }
   const stamps = [];
 
-  let felt = 0, until = 0;
-  /** heavy, light: the two motors, 0..1. A new effect ends the one before it: a tick may not cut off a hit. */
-  function rumble(heavy, light, ms) {
-    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; until = t + ms;
+  let felt = 0, until = 0; const PAUSE = 70;
+  /** heavy, light: the two motors, 0..1, for so many ms, so many times. A new effect ends the one before it: a tick may not cut off a hit. */
+  function rumble(heavy, light, ms, times = 1) {
+    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; const over = until = t + times * (ms + PAUSE) - PAUSE;
     if (device === 'pad') {
-      const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator);
-      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {});
-    } else if (device === 'touch' && heavy > 0) navigator.vibrate?.(Math.round(ms * Math.min(1, 0.2 + heavy)));
+      const go = () => { if (until !== over) return; const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator); gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
+      go(); for (let i = 1; i < times; i++) setTimeout(go, i * (ms + PAUSE));
+    } else if (device === 'touch') { const on = Math.round(Math.max(9, ms * Math.min(1, 0.2 + heavy))); navigator.vibrate?.(times > 1 ? Array.from({ length: 2 * times - 1 }, (_, i) => (i % 2 ? PAUSE : on)) : on); }
   }
   /** Something happened on the field: if it was the player's own man, he feels it. */
   function feel(e, sim, me) { const f = feelOf(e, sim, me, sim.settings.user); if (f) rumble(...f); }

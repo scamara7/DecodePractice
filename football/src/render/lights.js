@@ -134,10 +134,19 @@ export function createLights(renderer, scene, { config, group, colors }) {
     env?.dispose(); env = next; scene.environment = env.texture; maker.dispose();
   }
 
+  const FIRE = rgb(1.0, 0.46, 0.13), blaze = new THREE.Vector3(); let calm = null;
   const api = {
     key, fill, hemi, field, shade,
+    /** The house puts on a show (stadium-fire.js): the lamps go down to dim, and heat of fire behind one end line lights the men from there. null: it is over. */
+    play(show, focus) {
+      if (!show) { if (!calm) return; show = { dim: 1, heat: 0, end: 1 }; } calm ||= { key: key.intensity, fill: fill.color.clone().multiplyScalar(fill.intensity), hemi: hemi.intensity, env: scene.environmentIntensity, uKey: field.uKey.value.clone(), uFill: field.uFill.value.clone(), dir: field.uFillDir.value.clone(), uAmbient: field.uAmbient.value.clone(), uGlow: field.uGlow.value.clone(), much: field.uFill.value.g / Math.max(1e-3, fill.color.g * fill.intensity) };
+      const { dim, end } = show, heat = show.heat * 2.6 * Math.max(0, Math.min(1, (62 - Math.abs(end * 62 - focus.z)) / 40));                                     // fire reaches as far as fire does
+      key.intensity = calm.key * dim; hemi.intensity = calm.hemi * dim; scene.environmentIntensity = calm.env * (0.25 + 0.75 * dim); fill.intensity = 1; fill.color.copy(calm.fill).multiplyScalar(dim); fill.color.r += FIRE.r * heat; fill.color.g += FIRE.g * heat; fill.color.b += FIRE.b * heat;
+      field.uFillDir.value.copy(calm.dir).lerp(blaze.set(0, 0.42, end), heat / (heat + 0.6)).normalize(); field.uKey.value.copy(calm.uKey).multiplyScalar(dim); field.uAmbient.value.copy(calm.uAmbient).multiplyScalar(dim); field.uGlow.value.copy(calm.uGlow).multiplyScalar(dim); field.uFill.value.copy(fill.color).multiplyScalar(calm.much);
+      if (dim === 1 && !heat) calm = null;
+    },
     set(time, weather) {
-      const h = situation(time, weather), k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
+      calm = null; const h = situation(time, weather), k = SKIES[weather] ?? 1, sunMap = mapped && !h.flood;
       key.color.copy(h.key.color); key.intensity = h.key.power * k; fill.color.copy(h.fill.color); fill.intensity = h.fill.power * k; hemi.color.copy(h.hemi.sky); hemi.groundColor.copy(h.hemi.ground); hemi.intensity = h.hemi.power * k; if (rim) { rim.color.copy(h.rimColor || h.fill.color); rim.intensity = (h.rim || 0) * k; }
       field.uKeyDir.value.copy(h.key.dir); field.uFillDir.value.copy(h.fill.dir); field.uSunMap.value = sunMap ? 1 : 0;
       field.uKey.value.copy(key.color).multiplyScalar(key.intensity * h.turf[0]); field.uFill.value.copy(fill.color).multiplyScalar(fill.intensity * h.turf[1]); field.uAmbient.value.copy(h.ambient).multiplyScalar(k);

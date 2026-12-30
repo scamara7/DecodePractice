@@ -50,13 +50,14 @@ export async function loadAthletes(renderer, baseURL) {
 /** What a big screen shows: faces, arms and folds at full size, the finer cloth, and the rest of the man to go with it: the triangles of his finest level that are not cloth. */
 async function loadFine(assets) {
   const { base, renderer, atlas } = assets, [[faces, arms], folds, file] = await Promise.all([atlas.skins(base), loadFolds(renderer, base), fetchBytes(new URL('athlete-fine.json', base))]);
-  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds;
   const { header, models } = readAthleteFile(file, assets.header), cloth = models.fine[0], near = assets.levels.player[0];
   const worn = new Set(); for (let i = 0; i < cloth.paint.length; i += 4) worn.add(cloth.paint[i]);
   const paint = near.attributes.aPaint.array, index = near.index.array, rest = new Uint16Array(index.length); let n = 0;
   for (let i = 0; i < index.length; i += 3) if (!worn.has(paint[index[i] * 4])) { rest[n++] = index[i]; rest[n++] = index[i + 1]; rest[n++] = index[i + 2]; }
   const bare = { index: rest.slice(0, n), paint }; sortTriangles(bare, header.paint);
-  return [{ ...near, index: new THREE.BufferAttribute(bare.index, 1), ranges: bare.ranges, triangles: n / 3 }, levelAttributes(cloth)];
+  const sets = [{ ...near, index: new THREE.BufferAttribute(bare.index, 1), ranges: bare.ranges, triangles: n / 3 }, levelAttributes(cloth)];
+  // The small pictures go when everything big is there, not a line earlier: a man whose folds and skin are thrown away is black.
+  for (const t of [atlas.faces, atlas.arms, assets.folds]) t.dispose(); Object.assign(atlas, { faces, arms }); assets.folds = folds; return sets;
 }
 
 export class AthleteRenderer {
@@ -118,8 +119,8 @@ export class AthleteRenderer {
     this.looks.soil(i, s[0], s[1]);
   }
 
-  /** The day the game is played on: wet 0..1. fresh = a new game, clean uniforms. */
-  setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? 0.35 : 0; if (fresh) this.stains.clear(); }
+  /** The day the game is played on: wet 1 in rain, -1 in snow. fresh = a new game, clean uniforms. */
+  setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? -1 : 0; if (fresh) this.stains.clear(); }
 
   /** Man i has been on the ground for dt seconds, or hit it (amount). Stains stay with the man, not with the row. */
   soil(i, amount) {
@@ -189,7 +190,7 @@ export class AthleteRenderer {
     }
     if (b.fine && !this.fetching) this.fetching = (this.assets.fine ??= loadFine(this.assets)).then((sets) => {
       const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
-    }, (e) => console.warn('no fine cloth', e));
+    }, (e) => console.error('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
     let finest = b.finest;
     for (const i of order) {

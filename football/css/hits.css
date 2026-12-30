@@ -1,0 +1,14 @@
+/* The name of a hit (src/ui/hits.js): the heaviest letters, leaning into the hit, on the grass and not in a box. */
+.hits { position: absolute; inset: 0; }
+.hit-t { position: absolute; left: 0; top: 0; will-change: transform; }
+.hit-t > div { position: absolute; left: 0; bottom: 0; transform: translateX(-50%) skewX(-9deg) rotate(-3deg); transform-origin: 50% 100%; display: grid; justify-items: center; white-space: nowrap; transition: opacity .18s ease-in, transform .18s ease-in; }
+.hit-t b { font-size: 3.4rem; line-height: .86; font-weight: 900; font-stretch: 74%; letter-spacing: -.02em; text-transform: uppercase; color: #fff; text-shadow: .09rem .11rem 0 #0c0c0d, -.05rem -.05rem 0 #0c0c0d, .05rem -.05rem 0 #0c0c0d, -.05rem .06rem 0 #0c0c0d, 0 .3rem 1.1rem rgba(0, 0, 0, .55); }
+.hit-t i { margin-top: .22rem; padding: .04rem .5rem .08rem; background: var(--flag); color: var(--ink); font-size: 1.25rem; line-height: 1.15; font-weight: 860; font-stretch: 82%; font-feature-settings: 'tnum'; }
+.hit-t i:empty { display: none; }
+.hit-t.in > div { animation: slam .2s cubic-bezier(.16, .9, .3, 1); }
+.hit-t.bye > div { opacity: 0; transform: translateX(-50%) skewX(-9deg) rotate(-3deg) translateY(-.8rem); }
+.hit-t.corner > div { transform: skewX(-9deg); transform-origin: 0 100%; justify-items: start; padding-left: .9rem; } .hit-t.corner.in > div { animation: swing .22s cubic-bezier(.16, .9, .3, 1); }
+@keyframes swing { from { opacity: 0; transform: translateX(-3rem) skewX(-24deg); } }
+@keyframes slam { 0% { opacity: 0; transform: translateX(-50%) skewX(-9deg) rotate(-7deg) scale(2.1); } 55% { opacity: 1; transform: translateX(-50%) skewX(-9deg) rotate(-2deg) scale(.94); } }
+[data-layout=tall] .hit-t b { font-size: 3.1rem; } [data-layout=wide] .hit-t b { font-size: 3.6rem; }
+@media (prefers-reduced-motion: reduce) { .hit-t.in > div { animation: none; } }

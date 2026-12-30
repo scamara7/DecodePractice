@@ -46,7 +46,8 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
 
   function speak(it) {
     const reel = audio && audio.reel, cut = mode === 'voice' && level > 0.01 && reel && reel.index && parts(reel, it.text, TAPES[it.who][it.hot ? 1 : 0]), own = cut ? audio.say(cut.keys, cut.gaps, it.who === 'B' ? 0.95 : 1) : 0;
-    const id = ++token, len = own || saying(it.text), fast = it.pri > 2; now = it; gone = false; busy = it.pri; caption.show(it.text, it.who, len + 1.1); until = t + len + (own ? 0.12 : 0); live = own > 0; if (live) return; const loud = mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
+    const id = ++token, len = own || saying(it.text), fast = it.pri > 2; now = it; gone = false; busy = it.pri; until = t + len + (own ? 0.12 : 0); live = own > 0; const loud = !live && mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
+    if (live || loud) caption.hide(); else caption.show(it.text, it.who, len + 1.1); if (live) return; // who hears it need not read it
     if (loud && host) {
       const v = HOST[it.who]; until = t + len * 2 + 4; audio?.speech?.(len);
       try {
@@ -65,7 +66,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
     booth,
     /** The first tap: browsers only let a page speak after one. */
     wake() { if (woken) return; woken = true; ask(); try { if (synth) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u); } } catch { /* captions then */ } },
-    /** 'voice' says it and writes it, 'captions' writes it, 'off' is silent. volume 0 to 1. */
+    /** 'voice' says it, and writes it only when it cannot be said, 'captions' writes it, 'off' is silent. volume 0 to 1. */
     set(m, volume) { if (volume !== undefined) level = volume; if (m === mode) return; mode = m; if (m !== 'voice') shut(); if (m === 'off') { caption.hide(); booth.queue.length = 0; } },
     /** Once per tick of the simulation. */
     tick(sim, events) { if (mode !== 'off') booth.tick(sim, events); },

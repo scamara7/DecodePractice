@@ -499,7 +499,7 @@ export function createPost(renderer, scene, camera, quality) {
       if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
       followLook(); frame++;
       renderer.info.autoReset = false; renderer.info.reset();                               // count the whole picture, not its last pass
-      drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01);
+      drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01); scene.userData.picture = live.scene.texture;      // the big screens in the stadium show it
       const glare = drawGlare(live);
       compose(live, cam, { ...o, dt }, glare, null, live.out, [0, 0, 1, 1], live.height, live.width / live.height);
       motion?.keep(cam);

@@ -1,0 +1,34 @@
+// What a hit is called. No dice here either: the name follows from what the collision did to the two men, and that is known in the
+// moment it happens. Everybody who makes something of a hit (camera, sound, crowd, words, replay) listens to this one event:
+//
+//   impact { name, force (pounds), mph, show 'lb' | 'mph', big 0..1, by, on, x, y, z, nx, nz }   once for every hit worth a word
+//     by did it, on had it done to him, big: 0 worth a word .. 1 the hit of the season, nx nz: the way the force went.
+//   named { name, on }   the same hit has a better name now: he has turned over in the air
+import { clamp01, hypot2 } from '../core/math.js';
+import { toMph } from '../core/units.js';
+
+export const pounds = (J) => J / 0.085 / 4.448;
+/** So hard has a hit to be before anybody gives it a name (newton seconds; a common tackle is 300). */
+const LOUD = 500;
+
+/** The runner has lost his feet at once. H: the collision (tackle.js), up: how fast he was lifted. */
+export function nameHit(sim, d, c, H, up) {
+  const P = sim.play, w = P.struck, view = Math.sin(c.yaw) * -H.nx + Math.cos(c.yaw) * -H.nz; // where he looks against where the man comes from
+  const passer = c.id === P.qb && !c.ai.runner, k = clamp01((H.J - 260) / 440); let name = '', big = k;
+  if (w && w.on === c.id && sim.t - w.t < 0.3 && w.by !== d.id && w.J > 170 && H.J > 200 && w.nx * H.nx + w.nz * H.nz < -0.25) { name = 'Sandwich'; big = clamp01((H.J + w.J - 320) / 480); }
+  else if ((view < -0.25 && !H.low || passer && view < 0.1) && H.J > 330) { name = 'Blindside'; big = k + 0.1; }
+  else if (up > 1.0 && H.edge > 0.05 && H.J > 380) { name = 'Decleater'; big = k + 0.1; }
+  else if (H.J > LOUD) name = 'Big hit';
+  P.struck = { t: sim.t, on: c.id, by: d.id, nx: H.nx, nz: H.nz, J: H.J };
+  if (name) call(sim, name, d, c, H, clamp01(big), name === 'Blindside' && !passer ? 'mph' : 'lb');
+}
+/** The runner went through his man. */
+export function nameTruck(sim, c, d, H) { sim.play.struck = { t: sim.t, on: d.id, by: c.id, nx: -H.nx, nz: -H.nz, J: H.J }; call(sim, 'Truck', c, d, H, clamp01((H.J - 230) / 380)); }
+/** His chest looks at the grass from above and his feet are over it: that is a flip, whoever did it. */
+export function nameFlip(sim, e) { const w = sim.play.struck; if (w && w.on === e.id && sim.t - w.t < 0.8) sim.emit('named', { name: 'Flipped', on: e.id, by: w.by }); }
+/** The runner has put him on the grass without a hit: he fell over his own feet, or dived under him (timing.js). */
+export function nameDodge(sim, c, d, move) { const name = move === 'hurdle' ? 'Hurdled' : move === 'juke' || move === 'spin' ? 'Ankles' : ''; const mph = toMph(hypot2(c.v.x, c.v.z)); if (name) call(sim, name, c, d, { mph: mph > 11 ? mph : 0 }, 0.3, 'mph'); }
+/** by did something to on that has a name. */
+export function call(sim, name, by, on, H, big, show = 'lb') {
+  sim.emit('impact', { name, force: pounds(H.J || 0), mph: H.mph ?? toMph(H.closing || hypot2(by.v.x, by.v.z)), show, big, by: by.id, on: on.id, x: H.x ?? on.p.x, y: H.h ?? 1.1, z: H.z ?? on.p.z, nx: H.nx || 0, nz: H.nz || 0 });
+}

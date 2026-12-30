@@ -119,7 +119,7 @@ void paintSkin(inout Paint o, inout Where w) {
     float hem = cloth * (1.0 - smoothstep(0.0, 0.006, min(abs(u - 0.545), min(abs(u - 0.275), abs(u - 0.225)))));
     o.color = mix(o.color, cc * (0.93 + 0.07 * sin(u * 2600.0) * near * (1.0 - card)) * (1.0 - 0.25 * hem), cloth); o.rough = mix(o.rough, mix(0.70, 0.22, card), cloth); o.sheen = cloth * 0.35 * (1.0 - card); o.skin *= 1.0 - cloth;
     if (on == ${ARM.elbow}) o.height += uDetail * cloth * 0.004 * smoothstep(0.045, 0.030, abs(u - 0.305));
-    o.height += uDetail * cloth * noise3(vec3(p.x * 40.0, u * 95.0, p.z * 40.0)) * 0.0022 * smoothstep(0.10, 0.02, abs(u - 0.305));
+    o.height += uDetail * cloth * noise3(vec3(p.x * 40.0, u * 95.0, p.z * 40.0)) * (0.0009 + 0.0026 * smoothstep(0.11, 0.02, abs(u - 0.305)));
     o.slope *= 1.0 - 0.75 * cloth; o.open = mix(o.open, 1.0, 0.6 * cloth);
     float g = glove.a * above(u, 0.532);
     if (g > 0.0) {   // seams, printed grip and panels of arms.webp; three makes of glove
@@ -147,8 +147,8 @@ void paintHair(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 hair = slot(${SLOT.hair}); vec2 at, dx, dy; unroll(p, at, dx, dy); vec2 three = vec2(1.0 / 3.0, 1.0);
   vec3 scalp = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, dx * three, dy * three).rgb, vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
-  vec3 soft = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, vec2(max(abs(dx.x) + abs(dy.x), 0.024) / 3.0, 0.0), vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.024))).rgb, vec3(1.0), smoothstep(1.845, 1.853, p.y));
-  float edge = smoothstep(0.25, 0.85, hairKind == 2 ? soft.g : hairKind == 4 ? soft.b * 1.3 : soft.r);      // thin where it begins
+  vec3 soft = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, vec2(max(abs(dx.x) + abs(dy.x), 0.070) / 3.0, 0.0), vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.070))).rgb, vec3(1.0), smoothstep(1.845, 1.853, p.y));
+  float edge = smoothstep(0.30, 0.95, hairKind == 2 ? soft.g : hairKind == 4 ? soft.b * 1.3 : soft.r);      // thin and short where it begins
   float grown = smoothstep(0.15, 0.75, hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b * 1.3 : scalp.r), curly = hairKind == 1 ? step(skin.g, 0.20) : 1.0;
   // straight hair lies forward on the top and down at the sides, curls stand
   vec3 comb = mix(vec3(0.0, -1.0, 0.25), vec3(side * 0.35, 0.0, 1.0), smoothstep(1.80, 1.85, p.y)); vec3 q = p - comb * u * 0.011 * (1.0 - curly);
@@ -158,7 +158,7 @@ void paintHair(inout Paint o, inout Where w) {
   if (curly > 0.5) { clump = noise3(q * 330.0 + seed * 9.0); fine = noise3(q * 620.0); }
   else { const vec3 A = vec3(1.0, 0.13, 1.0), B = vec3(1.0, 1.0, 0.13); clump = mix(noise3(bend * A * 420.0 + seed * 9.0), noise3(bend * B * 420.0 + seed * 9.0), up); fine = mix(noise3(q * A * 1100.0), noise3(q * B * 1100.0), up); }
   fine = mix(fine, 0.5, far); float n = clump * 0.5 + fine * 0.5;
-  if (u > grown * (0.72 + 0.55 * noise3(p * 95.0 + seed * 5.0)) || n < mix(0.34, 0.60, u) + 0.42 * (1.0 - edge)) discard;
+  if (u > grown * mix(0.24, 1.0, edge) * (0.72 + 0.55 * noise3(p * 95.0 + seed * 5.0)) || n < mix(0.34, 0.60, u) + 0.42 * (1.0 - edge)) discard;
   o.color = hair.rgb * mix(0.40, 1.45, u) * (0.55 + 0.9 * fine); o.rough = mix(0.58, 0.80, curly); o.open = mix(0.30, 0.85, u); o.sheen = 0.10; o.height = uDetail * n * 0.0035 * (1.0 - far); soil = 0.0;
   ${SHUT}
 }
@@ -266,7 +266,7 @@ void paintEye(inout Paint o, inout Where w) {
   float r = length(d - g * dot(d, g)) * 0.01526, light = step(0.34, skin.g) * step(0.35, fract(seed * 23.0)), spoke = noise3(vec3(normalize(d - g * dot(d, g) + 1e-5).xy * 9.0, seed * 9.0));
   vec3 iris = mix(vec3(0.060, 0.028, 0.013), mix(vec3(0.115, 0.165, 0.190), vec3(0.105, 0.110, 0.050), step(0.6, fract(seed * 31.0))), light) * (0.6 + 0.8 * spoke);
   o.color = mix(vec3(0.40, 0.355, 0.33), iris, 1.0 - smoothstep(0.0055, 0.0061, r)); o.color *= 1.0 - 0.6 * smoothstep(0.0045, 0.0057, r) * (1.0 - smoothstep(0.0057, 0.0066, r)); o.color = mix(o.color, vec3(0.003), 1.0 - smoothstep(0.0020, 0.0025, r));
-  o.color *= mix(1.0, 0.30, smoothstep(-0.0010, 0.0050, p.y - c.y)) * mix(1.0, 0.55, smoothstep(0.008, 0.015, abs(p.x - c.x)));      // shade of the lid and in the corners
+  o.color *= mix(1.0, 0.42, smoothstep(0.0000, 0.0055, p.y - c.y)) * mix(1.0, 0.55, smoothstep(0.008, 0.015, abs(p.x - c.x)));      // shade of the lid and in the corners
   o.turn = normalize(d + g * 0.25 * (1.0 - smoothstep(0.0050, 0.0066, r))); o.rough = 0.05;
   ${SHUT}
 }

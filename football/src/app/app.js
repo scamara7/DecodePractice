@@ -34,7 +34,7 @@ export class App {
   /** parts: every module the app needs, already loaded (see main.js), so tests can hand in stand-ins. */
   constructor(canvas, uiRoot, parts) {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
-    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.manual = false;
+    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.linger = 0; this.manual = false;
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
     this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
@@ -45,7 +45,7 @@ export class App {
     this.teams = [TEAM[settings.home], TEAM[settings.away]]; this.bus = parts.bus; this.hud = new Hud(this);
     this.audio = parts.createAudio ? parts.createAudio() : null; this.talk = createTalk({ audio: this.audio, parent: this.uiRoot, seed: Date.now() % 1e9 }); this.volume();
     this.ui = parts.createUI ? parts.createUI(this.uiRoot, this.bus) : null;
-    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null;
+    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null; if (this.input) this.input.outside = (x, y) => this.hud.beyond(x, y);
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
@@ -200,7 +200,7 @@ export class App {
     if (cmd && !busy && !this.paused) { if ((this.replay || this.show.scene) && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
     if (!still && !this.paused && !this.film && !this.replay && !(this.show.scene && !['playcall', 'coin', 'final'].includes(sim.game.phase))) {
-      this.acc += dt * this.speed; let n = 0;
+      this.acc += dt * this.speed * (this.linger > 0 ? 0.35 : 1); this.linger -= dt; let n = 0;
       while (this.acc >= TICK && n++ < 16) { this.acc -= TICK; this.tick(); }
       if (this.acc > TICK) this.acc = 0;
     }
@@ -226,6 +226,7 @@ export class App {
   onEvent(e, sim) {
     const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud;
     this.extras.react(e, sim); if (this.screen === 'game' && sim.settings.user !== null) this.input?.feel(e, sim, this.userId);
+    if ((e.type === 'timing' || e.type === 'beat' && e.runner) && e.by === this.userId && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
       if ((e.impulse > 330 || (e.impulse > 210 && sim.game.phase === 'dead')) && this.screen === 'game') hud.pin('hit', 'Hit force', Math.round(e.force || e.impulse / 0.12 / 4.448).toLocaleString('en-US'), 'lb', 2400, { x: e.x, y: 1.9, z: e.z }, 1.5, sim.t);

@@ -78,7 +78,7 @@ export function createControls(env) {
     cluster: htmlCell(r.cluster), clusterMode: attrCell(r.cluster, 'data-mode'), legend: htmlCell(r.legend),
     stick: classCell(r.stick, 'show'), touch: classCell(r.touch, 'show'), leg: classCell(r.legend, 'show'), kickLabel: null,
   };
-  let legendKey = '', taken = null;
+  let legendKey = '', taken = null, lit = '';
 
   function modeKey(m) {
     if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
@@ -101,6 +101,7 @@ export function createControls(env) {
         c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
         if (key === 'run' || key === 'airO') r.cluster.firstElementChild.classList.toggle('known', (key === 'run' ? SWUNG : HANDS).reduce((n, id) => n + env.learned.count(id), 0) > 12);
       }
+      if (key === 'run') { const a = ARROW[m.ripe] || ''; if (a !== lit) { r.cluster.querySelector('.rg.now')?.classList.remove('now'); lit = a; if (a) r.cluster.querySelector(`.rg.${a}`)?.classList.add('now'); } } else lit = '';
       c.kickLabel?.({ aim: 'Kick', power: 'Set', accuracy: 'Strike' }[m.kick?.stage] || 'Kick');
     }
     const how = m.settings?.hints || 'auto';

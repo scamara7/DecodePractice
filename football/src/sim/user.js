@@ -7,6 +7,7 @@ import { FIELD, toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
 import { timeToReach } from './move.js';
+import { judge, threat } from './timing.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
@@ -105,13 +106,13 @@ export function applyUser(sim, cmd, dt) {
   }
 }
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
-function quicken(sim, e, since) { e.nimble = 1 + clamp(1 - since / DIG, 0, 1); sim.nimble = e; }
+function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
 
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
 const EARLY = 0.16;
 function move(sim, e, name) {
   if (name === 'lower') name = lineAhead(sim, e) ? 'dive' : 'truck'; else if (name === 'spin') { const B = bestMoves(sim, e); name = B && !B.left ? 'spinL' : 'spinR'; } // round him on the side where he is not
-  const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) sim.play.wish = null; return ok;
+  const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) { sim.play.wish = null; judge(sim, e); } return ok;
 }
 /** The goal line, or the line to gain with somebody in the way: near enough to be worth laying himself out for. */
 function lineAhead(sim, e) {
@@ -157,12 +158,14 @@ function nearest(sim, e, reach = 5) {
   for (const d of sim.players) { if (d.team === e.team || d.state !== 'up' || !d.onField) continue; const dx = d.p.x - e.p.x, dz = d.p.z - e.p.z, D = hypot2(dx, dz), ahead = (dx * e.v.x + dz * e.v.z) / (D * s || 1), q = D * (ahead > 0.2 ? 1 : 1.9) + (d.engaged ? 1.5 : 0); if (q < bd) { bd = q; best = d; } }
   return best;
 }
-/** What a good back would do about the man in front of him: moves in order, the best first. null when nobody is near. */
+/** What a good back would do about the man who will be at him first: moves in order, the best first. null when nobody is near. */
 export function bestMoves(sim, e, reach = 6) {
-  const d = nearest(sim, e, reach); if (!d) return null;
+  const a = threat(sim, e), d = a && a.D < reach ? a.on : nearest(sim, e, reach); if (!d) return null;
   const s = hypot2(e.v.x, e.v.z) || 1, fx = e.v.x / s, fz = e.v.z / s, dx = d.p.x - e.p.x, dz = d.p.z - e.p.z, D = hypot2(dx, dz) || 1, ahead = (dx * fx + dz * fz) / D, left = (dx * fz - dz * fx) / D > 0, power = (e.rt.trucking ?? 60) + (e.mass - d.mass) * 0.6, agile = e.rt.elusive ?? 65;
+  // round him on the side with more grass, and rather where he is not on his way to: what carries him now carries him past
+  const over = d.v.x * fz - d.v.z * fx, room = (k) => { const x = e.p.x + fx * 3 + fz * 2.2 * k, z = e.p.z + fz * 3 - fx * 2.2 * k; let q = Math.abs(x) > FIELD.HALF_W - 1 ? 0 : 4; for (const o of sim.players) if (o.team !== e.team && o !== d && o.onField && o.state === 'up' && !o.engaged) q = Math.min(q, hypot2(o.p.x + o.v.x * 0.35 - x, o.p.z + o.v.z * 0.35 - z)); return q - 0.45 * clamp(over * k, -3, 3) - (left === k > 0 ? 0.4 : 0); }, go = room(1) > room(-1) ? 'L' : 'R';
   // beside him: the arm. Square in front: go through him if you are the bigger man, round him if you are the quicker one
-  const order = ahead < 0.72 ? ['stiffarm', left ? 'spinR' : 'spinL'] : power > agile + 6 ? ['truck', left ? 'jukeR' : 'jukeL'] : [left ? 'jukeR' : 'jukeL', D < 1.6 ? (left ? 'spinR' : 'spinL') : 'jumpcutL'];
+  const order = ahead < 0.72 ? ['stiffarm', left ? 'spinR' : 'spinL'] : power > agile + 6 ? ['truck', `juke${go}`] : [`juke${go}`, D < 1.6 ? `spin${go}` : 'jumpcutL'];
   return { order, on: d, beside: ahead < 0.72, left };
 }
 /** One button, the right move. */

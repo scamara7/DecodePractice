@@ -432,14 +432,14 @@ export function createInput(canvas, uiRoot, bus) {
   }
   const stamps = [];
 
-  let felt = 0, until = 0;
-  /** heavy, light: the two motors, 0..1. A new effect ends the one before it: a tick may not cut off a hit. */
-  function rumble(heavy, light, ms) {
-    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; until = t + ms;
+  let felt = 0, until = 0; const PAUSE = 70;
+  /** heavy, light: the two motors, 0..1, for so many ms, so many times. A new effect ends the one before it: a tick may not cut off a hit. */
+  function rumble(heavy, light, ms, times = 1) {
+    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; const over = until = t + times * (ms + PAUSE) - PAUSE;
     if (device === 'pad') {
-      const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator);
-      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {});
-    } else if (device === 'touch' && heavy > 0) navigator.vibrate?.(Math.round(ms * Math.min(1, 0.2 + heavy)));
+      const go = () => { if (until !== over) return; const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator); gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {}); };
+      go(); for (let i = 1; i < times; i++) setTimeout(go, i * (ms + PAUSE));
+    } else if (device === 'touch') { const on = Math.round(Math.max(9, ms * Math.min(1, 0.2 + heavy))); navigator.vibrate?.(times > 1 ? Array.from({ length: 2 * times - 1 }, (_, i) => (i % 2 ? PAUSE : on)) : on); }
   }
   /** Something happened on the field: if it was the player's own man, he feels it. */
   function feel(e, sim, me) { const f = feelOf(e, sim, me, sim.settings.user); if (f) rumble(...f); }

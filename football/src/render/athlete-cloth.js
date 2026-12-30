@@ -54,8 +54,8 @@ void paintJersey(inout Paint o, inout Where w) {
   o.rough = mix(0.66, 0.54, clamp(p.y * 10.0 - 13.6, 0.0, 1.0)); o.sheen = 0.40;      // stretched over the pads it shines
   vec4 t = cutAt(clamp((p.xy - vec2(${f(FRAME.trunk[0])}, ${f(FRAME.trunk[1])})) * vec2(${f(1 / FRAME.trunk[2])}, ${f(1 / FRAME.trunk[3])}), 0.004, 0.996), cloth.x + back, ${f(FRAME.trunk[2])}, soft);
   o.color = mix(mix(mix(slot(${SLOT.jersey}).rgb, yoke.rgb, t.x), s1, t.z), s0, t.y);
-  // turns around the opening of the sleeve, 0 on top; or metres over the shoulder, 0 on its ridge
-  float ring = turnOf(p.z + 0.050, p.y - 1.445);
+  // turns around the opening of the sleeve, 0 on top, or around the arm in the longer one of a shirt; or metres over the shoulder, 0 on its ridge
+  vec3 q = w.q0 - ARM0; float along = dot(q, ARMWAY), ribs = dot(q, ${v3([L.arm[1], -L.arm[0], 0])}); vec2 axle = w.part == ${P.SHIRT} ? vec2(w.q0.z + 0.018, -ribs) : vec2(p.z + 0.050, p.y - 1.445); float ring = turnOf(axle.x, axle.y);
   t = cutAt(vec2((min(hem, fit.x) + ${f(-FRAME.sleeve[0])}) * ${f(1 / FRAME.sleeve[2])}, (fit.z > 0.5 ? p.z + 0.035 + sign(p.z + 0.035) * max(1.600 - p.y, 0.0) : ring * 0.534) * fit.y), cloth.y, ${f(FRAME.sleeve[2])}, soft) * t.w;
   o.color = mix(mix(mix(mix(o.color, s0, t.x), s1, t.y), slot(${SLOT.sleeve2}).rgb, t.z), collar.rgb, max(t.w, cover(0.0170 - w.v, soft)));
   ${fine`o.color *= 1.0 + 0.10 * weaveOf(vec2(atan(p.x, abs(p.z) + 0.02) * 0.17, p.y), soft);`}
@@ -103,7 +103,7 @@ void paintJersey(inout Paint o, inout Where w) {
   o.color *= (1.0 - 0.34 * hole) * (1.0 - 0.30 * stitch); o.height = print * 0.0007 - 0.00025 * hole - 0.0003 * stitch;`}
   o.color *= 1.0 - 0.72 * vPaint.w; o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
   // folds: around the trunk, over the dome of the shoulders, or around the sleeve, which is tight on the pad; flat in the seam between them, in the armpit and under the twill of the numbers
-  vec3 q = w.q0 - ARM0; float along = dot(q, ARMWAY), ribs = dot(q, ${v3([L.arm[1], -L.arm[0], 0])}), cap = min(min(clamp(along * 28.6 - 0.57, 0.0, 1.0), clamp(3.33 - ribs * 33.3, 0.0, 1.0)), step(0.16, ax)), up = p.x > 0.0 ? vWork0.z : vWork0.w; bool arm = cap > 0.5;
+  float cap = min(min(clamp(along * 28.6 - 0.57, 0.0, 1.0), clamp(3.33 - ribs * 33.3, 0.0, 1.0)), step(0.16, ax)), up = p.x > 0.0 ? vWork0.z : vWork0.w; bool arm = cap > 0.5;
   vec2 c = arm ? vec2(q.z - along * ARMWAY.z, -ribs) : vec2(p.x, p.z - ${f(TRUNK.z)}); float h = max(p.y - ${f(TRUNK.dome)}, 0.0), rr = max(dot(c, c), 1.2e-3), r = sqrt(rr), s_ = (h - r) / (h + r), all_ = 1.0 / (rr + h * h);
   vec3 way = (arm ? ${v3([-L.arm[0] * L.arm[2], -L.arm[1] * L.arm[2], 1 - L.arm[2] ** 2])} : vec3(w.side, 0.0, 0.0)) * c.y - (arm ? ${v3([-L.arm[1], L.arm[0], 0])} : vec3(0.0, 0.0, 1.0)) * c.x; float reach = up * clamp(ax * 12.5 - 0.25, 0.0, 1.0), turn = abs(vWork0.y); vec4 much = vec4(max(0.15, 1.0 - vWork0.x - turn - reach), vWork0.x, reach, turn);
   crease(o, w, vec2(turnOf(c.x, c.y), arm ? (along + ${f(-SLEEVE[0])}) * ${f(1 / SLEEVE[1])} : ((h > 0.0 ? ${f(TRUNK.dome)} + ${f(TRUNK.round)} * (0.7854 + s_ * (0.9817 - 0.1963 * s_ * s_)) : p.y) - ${f(TRUNK.low)}) * ${f(1 / TRUNK.tall)}), vWork0.y < 0.0 ? -1.0 : 1.0,

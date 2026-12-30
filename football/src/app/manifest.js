@@ -112,7 +112,7 @@ export const START = {
  "src/render/ahead.js": 457,
  "src/render/angles.js": 6296,
  "src/render/athlete-atlas.js": 9602,
- "src/render/athlete-cloth.js": 21839,
+ "src/render/athlete-cloth.js": 21980,
  "src/render/athlete-cuts.js": 14029,
  "src/render/athlete-folds.js": 4916,
  "src/render/athlete-head.js": 26931,

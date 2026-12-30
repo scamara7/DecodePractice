@@ -54,7 +54,7 @@ export class Hud {
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
-    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
+    const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = sim.settings.quick ? 0 : g.playClock; G.clockRunning = g.clockRunning; G.score = g.score; G.timeouts = g.timeouts;
     G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;

@@ -100,6 +100,7 @@ export const CAMERAS = [
 ];
 
 export const DEFAULT_SETTINGS = {
+  pace: 'auto', defense: 'auto',   // how fast the game runs: 'real' 'quick' 'fast'; how much of their ball he plays: 'all' 'big' 'none'; auto: by the kind of game
   tier: 'auto', renderScale: 1, dynamicRes: true, fps: 60, speedNotes: true,
   camera: 'quarterback', camHeight: 0.5, shake: 0.6,
   passing: 'tap', moves: 'swipe', handling: 'quick',

@@ -270,7 +270,7 @@ export class Game {
   /** Still on his way to where the play wants him. */
   restless() { if (!this.shifting) return false; if (this.phaseT > 0.12 && this.sim.players.every((e) => !e.ai.home || hypot2(e.ai.home.x - e.p.x, e.ai.home.z - e.p.z) < 0.3) || this.phaseT > 0.9) this.shifting = false; return this.shifting; }
   snap() {
-    if (this.phase !== 'presnap') return; if (this.restless()) { this.hasty = true; return; } // he is quicker than his men: the ball comes as soon as they are set
+    if (this.phase !== 'presnap') return; if (this.restless() && !this.hasty) { this.hasty = true; return; } // he is quicker than his men: the ball comes as soon as they are set, or at once if he asks again
     if (atSnap(this)) return;
     const sim = this.sim, qb = sim.players[sim.play.qb]; this.notice = null;
     if (sim.play.special) { this.snapClock = this.clock; this.clockRunning = !isFree(sim.play.special.kind) && this.trying === null && !this.untimed(); startKick(this); this.setPhase('live'); this.playNo++; for (const e of sim.players) if (!['hold', 'kick', 'punt', 'cover', 'wall', 'return', 'hands'].includes(e.assign.role)) e.stance = null; if (sim.play.special.center >= 0) sim.emit('snap', { by: sim.play.special.center }); return; }

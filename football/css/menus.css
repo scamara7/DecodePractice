@@ -288,10 +288,11 @@
 [data-layout=short] .match .field-row:nth-child(n+3) p { display: none; }
 [data-layout=short] .match .seg.pics button { flex-direction: row; min-height: 44px; }
 [data-layout=short] .vs b { font-size: 1.45rem; }
-[data-layout=short] .pause { flex-direction: column; align-items: flex-end; justify-content: stretch; }
-[data-layout=short] .pause header, [data-layout=short] .pause .items { width: 23rem; }
-[data-layout=short] .pause .items { flex: 1; }
-[data-layout=short] .pause .item { min-height: 0; }
+/* a phone held sideways: two in a row, so that all of it lies under the score */
+[data-layout=short] .pause { align-items: flex-end; padding-right: var(--sr); }
+[data-layout=short] .pause header, [data-layout=short] .pause .items { width: 38rem; }
+[data-layout=short] .pause .items { grid-template-columns: 1fr 1fr; }
+[data-layout=short] .pause .item { min-height: 3.6rem; } [data-layout=short] .pause .item:nth-child(even) { border-left: 1px solid var(--line); } [data-layout=short] .pause .item:nth-child(2) { border-top: 0; }
 [data-layout=short] .page-h { padding: .5rem 1rem .4rem; }
 [data-layout=short] .page-h h2 { font-size: 1.4rem; }
 [data-layout=short] .prac, [data-layout=short] .howto { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

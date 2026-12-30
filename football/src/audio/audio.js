@@ -65,6 +65,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
       for (let i = 0; i < 5; i++) play('field', i ? 'pads' : 'hit', { gain: (i ? 0.34 : 0.26) * p.g, pan: p.pan + rnd(-0.45, 0.45), rate: rnd(0.8, 1.05), wait: 0.17 + i * rnd(0.03, 0.07), bus: 'hits', rank: 1 });
     },
     hit(e) { blow(place(e.x, e.y, e.z, 17), e.impulse); },
+    // the biggest ones, for which the time stands (src/app/impact.js): a second thud lies under the crack, slower and lower, and everything else falls away
+    impact(e) { if (e.big < 0.45) return; const p = place(e.x, e.y, e.z, 17); play('field', 'big', { gain: (0.45 + 0.5 * e.big) * p.g, pan: p.pan * 0.4, rate: 0.62, wait: 0.012, bus: 'hits', rank: 3 }); dip(0.82, 0.2 + 0.25 * e.big, 0.55); },
     pads(e) {
       if (T - lastPads > 0.25) padsIn = 0; if (T - lastPads < 0.035 || padsIn > 9) return; lastPads = T; padsIn++;
       const p = place(e.x, e.y ?? 1.2, e.z, 13), k = clamp((e.impulse || 120) / 420, 0.08, 1);

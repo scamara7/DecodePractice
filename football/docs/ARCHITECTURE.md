@@ -74,9 +74,11 @@ kicker punter holder official`.
 
 ## Physics (src/sim/)
 
-`move.js` locomotion with force limits; `balance.js` staying on two feet (`e.tip`, `shove`, the hand on the turf); `tackle.js` commit,
+`move.js` locomotion with force limits; `balance.js` staying on two feet (`e.tip`, `shove`, the hand on the turf `e.save`, and `e.jar`:
+a blow he survives, which `motion.js` shows as a twist of the trunk and a whip of the head); `tackle.js` commit,
 lunge, contact, and then one of: wrap (`held`), hang on (`hangOn`: his whole body pulls at the runner, who stays on his feet), knocked off his feet
-(`blast`), run over (`trample`), a miss; the pile and getting up. `body.js` is the physical body of a man off his feet: 13 rigid parts with real
+(`blast`), run over (`trample`), a miss; the pile and getting up. Who hits instead of holding is decided three steps away (`thumps` in
+`src/football/ai/pursuit.js`, rating `hitPower`). `body.js` is the physical body of a man off his feet: 13 rigid parts with real
 masses, joints with limits and muscles, grips, contacts (XPBD, 7 substeps); `Ghost` stands in for a man still on his feet. `loose.js` how the ball gets
 out and the scramble for it. `impact.js` gives a hit its name from what the collision did, never from dice, and emits `impact`; `src/app/impact.js`
 makes the moment of it (time, lens, tag), `src/app/highlights.js` plans the replay, `src/render/angles.js` finds the place for the lens. `ball.js`

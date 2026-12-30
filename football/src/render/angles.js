@@ -26,22 +26,35 @@ export function lensCost(cx, cy, cz, h, men, skip, tanHalf = 0.35) {
   return cost;
 }
 
+/** Who is left out of the picture so that a lens at az sees the man in a crowd: the backs in between, and whoever wrestles with them, as long as they do not touch him. */
+function inFront(moments, az, r, skip) {
+  const out = new Set(), far = (m, q) => Math.hypot(q.x - m.h.x, q.z - m.h.z), may = (m, q, i) => q && !q.off && !skip?.includes?.(i) && i !== skip && far(m, q) > 1.5;
+  for (const m of moments) if ((m.w ?? 1) > 0.2) m.men.forEach((q, i) => { if (may(m, q, i) && far(m, q) < r + 1 && Math.abs(wrapPi(Math.atan2(q.x - m.h.x, q.z - m.h.z) - az)) < 0.5) out.add(i); });
+  for (const m of moments) if ((m.w ?? 1) > 0.2) for (const j of [...out]) m.men.forEach((q, i) => { if (may(m, q, i) && Math.hypot(q.x - m.men[j].x, q.z - m.men[j].z) < 1) out.add(i); });
+  return [...out];
+}
+
 /**
  * The best angle on a man. moments: [{ h: {x,y,z}, yaw or null, men: [{x,y,z}] , w }], one for each time that matters.
- * prefer: the side to stand on relative to the way he faces (0 in front, PI behind); fan: how much that counts.
- * Returns { az, r, h, fov, cost }: a place on a circle around him, or null when every angle is bad.
+ * prefer: the side to stand on relative to the way he faces (0 in front, PI behind); fan: how much that counts. stand: the lens stays
+ * round this point while the man moves; bias(az): what else counts for or against a side; climb: what each step up costs;
+ * cut: what it costs to leave a man out of the picture (0 = nobody is left out).
+ * Returns { az, r, h, fov, cost, hide }: a place on a circle around him, or null when every angle is bad.
  */
-export function findAngle(moments, { skip = null, radii = [5.2, 6.6], heights = [1.15, 1.7, 2.7], prefer = 0.5, fan = 0.5, fov = 34, avoid = null, limit = 2.2, tanHalf = 0.3, stand = null, bias = null } = {}) { // stand: the lens stays round this point while the man moves; bias(az): what else counts for or against a side
+export function findAngle(moments, { skip = null, radii = [5.2, 6.6], heights = [1.15, 1.7, 2.7], prefer = 0.5, fan = 0.5, fov = 34, avoid = null, limit = 2.2, tanHalf = 0.3, stand = null, bias = null, climb = 0.1, cut = 0 } = {}) {
   let best = null, bc = 1e9;
-  for (let i = 0; i < 20; i++) for (let a = 0; a < radii.length; a++) for (let b = 0; b < heights.length; b++) {
-    const az = i / 20 * Math.PI * 2, r = radii[a], y = heights[b]; let cost = b * 0.10 + a * 0.05;
-    if (bias) cost += bias(az); if (avoid !== null) cost += 0.9 * Math.max(0, Math.cos(az - avoid)) ** 4;
-    for (let k = 0; k < moments.length && cost < bc; k++) {
-      const m = moments[k], x = (stand || m.h).x + Math.sin(az) * r, z = (stand || m.h).z + Math.cos(az) * r, w = m.w ?? 1 / moments.length;
-      if (Math.abs(x) > SAFE_X) cost += (Math.abs(x) - SAFE_X) * 1.5 * w + 0.6 * w; if (Math.abs(z) > SAFE_Z) cost += (Math.abs(z) - SAFE_Z) * w + 0.6 * w;
-      cost += lensCost(x, y, z, m.h, m.men, skip, tanHalf) * w; if (m.yaw !== null && m.yaw !== undefined) cost += fan * w * (1 - Math.cos(Math.abs(wrapPi(az - m.yaw)) - prefer));
+  for (let i = 0; i < 20; i++) for (let a = 0; a < radii.length; a++) for (let c = 0; c < (cut ? 2 : 1); c++) {
+    const az = i / 20 * Math.PI * 2, r = radii[a], hide = c ? inFront(moments, az, r, skip) : null; if (c && !hide.length) continue; const M = c ? moments.map((m) => ({ ...m, men: m.men.map((q, j) => (hide.includes(j) ? null : q)) })) : moments;
+    for (let b = 0; b < heights.length; b++) {
+      const y = heights[b]; let cost = b * climb + a * 0.05 + (c ? hide.length * cut : 0);
+      if (bias) cost += bias(az); if (avoid !== null) cost += 0.9 * Math.max(0, Math.cos(az - avoid)) ** 4;
+      for (let k = 0; k < M.length && cost < bc; k++) {
+        const m = M[k], x = (stand || m.h).x + Math.sin(az) * r, z = (stand || m.h).z + Math.cos(az) * r, w = m.w ?? 1 / M.length;
+        if (Math.abs(x) > SAFE_X) cost += (Math.abs(x) - SAFE_X) * 1.5 * w + 0.6 * w; if (Math.abs(z) > SAFE_Z) cost += (Math.abs(z) - SAFE_Z) * w + 0.6 * w;
+        cost += lensCost(x, y, z, m.h, m.men, skip, tanHalf) * w; if (m.yaw !== null && m.yaw !== undefined) cost += fan * w * (1 - Math.cos(Math.abs(wrapPi(az - m.yaw)) - prefer));
+      }
+      if (cost < bc) { bc = cost; best = { az, r, h: y, fov, cost, hide, drift: i % 2 ? 1 : -1 }; }
     }
-    if (cost < bc) { bc = cost; best = { az, r, h: y, fov, cost, drift: i % 2 ? 1 : -1 }; }
   }
   return best && best.cost <= limit ? best : null;
 }

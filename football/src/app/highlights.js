@@ -1,7 +1,7 @@
 // What to show again, and from where. Reads the tape of the play that just ended, finds the moment that decided it, and plans one,
 // two or three pieces of film, three to five seconds together. A hit is seen from the height of his hips through a long lens, from
 // the side, so that one sees both men and how far he flies, and with the sun behind the camera; in a crowd
-// the lens climbs until nobody stands in front of it. The biggest ones and touchdowns are shown from a second place.
+// the men between the lens and the hit are left out. The biggest ones and touchdowns are shown from a second place.
 import { findAngle, facing, lensFor } from '../render/angles.js';
 import { makeWorldPose } from '../anim/skeleton.js';
 import { YD, FIELD, toMph } from '../core/units.js';
@@ -30,7 +30,7 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   const clips = [], tall = aspect < 0.85, add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, tall, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
   // the hit: first the run-up and the flight, then the contact again from the other side, nearer and slower
   const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1 };
-    add({ ...two, from: K - (long ? 0.95 : 0.35), to: K + (long ? 1.05 : 0.75), speed: 1, slow: { at: K + 0.2, v: 0.3, w: 0.55 } }); if (long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.14, to: K + 0.72, speed: 0.36, avoid: last2(), same: last2() }); };
+    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1 : 0.75), speed: 1, slow: { at: K + 0.2, v: 0.3, w: 0.55 } }); if (long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
 
   if (r.kick) { /* from high up, below */ } else if (kind === 'hit') strike(hit);
   else if (kind === 'turnover') {
@@ -62,8 +62,8 @@ function aim(tape, c, tall, sun) {
   }
   const skip = c.mate >= 0 ? [c.hero, c.mate] : c.hero, toSun = sun ? Math.atan2(sun.x, sun.z) : 0, dir = Math.sign(moments[n - 1].h.z - moments[0].h.z) || 1;
   const bias = (az) => (c.across !== undefined ? 0.9 * Math.abs(Math.cos(az - c.across)) ** 1.5 + (c.same !== undefined && c.same !== null && Math.sin(az - c.across) * Math.sin(c.same - c.across) < 0 ? 0.5 : 0) : 0) + (sun ? 0.35 * (1 - Math.cos(az - toSun)) : 0) + (c.front ? 0.5 * (1 - Math.cos(az - (dir > 0 ? 0 : Math.PI))) : 0);
-  const L = findAngle(moments, { skip, bias, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : c.wide ? [10.5, 13.5] : c.near ? [5.4, 7] : c.low ? [7, 9] : [6.4, 8], heights: c.high ? [8, 11, 14] : c.wide ? [3.4, 5.2, 7.5] : c.low ? [0.85, 1.2, 1.9, 3.2, 5, 6.8] : [1.2, 1.8, 2.9], prefer: c.wide ? 1.35 : 0.8, fan: c.wide ? 0.35 : 0.5, limit: c.high ? 1e3 : 4 }); if (!L) return false;
-  L.fov = lensFor(c.wide ? (tall ? 0.24 : 0.36) : (c.near ? 1.25 : 1) * (tall ? 0.33 : 0.58), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = tall ? 0.04 : -0.06; L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
+  const L = findAngle(moments, { skip, bias, avoid: c.avoid ?? null, radii: c.high ? [15, 20] : c.wide ? [10.5, 13.5] : c.near ? [4.3, 5.4, 7] : c.low ? [7, 5, 9.5] : [6.4, 8], heights: c.high ? [8, 11, 14] : c.wide ? [3.4, 5.2, 7.5] : c.low ? [0.85, 1.15, 1.6, 2.3, 3.2, 4.2] : [1.2, 1.8, 2.9], climb: c.low ? 0.18 : 0.1, cut: c.low ? 0.22 : 0, prefer: c.wide ? 1.35 : 0.8, fan: c.wide ? 0.35 : 0.5, limit: c.high ? 1e3 : 4 }); if (!L) return false;
+  L.fov = lensFor(c.wide ? (tall ? 0.24 : 0.36) : (c.near ? 1.2 : 1) * (tall ? 0.36 : 0.66), Math.hypot(L.r, L.h - 1)); L.sx = 0; L.sy = tall ? 0.04 : -0.06; L.drift *= c.low ? 1.9 : 1; c.look = L; return true;
 }
 
 /** Numbers that belong to one moment of the tape, drawn on the picture. Returns pins: [{ id, label, value, unit, min, max, w: {x,y,z} }]. */

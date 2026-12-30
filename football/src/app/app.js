@@ -268,7 +268,7 @@ export class App {
     if (!athletes.veil && game && !film && sim.game.phase !== 'live') athletes.see(director.veil, () => this.post.compile?.()); // nobody stands in the lens
     this.fx.update(film ? 0 : dt * Math.max(0.3, this.impact.rate)); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
-    this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game });
+    this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game, film: !!film });
     this.after(dt, director.yaw, ex, home);
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof });
   }

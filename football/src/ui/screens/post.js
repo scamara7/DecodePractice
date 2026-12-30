@@ -32,7 +32,7 @@ export function createPost(env, bus, nav) {
   function draw() {
     const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; ahead(); over(S.over); head(S.title); won(S.won === true);
     who(S.star ? `<b class="n" style="background:${m.teams[S.star.team].colors.primary};color:${m.teams[S.star.team].colors.onPrimary}">${S.star.num}</b><p><strong>${esc(S.star.last)}</strong>${esc(S.star.line)}</p>` : '');
-    tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b>${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
+    tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
     figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));
     onB(season ? 'Go on' : next ? 'Next game' : 'Again'); onS(season ? 'Back to the season' : next ? `Against ${TEAM[next].city}` : S.won === false ? 'They owe you one' : 'Same teams');
     r.film.hidden = !S.film; r.teams.hidden = r.quit.hidden = season;

@@ -486,12 +486,11 @@ export function createPost(renderer, scene, camera, quality) {
   const api = {
     quality: q,
     setSize(width, height, ratio) { css = { width, height, ratio }; seenVersion = q.version; resize(); },
-    /** Builds the shaders of everything in the scene side by side, where the browser can, instead of one after the other while the page stands still. */
-    async compile() {
+    /** f() is called as if the 3D picture were being painted: into its target, in its colours. For whoever builds shaders ahead of time (src/app/warm.js). */
+    inside(f) {
       if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
-      const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(live.scene);
-      let done; try { done = renderer.compileAsync(scene, camera); } finally { renderer.toneMapping = tone; renderer.setRenderTarget(null); }
-      await done;
+      const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.setRenderTarget(live.scene); renderer.autoClear = true;
+      try { return f(); } finally { renderer.toneMapping = tone; renderer.setRenderTarget(null); }
     },
     render(dt, o = {}) {
       const cam = o.camera || camera;

@@ -42,6 +42,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     line.x = null;
   }
 
+  const seen = { x: 0, z: 0 }, casters = () => [...scene.children.filter((o) => o !== group && !o.isLight), sideline.props, sideline.chains];
   const api = {
     group, stadium, field, lights, sideline, conditions, age: null, get weather() { return now.weather; },
     async setConditions(next = {}) {
@@ -66,10 +67,12 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0], game = null, film = false }) {
       if (film) fire.stop(); last.z = focus.z; const show = fire.update(dt, camera); stadium.play(show); lights.play(show, focus);
       stadium.update(dt, { camera, focus, excitement, homeBias, clock, score, game }); sideline.update(dt, { camera, focus }, lights); air.update(dt, camera, renderer.domElement.height); line.x ??= focus.x;
-      const casters = []; for (const o of scene.children) if (o !== group && !o.isLight) { casters.push(o); const marks = o.userData.marks; if (marks) o.userData.plastic = field.plastic; if (marks?.length) { for (const m of marks) field.stamp(m); marks.length = 0; } }   // the effects leave their marks on the turf
-      casters.push(sideline.props, sideline.chains); field.setAge(api.age ?? played(clock)); field.update(camera, renderer.domElement.height);
-      lights.update(focus, camera, casters);
+      for (const o of scene.children) if (o !== group && !o.isLight) { const marks = o.userData.marks; if (marks) o.userData.plastic = field.plastic; if (marks?.length) { for (const m of marks) field.stamp(m); marks.length = 0; } }   // the effects leave their marks on the turf
+      field.setAge(api.age ?? played(clock)); field.update(camera, renderer.domElement.height);
+      lights.update(focus, camera, casters());
     },
+    /** The soft shadows on the turf and nothing else, for whoever builds shaders ahead of time. */
+    shadows(camera) { lights.update(seen, camera, casters()); },
     dispose() { scene.remove(group); for (const part of [lights, field, sky, stadium, sideline, air, fire]) part.dispose(); delete scene.userData.look; },
   };
   await api.setConditions(now);

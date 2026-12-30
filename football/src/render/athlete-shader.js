@@ -320,7 +320,7 @@ export const hairMaterial = (header, uniforms) => material(header, uniforms, { p
 
 /** Material for shadow maps: the same body, no paint. OWN_CAMERA: somebody borrows it for a picture of his own (shade.js, motion.js). */
 export function athleteDepthMaterial(header, uniforms) {
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.name = 'men shadow';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uBones: uniforms.uBones, uLook: uniforms.uLook, uHeads: uniforms.uHeads });
     s.vertexShader = swap(s.vertexShader, {

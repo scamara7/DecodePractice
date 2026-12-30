@@ -23,7 +23,8 @@ import { Career } from './career.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
-import { Pace, settle, build } from './pace.js';
+import { Pace, settle } from './pace.js';
+import { build, later } from './warm.js';
 import { Impact } from './impact.js';
 
 const MEN = 22;
@@ -62,8 +63,8 @@ export class App {
     this.makePicture();
     report('kickoff'); await breath(); this.demo();
     this.resize(); addEventListener('resize', () => this.resize());
-    if (!parts.quick && this.post.compile) { report('light'); await settle(this); }
-    this.up = true; this.rise(); this.audio?.load?.();
+    if (!parts.quick && this.post.inside) { report('light'); await settle(this, (app, log) => build(app, log, (share) => report('light', share))); }
+    this.up = true; this.rise(); if (!parts.quick) later(this); this.audio?.load?.();
   }
   /** Whoever presses Play before everything stands sees how far it is, and what he wanted begins by itself. */
   async stands() { if (this.up) return; this.ui?.show('loading'); await this.rising; }
@@ -81,7 +82,7 @@ export class App {
     this.canvas.addEventListener('webglcontextlost', () => { clearTimeout(clock); if (!this.up) return; this.dark = true; document.body.append(note); clock = setTimeout(tooLong, 10000); });
     this.canvas.addEventListener('webglcontextrestored', () => {
       clearTimeout(clock); if (!this.up) return;
-      busy = busy.then(async () => { this.firstCorner(); this.worldKey = ''; await this.makeMen(); if (this.session) this.dress(); await this.buildWorld(); this.makePicture(); this.resize(); await build(this, {}); this.dark = false; this.last = 0; note.remove(); }).catch((e) => this.parts.sorry?.(e));
+      busy = busy.then(async () => { this.firstCorner(); this.worldKey = ''; await this.makeMen(); if (this.session) this.dress(); await this.buildWorld(); this.makePicture(); this.resize(); await build(this); this.dark = false; this.last = 0; note.remove(); later(this); }).catch((e) => this.parts.sorry?.(e));
     });
   }
 

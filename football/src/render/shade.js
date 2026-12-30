@@ -67,15 +67,14 @@ const FROM_ABOVE = /* glsl */`vec4 mvPosition = vec4(transformed, 1.);
   #endif
   mvPosition = modelMatrix * mvPosition; vTall = mvPosition.y;
   gl_Position = vec4(${[0, 1, 3].map((r) => `projectionMatrix[0][${r}] * mvPosition.x + projectionMatrix[2][${r}] * mvPosition.z + projectionMatrix[3][${r}]`).join(', ').replace(/, (?=[^,]*$)/, ', 0., ')});`;
-let serial = 0;
 /** The caster's own shadow material (it knows how the body bends), rewritten to leave lowest and highest point behind. */
 function slabMaterial(source, shoes) {
-  const m = new THREE.MeshDepthMaterial(SLAB), id = serial++; m.defines = { OWN_CAMERA: 1 };
+  const m = new THREE.MeshDepthMaterial(SLAB); m.defines = { OWN_CAMERA: 1 };
   m.onBeforeCompile = (s, r) => {
     source?.onBeforeCompile(s, r); if (s.uniforms.uBones) shoes.uniforms.uBones.value = s.uniforms.uBones.value;
     s.vertexShader = 'varying float vTall;\n' + s.vertexShader.replace('#include <project_vertex>', FROM_ABOVE).replace(/varying vec2 vHighPrecisionZW;|vHighPrecisionZW = gl_Position.zw;/g, ''); s.fragmentShader = SLAB_FRAGMENT;
   };
-  m.customProgramCacheKey = () => `slab ${id}`; return m;
+  m.customProgramCacheKey = () => `slab ${source?.name || ''}`; return m;                    // the next stadium paints its shadows with the same shaders
 }
 
 // Shoes. The thinned body that casts shadows ends in a spike at the ankle, and a man without shoes on the ground floats.

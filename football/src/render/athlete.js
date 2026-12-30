@@ -64,6 +64,7 @@ export class AthleteRenderer {
   constructor(assets, { max = 48, quality = 'high' } = {}) {
     if (max > PEOPLE) throw new Error(`at most ${PEOPLE} people`);
     this.assets = assets; this.max = max; this.quality = quality; this.renderer = assets.renderer;
+    this.sharp = true;                                        // false while the finest paint is still being built (src/app/warm.js)
     this.stains = new Map(); this.who = new Array(PEOPLE).fill(''); this.wet = 0; this.live = true; this.down = new Uint8Array(max);   // live = false while a film runs: stains only come from the game itself
     this.group = new THREE.Group(); this.group.name = 'athletes';
     this.looks = new LookTable(PEOPLE, assets.atlas);
@@ -196,7 +197,7 @@ export class AthleteRenderer {
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l; const gone = this.veil ? this.veil[i] : 0; if (gone > 0.94) continue; if (gone > 0.02) { this.put(this.meshes[`${this.kind[i]} glass`][l], i, gone); continue; }
-      if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
+      if (l === 0 && px > b.fine && this.sharp && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close && this.sharp ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
@@ -207,6 +208,9 @@ export class AthleteRenderer {
     for (const k in this.shadows) for (const m of this.shadows[k]) { m.visible = m.userData.count > 0; m.geometry.instanceCount = 0; this.send(m); }
     this.boneTexture.needsUpdate = true;
   }
+
+  /** What is painted with the finest shaders. */
+  closeUps() { return [...this.meshes['player close'], ...this.meshes['staff close'], ...this.meshes.fine]; }
 
   put(mesh, i, gone = 0) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = gone; }
   send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }

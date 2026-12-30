@@ -1,27 +1,13 @@
-// How fast the game runs on this very machine. Before the first picture is shown every shader is built, the graphics chip
-// is timed with real pictures, and the detail it can hold is chosen (settle). While the game runs: which refreshes of the
+// How fast the game runs on this very machine. Before the first picture is shown everything is built (warm.js), the graphics
+// chip is timed with real pictures, and the detail it can hold is chosen (settle). While the game runs: which refreshes of the
 // display get a picture (Beat), and a record of how it went (Notes), so that a slow device can be understood from its own
 // numbers instead of from a guess.
 import { TIERS, fitPicture, timePicture } from '../render/quality.js';
 import { VERSION } from '../config.js';
 
-const KEY = 'padlevel.pace', LONGEST = 9000;
-const soon = (ms) => new Promise((done) => setTimeout(done, ms));
+const KEY = 'padlevel.pace';
 
 // ---------------------------------------------------------------- before the first picture
-/** One picture with everything in it, seen or not: some drivers build a shader for good only when something is drawn with it, and that must not happen during a play. */
-function wake(app) {
-  const { scene, post } = app, undo = []; app.words?.show('1st & 10', 0, 0, 0);
-  scene.traverse((o) => {
-    if (o.isLight || o === scene) return; const g = o.geometry; undo.push([o, o.visible, o.frustumCulled, g, g?.instanceCount]);
-    o.visible = true; o.frustumCulled = false; if (g?.isInstancedBufferGeometry && !g.instanceCount) g.instanceCount = 1;
-  });
-  try { for (const dof of [0, 1]) post.render(1 / 60, { focusDist: 9, dof }); } finally {
-    for (const [o, visible, culled, g, n] of undo) { o.visible = visible; o.frustumCulled = culled; if (n !== undefined) g.instanceCount = n; }
-    app.words?.hide();
-  }
-}
-
 /** What a picture from behind the line costs: men in front of the lens, turf, stands and lamps behind them. */
 function timeGame(app) {
   const { camera, post, renderer } = app, keep = [camera.position.clone(), camera.quaternion.clone(), camera.fov], at = app.spots.reduce((a, b) => (Math.abs(b.x) < Math.abs(a.x) ? b : a));
@@ -31,23 +17,16 @@ function timeGame(app) {
   }
 }
 
-/** Every shader ready, and one picture drawn with each of them. */
-export async function build(app, log) {
-  const t = performance.now();
-  await Promise.race([Promise.resolve(app.post.compile?.()).catch(() => {}), soon(LONGEST)]); log.compile = Math.round((log.compile || 0) + performance.now() - t);
-  const w = performance.now(), q = app.quality; q.begin(0); app.render(1 / 60); wake(app); q.begin(1); log.wake = Math.round((log.wake || 0) + performance.now() - w);      // the smallest picture will do
-}
-
 const recall = (gpu) => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.gpu === gpu && s.v === VERSION && TIERS[s.tier] ? s : null; } catch { return null; } };
 const remember = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* private mode: it is timed again next time */ } };
 
-/** Builds every shader, times the chip, and picks tier and render scale. A tier the player chose stays; only the scale follows then. */
-export async function settle(app) {
+/** Has everything built (build: src/app/warm.js), times the chip, and picks tier and render scale. A tier the player chose stays; only the scale follows then. */
+export async function settle(app, build) {
   const q = app.quality, log = app.pace.log, auto = !TIERS[app.settings.tier]; log.guess = q.tier; log.timed = []; q.hold = true;
-  try { await choose(app, q, log, auto); } finally { q.hold = false; q.pause(); app.last = 0; }
+  try { await choose(app, q, log, auto, build); } finally { q.hold = false; q.pause(); app.last = 0; }
   if (auto) q.guess = q.tier; app.pace.keep(); log.ready = Math.round(performance.now());
 }
-async function choose(app, q, log, auto) {
+async function choose(app, q, log, auto, build) {
   const before = auto ? recall(q.hints.gpu) : null; if (before && before.tier !== q.tier) await app.changeTier(before.tier);
   await build(app, log); if (!q.dynamic) return;
   let up = false;

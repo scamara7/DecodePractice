@@ -28,12 +28,12 @@ void main() {
 export function createMotion(renderer, scene) {
   const shared = { uWas: { value: new THREE.Matrix4() }, uOpen: { value: new THREE.Vector2() }, uSize: { value: new THREE.Vector2() }, tDepth: { value: null }, uNearFar: { value: new THREE.Vector2() } };
   const bones = new Map(), matrices = new WeakMap(), materials = new Map(), stage = new THREE.Scene(), own = [];
-  const back = { value: new THREE.Matrix4() }, was = new THREE.Matrix4(), at = new THREE.Vector3(), way = new THREE.Vector3(), nowAt = new THREE.Vector3(), nowWay = new THREE.Vector3(); let known = false, cut = true, id = 0;
+  const back = { value: new THREE.Matrix4() }, was = new THREE.Matrix4(), at = new THREE.Vector3(), way = new THREE.Vector3(), nowAt = new THREE.Vector3(), nowWay = new THREE.Vector3(); let known = false, cut = true;
 
   /** The caster's own shadow material (it knows how the body bends), asked twice: with the bones of now and of a frame ago. */
   function materialOf(o) {
     const source = o.customDepthMaterial || null, key = source || o; let m = materials.get(key); if (m) return m;
-    const model = { value: new THREE.Matrix4() }, name = `motion ${id++}`; materials.set(key, m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, toneMapped: false })); m.defines = { OWN_CAMERA: 1 }; m.userData.model = source ? null : model;
+    const model = { value: new THREE.Matrix4() }, name = `motion ${source?.name || ''}`; materials.set(key, m = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, toneMapped: false })); m.defines = { OWN_CAMERA: 1 }; m.userData.model = source ? null : model;
     m.onBeforeCompile = (s, r) => {
       source?.onBeforeCompile(s, r); Object.assign(s.uniforms, shared, { uModelWas: model }); let steps = 'vNow = gl_Position; vWas = uWas * (uModelWas * vec4(transformed, 1.));', head = '';
       const now = s.uniforms.uBones?.value;

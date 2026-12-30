@@ -22,6 +22,13 @@ const POSES = {
   lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 44, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 40, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
 };
 
+/** The same pose the other way round. */
+const mirrored = (P) => {
+  const flip = ([x, ...more]) => [-x, ...more], [hx, down, hz, yaw, roll] = P.hips, [cy, cp, cr] = P.chest, M = { ...P, left: true, hips: [-hx, down, hz, -yaw, -roll], chest: [-cy, cp, -cr], head: flip(P.head) };
+  for (const [a, b] of ['LR', 'RL']) { for (const k of ['hand', 'pole', 'foot']) M[k + a] = flip(P[k + b]); M[`curl${a}`] = P[`curl${b}`]; M[`turn${a}`] = flip([].concat(P[`turn${b}`])); }
+  return M;
+};
+
 const q = new Float64Array(4), r = new Float64Array(4), v = new Float64Array(3), T3 = () => [0, 0, 0];
 const euler = (out, yaw, pitch, roll) => { // yaw about y, then pitch forward about x, then roll about z, degrees
   const a = yaw * DEG / 2, b = pitch * DEG / 2, c = roll * DEG / 2; qSet(q, 0, 0, Math.sin(a), 0, Math.cos(a)); qSet(r, 0, Math.sin(b), 0, 0, Math.cos(b)); qMul(out, 0, q, 0, r, 0); qSet(r, 0, 0, 0, Math.sin(c), Math.cos(c)); qMul(q, 0, out, 0, r, 0); return qCopy(out, 0, q, 0), out;
@@ -94,12 +101,13 @@ export class Stage {
 
   cast() {
     const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', star = this.scene === 'post' ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
-    const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
+    const other = solo && w[0] > 0.1 && w[0] < 0.3;      // the name of the game stands over his right hand: the ball goes into the left
+    const key = `${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
     const rest = star && facesOf(star.team ? away : home).filter((m) => m.num !== star.num), hero = star && app.session.sim.rosters[star.team].men.find((m) => m.num === star.num);
     this.men = BLOCK[star ? 'post' : solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
       const side = star ? star.team : s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = star ? i ? rest[i - 1] : hero : facesOf(team)[face], pick = star && !i ? (star.won ? (star.ball ? 'win' : 'flex') : star.ball ? 'tuck' : 'stand') : pose !== 'tuck' ? pose : m.pos !== 'QB' ? 'stand' : s ? 'lean' : 'tuck'; // there is one ball, and it is yours
       app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
-      return { m, side, pose: POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
+      return { m, side, pose: other && !i ? mirrored(POSES[pick]) : POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }
   render(dt) {
@@ -124,8 +132,8 @@ export class Stage {
   /** The ball lies in the bend of the arm: along the forearm, against the ribs, its nose in the palm and the fingers spread over it. */
   hold(m, W) {
     const ALONG = 0.175, IN = 0.108, UP = 0.056, TILT = -0.10, TURN = -0.31;      // metres from the elbow, toward the body and up; the nose down and outward, into the hand
-    const e = B.forearmR * 3, h = B.handR * 3, p = W.p, d = norm([p[h] - p[e], p[h + 1] - p[e + 1], p[h + 2] - p[e + 2]]), k = m.scale;
-    const side = [Math.cos(m.yaw), 0, -Math.sin(m.yaw)], dot = side[0] * d[0] + side[2] * d[2], n = norm([side[0] - d[0] * dot, -d[1] * dot, side[2] - d[2] * dot]), u = cross(d, n); // toward the body, and up, square to the forearm
+    const { left } = m.pose, e = B[left ? 'forearmL' : 'forearmR'] * 3, h = B[left ? 'handL' : 'handR'] * 3, in_ = left ? -1 : 1, p = W.p, d = norm([p[h] - p[e], p[h + 1] - p[e + 1], p[h + 2] - p[e + 2]]), k = m.scale;
+    const side = [in_ * Math.cos(m.yaw), 0, -in_ * Math.sin(m.yaw)], dot = side[0] * d[0] + side[2] * d[2], n = norm([side[0] - d[0] * dot, -d[1] * dot, side[2] - d[2] * dot]), u = cross(d, n); // toward the body, and up, square to the forearm
     const up = u[1] < 0 ? [-u[0], -u[1], -u[2]] : u, at = (i) => p[e + i] + (d[i] * ALONG + n[i] * IN + up[i] * UP) * k;
     this.app.ball.set({ x: at(0), y: at(1), z: at(2) }, { x: d[0] + up[0] * TILT + n[0] * TURN, y: d[1] + up[1] * TILT + n[1] * TURN, z: d[2] + up[2] * TILT + n[2] * TURN }, 0.4);
   }

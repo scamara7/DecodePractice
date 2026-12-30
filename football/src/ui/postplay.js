@@ -1,5 +1,6 @@
-// After the whistle: what happened, how much it measured, and one sentence of coaching. Also the full-width
-// moment for a touchdown or a takeaway, and the live callouts pinned to the action during a play.
+// After the whistle: what it was worth, in type that can be read out of the corner of an eye, while the pile gets up. It stops
+// nothing: the next cards are there a moment later. How much it measured and the sentence of coaching wait behind "Why", over
+// the next cards. Also the full-width moment for a touchdown or a takeaway, and the callouts pinned to the action during a play.
 
 import { node, refs, htmlCell, classCell, moveCell, attrCell, textCell, lineCell, replay, esc, clamp } from './dom.js';
 import { box, free, nearest } from './places.js';
@@ -14,7 +15,7 @@ export function createPostplay(env) {
       <div class="res-act" data-ref="act"><button class="btn ink" data-ui="replay" data-pad="X" data-focus>${hint('X')}${icon('replay')}Replay</button><button class="btn ink" data-ui="film" data-pad="Y" data-focus>${hint('Y')}${icon('film')}Film</button><button class="btn ink again" data-ui="again" data-pad="B" data-focus>${hint('B')}<span data-ref="again"></span></button><button class="btn flag" data-ui="next" data-pad="A" data-focus data-default>${hint('A')}<span data-ref="next">Next play</span></button></div>
     </section></div>`);
   const r = refs(el);
-  const c = { show: classCell(r.result, 'show'), head: htmlCell(r.head), gauges: htmlCell(r.gauges), who: htmlCell(r.who), rows: htmlCell(r.rows), next: textCell(r.next), only: classCell(r.act, 'only'), again: textCell(r.again), four: classCell(r.act, 'four'), hasW: classCell(r.who, 'has'), coach: textCell(r.coach), tone: attrCell(r.result, 'data-tone'), hasG: classCell(r.gauges, 'has'), hasC: classCell(r.coach, 'has') };
+  const c = { show: classCell(r.result, 'show'), brief: classCell(r.result, 'brief'), head: htmlCell(r.head), gauges: htmlCell(r.gauges), who: htmlCell(r.who), rows: htmlCell(r.rows), next: textCell(r.next), only: classCell(r.act, 'only'), again: textCell(r.again), four: classCell(r.act, 'four'), hasW: classCell(r.who, 'has'), coach: textCell(r.coach), tone: attrCell(r.result, 'data-tone'), hasG: classCell(r.gauges, 'has'), hasC: classCell(r.coach, 'has') };
   let shown = null, timer = 0, key = '', n = 0;
 
   function moment(m, res) {
@@ -28,12 +29,12 @@ export function createPostplay(env) {
   }
 
   function update(m, dt, blocked) {
-    const res = m.result;
+    const why = env.why ? m.last : null, res = why || m.result; c.brief(!why && !m.result?.next); if (res && c.act !== !!why) { c.act = !!why; c.next(why ? 'Back' : res.next || 'Next'); }
     // Behind a menu the card only steps aside: forgetting it would play the whole moment again on the way back.
     if (blocked && res) { c.show(false); key = ''; return; }
     if (res !== shown) {
       if (res && (!shown || shown.title !== res.title || shown.detail !== res.detail)) {
-        const big = res.tone === 'big';
+        const big = res.tone === 'big' && !why;
         if (big && !env.still) { moment(m, res); timer = 1.25; } else timer = 0;
         c.tone(res.tone || 'info');
         const t = m.teams[res.team ?? m.game.possession ?? 0];
@@ -45,7 +46,7 @@ export function createPostplay(env) {
         c.gauges(g.map((x) => gaugeHTML(x)).join('')); c.hasG(g.length > 0);
         c.who(res.who ? `<b class="n" style="background:${m.teams[res.who.team ?? 0].colors.primary};color:${m.teams[res.who.team ?? 0].colors.onPrimary}">${res.who.num}</b><span>${esc(res.who.name)} <i>${esc(res.who.line)}</i></span>` : ''); c.hasW(!!res.who);
         c.rows((res.rows || []).length ? `<div class="rr hd">${[1, 0].map((i) => `<b style="background:${m.teams[i].colors.primary};color:${m.teams[i].colors.onPrimary}">${esc(m.teams[i].abbr)}</b>`).join('<span></span>')}</div>` + res.rows.map(([label, a, b]) => `<div class="rr"><b class="n">${a}</b><span>${esc(label)}</span><b class="n">${b}</b></div>`).join('') : '');
-        c.next(res.next || 'Next play'); c.only(!!res.next); c.again(res.again?.label || ''); c.four(!!res.again);
+        c.next(why ? 'Back' : res.next || 'Next'); c.only(!!res.next); c.again(res.again?.label || ''); c.four(!!res.again);
         c.coach(res.coach || ''); c.hasC(!!res.coach); n++;
       }
       shown = res;

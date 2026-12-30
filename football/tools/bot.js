@@ -6,7 +6,7 @@
 const DT = 1 / 60;
 const PIECES = [ // every kind of thing the interface puts over a game
   ['bug', '.bug'], ['pause', '.pause-b'], ['call', '.call'], ['strip', '.under .air-in'], ['lower', '.hud > .air .air-in'], ['skip', '.hud > .air .air-skip'], ['measure', '.hud > .air .air-gauge'], ['hint', '.hint'], ['caption', '.say'], ['toast', '.toast, .note'], ['callout', '.co-box'],
-  ['result', '.result'], ['kick', '.kickm'], ['panel', '.panel'], ['sheet', '.sheet'], ['stick', '.stick'], ['button', '.rb'], ['marker', '.mk.pre .mk-in, .mk:not(.pre) .mk-n, .mk:not(.pre) .mk-sub'], ['charge', '.charge-f, .charge-t, .charge-l span, .charge-p b'], ['legend', '.legend'],
+  ['result', '.result'], ['kick', '.kickm'], ['panel', '.panel'], ['sheet', '.sheet'], ['snap', '.go'], ['stick', '.stick'], ['button', '.rb'], ['marker', '.mk.pre .mk-in, .mk:not(.pre) .mk-n, .mk:not(.pre) .mk-sub'], ['charge', '.charge-f, .charge-t, .charge-l span, .charge-p b'], ['legend', '.legend'],
 ];
 const INSIDE = [['ruler label', '.idx b', '.scale.tape .nums b'], ['read tag', '.tag b', '.scale.secs .nums b']]; // type on type inside the scorebug
 
@@ -65,14 +65,14 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
     else if (at === 'replay') once(0, P.a < 0.4 ? 9 : 1.2, () => press(app.canvas, 200, 200) && down.clear());
     else if (at === 'film') once(0, 1.6 * think, () => finger($('[data-film=exit]')));
     else if (at === 'choice') once(0, 1.2 * think, () => finger($('.panel.ask .on') || $('.panel.ask button')));
-    else if (at === 'playcall') { if (P.a > wide) once(0, 1.1 * think, () => finger($('.sheet .row') || $('.sheet .card'))); else if (!once(0, 0.9 * think, () => { const T = [...root.querySelectorAll('.sheet .tabs button')].slice(1, 4); finger(T[Math.floor(P.b * T.length)]); })) once(1, 1.8 * think, () => { const c = [...root.querySelectorAll('.sheet .card')].slice(0, 4); finger(c[Math.floor(P.c * c.length)]); }); }
+    else if (at === 'playcall') { if (P.a > wide) once(0, 1.1 * think, () => finger($('.sheet .pick'))); else if (!once(0, 0.9 * think, () => { const T = [...root.querySelectorAll('.sheet .tabs button')].slice(1, 4); finger(T[Math.floor(P.b * T.length)]); })) once(1, 1.8 * think, () => { const c = [...root.querySelectorAll('.sheet .pick')].slice(0, 4); finger(c[Math.floor(P.c * c.length)]); }); }
     else if (at === 'kick') { const k = m.kick; if (k?.stage === 'aim') once(0, 1.1, () => finger($('.rb.main'))); else if (k?.stage === 'power') { if (P.done === 1 && k.power > Math.min(0.96, (k.need || 0.75) + 0.1)) { P.done = 2; finger($('.rb.main'), 0.02); } } else if (k?.stage === 'accuracy' && P.done === 2 && Math.abs(k.accuracy || 0) < 0.12) { P.done = 3; finger($('.rb.main'), 0.02); } }
     else if (at === 'offPre' || at === 'defPre') {
       const off = at === 'offPre', extra = P.a < 0.3;
       if (extra && P.done === 0 && since > 0.8) { P.done = 1; if (P.b < 0.35 && off) { const k = [...root.querySelectorAll('.mk:not([hidden]) [data-look]')]; if (k.length) finger(k[Math.floor(P.c * k.length)]); } else finger($(P.b < 0.7 ? '.rb.s1' : '.rb.s2')); }
       else if (extra && P.done === 1 && since > 2.2) { P.done = 2; const p = $('.panel.show'); if (p) finger(p.querySelector('[data-route=slant], [data-adj]:not(.on), [data-aud]') || p.querySelector('.x')); }
-      else if (P.done < 3 && since > (extra ? 3.4 : 1.3) * think) { P.done = 3; const x = $('.panel.show .x'); if (x) finger(x); if (off) later(0.3, () => finger($('.rb.main'))); }
-      else if (off && since > 6) { since = 5; finger($('.rb.main')); }
+      else if (P.done < 3 && since > (extra ? 3.4 : 1.3) * think) { P.done = 3; const x = $('.panel.show .x'); if (x) finger(x); if (off) later(0.3, () => finger($('.go') || $('.rb.main'))); }
+      else if (off && since > 6) { since = 5; finger($('.go') || $('.rb.main')); }
     } else if (at === 'pass') {
       const t = sim.play.t; if (P.done === 0 && t > 0.55) { P.done = 1; const k = [...root.querySelectorAll('.mk:not([hidden]) [data-look]')]; if (P.a < 0.5 && k.length) finger(k[Math.floor(P.b * k.length)]); else if (P.a < 0.8) finger($('.rb.s1')); }
       if (P.done === 1 && t > 1.3 + P.c * 1.3) { P.done = 2; const b = $('.rb.main'); if (P.b < 0.06) finger(b, 0.3, [0, 70]); else finger(b, 0.1 + P.a * 0.4); }

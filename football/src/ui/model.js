@@ -118,7 +118,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, kick: '', spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', lineup: 0, live: false, loose: false, alarm: '', at: '', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, callouts: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
+    passing: null, runner: null, kick: null, result: null, last: null, callouts: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
     choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

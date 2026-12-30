@@ -1,28 +1,33 @@
-// The first times: two or three words on the very spot where the thumb goes, and gone the moment he does it. Nothing stops for them,
-// only the game runs slower while he has never steered a man before (haste() in src/app/app.js).
+// The very first times: two or three words on the spot where the thumb goes, gone for good the moment he has done it once.
+// One at a time, and nothing stops for them. The game itself runs slower while he looks for the place (app.js, haste()).
 import { node, refs, htmlCell, classCell, attrCell, moveCell, clamp } from './dom.js';
 import { glyph, hint } from './prompts.js';
 
-const STICK = { pad: () => hint('LSTICK'), keys: (env) => ['up', 'left', 'down', 'right'].map((k) => glyph(k, 'keys', env.keys)).join('') };
-//   when: the moment   at: what it points at   knows: he has done it that often, so there is nothing to tell   say: the words for this device
+const keys = (env, ...ids) => ids.map((id) => glyph(id, 'keys', env.keys)).join('');
+//   does: what he has to have done once   when: the moment   at: what the words stand over, in the lower middle if it is not there
+//   rides: it moves, and the words with it   touch, pad, keys: the words
 const SPOTS = [
-  { id: 'call', knows: ['call', 1], at: '.sheet .pick.hl', when: (m, env) => env.sheetOpen && m.playSheet.side === 'O', say: (env) => (env.device === 'touch' ? 'Tap a play' : 'Pick a play') },
-  { id: 'snap', knows: ['snap', 2], at: '.go', when: (m, env) => env.snapAt, say: () => 'Now start it' },
-  { id: 'steer', knows: ['stick', 2], at: '.stick', when: (m) => m.live && m.mode === 'run', say: (env) => `${STICK[env.device]?.(env) || ''}Steer` },
+  { id: 'call', does: 'call', when: (m, env) => env.sheetOpen && m.playSheet.side === 'O', at: '.pick.hl', touch: () => 'Tap a play', pad: () => `${hint('X')}calls this one`, keys: () => 'Pick a play' },
+  { id: 'snap', does: 'snap', when: (m, env) => m.mode === 'offPre' && !env.more, at: '.go', touch: () => 'Now start it', pad: () => `${hint('A')}starts the play`, keys: (env) => `${keys(env, 'snap')}starts the play` },
+  { id: 'steer', does: 'stick', when: (m) => m.live && m.mode === 'run', at: '.stick', touch: () => 'Steer him', pad: () => `${hint('LSTICK')}Steer him`, keys: (env) => `${keys(env, 'up', 'left', 'down', 'right')}Steer him` },
+  { id: 'throw', does: 'chargeEnd', when: (m) => m.live && m.mode === 'pass' && !!m.passing, at: '.bd[data-read="1"]', rides: true, touch: () => 'Tap him', pad: () => 'His button throws', keys: () => 'His key throws' },
 ];
 
-export function createSpot(env) {
-  const el = node('<div class="spot" aria-live="polite"><b data-ref="say"></b></div>'), r = refs(el), say = htmlCell(r.say), show = classCell(el, 'show'), kind = attrCell(el, 'data-id'), move = moveCell(el); let on = '', play = null, did = '';
+export function createSpot(env, bus) {
+  const el = node('<div class="spot" aria-live="polite"><b data-ref="say"></b></div>'), r = refs(el), say = htmlCell(r.say), show = classCell(el, 'show'), teach = attrCell(env.root, 'data-teach'), move = moveCell(el);
+  let on = null, age = 0, size = null;
+  /** Over its target, inside the picture. */
+  function place(a) {
+    const o = env.root.getBoundingClientRect(); size ||= el.getBoundingClientRect(); const I = env.inside, w = size.width, h = size.height;
+    if (a && a.width) move(clamp(a.left - o.left + a.width / 2 - w / 2, I.x0, I.x1 - w), Math.max(env.bugBottom + 8, a.top - o.top - h - (on.rides ? 8 : 12))); else move(o.width / 2 - w / 2, (env.layout.kind === 'wide' ? env.bugTop : o.height * 0.7) - h - 12);
+  }
   return {
-    el,
-    /** What he is being shown now: '' or the id. */ get on() { return on; },
-    done(name) { did += `|${name}`; },
-    update(m, hidden) {
-      if (m.lineup !== play) { play = m.lineup; did = ''; }
-      const s = hidden || m.school || m.settings?.hints === 'off' ? null : SPOTS.find((x) => env.learned.count(x.knows[0]) < x.knows[1] && !did.includes(`|${x.knows[0]}`) && x.when(m, env)), id = s ? s.id : '';
-      if (id === on) return; on = id; show(!!id); env.root.classList.toggle('steer', id === 'steer'); if (!id) return;
-      kind(id); say(s.say(env)); const o = env.root.getBoundingClientRect(), a = env.root.querySelector(s.at)?.getBoundingClientRect(), b = el.getBoundingClientRect(); // read once, when it appears
-      if (a && a.width) move(clamp(a.left - o.left + a.width / 2 - b.width / 2, env.inside.x0, env.inside.x1 - b.width), a.top - o.top - b.height - 10); else move(o.width / 2 - b.width / 2, o.height * 0.62);
+    el, get on() { return !!on; },
+    update(m, dt, hidden) {
+      const s = hidden || m.school || m.settings?.hints === 'off' || m.userTeam === null ? null : SPOTS.find((x) => !env.learned.count(x.does) && x.when(m, env)) || null;
+      if (s !== on) { on = s; age = 0; size = null; show(!!s); teach(s ? s.id : null); bus.emit('teach', { id: s ? s.id : '' }); if (s) say(s[env.device](env)); }
+      if (!on) return; const was = age; age += dt; // what it stands over slides into place for a moment: look again, then never more. A man keeps moving
+      if (on.rides || !was || was < 0.3 && age >= 0.3 || was < 0.7 && age >= 0.7) { const t = env.root.querySelector(on.at); place(t && t.offsetParent ? t.getBoundingClientRect() : null); }
     },
   };
 }

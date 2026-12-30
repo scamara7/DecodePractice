@@ -91,7 +91,7 @@ export class Stage {
     const key = `${this.scene}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}`; if (key === this.key) return; this.key = key;
     this.men = BLOCK[solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
       const side = s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = facesOf(team)[face], pick = m.pos === 'QB' || pose !== 'tuck' ? pose : 'stand';
-      app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1 });
+      app.athletes.setLook(i, { kind: 'player', team, kit: picked.kits[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: 0, sweat: 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
       return { m, side, pose: POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }

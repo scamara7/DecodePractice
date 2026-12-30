@@ -70,12 +70,12 @@ const SKIES = { clear: 1, cloudy: 1, rain: 0.94, snow: 0.94 };
 const situation = (time, weather) => HOURS[weather !== 'clear' && time !== 'night' ? `grey${time}` : time] || HOURS.night;
 /** Where the sun stands, or null when lamps light the game: the sky and the stands have to agree with the shadows. */
 export const sunOf = (time) => (time === 'day' || time === 'dusk' ? HOURS[time].key.dir : null);
-// what the camera does about the weather: opens up when the sun is gone, and loses a little colour
-const BY_WEATHER = { clear: {}, cloudy: { exposure: 1.18, saturation: 1 }, rain: { exposure: 1.22, saturation: 0.97, glare: 1.25 }, snow: { exposure: 1.12, saturation: 0.95, glare: 1.2 } };
+// what the camera does about the weather: opens up when the sun is gone or the field is black with water, and loses a little colour
+const BY_WEATHER = { clear: {}, cloudy: { exposure: 1.18, saturation: 1 }, rain: { exposure: 1.22, night: 1.20, contrast: 1.03, saturation: 0.99, glare: 1.25 }, snow: { exposure: 1.20, saturation: 0.95, glare: 1.2 } };
 /** How the camera sees an hour and a weather: exposure, glare and grade for post.js. */
 export function lookFor(time, weather, version = 0) {
   const { look } = situation(time, weather), k = BY_WEATHER[weather] || {};
-  return { ...look, exposure: look.exposure * (time === 'night' ? 1 : k.exposure || 1), glare: look.glare * (k.glare || 1), grade: { ...look.grade, saturation: look.grade.saturation * (k.saturation || 1) }, version };
+  return { ...look, exposure: look.exposure * ((time === 'night' ? k.night : k.exposure) || 1), glare: look.glare * (k.glare || 1), grade: { ...look.grade, contrast: look.grade.contrast * (k.contrast || 1), saturation: look.grade.saturation * (k.saturation || 1) }, version };
 }
 
 const ENV_FRAGMENT = /* glsl */`

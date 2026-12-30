@@ -9,6 +9,7 @@ import { setState, startAct } from './player.js';
 import { balanceOf, clearBalance, footing, offFeet, shove, stepBalance } from './balance.js';
 import { Body, Ghost, PART, JOINT, stepBodies } from './body.js';
 import { giveWay } from './blocks.js';
+import { loosen } from './loose.js';
 import { beaten, lost, slipped } from './timing.js';
 import { nameHit, nameTruck, nameFlip, pounds } from './impact.js';
 import { makeWorldPose, fk, makePose, B } from '../anim/skeleton.js';
@@ -139,7 +140,7 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * 1.12 * pad * (1 - 0.5 * arm) * glance;
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
   if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: pounds(J), x, y: h, z, big });
-  loosen(sim, d, c, J, hard, L.style === 'strip');
+  loosen(sim, d, c, J, hard, L.style === 'strip', nx, nz);
   c.touched = sim.t; c.touchedBy = d.id;
   // whose hit is it? the momentum both bring along the line between them, and whose pads are under the other's
   const pd = Math.max(0, d.v.x * nx + d.v.z * nz) * d.mass, pc = -(c.v.x * nx + c.v.z * nz) * c.mass, edge = clamp((pd - pc) / (pd + Math.abs(pc) + 80) + 0.8 * (shC - shD) + (c.mv && c.mv.name === 'truck' ? -0.35 - (move === 'truck' ? 0.12 * dupe : 0) : 0), -1, 1);
@@ -263,23 +264,6 @@ function hands(d, c, H) {
   d.hands.R.x = c.p.x - nz * out + nx * deep + c.tip.x * y; d.hands.R.z = c.p.z + nx * out + nz * deep + c.tip.z * y; d.hands.R.y = y - 0.05; d.hands.R.w = k;
 }
 
-/** Does the ball come out? Mostly not. Hard hits on a badly carried ball sometimes. */
-function loosen(sim, d, c, J, hard, strip) {
-  if (!c.hasBall || sim.play.special === 'dead') return; const loose = c.carry ? c.carry.loose : 0.1, caught = sim.play.caught && sim.play.t - sim.play.caught.t < 0.35 && sim.play.caught.by === c.id;
-  if (caught) { // still securing it: a hit now is a breakup, not a fumble
-    const p = clamp01((J - 60) / 420) * (0.9 - 0.55 * R(c, 'contested')) * (hard ? 1.25 : 1); if (sim.rng.phys.chance(p)) { spill(sim, c, d, J, 'jarred'); return; }
-    return;
-  }
-  const p = (0.0022 + 0.026 * Math.pow(clamp01(J / 650), 2) + 0.014 * loose) * lerp(1.9, 0.45, R(c, 'carrying', 80)) * (hard ? 1.7 : strip ? 7 : 1) * (c.slot === 'QB' ? 2.4 : 1); // hands at the ball and not round the man: now and then it works, mostly he is gone
-  if (sim.rng.phys.chance(p)) spill(sim, c, d, J, 'fumble');
-}
-export function spill(sim, c, d, J, how) {
-  const b = sim.ball, r = sim.rng.phys, s = Math.min(5, 1.5 + J / 180); c.hasBall = false; b.holder = -1; b.t = 0; b.bounces = 0; b.touched = true; b.cd = 0.45; b.tumble = 9; b.spin = 4; b.from = c.id; b.to = -1;
-  const a = r.range(0, Math.PI * 2); b.v.x = c.v.x * 0.55 + Math.sin(a) * s * 0.6; b.v.z = c.v.z * 0.55 + Math.cos(a) * s * 0.6; b.v.y = r.range(0.4, 2.6);
-  if (how === 'jarred') { b.state = 'air'; b.kind = 'pass'; b.live = false; sim.play.caught = null; c.ai.runner = false; c.ai.triedAt = sim.t; sim.emit('breakup', { by: d ? d.id : c.id, on: c.id }); return; }
-  b.state = 'loose'; b.kind = 'fumble'; b.live = true; sim.emit('fumble', { by: c.id, forced: d ? d.id : -1 });
-}
-
 // ---------------------------------------------------------------- off their feet
 const spare = makePose();
 /** A pose to start from when nothing animates the men: upright, arms bent, one leg forward. */
@@ -348,6 +332,9 @@ function wrapUp(b) { // the tackler hugs what he has and lets his legs trail
   b.aim(JOINT.shoulderL, 0, -0.60, -0.10, 0.79, 1.0); b.aim(JOINT.shoulderR, 0, 0.60, 0.10, 0.79, 1.0); b.bend(JOINT.elbowL, 1.0, 0.9); b.bend(JOINT.elbowR, 1.0, 0.9);
   b.bend(JOINT.kneeL, 0.45, 0.35); b.bend(JOINT.kneeR, 0.7, 0.35); b.aim(JOINT.hipL, -0.12, 0, 0.05, 0.99, 0.3); b.aim(JOINT.hipR, -0.22, 0, -0.05, 0.97, 0.3); b.aim(JOINT.neck, -0.12, 0, 0, 0.99, 0.8);
 }
+
+/** Both arms under his chest, knees drawn up: he wants to have something under him. */
+export function gather(b) { wrapUp(b); b.bend(JOINT.elbowL, 1.5, 0.9); b.bend(JOINT.elbowR, 1.5, 0.9); b.aim(JOINT.waist, 0.22, 0, 0, 0.97, 0.6); b.bend(JOINT.kneeL, 1.0, 0.4); b.bend(JOINT.kneeR, 1.0, 0.4); }
 
 /**
  * Between the grip and the grass both still use their legs: the runner churns on, the man on him drives through him. As long as a

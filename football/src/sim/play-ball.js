@@ -6,6 +6,7 @@ import { clamp, clamp01, headingOf, hypot2 } from '../core/math.js';
 import { setState, startAct } from './player.js';
 import { carryOf } from './moves.js';
 import { take } from '../football/ai/carrier.js';
+import { scramble } from './loose.js';
 
 const _p = { x: 0, y: 0, z: 0 }, NOT_ELIGIBLE = new Set(['LT', 'LG', 'C', 'RG', 'RT']);
 
@@ -49,7 +50,7 @@ export function stepBall(sim, dt) {
       sim.emit('bounce', { x: b.p.x, z: b.p.z, speed: hypot2(b.v.x, b.v.z) });
       if (b.kind !== 'snap') { b.state = 'loose'; if (b.kind === 'pitch') { b.kind = 'fumble'; b.live = true; sim.emit('fumble', { by: b.from, forced: -1 }); } }
     } else { readyHands(sim); tryCatch(sim); }
-  } else if (b.state === 'loose') tryRecover(sim);
+  } else if (b.state === 'loose') scramble(sim);
 }
 
 const LEAD = 0.12, LEAP = 0.30, STRETCH = 0.32;        // seconds before the ball: hands up, off the ground, flat out
@@ -133,18 +134,5 @@ function tryCatch(sim) {
     b.touched = true;
     b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(0.25) ? rng.range(0.5, 3) : rng.range(-4, -1);
     b.cd = 0.45; b.tumble = 12;
-  }
-}
-
-function tryRecover(sim) {
-  const b = sim.ball;
-  if (b.kind === 'pass') return; // an incompletion is dead
-  for (const e of sim.players) {
-    if (!e.onField || e.state !== 'up') continue;
-    if (Math.hypot(b.p.x - e.p.x, b.p.z - e.p.z) < 0.6 && b.p.y < 1.2) {
-      sim.giveBall(e); e.ai.runner = true;
-      sim.emit('recover', { by: e.id });
-      return;
-    }
   }
 }

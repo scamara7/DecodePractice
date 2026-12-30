@@ -170,7 +170,7 @@ const uniformPaint = (P, parts, close) => /* glsl */`
 void uniformPaint(inout Paint o, float up) {
   vId = ivec2(vWho + 0.5); ${parts.length > 1 ? 'int part = vId.x;' : `const int part = ${P[parts[0]]};`}
   vec3 p = vBind, right = vec3(sign(p.x), 1.0, 1.0); vec4 wear = slot(${SLOT.wear}); int bits = int(wear.a + 0.5);
-  Where w = Where(p, normalize(vBindNormal), vec3(abs(p.x), p.yz), vPaint.x, vPaint.y, sign(p.x), abs(p.x), slot(${SLOT.extra}).y, 0.0, 0.0, 0.0, 0.0, slot(${SLOT.skin}), slot(${SLOT.gear}), wear, part, bits, bits & 7, (bits >> 3) & 7, 0.0, right * dFdx(p), right * dFdy(p));
+  Where w = Where(p, normalize(vBindNormal), vec3(abs(p.x), p.yz), vPaint.x, vPaint.y, sign(p.x), abs(p.x), slot(${SLOT.extra}).y, 0.0, 0.0, 0.0, 0.0, slot(${SLOT.skin}), slot(${SLOT.gear}), wear, part, bits, bits & 7, (bits >> 3) & 7, 0.0, right * dFdx(p), right * dFdy(p), 1.3 * length(fwidth(vViewPosition)));
   w.soft = 0.75 * sqrt(sqrt(dot(w.gx, w.gx) * dot(w.gy, w.gy))); ${close ? 'w.px = length(fwidth(p)); w.near = clamp(1.25 - w.px * 900.0, 0.0, 1.0);' : ''}
   ${calls(P, parts)}
   float cloth = o.sheen > 0.0 ? 1.0 : 0.0; o.color *= 1.0 - 0.22 * cloth * dot(o.color, vec3(0.30, 0.59, 0.11));      // white cloth throws back three quarters of the light, not all of it: only its folds towards the lamps are white in the picture

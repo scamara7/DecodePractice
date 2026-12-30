@@ -94,13 +94,14 @@ export class Stage {
   /** Which menu is open. name null = none, the game has the picture. */
   open(name) {
     const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
-    if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
+    if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); const d = app.director; d.go(d.shot, { cut: true, force: true, look: d.s.look, path: d.s.path }); app.camera.clearViewOffset(); return; }   // (a scene that has begun behind the page keeps its angle)
     this.on = on; if (on) { this.scene = name === 'teams' ? name : name === 'post' || name === 'verdict' ? 'post' : 'title'; this.hidden = COVERED.has(name); }
   }
   /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
   pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; } }
 
   cast() {
+    if (this.scene === 'post' && this.key && !this.app.finished) return; // the next game has begun behind the page: its man stays until the page is gone
     const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', star = this.scene === 'post' ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
     const other = solo && w[0] > 0.1 && w[0] < 0.28;      // the name of the game stands over his right hand: the ball goes into the left
     const his = picked.user === 1 ? 1 : 0, finish = app.progress.worn('finish'), key = `${finish}:${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;

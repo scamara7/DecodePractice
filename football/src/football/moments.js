@@ -13,7 +13,7 @@ import { TEAM, TEAMS } from './teams.js';
 import { newBox } from './stats.js';
 import { quickGame } from './quick-game.js';
 
-export const clockOf = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const clockOf = (s) => { s = Math.max(0, Math.ceil(s - 1e-6)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }; // rounded as on the scoreboard
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], word = (n) => COUNT[n] ?? String(n), Word = (s) => s[0].toUpperCase() + s.slice(1);
 const NTH = ['', '1st', '2nd', '3rd', '4th'];
 

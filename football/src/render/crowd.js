@@ -20,6 +20,8 @@ const STANDING = 255;                   // value of the "passion" byte for peopl
 const hex = (h) => new THREE.Color(h);
 // what people wear who did not dress for their team: shirt, how often
 const PLAIN = [['#cfcdc6', 6], ['#1c1e22', 12], ['#3b3e44', 9], ['#83878d', 7], ['#27314c', 9], ['#4a6a92', 6], ['#5e4c39', 4], ['#94825f', 4], ['#742325', 4], ['#a8402f', 3], ['#55603f', 4], ['#a4b8ca', 4], ['#cfa3a6', 2.5], ['#d9cfa9', 3], ['#b9772f', 2], ['#5f3f69', 1.5]];
+/** Which of these comes next: a number, the heavier the more often. Sixty thousand people are dressed with it. */
+function drawer(rng, weights) { let sum = 0; const upTo = weights.map((w) => (sum += w)); return () => { const r = rng.next() * sum; let lo = 0, hi = upTo.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (upTo[m] < r) lo = m + 1; else hi = m; } return lo; }; }
 /** Gives out clothes: main and second colour for a person, who wears either a jersey or something that comes in any colour. */
 function wardrobe(team, rng) {
   const c = team.colors, { home, away, alt = home } = Object.fromEntries(Object.entries(team.uniforms).map(([k, u]) => [k, u.jersey]));
@@ -27,14 +29,15 @@ function wardrobe(team, rng) {
   const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s, Math.max(0.21, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
   const jerseys = [[shop(home.base), home.number, 66], [away.base, away.number, 9], [shop(alt.base), alt.number, 17], [c.dark, c.secondary, 8]];
   const loyal = [[main, c.secondary, 36], [extra, main, 17], [c.dark, main, 10], [c.secondary, main, 7], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
-  const pick = (list) => rng.weighted(list, list.map((x) => x[x.length - 1])), plain = () => pick(PLAIN)[0];
-  return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.72) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
+  const rack = (list) => { const colors = list.map((x) => x.slice(0, -1).map((c) => new THREE.Color(c))), draw = drawer(rng, list.map((x) => x[x.length - 1])); return () => colors[draw()]; };
+  const jerseyOf = rack(jerseys), fanWear = rack(loyal), plain = rack(PLAIN);
+  return (jersey) => { const [a, b] = jersey ? jerseyOf() : rng.chance(0.72) ? fanWear() : [plain()[0], plain()[0]]; return { shirt: a, trim: b }; };
 }
 
 /** Lays out every seat, block by block, and decides who sits there. */
 function seatTable({ home, away, people }) {
   const rng = new Rng(`crowd ${home.id} ${away.id}`), wearHome = wardrobe(home, rng), wearAway = wardrobe(away, rng);
-  const seats = [], blocks = [], o = {}, fans = people.map((p, i) => i).filter((i) => people[i].often), often = fans.map((i) => people[i].often);
+  const seats = [], cloth = new Float32Array(6 * 90000), blocks = [], o = {}, fans = people.map((p, i) => i).filter((i) => people[i].often), anyone = drawer(rng, fans.map((i) => people[i].often));
   const groupsOf = (t) => (t === LOWER ? [0, 5, 10, 19, 29, 38] : t === CLUB ? [0, 10] : [0, 9, 18, 25, 32]);
   let block = null, front = [], row = [];
   const open = () => { block = { from: seats.length, cx: 0, cy: 0, cz: 0 }; };
@@ -45,10 +48,11 @@ function seatTable({ home, away, people }) {
     block.r += 1.6; block.to = seats.length; blocks.push(block);
   };
   /** Nobody looks like his neighbours or the people right in front of him. j counts seats along the row. */
-  const someone = (j) => { let w; for (let i = 0; i < 9; i++) { w = rng.weighted(fans, often); if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; } row[j] = w; return w; };
+  const someone = (j) => { let w; for (let i = 0; i < 9; i++) { w = fans[anyone()]; if (w !== row[j - 1] && w !== row[j - 2] && w !== row[j - 3] && w !== front[j - 1] && w !== front[j] && w !== front[j + 1]) break; } row[j] = w; return w; };
   const dress = (s, visitor, passion, j) => {
     s.who = someone(j); const w = (visitor ? wearAway : wearHome)(people[s.who].top === 'jersey'), worn = rng.range(0, 0.22), gain = rng.range(0.55, 1.08), g = (w.shirt.r + w.shirt.g + w.shirt.b) / 3;
-    s.shirt = [w.shirt.r, w.shirt.g, w.shirt.b].map((v) => lerp(v, g, worn) * gain + 0.012); s.trim = [w.trim.r, w.trim.g, w.trim.b].map((v) => v * 0.94 + 0.01); s.visitor = visitor; s.passion = passion;
+    const at = seats.length * 6, a = w.shirt, b = w.trim; cloth[at] = lerp(a.r, g, worn) * gain + 0.012; cloth[at + 1] = lerp(a.g, g, worn) * gain + 0.012; cloth[at + 2] = lerp(a.b, g, worn) * gain + 0.012;      // he is the next in the list
+    cloth[at + 3] = b.r * 0.94 + 0.01; cloth[at + 4] = b.g * 0.94 + 0.01; cloth[at + 5] = b.b * 0.94 + 0.01; s.visitor = visitor; s.passion = passion;
   };
   for (const t of TIERS) {
     const cut = groupsOf(t);
@@ -60,7 +64,7 @@ function seatTable({ home, away, people }) {
         let empties = rng.chance(0.012) ? rng.int(2, 6) : 0;
         for (let j = 0; j < s.n; j++) {
           plan(bayAtArc(s.a0 + (j + 0.5) * s.pitch, s.d, bay), d, o);
-          const seat = { x: o.x + rng.range(-0.05, 0.05), y: t.y[r], z: o.z + rng.range(-0.05, 0.05), yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.12, 0.12), light, passion: 0, shirt: [0, 0, 0], trim: [0, 0, 0], who: 0, visitor: false };
+          const seat = { x: o.x + rng.range(-0.05, 0.05), y: t.y[r], z: o.z + rng.range(-0.05, 0.05), yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.12, 0.12), light, passion: 0, who: 0, visitor: false };
           if (empties > 0) empties--; else if (!rng.chance(t === CLUB ? 0.10 : t === UPPER ? 0.05 : 0.025)) {
             const loud = t === LOWER && Math.abs(bay - 36) < 4 ? 0.95 : t === CLUB ? 0.32 : t === LOWER ? 0.62 : 0.55;
             dress(seat, rng.chance(visitors ? 0.86 : 0.035), clamp(loud + rng.range(-0.28, 0.28), 0.02, 0.98), j);
@@ -80,26 +84,26 @@ function seatTable({ home, away, people }) {
       for (let j = 0; j < n; j++) {
         if (rng.chance(0.1 + line * 0.17)) continue;
         plan(bayAtArc(a0 + (j + rng.range(0.2, 0.8)) * 0.8, d, bay), d + rng.range(-0.3, 0.3), o);
-        const seat = { x: o.x, y: TERRACE.y, z: o.z, yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.5, 0.5), light }; dress(seat, rng.chance(0.08), 1, j); seats.push(seat);
+        const seat = { x: o.x, y: TERRACE.y, z: o.z, yaw: Math.atan2(-o.nx, -o.nz) + rng.range(-0.5, 0.5), light, passion: 0, who: 0, visitor: false }; dress(seat, rng.chance(0.08), 1, j); seats.push(seat);
       }
     }
     close();
   }
   // the colour of each side seen from afar: its clothes, and what of a crowd is skin, hair and shadow
-  const mean = [0, 1].map((side) => { const c = [0, 0, 0]; let n = 0; for (const s of seats) if (s.passion && +s.visitor === side) { n++; for (let i = 0; i < 3; i++) c[i] += s.shirt[i]; } return new THREE.Vector3(...[0.150, 0.098, 0.070].map((v, i) => v + 0.52 * c[i] / Math.max(1, n))); });
-  return { seats, blocks, mean };
+  const mean = [0, 1].map((side) => { const c = [0, 0, 0]; let n = 0; seats.forEach((s, k) => { if (s.passion && +s.visitor === side) { n++; for (let i = 0; i < 3; i++) c[i] += cloth[k * 6 + i]; } }); return new THREE.Vector3(...[0.150, 0.098, 0.070].map((v, i) => v + 0.52 * c[i] / Math.max(1, n))); });
+  return { seats, cloth, blocks, mean };
 }
 /** The visitors get one lower corner and a wedge of the upper deck above it. */
 function awayBay(t, bay) { return t === LOWER ? bay >= 17 && bay <= 19 : t === UPPER ? bay >= 17 && bay <= 18 : false; }
 
-function pack({ seats, blocks, mean }) {
+function pack({ seats, cloth, blocks, mean }) {
   const h = Math.ceil(seats.length / TABLE), n = TABLE * h;
   const place = new Float32Array(n * 4), light = new Uint8Array(n * 4), shirt = new Uint8Array(n * 4), extra = new Uint8Array(n * 4);
   const enc = (v) => Math.round(Math.sqrt(clamp01(v)) * 255);
   seats.forEach((s, i) => {
-    const k = i * 4; place.set([s.x, s.y, s.z, s.yaw], k);
+    const k = i * 4, j = i * 6; place[k] = s.x; place[k + 1] = s.y; place[k + 2] = s.z; place[k + 3] = s.yaw;
     for (let c = 0; c < 4; c++) light[k + c] = Math.round(clamp01(s.light[c]) * 255);
-    for (let c = 0; c < 3; c++) { shirt[k + c] = enc(s.shirt[c]); extra[k + c] = enc(s.trim[c]); }
+    for (let c = 0; c < 3; c++) { shirt[k + c] = enc(cloth[j + c]); extra[k + c] = enc(cloth[j + 3 + c]); }
     shirt[k + 3] = s.passion ? (s.passion >= 1 ? STANDING : 1 + Math.round(s.passion * 249)) : 0;
     extra[k + 3] = (s.visitor ? 128 : 0) + s.who;
   });

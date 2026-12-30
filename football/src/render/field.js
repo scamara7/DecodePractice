@@ -27,34 +27,51 @@ export function turfTile(size, seed = 7) {
   const rnd = () => { k = (k * 48271) % 2147483647; return k / 2147483647; }, mask = size - 1, px = size / TILE, cell = size / TUFTS;
   // grass grows in bunches: each leans its own way and has its own tone. It is set against its neighbours, so no large
   // pattern is left that would show the tile repeating from far away.
-  const tufts = Array.from({ length: TUFTS * TUFTS }, (_, i) => ({ x: (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.9) * cell, y: (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.9) * cell, t: rnd() - 0.5, lx: rnd() - 0.5, ly: rnd() - 0.5 }));
-  const around = (i, j) => tufts[((j + TUFTS) % TUFTS) * TUFTS + (i + TUFTS) % TUFTS], wrap = (d) => d - Math.round(d / size) * size;
-  const tones = tufts.map((t, i) => { let m = 0; for (let q = 0; q < 9; q++) if (q !== 4) m += around(i % TUFTS + q % 3 - 1, Math.floor(i / TUFTS) + Math.floor(q / 3) - 1).t / 8; return t.t - m; }); tufts.forEach((t, i) => { t.t = tones[i]; });
-  const bunch = (x, y) => { const i = Math.floor(x / cell), j = Math.floor(y / cell); let d0 = 1e9, own; for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { const t = around(i + u, j + v), dx = wrap(x - t.x), dy = wrap(y - t.y), d = dx * dx + dy * dy; if (d < d0) { d0 = d; own = t; } } return own; };
+  const T2 = TUFTS * TUFTS, bx = new Float32Array(T2), by = new Float32Array(T2), bt = new Float32Array(T2), lx = new Float32Array(T2), ly = new Float32Array(T2), wrap = (i) => (i + TUFTS) % TUFTS;
+  for (let i = 0; i < T2; i++) { bx[i] = (i % TUFTS + 0.5 + (rnd() - 0.5) * 0.9) * cell; by[i] = (Math.floor(i / TUFTS) + 0.5 + (rnd() - 0.5) * 0.9) * cell; bt[i] = rnd() - 0.5; lx[i] = rnd() - 0.5; ly[i] = rnd() - 0.5; }
+  const tone0 = bt.slice(); for (let i = 0; i < T2; i++) for (let q = 0; q < 9; q++) if (q !== 4) bt[i] -= tone0[wrap(Math.floor(i / TUFTS) + Math.floor(q / 3) - 1) * TUFTS + wrap(i % TUFTS + q % 3 - 1)] / 8;
+  const bunch = (x, y) => { // number of the nearest one
+    const i = Math.floor(x / cell), j = Math.floor(y / cell); let near = 1e9, own = 0;
+    for (let v = j - 1; v < j + 2; v++) for (let u = i - 1, row = wrap(v) * TUFTS; u < i + 2; u++) { const t = row + wrap(u); let dx = Math.abs(x - bx[t]), dy = Math.abs(y - by[t]); if (dx > size / 2) dx = size - dx; if (dy > size / 2) dy = size - dy; const d = dx * dx + dy * dy; if (d < near) { near = d; own = t; } }
+    return own;
+  };
   // the blades: scattered evenly (one per square of a fine grid, in mixed order), the last ones on top and lightest
   const grid = Math.round(TILE * 175), count = grid * grid, stride = 7919;
   for (let i = 0; i < count; i++) {
     const g = (i * stride) % count, x = (g % grid + rnd()) / grid * size, y = (Math.floor(g / grid) + rnd()) / grid * size, b = bunch(x, y), len = (0.014 + rnd() * 0.022) * px, w = Math.max(0.55, (0.0008 + rnd() * 0.0009) * px), age = i / count;
-    const vx = b.lx * 0.7 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.35 ? -1 : 1) + b.ly * 0.7 + (rnd() + rnd() - 1) * 0.6, l = Math.hypot(vx, vy) || 1;
-    const tone = (0.62 + 0.42 * age) * (0.70 + 0.60 * rnd()) * (1 + 0.10 * b.t), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
+    const vx = lx[b] * 0.7 + (rnd() + rnd() - 1) * 0.9, vy = (rnd() < 0.35 ? -1 : 1) + ly[b] * 0.7 + (rnd() + rnd() - 1) * 0.6, l = Math.sqrt(vx * vx + vy * vy) || 1;
+    const tone = (0.62 + 0.42 * age) * (0.70 + 0.60 * rnd()) * (1 + 0.10 * bt[b]), c = vx / l, s = vy / l, bend = (rnd() - 0.5) * 0.9, steps = Math.ceil(len);
     for (let j = 0; j < steps; j++) {
-      const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.max(0, Math.ceil(r));
+      const t = j / steps, r = w * (1 - 0.7 * t * t), cx = x + (c + bend * t * -s) * len * t, cy = y + (s + bend * t * c) * len * t, h = age * 0.6 + 0.4 * Math.sin(t * 2.4), n = Math.floor(r + 0.35);
       for (let q = -n; q <= n; q++) {
-        if (Math.abs(q) > r + 0.35) continue;
         const o = ((Math.round(cy + c * q) & mask) * size) + (Math.round(cx - s * q) & mask);
         height[o] = h - Math.abs(q) * 0.05; shade[o] = tone * (0.70 + 0.50 * t) * (q < 0 ? 0.92 : 1.06);
       }
     }
   }
   // value noise that repeats with the tile, in three octaves
-  const lattice = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = rnd(); return (u, v) => { const x = u * n, y = v * n, i = x | 0, j = y | 0, f = x - i, e = y - j, a = f * f * (3 - 2 * f), b = e * e * (3 - 2 * e), at = (p, q) => g[(q % n) * n + (p % n)]; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; }; };
-  const n1 = lattice(5), n2 = lattice(13), n3 = lattice(37), out = new Uint8Array(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length, byte = (v) => Math.max(0, Math.min(255, v));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], u = x / size, v = y / size, b = bunch(x, y);
-    out[o * 4] = byte((shade[o] / mean) * 110); out[o * 4 + 1] = byte(128 - dx * 110 + b.lx * 18); out[o * 4 + 2] = byte(128 - dy * 110 + b.ly * 18);
-    out[o * 4 + 3] = (n1(u, v) * 0.5 + n2(u, v) * 0.32 + n3(u, v) * 0.18) * 255;
+  const slow = new Float32Array(size * size), line = new Float32Array(size), ease = (t) => t * t * (3 - 2 * t);
+  for (const [n, gain] of [[5, 0.5], [13, 0.32], [37, 0.18]]) {
+    const g = new Float32Array(n * n).map(rnd);
+    for (let y = 0; y < size; y++) {
+      const v = y / size * n, j = v | 0, b = ease(v - j), up = j * n, low = (j + 1) % n * n;
+      for (let x = 0; x < size; x++) { const u = x / size * n, i = u | 0, a = ease(u - i), k = (i + 1) % n; line[x] = (g[up + i] * (1 - a) + g[up + k] * a) * (1 - b) + (g[low + i] * (1 - a) + g[low + k] * a) * b; }
+      for (let x = 0, o = y * size; x < size; x++, o++) slow[o] += line[x] * gain;
+    }
   }
-  return out;
+  const out = new Uint8ClampedArray(size * size * 4); let sum = 0; for (const v of shade) sum += v; const mean = sum / shade.length;
+  // whose ground a texel is: the ground of a bunch has no dents, so four corners that agree speak for the whole square between them
+  const own = new Uint16Array(size * size), B = 4;
+  for (let y = 0; y < size; y += B) for (let x = 0, a = bunch(0, y), c = bunch(0, y + B - 1); x < size; x += B) {
+    const b = bunch(x + B - 1, y), d = bunch(x + B - 1, y + B - 1), same = a === b && c === d && a === c;
+    for (let j = y; j < y + B; j++) for (let i = x; i < x + B; i++) own[j * size + i] = same ? a : bunch(i, j);
+    a = bunch(x + B, y); c = bunch(x + B, y + B - 1);
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const o = y * size + x, dx = height[y * size + ((x + 1) & mask)] - height[y * size + ((x - 1) & mask)], dy = height[((y + 1) & mask) * size + x] - height[((y - 1) & mask) * size + x], b = own[o];
+    out[o * 4] = (shade[o] / mean) * 110; out[o * 4 + 1] = 128 - dx * 110 + lx[b] * 18; out[o * 4 + 2] = 128 - dy * 110 + ly[b] * 18; out[o * 4 + 3] = slow[o] * 255;
+  }
+  return new Uint8Array(out.buffer);
 }
 
 // ---- lettering as distance fields -----------------------------------------------------------------------------

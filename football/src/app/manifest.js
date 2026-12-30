@@ -213,7 +213,7 @@ export const START = {
  "src/ui/screens/match.js": 2897,
  "src/ui/screens/pause.js": 2846,
  "src/ui/screens/post.js": 10792,
- "src/ui/screens/practice.js": 4651,
+ "src/ui/screens/practice.js": 5075,
  "src/ui/screens/school.js": 2001,
  "src/ui/screens/season-league.js": 13970,
  "src/ui/screens/season-parts.js": 5991,

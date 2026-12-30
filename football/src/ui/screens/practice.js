@@ -24,6 +24,9 @@ export function createPractice(env, bus, nav) {
   for (const s of ['off', 'def']) side[s] = { tabs: htmlCell(r[`${s}Tabs`]), grid: htmlCell(r[`${s}Grid`]), name: textCell(r[`${s}Name`]), on: classCell(r[`${s}Box`], 'on'), btn: classCell(r[`${s}Btn`], 'on'), tab: 0, id: null };
   let book = { off: [], def: [] }, which = 'off', flip = false, spot = 50, seat = 0, teams = null;
 
+  /** The group he is in must not lie outside its row. */
+  function sight() { for (const s of ['off', 'def']) { const bar = r[`${s}Tabs`], on = bar.querySelector('.on'); if (on) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2; } }
+
   function draw() {
     for (const s of ['off', 'def']) {
       const x = side[s], g = book[s][x.tab], D = s === 'def' ? 'D' : 'O';
@@ -54,7 +57,7 @@ export function createPractice(env, bus, nav) {
       return;
     } else return;
     bus.emit('sound', { name: 'move' });
-    draw();
+    draw(); if (d.tab || d.which) sight();
   });
 
   return {
@@ -70,9 +73,9 @@ export function createPractice(env, bus, nav) {
         x.tab = Math.max(0, book[s].findIndex((g) => g.plays.some((p) => p.id === x.id)));
       }
       if (params.flip !== undefined) flip = params.flip;
-      draw();
+      draw(); requestAnimationFrame(sight); // (the page is shown a moment after this)
     },
     relayout: () => { if (book.off.length) draw(); },
-    step(d) { const x = side[which]; x.tab = (x.tab + d + book[which].length) % book[which].length; draw(); },
+    step(d) { const x = side[which]; x.tab = (x.tab + d + book[which].length) % book[which].length; draw(); sight(); },
   };
 }

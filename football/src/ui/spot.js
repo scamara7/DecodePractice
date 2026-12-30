@@ -8,9 +8,9 @@ const keys = (env, ...ids) => ids.map((id) => glyph(id, 'keys', env.keys)).join(
 //   rides: it moves, and the words with it   brief: seconds, then it leaves him alone until the next play   touch, pad, keys: the words
 const SPOTS = [
   { id: 'call', does: 'call', when: (m, env) => env.sheetOpen && m.playSheet.side === 'O', at: '.pick.hl', touch: () => 'Tap a play', pad: () => `${hint('X')}calls this one`, keys: () => 'Pick a play' },
-  { id: 'snap', does: 'snap', when: (m, env) => m.mode === 'offPre' && !env.more, at: '.go.show, [data-act="snap"]', touch: () => 'Tap Snap', pad: () => `${hint('A')}starts the play`, keys: (env) => `${keys(env, 'snap')}starts the play` },
-  { id: 'steer', does: 'stick', when: (m) => m.live && m.mode === 'run', at: '.stick, [data-layout=tall] .legend.show', brief: 2, touch: () => 'Steer him', pad: () => `${hint('LSTICK')}Steer him`, keys: (env) => `${keys(env, 'up', 'left', 'down', 'right')}Steer him` },
-  { id: 'throw', does: 'chargeEnd', when: (m) => m.live && m.mode === 'pass' && !!m.passing, at: '.bd[data-read="1"]', rides: true, touch: () => 'Tap him to throw', pad: () => 'His button throws', keys: () => 'His key throws' },
+  { id: 'snap', does: 'snap', when: (m, env) => m.mode === 'offPre' && !env.more, at: '.go.show, [data-act="snap"]', touch: () => 'Tap Snap', pad: () => `${hint('A')}starts the play`, keys: (env) => (env.mouse ? 'Click Snap' : `${keys(env, 'snap')}starts the play`) },
+  { id: 'steer', does: 'stick', when: (m) => m.live && m.mode === 'run', at: '.stick, [data-layout=tall] .legend.show', brief: 2, touch: () => 'Steer him', pad: () => `${hint('LSTICK')}Steer him`, keys: (env) => `${keys(env, 'up', 'left', 'down', 'right')}or the mouse steers him` },
+  { id: 'throw', does: 'chargeEnd', when: (m) => m.live && m.mode === 'pass' && !!m.passing, at: '.bd[data-read="1"]', rides: true, touch: () => 'Tap him to throw', pad: () => 'His button throws', keys: (env) => (env.mouse ? 'Click him to throw' : 'His key throws') },
 ];
 
 export function createSpot(env, bus) {

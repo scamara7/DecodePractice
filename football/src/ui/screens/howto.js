@@ -1,9 +1,64 @@
-// Read a defense: four short drills. Look at the picture, answer one question, hear why, then run it for real.
+// Two pages for whoever wants to know more. "Controls": everything a man can do, said for what is in the player's hands. "Read a
+// defense": four short drills. Look at the picture, answer one question, hear why, then run it for real.
 import { node, refs, htmlCell, classCell, esc } from '../dom.js';
 import { playArt } from '../playart.js';
 import { bookOf, findIn } from '../book.js';
 import { icon } from '../icons.js';
+import { glyph, mouseGlyph, padGlyph } from '../prompts.js';
 import { footer } from '../screens.js';
+
+const WASD = ['up', 'left', 'down', 'right'], MEN = ['man1', 'man2', 'man3', 'man4', 'man5'];
+//   [ controls, what a thumb does on glass, what it does, one more sentence, or one for each of { keys, pad, touch } ]     'l' 'r' among the controls: a button of the mouse
+const CARD = [
+  ['At the line', [
+    [['snap', 'l'], 'Snap', 'Start the play'],
+    [['more'], 'Change', 'What can be changed', 'Play, routes, motion, protection.'],
+  ]],
+  ['Throw', [
+    [[...MEN, 'l'], 'Tap a man', 'Throw to that man', { keys: 'Hold: harder. Steer, or pull him with the mouse, while you hold: ahead of him.', pad: 'Hold: harder. Left stick while you hold: ahead of him.', touch: 'Hold him: harder. Pull him before you let go: ahead of him.' }],
+    [['throwAway'], 'Tap beyond the sideline', 'Throw it away', 'Better than a sack.'],
+    [WASD, 'Left thumb', 'Move', 'Past the line he runs.'],
+  ]],
+  ['Catch', [
+    [['catchHigh', 'r'], 'Swipe up', 'Jump for it'],
+    [['catchSecure', 'l'], 'Swipe down', 'Hold on in a crowd'],
+    [['catchRun'], 'Swipe sideways', 'Take it on the run'],
+  ]],
+  ['Run', [
+    [WASD, 'Left thumb', 'Run', { keys: 'Or hold the mouse there.' }],
+    [['skill', 'l'], 'Tap', 'Make him miss', 'Just before he is on you.'],
+    [['jukeL', 'jukeR'], 'Swipe sideways', 'Juke'],
+    [['spin'], 'Tap twice', 'Spin'],
+    [['truck', 'r'], 'Swipe down', 'Lower the pads', 'Near the goal line he dives.'],
+    [['stiffarm'], 'Hold', 'Stiff arm'],
+    [['hurdle'], 'Swipe up', 'Hurdle', 'Over a man who goes low.'],
+  ]],
+  ['Defend', [
+    [['tackle', 'l'], 'Hold Tackle', 'After the ball', 'Hold it: he finds the way.'],
+    [['hitstick', 'r'], 'Flick Tackle up', 'Big hit', 'One step before you meet.'],
+    [['switch', 'l'], 'Switch', 'Another man', { keys: 'The next, or one you click.' }],
+    [['pick'], 'Pick it', 'Play the ball', 'When they throw: go and get it.'],
+    [['swat', 'r'], 'Flick Pick it up', 'Swat it'],
+  ]],
+];
+const HANDS = [['keys', 'Keys and mouse'], ['pad', 'Controller'], ['touch', 'Touch']];
+
+export function createControlsPage(env, bus, nav) {
+  const el = node('<section class="hands paper"><header class="page-h"><h2>Controls</h2></header><nav class="tabs" data-ref="tabs"></nav><div class="hands-l"><div data-ref="list"></div></div></section>');
+  el.append(footer('<button class="btn ink" data-hand="set" data-focus>Change the keys</button><button class="btn flag" data-go="back" data-focus data-default>Done</button>')); el.querySelector('.back').remove();
+  const r = refs(el), tabs = htmlCell(r.tabs), list = htmlCell(r.list); let hand = 'keys';
+  /** The pictures of a row for that device. The four directions are one stick. */
+  const pics = (ids) => (hand === 'pad' ? ids === WASD ? padGlyph('LSTICK', env.brand) : ids.map((id) => (id.length > 1 && env.pads[id] ? glyph(id, 'pad', env.keys, env.brand, env.pads) : '')).join('') : ids.map((id) => (id === 'l' || id === 'r' ? mouseGlyph(id) : glyph(id, 'keys', env.keys))).join(''));
+  function draw() {
+    tabs(HANDS.map(([id, t]) => `<button data-hand="${id}" data-focus class="${id === hand ? 'on' : ''}">${t}</button>`).join(''));
+    list(CARD.map(([head, rows]) => `<section><h3>${head}</h3>${rows.map(([ids, thumb, say, note]) => {
+      const pic = hand === 'touch' ? `<b>${thumb}</b>` : pics(ids), more = typeof note === 'object' ? note[hand] || '' : note || '';
+      return pic ? `<div class="hd"><span>${pic}</span><p><b>${say}</b>${more ? `<i>${more}</i>` : ''}</p></div>` : '';
+    }).join('')}</section>`).join(''));
+  }
+  el.addEventListener('click', (e) => { const h = e.target.closest('[data-hand]')?.dataset.hand; if (!h) return; bus.emit('sound', { name: 'move' }); if (h === 'set') nav.show('settings', { tab: 'controls' }); else { hand = h; draw(); } });
+  return { el, covers: true, enter() { hand = env.device; draw(); }, relayout: draw, step(d) { const i = HANDS.findIndex((h) => h[0] === hand); hand = HANDS[(i + d + 3) % 3][0]; draw(); } };
+}
 
 const DRILLS = [
   {

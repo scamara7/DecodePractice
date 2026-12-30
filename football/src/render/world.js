@@ -1,5 +1,6 @@
 // The world around the game: stadium, field, light, sky and weather, put together so that they agree, plus the look
 // (exposure, glare, colour grade) that post.js applies. The game only talks to this file.
+import { breath } from '../core/breath.js';
 import * as THREE from 'three';
 import { TIERS, tierOf } from './quality.js';
 import { createLights, lookFor, sunOf } from './lights.js';
@@ -35,8 +36,8 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     createStadium({ renderer, scene, home, away, quality: tier, time }),
   ]);
   group.add(stadium.group);
-  const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits, atOnce }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
-  let version = 0, now = { time, weather }, seed = 5;
+  await breath(); const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits, atOnce }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
+  let version = 0, now = { time, weather }, seed = 5, painted = '';
   // ---- the turf remembers the game: it ages with the clock, and ten linemen dig up every line of scrimmage ----
   const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }, line = { z: null, x: null }, last = { z: 0 }; let played = shareOfGame();
   function digIn() {
@@ -49,7 +50,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     group, stadium, field, lights, sideline, conditions, age: null, get weather() { return now.weather; },
     async setConditions(next = {}) {
       fire.stop(); field.clean(); played = shareOfGame(); line.z = null;                                  // whoever sets the weather starts something new: fresh turf
-      now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear;
+      now = { time: next.time || now.time, weather: next.weather || now.weather }; const { time: t, weather: w } = now, c = CONDITIONS[w] || CONDITIONS.clear; if (painted === t + w) return; painted = t + w;      // the same light: nothing to paint again
       Object.assign(conditions, { traction: c.traction, ballGrip: c.ballGrip }); Object.assign(conditions.wind, c.wind);     // same objects: the simulation may hold them
       stadium.setTime(t); if (sunOf(t)) stadium.shared.uSunDir.value.copy(sunOf(t)); if (w !== 'clear') { stadium.shared.uSun.value.multiplyScalar(w === 'cloudy' ? 0.28 : 0.1); stadium.shared.uSky.value.multiplyScalar(t === 'night' ? 1.6 : 1.35); }
       stadium.crowd.setAir(w === 'rain' ? 1 : 0); { const a = { night: 0.5, dusk: 0.6, day: 0.95 }[t] || 0.6; fire.air(a, a * 1.02, a * 1.08); } lights.set(t, w); sideline.relight(lights.field); field.mesh.receiveShadow = lights.field.uSunMap.value > 0; field.setWeather(w); air.set(t, w);
@@ -79,7 +80,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     develop() { return sideline.develop(lights); },
     dispose() { scene.remove(group); for (const part of [lights, field, sky, stadium, sideline, air, fire]) part.dispose(); delete scene.userData.look; },
   };
-  await api.setConditions(now);
+  await breath(); await api.setConditions(now);
   return api;
 }
 export { SIDELINE_SPOTS } from './sideline.js';

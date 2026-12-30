@@ -6,7 +6,7 @@ import { Session } from './session.js';
 import { Hud, separation } from './hud.js';
 import { Extras } from './extras.js';
 import { Show } from './show.js';
-import { FieldPaint, describe } from './paint.js';
+import { FieldPaint, describe, ringed } from './paint.js';
 import { Film, Replay } from './film.js';
 import { GroundGraphics, TurfWords } from '../render/ground.js';
 import { Director } from '../render/director.js';
@@ -15,6 +15,7 @@ import { createBall } from '../render/ball.js';
 import { makeWorldPose } from '../anim/skeleton.js';
 import { userPlayer } from '../sim/user.js';
 import { TICK, FIELD, YD, toMph } from '../core/units.js';
+import { breath } from '../core/breath.js';
 import { TEAM, TEAMS } from '../football/teams.js';
 import { rosterOf } from '../football/roster.js';
 import { loadSettings, saveSettings } from '../config.js';
@@ -32,13 +33,12 @@ const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
 const QUICK = 120, HASTE = { real: 1, quick: 1.15, fast: 1.25 }, SLOW = { steer: 0.72, throw: 0.6 }, DOWNS = { all: 'all', big: 'big', none: 'none' }; // a quarter of the quick game in seconds; how fast time runs; how much of their ball he plays
 /** Lets the browser draw and answer a finger between two heavy steps. */
-const breath = () => new Promise((done) => setTimeout(done, 0));
 
 export class App {
   /** parts: every module the app needs, already loaded (see main.js), so tests can hand in stand-ins. */
   constructor(canvas, uiRoot, parts) {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
-    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.manual = false; this.covered = false;       // covered: the start picture lies over the canvas (main.js)
+    this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.young = 0; this.manual = false; this.covered = false;       // covered: the start picture lies over the canvas (main.js)
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
     this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
@@ -152,7 +152,7 @@ export class App {
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: false, quarterLen: 900, difficulty: this.settings.difficulty, practice: o } });
     this.practice = true; this.enter('pass');
   }
-  enter(shot) { this.screen = 'game'; this.paused = false; this.ui?.show('game'); this.director.go(shot, { cut: true, force: true }); }
+  enter(shot) { this.screen = 'game'; this.paused = false; this.young = 90; this.ui?.show('game'); this.director.go(shot, { cut: true, force: true }); }
 
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
@@ -230,7 +230,8 @@ export class App {
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
     if (!still && !this.paused && !this.film && !this.replay && !(this.show.scene && !['playcall', 'coin', 'final'].includes(sim.game.phase))) {
       this.acc += dt * this.speed * this.haste(dt) * this.impact.step(dt) * (this.linger > 0 ? 0.35 : 1); this.linger -= dt; let n = 0;
-      while (this.acc >= TICK && n++ < 16) { this.acc -= TICK; this.tick(); }
+      const most = this.young > 0 ? 3 : 16; if (this.young > 0) this.young--;                        // the first pictures of a game are the slowest: nobody runs after the lost time there
+      while (this.acc >= TICK && n++ < most) { this.acc -= TICK; this.tick(); }
       if (this.acc > TICK) this.acc = 0;
     }
     const u = sim.settings.user !== null && this.screen === 'game' ? userPlayer(sim) : null; this.userId = u ? u.id : -1;
@@ -283,7 +284,7 @@ export class App {
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
 
-    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
+    const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[ringed(sim, this.userId)] : null, mine = game && sim.settings.user === sim.play.offTeam;
     this.show.painted(sim.game, sim.play, this.words);
     if (this.replay) { this.ground.group.visible = true; this.show.graphics(this.time); } else if ((!film && !game && sim.game.phase !== 'live')) this.ground.group.visible = false;
     else {

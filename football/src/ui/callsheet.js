@@ -30,7 +30,7 @@ export function createCallSheet(env, bus) {
     <button class="turn l" data-turn="-1" aria-label="Previous plays">${icon('back')}</button>
     <div class="hand" data-ref="hand"></div>
     <button class="turn r" data-turn="1" aria-label="More plays">${icon('next')}</button>
-    <p class="leaf" data-ref="leaf"></p></section>`), go = node('<button class="go"><b>Snap</b><span></span></button>');
+    <p class="leaf" data-ref="leaf"></p></section>`), go = node(`<button class="go">${hint('A', 'Space')}<b>Snap</b><span></span></button>`);
   const r = refs(el), called = textCell(go.lastElementChild), ready = classCell(go, 'show');
   const c = { was: htmlCell(r.was), hasWas: classCell(r.was, 'on'), tone: attrCell(r.was, 'data-tone'), tabs: htmlCell(r.tabs), hand: htmlCell(r.hand), leaf: htmlCell(r.leaf), show: classCell(el, 'show'), flip: classCell(r.flip, 'on'), side: attrCell(el, 'data-side'), many: classCell(el, 'many') };
   const tos = [...r.tos.children].map((e) => classCell(e, 'used'));

@@ -28,7 +28,7 @@ function placeKick() {
   const A = {
     C: S(0, -0.35, 'LS', 'center', 'snap'), LG: S(-0.86, -0.55, 'G', 'three', 'wall'), RG: S(0.86, -0.55, 'G', 'three', 'wall'), LT: S(-1.72, -0.7, 'T', 'three', 'wall'), RT: S(1.72, -0.7, 'T', 'three', 'wall'),
     LE: S(-2.58, -0.85, 'T', 'three', 'wall'), RE: S(2.58, -0.85, 'TE', 'three', 'wall'), LW: S(-3.4, -1.5, 'TE', 'two', 'wall'), RW: S(3.4, -1.5, 'TE', 'two', 'wall'),
-    H: S(0.5, -HOLD, 'P', 'holder', 'hold'), K: S(-2.2, -HOLD - 2.7, 'K', 'kicker', 'kick'),
+    H: S(0.5, -HOLD, 'P', 'holder', 'hold'), K: S(-1.6, -HOLD - 2.3, 'K', 'kicker', 'kick'),
   };
   const D = { E1: S(-4.7, 0.9, 'CB', 'two', 'edge', { side: -1 }), E2: S(5.05, 0.9, 'CB', 'two', 'edge', { side: 1 }), B: S(0.5, 26, 'FS', 'safety', 'deep') };
   ['DE', 'DT', 'DT', 'DT', 'DT', 'DE', 'OLB'].forEach((p, i) => { D['R' + (i + 1)] = S([-3.1, -2.1, -1.2, -0.3, 0.6, 1.5, 2.4][i], 0.85, p, 'three', 'push'); }); D.L = S(3.3, 1.3, 'OLB', 'two', 'push');

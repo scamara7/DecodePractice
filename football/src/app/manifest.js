@@ -143,7 +143,7 @@ export const START = {
  "src/render/sideline-people.js": 29834,
  "src/render/sideline-props.js": 12032,
  "src/render/sideline-squad.js": 12386,
- "src/render/sideline.js": 14056,
+ "src/render/sideline.js": 14211,
  "src/render/sight.js": 4442,
  "src/render/sky.js": 5528,
  "src/render/stadium-boards.js": 37004,

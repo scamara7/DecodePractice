@@ -10,7 +10,7 @@ import { icon } from './icons.js';
 import { badge } from './wordmark.js';
 import { logoSVG } from '../football/logos.js';
 
-const KICKS = { kickoff: 'Kickoff', onside: 'Onside kick', safetykick: 'Free kick', punt: 'Punt', fieldgoal: 'Field goal', pat: 'Extra point' };
+const KICKS = { kickoff: 'Kickoff', onside: 'Onside kick', safetykick: 'Free kick', punt: 'Punt', fieldgoal: 'Field goal', pat: 'Extra point', two: 'Two points' };
 const NONE = { kickoff: 'Kickoff', coin: 'Coin toss', final: 'Final', halftime: 'Halftime', pat: 'Try' };
 const SHOUT = 1.7;            // seconds "First down" stays before the new down stands there
 

@@ -467,11 +467,12 @@ function groundedCarrier(sim, e, b) {
 }
 /** Physics lets go: he gets up from exactly the way he lies. */
 function rise(sim, e, b) {
+  const k = 1 / (e.ph.scale || 1), h = b.X[1] * k, sits = (b.X[4] - b.X[1]) * k, o = PART.chest * 4, belly = b.Q[o + 1] * b.Q[o + 2] < b.Q[o] * b.Q[o + 3], begun = clamp(belly ? 0.2 + (h - 0.2) * 1.15 : Math.max(sits + 0.1, h + 0.19), 0, 0.5); // on his knees, or sitting up, he already has part of the way behind him
   if (sim.play.dead) { // he comes up facing the way he lies: toward his feet from his back, ahead from his belly
-    const q = b.Q, o = PART.chest * 4, s = q[o + 1] * q[o + 2] < q[o] * q[o + 3] ? 1 : -1; e.ai.prone = s > 0; e.yaw = headingOf((b.X[3] - b.X[0]) * s, (b.X[5] - b.X[2]) * s);
+    const s = belly ? 1 : -1; e.ai.prone = belly; e.yaw = headingOf((b.X[3] - b.X[0]) * s, (b.X[5] - b.X[2]) * s);
   }
   for (const o of sim.players) if (o.body) o.body.grips = o.body.grips.filter((g) => g.other !== b);
-  e.body = null; e.p.y = 0; e.v.x = e.v.z = 0; clearBalance(e); e.hurry = 0; e.fellBy = -1; b.reset(); setState(e, 'getup'); e.act = null; if (e.hasBall || sim.play.dead && sim.play.lift?.some((q) => q.on === e.id && !q.done)) setState(e, 'down'); // (somebody is coming to pull him up: he waits for the hand)
+  e.body = null; e.p.y = 0; e.v.x = e.v.z = 0; clearBalance(e); e.hurry = 0; e.fellBy = -1; b.reset(); e.act = null; const waits = sim.play.dead ? sim.play.lift?.some((q) => q.on === e.id && !q.done) : e.hasBall; setState(e, waits ? 'down' : 'getup'); if (!waits && begun > 0.24) e.stateT = begun; // (somebody is coming to pull him up: he waits for the hand)
 }
 /** Men on their feet do not stand inside men on the ground: they are pushed off, and may trip. */
 function fences(sim) {

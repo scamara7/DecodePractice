@@ -165,7 +165,7 @@ export class LookTable {
     const pos = look.pos || '', line = bulk > 0.62 && kind === 0, qb = pos === 'QB', age = kind ? 0.5 : 0;
     const hair = HAIR[look.hair] ?? pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.13 + age * 0.2, HAIR.short, 0.22, HAIR.fade, 0.27 - age * 0.3, HAIR.afro, kind ? 0 : 0.12, HAIR.locks, kind ? 0 : line ? 0.10 : 0.20, HAIR.rows, kind ? 0 : 0.10, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
     // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next
-    const fat = clamp01((bulk - 0.42) / 0.5);
+    const fat = clamp01((bulk - 0.42) / 0.5) * (kind || 'TGCDT'.includes(pos) ? 1 : 0.25);
     raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), fat * (0.6 + 0.5 * rnd(3)), kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), VOLUME[hair] * (0.7 + 0.6 * rnd(26)));
     raw(SLOT.face, wide(rnd(5)) * 0.8 + fat * 0.7, wide(rnd(6)) * 0.7 + (tone - 0.45) * 0.7, wide(rnd(7)), wide(rnd(8)) * 0.6 + fat * 0.9);
     let L = ARM.bare, R = ARM.bare, knee = 0, sock = 0;
@@ -175,7 +175,7 @@ export class LookTable {
       if (sleeves === 1 && rnd(12) >= 0.35) L = R = 1;
       if (vain) { const left = rnd(37) < 0.5; L = left ? ARM.sleeve : ARM.wrist; R = left ? ARM.wrist : ARM.sleeve; }
       if (qb && L !== 1) { L = ARM.card; if (R === ARM.tape || R === ARM.elbow || R === ARM.fore) R = ARM.wrist; }
-      knee = line ? (rnd(14) < ('TGC'.includes(pos) ? 0.80 : 0.30) ? 1 : 0) : rnd(14) < 0.12 ? 2 : 0;
+      knee = line ? (rnd(14) < ('TGC'.includes(pos) ? 0.80 : 0.30) ? 1 : 0) : rnd(14) < 0.12 && !vain ? 2 : 0;
       sock = pick(rnd(15), line ? [0, 0.6, 1, 0.25, 3, 0.15] : [0, 0.46, 1, 0.24, 2, 0.12, 3, 0.18]);
     }
     raw(SLOT.gear, L, R, knee, sock);

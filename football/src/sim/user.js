@@ -40,8 +40,12 @@ export function userPlayer(sim) {
 const PASSER = new Set(['nextRead', 'prevRead', 'look', 'chargeStart', 'chargeTo', 'chargeEnd', 'chargeCancel', 'pumpfake', 'throwAway', 'tuck']);
 const SWITCH = { switch: 2, switchL: -1, switchR: 1 };
 const CATCH = { catchSecure: 'secure', catchHigh: 'high', catchRun: 'run' };
+const NUDGE = 0.02;              // of the stick's way past its dead zone: from here on he moves
+const DIG = 0.36;                // seconds in which a new direction gets everything his feet can give
+const LET_GO = 0.45;             // seconds a runner coasts after the thumb has left the glass, before his own head takes over
 
 export function applyUser(sim, cmd, dt) {
+  if (sim.nimble) { sim.nimble.nimble = 0; sim.nimble = null; }
   const e = userPlayer(sim); if (!e || sim.play.quick && sim.game.phase === 'live') return;
   const g = sim.game, play = sim.play, sp = play.special, lost = play.offTeam === e.team && turned(sim), off = play.offTeam === e.team && !(sp && sp.away) && !lost;
   if (!sp) { if (g.phase === 'presnap') play.userCover = -1; else if (lost && !(play.userCover >= 0)) play.userCover = e.id; } // he keeps the man he was given when the ball was lost
@@ -72,19 +76,24 @@ export function applyUser(sim, cmd, dt) {
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
   let mx = cmd.moveX || 0, my = cmd.moveY || 0, m = hypot2(mx, my); const carrying = e.hasBall && e.ai.runner, cy = cmd.camYaw || 0, sx = Math.sin(cy), cz = Math.cos(cy); // stick up = away from the camera
-  const W = e.ai.way || (e.ai.way = { x: 0, y: 0, m: 0, t: 0 }); if (m > 0.12 && mx * W.x + my * W.y > 0.8 * W.m * m) W.t += dt; else { W.x = mx; W.y = my; W.m = m; W.t = 0; } // how long he has been pushing that way
+  const W = e.ai.way || (e.ai.way = { x: 0, y: 0, m: 0, t: 0 }); if (m > NUDGE && mx * W.x + my * W.y > 0.8 * W.m * m) W.t += dt; else { W.x = mx; W.y = my; W.m = m; W.t = 0; } // how long he has been pushing that way
   if (c && !c.finger && !carrying) { // While he winds up the stick says where the ball goes: ahead of his man, behind him, high, low. The way he was already running is not meant.
-    if (!c.from) c.from = W.t > 0.3 ? { x: mx, y: my, m } : { x: 0, y: 0, m: 0 }; const f = c.from, same = f.m > 0.35 && m > 0.12 && mx * f.x + my * f.y > 0.8 * f.m * m, placed = m > 0.3 && !same;
+    if (!c.from) c.from = W.t > 0.3 ? { x: mx, y: my, m } : { x: 0, y: 0, m: 0 }; const f = c.from, same = f.m > 0.35 && m > NUDGE && mx * f.x + my * f.y > 0.8 * f.m * m, placed = m > 0.3 && !same;
     c.lead = placed ? { x: sx * my - cz * mx, z: cz * my + sx * mx } : null; if (placed) { mx = f.x; my = f.y; m = f.m; }
   }
-  if (m > 0.12) {
+  if (m > NUDGE) {
     if (off && !e.hasBall && sim.ball.state !== 'air') return;                      // his own man has not got the ball yet
-    const x = sx * my - cz * mx, z = cz * my + sx * mx;
-    const passer = e.id === play.qb && e.hasBall && !e.ai.runner, v = Math.min(1, m) * e.ph.vmax * (cmd.sprint ? 1 : carrying ? 0.86 : passer ? lerp(0.5, 0.92, clamp((W.t - 0.25) / 0.35, 0, 1)) : 0.92); // in the pocket a short push is a step to the side with his eyes up, a long one is a run
-    e.cmd.x = (x / m) * v; e.cmd.z = (z / m) * v; e.cmd.sprint = cmd.sprint || 0; e.ai.steered = true;
+    const x = sx * my - cz * mx, z = cz * my + sx * mx, passer = e.id === play.qb && e.hasBall && !e.ai.runner, push = lerp(0.12, 1, Math.min(1, m)); // the smallest push is a step already
+    const v = push * e.ph.vmax * (cmd.sprint ? 1 : carrying ? 0.86 : passer ? lerp(0.5, 0.92, clamp((W.t - 0.25) / 0.35, 0, 1)) : 0.92); // in the pocket a short push is a step to the side with his eyes up, a long one is a run
+    e.cmd.x = (x / m) * v; e.cmd.z = (z / m) * v; e.cmd.sprint = cmd.sprint || 0; e.ai.steered = true; W.off = 0; if (!cmd.real) quicken(sim, e, W.t);
     if (passer) { const r = sim.players[play.focus]; e.cmd.yaw = r && v < 5.4 ? headingOf(r.p.x - e.p.x, r.p.z - e.p.z) : null; if ((e.p.z - play.losZ) * play.dir > -0.2) e.ai.runner = true; } else e.cmd.yaw = null;
-  } else if (carrying && e.ai.steered) { e.cmd.x *= 0.8; e.cmd.z *= 0.8; }           // he had the wheel and let go: slow down
+  } else if (carrying && e.ai.steered) { // He had the wheel and let go. With a stick in the hand that means stop. A thumb on glass is often only on its way back to where it is comfortable: he runs on, easier, and if it stays away he goes on as he thinks best.
+    W.off = (W.off || 0) + dt; const s = hypot2(e.v.x, e.v.z), k = cmd.glass ? 0.8 : 0; e.cmd.x = e.v.x * k; e.cmd.z = e.v.z * k; e.cmd.sprint = k; e.cmd.yaw = null; if (!cmd.real && s > 0.5) quicken(sim, e, W.off);
+    if (cmd.glass && W.off > LET_GO) e.ai.steered = false;
+  }
 }
+/** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
+function quicken(sim, e, since) { e.nimble = 1 + clamp(1 - since / DIG, 0, 1); sim.nimble = e; }
 
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
 const EARLY = 0.16;

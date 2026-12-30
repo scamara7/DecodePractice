@@ -105,7 +105,7 @@ export function createUI(rootElement, bus) {
     const k = m.teams[0].id + m.teams[1].id;
     if (k !== kits) { kits = k; applyColors(m); }
     if (m.screen !== lastScreen) {
-      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') screens.show(m.home || 'title'); } else screens.show('game');
+      if (m.screen === 'title') { if (lastScreen !== null || screens.name === 'game') { screens.update(m, 0); screens.show(m.home || 'title', {}, { cut: lastScreen === null }); } } else screens.show('game');
       lastScreen = m.screen;
     }
     if (m.screen === 'game' && !!m.paused !== lastPaused) {

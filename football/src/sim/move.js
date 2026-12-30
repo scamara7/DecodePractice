@@ -222,7 +222,8 @@ function turn(e, dt, ph, speed, want, quick) {
     if (M.yaw !== null && M.yaw !== undefined) target = M.yaw;
     else {
       const x = v.x + a.x * 0.2, z = v.z + a.z * 0.2;
-      if (x * x + z * z > 0.5) target = headingOf(x, z);
+      if (want < 0.3 && x * v.x + z * v.z < 0) target = e.yaw;    // a man who stops does not turn round for the last half step
+      else if (x * x + z * z > 0.5) target = headingOf(x, z);
       else if (want > 0.3) target = headingOf(M.x, M.z);
     }
     const most = ph.turn * quick * (1 - 0.45 * Math.min(1, speed / ph.vmax));

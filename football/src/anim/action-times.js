@@ -18,6 +18,8 @@ export const TIMES = {
   swat: { dur: 0.55, contact: 0.16 },
   fairCatch: { dur: 1.25, signal: 0.2 },
   jukeL: { dur: 0.5, plant: 0.1, push: 0.22 },
+  jumpcutL: { dur: 0.62, plant: 0.1, push: 0.24, land: 0.48 },
+  deadleg: { dur: 0.46, plant: 0.09 },
   spinL: { dur: 0.6, turned: 0.32 },
   stiffarmL: { dur: 0.7, contact: 0.14 },
   truck: { dur: 0.6, contact: 0.18 },

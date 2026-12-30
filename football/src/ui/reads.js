@@ -3,7 +3,7 @@
 // beside whoever the player is, at the moment when a button is worth pressing, and on a read option what can still be done with the ball.
 import { node, refs, htmlCell, textCell, classCell, moveCell, scaleCell, attrCell, varCell, esc, clamp } from './dom.js';
 import { CONTROL } from '../input/bindings.js';
-import { caps, glyph } from './prompts.js';
+import { badged, caps, glyph } from './prompts.js';
 import { manGlyph } from './markers.js';
 import { nearest } from './places.js';
 
@@ -37,9 +37,9 @@ export function createReads(env) {
 
   function update(m, quiet, boxes = []) {
     words(m, quiet, boxes);
-    const { w, h, rem, kind } = env.layout, p = kind === 'wide' && !quiet && !m.film && !m.school ? m.passing : null, live = p && (m.mode === 'pass' || m.hands === 'rpo'), pre = p && m.mode === 'offPre';
-    c.show(!!(live || pre));
-    if (live || pre) {
+    const { w, h, rem, kind } = env.layout, p = kind === 'wide' && !quiet && !m.film && !m.school ? m.passing : null, live = p && (m.mode === 'pass' || m.hands === 'rpo'), pre = p && m.mode === 'offPre', row = (live || pre) && !badged(env, m); // (with badges over the men the thumb has them, and needs its corner)
+    c.show(!!row);
+    if (row) {
       const k = `${env.device}${env.brand}${env.keysVersion}${pre}${p.receivers.map((x) => x.id + x.route + x.man).join()}`;
       if (k !== key) {
         key = k; const side = (id) => (env.device === 'touch' ? '' : `<i class="rd-s">${glyph(id, env.device, env.keys, env.brand, env.pads)}</i>`);

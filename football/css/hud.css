@@ -83,13 +83,13 @@
 .touch { display: none; position: absolute; inset: 0; }
 .touch.show { display: block; }
 .stick { display: none; position: absolute; left: 0; top: 0; width: 7.5rem; height: 7.5rem; margin: -3.75rem 0 0 -3.75rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .75); background: rgba(12, 12, 13, .3);
-  transform: translate3d(calc(var(--sl) + 5.6rem), calc(var(--h) - var(--sb) - 6.4rem), 0); }
+  transform: translate3d(calc(var(--sl) + 5.6rem), calc(var(--h) - var(--low, var(--sb)) - 6.4rem), 0); }
 .stick.show { display: block; }
 .knob { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem; border-radius: 50%; background: var(--paper); will-change: transform; }
 .stick.held { border-color: var(--paper); background: rgba(12, 12, 13, .45); }
 .stick.full { border-color: var(--flag); }
 .stick.full .knob { background: var(--flag); }
-.cluster { position: absolute; right: calc(var(--sr) + .9rem); bottom: calc(var(--sb) + 1.6rem); width: 12rem; height: 12rem; pointer-events: none; }
+.cluster { position: absolute; right: calc(var(--sr) + .9rem); bottom: calc(var(--low, var(--sb)) + 1.6rem); width: 12rem; height: 12rem; pointer-events: none; }
 .rb { position: absolute; display: grid; place-items: center; border-radius: 50%; background: var(--ink); color: var(--paper); text-align: center; pointer-events: auto; touch-action: none; border: 2px solid rgba(255, 255, 255, .85); }
 .rb b { font-size: .92rem; line-height: 1; font-weight: 750; font-stretch: 74%; padding: 0 .1rem; pointer-events: none; }
 .rb.main { right: 0; bottom: 0; width: 5.9rem; height: 5.9rem; background: var(--flag); color: var(--ink); border-color: var(--ink); }
@@ -109,7 +109,7 @@
 .cv.l { left: .2rem; top: calc(50% - .475rem); } .cv.r { right: .2rem; top: calc(50% - .475rem); }
 [data-hand=left] .cluster { right: auto; left: calc(var(--sl) + .9rem); transform: scaleX(-1); }
 [data-hand=left] .cluster .rb > * { transform: scaleX(-1); }
-[data-hand=left] .stick { transform: translate3d(calc(var(--w) - var(--sr) - 5.6rem), calc(var(--h) - var(--sb) - 6.4rem), 0); }
+[data-hand=left] .stick { transform: translate3d(calc(var(--w) - var(--sr) - 5.6rem), calc(var(--h) - var(--low, var(--sb)) - 6.4rem), 0); }
 .legend { display: none; position: absolute; left: calc(var(--sl) + 1.5rem); bottom: calc(var(--sb) + 1.25rem); flex-wrap: wrap; gap: .35rem; max-width: calc(100% - 3rem); }
 .legend.show { display: flex; } .legend > div { display: contents; }
 

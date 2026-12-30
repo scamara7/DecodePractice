@@ -309,8 +309,8 @@ export class Game {
   }
   /** Seconds the picture stays on the end of a play: long enough to see who is under there and what it was worth. hold: somebody shows it again. */
   rest() {
-    const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; if (s.user === null || s.auto) return 2.6; if (this.hold) return 9;
-    return !r ? 1.2 : r.why === 'touchdown' ? 2.8 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.2 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
+    const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; const td = r?.why === 'touchdown'; if (s.user === null || s.auto) return td ? 4 : 2.6; if (this.hold) return 9;
+    return !r ? 1.2 : td ? honour(this.sim)?.team === s.user ? 5 : 3.3 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.6 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {

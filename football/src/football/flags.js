@@ -31,13 +31,13 @@ export function flag(g, foul, who, { a = null, when = 'snap' } = {}) {
 
 /** The moment of the snap. Returns true when somebody moved too early and there is no play. */
 export function atSnap(g) {
-  const sim = g.sim, p = sim.play, r = sim.rng.game, sp = p.special; clearFlag(g); if (!on(g) || p.quick || sp && isFree(sp.kind)) return false; const rare = sp ? 0.5 : 1;
+  const sim = g.sim, p = sim.play, r = sim.rng.game, sp = p.special; clearFlag(g); if (!on(g) || p.quick || sp && isFree(sp.kind)) return false; const rare = g.sim.settings.quick ? 0 : sp ? 0.5 : 1; // (a quick game has no whistle before the snap: he has asked for a play, he gets one)
   const line = sim.players.filter((e) => e.side === 'O' && (sp ? e.assign.role === 'wall' || e.assign.role === 'shield' : O_LINE.includes(e.slot) && e.slot !== 'C')), front = sim.players.filter((e) => e.side === 'D' && (sp ? e.assign.role === 'push' || e.assign.role === 'rush' || e.assign.role === 'edge' : e.assign?.do === 'rush'));
   const loud = p.offTeam === 1 ? 1.12 : 0.88; // the visitors hear nothing in this stadium
   if (line.length && r.chance(SNAP.falseStart * loud * rare)) { deadFoul(g, 'falseStart', r.pick(line).id); return true; }
   if (front.length && r.chance(SNAP.neutralZone * rare)) { deadFoul(g, 'neutralZone', r.pick(front).id); return true; }
   if (front.length && r.chance(SNAP.encroachment * rare)) { deadFoul(g, 'encroachment', r.pick(front).id); return true; }
-  if (!g.mine(p.offTeam) && r.chance(SNAP.delay * loud)) { deadFoul(g, 'delay', p.qb); return true; }
+  if (!g.mine(p.offTeam) && r.chance(SNAP.delay * loud * rare)) { deadFoul(g, 'delay', p.qb); return true; }
   const spot = ruler(g, p.losZ);
   if (front.length && r.chance(FORM.offside)) flag(g, 'offside', r.pick(front).id, { a: spot });
   else if (line.length && r.chance(FORM.illegalFormation)) flag(g, 'illegalFormation', r.pick(line).id, { a: spot });

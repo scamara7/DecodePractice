@@ -1,5 +1,5 @@
 // Close-ups of men at work: a lens at chest height, three to six metres away, and a strip of moments of one play on one sheet.
-//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--spot yards] [--az degrees] [--r metres] [--h metres]
+//   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--plays 8:powero:c1,...] [--off izr,duo] [--def c3sky] [--at ticks] [--spot yards] [--az degrees] [--r metres] [--h metres]
 // kinds: tackle  the runner from just before the first contact until the pile has settled
 //        hit     the hardest hits on a runner among --of 40 plays, tenth by tenth of a second
 //        replay  what the game shows again after the plays with the biggest hits (--of 40): ten pictures of every replay
@@ -7,7 +7,8 @@
 //        help    a man on his feet and the one he pulls up (--nth 1: the second pair)
 //        after   everybody round the ball from the whistle until the huddle           hand  the hand-off      throw  the passer
 //        catch   the man the ball is thrown to                                         turn  a return after a turnover (searches for one)
-//        move    a rusher who beats his blocker (--act swim, rip or bull)               act   anybody who does --act (jukeL, stiffarm, dive, spin ...)
+//        move    a rusher who beats his blocker (--act swim, rip or bull)               act   anybody who does --act (jukeL, stiffarm, dive, spin ...),
+//                                                                                       or an event or a hit of that name (fumble, save, Truck); a list goes with --plays
 // The play runs first, tick by tick, and is recorded; then the moments that matter are painted from the best free angle. The same
 // seed is the same play in Node (tools/bodycheck.mjs), so a number that looks wrong there can be looked at here.
 import { open } from './shoot.mjs';
@@ -17,14 +18,15 @@ const OUT = process.env.OUT || `${os.tmpdir()}/pad-level`, A = process.argv.slic
 const kind = A[0] || 'tackle', count = +(A[1] || 4), name = A[2] && !A[2].startsWith('--') ? A[2] : kind, seed0 = +opt('seed', 1), size = opt('size', '460x420');
 const RUNS = 'izr,ozr,split,duo,powero,counter,iso,stretch,toss,draw'.split(','), PASS = 'stick,slantflat,spacing,curlflat,levels,mesh,drive,texas,rbscreen,bubble,flood,dagger'.split(','), DEFS = 'c3sky,c1,c4,c2,fire3,c6,mike,c3buzz,tampa2,palms'.split(',');
 const MIX = kind === 'tackle' || kind === 'hit' || kind === 'replay' || kind === 'after' || kind === 'help' ? RUNS.flatMap((r, i) => [r, PASS[i]]) : kind === 'run' || kind === 'hand' ? RUNS : PASS, offs = opt('off', '') ? opt('off').split(',') : MIX, defs = opt('def', '') ? opt('def').split(',') : DEFS;
-const setup = (i) => ({ seed: seed0 + i, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: +opt('spot', 30 + (i * 13) % 40), hash: ((i % 3) - 1) * 2.5 });
+const PLAYS = opt('plays') ? opt('plays').split(',').map((x) => x.split(':')) : null; // certain plays: --plays seed:offense:defense,...
+const setup = (i) => (PLAYS ? { seed: +PLAYS[i][0], off: PLAYS[i][1], def: PLAYS[i][2], flip: false, spot: 30, hash: -2.5 } : { seed: seed0 + i, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: +opt('spot', 30 + (i * 13) % 40), hash: ((i % 3) - 1) * 2.5 });
 /** The plays with the hardest hits on the man with the ball: found here, where a play costs a tenth of a second, and painted there. */
 async function hardest(of, n) {
   const { scenario } = await import('../src/football/scenario.js'), motion = await import('../src/anim/motion.js'), L = []; await motion.loadMotion(new URL('../assets/anim/motion.bin', import.meta.url).href);
   for (let i = 0; i < of; i++) { const sim = scenario({ ...setup(i), animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }); for (let k = 0; k < 40; k++) sim.step(); sim.game.snap(); sim.takeEvents(); let J = 0; for (let k = 0; k < 1200 && sim.game.phase === 'live'; k++) { sim.step(); for (const e of sim.takeEvents()) if (kind === 'replay' ? e.type === 'impact' : e.type === 'hit' && sim.players[e.b].body) J = Math.max(J, e.big ?? e.impulse); } L.push({ i, J }); }
   return L.sort((a, b) => b.J - a.J).slice(0, n).map((x) => x.i);
 }
-fs.mkdirSync(OUT, { recursive: true }); const pick = opt('pick') ? opt('pick').split(',').map(Number) : kind === 'hit' || kind === 'replay' ? await hardest(+opt('of', 40), count) : null; // the same numbers as on the sheets
+fs.mkdirSync(OUT, { recursive: true }); const pick = PLAYS ? PLAYS.map((x, i) => i) : opt('pick') ? opt('pick').split(',').map(Number) : kind === 'hit' || kind === 'replay' ? await hardest(+opt('of', 40), count) : null; // the same numbers as on the sheets
 const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: false, dpr: +opt('dpr', 1), timeout: 200000 }), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1), ...a);
 try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 90000 });
@@ -66,7 +68,7 @@ try {
   say('ready'); let made = 0;
   for (let n = 0; made < (pick ? pick.length : count) && n < (pick ? pick.length : count * 12); n++) {
     const i = pick ? pick[n] : n;
-    const seed = seed0 + i, o = { ...setup(i), after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
+    const seed = PLAYS ? +PLAYS[i][0] : seed0 + i, o = { ...setup(i), after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
     const r = await tab.evaluate(async ({ o, kind, i, V }) => {
       const { play, paint, again } = CLOSE, T = play(o); if (kind === 'replay') return again(T, V.cols); const F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
       const own = T.ev.find((e) => e.type === 'tackle'), turned = T.ev.find((e) => e.type === 'intercept' || e.type === 'recover'), man = (id) => (k) => { const q = T.rec.where(k / 60, id, {}); return { x: q.x, y: q.y, z: q.z }; }, soft = (f) => (k) => { let x = 0, y = 0, z = 0; for (let j = -6; j <= 6; j++) { const q = f(Math.max(0, Math.min(end, k + j * 2))); x += q.x; y += q.y; z += q.z; } return { x: x / 13, y: y / 13, z: z / 13 }; };
@@ -86,6 +88,7 @@ try {
         const A = man(e.a), B = man(e.b); who = soft((k) => { const p = A(k), q = B(k); return { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2 }; }); view = { ...view, r: V.r ?? 3.7, face: (k) => { const p = A(k), q = B(k); return Math.atan2(q.x - p.x, q.z - p.z); }, prefer: Math.PI / 2, fan: 2.5, skip: [e.a, e.b], note: (k) => `${S(e.a)}/${S(e.b)} ${F[k].men[e.a].eng === e.b ? 'locked' : 'free'} ${F[k].men[e.b].act}` }; view.tell = `${S(e.a)} on ${S(e.b)} from ${(e.k0 / 60).toFixed(2)} for ${(e.n / 60).toFixed(2)} s`;
       } else if (kind === 'move' || kind === 'act') {
         let ev = kind === 'move' ? T.ev.find((e) => e.type === 'beat' && e.move.startsWith(V.act)) : null; if (kind === 'act') for (let k = 1; k < end && !ev; k++) F[k].men.forEach((m, id) => { if (!ev && m.act.startsWith(V.act) && F[k - 1].men[id].act !== m.act) ev = { by: id, on: id, k }; });
+        if (!ev && kind === 'act') { const x = T.ev.find((e) => e.name === V.act || e.type === V.act); if (x) ev = { by: x.by, on: x.on ?? x.by, k: x.k }; }
         if (!ev) return { skip: 'no ' + V.act }; const A = man(ev.on), B = man(ev.by), mid = (k) => { const p = A(k), q = B(k); return { x: (p.x + q.x) / 2, y: 1, z: (p.z + q.z) / 2 }; }; ks = at((kind === 'move' ? [-14, -5, 2, 6, 10, 14, 19, 25, 33, 46] : [-12, -5, 1, 5, 9, 14, 20, 28, 40, 55]).map((t) => ev.k + t));
         who = soft(mid); view = { ...view, r: V.r ?? 3.5, skip: [ev.on, ev.by], note: (k) => `${S(ev.by)} ${F[k].men[ev.by].act}` }; if (kind === 'move') Object.assign(view, { face: (k) => { const p = A(k), q = B(k); return Math.atan2(q.x - p.x, q.z - p.z); }, prefer: Math.PI / 2, fan: 2.5 }); view.tell = `${S(ev.by)} ${F[ev.k + 1]?.men[ev.by].act} at ${(ev.k / 60).toFixed(2)}`;
       } else {
@@ -93,7 +96,7 @@ try {
         who = soft(man(id)); view.skip = [id, ev.to ?? -1]; view.note = (k) => `${S(id)} ${F[k].men[id].act} ${F[k].c >= 0 ? 'ball ' + S(F[k].c) : ''}`; view.tell = `${S(id)} event at ${(ev.k / 60).toFixed(2)}`;
       }
       if (V.at) ks = at(V.at); const P = paint(T, ks, who, view); return { ...P, tell: view.tell };
-    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null, act: opt('act', ''), nth: +opt('nth', 0) } });
+    }, { o, kind, i, V: { cols: +opt('cols', 5), az: opt('az') === undefined ? undefined : +opt('az'), r: opt('r') === undefined ? undefined : +opt('r'), h: opt('h') === undefined ? undefined : +opt('h'), at: opt('at') ? opt('at').split(',').map(Number) : null, act: ((L) => L[i % L.length])(opt('act', '').split(',')), nth: +opt('nth', 0) } });
     if (r.skip) { say('seed', seed, o.off, o.def, r.skip); continue; }
     const f = `${OUT}/${name}-${String(pick ? i : made).padStart(2, '0')}.jpg`; made++; fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); say(f, `seed ${seed} ${o.off} v ${o.def}`, r.tell, `az ${r.az}`);
   }

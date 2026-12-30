@@ -5,7 +5,7 @@ import { seek, eyes, intercept, remember, rememberRoutes } from './common.js';
 import { qbBrain } from './qb.js';
 import { lineBrain, passBlock, runBlock, blockFor, stalk, LINEMEN } from './line.js';
 import { routeBrain, ballInAirOffense } from './receivers.js';
-import { carrierBrain, handoffBrain, fakeBrain } from './carrier.js';
+import { carrierBrain, handoffBrain, fakeBrain, prance } from './carrier.js';
 import { rushBrain } from './rush.js';
 import { convoyBrain } from './screens.js';
 import { coverBrain, ballInAirDefense } from './coverage.js';
@@ -22,7 +22,7 @@ export function runBrains(sim, dt) {
   if (phase !== 'live') { for (const e of sim.players) if (e.onField) betweenBrain(sim, e, dt); return; }
   if (sim.play.special) return runSpecial(sim, dt); // kicks
   if (sim.play.quick) return runQuick(sim); // a knee or a spike
-  const o = sim.play.offTeam; remember(sim); if (sim.play.off.kind !== 'run' || sim.play.off.option) rememberRoutes(sim);
+  const o = sim.play.offTeam, c = sim.carrier(); if (c) prance(sim, c); remember(sim); if (sim.play.off.kind !== 'run' || sim.play.off.option) rememberRoutes(sim);
   for (const e of sim.players) {
     e.block = e.rush = e.tackle = null;
     if (!e.onField || e.state !== 'up') continue;

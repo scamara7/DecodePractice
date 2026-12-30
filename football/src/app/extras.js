@@ -65,7 +65,7 @@ export class Extras {
   react(ev, sim) {
     const sig = { touchdown: 'signalTD', firstDown: 'signalFirst', incomplete: 'signalIncomplete', fieldgoal: ev.good ? 'signalTD' : 'signalIncomplete' }[ev.type];
     if (sig) { const near = [...this.crew].sort((a, b) => hypot2(a.p.x - sim.ball.p.x, a.p.z - sim.ball.p.z) - hypot2(b.p.x - sim.ball.p.x, b.p.z - sim.ball.p.z)); for (const m of near.slice(0, ev.type === 'firstDown' ? 1 : 2)) m.act = { name: sig, t: 0, dur: 1.9 }; }
-    const joy = { touchdown: 3, interception: 2, sack: 1 }[ev.type]; if (joy) for (const m of this.men) if (m.kind !== 'official' && m.team === (ev.team ?? sim.players[ev.by]?.team)) { m.cheers = joy; m.wait = (m.id * 37 % 10) * 0.05; }
+    const joy = { touchdown: 3, intercept: 2, recover: 2, sack: 1 }[ev.type] || (ev.type === 'impact' && ev.big > 0.4 ? 1 : 0); if (joy) for (const m of this.men) if (m.kind !== 'official' && m.team === (ev.team ?? sim.players[ev.by]?.team) && (ev.type !== 'impact' || Math.abs(m.p.z - ev.z) < 22)) { m.cheers = joy; m.wait = (m.id * 37 % 10) * 0.05; }
   }
 }
 const CHEERS = ['joyJump', 'armsUp', 'joyPump', 'clapping', 'joyLoud'];

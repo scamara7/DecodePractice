@@ -11,6 +11,7 @@ import { hypot2, headingOf, clamp, clamp01, lerp, wrap } from '../core/math.js';
 import { setState, startAct } from './player.js';
 import { shove } from './balance.js';
 import { makeBody } from './tackle.js';
+import { namePancake } from './impact.js';
 
 export const GAP = 0.74;                         // chest to chest with arms bent, metres
 const R = (e, k, d = 65) => ((e.rt && e.rt[k]) ?? d) / 100;
@@ -56,7 +57,7 @@ function cut(sim, o, d, nx, nz) {
 export function giveWay(sim, e) {
   const g = e.engaged.lead || e.engaged, up = g.o === e ? g.d : g.d === e ? g.o : null; if (!up || up.body || up.state !== 'up') return;
   let x = e.p.x - up.p.x, z = e.p.z - up.p.z; const l = hypot2(x, z) || 1; x /= l; z /= l; const m = Math.max(0, (g.vx || 0) * x + (g.vz || 0) * z), j = up.mass * (1.2 + 1.7 * m) * sim.rng.phys.range(0.6, 1.7); shove(up, x * j, z * j, 1.15);
-  if (up === g.o && m > 0.8) sim.emit('pancake', { by: up.id, on: e.id });
+  if (up === g.o && m > 0.8) { sim.emit('pancake', { by: up.id, on: e.id }); if (m > 1.7) namePancake(sim, up, e, j); }
 }
 
 export function part(g) {

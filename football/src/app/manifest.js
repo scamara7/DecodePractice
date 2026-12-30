@@ -5,7 +5,7 @@ export const START = {
  "src/anim/grapple.js": 9074,
  "src/anim/ik.js": 4351,
  "src/anim/library.js": 4388,
- "src/anim/motion.js": 76937,
+ "src/anim/motion.js": 77727,
  "src/anim/skeleton-data.js": 3129,
  "src/anim/skeleton.js": 3246,
  "src/anim/waiting.js": 6975,

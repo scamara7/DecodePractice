@@ -25,12 +25,12 @@ vec4 cover(vec4 d, float w) { return clamp(d / w * 0.5 + 0.5, 0.0, 1.0); }
 float turnOf(float across, float out_) { float a = abs(across) + 1e-5, r = (out_ + (out_ < 0.0 ? a : -a)) / (abs(out_) + a), t = (out_ < 0.0 ? 0.375 : 0.125) + (0.03124 * r * r - 0.15624) * r; return across < 0.0 ? -t : t; }
 // Light on folds: up to four tiles of athlete-folds.js mixed as they fit his pose. a, d: which way on the man the tile runs around and down, metres of it in a metre of him
 void crease(inout Paint o, Where w, vec2 at, float flip, vec4 which, vec4 much, vec3 a, vec3 d, float strength) {
-  float level = log2(w.soft * 395.0) + uFiner, far = 1.0 + 1.1 * clamp(w.soft * 127.0 - 0.24, 0.0, 1.0);      // from the stands only the big folds are left, and they must still show
+  float level = log2(w.soft * 395.0) + uFiner, far = 1.0 + 1.1 * clamp(w.soft * 127.0 - 0.24, 0.0, 1.0), dark = clamp(1.0 - 2.5 * dot(o.color, vec3(0.30, 0.59, 0.11)), 0.0, 1.0);      // from the stands only the big folds are left, and they must still show
   vec3 k = textureLod(uFolds, vec3(at.x * flip, at.y, which.w), level).rgb * 2.0 - 1.0; k.x *= flip; at.x += 0.5;
   vec3 t = (textureLod(uFolds, vec3(at, which.x), level).rgb * 2.0 - 1.0) * much.x + (textureLod(uFolds, vec3(at, which.y), level).rgb * 2.0 - 1.0) * much.y + (textureLod(uFolds, vec3(at, which.z), level).rgb * 2.0 - 1.0) * much.z + k * much.w;
-  vec3 g = (t.x * a + t.y * d) * inversesqrt(max(1.0 - dot(t.xy, t.xy), 0.12)) * strength * far;
-  vec2 per = vec2(dot(g, w.gx), dot(g, w.gy)); o.slope += per * min(w.wide * length(g) / (abs(per.x) + abs(per.y) + 1e-6), 1.0);      // where a sleeve is pushed together its folds would tear into scribble: they get no steeper than they were sewn
-  o.open *= max(1.0 - (0.5 - 0.5 * t.z) * min(strength, 1.0) * (0.75 + 0.25 * far), 0.42);
+  vec3 g = (t.x * a + t.y * d) * inversesqrt(max(1.0 - dot(t.xy, t.xy), 0.12)) * strength * far * mix(1.3, 1.7, dark);
+  vec2 per = vec2(dot(g, w.gx), dot(g, w.gy)); float held = min(w.wide * length(g) / (abs(per.x) + abs(per.y) + 1e-6), 1.0); o.slope += per * held * held;      // where a sleeve is pushed together its folds would tear into scribble: there they fade
+  o.open *= pow(max(1.0 - (0.5 - 0.5 * t.z) * min(strength, 1.0) * (0.75 + 0.25 * far), 0.42), mix(2.0, 4.0, dark)) * mix(1.08, 1.20, dark);      // white cloth throws the light to and fro in its folds, dark cloth swallows it: there they are nearly black and the ridges bright
 }
 // What a team cuts into its cloth, see athlete-cuts.js: four colours, how much of the pixel is in each. at = place in the picture, wide = metres of its longer side
 vec4 cutAt(vec2 at, float layer, float wide, float soft) { return cover((textureLod(uCuts, vec3(at, layer), log2(soft * 128.0 / wide) - 0.5) - 0.5) * ${f(REACH * 2)}, min(soft, ${f(REACH * 0.8)})); }
@@ -59,7 +59,7 @@ void paintJersey(inout Paint o, inout Where w) {
   vec3 q = w.q0 - ARM0; float along = dot(q, ARMWAY), ribs = dot(q, ${v3([L.arm[1], -L.arm[0], 0])}); vec2 axle = w.part == ${P.SHIRT} ? vec2(w.q0.z + 0.018, -ribs) : vec2(p.z + 0.050, p.y - 1.445); float ring = turnOf(axle.x, axle.y);
   t = cutAt(vec2((min(hem, fit.x) + ${f(-FRAME.sleeve[0])}) * ${f(1 / FRAME.sleeve[2])}, (fit.z > 0.5 ? p.z + 0.035 + sign(p.z + 0.035) * max(1.600 - p.y, 0.0) : ring * 0.534) * fit.y), cloth.y, ${f(FRAME.sleeve[2])}, soft) * t.w;
   o.color = mix(mix(mix(mix(o.color, s0, t.x), s1, t.y), slot(${SLOT.sleeve2}).rgb, t.z), collar.rgb, max(t.w, cover(0.0170 - w.v, soft)));
-  ${fine`o.color *= 1.0 + 0.10 * weaveOf(vec2(atan(p.x, abs(p.z) + 0.02) * 0.17, p.y), soft);`}
+  ${fine`vec2 flat_ = vec2(atan(p.x, abs(p.z) + 0.02) * 0.17, p.y); o.color *= 1.0 + 0.10 * weaveOf(flat_, soft);`}
   // the number on the chest, on the back and on top of the shoulders, the name above it
   float print = 0.0, sew = 9.0;
   if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.527) < 0.040) {
@@ -99,14 +99,16 @@ void paintJersey(inout Paint o, inout Where w) {
     o.color = mix(o.color, vec3(0.42, 0.44, 0.46), rivet); o.metal = 0.7 * rivet; print *= 1.0 - rivet;
   }
   if (w.part == ${P.SHIRT}) o.color *= 1.0 - 0.45 * cover(0.0015 - ax, soft) * step(1.37, p.y) * (1.0 - back);      // buttoned
-  // open mesh on the body, tackle twill for the numerals, held by a zigzag
-  vec2 mesh = vec2(p.x + p.z * 0.7, p.y) * 340.0; mesh.x += 0.5 * mod(floor(mesh.y), 2.0); float hole = (1.0 - smoothstep(0.18, 0.34, length(fract(mesh) - 0.5))) * w.near * (1.0 - print), stitch = w.near * (1.0 - smoothstep(0.5, 1.0, sew)) * step(0.35, fract((p.x + p.y) * 420.0));
-  o.color *= (1.0 - 0.34 * hole) * (1.0 - 0.30 * stitch); o.height = print * 0.0007 - 0.00025 * hole - 0.0003 * stitch;`}
+  // below the pads an open knit: what shows in its holes is lighter than a dark jersey and darker than a white one. Tackle twill for the numerals, held by a zigzag
+  vec2 mesh = flat_ * 150.0; mesh.x += 0.5 * mod(floor(mesh.y), 2.0);
+  float hole = w.part == ${P.JERSEY} ? (1.0 - smoothstep(0.15, 0.29, length(fract(mesh) - 0.5))) * clamp(2.6 - soft * 1700.0, 0.0, 1.0) * clamp(11.6 - p.y * 8.0, 0.0, 1.0) * clamp(6.7 - ax * 30.0, 0.0, 1.0) * (1.0 - print) : 0.0, stitch = w.near * (1.0 - smoothstep(0.5, 1.0, sew)) * step(0.35, fract((p.x + p.y) * 420.0));
+  o.color = mix(o.color, mix(vec3(0.13), o.color * 0.55, min(2.5 * dot(o.color, vec3(0.30, 0.59, 0.11)), 1.0)), 0.7 * hole) * (1.0 - 0.30 * stitch); o.height = print * 0.0007 - 0.00025 * hole - 0.0003 * stitch;`}
   o.color *= 1.0 - 0.72 * vPaint.w; o.rough = mix(o.rough, 0.60, print); o.sheen *= 1.0 - 0.5 * print;
   // folds: around the trunk, over the dome of the shoulders, or around the sleeve, which is tight on the pad; even in the seam between them, in the armpit and under the twill of the numbers
   float cap = min(min(clamp(along * 28.6 - 0.57, 0.0, 1.0), clamp(3.33 - ribs * 33.3, 0.0, 1.0)), step(0.16, ax)), up = p.x > 0.0 ? vWork0.z : vWork0.w; bool arm = cap > 0.5;
   vec2 c = arm ? vec2(q.z - along * ARMWAY.z, -ribs) : vec2(p.x, p.z - ${f(TRUNK.z)}); float h = max(p.y - ${f(TRUNK.dome)}, 0.0), rr = max(dot(c, c), 1.2e-3), r = sqrt(rr), s_ = (h - r) / (h + r), all_ = 1.0 / (rr + h * h);
   vec3 way = (arm ? ${v3([-L.arm[0] * L.arm[2], -L.arm[1] * L.arm[2], 1 - L.arm[2] ** 2])} : vec3(w.side, 0.0, 0.0)) * c.y - (arm ? ${v3([-L.arm[1], L.arm[0], 0])} : vec3(0.0, 0.0, 1.0)) * c.x; float reach = up * clamp(ax * 12.5 - 0.25, 0.0, 1.0), turn = abs(vWork0.y); vec4 much = vec4(max(0.15, 1.0 - vWork0.x - turn - reach), vWork0.x, reach, turn);
+  much += much.x * clamp(11.0 - p.y * 8.0, 0.0, 1.0) * vec4(-0.5, 0.5 + 0.5 * w.seed, 0.6 - 0.5 * w.seed, 0.0);      // no jersey hangs like ironed: below the pads it bags and pulls, on every man a little differently
   crease(o, w, vec2(turnOf(c.x, c.y), arm ? (along + ${f(-SLEEVE[0])}) * ${f(1 / SLEEVE[1])} : ((h > 0.0 ? ${f(TRUNK.dome)} + ${f(TRUNK.round)} * (0.7854 + s_ * (0.9817 - 0.1963 * s_ * s_)) : p.y) - ${f(TRUNK.low)}) * ${f(1 / TRUNK.tall)}), vWork0.y < 0.0 ? -1.0 : 1.0,
     arm ? vec4(${TILE.sleeve}, ${TILE.sleeveUp}, ${TILE.sleeve}, ${TILE.sleeve}) : vec4(${TILE.stand}, ${TILE.bend}, ${TILE.reach}, ${TILE.turn}), arm ? vec4(1.0 - up, up, 0.0, 0.0) : much / dot(much, vec4(1.0)), way * (${f(TRUNK.r)} / rr), arm ? ARMWAY : h > 0.0 ? vec3(-ax * h / r, r, -c.y * h / r) * ${f(TRUNK.round)} * all_ : vec3(0.0, 1.0, 0.0),
     1.15 * (1.0 - 0.45 * print) * abs(cap * 2.0 - 1.0) * (arm ? 0.66 * clamp(r * 31.0 - 0.56, 0.0, 1.0) * clamp(16.5 - (along + ${f(-SLEEVE[0])}) * ${f(16.7 / SLEEVE[1])}, 0.0, 1.0) : 1.0));
@@ -121,7 +123,7 @@ void paintPants(inout Paint o, inout Where w) {
   vec3 p0 = slot(${SLOT.pants0}).rgb; vec4 t = cutAt(vec2(clamp(v * ${f(1 / FRAME.leg[2])} + 0.5, 0.004, 0.996), (u - ${f(FRAME.leg[1])}) * fit), cloth.z, max(${f(FRAME.leg[2])}, 1.0 / fit), soft);
   o.color = mix(mix(mix(slot(${SLOT.pants}).rgb, p0, t.x), slot(${SLOT.pants1}).rgb, t.y), slot(${SLOT.pants2}).rgb, t.z) * (1.0 - 0.72 * vPaint.w); o.sheen = 0.30; o.rough = 0.80; w.soil = 0.1;
   float knit = clamp(u * 22.2 - 10.1, 0.0, 1.0), fork = clamp(1.5 - w.ax * 45.0, 0.0, 1.0) * clamp(17.0 - w.p.y * 20.0, 0.0, 1.0);      // below the knee the cloth is a dull stretch knit with a cuff
-  float bent = mix(mix(vWork1.y, vWork1.x, left), mix(vWork1.w, vWork1.z, left), clamp(u * 6.25 - 1.06, 0.0, 1.0)), y = (u + ${f(-LEG[0])}) * ${f(1 / LEG[1])};
+  float bent = mix(mix(vWork1.y, vWork1.x, left), mix(vWork1.w, vWork1.z, left), clamp(u * 6.25 - 1.06, 0.0, 1.0)) * 0.7 + 0.3, y = (u + ${f(-LEG[0])}) * ${f(1 / LEG[1])};
   crease(o, w, vec2(turn, y), 1.0, vec4(${TILE.legs}, ${TILE.stride}, ${TILE.legs}, ${TILE.legs}), vec4(1.0 - bent, bent, 0.0, 0.0), (vec3(-0.10, 0.0, 1.0) * out_ - vec3(1.0, 0.0, 0.10) * across) * (${f(TRUNK.r)} / max(across * across + out_ * out_, 1.2e-3)), d, (1.0 - 0.45 * knit) * (1.0 - fork) * clamp(33.0 - y * 33.3, 0.0, 1.0)); o.open *= 1.0 - 0.45 * fork;
   if (satin) {      // satin: a broad gleam on what looks at the lamps, dull beside it
     ${fine`vec4 tone = slot(${SLOT.weave}); if (tone.x + tone.w > ${f(layer('weave') + 0.5)}) o.color *= 1.0 + 0.045 * weaveOf(vec2(v, u), soft); o.color = mix(o.color, p0, marks(vec2(0.070 - v, 0.095 - u), 0.024, vec2(${f(MARK.maker)}), soft).x * left);`}

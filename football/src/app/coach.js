@@ -70,7 +70,7 @@ export function resultCard(sim, facts) {
   if (r.note) detail += `. ${r.note}`;
   coach = explain(sim, r, facts, to);
   const star = facts.sack ? sim.players[facts.sack.by] : by || (facts.breakup >= 0 ? sim.players[facts.breakup] : null), row = star ? rowOf(g.box, star) : null, line = row ? lineOf(row, star.side === 'D' || r.turnover ? 'def' : th ? 'catch' : 'run') : '';
-  return { title, detail, up: next(g, r, off), tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
+  const up = next(g, r, off); return { title, detail, up: up && r.note ? `${up}. ${r.note}` : up, tone, yards: yd, team, gauges, coach, two, again: again(sim), who: line ? { team: star.team, num: star.num, name: star.last, line } : null, star: star ? star.id : -1 };
 }
 
 /** What stands under the big number for the second in which it is seen: the next down, or who made the new one. */

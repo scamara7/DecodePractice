@@ -5,7 +5,7 @@
 .tabs button.on { background: var(--ink); color: #fff; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; align-content: start; overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; }
 .card { position: relative; min-width: 0; padding: .55rem .6rem .6rem; border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); background: var(--paper); color: var(--ink); }
-.card:nth-child(even) { border-right: 0; }
+.card:nth-child(even) { border-right: 0; } .grid .card { display: grid; align-content: start; }
 .card b { display: block; margin-top: .3rem; font-size: 1.1rem; line-height: 1.1; font-weight: 800; }
 .card span { display: block; margin-top: .1rem; font-size: .9rem; line-height: 1.2; font-weight: 550; color: #3b3d41; }
 .card:active, .card.on { background: var(--flag); --paper: var(--flag); }

@@ -35,7 +35,7 @@ export function createPost(env, bus, nav) {
     tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
     figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));
     onB(season ? 'Go on' : next ? 'Next game' : 'Again'); onS(season ? 'Back to the season' : next ? `Against ${TEAM[next].city}` : S.won === false ? 'They owe you one' : 'Same teams');
-    r.film.hidden = !S.film; r.teams.hidden = r.quit.hidden = season;
+    r.film.hidden = S.film === null; r.teams.hidden = r.quit.hidden = season;
   }
   const show = () => {
     const S = m?.story, b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(); if (!S || !b.height) return;
@@ -43,7 +43,7 @@ export function createPost(env, bus, nav) {
   };
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !m) return; const what = b === r.on ? (m.career?.on ? 'quit' : 'on') : b.dataset.fin; if (!what) return; bus.emit('sound', { name: 'select' });
-    if (what === 'quit') bus.emit('quit'); else if (what === 'film') bus.emit('film', { on: true, id: m.story.film.id }); else if (what === 'teams') nav.show('teams', { quick: m.story.quick });
+    if (what === 'quit') bus.emit('quit'); else if (what === 'film') bus.emit('film', { on: true, id: m.story.film }); else if (what === 'teams') nav.show('teams', { quick: m.story.quick });
     else { const S = readySetup(nav, m); if (next) { S[S.user === 1 ? 'home' : 'away'] = next; readySetup(nav, m); } bus.emit('startGame', { ...kickoffOf(S), userTeam: m.userTeam, again: true }); }
   });
   return {

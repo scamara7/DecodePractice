@@ -133,7 +133,7 @@ export const START = {
  "src/render/fx.js": 13703,
  "src/render/ground.js": 14859,
  "src/render/kick-shots.js": 3545,
- "src/render/lights.js": 19436,
+ "src/render/lights.js": 19437,
  "src/render/motion.js": 6867,
  "src/render/pictures.js": 3257,
  "src/render/post.js": 38800,
@@ -155,7 +155,7 @@ export const START = {
  "src/render/stadium-light.js": 5598,
  "src/render/stadium-shaders.js": 5571,
  "src/render/stadium-shape.js": 10518,
- "src/render/stadium.js": 4163,
+ "src/render/stadium.js": 4408,
  "src/render/weather.js": 6063,
  "src/render/world.js": 7527,
  "src/sim/balance.js": 4682,
@@ -267,7 +267,7 @@ export const START = {
  "css/school.css": 8478,
  "css/season.css": 23434,
  "css/strip.css": 12450,
- "css/thumbs.css": 7902,
+ "css/thumbs.css": 8019,
  "css/ui.css": 8249,
  "css/wide.css": 21715
 };

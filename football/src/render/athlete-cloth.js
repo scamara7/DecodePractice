@@ -29,7 +29,8 @@ void crease(inout Paint o, Where w, vec2 at, float flip, vec4 which, vec4 much, 
   vec3 k = textureLod(uFolds, vec3(at.x * flip, at.y, which.w), level).rgb * 2.0 - 1.0; k.x *= flip; at.x += 0.5;
   vec3 t = (textureLod(uFolds, vec3(at, which.x), level).rgb * 2.0 - 1.0) * much.x + (textureLod(uFolds, vec3(at, which.y), level).rgb * 2.0 - 1.0) * much.y + (textureLod(uFolds, vec3(at, which.z), level).rgb * 2.0 - 1.0) * much.z + k * much.w;
   vec3 g = (t.x * a + t.y * d) * inversesqrt(max(1.0 - dot(t.xy, t.xy), 0.12)) * strength * far;
-  o.slope += vec2(dot(g, w.gx), dot(g, w.gy)); o.open *= max(1.0 - (0.5 - 0.5 * t.z) * min(strength, 1.0) * (0.75 + 0.25 * far), 0.42);
+  vec2 per = vec2(dot(g, w.gx), dot(g, w.gy)); o.slope += per * min(w.wide * length(g) / (abs(per.x) + abs(per.y) + 1e-6), 1.0);      // where a sleeve is pushed together its folds would tear into scribble: they get no steeper than they were sewn
+  o.open *= max(1.0 - (0.5 - 0.5 * t.z) * min(strength, 1.0) * (0.75 + 0.25 * far), 0.42);
 }
 // What a team cuts into its cloth, see athlete-cuts.js: four colours, how much of the pixel is in each. at = place in the picture, wide = metres of its longer side
 vec4 cutAt(vec2 at, float layer, float wide, float soft) { return cover((textureLod(uCuts, vec3(at, layer), log2(soft * 128.0 / wide) - 0.5) - 0.5) * ${f(REACH * 2)}, min(soft, ${f(REACH * 0.8)})); }

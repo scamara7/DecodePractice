@@ -41,7 +41,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
   // ---- the turf remembers the game: it ages with the clock, and ten linemen dig up every line of scrimmage ----
   const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }, line = { z: null, x: null }, last = { z: 0 }; let played = shareOfGame();
   function digIn() {
-    if (line.z !== null && line.x !== null) for (let i = 0; i < 18; i++) field.stamp({ x: line.x + (rnd() - 0.5) * 9, z: line.z + (i % 2 ? 1 : -1) * (0.45 + rnd() * 1.3), r: 0.14 + rnd() * 0.16, kind: 'scuff', strength: 0.16 + rnd() * 0.22, yaw: rnd() * 6.283 });
+    if (line.z !== null && line.x !== null) for (let i = 0; i < 18; i++) field.stamp({ x: line.x + (rnd() - 0.5) * 9, z: line.z + (i % 2 ? 1 : -1) * (0.45 + rnd() * 1.3), r: 0.14 + rnd() * 0.16, kind: 'scuff', strength: 0.12 + rnd() * 0.18, yaw: rnd() * 6.283 });
     line.x = null;
   }
 

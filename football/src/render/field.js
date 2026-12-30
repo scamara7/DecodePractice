@@ -206,14 +206,14 @@ void main() {
   // ---- wear: between the hashes and where men have been digging in: nothing at kickoff, plenty at the end ----
   // Worn grass is thin and dry, and only where men have really dug in does the soil show, with torn blades lying across it.
   float used = clamp(vWorld.w * (.35 + 1.3 * marks.a) + marks.r * .5, 0., 1.), n = mid.a * .55 + chip * .45, dry = used * smoothstep(.34, .66, n + used * .16 - (blades.r - .43) * .2);
-  float dirt = (1. - PLASTIC) * clamp(smoothstep(.0, .26, n + used * .46 - (blades.r - .43) * .42 - .90) + smoothstep(.10, .50, marks.r + (chip + blades.r * .4 - .62) * .8) * marks.r * 1.3, 0., 1.);
+  float dirt = (1. - PLASTIC) * clamp(smoothstep(.0, .26, n + used * .46 - (blades.r - .43) * .42 - .90) + smoothstep(.10, .50, marks.r + (chip + blades.r * .4 - .62) * .8) * marks.r * .80, 0., 1.);
 #ifdef FIBRE
   col = mix(col, vec3(.145, .165, .085) * (.4 + 1.3 * blades.r), clamp(used * .8 + marks.g * .3, 0., 1.) * .45);          // fibres pressed flat, shining
   #ifndef BLADE
   col = mix(col, vec3(.020, .021, .021), close * smoothstep(.36, .12, blades.r) * .46);                                  // black crumbs between them
   #endif
 #else
-  col = mix(col, vec3(.250, .226, .088) * (.25 + 1.6 * blades.r), dry * .55); col = mix(col, vec3(.178, .118, .058) * (.34 + 1.5 * blades.r), dirt * .74);
+  col = mix(col, vec3(.250, .226, .088) * (.25 + 1.6 * blades.r), dry * .55); col = mix(col, vec3(.176, .126, .058) * (.34 + 1.5 * blades.r), dirt * .74);
 #endif
 
   // ---- paint ---------------------------------------------------------------------------------------------------

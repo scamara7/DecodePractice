@@ -101,7 +101,7 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
   return {
     props, chains, people,
     react(kind, good) { people?.react(kind, good); squads?.react(kind, good); },
-    dress(kits) { people?.dress(kits); stale = 2; },
+    dress(next) { if (kits && next[0] === kits[0] && next[1] === kits[1]) return; kits = next; people?.dress(kits); stale = 2; },   // asked before every play, and ten pictures of everybody take a phone a tenth of a second
     /** The light has changed: the men in the back rows have to be photographed again, as soon as one picture has been drawn with it. */
     relight(light) { squads?.lit(light); stale = 2; },
     /** World z of the line of scrimmage and of the line to gain, and the way the offence goes. On kicks and with goal to go (first = null) the chain stays where it was. */

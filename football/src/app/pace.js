@@ -2,6 +2,7 @@
 // is timed with real pictures, and the detail it can hold is chosen (settle). While the game runs: which refreshes of the
 // display get a picture (Beat), and a record of how it went (Notes), so that a slow device can be understood from its own
 // numbers instead of from a guess.
+import * as THREE from 'three';
 import { TIERS, fitPicture, timePicture } from '../render/quality.js';
 import { VERSION } from '../config.js';
 
@@ -36,6 +37,13 @@ export async function build(app, log) {
   const t = performance.now();
   await Promise.race([Promise.resolve(app.post.compile?.()).catch(() => {}), soon(LONGEST)]); log.compile = Math.round((log.compile || 0) + performance.now() - t);
   const w = performance.now(), q = app.quality; q.begin(0); app.render(1 / 60); wake(app); q.begin(1); log.wake = Math.round((log.wake || 0) + performance.now() - w);      // the smallest picture will do
+  const gl = app.renderer.getContext(); for (const p of app.renderer.info.programs) if (!gl.getProgramParameter(p.program, gl.LINK_STATUS) && !gl.isContextLost()) log.broken = `${p.name}: ${gl.getProgramInfoLog(p.program)}`.slice(0, 300);
+}
+
+/** Takes something down but leaves its shaders standing until the function that comes back is called: the next stadium is painted by the same ones, and a phone would build them all again. */
+export function keepShaders(takeDown) {
+  const P = THREE.Material.prototype, { dispose } = P, late = []; P.dispose = function () { late.push(this); }; try { takeDown(); } finally { P.dispose = dispose; }
+  return () => { for (const m of late) m.dispose(); };
 }
 
 const recall = (gpu) => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.gpu === gpu && s.v === VERSION && TIERS[s.tier] ? s : null; } catch { return null; } };
@@ -84,7 +92,7 @@ export class Pace {
     if (!(ms > 0) || ms > 4000) return; const { app } = this, q = app.quality; this.t += ms; this.count++;
     if (this.ms.length >= 900) this.ms.shift(); this.ms.push(ms); this.js[0] += update; this.js[1] += render; this.js[2]++; if (ms > 50) this.late++;
     if (ms > 100 && (this.worst.length < 8 || ms > this.worst[7][0])) { this.worst.push([Math.round(ms), app.screen === 'game' ? app.session.sim.game.phase : app.menu, Math.round(this.t / 1000), Math.round(update), Math.round(render)]); this.worst.sort((a, b) => b[0] - a[0]); this.worst.length = Math.min(8, this.worst.length); }
-    if (!this.seen && app.screen === 'game' && ['playcall', 'presnap'].includes(app.session.sim.game.phase) && ++this.calm === 45) { this.seen = this.look(); this.at = this.t + 400; }
+    if (!this.seen && app.screen === 'game' && ['playcall', 'presnap'].includes(app.session.sim.game.phase) && ++this.calm === 45) { this.look(); this.at = this.t + 400; }
     this.second[0] += ms; this.second[1]++;
     if (this.second[0] >= 1000) { const i = app.post.info?.(); if (i?.render) q.draw = { w: i.render.width, h: i.render.height, fps: Math.round(this.second[1] * 1000 / this.second[0]), tier: q.tier }; this.second = [0, 0]; this.adapt(ms); this.send(); }
   }
@@ -107,12 +115,14 @@ export class Pace {
       calls: i.calls || 0, triangles: info.render.triangles, programs: info.programs?.length || 0, textures: info.memory.textures, input: this.device || '',
     };
   }
-  /** What this device really paints, as a small picture taken while the men stand at the line: a driver that draws them black or the grass grey shows there and nowhere else. Call it in the same turn as render(). */
+  /** What this device really paints, as a small picture taken while the men stand at the line: a driver that draws them black or the grass grey shows there and nowhere else. Call it in the same turn as render(). It is packed beside the game. */
   look() {
+    this.seen = 'none';
     try {
       const c = this.app.renderer.domElement, k = Math.min(1, 720 / Math.max(c.width, c.height)), b = document.createElement('canvas'); b.width = Math.round(c.width * k); b.height = Math.round(c.height * k);
-      b.getContext('2d').drawImage(c, 0, 0, b.width, b.height); return b.toDataURL('image/jpeg', 0.62);
-    } catch { return 'none'; }
+      b.getContext('2d').drawImage(c, 0, 0, b.width, b.height);
+      b.toBlob((file) => { const r = new FileReader(); r.onload = () => { this.seen = r.result; }; if (file) r.readAsDataURL(file); }, 'image/jpeg', 0.62);
+    } catch { /* no picture, then */ }
   }
   /** Three seconds after the start, a few times in the first minute, then once a minute, and when the page is put away. */
   async send(leaving = false) {

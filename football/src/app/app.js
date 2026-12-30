@@ -24,7 +24,7 @@ import { Career } from './career.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
-import { Pace, settle, build } from './pace.js';
+import { Pace, settle, build, keepShaders } from './pace.js';
 import { Impact } from './impact.js';
 
 const MEN = 22;
@@ -52,6 +52,7 @@ export class App {
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });
+    this.renderer.debug.checkShaderErrors = /^(localhost|127\.|\[::1)/.test(location.host);           // four questions to the driver for every program, each of which waits for an answer: pace.js asks one, when all of them are done
     this.firstCorner(); this.pace = new Pace(this); this.watchChip();
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(42, 1, 0.12, 900); this.director = new Director(this.camera); this.director.shakeScale = settings.shake;
     this.quality = parts.createQuality({ renderer: this.renderer, tier: settings.tier, renderScale: settings.renderScale, targetFps: settings.fps, dynamic: settings.dynamicRes });
@@ -91,9 +92,9 @@ export class App {
   async makeWorld() {
     const { settings, parts } = this, key = [this.teams[0].id, this.teams[1].id, this.quality.tier].join();   // another picture quality is another building: it comes with the next game
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
-    if (this.world) { const old = this.world; this.world = null; old.dispose(); }      // no picture and no game time until the new one stands: the last picture stays on the screen
+    let gone = null; if (this.world) { const old = this.world; this.world = null; gone = keepShaders(() => old.dispose()); }      // no picture and no game time until the new one stands: the last picture stays on the screen
     this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits });
-    this.worldKey = key;
+    this.worldKey = key; if (gone) { this.post?.compile?.(); requestAnimationFrame(() => requestAnimationFrame(gone)); }
   }
 
   /** Another level of detail: whatever is sized when it is built (stadium, shadows, turf) is built again. The last picture stays on the screen meanwhile. */

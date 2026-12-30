@@ -1,7 +1,7 @@
 // The menus: which one is open, where "back" goes, and how you get from one to the next.
 //
 // A screen is a factory (env, bus, nav) => { el, covers, enter(params, model), update(model, dt), leave(),
-// relayout(), step(d), back() }; everything but el is optional. covers = it hides the game completely.
+// relayout(), step(d), back(), press(button of a pad) }; everything but el is optional. covers = it hides the game completely.
 
 import { node, classCell } from './dom.js';
 import { createTitle, createLoading } from './screens/title.js';
@@ -89,7 +89,7 @@ export function createScreens(host, env, bus, { wipe }) {
     el: host, show, back,
     update(m, dt) { model = m; if (name !== 'game') live.get(name)?.update?.(m, dt); },
     relayout() { for (const s of live.values()) s.relayout?.(); },
-    step(d) { live.get(name)?.step?.(d); },
+    step(d) { live.get(name)?.step?.(d); }, press: (btn) => name !== 'game' && !!live.get(name)?.press?.(btn),
     progress(f, label) { for (const id of ['loading', 'title']) live.get(id)?.progress(f, label); },
     get open() { return name !== 'game'; },
     get covers() { return name !== 'game' && live.get(name)?.covers !== false; },

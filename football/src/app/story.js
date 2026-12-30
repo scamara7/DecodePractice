@@ -1,6 +1,7 @@
 // The page after a game, as a newspaper would put it: one headline, the man who decided it, three numbers and the play worth
 // seeing again. Everything in it comes from the books of this one game (src/football/stats.js).
 import { playerOfGame } from './airtime.js';
+import { thousands } from '../core/units.js';
 
 const R = Math.round, left = (s) => (s < 1 ? 'on the last play' : `with ${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} left`);
 
@@ -27,7 +28,7 @@ function figures(sim, t) {
   const g = sim.game, b = g.box, city = (i) => sim.teams[i].city, yards = (i) => R(b.team[i].passYds + b.team[i].rushYds - b.team[i].sackYds), name = (s) => s.slice(s.indexOf('. ') + 2), out = [[yards(t), 'yards', `${city(1 - t)} ${yards(1 - t)}`]]; let far = null;
   for (const r of b.players.values()) if (r.team === t) for (const [k, what] of [['rushLong', 'yard run'], ['recLong', 'yard catch']]) if (r[k] >= 1 && r[k] > (far ? far.v : 0)) far = { v: r[k], what, who: name(r.name) };
   if (far) out.push([R(far.v), far.what, far.who]);
-  if (b.best.hit?.lb) out.push([R(b.best.hit.lb).toLocaleString('en-US'), 'pound hit', b.best.hit.who]);
+  if (b.best.hit?.lb) out.push([thousands(b.best.hit.lb), 'pound hit', b.best.hit.who]);
   return out;
 }
 

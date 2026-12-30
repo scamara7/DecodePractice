@@ -41,7 +41,9 @@ test('one long hiccup changes nothing', () => { const g = new Governor(); for (l
 test('the stopwatch picks the tier and the scale', async () => {
   assert.deepEqual(fitPicture(5, 'medium'), { tier: 'medium', scale: 1 }); assert.equal(fitPicture(40, 'medium').tier, 'low'); assert.equal(fitPicture(30, 'high').tier, 'medium'); assert.equal(fitPicture(900, 'high').tier, 'low'); assert.equal(fitPicture(900, 'low').scale, 0.5);
   const s = fitPicture(16, 'medium').scale; assert.ok(s > 0.7 && s < 0.9);
-  assert.deepEqual(fitPicture(11.4, 'medium', 60, 1, 1), { tier: 'medium', scale: 1 }, 'one pixel for each pixel of the page stays sharp'); assert.deepEqual(fitPicture(16, 'medium', 60, 1, 1), { tier: 'low', scale: 1 }, 'and rather gives up a shadow than a line');
+  const laptop = [848, 987, 1], wide = [1920, 1080, 1];
+  assert.deepEqual(fitPicture(11.4, 'medium', 60, 1, laptop), { tier: 'medium', scale: 1 }, 'one pixel for each pixel of the page stays sharp'); assert.deepEqual(fitPicture(16, 'medium', 60, 1, laptop), { tier: 'low', scale: 1 }, 'and rather gives up a shadow than a line');
+  const w = fitPicture(16, 'medium', 60, 1, wide); assert.ok(w.tier === 'medium' && w.scale > 0.7 && w.scale < 0.85, 'where the lighter tier would be softer still, the size gives way'); assert.equal(fitPicture(25, 'medium', 60, 1, wide).tier, 'low');
   let t = 0, n = 0; const ms = await timePicture({ readPixels() {} }, () => { t += n++ < 3 ? 30 : 6; }, { now: () => t }); assert.equal(ms, 6);          // the chip was asleep during the first ones
 });
 test('every refresh gets a picture at 60 Hz, every second one at 120 and 144, and at 60 when 30 are wanted', () => {
@@ -60,6 +62,10 @@ test('distance fields are half way on the edge of a shape', () => {
 test('the drawn turf reaches the graphics card', async () => {      // a join of two branches once dropped the line that fills the tile: the field was black and every other test passed
   const src = await (await import('node:fs/promises')).readFile(new URL('../src/render/field.js', import.meta.url), 'utf8');
   assert.match(src, /beside\(turfTile, size, TILE\)/); assert.match(src, /tile\.image = copies\[0\]; tile\.mipmaps = copies; tile\.needsUpdate = true/);
+});
+test('nobody asks the browser how a country writes its numbers', async () => {      // the first answer takes ten milliseconds and more, and came in the middle of a game. units.js has thousands()
+  const fs = await import('node:fs/promises'), src = new URL('../src/', import.meta.url);
+  for (const f of await fs.readdir(src, { recursive: true })) if (f.endsWith('.js')) assert.doesNotMatch(await fs.readFile(new URL(f, src), 'utf8'), /\.toLocale|\bIntl\.|\.localeCompare/, f);
 });
 
 test('the grass tile keeps its average brightness, so near and far grass match', () => {

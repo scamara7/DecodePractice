@@ -49,12 +49,15 @@
 /* ---- what it was worth: a moment after the whistle, on the edge where the next cards will lie ---- */
 .result.brief { border-top: 0; } .result.brief :is(.res-gauges, .res-coach, .res-who, .res-rows) { display: none; }
 .result.brief .res-act :is([data-ui=film], .again) { display: none; }
-.ui:not([data-layout=wide]) .result.brief.show { display: grid; grid-template: 'head act' auto / minmax(0, 1fr) auto; background: rgba(12, 12, 13, .86); box-shadow: inset .4rem 0 0 var(--team); animation: worth .16s cubic-bezier(.2, .8, .2, 1); }
-.ui:not([data-layout=wide]) .brief .res-head { grid-area: head; gap: .8rem; padding: .7rem .4rem .75rem 1.1rem; } .ui:not([data-layout=wide]) .brief .res-fig { font-size: 5rem; } .ui:not([data-layout=wide]) .brief .res-head h2 { font-size: 1.75rem; line-height: 1; }
-.ui:not([data-layout=wide]) .brief .res-act { grid-area: act; display: flex; width: auto; } .ui:not([data-layout=wide]) .brief .res-act .btn { min-height: 100%; background: none; padding: 0 .9rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .85rem; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
-.brief[data-tone=flag] { box-shadow: inset .4rem 0 0 var(--flag) !important; }
-[data-layout=short] .result.brief.show { right: auto; min-width: 26rem; } [data-layout=short] .brief .res-fig { font-size: 4.2rem !important; } [data-layout=short] .brief .res-head { padding: .45rem .4rem .5rem 1.1rem !important; }
-@keyframes worth { from { transform: translateX(-1.5rem); opacity: 0; } }
+.result.brief.show { display: flex; align-items: stretch; width: max-content; min-width: 0; max-width: calc(var(--w) - var(--sl) - var(--sr) - 1.7rem); left: calc(var(--sl) + .5rem); right: auto; background: none; box-shadow: none; transform-origin: 0 100%; animation: worth .24s cubic-bezier(.2, .8, .2, 1); }
+.brief :is(.res-head, .res-act) { transform: skewX(-7deg); transform-origin: 0 100%; background: linear-gradient(180deg, #202329, #0c0d0f 62%); } /* the whole card leans, like the score strip */
+.brief .res-head { flex: 1 1 auto; align-items: stretch; gap: 0; min-width: 0; padding: 0; border-left: .5rem solid var(--team); } .brief[data-tone=flag] .res-head { border-color: var(--flag); }
+.brief .stripes { align-self: stretch; width: 2.9rem; height: auto; }
+.brief :is(.res-fig, .res-num) { display: grid; place-items: center; min-width: 6.2rem; margin-left: -1px; padding: 0 .9rem 0 .4rem; background: linear-gradient(100deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, .3)), var(--team); color: var(--on-team); font-size: 4.3rem; line-height: 1; font-weight: 900; clip-path: none; }
+.brief .res-head > div { align-self: center; padding: .75rem 1.3rem .8rem 1.1rem; }
+.ui .brief .res-act { flex: none; display: flex; width: auto; border-left: 1px solid rgba(255, 255, 255, .13); } .brief .res-act .btn { min-height: 100%; background: none; color: var(--paper); padding: 0 1rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .88rem; border: 0; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
+[data-layout=wide] .result.brief.show { left: var(--bug-x); transform: scale(1.25); } [data-layout=wide] .brief .res-act .btn { min-height: 0; flex-direction: row; }
+@keyframes worth { from { transform: translateX(-60%) skewX(-16deg); opacity: 0; } }
 /* ... and one line of it over the next cards. */
 .sheet { grid-template: 'was was' auto 'tabs tools' auto 'hand hand' auto / minmax(0, 1fr) auto; }
 .was { grid-area: was; display: none; align-items: center; gap: .5rem; min-width: 0; padding: .1rem .1rem .1rem .2rem; margin-top: -1rem; padding-top: 1rem; color: var(--paper); text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); }

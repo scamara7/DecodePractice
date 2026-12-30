@@ -49,7 +49,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, guard: 0, lost: 0, rest: 0, ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -93,7 +93,8 @@ function mixLayer(out, src, o, w, k, kl) {
   if (w[6] * k * kl > 0) { mixLeg(out, src, o, 0, w[6] * k * kl); mixLeg(out, src, o, 1, w[6] * k * kl); }
 }
 const POSE_ALL = Float64Array.of(1, 1, 1, 1, 1, 1, 1), POSE_BLOCK = Float64Array.of(0.9, 0.85, 0.95, 0.5, 1, 1, 0), POSE_HOLD = Float64Array.of(0.4, 0.5, 0.6, 0, 1, 1, 0);
-const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0), POSE_MESH = Float64Array.of(0.5, 0.7, 0.8, 0, 1, 1, 0), POSE_BRACE = Float64Array.of(0.6, 0.85, 0.9, 0.5, 1, 1, 0);
+const POSE_CROUCH = Float64Array.of(0.9, 0.9, 0.9, 0.4, 1, 1, 0), POSE_GRAB = Float64Array.of(1, 1, 1, 0.6, 1, 1, 0), POSE_FIGHT = Float64Array.of(0.8, 0.9, 0.9, 0.3, 1, 1, 0), POSE_MESH = Float64Array.of(0.5, 0.7, 0.8, 0, 1, 1, 0), POSE_BRACE = Float64Array.of(0.6, 0.85, 0.9, 0.5, 1, 1, 0), POSE_MOOD = Float64Array.of(0, 0.2, 0.8, 0.8, 0, 0, 0);
+const MOODS = new Set(['handsOnHips', 'handsOnHead', 'dejected']);
 
 const g = new Float32Array(FRAME), row = new Float32Array(FRAME), w7 = new Float64Array(7), found = { clip: '', mirrored: false }, tq = new Float64Array(16), tv = new Float64Array(6), nb = new Float64Array(4);
 
@@ -154,7 +155,7 @@ function composeBase(a, out) {
     if (a.M > 0.12) for (let l = F.leg + 10; l < FRAME; l += F.legSize) out[l] = g[l];
   }
   const idle = a.ease * a.M * (1 - a.fam[0]); if (idle > 0.001) { const p = L.poses.stand * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, idle, 0); for (let s = 0; s < 2; s++) mixArm(out, L.data, p, s, idle * 0.8); } // with time on his hands he goes upright, sideways and backwards too
-  if (a.rest > 0.001) for (let s = 0; s < 2; s++) mixArm(out, L.data, L.poses.handsOnHips * FRAME, s, a.rest); // walks with his hands on his hips
+  if (a.rest > 0.001) { const p = L.poses[a.mood] * FRAME; for (let s = 0; s < 2; s++) mixArm(out, L.data, p, s, a.rest); if (a.mood !== 'handsOnHips') mixLayer(out, L.data, p, POSE_MOOD, a.rest, 0); } // walks with his hands on his hips or on his helmet, or with his head down
   if (a.bend > 0.001) { const p = L.poses.bend * FRAME; mixLayer(out, L.data, p, POSE_CROUCH, a.bend, 1 - a.M); mixArm(out, L.data, p, 0, a.bend); mixArm(out, L.data, p, 1, a.bend); }
   // Closing in on a man: the faster he still runs, the less of it, but he always comes down to him.
   if (a.crouch > 0.001) { const p = L.poses.crouch * FRAME, k = a.crouch * (1 - 0.45 * a.go); mixLayer(out, L.data, p, POSE_CROUCH, k, 0); mixArm(out, L.data, p, 0, k * (1 - 0.4 * a.go)); mixArm(out, L.data, p, 1, k * (1 - 0.4 * a.go)); }
@@ -244,11 +245,11 @@ export function stepAnim(e, dt) {
   a.time += dt; a.landed = 0; style(e, a);
 
   // ---- where he went since the last tick
-  const mx = e.p.x - a.px, mz = e.p.z - a.pz, jumped = mx * mx + mz * mz > 1 || dt === 0;
+  const mx = e.p.x - a.px, mz = e.p.z - a.pz, jumped = mx * mx + mz * mz > 1 || dt === 0 || e.cut === true; e.cut = false;
   a.px = e.p.x; a.pz = e.p.z;
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
-  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.lost = 0; }
+  if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.lost = a.churn = a.shove = a.engage = a.mesh = a.bend = a.rest = a.air = 0; a.hadBody = false; }
   else {
     if (Math.abs(dy) > most) a.turn -= dy - Math.sign(dy) * most;
     const k = 1 - Math.exp(-20 * dt), lim = 11;
@@ -347,7 +348,7 @@ export function stepAnim(e, dt) {
   reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
 
   // ---- the standing pose under it all
-  a.ease = damp(a.ease, +calm, 5, dt); a.rest = damp(a.rest, calm && e.ai.idle === 'handsOnHips' && !e.act && sp < 1.9 && !e.hasBall ? 1 : 0, 5, dt); // after the whistle nobody stands ready
+  a.ease = damp(a.ease, +calm, 5, dt); if (a.rest < 0.02 && MOODS.has(e.ai?.idle)) a.mood = e.ai.idle; a.rest = damp(a.rest, calm && e.ai.idle === a.mood && !e.act && sp < 1.9 && !e.hasBall ? 1 : 0, 5, dt); // after the whistle nobody stands ready
   const still = e.stance && LIB.poses[e.stance] !== undefined ? e.stance === 'three' && e.side === 'D' ? 'end' : e.stance : !e.side ? (e.kind === 'official' ? 'stand' : a.idle) : calm ? e.ai.idle || a.idle : e.slot === 'QB' && !e.hasBall ? 'stand' : 'ready'; // the passer straightens up and looks after his ball
   let changed = a.actKey !== before, released = false;
   if (still !== a.still) { if (a.M < 0.98) changed = true; if (!jumped) a.low = COILED[a.still] || 0; a.still = still; takeStance(e, a.wait, still); if (still === 'qbGun' || still === 'qbUnder') a.ahead = yaw; }

@@ -54,7 +54,7 @@ export function createSettings(env, bus) {
       row('Sprint without holding', toggle('autoSprint', s.autoSprint));
     },
     sound() {
-      row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. What they say is also written under the score.');
+      row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. Words only writes what they say under the score.');
       for (const [k, l] of [['master', 'Everything'], ['crowd', 'Crowd'], ['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials'], ['booth', 'Announcers'], ['music', 'Music']]) bar(l, k);
     },
     controls() {

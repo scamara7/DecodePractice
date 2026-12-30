@@ -8,6 +8,8 @@ import { gaugeHTML } from './ruler.js';
 import { icon } from './icons.js';
 import { hint } from './prompts.js';
 import { createMoment, MOMENT } from './moment.js';
+import { inkOn } from './color.js';
+import { logoSVG } from '../football/logos.js';
 
 export function createPostplay(env) {
   const el = node(`<div class="post">
@@ -37,7 +39,8 @@ export function createPostplay(env) {
         const g = (res.gauges || []).slice(0, 3);
         c.gauges(g.map((x) => gaugeHTML(x)).join('')); c.hasG(g.length > 0);
         c.who(res.who ? `<b class="n" style="background:${m.teams[res.who.team ?? 0].colors.primary};color:${m.teams[res.who.team ?? 0].colors.onPrimary}">${res.who.num}</b><span>${esc(res.who.name)} <i>${esc(res.who.line)}</i></span>` : ''); c.hasW(!!res.who);
-        c.rows((res.rows || []).length ? `<div class="rr hd">${[1, 0].map((i) => `<b style="background:${m.teams[i].colors.primary};color:${m.teams[i].colors.onPrimary}">${esc(m.teams[i].abbr)}</b>`).join('<span></span>')}</div>` + res.rows.map(([label, a, b]) => `<div class="rr"><b class="n">${a}</b><span>${esc(label)}</span><b class="n">${b}</b></div>`).join('') : '');
+        const half = (i) => m.teams[i], bar = (v, all) => `style="--v:${(v / Math.max(1, all)).toFixed(3)}"`; // the two teams side by side: a bar for each, growing from the word in the middle
+        c.rows((res.rows || []).length ? `<div class="rr hd" style="--a:${inkOn('#0c0c0d', half(1).colors)};--b:${inkOn('#0c0c0d', half(0).colors)}">${[1, 0].map((i) => `<b style="background:${half(i).colors.primary};color:${half(i).colors.onPrimary}">${logoSVG(half(i).id, { size: 26 })}${esc(half(i).abbr)}</b>`).join('')}</div>` + res.rows.map(([label, a, b]) => `<div class="rr" style="--a:${inkOn('#0c0c0d', half(1).colors)};--b:${inkOn('#0c0c0d', half(0).colors)}"><b class="n">${a}</b><u ${bar(a, Math.max(a, b))}></u><span>${esc(label)}</span><u ${bar(b, Math.max(a, b))}></u><b class="n">${b}</b></div>`).join('') : '');
         c.next(why ? 'Back' : res.next || 'Next'); c.only(!!res.next); c.again(res.again?.label || ''); c.four(!!res.again);
         c.coach(res.coach || ''); c.hasC(!!res.coach); n++;
       }

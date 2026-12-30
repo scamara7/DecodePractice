@@ -3,21 +3,22 @@
 import * as THREE from 'three';
 import { SLOT } from './athlete-look.js';
 import { TEXELS } from './athlete-rig.js';
+import { PAINTERS, FEW } from './athlete-parts.js';
 
 const TYPES = { position: [Int16Array, 4, true], normal: [Int8Array, 4, true], bones: [Uint8Array, 4, false], weights: [Uint8Array, 4, true], paint: [Int16Array, 4, false], lean: [Int8Array, 4, true], heavy: [Int8Array, 4, true] };
 const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy' };
 
-/** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. */
-export function readAthleteFile(buffer) {
+/** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. A second file with finer cloth says only what is its own: known = header of the first. */
+export function readAthleteFile(buffer, known = {}) {
   const size = new DataView(buffer).getUint32(0, true), base = 4 + size;
-  const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size)));
+  const header = { ...known, ...JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) };
   if (header.format !== 1) throw new Error(`athlete file format ${header.format} is not supported`);
   const models = {};
   for (const [name, levels] of Object.entries(header.models)) {
     models[name] = levels.map((l) => {
       const a = { vertices: l.vertices, triangles: l.triangles };
       for (const [k, [at, count]] of Object.entries(l.arrays)) a[k] = new (k === 'index' ? Uint16Array : TYPES[k][0])(buffer, base + at, count);
-      measureSleeves(a, header);
+      measureSleeves(a, header); sortTriangles(a, header.paint);
       return a;
     });
   }
@@ -43,20 +44,30 @@ function measureSleeves(a, { paint, reach, centre }) {
   }
 }
 
+/** The triangles in the order they are drawn, those of one program together: a.ranges = [first number, how many] for each of PAINTERS. */
+export function sortTriangles(a, paint) {
+  const turn = new Uint8Array(32); PAINTERS.forEach((l, k) => { for (const n of l) turn[paint[n]] = k; });
+  const { index } = a, of = (t) => turn[a.paint[index[t] * 4]], count = new Uint32Array(PAINTERS.length), out = new Uint16Array(index.length); for (let t = 0; t < index.length; t += 3) count[of(t)] += 3;
+  let from = 0; a.ranges = [...count].map((n) => { const r = [from, n]; from += n; return r; }); const at = a.ranges.map((r) => r[0]);
+  for (let t = 0; t < index.length; t += 3) { const k = of(t); out[at[k]++] = index[t]; out[at[k]++] = index[t + 1]; out[at[k]++] = index[t + 2]; } a.index = out;
+}
+
 /** Vertex buffers of one level, shared by every mesh that draws it. */
 export function levelAttributes(level) {
-  const out = { index: new THREE.BufferAttribute(level.index, 1), attributes: {}, triangles: level.triangles };
+  const out = { index: new THREE.BufferAttribute(level.index, 1), attributes: {}, triangles: level.triangles, ranges: level.ranges };
   for (const [k, [, size, norm]] of Object.entries(TYPES)) out.attributes[NAMES[k]] = new THREE.BufferAttribute(level[k], size, norm);
   return out;
 }
 
-/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and his height in pixels. */
-export function crowdGeometry(shared, max) {
+/** An instanced geometry over shared buffers: one instance per person, who = his row in the data textures and how far he lets the light through.
+ *  programs: how many paint it (athleteMaterials in athlete-shader.js), 0 for one that draws everything. */
+export function crowdGeometry(shared, max, programs = 0) {
   const g = new THREE.InstancedBufferGeometry();
   g.setIndex(shared.index);
   for (const [k, a] of Object.entries(shared.attributes)) g.setAttribute(k, a);
   const who = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); who.setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('aWho', who); g.instanceCount = 0;
+  if (programs) (programs === PAINTERS.length ? PAINTERS.map((_, k) => [k]) : FEW).forEach((l, k) => { const from = shared.ranges[l[0]][0], n = l.reduce((a, i) => a + shared.ranges[i][1], 0); if (n) g.addGroup(from, n, k); });
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
   return g;
 }

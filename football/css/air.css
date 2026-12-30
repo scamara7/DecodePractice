@@ -32,11 +32,13 @@
 .pts h3 { font-size: min(2.4rem, 17.8rem / var(--k)); } .air-t > b { flex: none; font-size: 5rem; line-height: .8; font-weight: 900; transform: skewX(-7deg); }
 .air-p { background: var(--ink); color: var(--paper); padding: .6rem 1rem .65rem; font-weight: 680; font-stretch: 92%; line-height: 1.2; }
 
-/* the tape: stripes, the word, and who it is about */
-.air-r { position: relative; z-index: 2; flex: none; display: grid; place-items: center; padding: 0 1.5rem 0 1rem; background: var(--flag); color: var(--ink); font-size: 1.55rem; font-weight: 900; font-stretch: 72%; clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
+/* the tape: the word, how fast it runs, and who it is about */
+.air-r { position: relative; z-index: 2; flex: none; display: grid; align-content: center; gap: .1rem; min-width: 6.9rem; padding: 0 1.5rem 0 1rem; line-height: 1; background: var(--flag); color: var(--ink); font-size: 1.55rem; font-weight: 900; font-stretch: 72%; clip-path: polygon(0 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
+.air-r i { font-size: .88rem; line-height: 1; font-weight: 740; font-stretch: 86%; }
 .air[data-type=replay] .air-n { min-width: 4.6rem; margin-left: calc(var(--cut) * -1 + 3px); padding: 0 1.2rem 0 1.4rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } .air[data-type=replay] .air-n b { font-size: 2.7rem; } .air[data-type=replay] .air-n span { width: 6rem; height: 6rem; }
 .air[data-type=replay] .air-b { gap: .18rem; padding: .5rem 1.5rem .5rem 1.25rem; } .air[data-type=replay] .air-b h3 { font-size: 1.8rem; } .air[data-type=replay] .air-b h3 i { display: none; } .air[data-type=replay] .air-b p { color: #e6e7ea; font-size: .95rem; }
-.air-gauge { display: none; position: absolute; left: calc(100% + .5rem); bottom: 0; width: 9.5rem; padding: .45rem .7rem; background: var(--ink); }
+.air-gauge { display: none; position: absolute; left: calc(100% + .1rem); bottom: 0; top: 0; min-width: 7rem; align-content: center; gap: .2rem; padding: 0 1rem 0 .9rem; background: linear-gradient(180deg, #202329, #0c0d0f 62%); border-left: .3rem solid var(--flag); transform: skewX(-9deg); transform-origin: 0 100%; white-space: nowrap; }
+.air-gauge b { font-size: 2.2rem; line-height: .86; font-weight: 900; } .air-gauge i { margin-left: .22rem; font-size: 1.05rem; font-weight: 760; font-stretch: 80%; color: var(--flag); } .air-gauge span { font-size: .84rem; line-height: 1; font-weight: 660; font-stretch: 84%; color: #dcdee2; }
 
 /* one line under the score while he calls the next play */
 .air[data-type=strip] { --cut: .5rem; position: static; max-width: 100%; }
@@ -64,7 +66,7 @@
 [data-layout=short] .air-t { min-height: 6.4rem; padding: .5rem 1.2rem .5rem 7rem; } [data-layout=short] .air-t span { left: -.2rem; width: 7.4rem; height: 7.4rem; } [data-layout=short] .air-t h3 { font-size: 2.35rem; } [data-layout=short] .pts h3 { font-size: min(2.35rem, 23rem / var(--k)); } [data-layout=short] .air-t h3 i { font-size: 1.05rem; } [data-layout=short] .air-t > b { font-size: 4.3rem; }
 [data-layout=short] .air-t:nth-child(1), [data-layout=wide] .air-t:nth-child(1) { clip-path: polygon(0 0, 100% 0, calc(100% - 1.5rem) 100%, 0 100%); margin-right: -.7rem; padding-right: 2.2rem; } [data-layout=short] .air-t:nth-child(2), [data-layout=wide] .air-t:nth-child(2) { clip-path: polygon(1.5rem 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -.7rem; }
 [data-layout=short] .air-p { padding: .42rem 1rem .46rem; }
-[data-layout=short] .gauged .air-gauge { display: block; }
+[data-layout=short] .gauged .air-gauge { display: grid; }
 [data-layout=short] .air[data-type=strip] { flex: 0 1 auto; min-width: 0; }
 /* the last minute: what it takes, in yellow */
 .air.hot .air-b { background: var(--flag); color: var(--ink); } .air.hot .air-b p { color: var(--ink); font-weight: 700; }
@@ -76,8 +78,8 @@
 [data-layout=wide] .air[data-type=title] { left: calc(50% - 34rem); width: 68rem; }
 [data-layout=wide] .air-vs { grid-template-columns: 1fr 1fr; } [data-layout=wide] .air-t { min-height: 9.4rem; padding: .8rem 2rem .8rem 10.6rem; } [data-layout=wide] .air-t span { left: 0; width: 10.6rem; height: 10.6rem; } [data-layout=wide] .air-t h3 { font-size: 3.5rem; } [data-layout=wide] .pts h3 { font-size: min(3.4rem, 30rem / var(--k)); } [data-layout=wide] .air-t h3 i { font-size: 1.4rem; } [data-layout=wide] .air-t > b { font-size: 6.4rem; }
 [data-layout=wide] .air-p { padding: .6rem 1.6rem .65rem; font-size: 1.1rem; background: #0b0c0e; }
-[data-layout=wide] .air[data-type=strip] { width: auto; }
-[data-layout=wide] .gauged .air-gauge { display: grid; align-content: center; left: auto; right: 0; top: 0; bottom: 0; width: auto; min-width: 7.5rem; padding: 0 1.2rem; background: var(--slab); border-left: 1px solid rgba(255, 255, 255, .12); } [data-layout=wide] .air-gauge .gauge-r { display: none; } [data-layout=wide] .air-gauge .gauge-v b { font-size: 1.9rem; }
+[data-layout=wide] .air[data-type=strip] { width: auto; } [data-layout=wide] .air[data-type=strip] .air-in { transform: scale(1.3); transform-origin: 0 0; }
+[data-layout=wide] .gauged .air-gauge { display: grid; left: auto; right: 0; }
 
 /* ---- between the plays: his line and the two teams side by side (src/ui/postplay.js) ---- */
 .res-who { display: none; align-items: center; gap: .6rem; margin: 0 .9rem; padding: .55rem 0; border-top: 1px solid var(--line); }

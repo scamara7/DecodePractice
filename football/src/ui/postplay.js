@@ -52,7 +52,7 @@ export function createPostplay(env) {
   return { el, update, card: r.result, /** '' while no card is up, and a new one with every card. */ get key() { return key; } };
 }
 
-const CALLOUTS = 3, W = 6.6, H = 3.3; // of the box, in rem
+const CALLOUTS = 3, W = 7, H = 3.3; // of the box, in rem
 /** Measurements pinned to the action. Each asks for room near its point: not on a man who matters, not on a marker, not on
  *  anything with a place of its own. The one that finds none is not shown. */
 export function createCallouts(env) {
@@ -70,7 +70,7 @@ export function createCallouts(env) {
       const wx = dock ? env.inside.x0 + 4 : x.x + 1.1 * rem, wy = dock ? env.bugBottom + 3 * rem : x.y - 1.1 * rem - h, s = nearest(wx, wy, w, h, blocks, env.inside, { air: 4, down: 1.1, was: fresh ? null : c.was, far: 11 * rem });
       if (!s) { c.show(''); c.id = null; continue; }
       c.was.x = s.x - wx; c.was.y = s.y - wy; const k = Math.min(1, dt * 12); c.x += (s.x - c.x) * k; c.y += (s.y - c.y) * k; if (fresh || !free(c.x, c.y, w, h, blocks, 2)) { c.x = s.x; c.y = s.y; } blocks.push(box(c.x, c.y, c.x + w, c.y + h));
-      c.box(gaugeHTML({ ...x, min: x.min ?? 0, max: x.max ?? Math.max(1, parseFloat(String(x.value).replace(/,/g, '')) * 1.25) })); c.show(null); c.move(c.x, c.y);
+      c.box(`<b class="n">${esc(x.value)}<i>${esc(x.unit || '')}</i></b><span>${esc(x.label)}</span>`); c.show(null); c.move(c.x, c.y);
       const ex = x.x - c.x, ey = x.y - c.y; if (dock) c.line(0, 0, 0, 0); else c.line(clamp(ex, 0, w), clamp(ey, 0, h), ex, ey);
       if (fresh) replay(c.e, 'in');
     }

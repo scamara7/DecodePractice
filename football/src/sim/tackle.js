@@ -48,9 +48,10 @@ export function stepTackles(sim, dt) {
 
 /** The nearer the contact the lower they get, the runner as well. For the eye: the pads that count are padLevel. */
 function sinkIn(sim, c) {
-  let first = 9, crowd = 0; for (const d of sim.players) {
+  const passer = c.slot === 'QB' && !c.ai.runner && !c.act && !c.body; let first = 9, crowd = 0; for (const d of sim.players) {
     if (d === c || !d.onField || d.state !== 'up') continue; if (Math.abs(d.p.x - c.p.x) + Math.abs(d.p.z - c.p.z) < 2.6) crowd++;
     if (d.team === c.team || d.body || d.engaged) continue; const x = c.p.x - d.p.x, z = c.p.z - d.p.z; if (Math.abs(x) > 3.6 || Math.abs(z) > 3.6) continue;
+    if (passer) { const q = hypot2(x, z), v = (x * d.v.x + z * d.v.z) / q; if (v > 1.5 && x * Math.sin(c.yaw) + z * Math.cos(c.yaw) < 0.3 * q) c.crouch = Math.max(c.crouch, clamp01((0.62 - (q - 0.8) / v) / 0.25)); } // he sees him coming and it is too late to throw: he curls up round the ball
     const q = hypot2(x, z); if (q < first) first = q; d.crouch = Math.max(d.crouch, clamp01((3.4 - q) / 1.9));
   }
   if (!c.body && c.ai.runner) c.crouch = Math.max(0.7 * clamp01((3.0 - first) / 1.4), 0.22 * Math.min(3, crowd - 1));   // in the hole he is small as well

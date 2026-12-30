@@ -72,16 +72,18 @@ export class Beat {
 
 const place = (a, share) => a[Math.min(a.length - 1, Math.floor(a.length * share))] || 0, r1 = (v) => Math.round(v * 10) / 10;
 
-/** The record. It holds the graphics chip, the browser, sizes and times, nothing about the person, and goes nowhere but into the database of this very page, which only its owner can read. */
+/** The record. It holds the graphics chip, the browser, sizes and times and one small picture of the field, nothing about the person, and goes nowhere but into the database of this very page, which only its owner can read. */
 export class Pace {
   constructor(app) {
-    this.app = app; this.beat = new Beat(); this.log = { start: Math.round(performance.now()) }; this.ms = []; this.js = [0, 0, 0]; this.worst = []; this.count = 0; this.late = 0; this.db = null; this.id = ''; this.sent = 0; this.at = 0; this.t = 0; this.second = [0, 0]; this.asked = 0;
+    this.app = app; this.beat = new Beat(); this.log = { start: Math.round(performance.now()) }; this.ms = []; this.js = [0, 0, 0]; this.worst = []; this.count = 0; this.late = 0; this.db = null; this.id = ''; this.sent = 0; this.at = 0; this.t = 0; this.second = [0, 0]; this.asked = 0; this.calm = 0; this.seen = '';
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.send(true); });       // whoever leaves after ten seconds tells the most
   }
   /** Once per picture shown: the time since the last one, and what the game itself took of it. */
   frame(ms, update, render) {
     if (!(ms > 0) || ms > 4000) return; const { app } = this, q = app.quality; this.t += ms; this.count++;
     if (this.ms.length >= 900) this.ms.shift(); this.ms.push(ms); this.js[0] += update; this.js[1] += render; this.js[2]++; if (ms > 50) this.late++;
     if (ms > 100 && (this.worst.length < 8 || ms > this.worst[7][0])) { this.worst.push([Math.round(ms), app.screen === 'game' ? app.session.sim.game.phase : app.menu, Math.round(this.t / 1000), Math.round(update), Math.round(render)]); this.worst.sort((a, b) => b[0] - a[0]); this.worst.length = Math.min(8, this.worst.length); }
+    if (!this.seen && app.screen === 'game' && ['playcall', 'presnap'].includes(app.session.sim.game.phase) && ++this.calm === 45) { this.seen = this.look(); this.at = this.t + 400; }
     this.second[0] += ms; this.second[1]++;
     if (this.second[0] >= 1000) { const i = app.post.info?.(); if (i?.render) q.draw = { w: i.render.width, h: i.render.height, fps: Math.round(this.second[1] * 1000 / this.second[0]), tier: q.tier }; this.second = [0, 0]; this.adapt(ms); this.send(); }
   }
@@ -104,11 +106,22 @@ export class Pace {
       calls: i.calls || 0, triangles: info.render.triangles, programs: info.programs?.length || 0, textures: info.memory.textures, input: this.device || '',
     };
   }
-  /** Every minute at most, the first time after twenty seconds of a game. */
-  async send() {
-    const { app } = this; if (app.settings.speedNotes === false || this.sending || this.sent >= 40 || document.hidden || this.t < this.at) return;
-    this.at = this.t + (this.sent ? 60000 : 20000); if (!this.sent && !this.asked++) return;       // first call: only set the alarm
+  /** What this device really paints, as a small picture taken while the men stand at the line: a driver that draws them black or the grass grey shows there and nowhere else. Call it in the same turn as render(). */
+  look() {
+    try {
+      const c = this.app.renderer.domElement, k = Math.min(1, 720 / Math.max(c.width, c.height)), b = document.createElement('canvas'); b.width = Math.round(c.width * k); b.height = Math.round(c.height * k);
+      b.getContext('2d').drawImage(c, 0, 0, b.width, b.height); return b.toDataURL('image/jpeg', 0.62);
+    } catch { return 'none'; }
+  }
+  /** Three seconds after the start, a few times in the first minute, then once a minute, and when the page is put away. */
+  async send(leaving = false) {
+    const { app } = this; if (app.settings.speedNotes === false || this.sending || this.sent >= 40 || (!leaving && (document.hidden || this.t < this.at))) return;
+    this.at = this.t + ([3000, 8000, 15000, 30000][this.sent] || 60000); if (!leaving && !this.asked++) return;       // first call: only set the alarm
     this.sending = true;
-    try { this.db ||= await window.claude?.use?.('db'); if (this.db) { this.id ||= `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; await this.db.doc(`speed/${this.id}`).set(this.report()); this.sent++; } else this.sent = 99; } catch { this.sent += 10; } finally { this.sending = false; }
+    try {
+      this.db ||= await window.claude?.use?.('db'); if (!this.db) { this.sent = 99; return; }
+      this.id ||= `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`; await this.db.doc(`speed/${this.id}`).set(this.report()); this.sent++;
+      if (this.seen.length > 100 && !this.shown) { this.shown = true; await this.db.doc(`looks/${this.id}`).set({ when: new Date().toISOString(), tier: app.quality.tier, picture: this.seen }); }
+    } catch { this.sent += 10; } finally { this.sending = false; }
   }
 }

@@ -2,6 +2,7 @@
 //   OUT=folder node tools/closeup.mjs <kind> <how many> [name] [--tier medium] [--dpr 1] [--size 460x420] [--cols 5] [--seed 1] [--pick 3,7] [--off izr,duo] [--def c3sky] [--at ticks] [--spot yards] [--az degrees] [--r metres] [--h metres]
 // kinds: tackle  the runner from just before the first contact until the pile has settled
 //        hit     the hardest hits on a runner among --of 40 plays, tenth by tenth of a second
+//        replay  what the game shows again after the plays with the biggest hits (--of 40): ten pictures of every replay
 //        run     a blocker and his man at the point of attack, from the snap on       rush  a rusher and his blocker on a pass
 //        help    a man on his feet and the one he pulls up (--nth 1: the second pair)
 //        after   everybody round the ball from the whistle until the huddle           hand  the hand-off      throw  the passer
@@ -15,15 +16,15 @@ import os from 'node:os';
 const OUT = process.env.OUT || `${os.tmpdir()}/pad-level`, A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf('--' + k); return i < 0 ? d : A[i + 1]; };
 const kind = A[0] || 'tackle', count = +(A[1] || 4), name = A[2] && !A[2].startsWith('--') ? A[2] : kind, seed0 = +opt('seed', 1), size = opt('size', '460x420');
 const RUNS = 'izr,ozr,split,duo,powero,counter,iso,stretch,toss,draw'.split(','), PASS = 'stick,slantflat,spacing,curlflat,levels,mesh,drive,texas,rbscreen,bubble,flood,dagger'.split(','), DEFS = 'c3sky,c1,c4,c2,fire3,c6,mike,c3buzz,tampa2,palms'.split(',');
-const MIX = kind === 'tackle' || kind === 'hit' || kind === 'after' || kind === 'help' ? RUNS.flatMap((r, i) => [r, PASS[i]]) : kind === 'run' || kind === 'hand' ? RUNS : PASS, offs = opt('off', '') ? opt('off').split(',') : MIX, defs = opt('def', '') ? opt('def').split(',') : DEFS;
+const MIX = kind === 'tackle' || kind === 'hit' || kind === 'replay' || kind === 'after' || kind === 'help' ? RUNS.flatMap((r, i) => [r, PASS[i]]) : kind === 'run' || kind === 'hand' ? RUNS : PASS, offs = opt('off', '') ? opt('off').split(',') : MIX, defs = opt('def', '') ? opt('def').split(',') : DEFS;
 const setup = (i) => ({ seed: seed0 + i, off: offs[i % offs.length], def: defs[(i * 3 + (i / 10 | 0)) % defs.length], flip: i % 2 === 1, spot: +opt('spot', 30 + (i * 13) % 40), hash: ((i % 3) - 1) * 2.5 });
 /** The plays with the hardest hits on the man with the ball: found here, where a play costs a tenth of a second, and painted there. */
 async function hardest(of, n) {
   const { scenario } = await import('../src/football/scenario.js'), motion = await import('../src/anim/motion.js'), L = []; await motion.loadMotion(new URL('../assets/anim/motion.bin', import.meta.url).href);
-  for (let i = 0; i < of; i++) { const sim = scenario({ ...setup(i), animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }); for (let k = 0; k < 40; k++) sim.step(); sim.game.snap(); sim.takeEvents(); let J = 0; for (let k = 0; k < 1200 && sim.game.phase === 'live'; k++) { sim.step(); for (const e of sim.takeEvents()) if (e.type === 'hit' && sim.players[e.b].body) J = Math.max(J, e.impulse); } L.push({ i, J }); }
+  for (let i = 0; i < of; i++) { const sim = scenario({ ...setup(i), animate: motion, settings: { fast: false, user: null, auto: true, quarterLen: 900, difficulty: 'pro' } }); for (let k = 0; k < 40; k++) sim.step(); sim.game.snap(); sim.takeEvents(); let J = 0; for (let k = 0; k < 1200 && sim.game.phase === 'live'; k++) { sim.step(); for (const e of sim.takeEvents()) if (kind === 'replay' ? e.type === 'impact' : e.type === 'hit' && sim.players[e.b].body) J = Math.max(J, e.big ?? e.impulse); } L.push({ i, J }); }
   return L.sort((a, b) => b.J - a.J).slice(0, n).map((x) => x.i);
 }
-fs.mkdirSync(OUT, { recursive: true }); const pick = opt('pick') ? opt('pick').split(',').map(Number) : kind === 'hit' ? await hardest(+opt('of', 40), count) : null; // the same numbers as on the sheets
+fs.mkdirSync(OUT, { recursive: true }); const pick = opt('pick') ? opt('pick').split(',').map(Number) : kind === 'hit' || kind === 'replay' ? await hardest(+opt('of', 40), count) : null; // the same numbers as on the sheets
 const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size, touch: false, dpr: +opt('dpr', 1), timeout: 200000 }), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1), ...a);
 try {
   await tab.waitForFunction('window.READY === true', null, { timeout: 90000 });
@@ -52,14 +53,22 @@ try {
         c2.font = `bold ${px}px sans-serif`; const txt = `${(k / 60).toFixed(2)}  ${k >= T.dead ? '+' + ((k - T.dead) / 60).toFixed(2) : ''}  ${o.note ? o.note(k) : ''}`; c2.fillStyle = 'rgba(0,0,0,.6)'; c2.fillRect(x, y, c2.measureText(txt).width + 12, px * 1.4); c2.fillStyle = k >= T.dead ? '#ffd21f' : '#fff'; c2.fillText(txt, x + 6, y + px * 1.05);
       }); return { url: sheet.toDataURL('image/jpeg', 0.92), az: Math.round(L.az * 180 / Math.PI), cost: L.cost };
     };
-    window.CLOSE = { play, paint, near };
+    /** The replay itself, as the game plans and shows it: ten pictures, evenly spread. */
+    const again = async (T, cols) => {
+      const { planReplay } = await import('/src/app/highlights.js'), { Replay } = await import('/src/app/film.js'), s = a.session, w = a.canvas.width, h = a.canvas.height, L = a.world.stadium.shared, plan = planReplay(s.rec, s.sim, s.facts, w / h, true, L.uSun.value.x > 0 ? L.uSunDir.value : null); if (!plan) return { skip: 'nothing to show' };
+      const len = (() => { const r = new Replay(s.rec, plan); let n = 0; while (!r.done && n < 900) { r.update(1 / 60); n++; } return n; })(), N = 10, sheet = document.createElement('canvas'); sheet.width = cols * (w + 4); sheet.height = Math.ceil(N / cols) * (h + 4); const c2 = sheet.getContext('2d'), px = Math.round(h / 24); let j = 0; a.replay = new Replay(s.rec, plan);
+      for (let i = 0; i < len && j < N; i++) { if (i < Math.round((j + 0.35) * len / N)) { a.replay.update(1 / 60); a.show.shot(); a.director.update(1 / 60, a.replay.context(w / h)); continue; } a.render(1 / 60);
+        const x = (j % cols) * (w + 4), y = Math.floor(j / cols) * (h + 4), r = a.replay; c2.drawImage(a.canvas, x, y); c2.font = `bold ${px}px sans-serif`; const txt = `${r.i + 1}/${plan.clips.length} ${(i / 60).toFixed(1)} s  x${r.speed.toFixed(2)}`; c2.fillStyle = 'rgba(0,0,0,.6)'; c2.fillRect(x, y, c2.measureText(txt).width + 12, px * 1.4); c2.fillStyle = '#fff'; c2.fillText(txt, x + 6, y + px * 1.05); j++; }
+      a.replay = null; const hit = plan.hit; return { url: sheet.toDataURL('image/jpeg', 0.92), az: plan.clips.map((c) => Math.round(c.look.az * 180 / Math.PI)).join(' '), tell: `${plan.kind} ${hit ? hit.name + ' ' + hit.big.toFixed(2) : ''} ${(len / 60).toFixed(1)} s, cost ${plan.clips.map((c) => c.look.cost.toFixed(2)).join(' ')} h ${plan.clips.map((c) => c.look.h).join(' ')}` };
+    };
+    window.CLOSE = { play, paint, near, again };
   }, opt('tier', 'medium'));
   say('ready'); let made = 0;
   for (let n = 0; made < (pick ? pick.length : count) && n < (pick ? pick.length : count * 12); n++) {
     const i = pick ? pick[n] : n;
     const seed = seed0 + i, o = { ...setup(i), after: kind === 'after' || kind === 'help' ? 9 : 2.6, linger: kind === 'after' || kind === 'help' };
-    const r = await tab.evaluate(({ o, kind, i, V }) => {
-      const { play, paint } = CLOSE, T = play(o), F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
+    const r = await tab.evaluate(async ({ o, kind, i, V }) => {
+      const { play, paint, again } = CLOSE, T = play(o); if (kind === 'replay') return again(T, V.cols); const F = T.facts, D = T.dead, end = F.length - 1, S = (id) => T.slot[id] ?? '-', at = (ks) => [...new Set(ks.map((k) => Math.max(0, Math.min(end, Math.round(k)))))];
       const own = T.ev.find((e) => e.type === 'tackle'), turned = T.ev.find((e) => e.type === 'intercept' || e.type === 'recover'), man = (id) => (k) => { const q = T.rec.where(k / 60, id, {}); return { x: q.x, y: q.y, z: q.z }; }, soft = (f) => (k) => { let x = 0, y = 0, z = 0; for (let j = -6; j <= 6; j++) { const q = f(Math.max(0, Math.min(end, k + j * 2))); x += q.x; y += q.y; z += q.z; } return { x: x / 13, y: y / 13, z: z / 13 }; };
       const info = (id) => (k) => { const m = F[k].men[id], q = F[k].men; let up = 0, bodies = 0; q.forEach((e, j) => { if (j !== id && e.on && Math.hypot(e.x - m.x, e.z - m.z) < 1.6) { if (e.body) bodies++; else up++; } }); return `${S(id)} ${m.body ? 'body' : m.s}${m.holds ? ' h' + m.holds : ''} up${up} bod${bodies}`; };
       let ks, who, view = { r: V.r ?? 4.6, h: V.h ?? 1.25, fov: 40, cols: V.cols, az: V.az };

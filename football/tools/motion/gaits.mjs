@@ -266,14 +266,14 @@ function chop({ stance, hips, width, lift, speed, cadence, duty, sway, behind = 
  * foot, never flat, never still. On the way back (drop) he runs sideways: the left leg crosses in front of the right one, the hips turn
  * away with it and open again, while the shoulders stay level and half turned, the ball at his chest and his eyes on the defense.
  */
-function passer({ speed, cadence, duty, hips, lift, dir, pelvis, swing, chest, L, R, shift, heel }) {
+function passer({ speed, cadence, duty, hips, lift, dir, pelvis, swing, chest, L, R, shift, heel, bounce, bow }) {
   const base = extend(POSES.hold, { hips: [0, hips, 0], look: [0, 1.5, 9] }), T = 2 * Math.PI;
   return authoredCycle({
     speed, cadence, duty,
     body: (p) => {
       const s = extend(base, {}), on = Math.cos(T * (p - duty / 2)), turn = pelvis - swing * Math.cos(T * (p - 0.02)), bob = Math.cos(2 * T * (p - duty / 2));
-      s.hips = [0, hips - 0.011 * bob, shift * on]; s.turn = [7, turn, 0]; s.spine = [5, chest - turn - 0.25 * swing * Math.cos(T * p), 0];
-      for (const k of ['L', 'R']) s[k].hand[1] += 0.010 * bob;
+      s.hips = [0, hips - bounce * bob, shift * on]; s.turn = [bow[0], turn, 0]; s.spine = [bow[1] + 1.5 * bob, chest - turn - 0.25 * swing * Math.cos(T * p), 0];
+      for (const k of ['L', 'R']) s[k].hand[1] += 0.9 * bounce * bob; // the ball lags behind the bounce
       return s;
     },
     foot: (p, s, S, D) => { const [a, y] = stride(D, S, lift, { peak: 0.42, pull: 0.8 })(p), f = s ? R : L, off = smooth((p - D * 0.55) / 0.2) * (1 - smooth((p - D - 0.12) / 0.3)); return { at: [f[0], y, f[1] + a * dir], heel: 3 + heel * off, yaw: f[2], roll: 0, knee: [s ? -0.12 : 0.12, 0, 1] }; },
@@ -302,8 +302,8 @@ export function buildGaits(clips) {
   add('drive', 'drive', chop({ stance: STANCES.two, hips: 0.76, width: 0.19, lift: 0.17, speed: 1.6, cadence: 4.2, duty: 0.54, sway: 0.035, ahead: -0.02, dig: 40, bob: 0.02, yaw: 7, knee: 0.16 }), 1, 0.3);
   // The pass set: sunk between feet that never come together, flat quick steps back, the outside foot behind the inside one.
   add('set', 'set', chop({ stance: STANCES.two, hips: 0.70, width: 0.375, lift: 0.085, speed: 2.2, cadence: 4.4, duty: 0.56, sway: 0.05, behind: 0.24, bob: 0.018 }), 1, 0.3);
-  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.56, hips: 0.840, lift: 0.095, dir: 1, pelvis: -58, swing: 5, chest: -48, L: [0.12, 0.33, -30], R: [-0.14, -0.31, -82], shift: 0.07, heel: 30 }), 1, 0.3);
-  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.875, lift: 0.075, dir: -1, pelvis: -92, swing: 22, chest: -60, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40 }), -1, 0.3);
+  add('hitch', 'pocket', passer({ speed: 1.4, cadence: 4.0, duty: 0.56, hips: 0.800, lift: 0.105, dir: 1, pelvis: -66, swing: 6, chest: -62, L: [0.15, 0.36, -34], R: [-0.19, -0.33, -86], shift: 0.085, heel: 34, bounce: 0.024, bow: [9, 9] }), 1, 0.3);
+  add('drop', 'drop', passer({ speed: 4.2, cadence: 4.5, duty: 0.36, hips: 0.855, lift: 0.085, dir: -1, pelvis: -94, swing: 24, chest: -72, L: [-0.10, 0.02, -100], R: [0.04, 0.02, -122], shift: 0, heel: 40, bounce: 0.016, bow: [9, 7] }), -1, 0.3);
   return out;
 }
 export { OFFSET };

@@ -32,9 +32,9 @@ test('a season saved at any step goes on exactly as it would have', () => {
   for (let i = 0; i < 16; i++) { S.finishWeek(A, null); S.finishWeek(B, null); B = unpack(pack(B)); } summer(A); summer(B); O.toSeason(A); O.toSeason(B); assert.equal(pack(A), pack(B));
 });
 test('ten years: rosters full, under the cap, the league keeps its level, the save stays small', () => {
-  const t0 = performance.now(), L = S.newLeague({ seed: 7, user: 'SLC' }), level = () => { const all = S.IDS.flatMap((id) => L.teams[id].men); return all.reduce((s, m) => s + S.overall(m), 0) / all.length; }, first = level(), champs = new Set();
+  const t0 = process.cpuUsage(), L = S.newLeague({ seed: 7, user: 'SLC' }), level = () => { const all = S.IDS.flatMap((id) => L.teams[id].men); return all.reduce((s, m) => s + S.overall(m), 0) / all.length; }, first = level(), champs = new Set();
   for (let y = 0; y < 10; y++) { year(L); champs.add(L.history.at(-1).champ); summer(L); if (O.notReady(L)) O.squad(L, L.user); O.toSeason(L); for (const id of S.IDS) { assert.ok(L.teams[id].men.length <= 49 && L.teams[id].men.length >= 44, `${id} ${L.teams[id].men.length}`); assert.ok(S.payroll(L.teams[id]) <= S.CAP + 0.1); assert.ok(L.teams[id].men.every((m) => !L.free.includes(m))); } }
-  assert.equal(L.history.length, 10); assert.ok(champs.size >= 2); assert.ok(Math.abs(level() - first) < 4, `${first} ${level()}`); assert.ok(pack(L).length < 700000); assert.ok(performance.now() - t0 < 60000);
+  assert.equal(L.history.length, 10); assert.ok(champs.size >= 2); assert.ok(Math.abs(level() - first) < 4, `${first} ${level()}`); assert.ok(pack(L).length < 700000); const used = process.cpuUsage(t0); assert.ok((used.user + used.system) / 1e6 < 60, 'seconds of computing time, whatever else the machine is doing');
 });
 test('the scouting report adds up to a hundred', () => { for (const id of S.IDS) for (const k of ['off', 'def']) assert.ok(Math.abs(habits(id)[k].reduce((s, x) => s + x.share, 0) - 1) < 1e-6); });
 test('a tied playoff game goes into another overtime, a tied league game ends', async () => {

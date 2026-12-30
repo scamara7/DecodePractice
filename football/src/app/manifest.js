@@ -156,7 +156,7 @@ export const START = {
  "src/render/world.js": 7471,
  "src/sim/balance.js": 4584,
  "src/sim/ball.js": 5607,
- "src/sim/blocks.js": 14212,
+ "src/sim/blocks.js": 14352,
  "src/sim/body.js": 35488,
  "src/sim/contact.js": 5646,
  "src/sim/impact.js": 3936,

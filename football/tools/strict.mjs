@@ -40,6 +40,7 @@ ${FLOATS.slice(1).map((t) => `${t} s_clamp(${t} x, ${t} a, ${t} b, int l) { if (
 int s_clamp(int x, int a, int b, int l) { if (sAsk(l) && a > b) sHit = true; return clamp(x, a, b); }
 ${[2, 3, 4].map((n) => `ivec${n} s_clamp(ivec${n} x, ivec${n} a, ivec${n} b, int l) { return clamp(x, a, b); }\nivec${n} s_clamp(ivec${n} x, int a, int b, int l) { return clamp(x, a, b); }`).join('\n')}
 vec4 s_texelFetch(highp sampler2D s, ivec2 p, int d, int l) { if (sAsk(l) && (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, textureSize(s, d))))) sHit = true; return texelFetch(s, p, d); }
+uvec4 s_texelFetch(highp usampler2D s, ivec2 p, int d, int l) { if (sAsk(l) && (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, textureSize(s, d))))) sHit = true; return texelFetch(s, p, d); }
 vec4 s_texelFetch(highp sampler2DArray s, ivec3 p, int d, int l) { if (sAsk(l) && (any(lessThan(p, ivec3(0))) || any(greaterThanEqual(p, textureSize(s, d))))) sHit = true; return texelFetch(s, p, d); }
 #define pow(a, b) s_pow(a, b, __LINE__)
 #define sqrt(a) s_sqrt(a, __LINE__)

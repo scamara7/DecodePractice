@@ -43,7 +43,7 @@ export class Sight {
         for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
         if (!mine && deep > -0.6) {
           if (!over) for (const t of see) if (t) want = Math.max(want, 0.74 * blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 1.2), t.z, m.x, m.z, m.y * 2 + 0.22, m.busy));
-          want = Math.max(want, 1 - smooth(clamp01((d / far - 0.36) / 0.2))); // so close to the glass that he would fill it
+          if (d < far * ((over ? 0.5 : 0.4) + (veil[i] > 0.5 ? 0.08 : 0))) want = 1; // so close to the glass that he would fill it: gone or there, never half
         }
       }
       const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -dt * 4.5, dt * 9); // gone in a tenth of a second

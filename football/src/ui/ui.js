@@ -104,8 +104,10 @@ export function createUI(rootElement, bus) {
     if (s !== scopeWas) { scopeWas = s; if (!screens.open) { focus.reset(); if (s && env.device !== 'touch') focus.home(); } }
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.
     if (api.menuOpen !== menuWas) { menuWas = api.menuOpen; bus.emit('menu', { open: menuWas }); }
+    bare(!!m.live && !menuWas && !root.classList.contains('mouse')); // a pointer that nobody moves does not stand in the picture while the ball is live
   }
   let menuWas = null, scopeWas = null, alarm = '', still = 0;
+  const bare = classCell(document.documentElement, 'bare');
   function draw(m, dt) {
     model = m;
     const k = m.teams[0].id + m.teams[1].id;
@@ -197,8 +199,8 @@ export function createUI(rootElement, bus) {
   const onward = (e) => { if (still > 0.45 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
   addEventListener('pointerdown', onward, { passive: true });
   // The mouse brings out what only a mouse needs, and takes it away again.
-  let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
-  addEventListener('pointermove', moved, { passive: true });
+  let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || e.type === 'pointermove' && !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); if (!e.buttons) mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
+  for (const t of ['pointermove', 'pointerdown', 'pointerup']) addEventListener(t, moved, { passive: true });
 
   const scope = () => {
     if (screens.open) return screens.el;
@@ -270,7 +272,7 @@ export function createUI(rootElement, bus) {
     get screen() { return screens.name; },
     /** How often he has done something himself ('snap', 'stick', 'call' ...). */ done: (id) => env.learned.count(id),
     ready, env, root,
-    dispose() { disposed = true; removeEventListener('pointerdown', onward); removeEventListener('pointermove', moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
+    dispose() { disposed = true; removeEventListener('pointerdown', onward); for (const t of ['pointermove', 'pointerdown', 'pointerup']) removeEventListener(t, moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };
   return api;
 }

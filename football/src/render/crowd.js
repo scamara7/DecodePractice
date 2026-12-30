@@ -156,7 +156,7 @@ function fanMaterial(shared, uniforms, smooth) {
         vShirt = A.rgb * A.rgb; vTrim = B.rgb * B.rgb; vOn = on; vMean = mix(uCrowdHome, uCrowdAway, away);
         // after dark: a telephone held up here and there, more when something happens, and the flash of a camera
         float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
-        vLamp = vec4(0.); if (uDark > .5) { if (own < .003 + .040 * uWave.w * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0006 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
+        vLamp = vec4(0.); if (uDark > .5) { if (own < .003 + .040 * uWave.w * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0010 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
         if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
         vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z + uHouse * L.w * mix(.8, .34, uDark)) * RECIPROCAL_PI;      // after dark the lamps on the field reach the front rows, and the building goes dark behind them
         vSunny = uSun.x > 0. ? uSun * sunReach(p + vec3(0., 1., 0.), uSunDir) * RECIPROCAL_PI : vec3(0.); vToSun = vec3(dot(uSunDir, right) * (flip ? -1. : 1.), uSunDir.y, dot(uSunDir, to));
@@ -223,6 +223,7 @@ export async function createCrowd({ renderer, shared, home, away, quality }) {
     touchdown: { m: [1, 0.05, 0.94, 0], hold: 5, fade: 6, towel: 0.35, energy: 1 }, bigplay: { m: [0.92, 0.30, 0.58, 0], hold: 1.8, fade: 3.5, towel: 0.1, energy: 0.8 },
     sack: { m: [0.95, 0.25, 0.68, 0], hold: 2, fade: 3.5, towel: 0.15, energy: 0.9 }, turnover: { m: [1, 0.1, 0.88, 0], hold: 3.5, fade: 4.5, towel: 0.25, energy: 1 },
     thirdDown: { m: [0.96, 0.42, 0.20, 0], hold: 9, fade: 3, towel: 0.42, energy: 0.5 }, kickoff: { m: [0.90, 0.45, 0.22, 0], hold: 6, fade: 4, towel: 0.30, energy: 0.92 },
+    begin: { m: [0.92, 0.40, 0.30, 0], hold: 15, fade: 10, towel: 0.32, energy: 1 },                      // a game begins: everybody is up, and the cameras flash
     score: { m: [0.90, 0.50, 0.50, 0], hold: 2.5, fade: 4, towel: 0.2, energy: 0.8 },
     dismay: { m: [0.55, 0, 0, 0.82], hold: 2.2, fade: 4, towel: 0, energy: 0.2 }, hush: { m: [0.30, 0.02, 0, 0.35], hold: 2.5, fade: 4, towel: 0, energy: 0.2 }, applause: { m: [0.45, 0.72, 0.05, 0], hold: 2.5, fade: 3, towel: 0, energy: 0.3 },
   };
@@ -237,7 +238,7 @@ export async function createCrowd({ renderer, shared, home, away, quality }) {
       if (kind === 'wave') { wave = 0; return; }
       if (kind === 'groan') { start(winner, 'dismay'); start(loser, 'applause'); return; }   // good says whose chance it was
       if (kind === 'thirdDown') { start('home', 'thirdDown'); return; }
-      if (kind === 'kickoff') { start('home', 'kickoff'); start('away', 'applause'); return; }
+      if (kind === 'kickoff' || kind === 'begin') { start('home', kind); start('away', kind === 'begin' ? 'begin' : 'applause'); return; }
       if (!PEAK[kind]) return;
       start(winner, kind); start(loser, kind === 'bigplay' || kind === 'sack' || kind === 'score' ? 'hush' : 'dismay');
     },

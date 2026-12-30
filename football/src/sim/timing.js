@@ -20,7 +20,7 @@ import { clamp, hypot2 } from '../core/math.js';
 
 const PADS = 0.62;                // spine to spine when they touch (tackle.js)
 /** Seconds before they would meet: later than the first is too late, between the middle two it is just right, before the last too early. */
-const WINDOW = { juke: [0.07, 0.14, 0.34, 0.45], spin: [0.03, 0.09, 0.30, 0.41], stiffarm: [0.03, 0.10, 0.36, 0.55], truck: [0.02, 0.07, 0.28, 0.42], hurdle: [0.17, 0.23, 0.46, 0.56] };
+const WINDOW = { juke: [0.07, 0.14, 0.34, 0.45], spin: [0.03, 0.09, 0.30, 0.41], stiffarm: [0.03, 0.10, 0.36, 0.55], truck: [0.02, 0.07, 0.28, 0.42], hurdle: [0.21, 0.24, 0.46, 0.56] };
 const EASY = { rookie: 1.45, pro: 1, real: 0.88 }; // how much wider that is
 const SAME = { jumpcut: 'juke', deadleg: 'juke' };
 

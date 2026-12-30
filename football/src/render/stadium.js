@@ -12,7 +12,7 @@ import { breath } from '../core/breath.js';
 const TIMES = {
   day: { dark: 0, sun: [5.6, 5.15, 4.3], sunDir: [-0.52, 0.72, -0.38], sky: [0.98, 1.26, 1.72], bounce: [0.75, 0.85, 0.6], spill: [0, 0, 0], house: [0.35, 0.3, 0.24], haze: [0.42, 0.53, 0.70, 0.0009] },
   dusk: { dark: 0.6, sun: [2.3, 1.15, 0.50], sunDir: [-0.75, 0.22, -0.55], sky: [0.27, 0.34, 0.60], bounce: [0.40, 0.33, 0.28], spill: [1.35, 1.32, 1.44], house: [1.0, 0.72, 0.45], haze: [0.24, 0.135, 0.105, 0.0011] },
-  night: { dark: 1, sun: [0, 0, 0], sunDir: [0.2, 0.9, 0.1], sky: [0.02, 0.03, 0.06], bounce: [0.42, 0.50, 0.36], spill: [2.95, 2.72, 2.48], house: [0.95, 0.72, 0.48], haze: [0.038, 0.050, 0.080, 0.0022] },
+  night: { dark: 1, sun: [0, 0, 0], sunDir: [0.2, 0.9, 0.1], sky: [0.02, 0.03, 0.06], bounce: [0.42, 0.50, 0.36], spill: [2.75, 2.58, 2.40], house: [0.95, 0.72, 0.48], haze: [0.050, 0.074, 0.110, 0.0042] },
 };
 
 export async function createStadium({ renderer, scene, home, away, quality = 'high', time = 'day' }) {

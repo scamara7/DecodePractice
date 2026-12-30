@@ -8,9 +8,9 @@ const keys = (env, ...ids) => ids.map((id) => glyph(id, 'keys', env.keys)).join(
 //   rides: it moves, and the words with it   touch, pad, keys: the words
 const SPOTS = [
   { id: 'call', does: 'call', when: (m, env) => env.sheetOpen && m.playSheet.side === 'O', at: '.pick.hl', touch: () => 'Tap a play', pad: () => `${hint('X')}calls this one`, keys: () => 'Pick a play' },
-  { id: 'snap', does: 'snap', when: (m, env) => m.mode === 'offPre' && !env.more, at: '.go', touch: () => 'Now start it', pad: () => `${hint('A')}starts the play`, keys: (env) => `${keys(env, 'snap')}starts the play` },
+  { id: 'snap', does: 'snap', when: (m, env) => m.mode === 'offPre' && !env.more, at: '.go.show, [data-act="snap"]', touch: () => 'Tap Snap', pad: () => `${hint('A')}starts the play`, keys: (env) => `${keys(env, 'snap')}starts the play` },
   { id: 'steer', does: 'stick', when: (m) => m.live && m.mode === 'run', at: '.stick', touch: () => 'Steer him', pad: () => `${hint('LSTICK')}Steer him`, keys: (env) => `${keys(env, 'up', 'left', 'down', 'right')}Steer him` },
-  { id: 'throw', does: 'chargeEnd', when: (m) => m.live && m.mode === 'pass' && !!m.passing, at: '.bd[data-read="1"]', rides: true, touch: () => 'Tap him', pad: () => 'His button throws', keys: () => 'His key throws' },
+  { id: 'throw', does: 'chargeEnd', when: (m) => m.live && m.mode === 'pass' && !!m.passing, at: '.bd[data-read="1"]', rides: true, touch: () => 'Tap him to throw', pad: () => 'His button throws', keys: () => 'His key throws' },
 ];
 
 export function createSpot(env, bus) {
@@ -27,7 +27,7 @@ export function createSpot(env, bus) {
       const s = hidden || m.school || m.settings?.hints === 'off' || m.userTeam === null ? null : SPOTS.find((x) => !env.learned.count(x.does) && x.when(m, env)) || null;
       if (s !== on) { on = s; age = 0; size = null; show(!!s); teach(s ? s.id : null); bus.emit('teach', { id: s ? s.id : '' }); if (s) say(s[env.device](env)); }
       if (!on) return; const was = age; age += dt; // what it stands over slides into place for a moment: look again, then never more. A man keeps moving
-      if (on.rides || !was || was < 0.3 && age >= 0.3 || was < 0.7 && age >= 0.7) { const t = env.root.querySelector(on.at); place(t && t.offsetParent ? t.getBoundingClientRect() : null); }
+      if (on.rides || !was || was < 0.3 && age >= 0.3 || was < 0.7 && age >= 0.7) { let t = null; for (const x of env.root.querySelectorAll(on.at)) if (!t && x.offsetParent) t = x; place(t ? t.getBoundingClientRect() : null); }
     },
   };
 }

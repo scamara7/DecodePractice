@@ -20,7 +20,7 @@
 .air-s { flex: none; display: flex; align-items: stretch; margin-left: calc(var(--cut) * -1 + 3px); padding: 0 1.5rem 0 1.3rem; background: #fff; color: var(--ink); clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); }
 .air-s span { display: grid; align-content: center; justify-items: center; gap: .16rem; min-width: 4.3rem; padding: .3rem .5rem; }
 .air-s b { font-size: 2.5rem; line-height: .82; font-weight: 900; transform: skewX(-7deg); } .air-s i { font-size: .85rem; line-height: 1; font-weight: 680; font-stretch: 84%; color: #45484d; white-space: nowrap; }
-.air-skip { position: absolute; right: 0; bottom: calc(100% + .4rem); padding: .25rem .5rem; background: rgba(12, 12, 13, .72); color: var(--dim); font-size: .85rem; line-height: 1.1; font-weight: 600; }
+.air-skip { position: absolute; right: 0; bottom: calc(100% + .4rem); display: flex; align-items: center; gap: .35rem; padding: .25rem .5rem; background: rgba(12, 12, 13, .72); color: var(--dim); font-size: .85rem; line-height: 1.1; font-weight: 600; }
 
 /* who meets whom: two flags cut on the same slant; the final has the score in it */
 .air[data-type=title] .air-in { display: block; width: auto; }

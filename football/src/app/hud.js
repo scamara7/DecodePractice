@@ -49,6 +49,12 @@ export class Hud {
     return out;
   }
 
+  /** Where the line across the field on which a man stands leaves the picture on his side: there the sign of somebody stands who is outside. from: across the field, a place that can be seen. */
+  brink(x, y, z, from, out) {
+    let a = 0, b = 1; if (!this.project(from, y, z, out).onScreen) return this.project(x, y, z, out);
+    for (let i = 0; i < 7; i++) { const k = (a + b) / 2; if (this.project(from + (x - from) * k, y, z, out).onScreen) a = k; else b = k; } this.project(from + (x - from) * b, y, z, out); out.onScreen = false; return out;
+  }
+
   /** Does this place on the glass lie beyond the sideline? The grass under it does, or it is higher than any grass. */
   beyond(x, y) {
     const cam = this.app.camera, o = cam.position, d = _v.set(x / this.app.width * 2 - 1, 1 - y / this.app.height * 2, 0.5).unproject(cam).sub(o), t = d.y < -1e-4 ? -o.y / d.y : 0; return t > 0 && Math.abs(o.x + d.x * t) > FIELD.HALF_W + 0.5;
@@ -149,7 +155,7 @@ export class Hud {
     }
     P.receivers.length = 0; P.to = play.charge && play.charge.to >= 0 ? play.charge.to : play.focus; P.lead = play.charge ? play.charge.lead : null; P.pull = play.charge?.lead && play.charge.finger ? { x: sim.userCmd?.leadX || 0, y: sim.userCmd?.leadY || 0 } : null; P.rush = play.snapped ? this.rushers(session) : null;
     play.reads.forEach((id, i) => {
-      const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id);
+      const r = sim.players[id], W = session.out[id], h = this.project(W.p[15], W.p[16] + 0.42, W.p[17], {}), o = this.open.get(id); if (!h.onScreen) this.brink(W.p[15], W.p[16] + 0.42, W.p[17], qb.p.x, h);
       P.receivers.push({ id, slot: r.slot, num: r.num, last: r.last, order: i + 1, man: this.hands.get(id) || 0, cut: o && o.all ? clamp01(1 - o.cut / o.all) : 1, open: play.snapped && o ? o.open : 0.5, sep: play.snapped && o ? o.sep : undefined, route: routeTitle(r.ai.routeName), x: h.front ? h.x : app.width / 2, y: h.front ? h.y : app.height, onScreen: h.onScreen });
     });
     const W = session.out[qb.id], s = this.project(W.p[33], W.p[34], W.p[35], _q), Q = P.qb || (P.qb = {}); Q.x = s.x; Q.y = s.y;

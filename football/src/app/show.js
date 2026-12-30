@@ -165,7 +165,7 @@ export class Show {
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
-    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
+    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height && play.off?.kind === 'run' ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
     if (g.phase === 'live') {
       if (fixed) return d.go(base);
       const runs = c && c.ai.runner; if (b.state === 'loose' && b.live) return d.go('loose');

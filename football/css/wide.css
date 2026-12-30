@@ -19,7 +19,7 @@
 [data-layout=wide] .calling .under { bottom: auto; left: calc(var(--sl) + 1.6rem); top: calc(var(--st) + 4.2rem); width: auto; justify-items: start; transform: none; } [data-layout=wide] .asking .call { display: none; }
 /* The booth is heard; what it says is a plain subtitle, and it keeps quiet in writing while the ball is live or a play is chosen. */
 [data-layout=wide] .say, [data-layout=wide] .say[data-who=B] { background: none; color: #fff; font-size: 1.08rem; font-weight: 640; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .8); } [data-layout=wide] .say[data-who=B] { color: #ffe9a8; }
-[data-layout=wide] :is(.calling, .playing) .say { display: none; }
+.playing .lines > .say, [data-layout=wide] .calling .lines > .say { display: none; }
 [data-layout=wide] .note { padding: .34rem 1rem .38rem; font-size: 1.05rem; }
 [data-layout=wide] .hint { max-width: 30rem; padding: .5rem 1rem .55rem; background: rgba(9, 10, 12, .8); color: var(--paper); border-left: .22rem solid var(--flag); font-size: 1.05rem; line-height: 1.5; } [data-layout=wide] .hint .kb { background: var(--paper); color: var(--ink); }
 

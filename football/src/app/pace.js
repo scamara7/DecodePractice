@@ -33,7 +33,7 @@ async function choose(app, q, log, auto, build) {
   const { before } = app.pace; await build(app, log); if (!q.dynamic) return;
   let up = false;
   for (let round = 0; round < 4; round++) {
-    const ms = await timeGame(app), fit = fitPicture(ms, q.tier, q.targetFps); log.timed.push([q.tier, +ms.toFixed(1)]);
+    const ms = await timeGame(app), fit = fitPicture(ms, q.tier, q.targetFps, 1, q.ratio); log.timed.push([q.tier, +ms.toFixed(1)]);
     if (fit.tier !== q.tier && auto) { await app.changeTier(fit.tier); await build(app, log); up = true; continue; }
     // far faster than its name let us hope: a desktop card behind a browser that hides it
     if (auto && !up && !before && q.tier === 'medium' && !q.hints.mobile && ms * 7 < 1000 / q.targetFps) { up = true; await app.changeTier('high'); await build(app, log); continue; }

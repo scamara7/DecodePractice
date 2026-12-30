@@ -111,7 +111,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
+    c.kick = kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead'; c.over = g.phase === 'dead' || !!(who && (who.body || who.state !== 'up')); c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null;
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who ? at(B.carrier, who.id) : null; c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir;
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));

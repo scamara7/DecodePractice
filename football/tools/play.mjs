@@ -23,7 +23,7 @@ const FPS = +arg('fps', 60), size = arg('size', '1920x1080'), tier = arg('tier',
 const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), fps: FPS, touch, diary: process.argv.includes('--diary') };
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7), ...a);
 
-const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: true, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
+const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: ${!touch}, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
 const S = await open({ page: 'index.html', size, dpr: +arg('dpr', 1), touch, timeout: 240000, init: store + fs.readFileSync(new URL('./play/page.js', import.meta.url), 'utf8') }), { tab, errors, close } = S;
 let code = 0;
 try {

@@ -9,7 +9,7 @@ const TURNS = 13, STEP = 4 * DEG;
 /** How much of the line from the lens to a man's chest somebody at (x, z), h metres tall, blocks: 0..1. */
 function blocks(ex, ey, ez, tx, ty, tz, x, z, h) {
   const dx = tx - ex, dz = tz - ez, D = Math.hypot(dx, dz) || 1, ax = x - ex, az = z - ez, u = (ax * dx + az * dz) / (D * D); if (u <= 0.02 || u >= 1) return 0;
-  return smooth(clamp01((0.68 - Math.abs(ax * dz - az * dx) / D) / 0.34)) * smooth(clamp01((h - (ey + (ty - ey) * u)) / 0.3)) * smooth(clamp01(((1 - u) * D - 0.65) / 0.5));
+  return smooth(clamp01((0.68 - Math.abs(ax * dz - az * dx) / D) / 0.34)) * smooth(clamp01((h - (ey + (ty - ey) * u)) / 0.3)) * smooth(clamp01(((1 - u) * D - 1.15) / 0.6)); // (whoever has his arms around him is part of the picture)
 }
 
 export class Sight {
@@ -32,8 +32,8 @@ export class Sight {
     this.turn = turn; this.side = side; return this;
   }
 
-  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there. */
-  update(dt, on, eye, yaw, see, all, fresh) {
+  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there. over: the play is, and a crowd around a man on the ground is what there is to see. */
+  update(dt, on, over, eye, yaw, see, all, fresh) {
     const { veil } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? Math.max(3, Math.hypot(a.x - eye.x, a.z - eye.z)) : 1;
     for (let i = 0; i < veil.length; i++) {
       const m = all[i]; let want = 0;
@@ -41,7 +41,7 @@ export class Sight {
         const x = m.x - eye.x, z = m.z - eye.z, deep = x * sx + z * sz, d = Math.hypot(x, z); let mine = false;
         for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
         if (!mine && deep > -0.6) {
-          for (const t of see) if (t) want = Math.max(want, 0.74 * blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 1.2), t.z, m.x, m.z, m.y * 2 + 0.05));
+          if (!over) for (const t of see) if (t) want = Math.max(want, 0.74 * blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 1.2), t.z, m.x, m.z, m.y * 2 + 0.05));
           want = Math.max(want, 1 - smooth(clamp01((d / far - 0.36) / 0.2))); // so close to the glass that he would fill it
         }
       }

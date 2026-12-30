@@ -11,6 +11,7 @@
 //   timing { by, on, move, how: 'early' | 'late' | 'read' }  nobody was fooled, and why
 import { startAct, setState } from './player.js';
 import { balanceOf, footing, COM_Y } from './balance.js';
+import { nameDodge } from './impact.js';
 import { G } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
 
@@ -68,5 +69,5 @@ export function beaten(sim, d, down = false) {
     const k = 0.50 + 0.35 * f.exact + 0.06 * s + 0.7 * ((c.rt.elusive ?? 70) - (d.rt.agility ?? 70)) / 100, x = c.p.x - d.p.x, z = c.p.z - d.p.z, l = hypot2(x, z) || 1, m = 1.12 * footing(d) * Math.sqrt(G / (COM_Y * d.height));
     if (k > 0.85) { fell = true; balanceOf(d); d.tipV.x = (d.v.x / (s || 1) * 0.8 - x / l * 0.6) * m; d.tipV.z = (d.v.z / (s || 1) * 0.8 - z / l * 0.6) * m; } // he wants back to where the runner went, and his feet do not
   }
-  c.burst = sim.t + 0.5; sim.emit('beat', { by: f.by, on: d.id, move: f.move, t: sim.play.t, sweet: f.grade > 1, fell, runner: true });
+  c.burst = sim.t + 0.5; sim.emit('beat', { by: f.by, on: d.id, move: f.move, t: sim.play.t, sweet: f.grade > 1, fell, runner: true }); if (fell) nameDodge(sim, c, d, f.move);
 }

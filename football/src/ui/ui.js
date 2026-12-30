@@ -31,9 +31,10 @@ import { inkOn } from './color.js';
 import { createReads } from './reads.js';
 import { createTicker } from './ticker.js';
 import { createBadges } from './badges.js';
+import { createHits } from './hits.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'strip', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow'];
+const SHEETS = ['ui', 'strip', 'moment', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow', 'hits'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -72,11 +73,11 @@ export function createUI(rootElement, bus) {
     },
   };
 
-  const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env);
+  const bug = createScorebug(env), markers = createMarkers(env), badges = createBadges(env), reads = createReads(env), controls = createControls(env), post = createPostplay(env), callouts = createCallouts(env), hits = createHits(env);
   const air = createBroadcast(), strip = createBroadcast();
   const kick = createKick(), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
-  r.hud.prepend(markers.el, badges.el, reads.el, callouts.el);
+  r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
   r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
@@ -143,6 +144,7 @@ export function createUI(rootElement, bus) {
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
     markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; reads.update(m, quiet, pins);
+    hits.update(m, covered || !!m.playSheet);
     callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
 

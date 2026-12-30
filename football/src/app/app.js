@@ -24,6 +24,7 @@ import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
 import { Pace, settle } from './pace.js';
+import { Impact } from './impact.js';
 
 const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
@@ -37,7 +38,7 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.manual = false;
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
 
   /** The menu comes first: it lies over the start picture (index.html) and works while everything behind it is still fetched and built. report(step) says how far it is. */
@@ -90,7 +91,7 @@ export class App {
     this.session = new Session({ motion: this.parts.motion, home: this.teams[0].id, away: this.teams[1].id, ...options });
     Object.assign(this.session.sim.env, this.world.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world.weather || s.weather }, true);
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
-    this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open();
+    this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open(); this.impact.open();
     this.hud.m.teams = this.teams;
   }
   /** The computer against itself behind the title screen. */
@@ -201,7 +202,7 @@ export class App {
     if (cmd && !busy && !this.paused) { if ((this.replay || this.show.scene) && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; if (this.settings.autoSprint) cmd.sprint = 1; sim.setUser(cmd); }
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
     if (!still && !this.paused && !this.film && !this.replay && !(this.show.scene && !['playcall', 'coin', 'final'].includes(sim.game.phase))) {
-      this.acc += dt * this.speed * this.haste(dt) * (this.linger > 0 ? 0.35 : 1); this.linger -= dt; let n = 0;
+      this.acc += dt * this.speed * this.haste(dt) * this.impact.step(dt) * (this.linger > 0 ? 0.35 : 1); this.linger -= dt; let n = 0;
       while (this.acc >= TICK && n++ < 16) { this.acc -= TICK; this.tick(); }
       if (this.acc > TICK) this.acc = 0;
     }
@@ -231,15 +232,14 @@ export class App {
     this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0, strap: 'open' }));
   }
   onEvent(e, sim) {
-    const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud;
+    const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud; this.impact.event(e, sim);
     this.extras.react(e, sim); if (this.screen === 'game' && sim.settings.user !== null) this.input?.feel(e, sim, this.userId);
     if ((e.type === 'timing' || e.type === 'beat' && e.runner) && e.by === this.userId && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
-      if ((e.impulse > 330 || (e.impulse > 210 && sim.game.phase === 'dead')) && this.screen === 'game') hud.pin('hit', 'Hit force', Math.round(e.force || e.impulse / 0.12 / 4.448).toLocaleString('en-US'), 'lb', 2400, { x: e.x, y: 1.9, z: e.z }, 1.5, sim.t);
     } else if (e.type === 'tackle') this.fx.scuff(P(e.on).x, P(e.on).z, 0, 0, 0.9);
-    else if (e.type === 'catch' && this.screen === 'game') { const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
-    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); else if (e.type === 'flag' && !e.dead) this.ui?.toast('Flag on the play', 1.6); }
+    else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
+    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); }
     if (e.type === 'snap' && this.screen === 'game' && sim.play.offTeam !== sim.settings.user) this.gave = 0; // he plays it after all
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
     const w = { touchdown: 'touchdown', sack: 'sack', intercept: 'turnover', recover: 'turnover', drop: 'groan', kickoff: 'kickoff', fieldgoal: 'score' }[e.type]; if (w) this.world.react?.(w, e);
@@ -253,7 +253,7 @@ export class App {
     athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
-    this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx);
+    this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
 
     const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film ? sim.players[this.userId] : null, mine = game && sim.settings.user === sim.play.offTeam;
     this.show.painted(sim.game, sim.play, this.words);
@@ -264,7 +264,7 @@ export class App {
       this.paint.draw(s, this.where, { time: this.time, dt, user: me, ballAt: b.p, eyes: film ? L.eyes : game && mine, zones: film ? L.zones : game && !mine && pre && this.settings.art !== false, routes: film ? (L.routes ? 1 : 0) : art, openness: film && L.eyes ? s?.open : null, extra: this.school.on ? this.taught : null });
     }
     if (!athletes.veil && game && !film && sim.game.phase !== 'live') athletes.see(director.veil, () => this.post.compile?.()); // nobody stands in the lens
-    this.fx.update(film ? 0 : dt); athletes.update(this.camera);
+    this.fx.update(film ? 0 : dt * Math.max(0.3, this.impact.rate)); athletes.update(this.camera);
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game });
     this.after(dt, director.yaw, ex, home);
@@ -274,7 +274,7 @@ export class App {
   after(dt, yaw, ex = 0.2, home = 1) {
     const { session } = this, sim = session.sim, A = this.heard, cam = this.camera.position; A.sim = sim; A.excitement = ex; A.homeBias = home; A.phase = sim.game.phase; A.down = sim.game.down; A.screen = this.screen; A.quiet = !!this.film || this.paused; A.paused = this.paused; A.film = this.film || this.replay || null; A.camera.x = cam.x; A.camera.y = cam.y; A.camera.z = cam.z; A.camera.yaw = yaw; this.audio?.update(dt, A);
     this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice, menu: this.settings.commentary === 'voice' && !this.film && (this.screen === 'title' || this.paused) });
-    const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; model.scene = !!this.show.scene; if (model.scene) model.choice = null; this.ui?.update(model, dt);
+    const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; model.scene = !!this.show.scene; model.hits = this.impact.model(this.hud); if (model.scene) model.choice = null; this.ui?.update(model, dt);
   }
   excitement(sim) {
     const g = sim.game, c = sim.carrier(), gain = c && c.ai.runner ? Math.max(0, (c.p.z - sim.play.losZ) * sim.play.dir / YD) : 0;

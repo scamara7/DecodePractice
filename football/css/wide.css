@@ -49,6 +49,8 @@
 [data-layout=wide] .res-act { grid-area: act; justify-content: flex-end; background: rgba(12, 13, 16, .9); }
 [data-layout=wide] .res-act .btn, [data-layout=wide] .res-act .btn.flag { flex: none; min-height: 2.6rem; padding: 0 .85rem; background: none; color: var(--paper); font-size: 1rem; font-weight: 700; font-stretch: 94%; border: 0; }
 [data-layout=wide] .res-act .btn .ic { width: 1.2rem; height: 1.2rem; }
+[data-layout=wide] .result.brief.show { grid-template: 'head act' auto / minmax(0, 1fr) auto; background: var(--slab); box-shadow: var(--edge), var(--lift); } [data-layout=wide] .brief :is(.res-head, .res-act) { background: none; box-shadow: none; } [data-layout=wide] .brief .res-act { align-items: stretch; }
+[data-layout=wide] .res-num { align-self: stretch; min-width: 5.2rem; clip-path: polygon(0 0, 100% 0, calc(100% - .85rem) 100%, 0 100%); }
 [data-layout=wide] .res-act .btn.flag { order: 9; background: var(--flag); color: var(--ink); padding: 0 1.3rem; }
 
 [data-layout=wide] .air { left: var(--bug-x); right: auto; bottom: var(--over); width: var(--bug-w); }
@@ -66,10 +68,6 @@
 [data-layout=wide] .air-match { display: flex; } [data-layout=wide] .air-match > div { flex: 1; padding: 1.1rem 1.6rem; gap: 1.3rem; }
 [data-layout=wide] .air-match svg { width: 6rem; height: 6rem; } [data-layout=wide] .air-match h3 { font-size: 2.9rem; } [data-layout=wide] .air-match p { font-size: 1.35rem; } [data-layout=wide] .air-match i { font-size: 1.05rem; }
 [data-layout=wide] .air-place { padding: .6rem 1.6rem .65rem; font-size: 1.1rem; background: #0b0c0e; }
-
-/* A touchdown does not black out the picture: the bar itself shouts it. */
-[data-layout=wide] .moment { inset: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); height: 4.6rem; box-shadow: var(--lift); }
-[data-layout=wide] .moment b { font-size: 3.4rem; font-stretch: 116%; letter-spacing: -.01em; }
 
 /* ---- receivers: the button that throws to him, a ring that closes as he comes open, a name for the one he looks at ---- */
 .mk-bt, .mk-who, .prog { display: none; }

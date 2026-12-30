@@ -10,6 +10,7 @@ import { balanceOf, clearBalance, footing, offFeet, shove, stepBalance } from '.
 import { Body, PART, JOINT, stepBodies } from './body.js';
 import { giveWay } from './blocks.js';
 import { beaten, lost, slipped } from './timing.js';
+import { nameHit, nameTruck, nameFlip, pounds } from './impact.js';
 import { makeWorldPose, fk, makePose, B } from '../anim/skeleton.js';
 import { qAxis } from '../core/math.js';
 
@@ -136,12 +137,12 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   if (c.p.y > 0.45 && !low) q *= 0.5; else if (c.p.y > 0.35 && low) return whiff(sim, d);
   const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * 1.12 * pad * (1 - 0.5 * arm) * glance;
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
-  if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: J / 0.085 / 4.448, x, y: h, z, big });
+  if (J > 45) sim.emit('hit', { a: d.id, b: c.id, impulse: J, force: pounds(J), x, y: h, z, big });
   loosen(sim, d, c, J, hard, L.style === 'strip');
   c.touched = sim.t; c.touchedBy = d.id;
   // whose hit is it? the momentum both bring along the line between them, and whose pads are under the other's
   const pd = Math.max(0, d.v.x * nx + d.v.z * nz) * d.mass, pc = -(c.v.x * nx + c.v.z * nz) * c.mass, edge = clamp((pd - pc) / (pd + Math.abs(pc) + 80) + 0.8 * (shC - shD) + (c.mv && c.mv.name === 'truck' ? -0.35 - (move === 'truck' ? 0.12 * dupe : 0) : 0), -1, 1);
-  const H = { J, nx, nz, h, q, edge, side: clamp(side, -0.45, 0.45), lx: L.z, lz: -L.x, lift: clamp(0.95 + 1.4 * (shC - shD), 0.5, 1.4), low: low || !!L.legs };
+  const H = { J, closing, x, z, nx, nz, h, q, edge, side: clamp(side, -0.45, 0.45), lx: L.z, lz: -L.x, lift: clamp(0.95 + 1.4 * (shC - shD), 0.5, 1.4), low: low || !!L.legs };
   // would this take him off his feet at once? then let the bodies collide for real. Hit in the legs his feet stop and the rest of him goes on
   const wc = J / c.mass, share = clamp(0.5 + (h / (0.56 * c.height) - 1) * 0.95, -0.35, 1), stay = footing(c), jolt = offFeet2(c, nx * wc * share, nz * wc * share) / stay / (move === 'truck' ? 1 + 0.3 * dupe : 1);
   if (edge < TRUCK.edge && J > TRUCK.J && jolt < TRUCK.jolt && !H.low && c.p.y < 0.2 && !(c.holds && c.holds.length)) return trample(sim, d, c, H);
@@ -164,7 +165,8 @@ const TRUCK = { edge: -0.28, J: 200, jolt: 1.35, keep: 0.38 };
 function blast(sim, d, c, H) {
   const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), more = (0.06 + 0.36 * k) * size, win = smoothstep(-0.4, 0.2, H.edge), push = H.J * (1 + more * win), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (0.35 + 0.65 * win);
   const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass);
-  hold(sim, d, c, H.q, H.h); drop(sim, c, 'hit', apart > 0.9 && !H.low ? d : null); knock(c, H, 1, push, up, H.h - 0.5 * (1 - win)); knock(d, H, -1, back, H.J * 0.08 * (1 - win), H.h);
+  hold(sim, d, c, H.q, H.h); drop(sim, c, 'hit', apart > 0.9 && !H.low ? d : null); 
+  knock(c, H, 1, push, up, H.h - 0.5 * (1 - win)); knock(d, H, -1, back, H.J * 0.08 * (1 - win), H.h); nameHit(sim, d, c, H, up / c.mass);
 }
 /**
  * The push of a collision on one of the two: dir 1 the runner, -1 the tackler. Off his middle it turns him about himself as well; a
@@ -177,7 +179,7 @@ function knock(e, H, dir, push, up, h) {
 function trample(sim, d, c, H) {
   const size = sizeOf(sim), k = clamp01((H.J - 200) / 380); if (d.engaged) release(d); makeBody(sim, d); setState(d, 'falling'); d.hurry = 1.1; d.body.relax(0.12); d.body.daze = 0.3; knock(d, H, -1, H.J * (1 + (0.1 + 0.4 * k) * size), H.J * (0.08 + 0.16 * k) * size, H.h);
   c.v.x += H.nx * H.J * TRUCK.keep / c.mass; c.v.z += H.nz * H.J * TRUCK.keep / c.mass; balanceOf(c); c.tipV.x += H.nx * H.J * 0.16 / c.mass; c.tipV.z += H.nz * H.J * 0.16 / c.mass; c.over = d.id; if (!c.mv) startAct(c, 'truck', 0.5);
-  sim.emit('breakTackle', { by: c.id, from: d.id, how: 'truck' }); beaten(sim, d, true);
+  sim.emit('breakTackle', { by: c.id, from: d.id, how: 'truck' }); nameTruck(sim, c, d, H); beaten(sim, d, true);
 }
 
 function take(sim, d, c, q, h) { c.touched = sim.t; c.touchedBy = d.id; hold(sim, d, c, q, h || 1.0); }
@@ -351,6 +353,7 @@ function bodies(sim, dt) {
   for (const b of active) {
     const e = b.e; b.where(e.p); e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
     if (b.work) struggle(sim, e, b, dt);
+    if (!b.over && b.X[1] - b.X[4] > 0.12 && b.com.y > 0.5) { b.over = true; nameFlip(sim, e); }   // his hips are above his shoulders
     if (b.daze > 0 && (b.daze -= dt) <= 0) { if (b.down) b.sorted = false; else brace(b, e); } // for a moment he is a doll, then he remembers the ground
     if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); limpArms(b, e); }          // the ground took over
     if (e.hasBall && !sim.play.dead) {

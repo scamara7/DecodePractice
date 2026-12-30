@@ -15,7 +15,7 @@ export const TICK = { look: 1, nextRead: 1, prevRead: 1, switch: 1, chargeStart:
 export function feelOf(e, sim, me, team) {
   const by = sim.players[e.by];
   if (e.type === 'hit') { if (e.a !== me && e.b !== me) return null; const k = clamp01(e.impulse / 620); return k < 0.08 ? null : [k, 0.25 + 0.6 * k, 90 + 190 * k]; }
-  if (e.type === 'impact') return e.by === me || e.on === me ? [0.75 + 0.25 * e.big, 0.9, 220 + 160 * e.big] : null;
+  if (e.type === 'impact') return e.on === me || e.by === me ? [0.6 + 0.4 * e.big, 0.5 + 0.5 * e.big, 160 + 240 * e.big] : null; // a hit that has a name
   if (e.type === 'firstDown') return sim.play.offTeam === team ? [0.12, 0.70, 55, 3] : null; // three quick ones: the chains move
   if (e.type === 'throw') return e.by === me || by?.team === team ? [0.10 + 0.35 * clamp01((e.speed - 14) / 13), 0.45, 80] : null; // the harder the throw the heavier
   if (e.type === 'handoff') return e.to === me || e.by === me ? [0.15, 0.50, 70] : null;

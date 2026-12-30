@@ -16,7 +16,7 @@ import { startAct } from '../sim/player.js';
 import { clamp } from '../core/math.js';
 
 /** Seconds one line stays: a short list is told calmly, a long one still ends in about three. The last one, where it all led, stays longest. */
-const each = (n) => clamp(2.4 / n, 0.28, 0.7), LAST = 1.3, STOP = 0.75, SEEN = { fg: 0.9, try: 0.6 };
+const each = (rows) => clamp((rows[rows.length - 1].before ? 1.7 : 2.4) / rows.length, 0.21, 0.7), LAST = 1.3, STOP = 0.75, SEEN = { fg: 0.8, try: 0.6 };
 
 /**
  * Go on without the field, from the situation of the game.
@@ -30,7 +30,7 @@ export function tell(g, what = null, stop = null) {
   });
   credit(g, r); const end = r.end, D = r.drives[0], last = rows[rows.length - 1], P = { rows, i: -1, t: 0, end, team: t, from: g.quarter, plays: D.plays, yards: D.yards, out: '' };
   if (last) last.points = [r.score[0] - g.score[0], r.score[1] - g.score[1]];
-  for (const x of rows) { if (x.how === 'fg') x.before = `Field goal from ${x.y}`; else if (x.how === 'try' && !x.two) x.before = 'Extra point'; x.text = words(sim, x, g.mine(t)); x.at = x.how === 'try' ? '' : `${NTH[x.down]} & ${x.togo >= x.ytg - 0.5 ? 'goal' : x.togo}, ${spot(sim, t, x.ytg)}`; }
+  for (const x of rows) { if (x.how === 'fg') x.before = `Field goal from ${x.y}`; else if (x.how === 'try' && !x.two && g.mine(t)) x.before = 'Extra point'; /* (theirs is told, he waits for his ball) */ x.text = words(sim, x, g.mine(t)); x.at = x.how === 'try' ? '' : `${NTH[x.down]} & ${x.togo >= x.ytg - 0.5 ? 'goal' : x.togo}, ${spot(sim, t, x.ytg)}`; }
   if (g.drive && t === g.drive.team && !what) { g.drive.plays += D.plays; g.drive.yards += D.yards; if (!end.stopped) g.drive.result = D.result; }
   P.over = !end.stopped && g.quarter <= 4 && (end.done || end.q > 4 || g.quarter <= 2 && end.q > 2); // time ran out on them
   P.out = end.stopped ? '' : P.over ? (g.quarter <= 2 ? 'That is the half' : 'Time runs out') : g.quarter > 4 ? '' : `${g.mine(end.poss) ? 'Your' : `${sim.teams[end.poss].abbr}`} ball at ${spot(sim, end.poss, end.ytg, 'the ')}`;
@@ -51,7 +51,7 @@ function step(g) {
 }
 export function stepPaper(g, dt) {
   const P = g.paper, n = P.rows.length, last = P.i >= n - 1, x = P.rows[P.i]; P.t += dt; if (P.kick && P.t >= FOOT) away(g, P, x); if (x.before && !x.known && P.t >= x.wait) pay(g, x);
-  if (P.t < (x.before ? x.wait + SEEN[x.how] : last ? (P.end.stopped ? STOP : LAST) : each(n))) return; if (last) finish(g); else step(g);
+  if (P.t < (x.before ? x.wait + SEEN[x.how] : last ? (P.end.stopped ? STOP : g.mine(P.team) ? 1 : LAST) : each(P.rows))) return; if (last) finish(g); else step(g);
 }
 /** He has seen enough: straight to the end of the story, and once more: on. */
 export function hurryPaper(g) { const P = g.paper; if (P.i >= P.rows.length - 1) { if (P.t > 0.15) finish(g); return; } while (P.i < P.rows.length - 1) step(g); P.t = 0.5; }

@@ -1,5 +1,5 @@
 // Tap, snap, play, hit, next. Counts taps and seconds of a quick game the way a person has them: he needs 0.6 seconds to look at the
-// cards and 0.6 more for his thumb. The seconds are the simulation's; on the screen a quick game runs 1.15 times as fast (src/app/app.js).
+// cards and 0.6 more for his thumb. The seconds are the simulation's; on the screen a quick game runs FAST times as fast (src/app/app.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../src/sim/sim.js';
@@ -7,7 +7,7 @@ import { OFFENSE, DEFENSE, DEF } from '../src/football/playbook/index.js';
 import { playCard, callCard } from '../src/app/cards.js';
 import { firstSteps } from '../src/football/advice.js';
 
-const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6;
+const D = 1 / 60, HIM = 0, EYE = 0.6, THUMB = 0.6, FAST = 1.15;
 const quick = (seed, o = {}) => new Sim({ seed, home: 'POR', away: 'ORL', settings: { user: HIM, auto: false, quarterLen: 120, difficulty: 'pro', quick: true, defense: 'big', ...o } });
 
 /**
@@ -48,14 +48,14 @@ test('Between plays: the cards are there before two and a half seconds are over,
 });
 
 test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
-  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => { if (x.what !== 'told' || told[i - 1]?.what === 'told') return []; const n = told.slice(i + 1).find((y) => y.what === 'cards'); return n ? [n.at - x.at] : []; });
-  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 7.5 && mean(waits) < 5.5, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
+  const told = person(quick(3, { defense: 'none' }), { most: 260 }), waits = told.flatMap((x, i) => { if (x.what !== 'told' || told[i - 1]?.what === 'told') return []; const n = told.slice(i + 1).find((y) => y.what === 'cards'); return n ? [(n.at - x.at) / FAST] : []; });
+  assert.ok(waits.length >= 3, `${waits.length} drives`); assert.ok(most(waits) < 7.2 && mean(waits) < 5.2, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');
   const big = person(quick(3), { most: 300 }).filter((x) => x.what === 'cards' && !x.mine); assert.ok(big.length >= 2, 'he does defend'); assert.ok(big.every((x) => x.down >= 3 || x.ytg <= 20.5), 'third and fourth down, or inside the twenty');
   const sim = quick(4, { defense: 'all' }), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' && G.possession !== HIM }); assert.equal(g.phase, 'playcall'); const from = sim.t; g.giveBack(); person(sim, { stop: (G) => G.phase === 'playcall' && G.possession === HIM }); assert.ok(sim.t - from < 7.5, `one tap, and it is his ball ${(sim.t - from).toFixed(1)} s later`);
 });
 
 test('A quick game lasts six to eight minutes, has a half and an end, and overtime gives each side one drive', () => {
-  for (const seed of [1, 6]) { const sim = quick(seed), log = person(sim), min = log[log.length - 1].at / 60 / 1.1, own = log.filter((x) => x.what === 'snap' && x.mine).length; assert.equal(sim.game.phase, 'final'); assert.ok(min > 4.5 && min < 8.5, `${min.toFixed(1)} minutes`); assert.ok(own >= 15, `${own} plays of his own`); }
+  for (const seed of [1, 6]) { const sim = quick(seed), log = person(sim), min = log[log.length - 1].at / 60 / FAST, own = log.filter((x) => x.what === 'snap' && x.mine).length; assert.equal(sim.game.phase, 'final'); assert.ok(min > 4.5 && min < 8.5, `${min.toFixed(1)} minutes`); assert.ok(own >= 15, `${own} plays of his own`); }
   const sim = quick(8), g = sim.game; person(sim, { stop: (G) => G.phase === 'playcall' }); g.quarter = 4; g.clock = 0.5; g.score[0] = g.score[1] = 10;
   const log = person(sim, { most: 400 }), extra = []; for (const x of log) if ((x.what === 'cards' || x.what === 'told') && extra[extra.length - 1] !== x.mine) extra.push(x.mine); assert.equal(g.phase, 'final'); assert.ok(g.quarter > 4, 'there was an overtime'); assert.ok(g.untimed() && g.clock === 0, 'without a clock'); assert.ok(extra.includes(false) && extra.includes(true), 'both had the ball');
 });

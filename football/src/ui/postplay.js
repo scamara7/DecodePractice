@@ -35,7 +35,7 @@ export function createPostplay(env) {
         const y = typeof res.yards === 'number' ? Math.round(res.yards) + 0 : res.yards; // rounded first: there is no minus nothing
         const fig = typeof y === 'number' ? `<b class="res-fig n">${y > 0 ? '+' : y < 0 ? '−' : ''}${Math.abs(Math.round(y))}</b>` : res.tone === 'flag' ? '<i class="stripes"></i>' : '';
         const star = res.tone === 'big' && !why && res.who; // the word has filled the picture: now it is about him, and what he has done today
-        c.head(star ? `<b class="res-num n">${star.num}</b><div><h2>${esc(star.name)}</h2><p>${esc(star.line)}</p></div>` : `${fig}<div><h2>${esc(res.title)}</h2>${res.detail ? `<p>${esc(res.detail)}</p>` : ''}</div>`);
+        c.head(star ? `<b class="res-num n">${star.num}</b><div><h2>${esc(star.name)}</h2><p>${esc(star.line)}</p></div>` : `${fig}<div><h2>${esc(res.title)}</h2>${res.detail ? `<p>${esc(!why && res.up || res.detail)}</p>` : ''}</div>`);
         const g = (res.gauges || []).slice(0, 3);
         c.gauges(g.map((x) => gaugeHTML(x)).join('')); c.hasG(g.length > 0);
         c.who(res.who ? `<b class="n" style="background:${m.teams[res.who.team ?? 0].colors.primary};color:${m.teams[res.who.team ?? 0].colors.onPrimary}">${res.who.num}</b><span>${esc(res.who.name)} <i>${esc(res.who.line)}</i></span>` : ''); c.hasW(!!res.who);

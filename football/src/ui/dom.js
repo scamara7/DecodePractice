@@ -26,6 +26,16 @@ export function textCell(el) {
   return (v) => { if (v !== last) { last = v; el.textContent = v; writes++; } };
 }
 
+/** A number that rolls on like a counter when it changes: only transform moves, and only then. */
+export function rollCell(el) {
+  let last;
+  return (v, roll = true) => {
+    if (v === last) return; const was = last; last = v; writes++;
+    if (was === undefined || !roll) { el.innerHTML = `<b>${esc(v)}</b>`; return; }
+    el.innerHTML = `<b class="roll"><i>${esc(was)}</i><i>${esc(v)}</i></b>`;
+  };
+}
+
 export function htmlCell(el) {
   let last;
   return (v) => { if (v !== last) { last = v; el.innerHTML = v; writes++; return true; } return false; };

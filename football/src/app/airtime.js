@@ -15,10 +15,20 @@ export function lineOf(r, lead = '') {
   const i = L.findIndex((x) => x[0] === lead); return (L[i >= 0 ? i : 0] || ['', ''])[1];
 }
 
-/** A lower third for a man on the field. */
+/** The same as two or three large figures with a word under each. */
+export function cellsOf(r, lead = '') {
+  const L = [], w = (v, one, many = one + 's') => [v, v === 1 ? one : many];
+  if (r.att) L.push(['pass', [`${r.cmp}/${r.att}`, 'passes'], w(R(r.passYds), 'yard'), r.passTD ? w(r.passTD, 'touchdown') : r.int ? w(r.int, 'interception') : null]);
+  if (r.car) L.push(['run', w(r.car, 'carry', 'carries'), w(R(r.rushYds), 'yard'), r.rushTD && w(r.rushTD, 'touchdown')]);
+  if (r.rec) L.push(['catch', w(r.rec, 'catch', 'catches'), w(R(r.recYds), 'yard'), r.recTD && w(r.recTD, 'touchdown')]);
+  if (r.tkl || r.sack || r.pick || r.pd) L.push(['def', r.tkl && w(r.tkl, 'tackle'), r.sack && w(r.sack, 'sack'), r.pick ? w(r.pick, 'interception') : r.pd && [r.pd, 'broken up']]);
+  const i = L.findIndex((x) => x[0] === lead); return (L[i >= 0 ? i : 0] || ['']).slice(1).filter(Boolean);
+}
+
+/** A lower third for a man on the field: what he has done today, or how good he is while there is nothing to tell yet. */
 export function lower(sim, id, lead) {
-  const e = sim.players[id]; if (!e) return null; const r = rowOf(sim.game.box, e), t = sim.teams[e.team];
-  return { type: 'lower', team: e.team, num: e.num, name: `${e.first} ${e.last}`, sub: `${POS[e.pos] || e.pos}, ${t.city || t.name}`, line: lineOf(r, lead) };
+  const e = sim.players[id]; if (!e) return null; const r = rowOf(sim.game.box, e), t = sim.teams[e.team], cells = cellsOf(r, lead);
+  return { type: 'lower', team: e.team, num: e.num, first: e.first, last: e.last, name: `${e.first} ${e.last}`, sub: `${POS[e.pos] || e.pos}, ${t.city || t.name}`, line: lineOf(r, lead), cells: cells.length ? cells : [[R(overall(e.entry)), 'overall']] };
 }
 const POS = { QB: 'Quarterback', HB: 'Running back', FB: 'Fullback', WR: 'Receiver', TE: 'Tight end', T: 'Tackle', G: 'Guard', C: 'Center', DE: 'Defensive end', DT: 'Defensive tackle', OLB: 'Linebacker', MLB: 'Linebacker', CB: 'Cornerback', FS: 'Safety', SS: 'Safety', K: 'Kicker', P: 'Punter' };
 
@@ -39,7 +49,7 @@ const full = (sim, r) => { const m = sim.rosters[r.team].men.find((q) => q.num =
 export function playerOfGame(sim) {
   const best = decider(sim.game); if (!best) return null;
   const v = { pass: best.passYds * 0.045 + best.passTD * 4, run: best.rushYds * 0.1 + best.rushTD * 5, catch: best.recYds * 0.1 + best.recTD * 5, def: best.tkl * 0.8 + best.sack * 3.5 + best.pick * 6 }, lead = Object.keys(v).sort((a, b) => v[b] - v[a])[0];
-  return { type: 'lower', team: best.team, num: best.num, name: full(sim, best), sub: 'Player of the game', line: lineOf(best, lead) };
+  const m = sim.rosters[best.team].men.find((q) => q.num === best.num); return { type: 'lower', team: best.team, num: best.num, first: m?.first, last: m?.last, name: full(sim, best), sub: 'Player of the game', line: lineOf(best, lead), cells: cellsOf(best, lead) };
 }
 /** The better men a team has on the field, best first: the ball carriers, the passer and the men who chase them. */
 export function starsOf(sim, team, count) {

@@ -20,15 +20,17 @@ The title stands within two seconds of opening, everywhere. Nothing is built, un
 
 What comes first, and why it is fast now:
 
-1. `index.html` alone shows the stadium (a picture of 40 KB made by `tools/still.mjs`) and the name of the game. No script needed.
-2. `src/main.js` loads what the menu needs, 1.0 s after opening the menu can be used. A line under the title says how far the rest is.
+1. `index.html` alone shows the stadium (one of four pictures of 37 to 75 KB, by the shape of the window, made by `tools/still.mjs`)
+   and the name of the game. No script needed.
+2. `src/main.js` loads what the menu needs. A second after opening the menu can be used; a line under it says how far the rest is.
 3. Beside the menu, in small steps with a breath in between: models, cloth, sounds (unpacked in a worker, `src/core/beside.js`),
    then every shader is named to the driver at once, and each one paints a small picture nobody sees as soon as it stands
-   (`src/app/warm.js`). What only close men need comes last, while the game is already played.
+   (`src/app/warm.js`). What only close men need comes last, while the game may already be played.
 
 | Start | Before | Now | How known |
 | --- | --- | --- | --- |
-| the owner's laptop, opening to the title | 13 s, of it 6.8 s building 52 shaders and 4.1 s drawing with each for the first time | not measured yet; the title no longer waits for any of it | measured (speed notes) |
+| the owner's laptop, opening to the title | 13 s, of it 6.8 s building 52 shaders and 4.1 s drawing with each for the first time | the notes of the next visit will say | measured (speed notes) |
+| the same start played through here, with a driver that takes as long for each shader as the laptop does: menu / living stadium / finest paint of the men | not timed | 0.9 s / 3.9 s / 7.1 s; the page never stands still for a shader | timed |
 | low tier, processor slowed four times, 20 Mbit line, painting left out: first picture / menu / living stadium | 21.1 s for all of it | 0.7 s / 1.0 s / 12.4 s | timed |
 | the same at full processor speed: menu / living stadium | not timed | 1.0 s / 3.6 s | timed |
 | what the living stadium waits for | 12.5 MB, all of it | 5.6 MB of 11.1 MB | counted |
@@ -46,7 +48,7 @@ takes about 3.3 times as long as the owner's laptop.
 | all of the men, both halves | | | 16.0 s | 5.4 s |
 | everything else (field, stadium, crowd, sky, passes) | | | 6.8 s | 2.6 s |
 | together, on the bench | | | 22.8 s | 8.0 s |
-| together, on the laptop | | | 6.8 s (measured) | about 2.4 s (counted) |
+| together, on the laptop | | | 6.8 s (measured) | about 2.5 s (counted), several side by side |
 
 Rules that came out of it:
 
@@ -110,9 +112,14 @@ Half-size faces, arms and folds are used below the high tier; pictures are throw
 real picture is timed behind the menu, and what worked is remembered for the next visit. In the game the governor trades
 resolution for frame rate, never below `least`; when even that is not enough the next tier down is taken at a quiet moment.
 
+A screen with one pixel for each pixel of the page, like the owner's, shows every bit of softness. There the picture is not painted
+smaller at the start unless a tenth less is not enough, and a machine that would need less than 85 % of the size starts with the
+lighter tier at full size; in the game the governor stops at 70 %. On phones, with two or three pixels each, it may go to 55 %.
+
 ## Rules for shaders on phones
 
-* 16 pictures and 15 vectors per shader is what WebGL 2 promises, 13 is what we aim at. `tools/limits.mjs` checks.
+* 16 pictures and 15 vectors per shader is what WebGL 2 promises. The most any shader here takes is 12 and 11; `tools/limits.mjs`
+  stops at 14 and 12.
 * No `flat` varyings (they break on some Mali drivers), whole numbers travel as float and are read with `int(v + .5)`.
 * No `fwidth`, no `dFdx`, no automatic mip level inside an `if` that differs from pixel to pixel.
 * No draw call, no target and no pass more than needed: an iPhone's chip works in tiles, each switch of target writes them out.

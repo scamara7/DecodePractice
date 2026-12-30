@@ -9,7 +9,7 @@
 import { open } from './shoot.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
-const LIMIT = { pixel: 16, corner: 16, both: 32, vectors: 15, values: 16, flat: 0 }, MEN = 11;
+const LIMIT = { pixel: 14, corner: 8, both: 20, vectors: 12, values: 16, flat: 0 }, MEN = 11;      // a little under what is promised: where we stand now, so that nobody creeps back up unseen
 
 /** Runs in the page: what every program of the renderer really uses. */
 function measure() {

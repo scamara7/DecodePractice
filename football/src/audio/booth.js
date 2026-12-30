@@ -18,7 +18,7 @@ export class Booth {
   rnd() { let x = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }
   /** A new game: forget everything except the lines used lately. */
   reset(game) {
-    this.game = game; this.queue.length = 0; this.said = this.said || new Map(); this.rules = new Map(); this.n = 0; this.phase = ''; this.done = true; this.lead = -1; this.driveSeen = null; this.quietB = 0; this.last = ''; this.opened = false; this.closed = false; this.live = { deep: false, open: false, gone: false, t: -9 }; this.noted = new Set(); this.heard = new Map(); this.deepAt = -9; this.whistleAt = -1; this.pace = 99;
+    this.game = game; this.queue.length = 0; this.said = this.said || new Map(); this.rules = new Map(); this.n = 0; this.phase = ''; this.done = true; this.lead = -1; this.driveSeen = null; this.quietB = 0; this.last = ''; this.opened = false; this.closed = false; this.live = { deep: false, open: false, gone: false, t: -9 }; this.noted = new Set(); this.heard = new Map(); this.deepAt = -9; this.whistleAt = -1; this.pace = 99; this.linedAt = -1; this.room = [2.2, 2.2];
     this.mem = { pair: new Map(), pd: new Map(), drops: new Map(), streak: [0, 0], cold: [0, 0], calls: [new Map(), new Map()] };
   }
 
@@ -53,7 +53,8 @@ export class Booth {
     let k = -1, low = 1e9; for (let i = 0; i < lines.length; i++) { const x = lines[i]; if (typeof x === 'string' && BROKEN.test(x)) continue; const s = (this.said.get(name + i) || 0) + this.rnd() * 0.9 + (this.heard.has(name + i) ? 1.5 : 0); if (s < low) { low = s; k = i; } }
     if (k < 0) return ''; this.said.set(name + k, (this.said.get(name + k) || 0) + 1); this.heard.set(name + k, this.n); this.rules.set(name, this.n); return lines[k];
   }
-  scene(name, x, delay = 0, life = 5, pri = 1) { const s = this.vary('scene.' + name, SCENES[name](x)); if (!s) return; let d = delay; for (const [who, text] of s) { if (this.say(who, text, pri, d, life + (d - delay))) d += saying(text) + 0.25; } }
+  /** room: only what can be said in so many seconds, or nothing. */
+  scene(name, x, delay = 0, life = 5, pri = 1, room = 99) { const all = SCENES[name](x), s = this.vary('scene.' + name, room > 20 ? all : all.map((l) => (delay + l.reduce((n, [, w]) => n + saying(w), 0) < room ? l : 'NaN'))); if (!s) return; let d = delay; for (const [who, text] of s) { if (this.say(who, text, pri, d, life + (d - delay))) d += saying(text) + 0.25; } }
 
   // ---- watching --------------------------------------------------------------------------------------------------------
   /** Once per tick of the simulation, with the events of that tick. */
@@ -66,8 +67,8 @@ export class Booth {
   }
   onPhase(sim) {
     const g = sim.game;
-    if (g.phase === 'live') { if (this.done && (!this.watch.snap || this.watch.snap.t < sim.t - 0.05)) this.watch.start(sim); this.done = false; this.drop(1); this.live.deep = this.live.open = this.live.gone = this.live.ret = false; }
-    else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
+    if (g.phase === 'live') { const o = sim.play.offTeam; if (this.linedAt >= 0 && !sim.play.special) this.room[o] = this.room[o] * 0.5 + Math.min(6, this.t - this.linedAt) * 0.5; this.linedAt = -1; if (this.done && (!this.watch.snap || this.watch.snap.t < sim.t - 0.05)) this.watch.start(sim); this.done = false; this.drop(1); this.live.deep = this.live.open = this.live.gone = this.live.ret = false; }
+    else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
     this.opened = true; const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));
@@ -99,13 +100,13 @@ export class Booth {
   score(sim) { const S = sim.game.score, a = S[0] >= S[1] ? 0 : 1; return S[0] === S[1] ? S[0] ? `${num(S[0])} all` : 'no score' : `${sim.teams[a].city} ${S[a]}, ${sim.teams[1 - a].city} ${S[1 - a]}`; }
   stops(sim) { const g = sim.game, S = g.score, b = S[0] === S[1] ? g.possession : S[0] < S[1] ? 0 : 1, n = g.timeouts[b]; return `${sim.teams[b].city} has ${n ? `${num(n)} timeout${n === 1 ? '' : 's'}` : 'no timeouts'}. ${n ? 'That is plenty if they are careful.' : 'The sideline is the only friend they have.'}`; }
 
-  /** The men who line up, before the snap. */
+  /** The men who line up, before the snap. They take as long as they took the last few times, and he has to be done by then. */
   before(sim) {
     const g = sim.game, p = sim.play, o = p.offTeam, T = sim.teams; if (p.special || p.quick || g.trying !== null || sim.settings.fast && !this.log) return; const tg = Math.max(1, Math.round(g.toGoYards())), goal = Math.abs(g.first) >= 45.7;
     if (g.drive && g.drive !== this.driveSeen) { this.driveSeen = g.drive; if (this.rnd() < 0.7) return this.drive(sim, g.drive); return; }
-    if (g.down === 4) return this.scene('fourth', { tg: goal ? 'goal' : num(tg) }, 0.1, 2.5);
-    if (g.down === 3 && o === 1 && g.quarter >= 2 && tg >= 3 && this.rnd() < 0.22) return this.scene('thirdHome', { next: `third and ${goal ? 'goal' : num(tg)}` }, 0.2, 1.5);
-    if (g.down === 1 && goal && !this.noted.has(g.drive) && this.rnd() < 0.6) { this.noted.add(g.drive); this.scene('goal', { O: T[o].city, ten: tg <= 10 }, 0.1, 1.5); }
+    const room = this.room[o] + 0.3; if (g.down === 4) return this.scene('fourth', { tg: goal ? 'goal' : num(tg) }, 0.1, 2.5, 1, room);
+    if (g.down === 3 && o === 1 && g.quarter >= 2 && tg >= 3 && this.rnd() < 0.22) return this.scene('thirdHome', { next: `third and ${goal ? 'goal' : num(tg)}` }, 0.2, 1.5, 1, room);
+    if (g.down === 1 && goal && !this.noted.has(g.drive) && this.rnd() < 0.6) { this.noted.add(g.drive); this.scene('goal', { O: T[o].city, ten: tg <= 10 }, 0.1, 1.5, 1, room); }
   }
   drive(sim, D) {
     const g = sim.game, o = D.team, T = sim.teams, box = g.box, d = g.score[o] - g.score[1 - o], qb = sim.players[sim.play.qb], r = rowOf(box, qb), mine = box.drives.filter((x) => x.team === o && x !== D), prev = mine[mine.length - 1], t = box.team[o]; let back = null; for (const m of box.players.values()) if (m.team === o && m.car >= 7 && m.rushYds / m.car >= 5 && (!back || m.rushYds > back.yds)) back = { name: m.name.split(' ').slice(1).join(' '), car: m.car, yds: Math.round(m.rushYds) };
@@ -113,7 +114,7 @@ export class Booth {
     this.scene('drive', {
       O: T[o].city, On: T[o].nick, D: T[1 - o].city, n: mine.length + 1, half: g.quarter === 3 && mine.every((x) => x.q < 3), tied: d === 0, spot: D.start < 49.5 ? `their own ${Math.max(1, Math.round(D.start))}` : spot(D.start, T[o].city, T[1 - o].city), sit, last: how ? `Last time it was ${num(prev.plays)} play${prev.plays === 1 ? '' : 's'} and ${how}.` : '', Q: man(sim, qb), qb: r.att >= 6 ? `${r.cmp} of ${r.att} for ${Math.round(r.passYds)}` : '', turnovers: (t.ints || 0) + (t.fumblesLost || 0), back,
       short: D.start >= 55 && !late, need: w ? (-d > 8 ? `They need two scores, and there are ${clockWords(g.clock)} left. No more walking to the line.` : -d > 3 ? `Down ${num(-d)}. ${-d === 8 ? 'A touchdown and two gets them level' : -d === 7 ? 'A touchdown and the kick ties it' : 'A field goal does not do it, they need the end zone'}.` : `${cap(num(-d))} down, so they are playing for field goal range.`) : '',
-    }, 0.1, 3);
+    }, 0.1, 3, 1, this.room[o] + 0.3);
   }
 
   // ---- the whistle -----------------------------------------------------------------------------------------------------

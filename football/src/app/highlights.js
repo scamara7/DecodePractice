@@ -3,7 +3,7 @@
 // the side, so that one sees both men and how far he flies, and with the sun behind the camera; in a crowd
 // the men between the lens and the hit are left out. The biggest ones and touchdowns are shown from a second place.
 import { findAngle, facing, lensFor } from '../render/angles.js';
-import { makeWorldPose } from '../anim/skeleton.js';
+import { B, makeWorldPose } from '../anim/skeleton.js';
 import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp } from '../core/math.js';
 import { AGAIN } from './impact.js';
@@ -30,7 +30,7 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   const clips = [], add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, aspect, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
   // the hit: first the run-up and the flight, then the contact again from the other side, nearer and slower
   const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1, most: asked || kind !== 'hit' ? 4 : h.name === 'Sandwich' ? 3.2 : 2.4 }; // (a hit in a heap of men shows nothing: then there is no replay; to a sandwich a third man belongs)
-    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1.15 : 0.75), speed: 1, slow: { at: K + 0.22, v: 0.3, w: 0.6 } }); if (clips.length && long && (h.big > 0.75 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
+    const L = lands(tape, h.on, K + 0.1, Math.min(end, K + 1)); add({ ...two, from: K - (long ? 0.75 : 0.35), to: Math.max(K + (long ? 1.15 : 0.75), L ? L + 0.5 : 0), speed: 1, slow: { at: K + 0.15, till: L ? L + 0.12 : K + 0.25, v: 0.3, w: 0.5 } }); if (clips.length && long && (h.big > 0.75 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
 
   if (r.kick) { /* from high up, below */ } else if (kind === 'hit') strike(hit);
   else if (kind === 'turnover') {
@@ -49,6 +49,8 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   return { kind, clips, hit: clips.some((c) => c.hit) ? hit : null, facts: { throwAt: thrown?.at ?? null, from: thrown ? where(tape, thrown.at, thrown.by) : null, got: got ? { at: got.at, by: got.by } : null, contact: firstContact(tape, ev.filter((e) => e.type === 'hit' && e.at > snap), by), stopAt: stop, by, dir: sim.play.dir, sep: null } };
 }
 
+/** When he comes down: hips, chest or helmet on the grass. Until then the picture stays slow, for the landing is half of a hit. null: he stays on his feet. */
+function lands(tape, i, from, to) { for (let t = from; t < to; t += 1 / 60) { const p = tape.pose(t, i, W).p; if (Math.min(p[1], p[B.chest * 3 + 1], p[B.head * 3 + 1]) < 0.30) return t; } return null; }
 const where = (tape, t, i) => { const o = V(); tape.where(t, i, o); return o; };
 function firstContact(tape, hits, by) { const e = hits.find((h) => (h.a === by || h.b === by) && h.impulse > 60); return e ? { at: e.at, ...where(tape, e.at, by) } : null; }
 

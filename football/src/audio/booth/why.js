@@ -2,6 +2,8 @@
 // and every reason here is something the simulation measured. Same shape as calls.js: [name, weight, when, lines].
 import { num, yards, long, nth, times, cap, poss } from './words.js';
 
+/** How far he was from the next man, as one would say it: nobody up there has a tape measure. */
+const free = (d) => (d > 5 ? 'wide open' : d > 3 ? 'open' : 'a step ahead');
 const sec = (t) => (Math.round(t * 10) / 10).toFixed(1);
 const SCHEME = { insideZone: 'inside zone', outsideZone: 'outside zone', split: 'split zone', duo: 'duo', power: 'power', counter: 'counter', iso: 'iso', toss: 'toss', draw: 'draw', sneak: 'sneak' };
 const PULL = new Set(['power', 'counter']);
@@ -14,7 +16,7 @@ export const WHY = [
   ]],
   ['int.open', 92, (c) => c.int && c.X, (c) => [
     `The sad part is ${c.X} was wide open on the other side of the read.`.replace(' on the other side of the read', ''),
-    `${c.X} had ${num(c.xsep)} yards on his man. ${c.Q} never got to him.`,
+    `${c.X} was ${free(c.xsep)}. ${c.Q} never got to him.`,
   ]],
   ['int.tight', 88, (c) => c.int && c.sep < 1.5 && c.T, (c) => [
     `There was no window. ${c.T} was covered from the moment he broke.`.replace('from the moment he broke', 'when the ball left his hand'),
@@ -42,8 +44,8 @@ export const WHY = [
     `${c.B} has broken up ${num(c.pd.n)} today. He knows what is coming.`,
   ]],
   ['td.beat', 80, (c) => c.td && c.comp && c.csep > 2.2 && c.air >= 8, (c) => [
-    `${cap(num(c.csep))} yards of space. On a ${c.route} against ${c.cov}, that should never happen.`,
-    `${c.C || 'The corner'} lost him. When ${c.R} caught it, there was nobody within ${num(c.csep)} yards.`,
+    `${cap(free(c.csep))}. On a ${c.route} against ${c.cov}, that should never happen.`.replace('A step ahead', 'A step of room'),
+    `${c.C || 'The corner'} lost him. When ${c.R} caught it, there was nobody near him.`.replace('nobody near him', c.csep > 4 ? 'nobody near him' : 'a step between them'),
   ]],
   ['td.air', 74, (c) => c.td && c.comp && c.csep < 1 && c.C, (c) => [
     `${c.C} was right there. You can cover him and still lose, and that is what a good throw does.`,
@@ -59,7 +61,7 @@ export const WHY = [
     `${c.D} gave him that one. They kept everything in front and tackled.`,
   ]],
   ['missed.open', 77, (c) => (c.inc || c.stop3) && c.pass && !c.comp && c.X && !c.dropped, (c) => [
-    `Look for ${c.X} on the film. He was ${num(c.xsep)} yards clear.`,
+    `Look for ${c.X} on the film. He was ${free(c.xsep)}.`,
     `${c.Q} will want that back. ${c.X} was open.`,
     `Wrong man. ${c.X} had come free.`,
   ]],
@@ -111,11 +113,11 @@ export const WHY = [
   ['zone.sit', 58, (c) => c.comp && c.zone && c.csep > 2.5 && c.y >= 6 && !c.screen, (c) => [
     `${c.cov}, and ${c.R} found the soft spot between two of them.`,
     `Zone gives you space if you know where to stop. ${c.R} knew.`,
-    `Nobody passed him along. ${cap(num(c.csep))} yards of room when he caught it.`,
+    `Nobody passed him along. He was ${free(c.csep)} when he caught it.`,
   ]],
   ['man.win', 58, (c) => c.comp && c.man && c.csep > 1.8 && c.y >= 6 && !c.screen, (c) => [
     `Man coverage, and ${c.R} left ${c.C || 'his man'} at the break.`,
-    `That is a route. ${c.C || 'The defender'} was ${num(c.csep)} yards behind when it got there.`.replace('behind', 'away'),
+    `That is a route. ${c.C || 'The defender'} was ${c.csep > 4 ? 'nowhere near him' : 'a step behind'} when it got there.`,
     `${c.play} is built to beat man, and it did.`.replace(/^.* is built to beat man, and it did\.$/, c.group === 'Man beaters' ? `${c.play} is built to beat man coverage, and they called it at the right time.` : `One on one, ${c.R} is a problem.`),
   ]],
   ['yac', 60, (c) => c.comp && c.yac >= 9 && c.y >= 10, (c) => [

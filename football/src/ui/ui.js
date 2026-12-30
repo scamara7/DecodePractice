@@ -154,8 +154,7 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; spot.update(m, dt, covered || panels.open || !!m.result, pins); reads.update(m, quiet, pins);
-    hits.update(m, covered || !!m.playSheet);
+    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; hits.update(m, covered || !!m.playSheet, pins); spot.update(m, dt, covered || panels.open || !!m.result, pins); reads.update(m, quiet, pins);
     callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
   }
 

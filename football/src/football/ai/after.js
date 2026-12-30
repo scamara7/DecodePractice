@@ -165,6 +165,7 @@ function help(sim, e, o, q, t, dt) {
   if (o.ai.prone) { const a = lerp(0.46, 0.06, smoothstep(0.2, 0.9, s)), y = lerp(0.30, 1.28, rise); set(A, a, S * 0.24, y - 0.05, w); set(B, a - 0.20, S * 0.06, y + 0.10, w); }
   else { const y = lerp(0.60, 1.12, rise), his = S > 0 ? o.hands.L : o.hands.R, free = !(o.hasBall && (o.ai.ballArm === 'L') === S > 0); set(A, 0.34, S * 0.40, y, w); if (free) set(his, 0.34, S * 0.40, y, w); set(B, -0.10, S * 0.12, lerp(0.55, 1.28, rise), w * smoothstep(0.1, 0.35, s)); }
 }
+const LANE = 1.15; // half the width of the way that stays free between the lens and the man on the ground (m)
 /**
  * Nobody stands on a man who lies there, and nobody crowds another one: men with time leave each other room.
  * Bends the command of this tick away from whoever is too close (skip: the one he is just helping; much: less on the last steps to him).
@@ -178,6 +179,8 @@ function room(sim, e, skip = -1, much = 1) {
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
   }
+  const g = sim.game, h = g.phase === 'dead' && g.phaseT < 4 && sim.settings.user !== null && sim.players[g.result?.by]; // the man the play was about: he who steers looks at him now, and nobody stands in his line of sight. A step to the side is enough
+  if (h && h !== e && h.id !== skip) { const l = sim.userCmd?.camYaw || 0, lx = -Math.sin(l), lz = -Math.cos(l), dx = e.p.x - h.p.x, dz = e.p.z - h.p.z, a = dx * lx + dz * lz, b = dx * lz - dz * lx, w = LANE - Math.abs(b); if (w > 0 && a > 0.15 && a < 8) { const s = (b < 0 ? -1 : 1) * w * 2.6; x += s * lz; z -= s * lx; } }
   const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m) * much; e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
 }
 

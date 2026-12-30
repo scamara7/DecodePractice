@@ -34,19 +34,20 @@ the hem of the jersey at the belt halves him.
 | Man | Shoulders | Pads | Chest | Waist | Hips | Thigh | Knee | Calf |
 |---|---|---|---|---|---|---|---|---|
 | Receiver, before | 2.50 | 2.47 | 1.29 | 1.39 | 1.56 | .82 | .52 | .59 |
-| Receiver | 2.30 | 2.29 | 1.29 | 1.30 | 1.39 | .64 | .46 | .50 |
+| Receiver | 2.30 | 2.29 | 1.29 | 1.30 | 1.39 | .71 | .47 | .50 |
 | Passer, before | 2.53 | 2.51 | 1.32 | 1.40 | 1.58 | .83 | .54 | .60 |
-| Passer | 2.33 | 2.32 | 1.32 | 1.33 | 1.41 | .65 | .47 | .51 |
-| Tight end | 2.37 | 2.36 | 1.37 | 1.37 | 1.49 | .74 | .52 | .57 |
+| Passer | 2.33 | 2.32 | 1.32 | 1.33 | 1.41 | .72 | .48 | .51 |
+| Tight end | 2.37 | 2.36 | 1.37 | 1.37 | 1.49 | .77 | .52 | .57 |
 | Linebacker, before | 2.61 | 2.61 | 1.41 | 1.45 | 1.63 | .87 | .58 | .65 |
-| Linebacker | 2.41 | 2.41 | 1.42 | 1.41 | 1.52 | .76 | .53 | .59 |
+| Linebacker | 2.41 | 2.41 | 1.42 | 1.41 | 1.52 | .78 | .53 | .59 |
 | Back, before | 2.62 | 2.62 | 1.46 | 1.51 | 1.68 | .88 | .59 | .66 |
-| Back | 2.42 | 2.41 | 1.47 | 1.45 | 1.56 | .77 | .55 | .60 |
-| End | 2.42 | 2.41 | 1.45 | 1.44 | 1.55 | .77 | .54 | .59 |
+| Back | 2.42 | 2.41 | 1.47 | 1.45 | 1.56 | .79 | .55 | .60 |
+| End | 2.42 | 2.41 | 1.45 | 1.44 | 1.55 | .78 | .54 | .59 |
 | Lineman, before | 2.65 | 2.65 | 1.66 | 1.73 | 1.87 | .90 | .64 | .70 |
 | Lineman | 2.44 | 2.44 | 1.64 | 1.62 | 1.72 | .85 | .62 | .66 |
 
 The bodies under the cloth hold 85, 110 and 143 litres (light, athletic, heavy). Every man is a mixture of these three by
 his weight for his height (`bulk` in `src/football/ratings.js`). `grow()` in `src/render/athlete-shader.js` then gives him his
-own belly, neck and limbs and draws the trousers close to the leg: by a sixth on a receiver, by a tenth on a back, by a
-fourteenth on a lineman. Turned by 35 degrees the passer's thigh measures .68; the photo of passer 1 says .70.
+own belly, neck and limbs and draws the trousers close to the leg from the outside: by a sixth on a receiver, by a tenth on
+a back, by a fourteenth on a lineman. Inside, the thighs fill out at the top until they touch when he stands. Turned by 35
+degrees the passer's thigh measures .73; the photo of passer 1 says .70.

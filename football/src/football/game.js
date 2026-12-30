@@ -9,7 +9,7 @@ import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
 import { lineup, overall } from './roster.js';
 import { newBox, creditPlay, creditKick, noteEvent, addScore } from './stats.js';
 import { settle, lateGame, twoMinuteMark, overtimeDecided, isFree } from './rules.js';
-import { setKick, startKick, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
+import { setKick, startKick, climb, stepSpecial, afterSpecial, aOf, isPlace } from './special.js';
 import { kickCard } from './kickcard.js';
 import * as Coach from './decide.js';
 import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
@@ -298,6 +298,7 @@ export class Game {
       }
       if (this.call.off && this.call.def && this.phaseT > wait) this.setPlay();
     } else if (this.phase === 'presnap') {
+      climb(this, dt);
       if (this.hasty && !this.restless()) { this.hasty = false; return this.snap(); }
       if (this.playClock <= 0 && this.mine(this.possession) && !s.practice && !sim.play.quick && !(sim.play.special && isFree(sim.play.special.kind))) return deadFoul(this, 'delay', sim.play.qb);
       const cpu = user !== this.possession || s.auto, sp = sim.play.special, moving = Motion.step(this, dt) || !!this.planned; if (this.planned && this.phaseT > 0.9) { this.move(this.planned.side, this.planned.kind); this.planned = null; }
@@ -388,7 +389,7 @@ export class Game {
     const sim = this.sim, play = sim.play, sp = play.special, o = play.offTeam, a = why === 'touchback' ? Math.max(100.5, aOf(this, z)) : aOf(this, z), spot = aOf(this, play.losZ); play.dead = true; sp.stage = 'dead'; sp.meter = false; sp.endA = a;
     const pat = sp.kind === 'pat', poss = c && why !== 'good' && why !== 'miss' ? (c.team === o ? 'A' : 'B') : null;
     const before = { kind: pat ? 'try' : sp.kind, down: this.down, spot, line: spot + this.toGoYards(), from: spot - 7.5 };
-    const facts = { why: why === 'touchdown' ? 'down' : why, a, poss, last: sp.touched && !sp.blocked ? 'B' : 'A', changed: sp.changed, landed: sp.landed, touched: sp.touched || sp.blocked, first: sp.first };
+    const facts = { why: why === 'touchdown' ? 'down' : why, a, poss, last: sp.touched && !sp.blocked ? 'B' : 'A', changed: sp.changed, landed: sp.landed, touched: sp.touched, blocked: sp.blocked, first: sp.first };
     const r = { why: why === 'touchdown' ? 'touchdown' : 'kick', yards: 0, by: c ? c.id : sp.good !== null ? sp.by : sp.retBy ?? sp.by, t: play.t, turnover: !!c && c.team !== o };
     const x = c ? c.p.x : sim.ball.p.x;
     judgement(this, before, facts, settle(before, facts), (n, card, wiped, note) => {

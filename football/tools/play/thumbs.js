@@ -13,13 +13,13 @@ import { clamp, hypot2 } from '../../src/core/math.js';
 export const KINDS = {
   beginner: { react: 0.46, first: 1.5, sure: 0.60, eye: 0.22, late: 3.4, lanes: 0, moves: 0, off: 0 },
   average: { react: 0.36, first: 1.15, sure: 0.58, eye: 0.16, late: 3.5, lanes: 0.35, moves: 0.55, off: 0.17 },
-  expert: { react: 0.26, first: 0.75, sure: 0.60, eye: 0.10, late: 3.7, lanes: 0.12, moves: 0.95, off: 0.035 },
+  expert: { react: 0.27, first: 0.95, sure: 0.60, eye: 0.15, late: 3.7, lanes: 0.14, moves: 0.95, off: 0.045 },
 };
 const FAN = [0, 0.2, -0.2, 0.4, -0.4, 0.62, -0.62, 0.86, -0.86, 1.12, -1.12, 1.4, -1.4], R = 49.6; // of the drawn stick, px
 
-/** separation: what colours the badges (src/app/hud.js). */
-export function createThumbs(G, sim, kind, rnd, separation) {
-  const K = KINDS[kind], todo = [], badge = new Map(), play = sim.play, dir = play.dir; let t = 0, plan = null, stick = null, way = null, wayAt = -1, moved = -1, id = 10; const did = { taps: 0, moves: 0 };
+/** colourOf: what colours the badges (src/app/hud.js). The expert would not need it. */
+export function createThumbs(G, sim, kind, rnd, colourOf) {
+  const K = KINDS[kind], todo = [], badge = new Map(), play = sim.play; let dir = play.dir, t = 0, plan = null, stick = null, way = null, wayAt = -1, moved = -1, id = 10; const did = { taps: 0, moves: 0 };
   const later = (s, f) => todo.push({ at: t + s, f }), noise = () => (rnd() + rnd() + rnd() - 1.5) / 0.87; // about one either way
   /** A direction on the field, for the left thumb; the picture looks the way the offense goes. */
   function steer(x, z, how = 1) { const up = z * dir, right = -x * dir, m = Math.hypot(up, right) || 1; if (stick === null) { stick = 1; G.touch('pointerdown', 1, 80, 700); } G.touch('pointermove', 1, 80 + right / m * R * how, 700 - up / m * R * how); }
@@ -38,7 +38,8 @@ export function createThumbs(G, sim, kind, rnd, separation) {
     const q = sim.players[play.qb]; G.root.kids = [];
     for (const e of sim.offense()) { if (!play.reads.includes(e.id)) continue; let el = badge.get(e.id); if (!el) badge.set(e.id, el = new El({ look: String(e.id) }, { x: 0, y: 0, r: 25 })); const dep = 13 + (e.p.z - q.p.z) * dir; el.at.x = clamp(195 - (e.p.x - q.p.x) * dir / Math.max(4, dep) * 420, 30, 360); el.at.y = clamp(560 - dep * 9, 190, 520); G.root.kids.push(el); }
   }
-  const wrong = new Map(), see = (e) => { if (!wrong.has(e.id)) wrong.set(e.id, noise() * K.eye); return (kind === 'expert' ? openness(sim, sim.players[play.qb], e).p : separation(sim, e).open) + wrong.get(e.id); };
+  const wrong = new Map(), ring = new Map(), SAYS = { yes: 0.85, some: 0.5, no: 0.15 };
+  const see = (e) => { if (!wrong.has(e.id)) wrong.set(e.id, noise() * K.eye); if (kind !== 'expert') ring.set(e.id, colourOf(sim, e, ring.get(e.id))); return (kind === 'expert' ? openness(sim, sim.players[play.qb], e).p : SAYS[ring.get(e.id)]) + wrong.get(e.id); };
 
   function pocket(q) {
     if (plan || play.throwing) return; const T = play.t; if (T < K.first) return; const men = play.reads.map((i) => sim.players[i]).filter((e) => e.state === 'up' && !e.engaged); if (!men.length) return;
@@ -85,7 +86,7 @@ export function createThumbs(G, sim, kind, rnd, separation) {
     /** Once a tick, before the input is read. mode: what the interface would show him. */
     tick(dt, mode) {
       t += dt; for (let i = todo.length - 1; i >= 0; i--) if (todo[i].at <= t + 1e-6) todo.splice(i, 1)[0].f(); pins(); const q = sim.players[play.qb], c = sim.carrier();
-      if (mode === 'pass') { if (plan === 'run') steer(0, dir); else { letGo(); if (c === q) pocket(q); } } else if (mode === 'run' && c && c.team === play.offTeam && c.ai.runner) { if (plan === 'throw' || plan === 'run') plan = null; run(c); } else if (mode !== 'run') letGo();
+      if (mode === 'pass') { if (plan === 'run') steer(0, dir); else { letGo(); if (c === q) pocket(q); } } else if (mode === 'run' && c && (c.ai.runner || c.team !== play.offTeam)) { dir = c.team === play.offTeam ? play.dir : -play.dir; if (plan === 'throw' || plan === 'run') plan = null; run(c); } // or he brings a kick back else if (mode !== 'run') letGo();
     },
     end() { letGo(); for (const x of todo.splice(0)) x.f(); },
   };

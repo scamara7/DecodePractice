@@ -20,7 +20,7 @@
 //              t [+] seconds since the snap,
 //              mph [+] ball speed the current charge would give,
 //              qb [+] { x, y } CSS pixels beside his throwing shoulder: the charge ruler stands there,
-//              receivers: [{ id, slot, num, order 1..5, open 0..1, x, y, onScreen,
+//              receivers: [{ id, slot, num, order 1..5, open 0..1, colour 'yes'|'some'|'no'|'' (thrown to now, will he catch it?), x, y, onScreen,
 //                            last [+] name, route [+] 'Dig', sep [+] yards to the nearest defender now,
 //                            breakAt [+] seconds after the snap when he makes his cut }] } | null
 //              x, y are CSS pixels of a point just above the helmet. In 'offPre' the same list places the
@@ -119,7 +119,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, kick: '', spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', lineup: 0, live: false, loose: false, alarm: '', at: '', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, last: null, paper: null, tracer: null, giveBack: '', callouts: [], hits: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
-    choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, films: null,
+    passing: null, runner: null, kick: null, result: null, last: null, paper: null, tracer: null, two: false, giveBack: '', callouts: [], hits: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
+    choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

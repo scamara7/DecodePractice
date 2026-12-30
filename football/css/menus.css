@@ -35,11 +35,13 @@
 .title .mark-line { height: .4rem; margin-top: .55rem; margin-bottom: .55rem; }
 .menu { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--ink); padding-bottom: var(--sb); animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
 .menu > :is(.go-now, .bill, .title-day) { grid-column: 1 / -1; }
-.go-now { display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: center; min-height: 5.6rem; padding: .3rem 1.3rem .5rem 1.1rem; background: var(--flag); color: var(--ink); }
+.go-now { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; align-content: center; min-height: 5.6rem; padding: .3rem 1.3rem .5rem 1.1rem; background: var(--flag); color: var(--ink); }
 .go-now b { font-size: 3.3rem; line-height: .95; font-weight: 900; font-stretch: 125%; letter-spacing: -.045em; }
 .go-now span { grid-row: 2; margin-top: .1em; font-size: 1.02rem; line-height: 1.1; font-weight: 700; }
 .go-now .ic { grid-area: 1 / 2 / 3 / 3; width: 2.9rem; height: 2.9rem; animation: nudge 1.6s ease-in-out infinite; }
 .go-now:active { background: #fff; }
+.go-now > * { position: relative; } .waits .go-now::before { content: ''; position: absolute; inset: 0; background: rgba(12, 12, 13, .42); transform-origin: 100% 50%; transform: scaleX(calc(1 - var(--p, 0))); transition: transform .25s; } .waits .go-now .ic { display: none; }
+.waits .go-now::after { content: ''; position: absolute; inset: 0 0 0 -3rem; background: repeating-linear-gradient(-55deg, rgba(12, 12, 13, .11) 0 1.2rem, transparent 1.2rem 2.4rem); animation: busy .8s linear infinite; } @keyframes busy { to { transform: translateX(2.93rem); } } /* (moves even while the graphics chip keeps the page waiting) */
 @keyframes nudge { 0%, 55%, 100% { transform: none; } 75% { transform: translateX(.45rem); } }
 .bill { display: grid; grid-template-columns: 1fr 1fr; position: relative; min-height: 3.6rem; }
 .bill-t { display: flex; align-items: center; gap: .45rem; min-width: 0; padding: 0 1.75rem 0 .7rem; background: var(--bg); color: var(--fg); }
@@ -390,7 +392,12 @@
 [data-layout=wide] .boxs .foot { grid-column: 1 / -1; }
 [data-layout=wide] .measured { grid-template-columns: 1fr 1fr 1fr; gap: 2.5rem; }
 [data-layout=wide] .films .film-list button:not(.btn) { padding: .6rem 2rem; }
-.tablet .menu, .tablet .pause header, .tablet .pause .items { width: 28rem; }
+.tablet .pause header, .tablet .pause .items { width: 28rem; }
+/* a window nearly as wide as it is high: the whole menu in three rows, the man beside the name of the game */
+.tablet .menu { grid-template-columns: repeat(8, 1fr); } .tablet .go-now { min-height: 6.4rem; padding: .3rem 2rem .5rem 1.6rem; } .tablet .go-now b { font-size: 3.9rem; } .tablet .go-now span { font-size: 1.15rem; } .tablet .go-now .ic { width: 3.6rem; height: 3.6rem; }
+.tablet .bill { min-height: 4.1rem; } .tablet .bill-t { padding-left: 1.4rem; } .tablet .bill-t:last-child { padding-right: 1.4rem; } .tablet .bill-t b { font-size: min(1.6rem, calc(16rem / var(--n))); } .tablet .bill-t svg { width: 3.1rem; height: 3.1rem; }
+.tablet .tile { min-height: 4.5rem; } .tablet .tile.big { padding-left: 1.4rem; } .tablet .tile:nth-last-child(4) { border-left: 1px solid var(--line); }
+.tablet .title-stage { left: 22%; bottom: calc(var(--sb) + 14.6rem); } .tablet .title-top { width: 15.5rem; margin: 0 0 1.4rem 1.6rem; }
 .tablet .pause { align-items: flex-start; }
 @media (hover: hover) { .ui:not([data-device=touch]) .item:not(.flag):hover { background: #232427; } }
 

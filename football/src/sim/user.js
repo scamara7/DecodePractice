@@ -62,6 +62,7 @@ export function applyUser(sim, cmd, dt) {
   for (const a of cmd.actions || []) {
     const name = typeof a === 'string' ? a : Object.keys(a)[0];
     if (sp && (kickInput(g, a) || name === 'fairCatch' && fairCatch(sim, sp, e))) continue;
+    if (name === 'take') { const d = sim.players[a.take]; if (d && d.team === sim.settings.user && fit(d) && !(off && g.phase === 'live') && !sp) { if (g.phase === 'presnap') { if (!off) play.userDef = d.id; } else give(sim, d, cmd); } continue; } // this one, he says: he has pointed at him
     if (g.phase === 'presnap') {
       if (sp) continue;
       if (off) { if (name === 'snap') g.snap(); else if (name === 'nextRead' || name === 'prevRead') cycleRead(sim, name === 'nextRead' ? 1 : -1); else if (name === 'look') setFocus(sim, a.look); else if (name === 'motion') g.sendMan(play.focus); else if (name === 'motionL' || name === 'motionR') g.move(name === 'motionR' ? 1 : -1); }

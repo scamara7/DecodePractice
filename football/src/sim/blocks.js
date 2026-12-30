@@ -8,8 +8,9 @@
 // An engagement: { o, d, t, pass, grip 0..1, edge, next, burst, side, help, lead } on both men as e.engaged.
 // The second man of a double team carries his own record whose `lead` is the first one.
 import { hypot2, headingOf, clamp, clamp01, lerp, wrap } from '../core/math.js';
-import { startAct } from './player.js';
+import { setState, startAct } from './player.js';
 import { shove } from './balance.js';
+import { makeBody } from './tackle.js';
 
 export const GAP = 0.74;                         // chest to chest with arms bent, metres
 const R = (e, k, d = 65) => ((e.rt && e.rt[k]) ?? d) / 100;
@@ -34,18 +35,34 @@ function join(sim, o) {
   if (d.engaged) { const g = d.engaged; if (g.o !== o && !g.help && !g.lead) { g.help = o; o.engaged = { o, d, t: 0, pass, lead: g, grip: 0.5 }; } return; }
   if ((d.ai.freeUntil ?? 0) > sim.t) return;
   const rx = d.v.x - o.v.x, rz = d.v.z - o.v.z, closing = Math.max(0, -(rx * nx + rz * nz)), across = Math.abs(rx * -nz + rz * nx), rng = sim.rng.phys;
+  if (pass && closing > 2.6 && d.mass > o.mass + 9 && !d.ai.cut && rng.chance(0.4)) return cut(sim, o, d, nx, nz);
   const mu = o.mass * d.mass / (o.mass + d.mass), J = mu * closing;
   o.v.x -= nx * J / o.mass; o.v.z -= nz * J / o.mass; d.v.x += nx * J / d.mass; d.v.z += nz * J / d.mass;
   if (J > 90) { sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
-  if (grip < 0.2) { d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; } // he only got a piece of him
-  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.17), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
+  // he only got a piece of him: all that weight goes past the man, and somebody who had thrown himself into it may well end up on his face
+  if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }
+  o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.30), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
+}
+
+/** A back in front of a man who is much heavier than he is throws himself at his thighs. */
+function cut(sim, o, d, nx, nz) {
+  d.ai.cut = true; startAct(o, 'cutblock', 0.7); const v = Math.max(3.2, hypot2(o.v.x, o.v.z) + 1.4); o.v.x = nx * v; o.v.z = nz * v; o.v.y = 0.2; makeBody(sim, o); setState(o, 'falling'); o.hurry = 0.9;
+  o.body.shove(nx * o.mass * 1.6, -o.mass * 0.9, nz * o.mass * 1.6, 1.2); const J = o.mass * 2.1; shove(d, -nx * J, -nz * J, 0.42); d.v.x *= 0.45; d.v.z *= 0.45; d.ai.freeUntil = sim.t + 0.6; o.ai.beatUntil = sim.t + 1.5;
+  sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 0.7, z: (o.p.z + d.p.z) / 2 });
+}
+
+/** One of the two in a block is going down: the other one was leaning on him with all he had. */
+export function giveWay(sim, e) {
+  const g = e.engaged.lead || e.engaged, up = g.o === e ? g.d : g.d === e ? g.o : null; if (!up || up.body || up.state !== 'up') return;
+  let x = e.p.x - up.p.x, z = e.p.z - up.p.z; const l = hypot2(x, z) || 1; x /= l; z /= l; const m = Math.max(0, (g.vx || 0) * x + (g.vz || 0) * z), j = up.mass * (1.2 + 1.7 * m) * sim.rng.phys.range(0.6, 1.7); shove(up, x * j, z * j, 1.15);
+  if (up === g.o && m > 0.8) sim.emit('pancake', { by: up.id, on: e.id });
 }
 
 export function part(g) {
   const { o, d, help } = g; if (o.engaged === g) o.engaged = null; if (d.engaged === g) d.engaged = null;
   if (help && help.engaged && help.engaged.lead === g) { help.engaged = null; if (d.state === 'up' && !d.engaged && help.state === 'up' && help.block && help.block.on === d.id) help.engaged = d.engaged = { o: help, d, t: 0.3, pass: g.pass, grip: 0.45, edge: 0, next: 0.4, burst: 0, side: 0, help: null, lead: null, vx: g.vx, vz: g.vz }; }
-  o.hands.L.w = o.hands.R.w = d.hands.L.w = d.hands.R.w = 0;
+  o.hands.L.w = o.hands.R.w = d.hands.L.w = d.hands.R.w = 0; o.free = d.free = 1;
 }
 
 /** Double team: the partner takes the man over, so that this one can climb to the next level. */
@@ -63,16 +80,20 @@ function fight(sim, g, dt) {
   if (g.help && !help) { g.help.engaged = null; g.help = null; }
   // the way round: whichever side he is already on, or the side his job sends him
   const lat = ux * tx + uz * tz; if (!g.side || Math.abs(lat) > 0.25) g.side = Math.sign(lat || (rng.chance(0.5) ? 1 : -1));
+  // whoever is walked backwards has little left under him to catch himself with
+  { const go = g.vx * nx + g.vz * nz; d.free = 1 - 0.36 * clamp01(go / 1.6); o.free = 1 - 0.55 * clamp01(-go / 1.6); }
   // hands
   if (g.next <= 0) {
     const c = sim.carrier(), near = c && (g.pass || g.fresh ? true : hypot2(c.p.x - d.p.x, c.p.z - d.p.z) < 5.5 || g.t > 1.3), first = g.fresh ? -0.32 + (d.ai.shoot ? 0.6 : 0) : 0; g.fresh = false; // the first clash of hands on a run
     if (!near) g.next = 0.2;
     else {
-      g.next = rng.range(0.6, 0.95); const z = rng.normal((g.pass ? -1.45 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.7) ? (g.side > 0 ? 'swimR' : 'swimL') : 'rip');
-      if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
-      if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; shove(o, (name === 'bull' ? -nx : tx * -g.side) * 95, (name === 'bull' ? -nz : tz * -g.side) * 95, 1.2); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
+      g.next = rng.range(0.6, 0.95); g.clash = g.t; const z = rng.normal((g.pass ? -1.55 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.55) ? (g.side > 0 ? 'swimR' : 'swimL') : g.pass && g.t > 0.5 && rng.chance(0.4) ? (g.side > 0 ? 'spinL' : 'spinR') : 'rip');
+      if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : name.startsWith('spin') ? 0.62 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
+      if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; const J = (name === 'bull' ? 1.5 + 0.7 * Math.min(2, z) : 1.5 + 0.8 * Math.min(2, z)) * d.mass; shove(o, (name === 'bull' ? -nx : tx * -g.side) * J, (name === 'bull' ? -nz : tz * -g.side) * J, 1.25); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
       else if (z > -0.7) { g.grip = Math.max(0.2, g.grip - 0.22); g.burst = 0.18; }
-      else if (z < -2.3) { g.grip = Math.min(1, g.grip + 0.25); shove(d, nx * 80, nz * 80, 1.25); }
+      else if (z < -2.2) { // the blocker gets under him: with the legs already going he is run over
+        g.grip = Math.min(1, g.grip + 0.25); const go = Math.max(0, g.vx * nx + g.vz * nz), J = o.mass * (0.55 + 1.1 * go + (help ? 0.5 : 0)) * Math.min(1.7, -z / 2.2); shove(d, nx * J, nz * J, 1.3);
+      }
     }
   }
   if (g.burst <= 0) g.grip = Math.min(0.85, g.grip + dt * 0.18 * so);
@@ -80,7 +101,7 @@ function fight(sim, g, dt) {
   if (g.pass) { if (front < 0.12) g.grip -= dt * 2.4; } else if (front < 0.35) g.grip -= dt * (0.42 + 0.45 * sd - 0.35 * so) * (1.2 - 0.75 * front) * (help ? 0.6 : 1);
   if (g.pass ? front < 0.02 : front < 0.25 && g.grip < 0.18 || g.grip <= 0.02) { d.ai.freeUntil = sim.t + (g.pass ? 0.8 : 0.5); o.ai.beatUntil = sim.t + 0.45; return part(g); }
   // legs
-  const most = g.pass ? 0.22 : 0.36, lev = clamp((sd - so) * 0.28 + g.edge, -most, most), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.10), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
+  const most = g.pass ? 0.22 : 0.46, lev = clamp((sd - so) * 0.28 + g.edge, -most, most), Fd = legs(d) * (1 + lev) * clamp01(w) * (g.won === 'bull' && g.burst > 0 ? 1.35 : 1), Fo = legs(o) * (1 - lev) * (g.pass ? 0.98 : 1.22), M = o.mass + d.mass + (help ? help.mass * 0.6 : 0);
   let vx = g.vx, vz = g.vz, fx, fz;            // how the pair travels as one; working round each other is not part of it
   if (g.pass) { const vn = vx * nx + vz * nz, Fn = Fo * (vn > 0.25 ? 0 : 1); fx = nx * (Fn - Fd * Math.max(0, front)); fz = nz * (Fn - Fd * Math.max(0, front)); }
   else { const m = hypot2(o.block.x, o.block.z) || 1, bx = o.block.x / m, bz = o.block.z / m; // part of the push goes into keeping him from crossing the blocker's face

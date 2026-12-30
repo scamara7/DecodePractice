@@ -291,7 +291,7 @@
 [data-layout=short] .pause { flex-direction: column; align-items: flex-end; justify-content: stretch; }
 [data-layout=short] .pause header, [data-layout=short] .pause .items { width: 23rem; }
 [data-layout=short] .pause .items { flex: 1; }
-[data-layout=short] .pause .item { min-height: 0; }
+[data-layout=short] .pause .item { min-height: 0; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .7rem; } [data-layout=short] .pause .item b { font-size: 1.2rem; } [data-layout=short] .pause .item span { grid-row: 1; text-align: right; white-space: nowrap; } [data-layout=short] .pause .item .ic { grid-row: 1; grid-column: 3; } /* eight of them: one line each */
 [data-layout=short] .page-h { padding: .5rem 1rem .4rem; }
 [data-layout=short] .page-h h2 { font-size: 1.4rem; }
 [data-layout=short] .prac, [data-layout=short] .howto { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

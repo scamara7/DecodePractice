@@ -1,6 +1,7 @@
 // The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
 // television does when it is not. It reads the game and never changes it.
 import { YD, FIELD } from '../core/units.js';
+import { smooth } from '../core/math.js';
 import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
@@ -149,6 +150,12 @@ export class Show {
 
   /** A kick at the posts in a drive that is told: seen from behind the kicker, whoever he is. */
   posts(g) { return g.phase === 'paper' ? g.paper.rows[g.paper.i]?.tee || null : null; }
+  /** The rest of a drive that is told: from his side and high, so that the way they have come lies on the grass, and the lens runs with the ball. */
+  along(c, out) {
+    const { app } = this, g = app.session.sim.game, P = g.paper, side = P && g.mine(P.team) ? -1 : 1, x = P && P.rows[P.i]; if (P) this.at = g.dir * (Math.min(P.ball, x.own + 12) - 50) * YD; const d = g.dir * side, tall = app.width < app.height, short = !tall && app.height < 520; // (on a phone held sideways the lines lie in the left corner)
+    const z = this.at + d * (tall ? 15 : 14), past = 6.5 * smooth((Math.abs(z) - 34) / 14); // (before the goal line it steps aside: the post would stand in the lens)
+    return out(d * (3.2 + past), tall ? 10.5 : 9, z, 0, 0, this.at - d * (tall ? 7 : 8), tall ? 52 : 40, 14, 0, 0, 0, short ? 0.36 : 0, tall ? 0 : short ? 0.24 : 0.16);
+  }
   /** The camera for this moment. */
   shot() {
     const { app } = this, sim = app.session.sim, g = sim.game, play = sim.play, d = app.director, c = sim.carrier(), b = sim.ball, st = app.settings, user = sim.settings.user, mine = user !== null && play.offTeam === user;
@@ -162,6 +169,7 @@ export class Show {
     if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
     const line = () => { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); };
     if (this.posts(g)) { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('kick', { cut: true, force: other }); }
+    if (g.phase === 'paper') { const path = this.over ||= (t, c, out) => this.along(c, out); return d.go('scene', { cut: true, force: d.s.path !== path, path }); }
     if (g.lined) return line(); if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;

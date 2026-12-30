@@ -45,9 +45,9 @@ export function quarterBreak(sim, q) {
 }
 
 const full = (sim, r) => { const m = sim.rosters[r.team].men.find((q) => q.num === r.num); return m ? `${m.first} ${m.last}` : r.name; };
-/** The lower third for the man who decided it. */
-export function playerOfGame(sim) {
-  const best = decider(sim.game); if (!best) return null;
+/** The lower third for the man who decided it, or for the best of one team. */
+export function playerOfGame(sim, team) {
+  const best = decider(sim.game, team); if (!best) return null;
   const v = { pass: best.passYds * 0.045 + best.passTD * 4, run: best.rushYds * 0.1 + best.rushTD * 5, catch: best.recYds * 0.1 + best.recTD * 5, def: best.tkl * 0.8 + best.sack * 3.5 + best.pick * 6 }, lead = Object.keys(v).sort((a, b) => v[b] - v[a])[0];
   const m = sim.rosters[best.team].men.find((q) => q.num === best.num); return { type: 'lower', team: best.team, num: best.num, first: m?.first, last: m?.last, name: full(sim, best), sub: 'Player of the game', line: lineOf(best, lead), cells: cellsOf(best, lead) };
 }

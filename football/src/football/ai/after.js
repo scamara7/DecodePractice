@@ -98,6 +98,8 @@ function loose(sim, e) {
 /** A number from 0 to 1 that is this man's own on this play: no two do the same thing after the whistle. */
 export const own = (e, g, k) => { const v = (e.id + 1) * (0.618 + 0.1371 * k) + g.playNo * (0.3819 + 0.0713 * k); return v - Math.floor(v); };
 const away = (a, b) => hypot2(a.p.x - b.p.x, a.p.z - b.p.z);
+/** Room for the arms: nobody on his feet within a metre. Until then he steps back first. */
+const clear = (sim, e) => !sim.players.some((o) => o !== e && o.onField && !lies(o) && away(o, e) < 1);
 const lies = (e) => !!e.body || e.state === 'down' || e.state === 'getup';
 /** Nobody with time on his hands slams on the brakes or turns on his heel: his speed changes by no more than a walker's three metres a second, every second. */
 function gently(e, dt, rate = 3.2) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = rate * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
@@ -169,14 +171,14 @@ function help(sim, e, o, q, t, dt) {
  */
 function room(sim, e, skip = -1) {
   let x = 0, z = 0; for (const o of sim.players) {
-    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.3, k = 2.4;
+    if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.45, k = 3;
     if (flat) { // the line from his feet to his helmet
       let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (o.state === 'getup' ? 1 - 0.8 * clamp01(o.stateT) : 1), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
       const ux = bx - ax, uz = bz - az, u = clamp01(((e.p.x - ax) * ux + (e.p.z - az) * uz) / (ux * ux + uz * uz || 1)); px = ax + ux * u; pz = az + uz * u; r = 0.85; k = 4;
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
   }
-  const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.3 / m); e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
+  const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m); e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
 }
 
 /** Phase 'playcall'. The picture has just been cut, so whoever is a long way off may simply be there. */
@@ -238,7 +240,7 @@ function act(sim, e, dt) {
   }
   e.ai.helps = mine ? mine.on : his ? his.by : -1; if (mine && !e.act && e !== hero) return help(sim, e, sim.players[mine.on], mine, t, dt);
   if (e.act && !WALKING.has(e.act.clip)) return enjoy(sim, e); if (over ? !H : !r) return hold(e);
-  const c = over ? null : cast(sim, g, H)[e.id]; if (c && !c.done && t > c.at && !e.act) { c.done = true; cheer(e, c.clip, { turn: g.playNo }); return; }
+  const c = over ? null : cast(sim, g, H)[e.id]; if (c && !c.done && t > c.at && !e.act && (WALKING.has(c.clip) || t > c.at + 0.8 || clear(sim, e))) { c.done = true; cheer(e, c.clip, { turn: g.playNo }); return; }
   if (over && e.ai.cheered && g.phaseT % 5 < 0.02) e.ai.cheered = false;                      // they keep at it
 
   if (hero && e === hero && !e.ai.cheered) {

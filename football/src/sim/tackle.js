@@ -196,12 +196,13 @@ const TRUCK = { edge: -0.38, J: 220, jolt: 1.35, keep: 0.42 };
  */
 const FLY = 5.2; // m/s: nobody is thrown back faster than this, however hard it was
 function blast(sim, d, c, H) {
-  const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = Math.min(H.J * (1 + more * win), c.mass * (FLY - c.v.x * H.nx - c.v.z * H.nz)), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (0.35 + 0.65 * win);
-  const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass) > 0.9 && !H.low;
+  const size = sizeOf(sim), k = clamp01((H.J - 200) / 380), win = smoothstep(-0.4, 0.2, H.edge), more = (0.06 + 0.36 * k + 0.34 * k * win) * size, push = Math.min(H.J * (1 + more * win), c.mass * (FLY - c.v.x * H.nx - c.v.z * H.nz)), back = H.J * (H.low ? 1 : 0.84 + (more + 0.16) * (1 - win)), up = H.J * (0.08 + 0.26 * k) * size * H.lift * (H.low ? 1 : 0.35 + 0.65 * win); // (hit in the legs his own speed carries him up and over)
+  const apart = push / c.mass + back / d.mass - H.J / 1.12 * (1 / c.mass + 1 / d.mass) > 0.9 && !H.low, vc = c.v.x * H.nx + c.v.z * H.nz, vd = d.v.x * H.nx + d.v.z * H.nz;
+  const fly = H.low ? 0.25 * hypot2(c.v.x, c.v.z) : apart ? vc + push / c.mass : (c.mass * vc + d.mass * vd) / (c.mass + d.mass); // how fast he leaves the place; hit in the legs he goes on, over the man
   // the one whose hit it was may well keep his feet, and then he stands over the man
   const stands = apart && H.edge > 0.1 && d.p.y <= 0 && !d.engaged && jolted(d, -H.nx * back, -H.nz * back, H.h) < 0.85;
   if (stands) { d.over = c.id; d.lunge = null; shove(d, -H.nx * back, -H.nz * back, H.h); jar(d, -H.nx * back / d.mass * 0.7, -H.nz * back / d.mass * 0.7); } else hold(sim, d, c, H.q, H.h);
-  drop(sim, c, 'hit', apart ? d : null); knock(c, H, 1, push, up, H.h - 0.5 * (1 - win)); if (!stands) knock(d, H, -1, back, H.J * 0.08 * (1 - win), H.h); nameHit(sim, d, c, H, up / c.mass);
+  drop(sim, c, 'hit', apart ? d : null); knock(c, H, 1, push, up, H.h - 0.5 * (1 - win)); if (!stands) knock(d, H, -1, back, H.J * 0.08 * (1 - win), H.h); nameHit(sim, d, c, H, up / c.mass, fly);
 }
 /**
  * The push of a collision on one of the two: dir 1 the runner, -1 the tackler. Off his middle it turns him about himself as well; a
@@ -401,7 +402,7 @@ function limpArms(b, e) {
   for (const j of [JOINT.shoulderL, JOINT.shoulderR, JOINT.elbowL, JOINT.elbowR]) { const mine = e.hasBall && (j === JOINT.shoulderL || j === JOINT.elbowL) === (e.ai.ballArm === 'L'); if (!mine) b.want[j] = b.grips.length ? 0.22 : 0.05; }
 }
 
-const active = [], ghosts = [];
+const active = [], ghosts = [], SHINS = [PART.shinL * 3 + 1, PART.shinR * 3 + 1];
 function bodies(sim, dt) {
   active.length = ghosts.length = 0; for (const e of sim.players) if (e.body && e.onField) active.push(e.body);
   if (!active.length) return;
@@ -413,7 +414,7 @@ function bodies(sim, dt) {
   for (const b of active) {
     const e = b.e; b.where(e.p); e.v.x = b.vel.x; e.v.z = b.vel.z; e.v.y = 0;
     if (b.work) struggle(sim, e, b, dt);
-    if (!b.over && b.X[1] - b.X[4] > 0.12 && b.com.y > 0.5) { b.over = true; nameFlip(sim, e); }   // his hips are above his shoulders
+    if (!b.over && b.X[1] - b.X[4] > 0.18 && b.com.y > 0.45) { const X = b.X; if (X[1] - X[4] > 0.27 || Math.min(X[SHINS[0]], X[SHINS[1]]) > X[4] + 0.35) { b.over = true; nameFlip(sim, e); } }   // his hips are over his chest and his legs over both: he stands on his head in the air
     if (b.daze > 0 && (b.daze -= dt) <= 0) { if (b.down) b.sorted = false; else brace(b, e); } // for a moment he is a doll, then he remembers the ground
     if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); limpArms(b, e); }          // the ground took over
     if (e.hasBall && !sim.play.dead) {

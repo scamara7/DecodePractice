@@ -48,7 +48,7 @@ export function makeAnim(e) {
     phase: ((e.id * 0.618) % 1 + 1) % 1, time: (e.id * 1.37) % 7, landed: 0,
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, owed: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
-    leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
+    leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9),
     lookYaw: 0, lookPitch: 0, lookW: 0,
@@ -264,7 +264,11 @@ export function stepAnim(e, dt) {
   const mx = e.p.x - a.px, mz = e.p.z - a.pz, jumped = mx * mx + mz * mz > 1 || dt === 0 || e.cut === true; e.cut = false;
   a.px = e.p.x; a.pz = e.p.z;
   // Where two men meet the simulation sets them apart from one tick to the next. His body follows within a tenth of a second, his feet stay where they are.
-  if (jumped || e.body || a.hadBody) a.slipX = a.slipZ = 0; else { const ux = mx - e.v.x * dt, uz = mz - e.v.z * dt, u = Math.hypot(ux, uz), k = u > 0.01 ? 1 - 0.01 / u : 0, d = Math.exp(-10 * dt); a.slipX = (a.slipX - ux * k) * d; a.slipZ = (a.slipZ - uz * k) * d; const s = Math.hypot(a.slipX, a.slipZ); if (s > 0.25) { a.slipX *= 0.25 / s; a.slipZ *= 0.25 / s; } }
+  // (Being moved along steadily, like a kicker to his ball, is no jolt: only what differs from the ticks before counts.)
+  if (jumped || e.body || a.hadBody) a.slipX = a.slipZ = a.towX = a.towZ = 0; else {
+    const x = mx - e.v.x * dt, z = mz - e.v.z * dt, ux = x - a.towX, uz = z - a.towZ, u = Math.hypot(ux, uz), k = u > 0.01 ? 1 - 0.01 / u : 0, d = Math.exp(-10 * dt); a.towX += ux * 0.2; a.towZ += uz * 0.2;
+    a.slipX = (a.slipX - ux * k) * d; a.slipZ = (a.slipZ - uz * k) * d; const s = Math.hypot(a.slipX, a.slipZ); if (s > 0.25) { a.slipX *= 0.25 / s; a.slipZ *= 0.25 / s; }
+  }
   // In a spin the simulation may turn him itself (e.spinT set); then he follows it and adds nothing of his own.
   const led = e.spinT !== undefined && e.spinT !== null, most = led ? 0.3 : e.engaged ? 0.05 : MAX_TURN, dy = wrap(e.yaw - a.yaw); a.yaw = e.yaw;
   if (jumped) { a.turn = 0; a.offT = a.offDur = 0; a.down[0] = a.down[1] = 0; a.corr.fill(0); a.stepT.fill(-1); a.vx = e.v.x; a.vz = e.v.z; a.ax = a.az = 0; a.lying = ''; a.handW.fill(0); a.leanX = a.leanZ = a.drop = a.sink = a.tipX = a.tipZ = a.crouch = a.grab = a.pinned = a.haul = a.over = a.back = a.guard = a.brace = a.save = a.cover = a.face = a.lost = a.churn = a.shove = a.engage = a.mesh = a.bend = a.rest = a.air = 0; a.sway.fill(0); a.hadBody = false; }
@@ -287,7 +291,7 @@ export function stepAnim(e, dt) {
   // ---- speed and direction in his own frame
   const v = Math.hypot(e.v.x, e.v.z), sp = v * inv, onGround = e.p.y < 0.03 && e.state !== 'air';
   const wasStill = a.speed < 0.12; a.speed = sp;
-  const calm = !!e.ai && !!e.ai.calm, k14 = 1 - Math.exp(-14 * dt), engaged = !!e.engaged && !e.body, holding = e.hasBall && e.slot === 'QB' && !e.ai.runner;
+  const calm = !!e.ai && !!e.ai.calm, winds = calm || !!e.ai && e.ai.run !== undefined, /* the play is over for him: he runs it out tall and easy */ k14 = 1 - Math.exp(-14 * dt), engaged = !!e.engaged && !e.body, holding = e.hasBall && e.slot === 'QB' && !e.ai.runner;
   if (sp > 0.12) {
     const ux = e.v.x / v, uz = e.v.z / v, lx = ux * cy - uz * sy, lz = ux * sy + uz * cy, f = wasStill || jumped ? 1 : k14;
     a.dx += (lx - a.dx) * f; a.dz += (lz - a.dz) * f; const l = Math.hypot(a.dx, a.dz) || 1; if (l < 0.05) { a.dx = lx; a.dz = lz; } else { a.dx /= l; a.dz /= l; }
@@ -308,8 +312,8 @@ export function stepAnim(e, dt) {
   const pocket = e.act || calm || passes ? 0 : holding ? 0.55 * (1 - smoothstep(0.6, 1.8, sp)) : e.hasBall && e.ai.runner ? 0.7 * (1 - smoothstep(1.8, 3.6, sp)) * smoothstep(1.5, 4, Math.hypot(a.ax, a.az)) : 0; // a runner picking his way keeps his feet alive
   // Along his path: digging out of a start (dig) or slamming on the brakes (stop), both in m/s2. They have steps of their own.
   const along = onGround && !jumped ? (a.ax * e.v.x + a.az * e.v.z) / Math.max(v, 0.3) : 0, dig = clamp(along, 0, 9) * (1 - smoothstep(4, 7, sp)), free = !busyFeet && !passes && !sits;
-  const cutting = free && e.plant ? clamp01(Math.abs(a.ax * uz0(e, v) - a.az * ux0(e, v)) / 7) : 0; a.cut = jumped ? 0 : damp(a.cut, cutting, cutting > a.cut ? 22 : 8, dt);
-  const burst = free ? smoothstep(3.5, 7, dig) * (1 - smoothstep(3.4, 5.6, sp)) : 0, brake = free ? smoothstep(2.5, 6, -along) * smoothstep(0.4, 1.6, sp) : 0, own = digs ? 1 - 0.8 * smoothstep(3.5, 5.5, sp) : kind === 0 ? Math.max(burst, brake, 0.55 * a.cut * smoothstep(3, 5, sp)) : 0;
+  const cutting = free && e.plant ? clamp01(Math.abs(a.ax * uz0(e, v) - a.az * ux0(e, v)) / 7) : 0; a.cut = jumped ? 0 : damp(a.cut, winds ? 0 : cutting, cutting > a.cut ? 22 : 8, dt);
+  const burst = free ? smoothstep(3.5, 7, dig) * (1 - smoothstep(3.4, 5.6, sp)) : 0, brake = free ? smoothstep(2.5, 6, -along) * smoothstep(0.4, 1.6, sp) * (winds ? 0.3 : 1) : 0, own = digs ? 1 - 0.8 * smoothstep(3.5, 5.5, sp) : kind === 0 ? Math.max(burst, brake, 0.55 * a.cut * smoothstep(3, 5, sp)) : 0;
   for (let i = 0; i < KINDS; i++) {
     const t = i === 7 || i === 8 ? (i === (!digs && (brake > burst || a.cut > burst) ? 8 : 7) ? own : 0) : ((i === kind ? 1 - (i > 2 ? 0 : pocket) : 0) + (i === 3 && kind !== 3 ? pocket : 0)) * (i === 0 ? 1 - own : 1);
     a.fam[i] = jumped ? t : damp(a.fam[i], t, own > 0 || i === 7 || i === 8 ? 16 : kind > 2 && (busyFeet || sits) ? 7 : 10, dt); if (a.fam[i] < 0.002) a.fam[i] = 0;
@@ -325,7 +329,7 @@ export function stepAnim(e, dt) {
   // Digging out of a start he already runs like a faster man, with short quick steps.
   a.gaitV = sp + (jumped ? 0 : damp(a.gaitV - sp, dig * 0.36, 25, dt));
   // With the ball alive he digs; when nothing is on (or for the men in stripes) he runs like anybody, and with nobody near on the last yards he prances.
-  const struts = e.hasBall && !!e.ai && !!e.ai.strut && !e.body, easy = calm || struts || !e.side ? 1 : 0; if (a.easy < 0.02 || a.M < 0.05 || jumped) a.loose = struts ? 'strut' : 'easy'; a.easy = jumped ? easy : damp(a.easy, easy, struts ? 9 : 4, dt); if (a.easy < 0.004) a.easy = 0;
+  const struts = e.hasBall && !!e.ai && !!e.ai.strut && !e.body, easy = calm || struts || !e.side || winds && sp < 4.5 ? 1 : 0; if (a.easy < 0.02 || a.M < 0.05 || jumped) a.loose = struts ? 'strut' : 'easy'; a.easy = jumped ? easy : damp(a.easy, easy, struts ? 9 : 4, dt); if (a.easy < 0.004) a.easy = 0;
   a.strut = damp(a.strut, struts && !e.act ? 1 : 0, 8, dt); const loose = LIB[a.loose];
   let S = 0; for (let i = 0; i < KINDS; i++) if (a.fam[i] > 0) { const list = LIB[FAMILIES[i]]; between(list, a.gaitV); S += a.fam[i] * (i ? 1 : 1 - a.easy) * pick.stride * stretchOf(list, a.gaitV); }
   if (a.fam[0] * a.easy > 0) { between(loose, a.gaitV); S += a.fam[0] * a.easy * pick.stride * stretchOf(loose, a.gaitV); }
@@ -338,7 +342,8 @@ export function stepAnim(e, dt) {
   // seen to make is the one that turns him; a.amp makes up for the difference in rhythm, no foot slides.
   const G0 = e.gait, runs = a.fam[0] + a.fam[7] + a.fam[8];
   if (G0 && free && runs > 0.6 && sp > 1 && !jumped) { let err = (G0.foot > 0 ? 0 : 0.5) + G0.phase * 0.5 - a.phase; err -= Math.floor(err + 0.2); rate *= clamp(1 + err * (e.plant ? 5 : 3), 0.86, 1.5); } // rather a quick short step than a long slow one
-  a.amp = sp / (Math.max(rate, walk / (S * a.stride)) * S); const old = a.phase; a.phase = (a.phase + rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 1.1) * dt) % 1;
+  // Stopped by another man he does not pull in the leg that is in the air from one tick to the next.
+  const amp = sp / (Math.max(rate, walk / (S * a.stride)) * S); a.amp = jumped ? amp : a.amp + clamp(amp - a.amp, -0.06, 0.06); const old = a.phase; a.phase = (a.phase + rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 1.1) * dt) % 1;
   if (onGround && a.M > 0.4 && legs < 0.5) { if (a.phase < old) a.landed |= 1; if (old < 0.5 && a.phase >= 0.5) a.landed |= 2; }
 
   // ---- slow drivers
@@ -355,7 +360,7 @@ export function stepAnim(e, dt) {
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
   a.tipX = damp(a.tipX, clamp(wx * cy - wz * sy, -0.6, 0.6), 30, dt); a.tipZ = damp(a.tipZ, clamp(wx * sy + wz * cy, -0.6, 0.6), 30, dt);
   // Sit into a stop, drop into a hard cut, and lowest where he turns round and stands still for a moment.
-  a.drop = glide(a.sway, 4, up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, Math.max(sp, 0.28 * Math.abs(fx), -0.28 * fz)), 28, dt);
+  a.drop = glide(a.sway, 4, (winds ? 0.4 : 1) * up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, Math.max(sp, 0.28 * Math.abs(fx), -0.28 * fz)), 28, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
   const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, shoves(e), 20, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
@@ -641,7 +646,8 @@ function build(e, W, dt = 0) {
     const h3 = L.upper * 3; qRot(tv, 0, Q, 0, OFFSET[h3] * s, OFFSET[h3 + 1] * s, OFFSET[h3 + 2] * s);
     const hx = P[0] + tv[0] - P[foot * 3], hz = P[2] + tv[2] - P[foot * 3 + 2], len = (L.l1 + L.l2) * s * give, top = Math.sqrt(Math.max(0, len * len - hx * hx - hz * hz));
     const over = e.p.y + ry + tv[1] - P[foot * 3 + 1] - top;
-    if (over > 0) sink = Math.max(sink, Math.min(over, 0.16) * clamp01(f[l + 10]));
+    // (the leg that pushes off behind him lets go of the grass when it is straight, it does not pull him down)
+    if (over > 0) sink = Math.max(sink, Math.min(over, 0.16) * clamp01(f[l + 10]) * (1 - smoothstep(1.5, 2.5, a.speed) * smoothstep(0.30, 0.50, (hx * a.vx + hz * a.vz) / (a.speed * s * s + 1e-6))));
   }
   // The hips give and come back at the speed of a man's hips, also when the foot that held them down lets go.
   if (dt !== 0) a.sink = dt < 0 ? sink : clamp(sink, a.sink - 0.02, a.sink + 0.045);

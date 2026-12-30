@@ -32,10 +32,12 @@ export class Impact {
     return this.rate = this.slow ? THIRD + (1 - THIRD) * smoothstep(this.slow, this.slow + BACK, t) : 1;
   }
 
-  /** The lens after the director has placed it: thrown along with the force, a little closer for as long as it is slow. */
+  /** The lens after the director has placed it: thrown along with the force; as long as it is slow it comes closer and turns to the man who was hit. */
   lens(cam, dt) {
     if (this.lensT > 1.6) return; const t = this.lensT += dt, shake = this.app.settings.shake ?? 1, kick = this.k * shake * 0.42 * clamp01(t / 0.035) * Math.exp(-7 * t) * Math.cos(9 * t), hold = this.still + this.slow, near = this.k * this.wide * smoothstep(0, 0.1, t) * (1 - smoothstep(hold, hold + 0.6, t));
-    cam.position.x += this.nx * kick; cam.position.z += this.nz * kick; cam.position.y -= 0.35 * kick; cam.fov *= 1 - 0.2 * near; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    cam.position.x += this.nx * kick; cam.position.z += this.nz * kick; cam.position.y -= 0.35 * kick;
+    const h = this.best, p = h && this.app.spots[h.on], turn = this.slow && p ? 0.6 * near : 0; if (turn > 0.01) { const q = this.q ||= cam.quaternion.clone(); q.copy(cam.quaternion); cam.lookAt(p.x, Math.max(0.9, p.y), p.z); q.slerp(cam.quaternion, turn); cam.quaternion.copy(q); }
+    cam.fov *= 1 - 0.2 * near; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }
 
   /** The biggest hit of this play, or null. */

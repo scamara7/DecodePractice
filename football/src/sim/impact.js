@@ -9,7 +9,7 @@ import { toMph } from '../core/units.js';
 
 export const pounds = (J) => J / 0.085 / 4.448;
 /** So hard has a hit to be before anybody gives it a name (newton seconds; a common tackle is 300). */
-const LOUD = 450;
+const LOUD = 500;
 
 /** The runner has lost his feet at once. H: the collision (tackle.js), up: how fast he was lifted. */
 export function nameHit(sim, d, c, H, up) {

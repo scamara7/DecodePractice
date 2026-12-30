@@ -5,7 +5,7 @@
 // Gameplay shots serve the player first. Each of them names the men who matter in this moment, the most important first, and
 // says from which side and how steeply it looks; src/render/framing.js answers with the closest place from which they all stand
 // in the free part of the glass: under the score, clear of the thumbs. So nobody is ever smaller than he has to be.
-import { clamp, clamp01, lerp, damp, smooth, wrap, DEG } from '../core/math.js';
+import { clamp, clamp01, lerp, damp, smooth, smoothstep, wrap, DEG } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
 import { KICK_SHOTS } from './kick-shots.js';
 import { Framing } from './framing.js';
@@ -178,7 +178,7 @@ const SHOTS = {
   },
   // Replay: the same, but the angle is chosen for the whole clip and the camera pans with the action.
   replay(c, s) {
-    const h = c.heroes[0] || c.ball, L = s.look || HERO, V = c.heroV || ZERO, g = c.heroes[1], x = g ? lerp(h.x, g.x, 0.4) : h.x, z = g ? lerp(h.z, g.z, 0.4) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
+    const h = c.heroes[0] || c.ball, L = s.look || HERO, V = c.heroV || ZERO, g = c.heroes[1], w = g ? 0.4 * (1 - smoothstep(TALL(c) ? 0.6 : 1.2, TALL(c) ? 1.5 : 2.6, Math.hypot(g.x - h.x, g.z - h.z))) : 0, x = w ? lerp(h.x, g.x, w) : h.x, z = w ? lerp(h.z, g.z, w) : h.z, a = L.az + (s.t - 1) * 0.06 * (L.drift || 1);
     if (L.fixed) return out(L.x, L.h, L.z, x, 1.0, z, L.lens ? clamp(L.lens / Math.max(6, Math.hypot(L.x - x, L.z - z)), 8, 60) : L.fov, 7, 0, 0, 0.5, L.sx || 0, L.sy || 0);
     return out(x + Math.sin(a) * L.r, L.h, z + Math.cos(a) * L.r, x, clamp((h.y || 1) * 0.6 + 0.45, 0.5, 1.6), z, L.fov, 7, V.x, V.z, L.r > 9 ? 0.15 : 0.5, L.sx || 0, L.sy || 0);
   },

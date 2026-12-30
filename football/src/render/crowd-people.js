@@ -36,6 +36,7 @@ export async function loadPeople(renderer, tier) {
       }`,
   });
   const scene = new THREE.Scene(), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), camera = new THREE.Camera(), before = renderer.getRenderTarget(), clear = renderer.autoClear; sheet.frustumCulled = false; scene.add(sheet);
+  renderer.setRenderTarget(own); const built = renderer.compileAsync(scene, camera); renderer.setRenderTarget(before); await built;      // nobody stands still while the driver builds this one
   renderer.autoClear = true;
   for (const [i, target] of [own, dye].entries()) { material.uniforms.uPart.value = i; renderer.setRenderTarget(target); renderer.render(scene, camera); }
   renderer.setRenderTarget(before); renderer.autoClear = clear; material.dispose(); sheet.geometry.dispose(); color.dispose(); masks.dispose();

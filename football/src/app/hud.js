@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
+import { B } from '../anim/skeleton.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
 import { storyOf } from './story.js';
@@ -21,7 +22,7 @@ import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
 import { ringed } from './paint.js';
 
-const _v = new THREE.Vector3(), _q = {}, _u = {};
+const _v = new THREE.Vector3(), _q = {}, _u = {}, CORE = [B.hips, B.chest, B.head, B.shinL, B.shinR];
 const TITLE = {
   go: 'Go', fade: 'Fade', post: 'Post', skinny: 'Skinny post', corner: 'Corner', slant: 'Slant', hitch: 'Hitch', stick: 'Stick', choice: 'Choice', spot: 'Spot', dig: 'Dig', deepDig: 'Dig', basic: 'Dig', in5: 'Quick in', curl: 'Curl', comeback: 'Comeback', drag: 'Drag', mesh: 'Crosser', over: 'Over', deepOver: 'Deep over',
   out: 'Out', speedOut: 'Quick out', sail: 'Sail', flat: 'Flat', arrow: 'Arrow', swing: 'Swing', wheel: 'Wheel', slotWheel: 'Wheel', seam: 'Seam', bender: 'Bender', sluggo: 'Slant and go', whip: 'Whip', check: 'Check down', angle: 'Angle', leak: 'Leak', slip: 'Screen', bubble: 'Bubble', tunnel: 'Tunnel', block: 'Block', stalk: 'Block',
@@ -139,6 +140,11 @@ export class Hud {
     const list = this.keep || (this.keep = []), c = session.sim.carrier(), own = this.app.userId; list.length = 0;
     for (const id of c && c.id !== own ? [own, c.id] : [own]) { if (id < 0) continue; const W = session.out[id].p, top = this.project(W[15], W[16] + 0.28, W[17], _q).y, x = _q.x; if (!_q.front) continue; const foot = this.project(W[15], 0, W[17], _q).y, half = Math.max(8, Math.abs(foot - top) * 0.24); list.push({ x0: x - half, y0: Math.min(top, foot), x1: x + half, y1: Math.max(top, foot) }); }
     return list;
+  }
+  /** A man as a box on the glass, in whatever way he flies: helmet, trunk and thighs. What sticks out of it are arms and shins. */
+  boxOf(W) {
+    const p = W.p, b = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, y = this.project(p[0], p[1], p[2], _q).y, r = Math.abs(y - this.project(p[0], p[1] + 0.2, p[2], _q).y);
+    for (const i of CORE) { if (!this.project(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], _q).front) continue; b.x0 = Math.min(b.x0, _q.x - r); b.x1 = Math.max(b.x1, _q.x + r); b.y0 = Math.min(b.y0, _q.y - r); b.y1 = Math.max(b.y1, _q.y + r); } return b;
   }
   pin(id, label, value, unit, max, w, life, t) { const b = this.app.session?.sim.ball.p; if (id === 'hit' && b && w && Math.hypot(w.x - b.x, w.z - b.z) > 2.4) return; /* a block at the other side of the field is nobody's business */ const list = this.pins || (this.pins = []), i = list.findIndex((c) => c.id === id); if (i >= 0) list.splice(i, 1); list.push({ id, label, value, unit, min: 0, max, w, life, at: t, x: w ? 0 : undefined, y: w ? 0 : undefined }); if (list.length > 3) list.shift(); }
 

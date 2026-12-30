@@ -19,7 +19,7 @@ function smooth(a, b, v) { const t = sat((v - a) / (b - a)); return t * t * (3 -
 export function encodeSRGB(v) { return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
 
 /** Film curve: a soft toe, a straight middle so that team colours stay true, a long shoulder. 1 = display white. */
-export function filmCurve(x, { slope = 1, toe = 1.25, from = 0.2, length = 0.5 } = {}) {
+export function filmCurve(x, { slope = 1, toe = 1.17, from = 0.2, length = 0.5 } = {}) {
   if (x <= 0) return 0;
   const l0 = ((1 - from) * length) / slope, s0 = from + l0, s1 = from + slope * l0, k = slope / (1 - s1);
   const low = 1 - smooth(0, from, x), high = x > s0 ? 1 : 0;

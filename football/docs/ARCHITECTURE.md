@@ -115,9 +115,26 @@ flag{foul,on} impact{name,force,mph,show,big,by,on,x,y,z,nx,nz} named{name,on,by
 Rules: rules.js (what a dead ball means), penalties.js (what a foul costs), flags.js (who sees it), decide.js (the coach).
 Events of the kicks and the officials: `coin meter snapCaught kick fieldgoal blocked fielded muff downed flag{foul,by,dead} kneel spike
 timeout twoMinute quarterEnd`.
-`game.phase`: `coin kickoff playcall presnap live dead pat halftime final practice`. Also `quarter clock playClock
+`game.phase`: `coin kickoff playcall presnap live dead try halftime final paper`. Also `quarter clock playClock
 clockRunning score[2] timeouts[2] possession down toGo los (world z) ballX dir`. The game never waits for the UI: an
 uncontrolled side calls its own plays, and a controlled side that waits too long is auto-called.
+
+## The course of a quick game: tap, snap, play, hit, next
+
+"Play" sends `startGame { quick: true }`. The game opens in `playcall` with `g.lined`: his ball at his own 25, the men stand at the line, four cards lie
+over the live field (`src/ui/callsheet.js`). The best one is first: `g.advice` from `src/football/advice.js`; `withKick` puts a kick in its place among them.
+`g.callPlay` lines the men up anew, "Snap" lies where the card was. After the whistle `rest()` in `game.js` says how long the pile is looked at (1.3 to 2.8
+seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickoffs, overtime from the 25.
+* `sim.settings`: `quick`; `defense` 'none' | 'big' (their third and fourth downs and the last twenty yards) | 'all'; `first`: somebody's very first game (four
+  plays that work against a defense that sits back, no flags, weaker drives told).
+* Phase `paper` (`src/football/paper.js`): the part of their drive that he does not play comes from `quick-game.js` with the state of this game, one row after the other
+  in `g.paper`, shown by `src/ui/ticker.js`. `g.giveBack()` tells the rest of a drive that has begun. How good such a drive is goes by the level (`LIFT`).
+* `src/ui/setup.js` keeps what is played next and his record. Everybody begins as a rookie; `book(won)` makes him a pro after his second win.
+* `src/ui/spot.js`: the very first times two or three words stand where the thumb has to go, each until he has done it once (`env.learned`).
+* `HASTE` in `src/app/app.js`: how fast the game runs (1, 1.15, 1.25). A pass play gets a third of that, somebody new less.
+* After the game: `src/app/story.js` (headline, three figures, the man of the game, the play worth seeing again) and `src/ui/screens/post.js`.
+* A place for something of the day: `dailyTile(env, bus, nav, where)` in `src/ui/screens/daily.js` returns `{ el, update?(model) }` or null; where is 'title' or 'post'.
+`tests/tempo.test.mjs` counts the taps and the seconds.
 
 ## User commands (`sim.setUser(cmd)` once per tick)
 
@@ -162,7 +179,9 @@ pause resume quit callPlay flipPlay audible hotRoute adjust timeout film filmSee
 * `src/render/athlete.js`: `loadAthletes(renderer, base)`, `new AthleteRenderer(assets, {max, quality})` with `.group`,
   `.setLook(i, look)`, `.setPose(i, W)`, `.setVisible(i, on)`, `.update(camera)`. All people on the field, officials included.
 * `src/render/world.js`: `createWorld(renderer, scene, {home, away, time, weather, quality})` with `.update(dt, {camera, focus,
-  excitement})`, `.setConditions({time, weather})`, `.dispose()`. Stadium, field, crowd, sky, lights, shadows, weather.
+  excitement})`, `.setConditions({time, weather})` (a new game: fresh turf, the stand on its feet), `.dispose()`. Stadium, field, crowd, sky,
+  lights, shadows, weather. `.react(kind, {team})` moves the house: touchdown sack turnover groan kickoff bigplay thirdDown wave, and the shows
+  `entrance` and `win`. A touchdown at home, an entrance and a win dim the lamps and light the fires at the tunnel (`stadium-fire.js`).
 * `src/render/post.js`: `createPost(renderer, scene, camera, quality)` with `.render(dt, {focusDist, dof 0..1, ...})`, `.setSize`.
 * `src/render/quality.js`: tiers `low medium high ultra`, automatic choice, dynamic resolution, render scale 0.5 to 2.
 * `src/render/director.js` cameras, `overlays.js` coverage zones, reads, routes and eyes, `fx.js` turf and impact particles,

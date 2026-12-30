@@ -30,7 +30,7 @@ export function describe(sim) {
     key: play.off?.option && play.key >= 0 && (g.phase === 'presnap' || inMesh(sim)) ? play.key : -1, // a read option: the man whom nobody blocks
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     aim: to && to.ai.legs ? placeOf(sim, qb, to, c.power, c.lead) : null, // where it would come down if he let go now
-    ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R, near: chasers(sim, b),
+    ball: b.state === 'air' && b.kind !== 'snap' && b.kind !== 'pitch' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R, near: chasers(sim, b),
   };
 }
 

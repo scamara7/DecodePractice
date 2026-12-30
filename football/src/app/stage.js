@@ -10,16 +10,17 @@ const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
 
 // ---------------------------------------------------------------- poses, in metres of a man of 1.88 who faces +z; his left is +x
+// They stand as men in a photo do: feet under the hips, knees ahead. With the legs apart the pads turn outward and trousers look like breeches.
 // hips [x, down, z, yaw, roll]  chest [yaw, pitch, roll]  head [yaw, pitch]  hand/elbow: where they are, foot [x, z, turned out]
 // curl: how far the fingers are bent, or [first joint, second, thumb]  turn: the palm, or [palm, wrist, sideways], degrees
 const POSES = {
-  tuck: { hips: [0.040, 0.022, 0, -16, 3], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: [60, 16, -10], turnR: [119, 49, -15], handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 40, turnL: -6, footL: [0.205, 0.105, 18], footR: [-0.165, -0.050, 32], ball: true },
-  hips: { hips: [-0.040, 0.022, 0, 9, -3], chest: [5, -6, 2], head: [-6, 1], handR: [-0.232, 1.055, 0.070], poleR: [-1, 0.05, -0.50], curlR: 30, turnR: -40, handL: [0.232, 1.055, 0.070], poleL: [1, 0.05, -0.50], curlL: 30, turnL: 40, footL: [0.215, 0.060, 24], footR: [-0.180, -0.020, 18] },
-  stand: { hips: [0.015, 0.036, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 46, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 38, turnL: 4, footL: [0.215, 0.060, 18], footR: [-0.210, -0.040, 24] },
+  tuck: { hips: [0.045, 0.022, 0, -14, 3.5], chest: [-9, -5, -3], head: [6, 1], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: [60, 16, -10], turnR: [119, 49, -15], handL: [0.440, 0.880, 0.075], poleL: [0.85, 0, -0.55], curlL: 40, turnL: -6, footL: [0.150, 0.110, 4], footR: [-0.095, -0.045, 20], ball: true },
+  hips: { hips: [-0.040, 0.022, 0, 9, -3], chest: [5, -6, 2], head: [-6, 1], handR: [-0.232, 1.055, 0.070], poleR: [-1, 0.05, -0.50], curlR: 30, turnR: -40, handL: [0.232, 1.055, 0.070], poleL: [1, 0.05, -0.50], curlL: 30, turnL: 40, footL: [0.105, 0.060, 18], footR: [-0.150, -0.020, 5] },
+  stand: { hips: [0.015, 0.030, 0, 4, 0], chest: [2, 2, 0], head: [0, -4], handR: [-0.450, 0.905, 0.120], poleR: [-0.85, 0, -0.60], curlR: 46, turnR: -4, handL: [0.450, 0.895, 0.135], poleL: [0.85, 0, -0.60], curlL: 38, turnL: 4, footL: [0.150, 0.060, 8], footR: [-0.135, -0.040, 12] },
   // it is over, and they have won: the ball in one arm, the other fist up; without the ball both
-  win: { hips: [0.030, 0.020, 0, -12, 3], chest: [-6, -9, -3], head: [8, -5], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: [60, 16, -10], turnR: [119, 49, -15], handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.235, 0.095, 20], footR: [-0.185, -0.050, 30], ball: true },
-  flex: { hips: [0.020, 0.020, 0, 4, 2], chest: [3, -9, 0], head: [-3, -5], handR: [-0.450, 1.645, 0.200], poleR: [-0.75, -0.85, 0.10], curlR: 88, turnR: 10, handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.235, 0.075, 20], footR: [-0.225, -0.020, 24] },
-  lean: { hips: [0.030, 0.046, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 44, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 40, turnL: 8, footL: [0.190, 0.150, 12], footR: [-0.190, -0.100, 36] },
+  win: { hips: [0.030, 0.020, 0, -12, 3], chest: [-6, -9, -3], head: [8, -5], handR: [-0.262, 1.165, 0.245], poleR: [-1, 0.05, -0.30], curlR: [60, 16, -10], turnR: [119, 49, -15], handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.175, 0.105, 6], footR: [-0.120, -0.050, 20], ball: true },
+  flex: { hips: [0.020, 0.020, 0, 4, 2], chest: [3, -9, 0], head: [-3, -5], handR: [-0.450, 1.645, 0.200], poleR: [-0.75, -0.85, 0.10], curlR: 88, turnR: 10, handL: [0.450, 1.655, 0.200], poleL: [0.75, -0.85, 0.10], curlL: 88, turnL: 10, footL: [0.170, 0.080, 8], footR: [-0.150, -0.020, 14] },
+  lean: { hips: [0.030, 0.042, -0.02, 18, 2], chest: [24, 5, -3], head: [-24, -4], handR: [-0.430, 0.920, 0.220], poleR: [-0.9, 0, -0.55], curlR: 44, turnR: -12, handL: [0.420, 0.880, 0.010], poleL: [0.7, 0, -0.8], curlL: 40, turnL: 8, footL: [0.140, 0.150, 10], footR: [-0.130, -0.100, 28] },
 };
 
 /** The same pose the other way round. */

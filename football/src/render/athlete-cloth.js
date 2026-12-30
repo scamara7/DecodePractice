@@ -104,7 +104,7 @@ void paintJersey(inout Paint o, inout Where w) {
     vec2 q = vec2(back > 0.5 ? -p.x : p.x, p.y); float size = 0.0;
     if (abs(bn.z) > 0.30 && p.y > 1.10 && p.y < 1.50) { size = back > 0.5 ? 0.346 : 0.304; q.y -= back > 0.5 ? 1.313 : 1.343;
       float drop = back > 0.5 ? p.z + 0.140 : 0.141 + 0.16 * (1.45 - p.y) - p.z; q.x = q.x * (n0.a > -0.5 ? 1.0 + 0.07 * back : 1.0) + sign(q.x) * mix(0.42, 0.32, back) * max(drop, 0.0); }                // rolled around the ribs, not projected onto them
-    else if (bn.y > 0.45 && ax > 0.10 && hem > 0.030) { size = 0.120; q = vec2(-side * (p.z + 0.020), 0.182 - ax); }
+    else if (bn.y > 0.45 && ax > 0.10 && hem > 0.030 && p.y > 1.35) { size = 0.120; q = vec2(-side * (p.z + 0.020), 0.182 - ax); }
     if (size > 0.0 && abs(q.x) < size * 0.62 && abs(q.y) < size * 0.5) {
       float s = figures(q, size, n0.a, n1.a, yoke.a), e = soft(q, size), rim = place.z > ${f(TRIM.plain + 0.5)} && place.z < ${f(TRIM.shade - 0.5)} ? 5.0 : 0.0;
       if (place.z > ${f(TRIM.shade - 0.5)} && place.z < ${f(TRIM.shade + 0.5)}) {

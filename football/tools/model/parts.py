@@ -250,12 +250,12 @@ def _hips():
 
 def pants():
     loose, v, tri = draped('pants')
-    m, tri = cut(np.hstack([v, loose]), tri, waist(v) + 0.012 - v[:, 1])
+    m, tri = cut(np.hstack([v, loose]), tri, waist(v) - 0.004 - v[:, 1])      # ends under the waistband: above it the jersey lies closer to him than they do
     v, loose = m[:, :3], m[:, 3:]
     u, seam = leg_coord(v)
     # behind the knee the cloth is squeezed when he runs: folds that are there already would cross each other
     loose = loose + (v - loose) * (np.exp(-((u - 0.455) / 0.075) ** 2) * pads.ramp(v[:, 2], 0.030, -0.020))[:, None]
-    p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 850, 300), 'legs', hem=0.012)
+    p = Part(v, tri, PANTS, np.stack([u, seam], 1), (2500, 820, 300), 'legs', hem=0.012)
     p.loose = loose
     return p
 

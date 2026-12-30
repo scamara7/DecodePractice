@@ -15,7 +15,7 @@ const PLACES = {
   POR: { towers: [62, 58, 150, 0.12, 0.34], faces: [5, 4, 3, 1], tones: ['#8f8779', '#a56a4c', '#c4bcab', '#5e6b70', '#74584a'], hills: [70, 0.35, 999, 760], peak: [-0.62, 215, 95], trees: ['fir', 170, 9], green: '#1f3a25', landmark: 'mast' },
   ORL: { towers: [46, 40, 120, -0.18, 0.30], faces: [7, 1, 4, 0], tones: ['#cfd3d3', '#b9c4c9', '#d8cfbe', '#8fa5ae'], hills: [0, 0, 999, 760], trees: ['palm', 84, 13], green: '#3a5a2a', landmark: 'wheel' },
   SAT: { towers: [44, 34, 90, 0.26, 0.42], faces: [2, 6, 3, 2], tones: ['#c9a983', '#b08763', '#d9c6a6', '#9b6e52', '#8a7f74'], hills: [46, 0.7, 999, 740], trees: ['oak', 60, 7], green: '#4d5a30', landmark: 'needle' },
-  SLC: { towers: [40, 44, 105, 0.20, 0.24], faces: [4, 4, 3, 1], tones: ['#b8b2a6', '#8e9195', '#c9c3b6', '#6f6a66'], hills: [205, 1.0, 118, 830], trees: ['fir', 60, 8], green: '#2c4030', landmark: 'spires' },
+  SLC: { towers: [40, 44, 105, 0.20, 0.24], faces: [4, 4, 3, 1], tones: ['#b8b2a6', '#8e9195', '#c9c3b6', '#6f6a66'], hills: [285, 1.0, 150, 830], trees: ['fir', 60, 8], green: '#2c4030', landmark: 'spires' },
   STL: { towers: [50, 46, 125, 0.34, 0.30], faces: [4, 5, 3, 2], tones: ['#9a5f48', '#b9ad9b', '#7d7a75', '#cdbfa6'], hills: [0, 0, 999, 760], trees: ['oak', 90, 9], green: '#33502c', landmark: 'arches' },
   COL: { towers: [54, 44, 130, -0.10, 0.36], faces: [3, 4, 3, 4], tones: ['#7a4433', '#5d5f63', '#94877a', '#8a4c36', '#3f4347'], hills: [0, 0, 999, 760], trees: ['oak', 50, 7], green: '#3a4a2c', landmark: 'stacks' },
   MEM: { towers: [42, 40, 100, -0.30, 0.34], faces: [2, 7, 2, 2], tones: ['#a7674d', '#c3b294', '#80604e', '#b5a48b'], hills: [0, 0, 999, 760], trees: ['oak', 120, 10], green: '#2f4a28', landmark: 'bridge' },
@@ -123,22 +123,22 @@ export function createCity({ shared, home, fine = true }) {
           float rough = vnoise(vPos.xy * .05) * .6 + vnoise(vec2(vPos.x * .16, vPos.y * .22)) * .4, cap = smoothstep(uSnow - 12., uSnow + 26., vPos.y + (rough - .5) * 60. + n.y * 14.); col = mix(mix(col, vec3(.20, .17, .15), smoothstep(.55, .80, rough) * .7 + smoothstep(uSnow * .5, uSnow, vPos.y) * .5), vec3(.80, .84, .90), cap); col *= .75 + .5 * rough;
         } else if (kind == ${KIND.leaf}) { col *= .55 + .7 * vnoise(vPos.xz * .9 + vPos.y * 1.3); sun *= .7; sky *= .8; }
         else if (kind == ${KIND.ground}) { vec2 street = abs(fract(vPos.xz / 62.) - .5); float road = smoothstep(.44, .46, max(street.x, street.y)); col *= .7 + .5 * vnoise(vPos.xz * .06); col = mix(col, vec3(.075), road); glow += vec3(1., .72, .40) * road * .10 * uDark; }
-        else if (kind == ${KIND.plain}) { col *= .88 + .16 * vnoise(vPos.xz * .4 + vPos.y * .15); shine = seed > .8 ? .5 : 0.; glow += col * vec3(1., .82, .6) * .10 * uDark * smoothstep(160., 20., vPos.y); }
+        else if (kind == ${KIND.plain}) { col *= .88 + .16 * vnoise(vPos.xz * .4 + vPos.y * .15); shine = seed > .8 ? .5 : 0.; glow += col * vec3(1., .86, .68) * .42 * uDark * smoothstep(190., 10., vPos.y) * (1. - .85 * max(0., n.y));   // floodlit from the ground }
         else {
           // a wall of floors: what the glass shows is the sky by day and the rooms by night
           bool glass = kind == ${KIND.glass}, bands = kind == ${KIND.bands}, mill = kind == ${KIND.mill};
           vec2 cell = vec2(glass ? 1.6 : bands ? 3.2 : mill ? 3.6 : 2.5 + seed, mill ? 4.4 : 3.55 + .5 * seed2), c = vUv / cell, w = wide / cell, id = floor(c), f = abs(fract(c) - .5); float far = clamp(max(w.x, w.y) * 1.5 - .45, 0., 1.);
           vec2 half_ = glass ? vec2(.455, .37) : bands ? vec2(.60, .24) : mill ? vec2(.34, .36) : vec2(.26 + .08 * seed2, .30); vec2 e = smoothstep(half_ + w * .6, half_ - w * .6, f); float pane = mix(e.x * e.y, min(1., half_.x * 2.) * half_.y * 2., far);
-          float tenant = floor(id.x / (3. + floor(seed * 5.))), storey = hash1(id.y * 3.7 + seed * 91.), use = hash2(vec2(tenant * 1.7 + seed * 53., id.y)), late = .30 + .34 * seed2 - .22 * step(.72, storey) + .4 * step(.93, storey), on = step(1. - late, use) * step(.10, hash2(id + seed * 17.));
+          float tenant = floor(id.x / (3. + floor(seed * 5.))), storey = hash1(id.y * 3.7 + seed * 91.), use = hash2(vec2(tenant * 1.7 + seed * 53., id.y)), late = .40 + .34 * seed2 - .22 * step(.72, storey) + .4 * step(.93, storey), on = step(1. - late, use) * step(.10, hash2(id + seed * 17.));
           vec3 warm = use > .97 - .12 * seed ? vec3(.62, .82, 1.) : mix(vec3(1., .70, .40), vec3(1., .88, .70), hash1(tenant + id.y * .37 + seed)); float room = mix(on * (.35 + .65 * hash2(id * 1.3 + 3.)) * (.65 + .35 * smoothstep(-.5, .5, fract(c.y) - .5)), late * .55, far);
-          glow += warm * room * pane * .60 * smoothstep(.25, .9, uDark) + vec3(1., .78, .52) * smoothstep(7., 3., vPos.y) * .35 * uDark;
+          glow += warm * room * pane * 1.0 * smoothstep(.25, .9, uDark) + vec3(1., .78, .52) * smoothstep(7., 3., vPos.y) * .35 * uDark;
           if (seed > .82 && vPos.y > 60.) glow += uTeam * uDark * .30 * (1. - pane);                                    // one or two towers wear the colours tonight
           col *= .80 + .24 * vnoise(vec2(vUv.x * .25, vPos.y * .07) + seed * 30.); col *= 1. - .22 * smoothstep(.40, .5, f.y) * (1. - far); if (glass) col *= .8;
           vec3 r = reflect(-eye, n); float open = smoothstep(-.12, .35, r.y + .25 * (vnoise(vec2(vUv.x * .05 + seed * 9., vPos.y * .035)) - .5)); vec3 mirror = mix(vec3(.10, .115, .125), mix(fogColor * 1.05, uSky * .30, clamp(r.y * 1.6, 0., 1.)) * 1.1, open) * (1. - uDark * .85); mirror += uSun * .30 * pow(max(0., dot(r, uSunDir)), 60.);
           float cover = pane * (glass ? .82 : .75); vec3 lit = col * (sky + sun); gl_FragColor.rgb = mix(lit, mirror, cover); col = vec3(0.); glow += gl_FragColor.rgb;
         }
-        vec3 lit = col * (sky + sun) + glow + shine * mix(fogColor, uSky * .3, .5) * .5; lit += col * vec3(.030, .024, .020) * uDark + vec3(.012, .009, .007) * uDark * exp(-vPos.y * .02);
-        float haze = 1. - exp(-pow(vFar * (kind == ${KIND.rock} ? .00150 : .00098), 1.25)); lit = mix(lit, fogColor * mix(1.0, 1.5, uDark), haze);
+        vec3 lit = col * (sky + sun) + glow + shine * mix(fogColor, uSky * .3, .5) * .5; lit += col * (kind == ${KIND.rock} ? vec3(.040, .052, .080) : vec3(.050, .042, .036)) * uDark + vec3(.012, .009, .007) * uDark * exp(-vPos.y * .02);
+        float haze = 1. - exp(-pow(vFar * (kind == ${KIND.rock} ? .00095 : .00078), 1.25)); lit = mix(lit, fogColor * mix(1.0, 1.5, uDark), haze);
         gl_FragColor = vec4(lit, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

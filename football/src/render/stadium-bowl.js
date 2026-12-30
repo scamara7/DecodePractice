@@ -181,13 +181,13 @@ function doorway(g, p, C, lit, set) {
 /** The canopy over the upper deck: a thin wing with a deep front edge that carries the floodlights. */
 function roof(g, cover, C, lit, set) {
   const R = ROOF, front = R.d0 - 0.4;
-  set(KIND.metal, C.under, [0.08, 0.50, 0.03, 0.26]); g.band(cover, R.d1, R.y1, front, R.y0, { v0: 0, v1: 40 });
+  set(KIND.metal, C.under, [0.08, 0.72, 0.03, 0.26]); g.band(cover, R.d1, R.y1, front, R.y0, { v0: 0, v1: 40 });
   set(KIND.metal, C.white, lit(front - 0.4, R.y0 + 0.6, -1, 0)); g.band(cover, front, R.y0, front, R.y0 + 1.5);
   set(KIND.metal, C.concrete, [0.9, 0, 0, 0.02]); g.band(cover, front, R.y0 + 1.5, R.d1, R.y1 + 1.3, { v0: 0, v1: 40 });
   // ribs under the wing, one per bay, so the underside is not a blank sheet
   for (let k = Math.ceil(cover[0]); k <= cover[cover.length - 1]; k++) {
     plan(k + 0.5, front + 0.6, A); const a = [A.x, R.y0 - 0.55, A.z]; plan(k + 0.5, R.d1 - 1, A);
-    set(KIND.plain, C.under, [0.08, 0.75, 0.10, 0.32]); g.bar(a, [A.x, R.y1 - 0.9, A.z], 0.22, 3);
+    set(KIND.plain, C.under, [0.08, 0.95, 0.10, 0.32]); g.bar(a, [A.x, R.y1 - 0.9, A.z], 0.22, 3);
   }
 }
 
@@ -217,7 +217,7 @@ function frame(g, kind, C, set, fine) {
   if (kind !== 'none') for (let k = n0; k <= n1; k++) for (let i = 0; i < (fine ? 2 : 1); i++) {      // the walk for the lamp men below the edge of the roof
     const w = fine ? 0.5 : 1, a = k - 0.5 + i * w, b = a + w; g.bar(at(a, out + 1.5, 52.3), at(b, out + 1.5, 52.3), 0.10, 3); g.bar(at(a, out + 1.5, 53.4), at(b, out + 1.5, 53.4), 0.045, 3); g.bar(at(a, out + 1.5, 52.3), at(a, out + 1.2, 54.9), 0.07, 3); g.bar(at(a, out + 1.5, 52.3), at(b, out + 1.2, 54.9), 0.055, 3);
   }
-  if (kind === 'arch') { const N = 28, P = [], Q = []; for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, y = 97 - 74 * t * t * (0.55 + 0.45 * t * t), x = t * 92; P.push([x, y, 74]); Q.push([x * 0.955, y - 6 - 2 * t * t, 77]); } girder(P, Q, 0.8); for (let i = 5; i <= N - 5; i++) if (Math.abs(i - N / 2) > 3) g.bar(Q[i], [Q[i][0], 52, 77], 0.07, 3); }
+  if (kind === 'arch') { const N = 28, P = [], Q = []; for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, y = 97 - 74 * t * t * (0.55 + 0.45 * t * t), x = t * 114; P.push([x, y, 74]); Q.push([x * 0.955, y - 6 - 2 * t * t, 77]); } girder(P, Q, 0.8); for (let i = 5; i <= N - 5; i++) if (Math.abs(i - N / 2) > 3) g.bar(Q[i], [Q[i][0], 52, 77], 0.07, 3); }
   if (kind === 'masts') for (const b of [NORTH.to + 1.2, 19.5, 28.5, 33, 39, 43.5, 52.5, NORTH.from + BAYS - 1.2]) { const top = at(b, 58, 96); g.bar(at(b, 66, 0), top, 0.95, 7, 0.4); for (const e of [-2, -1, 0, 1, 2]) g.bar(top, at(b + e * 0.9, out + 2 + Math.abs(e) * 3, 56.4), 0.10, 3); g.bar(top, at(b, 92, 0), 0.16, 3); }
   if (kind === 'truss') {
     const P = [], Q = [], step = 0.5; for (let b = n0 - 0.5; b <= n1 + 0.5; b += step) { P.push(at(b, out - 0.6, 56.6)); Q.push(at(b, out - 0.6, 52.0)); } girder(P, Q, 0.26);

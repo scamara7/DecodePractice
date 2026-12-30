@@ -9,6 +9,7 @@ import os
 import numpy as np
 import scipy.sparse as sp
 from scipy.interpolate import PchipInterpolator
+from scipy.spatial.transform import Rotation as R
 import mh
 import rig
 
@@ -196,7 +197,7 @@ def adjacency(faces, n):
     return sp.diags(1 / np.maximum(np.asarray(m.sum(1)).ravel(), 1)) @ m
 
 
-def warp(h, weights, smooth):
+def warp(h, weights, adj):
     """One MakeHuman body moved into our bind pose. Returns (NB, 3) positions."""
     v = h.verts()[:NB]
     lo, hi = v[:, 1].min(), v[:, 1].max()
@@ -249,7 +250,31 @@ def warp(h, weights, smooth):
     for g, w in weights.items():
         A, t = T[g]
         out += w[:, None] * (v @ A.T + t)
+    for s, m in (('L', 1), ('R', -1)):
+        close_hand(out, s, Rb[B['hand' + s]].as_matrix() * [m, 1, 1], lambda k, i: T['hand' + s][0] @ J(f'{s.lower()}-finger-{k}-{i}') + T['hand' + s][1], adj)
     return out
+
+
+def digit(k, s, adj):
+    """How much every point belongs to one finger (1 the thumb) of one hand, 0..1."""
+    w = np.zeros(NB)
+    for bone, (idx, bw) in mh.rig_weights('default').items():
+        if bone.startswith(f'finger{k}-') and bone.endswith('.' + s):
+            np.add.at(w, idx[idx < NB], bw[idx < NB])
+    for _ in range(4):
+        w = 0.5 * w + 0.5 * (adj @ w)
+    return np.clip(w, 0, 1)
+
+
+def close_hand(v, s, axes, joint, adj):
+    """The source hand is spread like a star. A player's fingers lie side by side and the thumb beside the palm: every finger
+    turns around its own knuckle. axes: columns along the fingers, out of the back of the hand, toward the thumb."""
+    x, y, z = axes.T
+    for k in range(1, 6):
+        a, d = joint(k, 1), joint(k, 4) - joint(k, 1)
+        spread = np.arctan2(d @ z, d @ x)
+        turn = np.cross(z, x) * (spread * 0.75 if k > 1 else np.radians(27)) + np.cross(z, -y) * (0 if k > 1 else np.radians(10))
+        v += digit(k, s, adj)[:, None] * (R.from_rotvec(turn).apply(v - a) + a - v)
 
 
 def build():
@@ -260,16 +285,16 @@ def build():
     for k in w:  # soften the source weights so the blends between limbs have no creases
         for _ in range(6):
             w[k] = 0.5 * w[k] + 0.5 * (adj @ w[k])
-    out, face = {}, warp(shape('face'), w, None)
+    out, face = {}, warp(shape('face'), w, adj)
     for kind in ('athletic', 'heavy', 'lean'):
-        out[kind] = warp(shape(kind), w, None)
+        out[kind] = warp(shape(kind), w, adj)
         out[kind] = girth(out[kind], w, kind, faces)
     top = np.clip(w['head'] * 1.25 - 0.125, 0, 1)[:, None]
     move = (face - out['athletic']) * top
     for kind in out:            # everybody carries the same skull; what differs between the bodies stays as it is
         out[kind] = out[kind] + move
     np.savez_compressed(os.path.join(WORK, 'body.npz'), faces=faces, fuv=fuv, uv=ref.uv,
-                        groups=np.array(list(w)), gw=np.stack(list(w.values()), 1), **out)
+                        groups=np.array(list(w)), gw=np.stack(list(w.values()), 1), thumb=digit(1, 'L', adj) + digit(1, 'R', adj), **out)
     return out, faces
 
 

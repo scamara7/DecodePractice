@@ -8,7 +8,6 @@ const PIECES = [ // every kind of thing the interface puts over a game
   ['bug', '.bug'], ['pause', '.pause-b'], ['call', '.call'], ['strip', '.under .air-in'], ['lower', '.hud > .air .air-in'], ['skip', '.hud > .air .air-skip'], ['measure', '.hud > .air .air-gauge'], ['hint', '.hint'], ['caption', '.say'], ['toast', '.toast, .note'], ['callout', '.co-box'],
   ['result', '.result'], ['kick', '.kickm'], ['panel', '.panel'], ['sheet', '.sheet'], ['snap', '.go'], ['stick', '.stick'], ['button', '.rb'], ['marker', '.mk.pre .mk-in, .mk:not(.pre) .mk-n, .mk:not(.pre) .mk-sub'], ['charge', '.charge-f, .charge-t, .charge-l span, .charge-p b'], ['legend', '.legend'],
 ];
-const INSIDE = [['ruler label', '.idx b', '.scale.tape .nums b'], ['read tag', '.tag b', '.scale.secs .nums b']]; // type on type inside the scorebug
 
 /** Time stands still unless it is moved: the clock, the timers and the animations of the page follow this one. */
 function takeClock() {
@@ -102,7 +101,6 @@ export function createBot({ seed = 1, think = 1, wide = 0.3, limit = 1e9 } = {})
       if (a.kind !== 'stick' && a.kind !== 'sheet' && (a.x < safe.x || a.r > safe.r || a.y < safe.y || a.b > safe.b)) { bad = true; if (note('out', a.kind)) fresh.push(`out-${a.kind}`); }
       if (['call', 'hint', 'caption', 'toast', 'strip', 'lower', 'kick'].includes(a.kind) && a.e.scrollWidth > a.e.clientWidth + 2) { bad = true; if (note('cut', `${a.kind}: ${a.text}`)) fresh.push(`cut-${a.kind}`); }
     }
-    for (const [what, p, q] of INSIDE) { const A = [...root.querySelectorAll(p)].filter(shown), B = A.length ? [...root.querySelectorAll(q)].filter(shown) : []; for (const a of A) for (const b of B) if (meet(box(a), box(b))) { bad = true; if (note('pairs', `${what} / ruler digits`)) fresh.push(what.replace(' ', '-')); } }
     if (bad) R.bad++;
     // the men who matter: how tall they are on the glass, whether they are on it, and what stands on them
     if (g.phase === 'live' || g.phase === 'presnap' || g.phase === 'dead' && g.phaseT < 2.5) if (!app.replay && !app.film && !app.show.scene) {

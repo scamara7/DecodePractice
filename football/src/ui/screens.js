@@ -23,7 +23,7 @@ const FACTORY = {
 };
 const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'game', 'season']); // "back" never goes past one of these
 // Moves big enough to deserve the stripes. Everything else just slides.
-const WIPES = new Set(['loading>title', 'match>game', 'teams>game', 'practice>game', 'post>title', 'pause>title', 'game>title', 'game>post', 'films>game', 'season>game', 'game>season', 'post>season', 'pause>season', 'title>season', 'season>title', 'school>game', 'game>school']);
+const WIPES = new Set(['loading>title', 'match>game', 'teams>game', 'practice>game', 'post>title', 'post>game', 'pause>title', 'game>title', 'game>post', 'films>game', 'season>game', 'game>season', 'post>season', 'pause>season', 'title>season', 'season>title', 'school>game', 'game>school']);
 
 export function createScreens(host, env, bus, { wipe }) {
   const live = new Map();

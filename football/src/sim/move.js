@@ -43,12 +43,12 @@ export const LEGS = {
  * [always, on top of it in the first moment after a new order]: the one is for bends, the other is the dig of a real cut.
  */
 const QUICK = {
-  start: [0.35, 0.15],  // first steps
-  side: [0.60, 0.95],   // grip in a cut
-  brake: [0.55, 0.60],  // grip in a stop
-  lean: [1.6, 2.4],     // how fast he throws his weight over
-  foot: [0.7, 0.3],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
-  turn: [0.6, 0.5],     // his hips
+  start: [0.2, 0.35],  // first steps
+  side: [0.3, 1.2],   // grip in a cut
+  brake: [0.4, 0.8],  // grip in a stop
+  lean: [1.3, 2.7],     // how fast he throws his weight over
+  foot: [0.4, 0.6],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
+  turn: [0.5, 0.7],     // his hips
 };
 const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
 function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }

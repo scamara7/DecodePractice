@@ -6,7 +6,7 @@
 //   screen: 'title' | 'game', paused, teams: [home, away] (entries of TEAMS), userTeam: 0 | 1 | null,
 //
 //   game: { phase, quarter, clock (s), playClock (s), clockRunning, score[2], timeouts[2], possession 0|1|null,
-//           down, toGo (yards), goalToGo, flag [+] one lies on the grass, spot: { yard 0..50, half -1|1, text: 'POR 35' },
+//           down, toGo (yards), goalToGo, flag [+] one lies on the grass, now [+] yards made on this play so far or null, spot: { yard 0..50, half -1|1, text: 'POR 35' },
 //           dir [+] +1|-1, the way the offense attacks, used to place the ball on the ruler when text cannot }
 //
 //   mode: 'offPre' | 'pass' | 'run' | 'air' | 'defPre' | 'def' | 'kick' | 'watch' | 'playcall'
@@ -44,6 +44,7 @@
 //
 //   callouts [+]: [{ id, label, value, unit, x, y, min, max }]   live measurements pinned to a point on
 //             screen ("Hit force 1,240 lb"). Same id = same callout. Leave x, y out to dock it at the side.
+//   hits [+]: [{ on, name, n, value, unit, sx, sy, left }]   the name of a hit at its place, see src/ui/hits.js
 //   keep [+]: [{ x0, y0, x1, y1 }]      the men no measurement may stand on, as boxes on the screen
 //
 //   playSheet: { side: 'O' | 'D', groups: [{ name, plays: [Play | Call] }],
@@ -119,7 +120,7 @@ export function createModel(home, away) {
       possession: 0, down: 1, toGo: 10, goalToGo: false, kick: '', spot: { yard: 35, half: -1, text: `${home.abbr} 35` }, dir: 1,
     },
     mode: 'watch', lineup: 0, live: false, loose: false, alarm: '', at: '', user: null, play: { off: null, def: null, flip: false },
-    passing: null, runner: null, kick: null, result: null, last: null, paper: null, giveBack: '', callouts: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
+    passing: null, runner: null, kick: null, result: null, last: null, paper: null, giveBack: '', callouts: [], hits: [], keep: [], air: null, playSheet: null, adjust: null, audibles: [],
     choice: null, film: null, stats: null, settings: { ...DEFAULT_SETTINGS }, playbook: null, ratings: null, films: null,
   };
 }

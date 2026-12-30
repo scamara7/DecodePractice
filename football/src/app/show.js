@@ -36,7 +36,8 @@ export class Show {
     const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > cardAt(app.session.sim) - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && !g.lined && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
-    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown', late = cardAt(app.session.sim) - CARD; if (!worth(app.session.sim, app.session.facts, app.impact.of(g.playNo))) return;
+    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown', late = cardAt(app.session.sim) - CARD, w = worth(app.session.sim, app.session.facts, app.impact.of(g.playNo)), since = g.playNo - this.again;
+    if (!w || w < 3 && since > 0 && since < 3) return; // scores and turnovers always, a hit or a long run at most every third play: he is here to play
     if (g.phaseT > (auto ? 2 : td ? 2.3 : g.result.turnover ? 1.7 : 1) + (late > 1 ? late + 1 : late)) this.replay(false);   // the bodies have come to rest, and the next cards are not there yet
   }
   // ---------------------------------------------------------------- scenes: the opening and the end
@@ -106,7 +107,7 @@ export class Show {
   replay(asked) {
     const { app } = this, s = app.session, g = s.sim.game; const over = () => g.phase === 'dead' || asked && g.phase === 'playcall' && g.lined; if (!over() || app.replay || app.film || this.wiping) return; this.shown = g.playNo; // (until the next play begins the tape holds the last one)
     const L = app.world.stadium.shared, plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked, L.uSun.value.x > 0 ? L.uSunDir.value : null); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
-    this.wipe(() => { if (over() && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, plan.hit ? plan.hit.by : c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } }, 180);
+    if (!asked) this.again = g.playNo; this.wipe(() => { if (over() && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, plan.hit ? plan.hit.by : c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } }, 180);
   }
   /** The graphic that is on the air now, or null. */
   air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) { a.gauge = app.width > app.height ? this.found?.[0] || null : null; a.speed = app.replay.speed; } return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
@@ -125,7 +126,7 @@ export class Show {
     c.landing = null; if (b.state === 'air' && b.target) { const L = B.landing; L.x = b.target.x; L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
     const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
     const u = id >= 0 && g.phase !== 'paper' ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
-    c.duty = null; if (u && u.assign && u.side === 'D') { const a = u.assign, m = a.do === 'man' ? sim.slot(a.on) : null; if (m) c.duty = at(B.duty, m.id); else if (u.ai.zone) { sim.toWorld(u.ai.zone.u * YD, u.ai.zone.d * YD, B.duty); c.duty = B.duty; } }
+    c.duty = null; if (u && u.side === 'D' && u.assign?.do === 'man') { const m = sim.slot(u.assign.on); if (m) c.duty = at(B.duty, m.id); } // (his zone is painted: a camera that tried to hold it as well stood too high)
     for (let i = 0; i < 22; i++) this.put(c.men[i], i); c.all = this.bodies(); c.thumbs = app.width > app.height && app.height < 520; c.left = !!app.settings.leftHanded; this.rivals(sim, who, c.rivals);
     const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; if (g.phase === 'dead' && play.tackler >= 0 && play.tackler !== h && h >= 0 && Math.hypot(c.men[play.tackler].x - c.men[h].x, c.men[play.tackler].z - c.men[h].z) < 3.5) c.heroes.push(c.men[play.tackler]); const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
     return c;

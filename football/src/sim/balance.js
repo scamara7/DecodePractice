@@ -6,7 +6,7 @@
 //   e.free  0..1 how free his legs are to step (a man held by the ankles has none)
 //
 //   e.jar   { n, x, z, turn } the last blow he took on his feet: how fast it throws his shoulders which way (m/s) and turns them about him; n counts. Only for the eye
-//   e.save  { t, x, z } he was all but down and has put a hand on the turf in this direction: for a moment that carries him
+//   e.save  { t, x, z, deep } he was all but down and has put a hand on the turf in this direction: for a moment that carries him. deep: how far he went down, 0..1
 //
 // The number that decides is the capture point, tip + tipV / w with w = sqrt(g / height): where he would have to put a
 // foot right now to come to rest. Everything here is two-dimensional and cheap; the fall itself is body.js.
@@ -17,7 +17,7 @@ export const COM_Y = 0.56;                        // standing centre of mass as 
 export function balanceOf(e) { if (!e.tip) { e.tip = { x: 0, z: 0 }; e.tipV = { x: 0, z: 0 }; e.free = 1; } return e.tip; }
 export function clearBalance(e) { balanceOf(e); e.tip.x = e.tip.z = e.tipV.x = e.tipV.z = 0; e.free = 1; e.save = null; }
 /** How long the hand is down, how far out he has to be before he needs it, how much further it lets him go. */
-export const SAVE = { dur: 0.52, from: 0.66, more: 1.5 };
+export const SAVE = { dur: 0.52, from: 0.5, more: 1.5 };
 
 /** How far away the capture point may get before no step can save him. Low, strong, agile men reach further. */
 export function footing(e) {
@@ -41,7 +41,7 @@ export function stepBalance(e, dt, env) {
   const t = e.tip; if (!t) return false; const tv = e.tipV, s = e.save; if (s && (s.t += dt) > 1.6) e.save = null;     // (not every other step)
   if (t.x === 0 && t.z === 0 && tv.x === 0 && tv.z === 0) return false;
   const w2 = G / (COM_Y * e.height), w = Math.sqrt(w2), cx = t.x + tv.x / w, cz = t.z + tv.z / w, c = Math.sqrt(cx * cx + cz * cz), sure = footing(e), reach = s && s.t < SAVE.dur ? sure * SAVE.more : sure;
-  if (e.hasBall && !s && c > SAVE.from * sure && c < SAVE.more * sure && !(e.holds && e.holds.length) && e.v.x * e.v.x + e.v.z * e.v.z > 5) { e.save = { t: 0, x: cx / c, z: cz / c }; return false; }
+  if (e.hasBall && !s && c > SAVE.from * sure && c < SAVE.more * sure && !(e.holds && e.holds.length) && e.v.x * e.v.x + e.v.z * e.v.z > 3) { e.save = { t: 0, x: cx / c, z: cz / c, deep: clamp(0.45 + 1.1 * (c / sure - SAVE.from), 0.45, 1) }; return false; }
   if (c > reach) return true;
   // steps: as hard as his legs allow, harder the further out he is
   const most = 0.92 * e.ph.alat * (env ? env.traction : 1) * (0.25 + 0.75 * (e.free ?? 1)), a = c > 1e-5 ? Math.min(most, w2 * c * 2.1) / c : 0, ax = cx * a, az = cz * a;

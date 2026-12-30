@@ -16,11 +16,12 @@ function progress() {
   return { of(a) { app = a; a.parts.bus.on('screen', ({ name }) => { if (name === 'loading') show(); }); a.parts.bus.on('wait', show); }, say(name) { step = STEPS[name] || step; show(); }, stop() { po?.disconnect(); } };
 }
 
-/** Play can be pressed from the first picture on: what was pressed before there is a menu is pressed in the menu as soon as it is there. */
+/** Play can be pressed from the first picture on, with a hand, a key or a pad: what was pressed before there is a menu is pressed in the menu as soon as it is there. */
 function eager() {
   const now = $('now'); let on = false; const press = () => { on = true; now.classList.add('on'); }, key = (e) => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); press(); } };
+  const pad = setInterval(() => { for (const p of navigator.getGamepads?.() || []) if (p?.buttons[0]?.pressed || p?.buttons[9]?.pressed) press(); }, 50);
   now.addEventListener('click', press); addEventListener('keydown', key);
-  return () => { removeEventListener('keydown', key); if (on) document.querySelector('.title .go-now')?.click(); };
+  return () => { clearInterval(pad); removeEventListener('keydown', key); if (on) document.querySelector('.title .go-now')?.click(); };
 }
 
 async function boot() {

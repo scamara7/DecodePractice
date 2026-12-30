@@ -252,7 +252,7 @@ export class App {
     if (!this.world) return; if (this.stage.on && !this.quality.hold) { this.stage.render(dt); return; }   // hold: the chip is being timed, with the view of a game
     const { session, athletes, director } = this, sim = session.sim, alpha = Math.min(1, this.acc / TICK), film = this.film || this.replay, game = this.screen === 'game';
     const W = film ? film.update(this.paused ? 0 : dt) : session.view(alpha), b = film ? film.ball : session.ballOut;
-    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
+    athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField && !film?.look?.hide?.includes(i)); if (!film && sim.players[i].onField) this.fx.step(i, W[i], this.paused ? 0 : dt); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
     this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);

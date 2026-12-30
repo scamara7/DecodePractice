@@ -29,6 +29,7 @@ import { createFocus } from './focus.js';
 import { createScreens } from './screens.js';
 import { icon } from './icons.js';
 import { inkOn } from './color.js';
+import { gameLogoSVG } from '../football/logos.js';
 import { createReads } from './reads.js';
 import { createTicker } from './ticker.js';
 import { createBadges } from './badges.js';
@@ -58,7 +59,7 @@ export function createUI(rootElement, bus) {
       <button class="back-b" data-ref="backB" data-ui="giveback"><span data-ref="backT"></span>${icon('next')}</button>
     </div>
     <div class="screens" data-ref="screens"></div>
-    <div class="wipe" data-ref="wipe" aria-hidden="true">${'<i></i>'.repeat(10)}</div>
+    <div class="wipe" data-ref="wipe" aria-hidden="true"><div><i></i><i></i><i></i><u></u><b>${gameLogoSVG()}</b><u></u><i></i><i></i><i></i></div></div>
     <div class="toasts" data-ref="toasts" role="status"></div></div>`);
   rootElement.append(root);
   root.style.visibility = 'hidden';
@@ -163,13 +164,14 @@ export function createUI(rootElement, bus) {
     sheet.relayout(); screens.relayout();
   }
 
-  // ---- the full-width official's stripes that carry you from one place to another ----
+  // ---- the official's stripes with the sign of the game, thrown across the glass: behind them the picture changes ----
   let wiping = 0;
-  function wipe(change) {
+  /** hold: how much longer the glass stays covered, in ms, so that the sign is seen and the next picture is ready. */
+  function wipe(change, hold = 0) {
     if (env.still) { change(); return; }
-    clearTimeout(wiping);
+    clearTimeout(wiping); const then = (f, ms) => { wiping = setTimeout(f, ms); };
     r.wipe.className = 'wipe in';
-    wiping = setTimeout(() => { change(); r.wipe.className = 'wipe out'; wiping = setTimeout(() => { r.wipe.className = 'wipe'; }, 240); }, 200);
+    then(() => { change(); then(() => { r.wipe.className = 'wipe out'; then(() => { r.wipe.className = 'wipe'; }, 260); }, hold); }, 220);
     bus.emit('sound', { name: 'whoosh' });
   }
 

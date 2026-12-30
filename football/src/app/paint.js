@@ -30,8 +30,18 @@ export function describe(sim) {
     key: play.off?.option && play.key >= 0 && (g.phase === 'presnap' || inMesh(sim)) ? play.key : -1, // a read option: the man whom nobody blocks
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
     aim: to && to.ai.legs ? placeOf(sim, qb, to, c.power, c.lead) : null, // where it would come down if he let go now
-    ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R,
+    ball: b.state === 'air' && b.kind !== 'snap' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R, near: chasers(sim, b),
   };
+}
+
+/** Who gets at the man with the ball next, if nothing happens: { id, k }, k from 0 (more than a second away) to 1 (he is there). Whoever is held by a blocker does not count. */
+function chasers(sim, b) {
+  const e = b.state === 'held' ? sim.players[b.holder] : null, out = []; if (!e || sim.game.phase !== 'live') return out; const most = e.ai.runner ? 0.8 : 1.3;
+  for (const d of sim.players) {
+    if (!d.onField || d.team === e.team || d.engaged || d.state !== 'up') continue; const x = d.p.x - e.p.x, z = d.p.z - e.p.z, D = Math.hypot(x, z); if (D > 9) continue;
+    const v = ((e.v.x - d.v.x) * x + (e.v.z - d.v.z) * z) / Math.max(0.3, D), k = 1 - Math.max(0, D - 1) / Math.max(1.5, v) / most; if (k > 0 && v > 0.5) out.push({ id: d.id, k });
+  }
+  return out.sort((p, q) => q.k - p.k).slice(0, 3);
 }
 
 /** While the user aims: which way it will start, and for punts and kickoffs where it comes down with the power as it is. */
@@ -42,7 +52,7 @@ function aimMark(sp) {
 }
 
 export class FieldPaint {
-  constructor(ground) { this.g = ground; this.eye = 0; this.mine = -1; this.call = 0; this.on = 1; }
+  constructor(ground) { this.g = ground; this.eye = 0; this.mine = -1; this.call = 0; this.on = 1; this.made = 0; this.past = true; }
 
   /** where(id) gives the position used for rendering, so rings never trail their man. */
   draw(s, where, { time, dt, user = null, ballAt = null, eyes = true, zones = false, routes = 0, openness = null, extra = null }) {
@@ -50,8 +60,11 @@ export class FieldPaint {
     if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
     if (!s.special) {
-      g.line(-W, s.losZ, W, s.losZ, INK.los, 0.8, { width: 0.13 });
-      if (Math.abs(s.first) < FIELD.GOAL_Z - 0.05) g.line(-W, s.first, W, s.first, INK.gain, 0.95, { width: 0.16 });
+      g.line(-W, s.losZ, W, s.losZ, INK.los, 0.8, { width: 0.17, grass: 0.55 });
+      if (Math.abs(s.first) < FIELD.GOAL_Z - 0.05) g.line(-W, s.first, W, s.first, INK.gain, 0.95, { width: 0.23, grass: 0.45 });
+      const h = live && s.running && s.runDir === s.dir ? where(s.holder) : null, past = !!h && (h.z - s.first) * s.dir > 0; // he runs over it: it flashes, from him out to both sidelines
+      if (past && !this.past) { this.made = 1; this.madeX = h.x; } this.past = h ? past : true;
+      if (this.made > 0) { this.made = Math.max(0, this.made - dt * 1.7); const L = (1 - this.made * this.made) * 62, k = this.made; g.line(Math.max(-W, this.madeX - L), s.first, Math.min(W, this.madeX + L), s.first, '#ffffff', k, { width: 0.2 + 0.5 * k }); }
     }
     if (zones) this.coverage(s, where);
     if (routes > 0) this.routes(s, where, routes);
@@ -74,8 +87,10 @@ export class FieldPaint {
     if (user && this.on > 0) {
       const u = where(user.id); if (user.id !== this.mine) { this.mine = user.id; this.call = live ? 1 : 0; } // another man is his now: a wide ring closes round him, so that the eye finds him
       if (this.call > 0) { this.call = Math.max(0, this.call - dt * 2.6); g.ring(u.x, u.z, 0.72 + 3.4 * this.call * this.call, INK.user, 1 - 0.5 * this.call, { width: 0.12 }); }
-      g.ring(u.x, u.z, 0.72, INK.user, this.on, { width: 0.09, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 });
-      g.arrow(u.x + Math.sin(user.yaw) * 1.02, u.z + Math.cos(user.yaw) * 1.02, user.yaw, 0.17, INK.user, 0.95 * this.on);
+      const on = this.on; g.glow(u.x, u.z, 1.3, '#000000', 0.4 * on);
+      g.ring(u.x, u.z, 0.76, INK.user, on, { width: 0.11, part: user.hasBall ? Math.max(0.02, user.stamina) : 1 }); g.ring(u.x, u.z, 0.88, INK.user, 0.5 * on, { width: 0.022 });
+      g.arrow(u.x + Math.sin(user.yaw) * 1.1, u.z + Math.cos(user.yaw) * 1.1, user.yaw, 0.21, INK.user, 0.95 * on);
+      if (user.id === s.holder) for (const c of s.near) { const p = where(c.id); g.arc(u.x, u.z, 1.7 - 0.62 * c.k, Math.atan2(p.x - u.x, p.z - u.z), 0.16 + 0.12 * c.k, INK.man, (0.35 + 0.65 * c.k) * on, 0.1 + 0.14 * c.k); } // from where it comes, and how soon
     }
     g.end();
   }

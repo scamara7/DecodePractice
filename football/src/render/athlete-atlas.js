@@ -66,7 +66,7 @@ const picture = async (base, name, flip = false) => { const t = await loadTextur
 export class Atlas {
   constructor(people) {
     this.names = singleChannel(PLATE.w, PLATE.h * people, true);
-    this.written = new Array(people).fill(null);
+    this.rows = people; this.sewn = new Map();                 // name -> { row, width }, the one that has rested longest first
     this.words = singleChannel(NAME.w, NAME.h * WORDS, true);
     this.logos = null;
   }
@@ -90,9 +90,11 @@ export class Atlas {
     const both = await Promise.all([picture(base, `faces${size}.webp`), picture(base, `arms${size}.webp`)]); both[0].colorSpace = THREE.SRGBColorSpace; return both;
   }
 
-  /** Sews a name into row i: all capitals the same height, long names in narrower letters. Returns its width in metres. */
-  drawName(i, text) {
-    const up = text.toUpperCase().slice(0, 16); if (this.written[i]?.text === up) return this.written[i].width;
+  /** Sews a name into a row of its own: all capitals the same height, long names in narrower letters. Returns { row, width in metres }.
+   *  It stays there until the room is needed, so that nobody has to be sewn again when he comes back onto the field. */
+  drawName(text) {
+    const up = text.toUpperCase().slice(0, 16), known = this.sewn.get(up); if (known) { this.sewn.delete(up); this.sewn.set(up, known); return known; }
+    let row = this.sewn.size; if (row >= this.rows) { const [longest, plate] = this.sewn.entries().next().value; this.sewn.delete(longest); row = plate.row; }
     const { w, h, reach, tall } = PLATE, ctx = this.plateBoard ||= board(w, h), most = 0.355 / PLATE.metre;
     let track = 5, wide = 0, letters = [];
     for (const cut of ['condensed', 'extra-condensed']) {                    // set letter by letter, so that the space between them can shrink before they do
@@ -103,8 +105,8 @@ export class Atlas {
     const full = wide + track * (up.length - 1), fit = Math.min(1, most / full); let x = 0;
     ctx.clearRect(0, 0, w, h); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.save(); ctx.translate((w - full * fit) / 2, (h + tall) / 2); ctx.scale(fit, 1); letters.forEach((a, k) => { ctx.fillText(up[k], x, 0); x += a + track; }); ctx.restore();
-    distanceField(ctx.getImageData(0, 0, w, h).data, w, h, reach, this.names.image.data, i * w * h, w); this.names.needsUpdate = true;
-    this.written[i] = { text: up, width: full * fit * PLATE.metre }; return this.written[i].width;
+    distanceField(ctx.getImageData(0, 0, w, h).data, w, h, reach, this.names.image.data, row * w * h, w); this.names.needsUpdate = true;
+    const plate = { row, width: full * fit * PLATE.metre }; this.sewn.set(up, plate); return plate;
   }
 
   /** The word of a team as a distance field in row i of a picture. */

@@ -13,6 +13,7 @@
 .pick .art { height: 100%; min-height: 0; padding: .15rem .2rem 0; }
 .pick > span { display: block; padding: .1rem .55rem .42rem; min-width: 0; }
 .pick b { display: block; font-size: 1.14rem; line-height: 1.05; font-weight: 870; font-stretch: 96%; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick b.long { font-stretch: 78%; }
 .pick i:not(.pk) { display: block; margin-top: .06rem; font-size: .86rem; line-height: 1.1; font-weight: 600; font-stretch: 86%; color: #3b3d41; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick.hl { --paper: var(--flag); } .pick.hl i { color: #2c2600; }
 .pick:active { --paper: var(--flag); transform: scale(.97); }
@@ -48,16 +49,19 @@
 
 /* ---- what it was worth: a moment after the whistle, on the edge where the next cards will lie ---- */
 .result.brief { border-top: 0; } .result.brief :is(.res-gauges, .res-coach, .res-who, .res-rows) { display: none; }
-.result.brief .res-act :is([data-ui=film], .again) { display: none; }
+.result.brief .res-act :is([data-ui=film], [data-ui=replay], .again), .ui[data-device=touch] .brief .res-act:not(.may2) { display: none; } /* (the film lies beside the next cards, where there is time for it) */
 .result.brief.show { display: flex; align-items: stretch; width: max-content; min-width: 0; max-width: calc(var(--w) - var(--sl) - var(--sr) - 1.7rem); left: calc(var(--sl) + .5rem); right: auto; background: none; box-shadow: none; transform-origin: 0 100%; animation: worth .24s cubic-bezier(.2, .8, .2, 1); }
 .brief :is(.res-head, .res-act) { transform: skewX(-7deg); transform-origin: 0 100%; background: linear-gradient(180deg, #202329, #0c0d0f 62%); } /* the whole card leans, like the score strip */
 .brief .res-head { flex: 1 1 auto; align-items: stretch; gap: 0; min-width: 0; padding: 0; border-left: .5rem solid var(--team); } .brief[data-tone=flag] .res-head { border-color: var(--flag); }
 .brief .stripes { align-self: stretch; width: 2.9rem; height: auto; }
 .brief :is(.res-fig, .res-num) { display: grid; place-items: center; min-width: 6.2rem; margin-left: -1px; padding: 0 .9rem 0 .4rem; background: linear-gradient(100deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, .3)), var(--team); color: var(--on-team); font-size: 4.3rem; line-height: 1; font-weight: 900; clip-path: none; }
-.brief .res-head > div { align-self: center; padding: .75rem 1.3rem .8rem 1.1rem; }
+.brief .res-head > div { align-self: center; padding: .75rem 1.5rem .8rem 1.1rem; min-width: 0; } .brief :is(h2, p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ui .brief .res-act { flex: none; display: flex; width: auto; border-left: 1px solid rgba(255, 255, 255, .13); } .brief .res-act .btn { min-height: 100%; background: none; color: var(--paper); padding: 0 1rem; flex-direction: column; justify-content: center; gap: .15rem; font-size: .88rem; border: 0; } .ui[data-device=touch] .brief .res-act .flag { display: none; }
 [data-layout=wide] .result.brief.show { left: var(--bug-x); transform: scale(1.25); } [data-layout=wide] .brief .res-act .btn { min-height: 0; flex-direction: row; }
 .res-act .two, .res-act.may2 [data-ui=film] { display: none; } .res-act.may2 .two { display: inline-flex; } .two > .n { font-size: 1.6rem; line-height: .8; color: var(--flag); }
+/* two things can be done with a touchdown: on an upright phone they lie under the man */
+[data-layout=tall] .result.brief.show:has(.may2) { flex-wrap: wrap; width: auto; right: calc(var(--sr) + 1rem); } [data-layout=tall] .brief:has(.may2) :is(.res-head, .res-act) { flex: 1 0 100%; } [data-layout=tall] .brief:has(.may2) .res-act { border: 0; border-top: 1px solid rgba(255, 255, 255, .13); } [data-layout=tall] .brief:has(.may2) .btn { flex: 1; flex-direction: row; gap: .5rem; min-height: 3.5rem; font-size: 1.1rem; }
+.tracer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 @keyframes worth { from { transform: translateX(-60%) skewX(-16deg); opacity: 0; } }
 /* ... and one line of it over the next cards. */
 .sheet { grid-template: 'was was' auto 'tabs tools' auto 'hand hand' auto / minmax(0, 1fr) auto; }
@@ -65,22 +69,23 @@
 .was.on { display: flex; animation: worth .2s ease-out; }
 .was b { font-size: 1.7rem; line-height: 1; } .was[data-tone=good] b { color: #7dff9a; } .was[data-tone=bad] b { color: #ff8a7a; }
 .was > span { font-size: 1.1rem; line-height: 1.1; font-weight: 800; font-stretch: 96%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .was > i { display: none; }
-.was em { display: flex; align-items: center; gap: .1rem; margin-left: auto; padding: .28rem .35rem .3rem .65rem; background: rgba(12, 12, 13, .78); font-size: .95rem; line-height: 1; font-weight: 740; text-shadow: none; } .was em .ic { width: 1.05rem; height: 1.05rem; }
+.was button { display: flex; align-items: center; gap: .1rem; margin-left: auto; padding: .28rem .35rem .3rem .65rem; background: rgba(12, 12, 13, .78); color: var(--paper); font-size: .95rem; line-height: 1; font-weight: 740; text-shadow: none; } .was button .ic { width: 1.05rem; height: 1.05rem; } .was .see { padding: .28rem .55rem .3rem; } .was .see + button { margin-left: 0; } .ui:not([data-device=touch]) .was .see { display: none; } .ui:not([data-device=touch]) .was .see + button { margin-left: auto; }
 [data-layout=wide] .sheet { grid-template: 'was was' auto 'hand hand' auto 'tabs tools' auto / minmax(0, 1fr) auto; }
 [data-layout=wide] .was > i { display: block; flex: 1; min-width: 0; margin-left: .5rem; font-size: 1.02rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } [data-layout=wide] .was > span { flex: none; }
 [data-layout=wide] .turn { top: auto; bottom: 2.45rem; }
 
 /* ---- their drive in three seconds: every play where the worth of a play always stands, the ones before it above ---- */
-.tick { display: none; position: absolute; left: calc(var(--sl) + .4rem); right: calc(var(--sr) + .4rem); bottom: calc(var(--sb) + .4rem); pointer-events: none; color: var(--paper); }
+.tick { display: none; position: absolute; left: calc(var(--sl) + .5rem); right: calc(var(--sr) + 2.2rem); bottom: calc(var(--sb) + .5rem); pointer-events: none; color: var(--paper); transform: skewX(-7deg); transform-origin: 0 100%; } /* leans as one piece, like the score strip */
 .tick.show { display: block; }
 .tick ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
-.tick li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: baseline; gap: .5rem; padding: .3rem .7rem .3rem 1.1rem; background: rgba(12, 12, 13, .62); box-shadow: inset .4rem 0 0 var(--team); font-size: 1rem; line-height: 1.1; font-weight: 700; white-space: nowrap; }
-.tick li > span { font-size: 1.15rem; font-weight: 850; } .tick li i { font-size: .85rem; font-weight: 600; opacity: .8; } .tick li:nth-last-child(3) { opacity: .55; } .tick li:nth-last-child(2) { opacity: .78; }
-.tick-n { display: flex; align-items: center; gap: .8rem; min-height: 7rem; margin-top: .15rem; padding: .6rem .8rem .65rem 1.1rem; background: rgba(12, 12, 13, .88); box-shadow: inset .4rem 0 0 var(--team); }
-.tick-n > .n { font-size: 4.6rem; line-height: .82; font-weight: 900; font-stretch: 72%; letter-spacing: -.03em; } .tick-n h2 { margin: 0; font-size: 1.75rem; line-height: 1; font-weight: 880; font-stretch: 96%; letter-spacing: -.015em; } .tick-n p { margin: .3rem 0 0; font-size: 1.08rem; font-weight: 650; opacity: .9; }
-.tick-n.in { animation: worth .14s cubic-bezier(.2, .8, .2, 1); } .tick .stripes { flex: none; width: 2.6rem; height: 2.6rem; }
-.tick[data-tone=good] .tick-n > .n { color: #7dff9a; } .tick[data-tone=bad] .tick-n > .n { color: #ff8a7a; }
-.tick > p { display: table; margin: 0; padding: .28rem .8rem .3rem 1.1rem; background: var(--team); color: var(--on-team); font-size: .98rem; line-height: 1; font-weight: 820; font-stretch: 92%; }
+.tick li { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; align-items: baseline; gap: .6rem; padding: .32rem .9rem .32rem .9rem; background: rgba(14, 15, 18, .74); border-left: .5rem solid var(--team); font-size: 1rem; line-height: 1.1; font-weight: 700; white-space: nowrap; }
+.tick li > span { font-size: 1.15rem; font-weight: 850; } .tick li > b { overflow: hidden; text-overflow: ellipsis; font-weight: 720; } .tick li i { font-size: .85rem; font-weight: 600; opacity: .8; font-style: normal; } .tick li:nth-last-child(3) { opacity: .6; } .tick li:nth-last-child(2) { opacity: .8; }
+.tick-n { display: flex; align-items: stretch; min-height: 6.4rem; margin-top: .15rem; background: linear-gradient(180deg, #202329, #0c0d0f 62%); border-left: .5rem solid var(--team); }
+.tick-n > .n { flex: none; display: grid; place-items: center; min-width: 6.4rem; margin-left: -1px; padding: 0 1rem 0 .5rem; background: linear-gradient(100deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, .3)), var(--team); color: var(--on-team); font-size: 4.3rem; line-height: 1; font-weight: 900; font-stretch: 72%; letter-spacing: -.03em; }
+.tick-n > div { align-self: center; min-width: 0; padding: .7rem 1.2rem .75rem 1.1rem; } .tick-n h2 { margin: 0; font-size: 1.8rem; line-height: 1; font-weight: 880; font-stretch: 88%; letter-spacing: -.015em; } .tick-n p { margin: .35rem 0 0; font-size: 1.05rem; font-weight: 650; opacity: .9; }
+.tick-n.in { animation: worth .14s cubic-bezier(.2, .8, .2, 1); } .tick li .stripes { width: 1.2rem; height: 1.2rem; } .tick-n > .stripes { width: 3.2rem; height: auto; }
+.tick[data-tone=good] .tick-n p { color: #7dff9a; } .tick[data-tone=bad] .tick-n p { color: #ff9a8c; }
+.tick > p { display: table; margin: 0; padding: .3rem 1rem .32rem .9rem; background: var(--team); color: var(--on-team); font-size: .98rem; line-height: 1; font-weight: 820; font-stretch: 92%; }
 [data-layout=short] .tick { right: auto; width: 27rem; } [data-layout=short] .tick-n { min-height: 5rem; } [data-layout=short] .tick-n > .n { font-size: 3.8rem; }
 [data-layout=wide] .tick { left: calc(50% - 20rem); right: auto; width: 40rem; bottom: var(--over); } .tablet .tick { left: 50%; right: auto; width: 32rem; margin-left: -16rem; }
 

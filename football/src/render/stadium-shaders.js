@@ -39,6 +39,7 @@ export function sharedUniforms() {
     uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.2) }, uSun: v(), uSky: v(), uBounce: v(), uSpill: v(), uHouse: v(), uHaze: { value: new THREE.Vector4() },
     uRoof: { value: 1 },                                     // 0 where the bowl has no canopy
     uDark: { value: 0 },                                     // 0 full daylight .. 1 night: lamps, screens and windows follow it
+    uLamps: { value: 1 },                                    // how bright the floodlights burn at this moment
   };
 }
 

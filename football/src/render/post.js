@@ -174,15 +174,15 @@ vec2 halfOf(vec2 v) { v *= .5; return v * min(1., ${TILE.toFixed(1)} / max(lengt
 void main() {
   vec3 c = texture(tMap, vUv).rgb; vec2 way = halfOf(texture(tFastest, vUv).xy);
   if (length(way) < .4) { outColor = vec4(c, 0.); return; }
-  vec3 me = texture(tSpeed, vUv).xyz; float own = max(length(halfOf(me.xy)), .3), total = 1. / own, self = total, start = ign(gl_FragCoord.xy); vec3 sum = c * total;
+  vec3 me = texture(tSpeed, vUv).xyz; float own = max(length(halfOf(me.xy)), .3), total = 1. / own, away = 0., start = ign(gl_FragCoord.xy); vec3 sum = c * total;
   for (int i = 0; i < TAPS; i++) {
     float t = (float(i) + start) / float(TAPS) * 2. - 1., d = abs(t) * length(way); vec2 uv = vUv + way * t * uTexel;
     vec3 you = texture(tSpeed, uv).xyz; float its = max(length(halfOf(you.xy)), .3), soft = .05 * me.z;
     float front = clamp(1. - (you.z - me.z) / soft, 0., 1.), behind = clamp(1. - (me.z - you.z) / soft, 0., 1.);
     float k = front * clamp(1. - d / its, 0., 1.) + behind * clamp(1. - d / own, 0., 1.) + 2. * (1. - smoothstep(.95 * its, 1.05 * its, d)) * (1. - smoothstep(.95 * own, 1.05 * own, d));
-    total += k; sum += texture(tMap, uv).rgb * k;
+    total += k; away += k * smoothstep(.5, 1.5, d); sum += texture(tMap, uv).rgb * k;
   }
-  outColor = vec4(sum / total, 1. - self / total);
+  outColor = vec4(sum / total, away / total);                     // what moves by a pixel or two stays in the full picture: this one has half its size
 }`;
 // What lies behind the focus and what stands in front of it are gathered apart: the first ends at the edge of a sharp man,
 // the second spreads over him.
@@ -258,13 +258,14 @@ uniform sampler2D tFar; ${DEPTH}${COC}
 float beyond(float x, float y) { return smoothstep(.35, 1.6, cocOf(depthAt(vUv + vec2(x, y) * uTap))); }
 #endif
 vec3 tap(float x, float y) { return squeeze(max(textureLod(tScene, vUv + vec2(x, y) * uTap, 0.).rgb, vec3(0))); }
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+vec2 hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
 void main() {
   vec3 e = tap(0., 0.), a = tap(0., -1.), b = tap(-1., 0.), c = tap(1., 0.), d = tap(0., 1.);
-  // Contrast-adaptive sharpening: strong in flat grass, gentle on edges that are already crisp.
-  vec3 lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
-  vec3 k = sqrt(clamp(min(lo, 1. - hi) / max(hi, vec3(1e-4)), 0., 1.)) * uSharpen * -.2;
-  vec3 col = unsqueeze(clamp((e + (a + b + c + d) * k) / (1. + 4. * k), lo * .9, min(hi * 1.06, vec3(.997))));
+  // Sharpening that first looks how much room there is (after AMD's RCAS, MIT): no edge gets darker than black or brighter than its
+  // brighter side allows. It also makes up beforehand for the blur of a browser that stretches a small canvas over a fine screen.
+  vec3 lo = min(min(a, b), min(c, d)), hi = max(max(a, b), max(c, d));
+  float k = clamp(m3(max(-min(lo, e) / (4. * hi + 1e-4), (1. - max(hi, e)) / (4. * lo - 4.0001))), -.1875, 0.) * uSharpen;
+  vec3 col = unsqueeze(clamp((e + (a + b + c + d) * k) / (1. + 4. * k), 0., .997));
 #ifdef USE_MOTION
   vec4 moved = texture(tMoved, vUv); col = mix(col, moved.rgb, smoothstep(.02, .40, moved.a));
 #endif
@@ -283,7 +284,7 @@ void main() {
   vec3 t = log2(1. + ${LUT_K.toFixed(1)} * col) * ${(1 / Math.log2(1 + LUT_K * LUT_MAX)).toFixed(6)};
   col = texture(tLut, clamp(t, 0., 1.) * ${((LUT_SIZE - 1) / LUT_SIZE).toFixed(6)} + ${(0.5 / LUT_SIZE).toFixed(6)}).rgb;
   vec2 s = gl_FragCoord.xy + uWindow.xy * 7919. + uFrame.y * 61.7;
-  float n = hash(s) + hash(s + 37.7) - 1.;                        // triangular noise: hides 8-bit steps in a dark sky
+  vec2 r = hash(s); float n = r.x + r.y - 1.;                     // triangular noise: hides 8-bit steps in a dark sky
   col += n * (uGrain * (1. - .65 * dot(col, vec3(.25, .6, .15))) + 1. / 255.);
   outColor = vec4(col * uFrame.z, 1.);
 }`;
@@ -466,7 +467,9 @@ export function createPost(renderer, scene, camera, quality) {
     u.uWindow.value.set(...window); u.uFrame.value.set(aspect, frame % 64, 1 - sat(o.fade || 0));
     u.uExposure.value = look.exposure * (o.exposure ?? 1);
     u.uGlare.value = look.glare * look.exposure * 0.16;
-    u.uVignette.value = o.vignette ?? look.vignette; u.uGrain.value = o.grain ?? look.grain; u.uSharpen.value = o.sharpen ?? q.config.sharpen;
+    u.uVignette.value = o.vignette ?? look.vignette; u.uGrain.value = o.grain ?? look.grain;
+    // one dot of a small canvas covers several of a fine screen, and the browser smears them: that is made up for here
+    const stretch = o.still || !css ? 1 : Math.min(css.width * (css.ratio || globalThis.devicePixelRatio || 1) / b.width, 2); u.uSharpen.value = o.sharpen ?? Math.min(0.85, q.config.sharpen + Math.max(0, stretch - 1) * 0.9);
     f.draw(renderer, target);
   }
 

@@ -1,6 +1,7 @@
 // The broadcast: decides what is on screen from the opening to the final score. Which camera while the ball is live, what
 // television does when it is not. It reads the game and never changes it.
 import { YD, FIELD } from '../core/units.js';
+import { smooth } from '../core/math.js';
 import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
@@ -15,6 +16,8 @@ const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 const AHEAD = [0.5, 1.1];
 /** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
 export const CARD = 0.25, FACE = 2.1;
+/** Until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
+export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
 /** A television, not a phone on its side. */
 const big = (app) => app.width > app.height && app.height >= 520;
 export class Show {
@@ -30,11 +33,11 @@ export class Show {
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
     // On a desk the card and the call sheet stand at one side: the lens slides, so that the men stand beside them. On a phone they lie below, and the shots know it (GLASS in src/render/director.js).
-    const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > CARD - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && !g.lined && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
+    const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > cardAt(app.session.sim) - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && !g.lined && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
-    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown'; if (!worth(app.session.sim, app.session.facts, app.impact.of(g.playNo))) return;
-    if (g.phaseT > (auto ? 2 : td ? 2.3 : g.result.turnover ? 1.7 : 1)) this.replay(false);   // the bodies have come to rest, and the next cards are not there yet
+    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown', late = cardAt(app.session.sim) - CARD; if (!worth(app.session.sim, app.session.facts, app.impact.of(g.playNo))) return;
+    if (g.phaseT > (auto ? 2 : td ? 2.3 : g.result.turnover ? 1.7 : 1) + (late > 1 ? late + 1 : late)) this.replay(false);   // the bodies have come to rest, and the next cards are not there yet
   }
   // ---------------------------------------------------------------- scenes: the opening and the end
   /** steps: [{ dur, air, start() }]. A tap leaves the whole thing. */
@@ -149,6 +152,12 @@ export class Show {
 
   /** A kick at the posts in a drive that is told: seen from behind the kicker, whoever he is. */
   posts(g) { return g.phase === 'paper' ? g.paper.rows[g.paper.i]?.tee || null : null; }
+  /** The rest of a drive that is told: from his side and high, so that the way they have come lies on the grass, and the lens runs with the ball. */
+  along(c, out) {
+    const { app } = this, g = app.session.sim.game, P = g.paper, side = P && g.mine(P.team) ? -1 : 1, x = P && P.rows[P.i]; if (P) this.at = g.dir * (Math.min(P.ball, x.own + 12) - 50) * YD; const d = g.dir * side, tall = app.width < app.height, short = !tall && app.height < 520; // (on a phone held sideways the lines lie in the left corner)
+    const z = this.at + d * (tall ? 15 : 14), past = 6.5 * smooth((Math.abs(z) - 34) / 14); // (before the goal line it steps aside: the post would stand in the lens)
+    return out(d * (3.2 + past), tall ? 10.5 : 9, z, 0, 0, this.at - d * (tall ? 7 : 8), tall ? 52 : 40, 14, 0, 0, 0, short ? 0.36 : 0, tall ? 0 : short ? 0.24 : 0.16);
+  }
   /** The camera for this moment. */
   shot() {
     const { app } = this, sim = app.session.sim, g = sim.game, play = sim.play, d = app.director, c = sim.carrier(), b = sim.ball, st = app.settings, user = sim.settings.user, mine = user !== null && play.offTeam === user;
@@ -162,6 +171,7 @@ export class Show {
     if (g.phase === 'final' || g.phase === 'halftime') return d.go('aerial', { cut: d.shot !== 'aerial' });
     const line = () => { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('line', { cut: true, force: other, side: mine ? 1 : -1 }); };
     if (this.posts(g)) { const other = this.placed !== g.placed; this.placed = g.placed; return d.go('kick', { cut: true, force: other }); }
+    if (g.phase === 'paper') { const path = this.over ||= (t, c, out) => this.along(c, out); return d.go('scene', { cut: true, force: d.s.path !== path, path }); }
     if (g.lined) return line(); if (g.phase === 'playcall') return d.go('huddle', { cut: true, side: g.playNo % 2 ? 1 : -1 });
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
@@ -178,8 +188,8 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', face = td ? 1.1 : FACE; // he who scored is on his feet, and the picture of him is the point
-    if (td && !fixed && !this.wiping && g.phaseT > 3 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
+    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + 0.85 : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
+    if (td && !fixed && !this.wiping && g.phaseT > card + 3.4 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
     if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
       this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
     if (g.phase === 'dead' && g.phaseT > face && !this.wiping && !play.quick) return this.reaction(g, play);

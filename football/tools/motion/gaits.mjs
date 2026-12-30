@@ -112,6 +112,12 @@ const RUNS = {
     knee: [[0, 78], [0.20, 62], [0.38, 26], [0.47, 13], [0.55, 52], [0.66, 104], [0.78, 114], [0.89, 100]],
     foot: [[0, 16], [0.20, 22], [0.38, 50], [0.47, 74], [0.55, 88], [0.66, 66], [0.78, 30], [0.89, 14]],
   },
+  strut: { // the last yards with nobody near: chest out, knees up to the belt, as slowly as he dares
+    speed: 5.4, stride: 2.55, duty: 0.29, hips: 0.965, bounce: 0.040, back: -0.02, pelvis: 1, chest: -7, twist: 14, hip: 8, sway: 0.03, tilt: 7, width: 0.09, arm: [22, 40], elbow: [84, 18],
+    thigh: [[0, 27], [0.14, 8], [0.29, -11], [0.37, -4], [0.47, 26], [0.58, 72], [0.69, 101], [0.80, 96], [0.91, 58]],
+    knee: [[0, 9], [0.14, 13], [0.29, 8], [0.37, 42], [0.47, 88], [0.58, 116], [0.69, 112], [0.80, 84], [0.91, 34]],
+    foot: [[0, -4], [0.14, 5], [0.29, 52], [0.37, 66], [0.47, 62], [0.58, 40], [0.69, 14], [0.80, -2], [0.91, -10]],
+  },
   brake: { // stopping: the hips sink behind the feet, the chest stays over the knees, short hard steps on the heels, hands out for balance
     speed: 4.6, stride: 1.72, duty: 0.46, hips: 0.815, bounce: 0.012, back: -0.10, pelvis: 20, chest: 36, twist: 9, hip: 6, sway: 0.028, tilt: 5, width: 0.18, arm: [20, 22], elbow: [78, 10],
     thigh: [[0, 60], [0.22, 47], [0.46, 20], [0.56, 24], [0.67, 46], [0.78, 64], [0.90, 67]],
@@ -292,7 +298,7 @@ export function buildGaits(clips) {
   const run = setLean(capturedCycle(clips, ['cmu:16_45', 'cmu:16_46', 'cmu:09_01', 'cmu:09_02', 'cmu:09_04', 'cmu:09_05', 'cmu:09_06', 'cmu:09_07', 'cmu:09_09', 'cmu:09_10', 'cmu:09_11'], 3.4, 4.8), 13, 21);
   jog.stride *= 0.93; for (const c of [jog, run]) c.edge = [0.05, 0.08]; // in the capture room they lope; men in pads at this speed take shorter steps
   add('walk', 'easy', walk, 1, 0.45); add('jog', 'easy', jog, 1, 0.55); add('run', 'easy', run, 1, 0.6);
-  add('creep', 'fwd', runner(RUNS.creep), 1, 0.35); add('trot', 'fwd', runner(RUNS.trot), 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55); add('burst', 'burst', runner(RUNS.burst), 1, 0.6); add('brake', 'brake', runner(RUNS.brake), 1, 0.35);
+  add('creep', 'fwd', runner(RUNS.creep), 1, 0.35); add('trot', 'fwd', runner(RUNS.trot), 1, 0.6); add('stride', 'fwd', runner(RUNS.stride), 1, 0.62); add('sprint', 'fwd', runner(RUNS.sprint), 1, 0.55); add('strut', 'strut', runner(RUNS.strut), 1, 0.4); add('burst', 'burst', runner(RUNS.burst), 1, 0.6); add('brake', 'brake', runner(RUNS.brake), 1, 0.35);
   add('backwalk', 'back', backpedal({ speed: 1.0, cadence: 2.3, duty: 0.60, hips: 0.855, pitch: 25, spine: 14, lift: 0.05, swing: 0.4, width: 0.12 }), -1, 0.4);
   add('backpedal', 'back', backpedal({ speed: 3.8, cadence: 4.1, duty: 0.42, hips: 0.815, pitch: 33, spine: 17, lift: 0.085, swing: 1, width: 0.115 }), -1, 0.45);
   add('sidestep', 'side', shuffle({ speed: 1.0, cadence: 3.2, duty: 0.55, hips: 0.825, lift: 0.05, width: 0.24, pitch: 28, spine: 14 }), 0, 0.3);

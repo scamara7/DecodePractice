@@ -59,7 +59,7 @@ const STATES = {
   title() { m = createModel(home, away); m.ratings = null; },
   loading() { ui.progress(0.37, 'Teams taking the field'); return ['loading']; },
   teams: () => ['teams'], match: () => ['match'],
-  practice: () => ['practice', { off: 'mesh', def: 'c1' }], howto: () => ['howto'],
+  practice: () => ['practice', { off: 'mesh', def: 'c1' }], howto: () => ['howto'], controls: () => ['controls'],
   settings: () => ['settings', { tab: 'picture' }], game: () => ['settings', { tab: 'game' }], keys: () => ['settings', { tab: 'controls' }],
   films() { m.films = [{ id: 1, title: 'Okafor takes it 34', detail: 'Dagger against Quarters', yards: '+34', when: '2nd, 5:12' }, { id: 2, title: 'Boone steals the out', detail: 'Cover 3 Buzz against Smash', yards: '0', when: '3rd, 9:40' }]; return ['films']; },
   callsheet() { m.mode = 'playcall'; m.game.phase = 'playcall'; m.playSheet = { side: 'O', groups: groupsOf(PLAYS), suggested: [{ id: 'dagger' }, { id: 'mesh' }, { id: 'stick' }] }; },

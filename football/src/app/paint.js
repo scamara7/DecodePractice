@@ -34,6 +34,11 @@ export function describe(sim) {
   };
 }
 
+/** The man the ring lies round. Before a run begins that is the one who will get the ball: he is the one the player is about to steer. */
+export function ringed(sim, id) {
+  const P = sim.play, off = P.off, back = sim.game.phase === 'presnap' && P.offTeam === sim.settings.user && !P.special && !P.quick && off?.kind === 'run' && off.scheme !== 'sneak' && !off.option ? sim.slot('RB') : null; return back ? back.id : id;
+}
+
 /** Who gets at the man with the ball next, if nothing happens: { id, k }, k from 0 (more than a second away) to 1 (he is there). Whoever is held by a blocker does not count. */
 function chasers(sim, b) {
   const e = b.state === 'held' ? sim.players[b.holder] : null, out = []; if (!e || sim.game.phase !== 'live') return out; const most = e.ai.runner ? 0.8 : 1.3;
@@ -66,7 +71,7 @@ export class FieldPaint {
       if (past && !this.past) { this.made = 1; this.madeX = h.x; } this.past = h ? past : true;
       if (this.made > 0) { this.made = Math.max(0, this.made - dt * 1.7); const L = (1 - this.made * this.made) * 62, k = this.made; g.line(Math.max(-W, this.madeX - L), s.first, Math.min(W, this.madeX + L), s.first, '#ffffff', k, { width: 0.2 + 0.5 * k }); }
     }
-    if (zones) this.coverage(s, where);
+    if (zones) this.coverage(s, where, user ? user.id : -1);
     if (routes > 0) this.routes(s, where, routes);
     if (openness) for (const o of openness) { const p = where(o.id); g.ring(p.x, p.z, 0.95, o.open > 0.62 ? '#46e08a' : o.open > 0.32 ? INK.gain : INK.man, 0.95, { width: 0.1, part: Math.max(0.06, o.open) }); }
     if (extra) extra(g, where, time);
@@ -95,13 +100,14 @@ export class FieldPaint {
     g.end();
   }
 
-  coverage(s, where) {
+  /** What the defense is about to do: his own job loud, that of the ten others as quiet as chalk. Nobody steered (me -1): all the same. */
+  coverage(s, where, me = -1) {
     const g = this.g;
     for (const d of s.D) {
-      const p = where(d.id), z = d.zone;
-      if (z) { const ink = INK[z.kind]; g.zone(z.x, z.z, z.w, z.h, ink, 0.42); g.line(p.x, p.z, z.x, z.z, ink, 0.4, { width: 0.05 }); }
-      if (d.key >= 0) { const k = where(d.key); if (d.do === 'man' && !z) g.line(p.x, p.z, k.x, k.z, INK.man, 0.8, { width: 0.07 }); else g.line(p.x, p.z, k.x, k.z, INK.read, 0.85, { width: 0.06, dash: 0.75 }); }
-      if (d.do === 'rush' && s.phase === 'presnap') { const q = where(s.qb); g.line(p.x, p.z, lerp(p.x, q.x, 0.45), lerp(p.z, q.z, 0.45), INK.rush, 0.8, { width: 0.07 }); }
+      const p = where(d.id), z = d.zone, k = me < 0 || d.id === me ? 1 : 0.42, w = d.id === me ? 1.6 : 1;
+      if (z) { const ink = INK[z.kind]; g.zone(z.x, z.z, z.w, z.h, ink, 0.46 * k); g.line(p.x, p.z, z.x, z.z, ink, 0.5 * k, { width: 0.05 * w }); }
+      if (d.key >= 0) { const q = where(d.key); if (d.do === 'man' && !z) g.line(p.x, p.z, q.x, q.z, INK.man, 0.85 * k, { width: 0.07 * w }); else g.line(p.x, p.z, q.x, q.z, INK.read, 0.85 * k, { width: 0.06 * w, dash: 0.75 }); }
+      if (d.do === 'rush' && s.phase === 'presnap') { const q = where(s.qb); g.line(p.x, p.z, lerp(p.x, q.x, 0.45), lerp(p.z, q.z, 0.45), INK.rush, 0.8 * k, { width: 0.07 * w }); }
     }
   }
   routes(s, where, fade) {
@@ -113,7 +119,7 @@ export class FieldPaint {
         if (len + d > 22) { const k = (22 - len) / d; pts.push({ x: lerp(a.x, q.x, k), z: lerp(a.z, q.z, k) }); break; }
         len += d; pts.push({ x: q.x, z: q.z });
       }
-      if (pts.length > 1 && len > 0.8) g.path(soften(pts), r.id === s.focus ? INK.gain : INK.route, 0.85 * fade, { width: r.id === s.focus ? 0.2 : 0.14, head: 0.42 });
+      if (pts.length > 1 && len > 0.8) g.path(soften(pts), r.id === s.focus ? INK.gain : INK.route, (r.id === s.focus ? 0.9 : 0.5) * fade, { width: r.id === s.focus ? 0.17 : 0.11, head: 0.38 });
     }
   }
 }

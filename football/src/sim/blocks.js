@@ -9,7 +9,7 @@
 // The second man of a double team carries his own record whose `lead` is the first one.
 import { hypot2, headingOf, clamp, clamp01, lerp, wrap } from '../core/math.js';
 import { setState, startAct } from './player.js';
-import { shove } from './balance.js';
+import { shove, jar } from './balance.js';
 import { makeBody } from './tackle.js';
 import { namePancake } from './impact.js';
 
@@ -39,7 +39,7 @@ function join(sim, o) {
   if (pass && closing > 2.6 && d.mass > o.mass + 9 && !d.ai.cut && rng.chance(0.4)) return cut(sim, o, d, nx, nz);
   const mu = o.mass * d.mass / (o.mass + d.mass), J = mu * closing;
   o.v.x -= nx * J / o.mass; o.v.z -= nz * J / o.mass; d.v.x += nx * J / d.mass; d.v.z += nz * J / d.mass;
-  if (J > 90) { sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
+  if (J > 90) { jar(o, -nx * J * 0.45 / o.mass, -nz * J * 0.45 / o.mass); jar(d, nx * J * 0.45 / d.mass, nz * J * 0.45 / d.mass); sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
   // he only got a piece of him: all that weight goes past the man, and somebody who had thrown himself into it may well end up on his face
   if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }
@@ -88,8 +88,8 @@ function fight(sim, g, dt) {
     const c = sim.carrier(), near = c && (g.pass || g.fresh ? true : hypot2(c.p.x - d.p.x, c.p.z - d.p.z) < 5.5 || g.t > 1.3), first = g.fresh ? -0.32 + (d.ai.shoot ? 0.6 : 0) : 0; g.fresh = false; // the first clash of hands on a run
     if (!near) g.next = 0.2;
     else {
-      g.next = rng.range(0.6, 0.95); g.clash = g.t; const z = rng.normal((g.pass ? -1.55 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.55) ? (g.side > 0 ? 'swimR' : 'swimL') : g.pass && g.t > 0.5 && rng.chance(0.4) ? (g.side > 0 ? 'spinL' : 'spinR') : 'rip');
-      if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : name.startsWith('spin') ? 0.62 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
+      g.next = rng.range(0.6, 0.95); g.clash = g.t; const z = rng.normal((g.pass ? -1.55 : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6) + (g.push || 0), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.55) ? (g.side > 0 ? 'swimR' : 'swimL') : g.pass && g.t > 0.5 && rng.chance(0.4) ? (g.side > 0 ? 'spinL' : 'spinR') : 'rip');
+      g.push = 0; if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : name.startsWith('spin') ? 0.62 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
       if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; const J = (name === 'bull' ? 1.5 + 0.7 * Math.min(2, z) : 1.5 + 0.8 * Math.min(2, z)) * d.mass; shove(o, (name === 'bull' ? -nx : tx * -g.side) * J, (name === 'bull' ? -nz : tz * -g.side) * J, 1.25); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
       else if (z > -0.7) { g.grip = Math.max(0.2, g.grip - 0.22); g.burst = 0.18; }
       else if (z < -2.2) { // the blocker gets under him: with the legs already going he is run over

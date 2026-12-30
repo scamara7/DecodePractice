@@ -119,7 +119,7 @@ void paintJersey(inout Paint o, inout Where w) {
   if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.525) < 0.045) {
     vec2 t = vec2(-p.x / ${f(PLATE.w * PLATE.metre)} + 0.5, 0.5 - (p.y - 1.527 + 0.30 * p.x * p.x) / ${f(PLATE.h * PLATE.metre)});
     if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) {
-      float row = slot(${SLOT.extra}).x, e = clamp(fwidth(t.y) * ${f(PLATE.h * 0.7)}, 0.4, 3.0), s = (texture2D(uNames, vec2(t.x, (row + clamp(t.y, 0.03, 0.97)) / uPeople)).r - 0.50196) * ${f(PLATE.reach * 2)};
+      float row = slot(${SLOT.extra}).x, e = clamp(fwidth(t.y) * ${f(PLATE.h * 0.7)}, 0.4, 3.0), s = (texture2D(uNames, vec2(t.x, (row + clamp(t.y, 0.03, 0.97)) * ${f(1 / PLATE.rows)})).r - 0.50196) * ${f(PLATE.reach * 2)};
       float a = smoothstep(-e, e, s); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, a); print = max(print, a);
       vec2 m = vec2(abs(p.x) - collar.a * 0.5 - 0.012, abs(t.y - 0.5) * ${f(PLATE.h * PLATE.metre)} - ${f(PLATE.h * PLATE.metre / 2 - 0.001)}); float rim = max(m.x, m.y); thread = max(thread, near * (1.0 - smoothstep(0.0004, 0.0010, abs(rim))) * step(0.4, fract((p.x + p.y) * 330.0)));   // the strip of cloth it is sewn to
     }

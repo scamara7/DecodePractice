@@ -57,18 +57,15 @@
 .pause-b::before { content: ''; position: absolute; inset: var(--in); background: #0a0b0d; clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%); }
 .pause-b .ic { position: relative; width: 1.2rem; height: 1.2rem; }
 
-/* ======== a phone held sideways: one row, the pause button at its end ======== */
-[data-layout=short] .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.9rem minmax(0, 1fr) 3.1rem; }
-[data-layout=short] .bug > .away { order: 1; } [data-layout=short] .bug > .home { order: 2; } [data-layout=short] .bug > .bug-clock { order: 3; } [data-layout=short] .bug > .bug-down { order: 4; grid-area: auto; }
-[data-layout=short] .bug-team.home { flex-direction: row; margin: 0 0 0 calc(var(--cut) * -1 + 2px); padding: 0 .7rem 0 .75rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=short] .home .tos { flex-direction: row; } [data-layout=short] .home .bug-score { margin: 0 0 0 auto; }
-[data-layout=short] .bug-team.away { margin: 0; padding-right: .7rem; }
-[data-layout=short] .bug-logo svg { width: 2rem; height: 2rem; } [data-layout=short] .bug-name b { font-size: 1.36rem; } [data-layout=short] .bug-score { font-size: 2.3rem; }
-[data-layout=short] .bug-down .dd { min-width: 6.2rem; padding: 0 .95rem 0 1rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } [data-layout=short] .bug-down .dd b { font-size: 1.6rem; }
-[data-layout=short] .bug > .pause-b { --in: .4rem .4rem .8rem .3rem; order: 5; grid-area: auto; justify-self: end; width: 3.8rem; height: 3.75rem; margin: -.4rem -.4rem 0 0; padding: .4rem .4rem .8rem .6rem; } [data-layout=short] .pause-b .ic { width: 1.35rem; height: 1.35rem; }
-[data-layout=short] .bug-down { padding-right: .4rem; } [data-layout=short] .chain { padding: .56rem 0; } [data-layout=short] .readout { min-width: 2.7rem; }
-
-/* ======== portrait tablet ======== */
-.tablet .bug { right: auto; width: 26rem; }
+/* ======== a phone held sideways, a window about as wide as it is high: one row, the pause button at its end ======== */
+:is([data-layout=short], .tablet) .bug { --row: 2.55rem; --cut: .6rem; grid-template: var(--row) / 9.3rem 9.3rem 5.9rem minmax(0, 1fr) 3.1rem; }
+:is([data-layout=short], .tablet) .bug > .away { order: 1; } :is([data-layout=short], .tablet) .bug > .home { order: 2; } :is([data-layout=short], .tablet) .bug > .bug-clock { order: 3; } :is([data-layout=short], .tablet) .bug > .bug-down { order: 4; grid-area: auto; }
+:is([data-layout=short], .tablet) .bug-team.home { flex-direction: row; margin: 0 0 0 calc(var(--cut) * -1 + 2px); padding: 0 .7rem 0 .75rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .home .tos { flex-direction: row; } :is([data-layout=short], .tablet) .home .bug-score { margin: 0 0 0 auto; }
+:is([data-layout=short], .tablet) .bug-team.away { margin: 0; padding-right: .7rem; }
+:is([data-layout=short], .tablet) .bug-logo svg { width: 2rem; height: 2rem; } :is([data-layout=short], .tablet) .bug-name b { font-size: 1.36rem; } :is([data-layout=short], .tablet) .bug-score { font-size: 2.3rem; }
+:is([data-layout=short], .tablet) .bug-down .dd { min-width: 6.2rem; padding: 0 .95rem 0 1rem; clip-path: polygon(var(--cut) 0, 100% 0, calc(100% - var(--cut)) 100%, 0 100%); } :is([data-layout=short], .tablet) .bug-down .dd b { font-size: 1.6rem; }
+:is([data-layout=short], .tablet) .bug > .pause-b { --in: .4rem .4rem .8rem .3rem; order: 5; grid-area: auto; justify-self: end; width: 3.8rem; height: 3.75rem; margin: -.4rem -.4rem 0 0; padding: .4rem .4rem .8rem .6rem; } :is([data-layout=short], .tablet) .pause-b .ic { width: 1.35rem; height: 1.35rem; }
+:is([data-layout=short], .tablet) .bug-down { padding-right: .4rem; } :is([data-layout=short], .tablet) .chain { padding: .56rem 0; } :is([data-layout=short], .tablet) .readout { min-width: 2.7rem; }
 
 /* ======== a big screen: the same strip along the lower edge, with the station's sign at its head ======== */
 [data-layout=wide] .bug { --row: var(--bug-h); --cut: .72rem; top: auto; right: auto; left: var(--bug-x); bottom: var(--bug-y); width: var(--bug-w); grid-template: var(--row) / 3.6rem 11.7rem 11.7rem 7rem minmax(0, 1fr); box-shadow: var(--lift); }

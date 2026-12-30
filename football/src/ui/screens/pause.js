@@ -8,6 +8,7 @@ export function createPause(env, bus) {
     ${row('data-pause="resume"', 'Resume', '', 'Back to the huddle', 'flag')}
     ${row('data-pause="timeout"', 'Timeout', 'left')}
     ${row('data-pause="film"', 'Last play on film', '', 'Any angle, any speed')}
+    ${row('data-go="controls"', 'Controls', '', 'What every button does')}
     ${row('data-go="howto"', 'Read a defense', '', 'Four short drills')}
     ${row('data-go="settings"', 'Settings', '', 'Picture, sound, controls')}
     ${row('data-pause="quit"', 'Leave the game', 'quit', 'This game is not saved')}</nav></section>`);

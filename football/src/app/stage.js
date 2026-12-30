@@ -5,7 +5,7 @@ import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
 import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
 import { facesOf } from '../football/scouting.js';
 
-const COVERED = new Set(['match', 'practice', 'howto', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
+const COVERED = new Set(['match', 'practice', 'howto', 'controls', 'credits', 'films', 'season']); // pages of paper: nothing behind them is drawn
 const MAX = 6, len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 const L = { arm: len(B.forearmL), fore: len(B.handL), thigh: len(B.shinL), shin: len(B.footL), ankle: REST[B.footL * 3 + 1] };
 
@@ -42,7 +42,7 @@ const turn = (W, bone, from, x, y, z, deg) => { const s = Math.sin(deg * DEG / 2
 
 /** Writes the world pose of a man who stands at x, z and faces yaw. t only makes him breathe. */
 function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
-  const breath = Math.sin(t * 1.55 + seed * 5), sway = Math.sin(t * 0.42 + seed * 9), nod = Math.sin(t * 0.31 + seed * 3), set = (b, e) => qCopy(W.q, b * 4, e, 0), E = T3().concat(0);
+  const breath = Math.sin(t * 1.55 + seed * 5), sway = Math.sin(t * 0.42 + seed * 9), nod = Math.sin(t * 0.31 + seed * 3), set = (b, e) => qCopy(W.q, b * 4, e, 0), E = new Float64Array(4);
   const [hx, down, hz, hyaw, hroll] = P.hips; W.p[0] = hx + sway * 0.006; W.p[1] = 1 - down - 0.004; W.p[2] = hz;
   euler(E, hyaw, 0, hroll); set(B.hips, E); const [cy, cp, cr] = P.chest;
   euler(E, hyaw + (cy - hyaw) * 0.35, cp * 0.3, hroll * 0.4); put(W, B.spine1, B.hips); set(B.spine1, E);
@@ -112,7 +112,7 @@ export class Stage {
     app.ball.group.visible = ball !== null; if (ball !== null) this.hold(this.men[ball], this.W[ball]);
     app.ground.group.visible = false; app.words.hide(); app.fx.update(dt); a.update(cam);
     app.world.update(dt, { camera: cam, focus: AT, excitement: 0.3, homeBias: 1, clock: 900, score: [0, 0] });
-    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
+    app.after(dt, Math.atan2(C.tx - C.x, C.tz - C.z)); if (!app.covered) app.post.render(dt, { focusDist: dist - 0.2, dof: 0.5 });
   }
   /** The ball lies in the bend of the arm: along the forearm, against the ribs, its nose in the hand. */
   hold(m, W) {

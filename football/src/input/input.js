@@ -73,7 +73,7 @@ export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
   let modeAt = 0, keys = loadKeys(), pads = loadPads(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
   let aim = 0, charging = null;                       // who is holding the throw: 'key:Space' 'pad:7' 'mouse' or a pointer id
-  let steered = false, again = null, keyed = -1e9;    // when a direction key was last touched
+  let steered = false, again = null, keyed = -1e9, clicks = false; // when a direction key was last touched; whether the last thing he asked for came from the mouse
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, real: false, glass: false, chase: false, actions: [] };
 
@@ -86,6 +86,9 @@ export function createInput(canvas, uiRoot, bus) {
     device = kind; brand = b;
     bus.emit('device', { kind, brand });
   }
+
+  /** Keys and mouse are one device with two hands: the words on the screen name the one that was used last beside the other. */
+  function byHand(mouse) { if (mouse !== clicks) { clicks = mouse; bus.emit('hand', { mouse }); } }
 
   // ---------------------------------------------------------------- actions
   function push(action) { queue.push({ action, at: now() }); }
@@ -132,7 +135,7 @@ export function createInput(canvas, uiRoot, bus) {
       if (!dir && !btn) return;
       e.preventDefault();
       if (e.repeat && (btn || dir === 'ok' || dir === 'back')) return;
-      setDevice('keys'); bus.emit('nav', btn ? { dir: '', btn } : { dir });
+      setDevice('keys'); byHand(false); bus.emit('nav', btn ? { dir: '', btn } : { dir });
       return;
     }
     const c = controlFor(keys, e.code, mode, side);
@@ -140,7 +143,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (e.repeat || held.has(e.code)) return;
     held.add(e.code);
     if (c || ARROWS[e.code]) setDevice('keys'); if (ARROWS[e.code] || c?.group === 'move' && c.id !== 'sprint') keyed = now();
-    if (c && c.group !== 'move') control(c, `key:${e.code}`);
+    if (c && c.group !== 'move') { byHand(false); control(c, `key:${e.code}`); }
   });
   listen(window, 'keyup', (e) => {
     if (menu && e.code === 'Space') e.preventDefault(); // some browsers click the focused button on the way up
@@ -326,7 +329,7 @@ export function createInput(canvas, uiRoot, bus) {
   function sidestep() { const w = byKeys() ? null : seen(); act(!w || Math.abs(w.right) < 0.38 ? 'skill' : w.right < 0 ? 'jukeL' : 'jukeR'); }
   function mouseDown(e) {
     if (e.button !== 0 && e.button !== 2 || !(e.target === canvas || uiRoot.contains(e.target) || e.target === document.body)) return;
-    setDevice('keys'); const b = e.target.closest('[data-act]'), mk = e.target.closest('[data-look]'), M = moment(), x = e.clientX, y = e.clientY;
+    setDevice('keys'); byHand(true); const b = e.target.closest('[data-act]'), mk = e.target.closest('[data-look]'), M = moment(), x = e.clientX, y = e.clientY;
     if (menu || !b && !mk && e.target.closest(BLOCKS)) return;
     if (e.button === 2) { if (RIGHT[M]) act(RIGHT[M]); return; } if (b) { act(b.dataset.act); return; }
     mouse.x = mouse.x0 = x; mouse.y = mouse.y0 = y; mouse.lx = mouse.ly = 0; mouse.at = now(); mouse.does = ''; mouse.click = false;

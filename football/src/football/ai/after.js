@@ -94,8 +94,8 @@ function loose(sim, e) {
 export const own = (e, g, k) => { const v = (e.id + 1) * (0.618 + 0.1371 * k) + g.playNo * (0.3819 + 0.0713 * k); return v - Math.floor(v); };
 const away = (a, b) => hypot2(a.p.x - b.p.x, a.p.z - b.p.z);
 const lies = (e) => !!e.body || e.state === 'down' || e.state === 'getup';
-/** Nobody with time on his hands slams on the brakes: his speed changes by no more than a walker's three metres a second, every second. */
-function gently(e, dt) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = 3.2 * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
+/** Nobody with time on his hands slams on the brakes or turns on his heel: his speed changes by no more than a walker's three metres a second, every second. */
+function gently(e, dt, rate = 3.2) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = rate * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
 /** Turns on the spot without hurry. */
 const unhurried = (e, h, most = 0.05) => e.yaw + clamp(wrap(h - e.yaw), -most, most);
 /** Walks or jogs somewhere like a man with time: gathers speed over a few steps and comes round while he goes. */
@@ -122,7 +122,7 @@ function runOut(sim, e, bx, bz, rate, dt) {
 function pairs(sim, g) {
   const p = sim.play; if (p.liftOf === g.result) return p.lift; p.liftOf = g.result; const L = p.lift = [], by = g.result.by, hurt = p.struck && p.struck.J > BEATEN ? p.struck.on : -1, busy = new Set();
   for (const o of sim.players.filter((e) => e.onField && lies(e)).sort((a, b) => (b.id === hurt) - (a.id === hurt) || (b.id === by) - (a.id === by) || a.id - b.id)) {
-    if (L.length > 2 || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
+    if (L.length > (sim.settings.quick ? 1 : 2) || own(o, g, 5) > (o.id === by ? 0.92 : 0.6)) continue; let best = null, near = 7.5;
     for (const q of sim.players) { if (q.team !== o.team || !q.onField || q.state !== 'up' || q.body || busy.has(q.id)) continue; const d = hypot2(q.p.x + q.v.x * 0.6 - o.p.x, q.p.z + q.v.z * 0.6 - o.p.z) + own(q, g, 6) * 2; /* where he will be when he has slowed down */ if (d < near) { near = d; best = q; } }
     if (best) { busy.add(best.id); L.push({ on: o.id, by: best.id, done: 0 }); }
   }
@@ -146,7 +146,7 @@ function help(sim, e, o, q, t, dt) {
   if (up || t > 4.6) { q.done += dt; e.hands.L.w = o.hands.R.w = o.hands.L.w = 0; e.ai.bend = 0; // up he is: a slap on the shoulder, and off
     if (q.done > 0.6 || own(e, sim.game, 8) < 0.4 || D > 1.4) { still(e); q.done = 9; return; } grasp(e.hands.R, o.p.x, 1.40, o.p.z, 1); hold(e, unhurried(e, face)); return; }
   // Where he stands: before him, where he can give him his hand, or beside his shoulder when that is much nearer or somebody lies there.
-  let x, z; if (o.body) { const l = D || 1, r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
+  let x, z; if (o.body) { e.ai.idle ??= own(e, sim.game, 7) < 0.4 ? 'knees' : 'handsOnHips'; const l = D || 1, /* until the others are off him he has to wait */ r = Math.max(1.3, Math.min(D, 1.8)); x = o.p.x - (o.p.x - e.p.x) / l * r; z = o.p.z - (o.p.z - e.p.z) / l * r; q.side = undefined; }
   else { if (q.side === undefined) q.side = spot(sim, e, o); stand(o, q.side, s); x = _q.x; z = _q.z; }
   const d = hypot2(x - e.p.x, z - e.p.z); if (d > 0.14) { _p.x = x; _p.z = z; if (d > 1.6) skirt(sim, e, _p, o.id); stroll(e, _p.x, _p.z, 2.7, d < 1.6 ? face : null); } else hold(e, unhurried(e, face, 0.1));
   const near = !o.body && D < 1.5 && d < 0.6 ? 1 : 0, w = near * (1 - smoothstep(0.85, 1.1, s)), S = q.side; e.ai.bend = near * (1 - 0.85 * smoothstep(0.35, 1, s));
@@ -219,7 +219,7 @@ export function sidelineBrain(sim, e) {
 
 /** Phases 'dead' and 'final'. */
 export function afterBrain(sim, e, dt = 1 / 60) {
-  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1); if (e.ai.calm) gently(e, dt);
+  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1); if (e.ai.calm) gently(e, dt); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
 }
 function act(sim, e, dt) {
   const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;

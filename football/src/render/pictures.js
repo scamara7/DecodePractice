@@ -16,3 +16,22 @@ export async function loadTexture(url, flip = true) {
   const { image, flipY } = await openPicture(url, flip), t = new THREE.Texture(image); t.flipY = flipY; t.needsUpdate = true;
   if (image.close) t.onUpdate = () => { t.onUpdate = null; image.close(); }; return t;
 }
+
+/** Signed distance (inside positive) of what is drawn, 0.5 on the edge, `spread` pixels to either end. dots: what a canvas gives (dotsOf), or one byte for each. Runs beside, too. */
+export function signedDistance(dots, w, h, spread) {
+  const FAR = 1e12, step = dots.length / (w * h), out = new Float64Array(w * h), inn = new Float64Array(w * h), r = new Uint8Array(w * h), n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Uint16Array(n), z = new Float64Array(n + 1);
+  const line = (n) => {
+    let k = 0; v[0] = 0; z[0] = -FAR; z[1] = FAR;
+    for (let q = 1; q < n; q++) { let s; do { const r = v[k]; s = (f[q] - f[r] + q * q - r * r) / (q - r) / 2; } while (s <= z[k] && --k > -1); k++; v[k] = q; z[k] = s; z[k + 1] = FAR; }
+    for (let q = 0, j = 0; q < n; q++) { while (z[j + 1] < q) j++; const r = v[j]; d[q] = f[r] + (q - r) * (q - r); }
+  };
+  const plane = (g) => {
+    for (let x = 0; x < w; x++) { for (let y = 0; y < h; y++) f[y] = g[y * w + x]; line(h); for (let y = 0; y < h; y++) g[y * w + x] = d[y]; }
+    for (let y = 0; y < h; y++) { for (let x = 0; x < w; x++) f[x] = g[y * w + x]; line(w); for (let x = 0; x < w; x++) g[y * w + x] = d[x]; }
+  };
+  for (let i = 0; i < w * h; i++) { const a = dots[(i + 1) * step - 1] / 255; out[i] = a >= 1 ? 0 : a <= 0 ? FAR : Math.max(0, 0.5 - a) ** 2; inn[i] = a >= 1 ? FAR : a <= 0 ? 0 : Math.max(0, a - 0.5) ** 2; }
+  plane(out); plane(inn);
+  for (let i = 0; i < w * h; i++) r[i] = Math.max(0, Math.min(255, 127.5 + (Math.sqrt(inn[i]) - Math.sqrt(out[i])) / spread * 127.5));
+  return r;
+}
+export const dotsOf = (g, w, h) => g.getImageData(0, 0, w, h).data;

@@ -1,12 +1,13 @@
 // Plays the game with a controller, looks for the best moments, and films them picture by picture.
 //
-//   node tools/play.mjs scout --seeds 1-12 [--seconds 70]          plays without painting and tells what happened, one line per play
+//   node tools/play.mjs scout --seeds 1-12 [--seconds 70] [--json scout-%.json]   plays without painting and tells what happened, one line per play; the file is what tools/reel.mjs chooses from
 //   node tools/play.mjs shots --seed 4 --at 12.5,18,31 --out dir   single pictures at those seconds
 //   node tools/play.mjs strip --seed 4 --plays 3 --out dir [--every 0.4] [--touch]   whole plays, a picture every 0.4 s from the snap until the card is up; --touch: the picture a phone shows
 //   node tools/play.mjs moment --seed 4 --seconds 90 [--n 3] [--big 0.3] --out dir    the next big hits as the player sees them, from the contact until the replay is over
 //   node tools/play.mjs film  --seed 4 --from 8 --to 68 --out a.mp4 [--fps 60]   every picture painted in full, however long it takes
+//   node tools/play.mjs film  --title 2.4 --to 3 --out title.mp4                 the title page; the button is pressed after 2.4 s
 //
-// Common: --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
+// Common: --bare no drawn controller in the corner   --size 1920x1080 --tier ultra --home POR --away ORL --user 0 --time night|day|dusk --weather clear|rain|snow
 //         --calls verts,izr,...   what he calls on offense, in this order (then the coach's pick)   --defense c3sky,...
 //         --show scene,replay,card,deep   lets these run to their end instead of skipping them       --start kickoff|offense|defense   --goal 4: his first drive begins so many yards from the goal
 //
@@ -24,7 +25,7 @@ const FPS = +arg('fps', 60), size = arg('size', '1920x1080'), tier = arg('tier',
 const setup = { tier, home: arg('home', 'POR'), away: arg('away', 'ORL'), user: +arg('user', 0), time: arg('time', 'night'), weather: arg('weather', 'clear'), difficulty: arg('difficulty', 'pro'), calls: list('calls'), defense: list('defense'), show: list('show'), start: arg('start', 'offense'), goal: +arg('goal', 0), fps: FPS, touch, diary: process.argv.includes('--diary') };
 const t0 = Date.now(), say = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7), ...a);
 
-const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: ${!touch}, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
+const store = `(() => { try { const k = 'padlevel.settings', s = JSON.parse(localStorage.getItem(k) || '{}'); localStorage.setItem(k, JSON.stringify({ ...s, tier: '${tier}', dynamicRes: false, showPad: ${!touch && !process.argv.includes('--bare')}, commentary: '${arg('voice', 'voice')}', hints: '${arg('tips', 'off')}' })); } catch { /* fine */ } })();`;
 const S = await open({ page: 'index.html', size, dpr: +arg('dpr', 1), touch, timeout: 240000, init: store + fs.readFileSync(new URL('./play/page.js', import.meta.url), 'utf8') }), { tab, errors, close } = S;
 let code = 0;
 try {
@@ -32,9 +33,9 @@ try {
   await tab.evaluate(async (o) => {
     const { createPilot } = await import('/tools/play/pilot.js'), app = window.PL.app, P = window.PLAY; app.manual = true; let blind = true;
     const post = app.post.render.bind(app.post), draw = app.renderer.render.bind(app.renderer); app.post.render = (...a) => { if (!blind) post(...a); }; app.renderer.render = (...a) => { if (!blind) draw(...a); };
-    const FILM = window.FILM = { sound: [], pilot: null, plays: [], n: 0 }, DT = 1 / o.fps, plain = (x) => JSON.parse(JSON.stringify(x ?? null, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)));
+    const FILM = window.FILM = { sound: [], pilot: null, plays: [], marks: [], n: 0 }, DT = 1 / o.fps, plain = (x) => JSON.parse(JSON.stringify(x ?? null, (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)));
     const TELL = new Set(['throw', 'catch', 'drop', 'breakup', 'intercept', 'incomplete', 'breakTackle', 'miss', 'juke', 'spin', 'hurdle', 'stiffarm', 'fumble', 'sack', 'hit', 'touchdown']), ear = app.audio && app.audio.event;
-    if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
+    if (ear) app.audio.event = (e, c) => { FILM.sound.push({ at: FILM.n * DT, me: app.userId, event: plain(e), ear: plain({ x: c.camera?.x, y: c.camera?.y, z: c.camera?.z, homeBias: c.homeBias }) }); if (o.diary && FILM.pilot && TELL.has(e.type || e.name)) FILM.pilot.note(`[${e.type || e.name}${e.contested ? ' contested' : ''}]`); };
     FILM.begin = async (seed) => {
       P.on = false; blind = false;                     // while the game is being set up time runs as usual, and the light that falls on the men from all around is painted: muted, they stand there black
       app.bus.emit('startGame', { home: o.home, away: o.away, userTeam: o.user, time: o.time, weather: o.weather, minutes: 5, difficulty: o.difficulty, sim: { seed } }); await app.building; await new Promise((r) => setTimeout(r, 60)); blind = true;
@@ -43,17 +44,20 @@ try {
         const want = o.start === 'offense'; let guard = 0; while (guard++ < 60000) { const g = window.PL.sim.game; if (g.phase === 'playcall' && (g.possession === o.user) === want && !app.show.scene && !window.PL.sim.play.special?.kind) break; FILM.frame(true); if (FILM.where && false) break; }
       }
       if (o.goal) { const g = window.PL.sim.game; g.begin({ t: g.possession, next: 'scrimmage', spot: 100 - o.goal, line: Math.min(100, 110 - o.goal), x: 0, down: 1, fresh: true }); }
-      FILM.n = 0; FILM.sound.length = 0; FILM.pilot.log.length = 0;
+      FILM.n = 0; FILM.sound.length = 0; FILM.marks.length = 0; FILM.pilot.log.length = 0;
     };
-    FILM.frame = (hidden) => { blind = !!hidden; if (o.touch && app.ui.root.dataset.device !== 'touch') app.bus.emit('device', { kind: 'touch' }); P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; const s = window.PL.sim, g = s.game; if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
+    FILM.frame = (hidden) => { blind = !!hidden; if (o.touch && app.ui.root.dataset.device !== 'touch') app.bus.emit('device', { kind: 'touch' }); P.step(DT); FILM.pilot.think(DT); app.update(DT); app.render(DT); if (!hidden) P.settle(); FILM.n++; if (!app.session) return; const s = window.PL.sim, g = s.game, ph = app.show.scene ? 'scene' : app.replay ? 'replay' : g.phase; if (ph !== FILM.ph) { FILM.ph = ph; FILM.marks.push({ at: +(FILM.n * DT).toFixed(2), ph, no: g.playNo, off: s.play.offTeam, score: g.score.join('-') }); } if (g.phase === 'dead' && FILM.last !== g.playNo) { FILM.last = g.playNo; FILM.plays.push({ s: +(FILM.n * DT).toFixed(1), n: g.playNo, off: s.play.offTeam, call: s.play.off?.id, def: s.play.def?.id, why: g.result?.why, yards: +(g.result?.yards ?? 0).toFixed(1), t: +s.play.t.toFixed(1), score: g.score.join('-'), down: g.down, did: FILM.pilot.log.splice(0).map((x) => x.what === 'read' ? `\n            ${x.T} ${x.on} ${x.v}/${x.gap}${x.ready ? '' : '~'} looked ${x.ft} rush ${x.press} | ${x.all}` : x.what + (x.to ? `>${x.to}` : '')).join(' ') }); } };
+    /** The title page, as somebody sees it who picks up the controller: it stands there, and after a while he presses the button. */
+    FILM.title = (press) => { blind = false; P.take(); P.plug(); FILM.n = 0; FILM.sound.length = 0; FILM.pilot = { think() { const b = P.pad.buttons[0], on = FILM.n * DT > press && FILM.n * DT < press + 0.14; b.pressed = b.touched = on; b.value = on ? 1 : 0; }, log: [], note() {} }; };
     FILM.run = (n, hidden) => { for (let i = 0; i < n; i++) FILM.frame(hidden); return FILM.n; };
   }, setup);
   say('ready');
   const cdp = await tab.context().newCDPSession(tab), picture = async (q = 96) => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: q, optimizeForSpeed: true })).data, 'base64');
   const run = async (n, hidden) => { for (let k = 0; k < n; k += 600) await tab.evaluate(([m, h]) => window.FILM.run(m, h), [Math.min(600, n - k), hidden]); };
   for (const seed of seeds) {
-    await tab.evaluate((s) => window.FILM.begin(s), seed); say('seed', seed);
-    if (mode === 'scout') { await run(Math.round(secs * FPS), true); for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${String(p.s).padStart(6)}s ${p.off === setup.user ? 'OFF' : 'DEF'} ${p.down}. ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s ${p.score} | ${p.did}`); say('played'); }
+    await tab.evaluate(([s, press]) => (press ? window.FILM.title(press) : window.FILM.begin(s)), [seed, +arg('title', 0)]); say(arg('title') ? 'title' : `seed ${seed}`);
+    if (mode === 'scout') { await run(Math.round(secs * FPS), true); for (const p of await tab.evaluate(() => window.FILM.plays)) console.log(`   ${String(p.s).padStart(6)}s ${p.off === setup.user ? 'OFF' : 'DEF'} ${p.down}. ${p.call}/${p.def} ${p.why} ${p.yards} yd in ${p.t}s ${p.score} | ${p.did}`); say('played');
+      if (arg('json')) fs.writeFileSync(arg('json').replace('%', seed), JSON.stringify({ seed, setup, ...await tab.evaluate(() => ({ plays: window.FILM.plays, marks: window.FILM.marks, events: window.FILM.sound.filter((x) => /impact|beat|breakTackle|touchdown|sack|intercept|fumble|catch|throw|hurdle|stiffarm/.test(x.event?.type || x.event?.name || '')).map((x) => ({ at: +x.at.toFixed(2), me: x.me, ...x.event })) })) })); }
     else if (mode === 'shots') { const out = arg('out', '.'); fs.mkdirSync(out, { recursive: true }); let n = 0; for (const at of arg('at', '5').split(',').map(Number)) { const to = Math.round(at * FPS); await run(Math.max(0, to - n - 2), true); await run(2, false); n = to; fs.writeFileSync(`${out}/${seed}-${String(at).padStart(5, '0')}.jpg`, await picture()); say('picture', at); } }
     else if (mode === 'strip') {
       const out = arg('out', '.'), every = Math.round(+arg('every', 0.4) * FPS), last = +arg('plays', 3), after = +arg('after', 2.4); fs.mkdirSync(out, { recursive: true }); let done = 0, open_ = '', guard = 0;

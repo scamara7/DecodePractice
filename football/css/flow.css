@@ -17,7 +17,7 @@
 .pick i:not(.pk) { display: block; margin-top: .06rem; font-size: .86rem; line-height: 1.1; font-weight: 600; font-stretch: 86%; color: #3b3d41; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pick.hl { --paper: var(--flag); } .pick.hl i { color: #2c2600; }
 .pick:active { --paper: var(--flag); transform: scale(.97); }
-.pick > .pk { position: absolute; left: .35rem; top: .35rem; z-index: 1; }
+:is(.pick, .go) > .pk { position: absolute; left: .35rem; top: .35rem; z-index: 1; }
 .sheet .turn, .sheet .leaf { display: none; }
 .sheet.show .pick { animation: deal .2s cubic-bezier(.2, .8, .2, 1) backwards; } .pick:nth-child(2) { animation-delay: .025s !important; } .pick:nth-child(3) { animation-delay: .05s !important; } .pick:nth-child(4) { animation-delay: .075s !important; }
 .hand[data-from=l] { --deal: -3rem; } .hand[data-from=r] { --deal: 3rem; }
@@ -102,6 +102,7 @@
 .spot b { display: flex; align-items: center; gap: .45rem; position: relative; padding: .5rem .95rem .55rem; background: var(--paper); color: var(--ink); font-size: 1.35rem; line-height: 1.1; font-weight: 860; font-stretch: 92%; white-space: nowrap; box-shadow: 0 .15rem .9rem rgba(0, 0, 0, .55); animation: nod .7s ease-in-out infinite alternate; }
 .spot b::after { content: ''; position: absolute; left: calc(50% - .6rem); top: 100%; border: .6rem solid transparent; border-top-color: var(--paper); border-bottom: 0; }
 @keyframes nod { to { transform: translateY(-.45rem); } }
+.ui[data-teach=call] .sheet :is(.tabs, .sheet-t) { visibility: hidden; } /* the very first time there are four plays and nothing else */
 .ui[data-teach=snap] .go { animation: beat .55s ease-in-out infinite alternate; } @keyframes beat { to { transform: scale(1.045); } }
 .ui[data-teach=steer] .stick .knob { animation: sway 1.1s ease-in-out infinite alternate; } @keyframes sway { from { transform: translate(-1.5rem, -.9rem); } to { transform: translate(1.5rem, -.9rem); } }
 .ui[data-teach=throw] .bd[data-read="1"] .bd-c { background: var(--flag); color: var(--ink); animation: beat .3s ease-in-out infinite alternate; }

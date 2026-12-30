@@ -31,6 +31,13 @@ void unroll(vec3 p, out vec2 at, out vec2 dx, out vec2 dy) {
   at = clamp(vec2(0.5 + 0.5 * sign(t) * (1.0 - far * (1.0 - abs(t))), (1.866 - p.y) / 0.256), 0.003, 0.997); dx = vec2((r.y * gx.x - r.x * gx.z) * k, -gx.y / 0.256); dy = vec2((r.y * gy.x - r.x * gy.z) * k, -gy.y / 0.256);
 }
 
+// Where hair grows on a short, a faded and a thin head. Behind the ears the picture has no room: there the height decides.
+float behind(vec3 p) { vec2 r = vec2(p.x, p.z - 0.020); return smoothstep(0.45, 0.80, -r.y / max(length(r), 1e-4)); }
+vec3 scalpOf(vec3 p, vec2 at, vec2 gx, vec2 gy) {
+  vec3 s = textureGrad(uHair, (at + vec2(1.0, 0.0)) * vec2(1.0 / 3.0, 1.0), gx, gy).rgb;
+  float y = p.y + 0.014 * (noise3(p * vec3(160.0, 40.0, 160.0)) - 0.5); return mix(s, vec3(1.0, smoothstep(1.690, 1.775, y), 0.95) * smoothstep(1.672, 1.712, y), behind(p));
+}
+
 // A bare lower leg where the sock ends early, k = share of skin.
 void bareLeg(inout Paint o, vec3 q, vec4 skin, float k) {
   const vec3 KNEE = vec3(0.16514, 0.53491, 0.11292), D = vec3(0.15186, -0.95878, -0.24015), L1 = vec3(0.03757, -0.23719, 0.97074), L2 = vec3(-0.98769, -0.15643, 0.00000); vec4 figure = slot(${SLOT.figure}); float cut_ = 0.8 + 0.3 * figure.x - 0.4 * figure.y;
@@ -45,17 +52,20 @@ void paintSkin(inout Paint o, inout Where w) {
   vec4 hair = slot(${SLOT.hair});
   float mottle = noise3(p * 55.0) * 0.5 + noise3(p * 17.0) * 0.5;
   o.color = skin.rgb * mix(0.90, 1.08, mottle);
-  o.rough = mix(0.56, 0.36, hair.a) + (noise3(p * 300.0) - 0.5) * 0.12 * near; o.skin = 1.0;
-  o.height = uDetail * noise3(p * 420.0) * 0.00012 * near;
+  // sweat lies on him in patches, and from close by in drops
+  float wet = hair.a * smoothstep(0.25, 0.75, noise3(p * vec3(70.0, 34.0, 70.0) + seed * 5.0)), drop = near * hair.a * smoothstep(0.68, 0.76, noise3(p * 430.0));
+  o.rough = mix(mix(0.58, 0.30, wet), 0.16, drop) + (noise3(p * 300.0) - 0.5) * 0.12 * near; o.skin = 1.0;
+  o.height = uDetail * near * (noise3(p * 420.0) * 0.00012 + drop * 0.0006);
   if (u < -0.5) {
     vec2 at, dx, dy; unroll(p, at, dx, dy);
     float man = slot(${SLOT.head}).x; vec2 four = vec2(0.25, 1.0 / 3.0), three = vec2(1.0 / 3.0, 1.0);
     vec3 feature = textureGrad(uFaces, (at + vec2(mod(man, 4.0), floor(man * 0.25))) * four, dx * four, dy * four).rgb * 2.0;
-    vec3 beards = textureGrad(uHair, at * three, dx * three, dy * three).rgb, scalp = textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, dx * three, dy * three).rgb, bump = textureGrad(uHair, (at + vec2(2.0, 0.0)) * three, dx * three, dy * three).rgb - 0.5;
-    // the masks again, blurred: near an edge only some of the hairs grow
-    vec2 sx = vec2(max(abs(dx.x) + abs(dy.x), 0.016), 0.0) * three, sy = vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.016)); vec3 sprout = vec3(noise3(p * vec3(900.0, 420.0, 900.0))) * 0.62 + 0.10;
-    beards *= smoothstep(sprout, sprout + 0.28, textureGrad(uHair, at * three, sx, sy).rgb); scalp *= mix(vec3(1.0), smoothstep(sprout, sprout + 0.28, textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, sx, sy).rgb), 1.0 - smoothstep(1.845, 1.853, p.y));
-    o.color = skin.rgb * mix(vec3(1.0), feature, smoothstep(1.612, 1.640, p.y)) * mix(0.95, 1.04, mottle);
+    vec3 beards = textureGrad(uHair, at * three, dx * three, dy * three).rgb, scalp = scalpOf(p, at, dx * three, dy * three), bump = textureGrad(uHair, (at + vec2(2.0, 0.0)) * three, dx * three, dy * three).rgb - 0.5;
+    // the masks again, blurred: near an edge only some of the hairs grow. From further away than a hair is wide they are a shade, not a scribble
+    float fine = clamp(1.75 - px * 2200.0, 0.0, 1.0), soft = mix(0.75, 0.28, fine);
+    vec2 sx = vec2(max(abs(dx.x) + abs(dy.x), 0.016), 0.0) * three, sy = vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.016)); vec3 sprout = vec3(mix(0.20, noise3(p * vec3(900.0, 420.0, 900.0)) * 0.62 + 0.10, fine));
+    beards *= smoothstep(sprout, sprout + soft, textureGrad(uHair, at * three, sx, sy).rgb); scalp *= mix(vec3(1.0), smoothstep(sprout, sprout + soft, scalpOf(p, at, sx, sy)), 1.0 - smoothstep(1.845, 1.853, p.y));
+    o.color = skin.rgb * mix(vec3(1.0), feature, smoothstep(1.612, 1.640, p.y) * (1.0 - behind(p))) * mix(0.95, 1.04, mottle);
     // blood under light skin: nose, cheeks and ears, in blotches; pores on the nose and cheeks
     float warm = smoothstep(0.12, 0.45, skin.g) * (0.35 + 0.9 * noise3(p * 38.0 + seed * 7.0)) * max(max((1.0 - smoothstep(0.010, 0.026, length(vec2(ax, p.y - 1.716)))) * step(0.09, p.z), (1.0 - smoothstep(0.012, 0.034, length(vec2(ax - 0.046, p.y - 1.718)))) * step(0.04, p.z)), smoothstep(0.076, 0.084, ax));
     o.color *= mix(vec3(1.0), vec3(1.05, 0.83, 0.80), warm * (0.45 + 0.75 * fract(seed * 83.0))) * (1.0 + near * 0.16 * (noise3(p * 640.0) - 0.5) + 0.10 * (noise3(p * 120.0) - 0.5));
@@ -75,14 +85,15 @@ void paintSkin(inout Paint o, inout Where w) {
     }
     // hair: strokes from hair.webp in the colour of the man's hair
     scalp = mix(scalp, vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
-    float grain = noise3(p * vec3(700.0, 500.0, 700.0)), strands = 0.55 + 0.9 * grain;
+    float grain = mix(0.5, noise3(p * vec3(700.0, 500.0, 700.0)), fine), strands = 0.55 + 0.9 * grain;
     if (hairKind == 6) {   // braided in rows from the brow to the nape
       float row = atan(p.x, p.y - 1.765) * 3.6, across_ = abs(fract(row) - 0.5) * 2.0, weave = sin((p.z - (p.y - 1.80) * step(p.z, -0.04)) * 700.0 + floor(row) * 2.0 + sign(fract(row) - 0.5) * 1.2);
       scalp.r *= 1.0 - 0.75 * smoothstep(0.62, 0.86, across_); strands *= 0.75 + 0.35 * weave; o.height += uDetail * scalp.r * (0.0030 * (1.0 - across_ * across_) + 0.0007 * weave);
     }
     float cut = hairKind == 0 ? scalp.r * 0.30 : hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b : scalp.r;
     float beard = beardKind == 0 ? 0.0 : beardKind == 1 ? beards.r * 0.75 : beardKind == 2 ? beards.g : beardKind == 3 ? beards.b : beards.b * step(1.698, p.y);
-    float hairy = max(cut, beard); o.color = mix(o.color, hair.rgb * strands, hairy * 0.96); o.rough = mix(o.rough, 0.86, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
+    float hairy = max(cut, beard); o.color = mix(o.color, mix(hair.rgb * 0.85, skin.rgb * 0.22, beard > cut ? 0.6 : 0.0) * strands, hairy * 0.96);      // a grey man's beard is not white paint: skin shows between the hairs
+    o.rough = mix(o.rough, 0.86, hairy); o.skin *= 1.0 - hairy; o.height += uDetail * near * (grain * 0.0011 + noise3(p * 230.0) * (hairKind == 3 ? 0.004 : 0.0)) * hairy;
     // a guard between the teeth
     vec4 guard = slot(${SLOT.mouth}); if (guard.a > 0.5) { vec2 g = vec2(p.x / 0.0205, (p.y - 1.6950 - 8.0 * p.x * p.x) / 0.0058); float in_ = (1.0 - smoothstep(0.86, 1.0, dot(g, g))) * front; o.color = mix(o.color, guard.rgb * (0.72 + 0.28 * smoothstep(0.0, 0.0014, abs(p.y - 1.6950))), in_); o.rough = mix(o.rough, 0.18, in_); o.skin *= 1.0 - in_; }
     if (bits >= 64) {   // a tight shirt under the pads closes the neck of the jersey
@@ -146,10 +157,10 @@ void paintSkin(inout Paint o, inout Where w) {
 void paintHair(inout Paint o, inout Where w) {
   ${OPEN}
   vec4 hair = slot(${SLOT.hair}); vec2 at, dx, dy; unroll(p, at, dx, dy); vec2 three = vec2(1.0 / 3.0, 1.0);
-  vec3 scalp = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, dx * three, dy * three).rgb, vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
-  vec3 soft = mix(textureGrad(uHair, (at + vec2(1.0, 0.0)) * three, vec2(max(abs(dx.x) + abs(dy.x), 0.070) / 3.0, 0.0), vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.070))).rgb, vec3(1.0), smoothstep(1.845, 1.853, p.y));
+  vec3 scalp = mix(scalpOf(p, at, dx * three, dy * three), vec3(1.0, 1.0, 0.45), smoothstep(1.853, 1.862, p.y));
+  vec3 soft = mix(scalpOf(p, at, vec2(max(abs(dx.x) + abs(dy.x), 0.070) / 3.0, 0.0), vec2(0.0, max(abs(dx.y) + abs(dy.y), 0.070))), vec3(1.0), smoothstep(1.845, 1.853, p.y));
   float edge = smoothstep(0.30, 0.95, hairKind == 2 ? soft.g : hairKind == 4 ? soft.b * 1.3 : soft.r);      // thin and short where it begins
-  float grown = smoothstep(0.15, 0.75, hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b * 1.3 : scalp.r), curly = hairKind == 1 ? step(skin.g, 0.20) : 1.0;
+  float grown = smoothstep(0.15, 0.75, hairKind == 2 ? scalp.g : hairKind == 4 ? scalp.b * 1.3 : scalp.r), curly = hairKind == 3 ? 1.0 : step(skin.g, 0.20);
   // straight hair lies forward on the top and down at the sides, curls stand
   vec3 comb = mix(vec3(0.0, -1.0, 0.25), vec3(side * 0.35, 0.0, 1.0), smoothstep(1.80, 1.85, p.y)); vec3 q = p - comb * u * 0.011 * (1.0 - curly);
   float up = smoothstep(1.815, 1.845, p.y), far = smoothstep(0.0009, 0.0020, px);
@@ -159,7 +170,7 @@ void paintHair(inout Paint o, inout Where w) {
   else { const vec3 A = vec3(1.0, 0.13, 1.0), B = vec3(1.0, 1.0, 0.13); clump = mix(noise3(bend * A * 420.0 + seed * 9.0), noise3(bend * B * 420.0 + seed * 9.0), up); fine = mix(noise3(q * A * 1100.0), noise3(q * B * 1100.0), up); }
   fine = mix(fine, 0.5, far); float n = clump * 0.5 + fine * 0.5;
   if (u > grown * mix(0.24, 1.0, edge) * (0.72 + 0.55 * noise3(p * 95.0 + seed * 5.0)) || n < mix(0.34, 0.60, u) + 0.42 * (1.0 - edge)) discard;
-  o.color = hair.rgb * mix(0.40, 1.45, u) * (0.55 + 0.9 * fine); o.rough = mix(0.58, 0.80, curly); o.open = mix(0.30, 0.85, u); o.sheen = 0.10; o.height = uDetail * n * 0.0035 * (1.0 - far); soil = 0.0;
+  o.color = hair.rgb * mix(0.55, 1.30, u) * (0.65 + 0.7 * fine); o.rough = mix(0.58, 0.80, curly); o.open = mix(0.30, 0.85, u); o.sheen = 0.10; o.height = uDetail * n * 0.0035 * (1.0 - far); soil = 0.0;
   ${SHUT}
 }
 
@@ -197,7 +208,8 @@ void paintShell(inout Paint o, inout Where w) {
   vec2 at = d.zy * 0.485 / (1.0 + d.x); vec3 r = texture2D(uRelief, 0.5 + at).rgb; bool marked = px < 0.015; vec2 m = marked ? texture2D(uMarks, 0.5 + at).rg : vec2(0.0), g = (r.xy * 255.0 - 128.0) / 127.0;
   n = normalize(n + (vec3(0.0, 1.0, 0.0) - e * (n.y / e.x)) * g.x + (vec3(0.0, 0.0, 1.0) - e * (n.z / e.x)) * g.y); n.x *= side;
   o.turn = mix(bn, n, smoothstep(0.35, 0.75, dot(bn, n)));                  // on the cut edges the mesh knows better
-  o.color = shell.rgb; o.rough = shell.a; o.metal = metal;
+  float torn = smoothstep(0.10, 0.55, length(g)) * smoothstep(0.0003, 0.0012, px);      // the edge of a vent narrower than a pixel would sparkle
+  o.color = shell.rgb; o.rough = mix(shell.a, 0.50, torn); o.metal = metal;
   if (a.a > 0.0) {                                                         // Orlando's middle stripe is a bolt, San Antonio's a woven border
     float edge = slot(${SLOT.cut}).x, along = atan(p.z, p.y - 1.772) * 0.140 + 0.03, all_ = a.a + b.a, x = edge > ${f(EDGE.bolt - 0.5)} && edge < ${f(EDGE.bolt + 0.5)} ? abs(p.x - (edgeOf(along, edge) - 0.5) * 0.020) : ax, out_ = above(ax, all_), in_ = above(x, a.a);
     vec3 band_ = edge > ${f(EDGE.step - 0.5)} && edge < ${f(EDGE.step + 0.5)} ? blanket(p.x / all_, along, fwidth(p.x) * 0.75 / all_, b.rgb, a.rgb, b.rgb) : mix(a.rgb, b.rgb, in_); o.color = mix(band_, o.color, out_); o.metal *= out_;
@@ -224,7 +236,7 @@ void paintShell(inout Paint o, inout Where w) {
   float roll = (fract(seed * 13.0) - 0.5) * 0.9 + 0.25 * side, hit = slot(${SLOT.head}).w; vec2 q = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * at;
   float scar = marked ? smoothstep(1.0 - hit, 1.03 - hit, texture2D(uMarks, 0.5 + q).b) * (1.0 - steel) : 0.0;
   o.color = mix(o.color, mix(vec3(0.05), vec3(0.62, 0.61, 0.58), pale), scar * 0.62); o.rough = mix(o.rough, 0.55, scar); o.metal *= 1.0 - scar;
-  o.color *= smoothstep(0.02, 0.55, r.z); o.rough = mix(0.9, o.rough, smoothstep(0.0, 0.4, r.z)); o.coat = metal * coat * smoothstep(0.1, 0.5, r.z);
+  o.color *= smoothstep(0.02, 0.55, r.z); o.rough = mix(0.9, o.rough, smoothstep(0.0, 0.4, r.z)); o.coat = metal * coat * smoothstep(0.1, 0.5, r.z) * (1.0 - torn);
   soil = 0.12;
   ${SHUT}
 }
@@ -253,7 +265,7 @@ void paintVisor(inout Paint o, inout Where w) {
   ${OPEN}
   // a dark mirror: it shows the stands and the lamps; on some the coating shimmers from blue over violet to gold
   float film = step(0.55, fract(seed * 19.0)), wave = p.y * 26.0 + ax * 9.0 + 3.0 * dot(bn, vec3(0.0, 0.4, 0.6)); vec3 shimmer = 0.5 + 0.5 * cos(6.2832 * (wave * 0.35 + vec3(0.62, 0.42, 0.10)));
-  o.color = mix(vec3(0.15, 0.16, 0.19), shimmer * vec3(0.42, 0.34, 0.50) + 0.05, film); o.rough = 0.07; o.metal = 1.0;
+  o.color = mix(vec3(0.36, 0.39, 0.46), shimmer * vec3(0.80, 0.62, 0.95) + 0.12, film); o.rough = 0.06; o.metal = 1.0;
   ${SHUT}
 }
 

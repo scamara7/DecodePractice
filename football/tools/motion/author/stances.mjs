@@ -10,17 +10,17 @@ const S = {};
 // Offensive lineman who may have to pass set: a base much wider than the shoulders, hips sunk between the knees, forearms on the
 // thighs. B: hands on the knees, a little taller.
 S.two = extend(null, {
-  hips: [0, 0.70, 0], turn: [40, 0, 0], spine: [14, 0, 0], look: [0, 1.2, 8], curl: [0.35, 0.35],
+  hips: [0, 0.665, -0.02], turn: [46, 0, 0], spine: [12, 0, 0], look: [0, 1.2, 8], curl: [0.35, 0.35],
   L: { hand: [0.23, 0.60, 0.46], in: 'body', elbow: [1, 0.15, -0.45], fingers: [-0.35, -0.75, 0.75], palm: [-0.8, -0.5, -0.3] },
   R: { hand: [-0.24, 0.62, 0.42], in: 'body', elbow: [-1, 0.15, -0.45], fingers: [0.35, -0.75, 0.75], palm: [0.8, -0.5, -0.3] },
-  FL: { at: [0.38, 0.34], yaw: 16, heel: 2, knee: [0.42, 0, 1] },
-  FR: { at: [-0.40, 0.08], yaw: -22, heel: 10, knee: [-0.50, 0, 1] },
+  FL: { at: [0.42, 0.32], yaw: 20, heel: 2, knee: [0.52, 0, 1] },
+  FR: { at: [-0.44, 0.04], yaw: -26, heel: 10, knee: [-0.60, 0, 1] },
 });
 S.twoB = extend(S.two, {
-  hips: [0.01, 0.745, 0], turn: [36, 3, 0], spine: [12, -3, 0],
+  hips: [0.01, 0.72, 0], turn: [42, 3, 0], spine: [12, -3, 0],
   L: { hand: [0.30, 0.60, 0.33], elbow: [1, 0, -0.35], fingers: [-0.05, -0.75, 0.9], palm: [-0.3, -0.8, -0.6] },
   R: { hand: [-0.31, 0.60, 0.29], elbow: [-1, 0, -0.35], fingers: [0.05, -0.75, 0.9], palm: [0.3, -0.8, -0.6] },
-  FL: { at: [0.34, 0.33] }, FR: { at: [-0.37, 0.14], heel: 6 },
+  FL: { at: [0.38, 0.31] }, FR: { at: [-0.41, 0.10], heel: 6 },
 });
 
 // Three-point: flat back, bull neck, some weight on the bridge of the fingers, the free forearm across the thigh.
@@ -29,13 +29,13 @@ S.three = extend(null, {
   hips: [0, 0.715, 0], turn: [80, 0, 0], spine: [12, 9, 0], look: [0, 0.95, 8], curl: [0.55, 0.12],
   L: { hand: [0.20, 0.55, 0.40], in: 'body', elbow: [1, 0.25, -0.15], fingers: [-0.8, -0.35, 0.8], palm: [-0.6, -0.7, -0.4], shrug: [0, 4] },
   R: { hand: [-0.16, 0.14, 0.56], in: 'body', elbow: [-1, 0.1, -0.35], fingers: [0.08, -1, 0.20], palm: [0.35, -0.1, -1], shrug: [-4, 14] },
-  FL: { at: [0.33, 0.24], yaw: 14, heel: 5, knee: [0.42, 0, 1] },
-  FR: { at: [-0.35, -0.10], yaw: -16, heel: 30, knee: [-0.42, 0, 1] },
+  FL: { at: [0.38, 0.24], yaw: 16, heel: 5, knee: [0.48, 0, 1] },
+  FR: { at: [-0.40, -0.10], yaw: -18, heel: 30, knee: [-0.48, 0, 1] },
 });
 S.threeB = extend(S.three, {
   hips: [0, 0.75, 0.05], turn: [88, 0, 0], spine: [9, 7, 0], look: [0, 0.85, 8],
   L: { hand: [0.25, 0.52, 0.42], fingers: [-0.55, -0.6, 0.8] }, R: { hand: [-0.13, 0.14, 0.64] },
-  FL: { at: [0.29, 0.20], heel: 12 }, FR: { at: [-0.31, -0.18], heel: 38 },
+  FL: { at: [0.33, 0.20], heel: 12 }, FR: { at: [-0.35, -0.20], heel: 38 },
 });
 
 // Four-point goal-line charge: both hands down, hips above the shoulders.
@@ -84,27 +84,27 @@ S.qbUnder = extend(null, {
 
 // Shotgun: soft knees, one foot up, hands open in front of the belt. B: taller, hands lower and further apart.
 S.qbGun = extend(null, {
-  hips: [0, 0.862, -0.02], turn: [21, 3, 0], spine: [13, -3, 0], look: [0, 1.35, 9], curl: [0.18, 0.18],
+  hips: [0, 0.835, -0.03], turn: [28, 3, 0], spine: [13, -3, 0], look: [0, 1.35, 9], curl: [0.18, 0.18],
   L: { hand: [0.125, 1.04, 0.50], in: 'body', elbow: [0.9, -0.9, -0.3], fingers: [-0.18, 0.35, 1], palm: [-0.75, 0.05, 0.75] },
   R: { hand: [-0.13, 1.02, 0.48], in: 'body', elbow: [-0.9, -0.9, -0.3], fingers: [0.18, 0.35, 1], palm: [0.75, 0.05, 0.75] },
-  FL: { at: [0.28, 0.36], yaw: 10, heel: 0, knee: [0.2, 0, 1] },
-  FR: { at: [-0.30, -0.06], yaw: -20, heel: 10, knee: [-0.26, 0, 1] },
+  FL: { at: [0.33, 0.36], yaw: 12, heel: 0, knee: [0.28, 0, 1] },
+  FR: { at: [-0.35, -0.08], yaw: -22, heel: 10, knee: [-0.32, 0, 1] },
 });
 S.qbGunB = extend(S.qbGun, {
-  hips: [0, 0.885, -0.01], turn: [16, 4, 0], spine: [11, -4, 0],
+  hips: [0, 0.862, -0.02], turn: [22, 4, 0], spine: [11, -4, 0],
   L: { hand: [0.25, 0.91, 0.37], elbow: [1, -0.7, -0.5], fingers: [-0.25, -0.35, 1], palm: [-1, 0, 0.3] },
   R: { hand: [-0.26, 0.88, 0.33], elbow: [-1, -0.7, -0.5], fingers: [0.25, -0.35, 1], palm: [1, 0, 0.3] },
-  FL: { at: [0.27, 0.27] }, FR: { at: [-0.29, 0.0], heel: 4 },
+  FL: { at: [0.32, 0.28] }, FR: { at: [-0.34, -0.02], heel: 4 },
 });
 
 // Running back: feet well outside the hips, straight arms down to the thighs just above the knee, back flat, head up.
 // B: hands off the knees, hanging, a foot back.
 S.back = extend(null, {
-  hips: [0, 0.80, 0], turn: [48, 0, 0], spine: [12, 0, 0], look: [0, 1.2, 9], curl: [0.3, 0.3],
+  hips: [0, 0.785, -0.02], turn: [54, 0, 0], spine: [12, 0, 0], look: [0, 1.2, 9], curl: [0.3, 0.3],
   L: { hand: [0.275, 0.60, 0.285], in: 'body', elbow: [1, 0, -0.6], fingers: [-0.25, -1, 0.45], palm: [-0.45, -0.35, -1] },
   R: { hand: [-0.275, 0.60, 0.265], in: 'body', elbow: [-1, 0, -0.6], fingers: [0.25, -1, 0.45], palm: [0.45, -0.35, -1] },
-  FL: { at: [0.32, 0.26], yaw: 12, heel: 0, knee: [0.26, 0, 1] },
-  FR: { at: [-0.33, 0.18], yaw: -14, heel: 4, knee: [-0.28, 0, 1] },
+  FL: { at: [0.37, 0.24], yaw: 14, heel: 0, knee: [0.32, 0, 1] },
+  FR: { at: [-0.38, 0.16], yaw: -16, heel: 4, knee: [-0.34, 0, 1] },
 });
 S.backB = extend(S.back, {
   hips: [0, 0.825, 0], turn: [38, 0, 0], spine: [13, 0, 0],

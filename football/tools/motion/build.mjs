@@ -1,4 +1,4 @@
-// Builds assets/anim/motion.bin: every gait, stance, pose and action in one file.
+// Builds assets/anim/motion.bin (and .json, the same bytes for the page): every gait, stance, pose and action in one file.
 //
 //   MOTION_CACHE=<folder with the downloaded clips> node tools/motion/build.mjs [output]
 //
@@ -45,6 +45,7 @@ for (const [name, a] of Object.entries(ACTIONS_AUTHORED)) {
 const data = new Float32Array(frames * FRAME); let o = 0; for (const c of chunks) { data.set(c, o); o += c.length; }
 const bytes = encodeLibrary(meta, data);
 await mkdir(path.dirname(out), { recursive: true }); await writeFile(out, bytes);
+await writeFile(out.replace(/\.bin$/, '.json'), JSON.stringify({ bytes: Buffer.from(bytes).toString('base64') })); // the page is not served .bin files
 console.log(`${out}: ${(bytes.length / 1024).toFixed(0)} KB, ${frames} frames, ${Object.keys(meta.gaits).length} gaits, ${Object.keys(meta.poses).length} poses, ${Object.keys(meta.actions).length} actions`);
 // The durations and key moments, for src/anim/actions.js, which must be readable without loading anything.
 const table = Object.entries(ACTIONS_AUTHORED).map(([name, a]) => `  ${name}: { dur: ${a.keys.at(-1)[0]}${Object.entries(a.marks).map(([k, v]) => `, ${k}: ${v}`).join('')} },`);

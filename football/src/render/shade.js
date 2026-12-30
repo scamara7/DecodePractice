@@ -52,7 +52,7 @@ export function castersIn(roots, out = []) { out.length = 0; for (const r of roo
 /** For the turf shader: how firmly something rests on the grass around a spot of the map, 0 to 1. scale: texels per metre there. */
 export const TOUCH = /* glsl */`
 uniform sampler2D uSlabs;
-float touching(vec2 uv, float scale) { return 1. - (1. - .84 * smoothstep(0., .62, textureLod(uSlabs, uv, log2(scale * .07)).a)) * (1. - .66 * smoothstep(0., .34, textureLod(uSlabs, uv, log2(scale * .30)).a)); }`;
+float touching(vec2 uv, float scale) { float l = log2(scale); return 1. - (1. - .84 * smoothstep(0., .62, textureLod(uSlabs, uv, l - 3.84).a)) * (1. - .66 * smoothstep(0., .34, textureLod(uSlabs, uv, l - 1.74).a)); }`;
 
 // red: highest, green: lowest (upside down), blue: something is here, alpha: it is down in the grass
 const SLAB_FRAGMENT = `varying float vTall; void main() { float v = sqrt(clamp(vTall / ${TOP.toFixed(2)}, 0., 1.)); gl_FragColor = vec4(v, 1. - v, 1., smoothstep(.0, 1., (.15 - vTall) / .12)); }`;

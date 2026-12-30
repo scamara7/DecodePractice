@@ -24,9 +24,9 @@ const PLAIN = [['#cfcdc6', 6], ['#1c1e22', 12], ['#3b3e44', 9], ['#83878d', 7], 
 function wardrobe(team, rng) {
   const c = team.colors, { home, away, alt = home } = Object.fromEntries(Object.entries(team.uniforms).map(([k, u]) => [k, u.jersey]));
   // what the shop sells is livelier than what the team wears: a very dark colour would leave a hole in the stand
-  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s, Math.max(0.21, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
+  const shop = (h) => { const x = hex(h), k = {}; x.getHSL(k); return k.s < 0.12 ? x : x.setHSL(k.h, k.s * 0.92, Math.max(0.165, k.l)); }, main = shop(c.primary), extra = shop(c.accent);
   const jerseys = [[shop(home.base), home.number, 66], [away.base, away.number, 9], [shop(alt.base), alt.number, 17], [c.dark, c.secondary, 8]];
-  const loyal = [[main, c.secondary, 36], [extra, main, 17], [c.dark, main, 10], [c.secondary, main, 7], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
+  const loyal = [[main, c.secondary, 36], [extra, main, 22], [c.dark, main, 8], [c.secondary, main, 8], ['#cfcdc6', main, 5], ['#2a2d33', main, 9], ['#8b8f95', main, 5], [shop(home.base), extra, 14]];
   const pick = (list) => rng.weighted(list, list.map((x) => x[x.length - 1])), plain = () => pick(PLAIN)[0];
   return (jersey) => { const [a, b] = jersey ? pick(jerseys) : rng.chance(0.72) ? pick(loyal) : [plain(), plain()]; return { shirt: hex(a), trim: hex(b) }; };
 }

@@ -30,7 +30,7 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   const clips = [], add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, aspect, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
   // the hit: first the run-up and the flight, then the contact again from the other side, nearer and slower
   const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1, most: asked || kind !== 'hit' ? 4 : 2.4 }; // (a hit in a heap of men shows nothing: then there is no replay)
-    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1 : 0.75), speed: 1, slow: { at: K + 0.2, v: 0.3, w: 0.55 } }); if (clips.length && long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
+    add({ ...two, from: K - (long ? 0.75 : 0.35), to: K + (long ? 1.15 : 0.75), speed: 1, slow: { at: K + 0.22, v: 0.3, w: 0.6 } }); if (clips.length && long && (h.big > 0.8 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
 
   if (r.kick) { /* from high up, below */ } else if (kind === 'hit') strike(hit);
   else if (kind === 'turnover') {

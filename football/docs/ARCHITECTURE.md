@@ -95,7 +95,7 @@ When `player.body` is set, `player.body.W` holds the world pose (same layout as 
 hit{a,b,impulse,x,y,z,big} tackle{by,on,yards,big} breakTackle{by,from} juke{by} spin{by} stiffarm{by,on} hurdle{by} pancake{by,on}
 sack{by,on,yards} pressure{by} fumble{by} recover{by} handoff firstDown touchdown{team,by} safety{team} fieldgoal{good,dist}
 pat{good} twopoint{good} punt{by} kickoff{by} touchback fairCatch{by} bounce{x,z,speed} post{x,y,z} footstep{id,x,z,speed} outOfBounds{by}
-flag{foul,on} impact{name,force,mph,show,big,by,on,x,y,z,nx,nz} named{name,on,by} save{by} (a hand on the turf keeps him up) squirt{by,x,z} (the loose ball slips away from under him) quarterEnd twoMinute halftime final timeout{team} playCalled{off,def} read{by,key,decision}`
+flag{foul,on} impact{name,force,mph,show,big,by,on,x,y,z,nx,nz} named{name,on,by,more} (the hit has a better name and is worth more) save{by} (a hand on the turf keeps him up) squirt{by,x,z} (the loose ball slips away from under him) quarterEnd twoMinute halftime final timeout{team} playCalled{off,def} read{by,key,decision}`
 
 ## Game (src/football/game.js)
 

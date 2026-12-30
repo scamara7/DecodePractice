@@ -9,6 +9,7 @@ import { clamp01, lerp } from '../core/math.js';
 import { carry } from '../sim/kick.js';
 import { placeOf } from '../football/ai/qb.js';
 import { inMesh } from '../football/ai/options.js';
+import { zoneOf } from './cards.js';
 
 export const INK = { los: '#4aa8ff', gain: '#ffd21f', zone: '#37d5ff', deep: '#2f9dff', match: '#b06bff', man: '#ff4b3e', read: '#cda2ff', eyes: '#ffffff', user: '#ffd21f', route: '#ffffff', ball: '#ffd21f', rush: '#ff8a3d' };
 const _w = {}, QUIET = new Set(['coin', 'halftime', 'try', 'final']);
@@ -19,9 +20,9 @@ export function describe(sim) {
   if (play.off && !play.special) for (const e of sim.players) {
     if (!e.onField) continue;
     if (e.side === 'D' && e.assign) {
-      const as = e.assign, z = e.ai.zone, key = e.ai.key ?? (as.do === 'man' ? sim.slot(as.on)?.id : undefined);
+      const as = e.assign, z = zoneOf(as), key = e.ai.key ?? (as.do === 'man' ? sim.slot(as.on)?.id : undefined);
       if (z) sim.toWorld(z.u * YD, z.d * YD, _w);
-      D.push({ id: e.id, do: as.do, key: key ?? -1, why: e.ai.why || '', zone: z ? { x: _w.x, z: _w.z, w: z.w * YD, h: (z.h || 3.4) * YD, kind: z.kind === 'match' || as.do === 'match' ? 'match' : z.kind === 'deep' ? 'deep' : 'zone' } : null });
+      D.push({ id: e.id, do: as.do, key: key ?? -1, why: e.ai.why || '', zone: z ? { x: _w.x, z: _w.z, w: z.w * YD, h: z.h * YD, kind: z.kind } : null });
     } else if (e.side === 'O' && e.ai.legs) R.push({ id: e.id, legs: e.ai.legs, leg: e.ai.route ? e.ai.route.leg : 0, name: e.ai.routeName, why: e.ai.why || '' });
   }
   const qb = sim.players[play.qb], c = play.charge, to = c && sim.players[c.to >= 0 ? c.to : play.focus];
@@ -29,6 +30,7 @@ export function describe(sim) {
     phase: g.lined ? 'line' : g.phase === 'playcall' ? 'try' : g.phase, t: play.t, holder: b.state === 'held' ? b.holder : -1, running: b.state === 'held' && !!sim.players[b.holder]?.ai.runner, runDir: b.state === 'held' && sim.players[b.holder].team !== play.offTeam ? -play.dir : play.dir, losZ: play.losZ, first: g.first, dir: play.dir, special: !!play.special, kick: play.special && (g.phase === 'presnap' || g.phase === 'live') ? aimMark(play.special) : null, qb: play.qb, focus: play.focus, focusT: play.focusT, pressure: play.pressure || 0,
     key: play.off?.option && play.key >= 0 && (g.phase === 'presnap' || inMesh(sim)) ? play.key : -1, // a read option: the man whom nobody blocks
     eyes: play.focus >= 0 && b.state === 'held' && qb && !qb.ai.runner && b.holder === play.qb,
+    way: g.phase === 'paper' && !g.paper.rows[g.paper.i].tee ? { from: g.dir * (g.paper.start - 50) * YD, to: g.dir * (g.paper.ball - 50) * YD, dir: g.dir, ink: sim.teams[g.paper.team].colors.primary } : null, // a drive that is told
     aim: to && to.ai.legs ? placeOf(sim, qb, to, c.power, c.lead) : null, // where it would come down if he let go now
     ball: b.state === 'air' && b.kind !== 'snap' && b.kind !== 'pitch' && b.target ? { x: b.target.x, z: b.target.z, left: clamp01(1 - b.t / Math.max(0.2, b.flight)) } : null, D, R, near: chasers(sim, b),
   };
@@ -64,6 +66,7 @@ export class FieldPaint {
     const g = this.g; g.begin(time);
     if (!s || QUIET.has(s.phase)) return g.end();
     const W = FIELD.HALF_W - 0.05, live = s.phase === 'live';
+    if (s.way) this.way(s.way);
     if (!s.special) {
       g.line(-W, s.losZ, W, s.losZ, INK.los, 0.8, { width: 0.17, grass: 0.55 });
       if (Math.abs(s.first) < FIELD.GOAL_Z - 0.05) g.line(-W, s.first, W, s.first, INK.gain, 0.95, { width: 0.23, grass: 0.45 });
@@ -100,6 +103,11 @@ export class FieldPaint {
     g.end();
   }
 
+  /** How far they have come: a band in their colour from where the drive began, and its point runs with the ball. White round it, because one of the colours is green. */
+  way({ from, to, dir, ink }) {
+    const g = this.g, yaw = dir > 0 ? 0 : Math.PI, tip = to - dir * 1.9, long = (to - from) * dir > 2.4; if (this.inkOf !== ink) { this.inkOf = ink; this.pale = lighter(ink, 0.13); }
+    for (const [col, more] of [['#ffffff', 0.5], [this.pale, 0]]) { if (long) g.line(0, from, 0, tip, col, 1, { width: 2.6 + more }); g.arrow(0, tip, yaw, 2.7 + more, col); }
+  }
   /** What the defense is about to do: his own job loud, that of the ten others as quiet as chalk. Nobody steered (me -1): all the same. */
   coverage(s, where, me = -1) {
     const g = this.g;
@@ -124,6 +132,8 @@ export class FieldPaint {
   }
 }
 
+/** '#rrggbb' with some white in it: paint on grass, not a hole. */
+const lighter = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(lerp(parseInt(hex.slice(i, i + 2), 16), 255, k)).toString(16).padStart(2, '0')).join('')}`;
 /** Soften the corners of a path so it reads as something a man can run. */
 function soften(pts) {
   if (pts.length < 3) return pts;

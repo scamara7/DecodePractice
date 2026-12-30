@@ -39,7 +39,7 @@ export function createMotion(renderer, scene) {
       const now = s.uniforms.uBones?.value;
       if (now) {
         let copy = bones.get(now); if (!copy) { copy = new THREE.DataTexture(now.image.data.slice(), now.image.width, now.image.height, now.format, now.type); copy.needsUpdate = true; bones.set(now, copy); }
-        s.uniforms.uBonesWas = { value: copy }; steps = `vec3 here = athPosition; before = true; athlete(); vNow = projectionMatrix * (viewMatrix * vec4(here, 1.)); vWas = uWas * vec4(distance(here, athPosition) > ${LEAP.toFixed(1)} ? here : athPosition, 1.);`;
+        s.uniforms.uBonesWas = { value: copy }; steps = `vec3 here = athPosition; before = true; athlete(); vNow = projectionMatrix * (viewMatrix * vec4(here, 1.)); vWas = uWas * vec4(distance(here, athPosition) > ${LEAP.toFixed(1)} ? here : athPosition, 1.); if (aWho.y > .5) gl_Position = vec4(2., 2., 2., 1.);`;      // who has made way for the lens (athlete.js, veil) must not smear the grass behind him
         head = 'uniform highp sampler2D uBonesWas; bool before = false; vec4 boneAt(highp sampler2D s, ivec2 p, int l) { return before ? texelFetch(uBonesWas, p, l) : texelFetch(s, p, l); }\n';
         s.vertexShader = s.vertexShader.replace(/texelFetch\(\s*uBones\b/g, 'boneAt(uBones');
       }

@@ -68,7 +68,7 @@ def skeleton_weights(p, base):
         W[:, I['forearm' + s]] += arm * lo * f0
         W[:, I['fore1' + s]] += arm * lo * np.maximum(1 - f0 - f2, 0)
         W[:, I['fore2' + s]] += arm * lo * f2
-        _hand(W, p, base['hand' + s], s)
+        _hand(W, p, base['hand' + s], s, base['thumb'])
         th = base['thigh' + s] + base['shin' + s]
         up, mid, lo = _hinge(p, K, K - T, A - K, 0.075)
         W[:, I['thigh' + s]] += th * up
@@ -88,17 +88,13 @@ def skeleton_weights(p, base):
     return W
 
 
-def _hand(W, p, w, s):
+def _hand(W, p, w, s, thumb):
     """Hand, two finger joints and the thumb, by position in the hand's own frame."""
     i = B['hand' + s]
     m = 1 if s == 'L' else -1
-    q = BIND_R[i].inv().apply(p - BIND_P[i]) * [m, 1, 1]
+    q, f1, f2 = (BIND_R[i].inv().apply(x - BIND_P[i]) * [m, 1, 1] for x in (p, BIND_P[B['fingers' + s]], BIND_P[B['fingers2' + s]]))
     wrist = ss(q[:, 0], -0.030, 0.020)
-    # the thumb: everything on the thumb side of a slanted plane through its root
-    f1 = BIND_R[i].inv().apply(BIND_P[B['fingers' + s]] - BIND_P[i]) * [m, 1, 1]
-    f2 = BIND_R[i].inv().apply(BIND_P[B['fingers2' + s]] - BIND_P[i]) * [m, 1, 1]
-    side = (q[:, 2] - 0.036) + 0.55 * np.minimum(0.055 - q[:, 0], 0) * -0.0 - np.maximum(q[:, 0] - 0.075, 0) * 2.0
-    th = ss(side - 0.35 * np.maximum(q[:, 1] + 0.004, 0), -0.010, 0.012) * ss(q[:, 0], 0.012, 0.036)
+    th = ss(thumb, 0.25, 0.75) * ss(q[:, 0], 0.012, 0.036)
     a = ss(q[:, 0], f1[0] - 0.014, f1[0] + 0.014) * (1 - th)
     b = ss(q[:, 0], f2[0] - 0.010, f2[0] + 0.010) * (1 - th)
     W[:, I['fore2' + s]] += w * (1 - wrist)
@@ -125,6 +121,7 @@ class Source:
         f = b['faces']
         self.pts = np.concatenate([self.v, self.v[f].mean(1)])
         self.w = np.concatenate([self.gw, self.gw[f].mean(1)])
+        self.thumb = np.concatenate([b['thumb'], b['thumb'][f].mean(1)])
         self.tree = cKDTree(self.pts)
 
     def at(self, p, k=24, blur=0.02, only=None):
@@ -133,7 +130,7 @@ class Source:
         w /= w.sum(1, keepdims=True)
         g = np.einsum('ij,ijk->ik', w, self.w[i])
         g /= np.maximum(g.sum(1, keepdims=True), 1e-9)
-        return {n: g[:, j] for j, n in enumerate(self.groups)}
+        return dict({n: g[:, j] for j, n in enumerate(self.groups)}, thumb=(w * self.thumb[i]).sum(1))
 
 
 def smooth_on(tri, W, rounds, lam=0.5):
@@ -217,6 +214,6 @@ def skin(v, W, local, root=None):
 
 if __name__ == '__main__':
     src = Source()
-    W = skeleton_weights(src.v, {n: src.gw[:, j] for j, n in enumerate(src.groups)})
+    W = skeleton_weights(src.v, dict({n: src.gw[:, j] for j, n in enumerate(src.groups)}, thumb=src.thumb[:len(src.v)]))
     print('sum range', W.sum(1).min(), W.sum(1).max())
     np.savez_compressed(os.path.join(WORK, 'body_weights.npz'), W=W)

@@ -19,8 +19,10 @@ const side = (n, label, attrs) => `<button class="rb s${n}" ${attrs} tabindex="-
 const chev = (dirs) => dirs.map((d) => `<i class="cv ${d}">${icon({ u: 'up', d: 'down', l: 'back', r: 'next' }[d])}</i>`).join('');
 
 const CLUSTERS = {
-  offPre: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"'),
+  offPre: main('Snap', 'data-act="snap"') + side(1, 'Audible', 'data-ui="audible"') + side(2, 'Protect', 'data-ui="protection"') + side(3, 'Flip', 'data-ui="flip"') + side(4, 'Motion', 'data-act="motion"'),
   pass: main('Throw', 'data-hold="charge" data-up="pumpfake" data-left="tuck" data-down="throwAway"', chev(['u', 'l', 'd'])) + side(1, 'Next read', 'data-act="nextRead"') + side(2, 'Last read', 'data-act="prevRead"'),
+  mesh: main('Keep', 'data-act="keep"'),
+  rpo: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
   run: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
   airO: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
   airD: main('Play it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
@@ -30,13 +32,15 @@ const CLUSTERS = {
   kick: main('Kick', 'data-act="kick"'),
   field: main('Fair catch', 'data-act="fairCatch"'),
 };
-const STICK = new Set(['pass', 'run', 'airO', 'airD', 'def', 'defPre', 'field', 'loose']);
+const STICK = new Set(['pass', 'mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'defPre', 'field', 'loose']);
 
 // What the prompt list shows, most useful first. While the ball is live the one that matters now stands beside the man himself
 // (src/ui/reads.js), so the list is for the line, and for what a quarterback has never tried.
 const PROMPTS = {
   offPre: [['snap', 'Snap'], ['audible', 'Audible'], ['hot', 'Hot route'], ['motion', 'Motion'], ['protect', 'Protection'], ['flip', 'Flip'], ['preEyes', 'First read'], ['timeout', 'Timeout']],
   pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
+  mesh: [['keep', 'Keep it']],
+  rpo: [['charge', 'Throw where he looks']],
   run: [['sprint', 'Sprint'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
   airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']],
   airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
@@ -47,7 +51,7 @@ const PROMPTS = {
   field: [['fairCatch', 'Fair catch']],
 };
 
-const LIVE = new Set(['run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
+const LIVE = new Set(['mesh', 'rpo', 'run', 'airO', 'airD', 'def', 'loose']), KNOWN = 5;
 /** How often he has done it: the action a control sends, or the panel it opens. */
 const done = (env, id) => { const c = CONTROL[id]; return env.learned.count(c.end || c.action || c.ui || id); };
 
@@ -64,7 +68,7 @@ export function createControls(env) {
 
   function modeKey(m) {
     if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
-    return m.mode === 'def' && m.loose ? 'loose' : m.mode;
+    return m.mode === 'def' && m.loose ? 'loose' : m.hands || m.mode;
   }
 
   function update(m, blocked) {
@@ -88,7 +92,7 @@ export function createControls(env) {
     }
     // Whose place the lower corners are: the thumbs', as round as the buttons are.
     const hand = m.settings?.leftHanded ? 'L' : 'R', on = has && touch ? `${key}${hand}${m.school ? 's' : ''}` : ''; let i = 0;
-    if (on !== taken) { taken = on; for (const b of r.cluster.querySelectorAll('.rb')) env.places.round(`b${i++}`, on, b); for (; i < 4; i++) env.places.round(`b${i}`, ''); }
+    if (on !== taken) { taken = on; for (const b of r.cluster.querySelectorAll('.rb')) env.places.round(`b${i++}`, on, b); for (; i < 5; i++) env.places.round(`b${i}`, ''); }
     env.places.round('stick', stick ? hand : '', r.stick); env.places.set('legend', list.length || call ? legendKey : '', r.legend);
   }
   return { el, update, /** Another size of screen: measure the buttons again. */ relayout() { taken = null; } };

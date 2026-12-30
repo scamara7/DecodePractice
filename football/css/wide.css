@@ -101,7 +101,7 @@
 [data-layout=wide] .moment b { font-size: 3.4rem; font-stretch: 116%; letter-spacing: -.01em; }
 
 /* ---- receivers: the button that throws to him, a ring that closes as he comes open, a name for the one he looks at ---- */
-.mk-bt, .mk-who, .reads, .prog { display: none; }
+.mk-bt, .mk-who, .prog { display: none; }
 [data-layout=wide] :is(.jaw, .mk-n, .mk-sub, .mk-ch) { display: none !important; }
 [data-layout=wide] .mk-in, [data-layout=wide] .mk.pre .mk-in { display: flex; flex-direction: column; align-items: center; width: max-content; background: none; box-shadow: none; transform: translate(-50%, -100%); text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .85); }
 [data-layout=wide] .mk.pre .mk-in { flex-direction: row-reverse; gap: .35rem; }
@@ -115,15 +115,24 @@
 .rd-n { display: inline-grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #14161a; color: #fff; font-size: 1.1rem; font-weight: 800; line-height: 1; }
 
 /* ---- his reads in order, on top of the bar ---- */
-[data-layout=wide] .prog.show { display: flex; align-items: stretch; gap: .2rem; width: var(--bug-w); height: 2.45rem; }
+[data-layout=wide] .prog.show { display: flex; justify-content: center; align-items: stretch; gap: .2rem; width: var(--bug-w); height: 2.45rem; }
 .rd-s { flex: none; display: grid; place-items: center; width: 2.6rem; --gs: 1.45rem; filter: drop-shadow(0 1px 2px #000); } .rd-s .kb { margin: 0; }
-.rd { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .8rem 0 .75rem; --gs: 1.35rem; background: rgba(13, 14, 17, .82); color: #fff; clip-path: polygon(.4rem 0, 100% 0, calc(100% - .4rem) 100%, 0 100%); }
+.rd { position: relative; flex: 1 1 0; max-width: 16rem; min-width: 0; display: flex; align-items: center; gap: .5rem; padding: 0 .8rem 0 .75rem; --gs: 1.35rem; background: rgba(13, 14, 17, .82); color: #fff; clip-path: polygon(.4rem 0, 100% 0, calc(100% - .4rem) 100%, 0 100%); }
 .rd p { min-width: 0; display: grid; white-space: nowrap; line-height: 1.08; } .rd p > * { overflow: hidden; text-overflow: ellipsis; } .rd b { font-size: 1.02rem; font-weight: 760; font-stretch: 90%; } .rd p span { color: var(--dim); font-size: .84rem; font-weight: 600; font-stretch: 92%; } .rd .kb { min-width: 1.35rem; height: 1.35rem; line-height: 1.15rem; font-size: .95rem; } .rd .rd-n { width: 1.35rem; height: 1.35rem; font-size: .95rem; }
 .rd-t { position: absolute; left: 0; right: 0; bottom: 0; height: .16rem; background: rgba(255, 255, 255, .1); } .rd-t u { position: absolute; inset: 0; background: rgba(255, 255, 255, .5); transform-origin: 0 0; transform: scaleX(0); } .rd.ripe .rd-t u { background: #fff; }
 .rd.on { background: linear-gradient(180deg, #ffd21f, #f5bf00); color: #101114; } .rd.on p span { color: rgba(16, 17, 20, .72); } .rd.on .rd-t u { background: #101114; }
 
 /* ---- the throw, beside the man who throws it ---- */
-[data-layout=wide] .reads { display: block; position: absolute; inset: 0; pointer-events: none; }
+.reads { position: absolute; inset: 0; pointer-events: none; }
+/* slim words over a man */
+.tg { position: absolute; left: 0; top: 0; display: flex; align-items: stretch; width: max-content; background: rgba(9, 10, 12, .84); color: #fff; font-size: .95rem; line-height: 1.5rem; font-weight: 680; font-stretch: 88%; animation: cue .16s ease-out; } .tg[hidden], .opt[hidden] { display: none; }
+.tg b { min-width: 1.9rem; padding: 0 .35rem; background: var(--paper); color: var(--ink); text-align: center; font-size: 1.05rem; } .tg span { padding: 0 .55rem 0 .5rem; }
+.tg[data-tone=key] b, .tg[data-tone=hot] b, .tg[data-tone=hot] { background: var(--flag); color: var(--ink); } .tg[data-tone=man] b { background: #ff5a4d; color: #fff; } .tg[data-tone=zone] { border-left: .28rem solid #37c8ff; }
+.tg[data-tone=name] { background: none; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .9); font-weight: 780; } .tg[data-tone=name] b { background: none; color: var(--flag); min-width: 0; padding: 0; }
+/* the ball rides in the back's belly */
+.opt { position: absolute; left: 0; top: 0; width: 0; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .5rem rgba(0, 0, 0, .9); --gs: 2.9rem; } .opt p { display: flex; align-items: center; gap: .6rem; width: max-content; } .opt.l p { transform: translateX(-100%); }
+.opt b { font-size: 2.1rem; line-height: 1.1; font-weight: 860; font-stretch: 104%; } .opt .pg { filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .7)); } .opt .no { margin-top: .25rem; align-items: baseline; } .opt .no b { font-size: 1.15rem; font-weight: 760; } .opt .no span { font-size: 1rem; font-weight: 600; color: #d4d6da; }
+.opt.hot p:first-child b { color: var(--flag); } .opt .kb { min-width: 2.9rem; height: 2.7rem; line-height: 2.4rem; font-size: 1.5rem; }
 .meter { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: .5rem auto; column-gap: .55rem; width: max-content; color: #fff; text-shadow: 0 1px 2px #000, 0 0 .45rem rgba(0, 0, 0, .8); } .meter[hidden], .cue[hidden] { display: none; }
 .meter i { grid-row: 1 / 3; position: relative; height: 5.6rem; border-radius: .25rem; overflow: hidden; background: linear-gradient(0deg, transparent 32.5%, rgba(255, 255, 255, .6) 32.5% 34%, transparent 34% 77%, rgba(255, 255, 255, .6) 77% 78.5%, transparent 78.5%), rgba(10, 11, 13, .72); box-shadow: 0 0 0 1px rgba(255, 255, 255, .4), 0 2px 8px rgba(0, 0, 0, .5); } .meter u { position: absolute; inset: 0; background: linear-gradient(0deg, #ffe37a, var(--flag) 45%, #ff8a1f); transform-origin: 0 100%; mix-blend-mode: normal; }
 .meter b { align-self: end; font-size: 1.15rem; line-height: 1.1; font-weight: 820; font-stretch: 100%; } .meter span { font-size: .95rem; font-weight: 620; font-stretch: 86%; font-variant-numeric: tabular-nums; }
@@ -164,6 +173,10 @@
 [data-layout=wide] .opts b { font-size: 1.15rem; } [data-layout=wide] .opts span { color: var(--dim); font-size: .95rem; } [data-layout=wide] .opts .on { background: linear-gradient(180deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04)); box-shadow: inset 0 .2rem 0 var(--flag); } [data-layout=wide] .opts .on span { color: var(--dim); } [data-layout=wide] .opts > button > .ic { top: .6rem; right: .7rem; width: 1.1rem; height: 1.1rem; }
 .ui[data-layout=wide]:not([data-device=touch]) :is(.opts, .routes) button:hover { background: rgba(255, 255, 255, .14); }
 .ui[data-layout=wide]:not([data-device=touch]) .panel [data-focus]:focus { outline-color: var(--flag); outline-width: .18rem; outline-offset: -.18rem; }
+/* While the men stand at the line a list may not stand on them: one row of names, and the sentence of the marked one above it. */
+[data-layout=wide] .panel.adj { left: calc(50% - 31.5rem); width: 63rem; } [data-layout=wide] .panel.adj.show { display: block; } [data-layout=wide] .panel.adj header { display: flex; align-items: center; height: 2.3rem; padding: 0 1rem; } [data-layout=wide] .panel.adj h2 { font-size: 1.1rem; }
+[data-layout=wide] .panel.adj .opts button { position: static; min-height: 2.7rem; padding: 0 .4rem; text-align: center; } [data-layout=wide] .panel.adj .opts b { font-size: 1.05rem; } [data-layout=wide] .panel.adj .opts .ic { display: none; }
+[data-layout=wide] .panel.adj .opts span { position: absolute; top: 0; right: 1rem; line-height: 2.3rem; margin: 0; color: #e4e5e7; font-size: 1rem; opacity: 0; } [data-layout=wide] .panel.adj .opts:not(:has(:focus)) .on span, [data-layout=wide] .panel.adj .opts :focus span { opacity: 1; }
 [data-layout=wide] .panel:is(.hot, .aud) { left: calc(50% - 31.5rem); width: 63rem; } [data-layout=wide] .panel.aud.show { display: block; box-shadow: none; } [data-layout=wide] .panel.aud header { display: flex; gap: .8rem; align-items: baseline; padding: 0 0 .5rem; background: none; box-shadow: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .6rem rgba(0, 0, 0, .6); }
 [data-layout=wide] .panel.aud .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; } [data-layout=wide] .panel.aud .play .art { height: 7.2rem; }
 [data-layout=wide] .routes { flex: 1; grid-template-columns: repeat(10, 1fr); background: rgba(13, 14, 17, .93); } [data-layout=wide] .routes button { min-height: 5.4rem; border: 0; border-left: 1px solid rgba(255, 255, 255, .1); color: #fff; } [data-layout=wide] .routes .art { width: 3rem; } [data-layout=wide] .routes button.on { background: rgba(255, 255, 255, .13); box-shadow: inset 0 .2rem 0 var(--flag); } [data-layout=wide] .routes button:focus { background: var(--flag); color: #0c0c0d; --ink: #0c0c0d; --paper: var(--flag); }

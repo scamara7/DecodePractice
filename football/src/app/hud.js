@@ -13,6 +13,7 @@ import { overall } from '../football/roster.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
 import { untilBreak } from '../football/ai/routes.js';
+import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
 
 const _v = new THREE.Vector3(), _q = {}, _u = {};
@@ -57,7 +58,7 @@ export class Hud {
     m.play.off = play.off && !play.special ? app.card(play.off) : null; m.play.def = user !== null && play.offTeam !== user && play.def && !play.special ? app.card(play.def) : null; m.play.flip = play.flip;
     m.kick = m.mode === 'kick' ? meterModel(sim, this.kick || (this.kick = {})) : null; m.choice = app.film || app.replay || app.screen !== 'game' ? null : g.choice;
     G.kick = play.special && (g.phase === 'presnap' || g.phase === 'live' || g.phase === 'dead') ? play.special.kind : ''; if (play.special && (g.phase === 'presnap' || g.phase === 'live')) G.phase = { pat: 'pat', kickoff: 'kickoff', safetykick: 'kickoff', onside: 'kickoff' }[play.special.kind] || g.phase; else if (g.phase === 'try' && g.trying === null) G.phase = 'kickoff'; else if (g.phase === 'try' || g.trying !== null && g.phase !== 'dead') G.phase = 'pat';
-    this.passing(session, m); app.school.quiet(m); this.runner(sim, m, e); this.prompt(session, m, e);
+    m.mesh = this.mesh(sim, user, m.mode); m.hands = m.mesh && m.live ? (m.mesh.keep ? 'mesh' : 'rpo') : m.mode; this.passing(session, m); m.tags = this.tags(session, m, e); if (m.mesh) { const W = session.out[play.qb].p, k = session.out[(sim.slot('RB') || sim.players[play.key]).id].p, q = this.project(W[15], W[16] + 0.3, W[17], _q); m.mesh.top = q.y; m.mesh.mid = q.x; m.mesh.foot = this.project(W[15], 0, W[17], _q).y; m.mesh.side = this.project(k[0], 1, k[2], _q).x < m.mesh.mid ? 1 : -1; } app.school.quiet(m); this.runner(sim, m, e); this.prompt(session, m, e);
     // the call sheet is built once per huddle: the interface compares by identity
     const sheet = `${g.playNo}:${g.phase}:${g.possession}:${g.down}`;
     if (g.phase !== 'playcall' || app.film || app.replay || app.show.scene) m.playSheet = null; else if (this.sheetKey !== sheet || !m.playSheet) { m.playSheet = playSheet(sim); this.sheetKey = sheet; }
@@ -110,13 +111,13 @@ export class Hud {
   /** What the player is about to need: a tip can only be read while nothing moves (src/ui/learned.js). */
   moment(sim, user, mode) {
     const g = sim.game, play = sim.play, sp = play.special; if (user === null || this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.school.on || this.app.show.scene || g.choice || play.quick) return '';
-    if (mode === 'offPre') return play.off.kind === 'run' ? 'run' : 'pass'; if (mode === 'defPre') return 'defense'; if (mode === 'kick') return this.kick && this.kick.stage === 'aim' ? 'kick' : '';
+    if (mode === 'offPre') return play.off.option && play.key >= 0 ? (play.off.option.keep ? 'option' : 'rpo') : play.off.kind === 'run' ? 'run' : 'pass'; if (mode === 'defPre') return 'defense'; if (mode === 'kick') return this.kick && this.kick.stage === 'aim' ? 'kick' : '';
     return sp && play.offTeam !== user && (sp.kind === 'kickoff' || sp.kind === 'safetykick' || sp.kind === 'punt') && (g.phase === 'presnap' || g.phase === 'live' && !sim.carrier()) ? 'return' : '';
   }
 
   passing(session, m) {
     const app = this.app, sim = session.sim, play = sim.play, user = sim.settings.user;
-    if (user === null || play.offTeam !== user || play.special || !play.off || play.off.kind === 'run' || !['offPre', 'pass', 'air'].includes(m.mode)) { m.passing = null; return; }
+    if (user === null || play.offTeam !== user || play.special || !play.off || play.off.kind === 'run' && !(m.mesh && play.reads.length) || !m.mesh && !['offPre', 'pass', 'air'].includes(m.mode)) { m.passing = null; return; }
     const P = m.passing || (m.passing = { receivers: [] }), qb = sim.players[play.qb];
     P.focusId = play.focus; P.t = play.snapped ? play.t : 0; P.pressure = play.pressure || 0; P.charging = !!play.charge; P.charge = play.charge ? clamp01(play.charge.power ?? play.charge.t / 0.55) : 0; P.mph = play.charge?.mph ?? null;
     if (sim.t > this.openAt || sim.t < this.openAt - 0.2) {
@@ -132,6 +133,30 @@ export class Hud {
     Q.top = this.project(W.p[15], W.p[16] + 0.3, W.p[17], _q).y; Q.foot = this.project(W.p[15], 0, W.p[17], _q).y; Q.mid = _q.x; // where he stands on the screen: nothing may cover him
   }
 
+  /** A read option: who is read, and what can still be done with the ball. From the line on, until it is decided. */
+  mesh(sim, user, mode) {
+    const play = sim.play, o = !play.special && play.offTeam === user && user !== null && play.off?.option; if (!o || play.off.kind !== 'run' || !(mode === 'offPre' || inMesh(sim)) || !(play.key >= 0)) return null;
+    const M = this.me || (this.me = {}), live = mode !== 'offPre'; M.key = play.key; M.keep = !!o.keep; M.comes = live && play.t > 0.28 && coming(sim, sim.players[play.key]); M.live = live; return M;
+  }
+  /**
+   * Slim words over a man, for a moment: whom to read, what the motion gave away, who follows the quarterback's eyes, and under
+   * his feet the name of the man who has just become the player's own. One at a time but for the name.
+   */
+  tags(session, m, e) {
+    const sim = session.sim, play = sim.play, g = sim.game, P = sim.players, out = this.tag || (this.tag = []), mine = m.userTeam !== null && play.offTeam === m.userTeam && !play.special, now = sim.t; out.length = 0;
+    if (this.app.screen !== 'game' || this.app.film || this.app.replay || this.app.show.scene || m.school || g.phase !== 'presnap' && g.phase !== 'live') { this.eyed = null; return out; }
+    const put = (key, id, num, text, tone, low = false) => { const W = session.out[id].p, q = low ? this.project(W[0], 0, W[2], {}) : this.project(W[15], W[16] + 0.34, W[17], {}); if (q.front) out.push({ key, id, num, text, tone, low, x: q.x, y: q.y }); };
+    const M = m.mesh, w = g.motion; if (M) put('read', M.key, P[M.key].num, M.live && M.comes ? 'comes' : 'is your read', M.comes ? 'hot' : 'key');
+    if (!w) this.told = null; else if (mine && w.told && g.phase === 'presnap') { const k = `${w.id}${w.side}`; if (this.told?.k !== k) this.told = { k, at: now }; if (now - this.told.at < 4) { if (w.chaser >= 0) put('tell', w.chaser, P[w.chaser].num, 'ran with him: man coverage', 'man'); else put('tell', w.id, '', 'Nobody followed: zone', 'zone'); } }
+    if (m.mode === 'pass' && !play.charge) { // underneath defenders lean toward the man he stares at; one who has clearly started is named
+      const f = P[play.focus]; let best = null, bv = 1.5; if (f && play.t > 0.8 && play.focusT > 0.55) for (const d of sim.defense()) { const z = d.ai.zone; if (!z || z.kind === 'match' || d.assign?.do !== 'zone' || d.state !== 'up' || d.engaged) continue; const dx = f.p.x - d.p.x, dz = f.p.z - d.p.z, D = Math.hypot(dx, dz) || 1, v = (d.v.x * dx + d.v.z * dz) / D - Math.max(0, (d.v.x * f.v.x + d.v.z * f.v.z) / (Math.hypot(f.v.x, f.v.z) || 1)) * 0.5; if (D < 15 && D > 2.5 && v > bv) { bv = v; best = d; } }
+      const E = this.eyed; if (best && (!E || E.id !== best.id && now - E.at > 1.1)) this.eyed = { id: best.id, at: now, seen: now }; else if (E && best && best.id === E.id) E.seen = now; else if (E && now - E.seen > 0.7) this.eyed = null;
+      if (this.eyed) put('eyes', this.eyed.id, P[this.eyed.id].num, 'follows your eyes', 'eyes');
+    } else this.eyed = null;
+    if (e) { if (this.named !== e.id) { this.named = e.id; this.namedAt = now; } if (now - this.namedAt < 1.8 || g.phase === 'presnap' && !mine) put('name', e.id, e.num, e.last, 'name', true); }
+    return out;
+  }
+
   /**
    * The one button worth pressing now, beside the man who can press it: which move a good back would make about the man in front
    * of him, when a tackler is close enough, how to go for the ball in the air. It stays a moment, so that it can be read.
@@ -139,7 +164,7 @@ export class Hud {
   prompt(session, m, e) {
     const sim = session.sim, now = sim.t, S = this.said, b = sim.ball; m.prompt = null; if (!e || !m.live || sim.play.special && m.mode !== 'run' && m.mode !== 'def') { this.said = null; return; }
     let id = null; const near = (q) => Math.hypot(q.x - e.p.x, q.z - e.p.z);
-    if (m.mode === 'run' && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
+    if (m.mode === 'run' && !m.mesh && !e.engaged && !e.body) { const B = bestMoves(sim, e, 3.6); if (B && B.on.state === 'up' && !B.on.engaged) id = { L: 'juke', R: 'juke' }[B.order[0].slice(-1)] === 'juke' ? (B.order[0].startsWith('spin') ? 'spin' : B.order[0].endsWith('L') ? 'jukeL' : 'jukeR') : B.order[0]; }
     else if (m.mode === 'def' && !m.loose) { const c = sim.carrier(); if (c && c.team !== e.team && c.p.y < 0.5) { const d = near(c.p), dx = (c.p.x - e.p.x) / (d || 1), dz = (c.p.z - e.p.z) / (d || 1), into = (e.v.x - c.v.x) * dx + (e.v.z - c.v.z) * dz; if (d < 3.4 && into > 0.5) id = c.holds?.length ? 'strip' : into > 6.5 ? 'hitstick' : 'tackle'; } }
     else if (m.mode === 'air' && b.kind === 'pass' && b.target) {
       const left = b.flight - b.t, D = near(b.target); if (left < 1.1 && left > 0.12) {
@@ -152,7 +177,7 @@ export class Hud {
 
   runner(sim, m, e) {
     const c = sim.carrier();
-    if (!c || !(m.mode === 'run' || (m.mode === 'watch' && c.ai.runner && sim.game.phase === 'live'))) { m.runner = null; this.top = 0; return; }
+    if (!c || m.mesh || !(m.mode === 'run' || (m.mode === 'watch' && c.ai.runner && sim.game.phase === 'live'))) { m.runner = null; this.top = 0; return; }
     const mph = toMph(speedOf(c)); this.top = Math.max(this.top, mph);
     const sp = sim.play.special, d = (c.p.z - sim.play.losZ) * sim.play.dir / YD; m.runner = { mph, stamina: c.stamina, gained: sp && sp.retBy === c.id ? sp.retFrom - (50 + c.p.z * sim.play.dir / YD) : d, top: this.top };
   }

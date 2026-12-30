@@ -45,7 +45,7 @@ export function createMarkers(env) {
 
   const slots = [], blocks = [], boxes = [], aside = box(0, 0, 0, 0);
   function update(m, dt) {
-    const p = m.passing, pre = m.mode === 'offPre', active = p && (pre || m.mode === 'pass' || m.mode === 'air') && !m.playSheet && !m.film && !m.result;
+    const p = m.passing, pre = m.mode === 'offPre', active = p && (pre || m.mode === 'pass' || m.mode === 'air' || m.hands === 'rpo') && !m.playSheet && !m.film && !m.result;
     const { w, h, rem } = env.layout, big = env.layout.kind === 'wide', thumbs = env.device === 'touch' && env.layout.kind !== 'wide', jaw = JAW * rem / 16, I = env.inside;
     // The ruler beside the quarterback. It appears with the first ounce of pressure on the button. Under a thumb it stands
     // above the button that is held, where the buttons for the next read were: nobody can reach them now.

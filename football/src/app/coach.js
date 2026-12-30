@@ -43,12 +43,13 @@ export function suggest(sim, side) {
     else if (g.down >= 3 && long > 1.3) one(['stick', 'Short and safe: three men open inside six yards.'], ['mesh', `${yards(long)} to go. Two men cross under everybody and run away from their defenders.`], ['choice', 'The tight end goes wherever his man is not.'], ['slantflat', 'One defender, two throws.']);
     if (often('blitz') > 0.3) one(['slantflat', 'They keep blitzing. Get it out before the rush arrives.'], ['tunnel', 'They keep blitzing. Throw it behind them and let the line run in front.'], ['rbscreen', 'They keep blitzing. The harder they come, the more grass there is behind them.']);
     if (often('man') > 0.45) one(['mesh', `${name} keeps playing man. Make them run through traffic.`], ['whip', `${name} keeps playing man. In, and out again.`], ['texas', 'Man again and again. The back against a linebacker is a match you win.']);
+    if (h.runs > 2 && h.gain / h.runs > 3.4 && red > 5) one(['zread', 'Their end chases every run from behind. Leave him alone and read him.'], ['rpoglance', 'Their linebackers step up at the first sign of a run. Throw it where they were.'], ['rpobubble', 'Make the man over the slot choose: the run or the bubble.']);
     if (h.runs > 3 && h.gain / h.runs > 4.4) one(['padig', `Your runs gain ${(h.gain / h.runs).toFixed(1)} a try, so the linebackers step up. Throw it behind them.`], ['paboot', `Your runs gain ${(h.gain / h.runs).toFixed(1)} a try. Show it again and roll out the other way.`], ['pacross', 'They are looking for the run. The tight end crosses behind their backs.']);
     if (often('two') > 0.55) one(['izr', 'Two safeties deep again, so there is one man less near the line. Run at it.'], ['smash', 'Two deep leaves the corner alone. Put two men on him.'], ['dagger', 'Two deep again. The seam pulls one of them away, the dig comes in behind.']);
     if (often('one') > 0.65) one(['verts', 'One safety in the middle and two men up the seams. He cannot cover both.'], ['flood', 'One corner has the whole side deep. Send three men into it.'], ['curlflat', 'One defender between the curl and the flat. Throw the one he leaves.']);
     if (h.last && h.last.kind === 'run' && h.last.yards > 6 && OFF[h.last.off] && red > 5) add(h.last.off, `${OFF[h.last.off].name} just went for ${Math.round(h.last.yards)}. Make them stop it.`);
-    const run = [['ozr', 'Stretch them sideways and look for one cut.'], ['izr', 'Keep it on schedule. Four yards here makes everything easier.'], ['counter', 'One step the wrong way moves the linebackers. Then follow the guard.'], ['split', 'The tight end comes across and hits the end. Look for the cutback behind him.'], ['stretch', 'Three receivers wide, five men left to block. Get to the edge.'], ['toss', 'Out into space at once, before they can close it.']];
-    const easy = [['curlflat', 'On time and in rhythm: one defender, two throws.'], ['bubble', 'Count the men over your trips. Two blockers for two defenders is a yes.'], ['stick', 'An easy throw to get back on schedule.'], ['paboot', 'Everybody runs right, you come out left with three men in front of you.'], ['drive', 'The shallow cross moves the linebackers, the dig comes in behind.'], ['dslant', 'The inside slant drags a man with it. The outside one runs into the space.']];
+    const run = [['ozr', 'Stretch them sideways and look for one cut.'], ['izr', 'Keep it on schedule. Four yards here makes everything easier.'], ['counter', 'One step the wrong way moves the linebackers. Then follow the guard.'], ['split', 'The tight end comes across and hits the end. Look for the cutback behind him.'], ['stretch', 'Three receivers wide, five men left to block. Get to the edge.'], ['zread', 'Nobody blocks the end. He comes: keep it. He waits: hand it off.'], ['toss', 'Out into space at once, before they can close it.']];
+    const easy = [['curlflat', 'On time and in rhythm: one defender, two throws.'], ['bubble', 'Count the men over your trips. Two blockers for two defenders is a yes.'], ['stick', 'An easy throw to get back on schedule.'], ['rpobubble', 'A run and a throw in one. The man over the slot can only stop one of them.'], ['paboot', 'Everybody runs right, you come out left with three men in front of you.'], ['drive', 'The shallow cross moves the linebackers, the dig comes in behind.'], ['dslant', 'The inside slant drags a man with it. The outside one runs into the space.']];
     if (g.down === 1 || long <= 5) { one(...run); one(...easy); one(['ycross', 'The tight end goes all the way across, over the linebackers and under the safeties.'], ['padig', 'Show the run, throw behind it.'], ['scissors', 'A post and a corner cross in front of the same safety.']); } else { one(...easy); one(...run); one(['levels', 'One man short, one behind him. Throw the one the linebacker leaves.'], ['smash', 'High and low on the same corner.'], ['mesh', 'Crossers beat man and settle against zone.']); }
     one(...easy); one(...run);
   } else {
@@ -118,12 +119,22 @@ function again(sim) {
 /** One sentence: why it worked or did not. */
 function explain(sim, r, f, to) {
   const play = sim.play, call = play.def, off = play.off, th = r.thrown; if (!call || !off) return '';
+  const O = off.option, K = O && play.key >= 0 ? sim.players[play.key] : null; if (K) { // he read one man: was it the right answer?
+    const came = K.ai.crash, who = `${K.num} ${nameOf(K)}`;
+    if (play.kept !== undefined) return came ? `${who} ran after the back, so the way round him was free. Right read.` : `${who} had waited for that. When he stays outside, the back is the one to have it.`;
+    if (play.pulled !== undefined) return came ? `${who} stepped up for the run and left the window behind him. Right read.` : `${who} had stayed where he was. Then the run is the better half of the play.`;
+    return came ? `${who} went for the back. Next time ${O.keep ? 'pull it out and go where he came from' : 'throw it over his head'}.` : `${who} waited for the quarterback, so the back had one man less to beat.`;
+  }
   const zone = call.group !== 'Man' && call.group !== 'Pressure';
   if (th && !th.away) {
     const open = (play.reads || []).map((id) => ({ id, o: f.openAtThrow?.get(id) })).filter((x) => x.o).sort((a, b) => b.o.open - a.o.open), best = open[0], mine = th.to >= 0 ? f.openAtThrow?.get(th.to) : null;
+    if (r.turnover && th.sep > 2.4 && f.stare <= 1.3) return `${nameOf(to)} was open when the ball left. ${nameOf(sim.players[r.by])} read the throw and got there first.`;
     if (r.turnover) return f.stare > 1.3 ? `He looked at ${nameOf(to)} for ${f.stare.toFixed(1)} seconds before the throw. The defense read his eyes.` : `${call.name} had ${nameOf(to)} covered: ${th.sep !== undefined ? th.sep.toFixed(1) : 'under two'} yards of space when the ball left his hand.`;
-    if (mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
-    if (f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
+    const won = r.why === 'touchdown' || r.first || r.yards >= 6; // it worked: then say why, not what else there was
+    const C = f.cleared, under = C && (!won && mine && best && best.id !== th.to && best.id !== C.by && best.o.open - mine.open > 0.3 ? best : mine && mine.sep > 2 ? { id: th.to, o: mine } : null), U = under && sim.players[under.id]; // the deep man is never there to catch it: say what he did for the others
+    if (U && C) return `${call.name}: ${nameOf(sim.players[C.by])} went deep and took ${sim.players[C.took].num} with him. The ${routeTitle(U.ai.routeName).toLowerCase() || 'man'} under it ${under.o.sep > 9 ? 'had nobody near' : `${under.id === th.to ? 'had' : 'was open:'} ${under.o.sep.toFixed(1)} yards of space`}.`;
+    if (!won && mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
+    if (!won && f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
     if (r.why !== 'incomplete') return zone ? `Good window in ${call.name}: ${off.tip}` : `${nameOf(to)} beat his man against ${call.name}.`;
     return th.sep !== undefined && th.sep < 1.5 ? `Only ${th.sep.toFixed(1)} yards of space against ${call.name}. ${off.tip}` : `The space was there against ${call.name}. The throw has to be on time.`;
   }
@@ -147,10 +158,17 @@ export function filmNotes(sim, facts) {
   return n.sort((a, b) => a.t - b.t);
 }
 
+/** Who cleared the way: a receiver who ran deep and has a safety with him while the ball leaves the hand. { by, took } or null. */
+function clearedBy(sim, to) {
+  const play = sim.play, deep = (e) => (e.p.z - play.losZ) * play.dir / YD; let best = null;
+  for (const id of play.reads || []) { const r = sim.players[id], R = deep(r); if (id === to || R < 11) continue; for (const d of sim.defense()) { if (d.slot !== 'FS' && d.slot !== 'SS' || deep(d) < 10) continue; const gap = Math.hypot(d.p.x - r.p.x, d.p.z - r.p.z) / YD; if (gap < 7 && (!best || gap < best.gap)) best = { by: id, took: d.id, gap, deep: R }; } }
+  return best;
+}
+
 /** Collects what the cards and the film notes need while a play runs. */
 export class Facts {
   constructor() { this.reset(); }
-  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; }
+  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; this.cleared = null; }
   tick(sim, openness) {
     const g = sim.game, play = sim.play; if (g.phase !== 'live') return;
     const c = sim.carrier(); if (c && c.ai.runner) { const v = toMph(speedOf(c)); if (v > this.top) this.top = v; const B = g.box.best; if (!B.speed || v > B.speed.v) B.speed = { v, who: c.last, team: c.team }; }
@@ -160,7 +178,7 @@ export class Facts {
   }
   event(e, sim, openness) {
     const play = sim.play;
-    if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
+    if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.cleared = clearedBy(sim, e.to); this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
     else if (e.type === 'drop') this.drop = true; else if (e.type === 'breakup') this.breakup = e.by; else if (e.type === 'sack') this.sack = e; else if (e.type === 'tackle') this.tackle = e.by;
     else if (e.type === 'hit') { const c = sim.carrier(); if (c && c.ai.runner && (e.a === c.id || e.b === c.id) && this.contactAt === undefined) this.contactAt = (c.p.z - play.losZ) * play.dir / YD; if (e.impulse > this.hit) { this.hit = e.impulse; this.force = e.force || e.impulse / 0.085 / 4.448; this.hitT = play.t; this.hitBy = e.a; } }
     else if (e.type === 'breakTackle') { this.broken++; this.breakT.push({ t: play.t, by: e.by, from: e.from }); }

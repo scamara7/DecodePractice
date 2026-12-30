@@ -1,9 +1,11 @@
 // What a quarterback needs on a big screen, and nobody else: his reads in their order on top of the score, a thin meter beside him
-// while he winds up, and one prompt beside whoever the player is, at the moment when a button is worth pressing.
+// while he winds up, and one prompt beside whoever the player is, at the moment when a button is worth pressing. On every screen:
+// slim words over a man (src/app/hud.js says which), and on a read option what can still be done with the ball.
 import { node, refs, htmlCell, textCell, classCell, moveCell, scaleCell, attrCell, varCell, esc, clamp } from './dom.js';
 import { CONTROL } from '../input/bindings.js';
 import { glyph } from './prompts.js';
 import { manGlyph } from './markers.js';
+import { nearest } from './places.js';
 
 const SAY = { jukeL: 'Juke', jukeR: 'Juke', spin: 'Spin', truck: 'Lower the pads', stiffarm: 'Stiff arm', tackle: 'Wrap up', hitstick: 'Big hit', strip: 'Go for the ball', catchSecure: 'Secure it', catchHigh: 'High point', catchRun: 'Catch and run', pick: 'Play the ball', swat: 'Swat' };
 const ENOUGH = 9; // times he has done it himself: he does not need to be told any more
@@ -11,13 +13,30 @@ const ENOUGH = 9; // times he has done it himself: he does not need to be told a
 export function createReads(env) {
   const el = node(`<div class="reads" aria-hidden="true">
     <div class="meter" data-ref="meter" hidden><i><u data-ref="fill"></u></i><b data-ref="how"></b><span data-ref="mph"></span></div>
-    <div class="cue" data-ref="cue" hidden><span data-ref="cueG"></span><b data-ref="cueT"></b></div></div>`);
+    <div class="cue" data-ref="cue" hidden><span data-ref="cueG"></span><b data-ref="cueT"></b></div>
+    <div class="opt" data-ref="opt" hidden></div></div>`);
   const strip = node('<div class="prog" aria-hidden="true"></div>'), r = refs(el);
   const c = { meter: attrCell(r.meter, 'hidden'), at: moveCell(r.meter), fill: scaleCell(r.fill, 'Y'), how: textCell(r.how), mph: textCell(r.mph), cue: attrCell(r.cue, 'hidden'), cueAt: moveCell(r.cue), cueG: htmlCell(r.cueG), cueT: textCell(r.cueT), html: htmlCell(strip), show: classCell(strip, 'show') };
+  const opt = { show: attrCell(r.opt, 'hidden'), at: moveCell(r.opt), html: htmlCell(r.opt), hot: classCell(r.opt, 'hot'), left: classCell(r.opt, 'l') };
+  const tags = Array.from({ length: 3 }, () => { const e = node('<div class="tg" hidden></div>'); el.append(e); return { e, key: null, show: attrCell(e, 'hidden'), at: moveCell(e), html: htmlCell(e), tone: attrCell(e, 'data-tone'), w: 0, h: 0, was: { x: 0, y: 0 } }; }), blocks = [];
   let key = '', chips = [];
 
-  function update(m, quiet) {
-    const { w, h, rem, kind } = env.layout, p = kind === 'wide' && !quiet && !m.film && !m.school ? m.passing : null, live = p && m.mode === 'pass', pre = p && m.mode === 'offPre';
+  /** Words over a man stand on nobody else's: they ask for the nearest free place, and are not shown when there is none near. */
+  function words(m, quiet, boxes) {
+    const list = quiet ? [] : m.tags || [], { rem } = env.layout; blocks.length = 0; blocks.push(...env.places.blocks, ...boxes);
+    for (const t of tags) { const x = list.find((q) => q.key === t.key); if (!x) { t.show(''); t.key = null; } }
+    for (const x of list) {
+      let t = tags.find((q) => q.key === x.key), fresh = !t; if (fresh) { t = tags.find((q) => q.key === null); if (!t) continue; t.key = x.key; t.was.x = t.was.y = 0; }
+      const out = x.x < 0 ? '\u25c2 ' : x.x > env.layout.w ? ' \u25b8' : ''; if (out && x.key !== 'read') { t.show(''); continue; } // he stands beyond the edge: only the man to read is worth an arrow
+      if (t.html(`${x.num === '' ? '' : `<b class="n">${x.x < 0 ? out : ''}${x.num}${x.x < 0 ? '' : out}</b>`}<span>${esc(x.text)}</span>`) || fresh) { t.tone(x.tone); t.show(null); t.w = t.e.offsetWidth; t.h = t.e.offsetHeight; }
+      const px = x.x - t.w / 2, py = x.low ? x.y + 0.45 * rem : x.y - t.h - 0.5 * rem, s = nearest(px, py, t.w, t.h, blocks, env.inside, { air: 3, was: t.was, far: 9 * rem }); if (!s) { t.show(''); continue; }
+      t.show(null); t.was.x = s.x - px; t.was.y = s.y - py; t.at(s.x, s.y); blocks.push({ x0: s.x, y0: s.y, x1: s.x + t.w, y1: s.y + t.h });
+    }
+  }
+
+  function update(m, quiet, boxes = []) {
+    words(m, quiet, boxes);
+    const { w, h, rem, kind } = env.layout, p = kind === 'wide' && !quiet && !m.film && !m.school ? m.passing : null, live = p && (m.mode === 'pass' || m.hands === 'rpo'), pre = p && m.mode === 'offPre';
     c.show(!!(live || pre));
     if (live || pre) {
       const k = `${env.device}${env.brand}${env.keysVersion}${pre}${p.receivers.map((x) => x.id + x.route + x.man).join()}`;
@@ -31,6 +50,13 @@ export function createReads(env) {
     // The meter stands at his throwing side, at the height of his chest. A tap floats it, a long hold drills it.
     const Q = p?.qb, wind = live && p.charging && Q && Q.foot > Q.top; c.meter(wind ? null : '');
     if (wind) { const H = Q.foot - Q.top; c.at(clamp(Q.mid + H * 0.36, 0, w - 8 * rem), clamp(Q.top + H * 0.08, env.inside.y0, h)); c.fill(p.charge); c.how(p.charge < 0.33 ? 'Lob' : p.charge < 0.78 ? 'Touch' : 'Bullet'); c.mph(p.mph ? `${Math.round(p.mph)} mph` : ''); }
+    // The ball rides in the back's belly: pull it out, or let him have it.
+    const M = m.mesh, now = M && M.live && kind === 'wide' && env.device !== 'touch' && !quiet && M.foot > M.top; opt.show(now ? null : '');
+    if (now) {
+      const H = M.foot - M.top, who = m.passing?.receivers.find((x) => x.id === m.passing.focusId); opt.left(M.side < 0); opt.hot(M.comes);
+      opt.html(`<p>${M.keep ? glyph('keep', env.device, env.keys, env.brand, env.pads) : who ? manGlyph(env, who) : glyph('charge', env.device, env.keys, env.brand, env.pads)}<b>${M.keep ? 'Keep' : 'Throw'}</b></p><p class="no"><b>Give</b><span>hands off</span></p>`);
+      opt.at(M.mid + M.side * H * 0.42, clamp(M.top + H * 0.12, env.inside.y0, env.bugTop - 8 * rem));
+    }
     // One prompt, to the right of him, as long as he has not shown that he knows it.
     const s = m.prompt, how = m.settings?.hints || 'auto', due = kind === 'wide' && env.device !== 'touch' && !quiet && s && CONTROL[s.id] && how !== 'off' && (how === 'on' || env.learned.count(s.id) < ENOUGH); c.cue(due ? null : '');
     if (due) { const H = s.foot - s.y; c.cueAt(clamp(s.x + H * 0.34 + 0.4 * rem, 0, w - 11 * rem), clamp(s.y + H * 0.22, env.inside.y0, env.bugTop - 4 * rem)); c.cueG(glyph(s.id, env.device, env.keys, env.brand, env.pads)); c.cueT(SAY[s.id] || CONTROL[s.id].label); }

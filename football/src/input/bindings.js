@@ -2,7 +2,7 @@
 // interface reads it to draw prompts and the remapping screen, so the two can never disagree.
 //
 // A control has an id, the action it sends, the group (moment of play) it belongs to, a default key and a default pad
-// button. `only` narrows it to one HUD mode. The same key may serve several controls as long as no moment
+// button. `only` narrows it to one HUD mode, `in` wakes it in one more. The same key may serve several controls as long as no moment
 // needs both. On a pad the right trigger is sprint, except for a quarterback in the pocket, where it throws.
 //
 // The five men a quarterback can throw to have a button each. On a pad they are given out by where the men stand, from
@@ -47,10 +47,11 @@ export const CONTROLS = [
   { id: 'man3', label: 'Throw to the third man', group: 'pass', key: 'Digit3', pad: 'B', hold: true, man: 3 },
   { id: 'man4', label: 'Throw to the back', group: 'pass', key: 'Digit4', pad: 'A', hold: true, man: 4 },
   { id: 'man5', label: 'Throw to the fifth man', group: 'pass', key: 'Digit5', pad: 'LT', hold: true, man: 5 },
+  { id: 'keep', label: 'Keep it (read option)', group: 'pass', key: 'Space', pad: 'X', action: 'keep', only: 'mesh', in: 'mesh' },
   { id: 'nextRead', label: 'Next read', group: 'pass', key: 'KeyE', pad: 'RB', action: 'nextRead' },
   { id: 'prevRead', label: 'Previous read', group: 'pass', key: 'KeyQ', pad: 'LB', action: 'prevRead' },
   { id: 'pumpfake', label: 'Pump fake', group: 'pass', key: 'KeyC', pad: 'UP', action: 'pumpfake' },
-  { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'LS', action: 'tuck' },
+  { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'LS', action: 'tuck', in: 'mesh' },
   { id: 'throwAway', label: 'Throw it away', group: 'pass', key: 'KeyF', pad: 'RS', action: 'throwAway' },
 
   { id: 'jukeL', label: 'Juke left', group: 'run', key: 'KeyQ', pad: 'RSTICK', action: 'jukeL' },
@@ -87,7 +88,8 @@ export function groupsFor(mode, side = 'O') {
   switch (mode) {
     case 'offPre': return ['line', 'any'];
     case 'defPre': return ['move', 'line', 'any'];
-    case 'pass': return ['move', 'pass', 'any'];
+    case 'pass': case 'rpo': return ['move', 'pass', 'any'];   // rpo: the ball rides in the back's belly, and it can still be thrown
+    case 'mesh': return ['move', 'any'];                         // the same, and it can still be kept
     case 'run': return ['move', 'run', 'any'];
     case 'air': return ['move', side === 'D' ? 'def' : 'catch', 'any'];
     case 'def': return ['move', 'def', 'any'];
@@ -117,7 +119,7 @@ export function safeStore() { try { return globalThis.localStorage || null; } ca
 /** The controls awake in a HUD mode. */
 export function awake(mode, side = 'O') {
   const g = groupsFor(mode, side);
-  return CONTROLS.filter((c) => g.includes(c.group) && (!c.only || c.only === mode));
+  return CONTROLS.filter((c) => c.in === mode || g.includes(c.group) && (!c.only || c.only === mode));
 }
 
 /**
@@ -139,7 +141,7 @@ export function conflicts(keys, id, code) {
   }
   return [...out];
 }
-const MOMENTS = [['offPre', 'O'], ['defPre', 'D'], ['pass', 'O'], ['run', 'O'], ['air', 'O'], ['air', 'D'], ['def', 'D'], ['kick', 'O'], ['field', 'D']];
+const MOMENTS = [['offPre', 'O'], ['defPre', 'D'], ['pass', 'O'], ['mesh', 'O'], ['rpo', 'O'], ['run', 'O'], ['air', 'O'], ['air', 'D'], ['def', 'D'], ['kick', 'O'], ['field', 'D']];
 
 const NAMES = {
   Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'R Shift', ControlLeft: 'Ctrl', ControlRight: 'R Ctrl', AltLeft: 'Alt', AltRight: 'R Alt', MetaLeft: 'Cmd', MetaRight: 'R Cmd',

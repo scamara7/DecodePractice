@@ -3,7 +3,7 @@
 // ribbon mesh for curved paths. Two draw calls however much is shown.
 import * as THREE from 'three';
 
-const KIND = { zone: 0, disc: 1, ring: 2, line: 3, arrow: 4, chevron: 5, glow: 6 };
+const KIND = { zone: 0, disc: 1, ring: 2, line: 3, arrow: 4, chevron: 5, glow: 6, cone: 7 };
 const MAX = 160;
 
 const VERT = /* glsl */`
@@ -44,6 +44,7 @@ void main(){
   } else if (k == 4) { // arrow head pointing along +y
     vec2 p = vP; float d = max(abs(p.x) * 0.86 + p.y * 0.5 - vH.x * 0.5, -p.y - vH.x * 0.5); a = smoothstep(px, -px, d);
   } else if (k == 5) { vec2 p = vP; p.y = mod(p.y - uTime * vE.z + vE.y * 40.0, vE.y) - vE.y * 0.5; float d = abs(p.y + abs(p.x) * 0.7) - w; a = smoothstep(px, -px, max(d, abs(p.x) - vH.x)); a *= smoothstep(-vH.y, -vH.y + 1.0, vP.y) * smoothstep(vH.y, vH.y - 1.0, vP.y);
+  } else if (k == 7) { float y = vP.y / vH.y * 0.5 + 0.5; a = smoothstep(vH.x * y, vH.x * y * 0.3, abs(vP.x)) * smoothstep(0.02, 0.2, y) * smoothstep(1.0, 0.72, y); // a beam: narrow at -y, soft at its sides
   } else { float d = length(vP / vH); a = pow(max(0.0, 1.0 - d), 1.6); }
   a *= vC.a; if (a < 0.004) discard;
   gl_FragColor = vec4(vC.rgb * uGain, a);
@@ -100,6 +101,8 @@ export class GroundGraphics {
     const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz); if (l < 0.02) return;
     this.add('line', (x0 + x1) / 2, (z0 + z1) / 2, (o.width || 0.12), l / 2, color, alpha, { ...o, yaw: Math.atan2(dx, dz) });
   }
+  /** A beam of light on the grass from one point to another, w metres wide at the far end. */
+  cone(x0, z0, x1, z1, w, color, alpha = 1) { const dx = x1 - x0, dz = z1 - z0; this.add('cone', (x0 + x1) / 2, (z0 + z1) / 2, w / 2, Math.hypot(dx, dz) / 2, color, alpha, { yaw: Math.atan2(dx, dz) }); }
   arrow(x, z, yaw, size, color, alpha = 1) { this.add('arrow', x, z, size, size, color, alpha, { yaw }); }
 
   /** A path on the ground (or in the air when points have y). pts: [{x, z, y?}]. */

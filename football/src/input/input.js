@@ -1,6 +1,6 @@
 // Thumbs, keys and pads in; one command for the simulation out.
 //
-//   createInput(canvas, uiRoot, bus) -> { poll(mode), lastDevice, rumble(strength 0..1, ms), dispose() }
+//   createInput(canvas, uiRoot, bus) -> { poll(mode), lastDevice, feel(event, sim, me), dispose() }
 //
 // poll(mode) is called once per drawn frame with the HUD mode ('offPre' 'pass' 'run' 'air' 'def' ...) and returns
 // the user command of docs/ARCHITECTURE.md. It is always the same object, and the simulation empties its
@@ -15,6 +15,7 @@
 
 import { PAD, awake, loadKeys, loadPads } from './bindings.js';
 import { loadSettings } from '../config.js';
+import { feelOf, TICK } from './feel.js';
 
 const DEAD = 0.16;               // of a stick's travel, under a thumb; a pad's own is a setting, for no two are worn alike
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
@@ -22,17 +23,19 @@ const TAP_MS = 280, HOLD_MS = 170;
 const REACH = { tackle: 320, hitstick: 320, dive: 320, strip: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
 const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
-const STICKY = new Set(['pass', 'run', 'air', 'def', 'defPre']);
+const AIMS = new Set(['pass', 'rpo']);        // the moments in which a ball can be thrown
+const STICKY = new Set(['pass', 'mesh', 'rpo', 'run', 'air', 'def', 'defPre']);
 const SCROLLS = '.grid, .tabs, .fields, .film-list, .box-b, .how-text, .panel, .slide-r';
 const BLOCKS = 'button, .result, .sheet, .panel, .screen, .film-desk, .film-h';
 const FLICKS = { // what a swipe on the open half of the screen does
-  pass: { left: 'prevRead', right: 'nextRead' },
+  pass: { left: 'prevRead', right: 'nextRead' }, rpo: { left: 'prevRead', right: 'nextRead' },
   run: { left: 'jukeL', right: 'jukeR', up: 'truck', down: 'spin' },
-  def: { up: 'hitstick', down: 'dive', left: 'switch', right: 'switch' },
+  def: { up: 'hitstick', down: 'dive', left: 'switchL', right: 'switchR' },
   airO: { up: 'catchHigh', down: 'catchSecure', left: 'catchRun', right: 'catchRun' },
-  airD: { up: 'swat', down: 'pick', left: 'switch', right: 'switch' },
+  airD: { up: 'swat', down: 'pick', left: 'switchL', right: 'switchR' },
 };
-const CLICK = { run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
+const PLAIN = { switchL: 'switch', switchR: 'switch' }; // the same thing, with a side
+const CLICK = { mesh: 'keep', run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
 const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
@@ -75,17 +78,17 @@ export function createInput(canvas, uiRoot, bus) {
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
-    else push(name === 'look' ? { look: id } : name);
+    else push(name === 'look' ? { look: id } : name); name = PLAIN[name] || name;
     again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
-    bus.emit('act', { name, id, device });
+    bus.emit('act', { name, id, device }); if (TICK[name]) rumble(0, 0.22, 25);
   }
   /** to: the man whose own button it is. Without one it goes to whomever the quarterback looks at when the button comes up. */
   function charge(on, who, to) {
     if (on) {
-      if (mode !== 'pass' || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
+      if (!AIMS.has(mode) || charging !== null && to === undefined) return; if (charging !== null) uncharge(); // he has thought better of it: the other one
       charging = who; if (to === undefined) { act('chargeStart'); return; }
-      push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device });
-    } else if (charging === who) { charging = null; if (mode === 'pass') act('chargeEnd'); }
+      push({ chargeTo: to, stay: who.startsWith('pad') && Math.hypot(pad.rx, pad.ry) > 0.5 }); bus.emit('act', { name: 'chargeTo', id: to, device }); rumble(0, 0.22, 25);
+    } else if (charging === who) { charging = null; if (AIMS.has(mode)) act('chargeEnd'); }
   }
   /** The throw is off: he pulled it down, or the hand left the glass without letting go. */
   function uncharge() { if (charging !== null) { charging = null; push('chargeCancel'); } }
@@ -133,7 +136,7 @@ export function createInput(canvas, uiRoot, bus) {
   }
   /** A tap on the man himself counts as much as one on his marker: he stands just below it. */
   function lookAt(x, y) {
-    if (mode !== 'pass' && mode !== 'offPre') return false;
+    if (!AIMS.has(mode) && mode !== 'offPre') return false;
     const rem = remPx();
     let best = null, cost = 3.4 * rem;
     for (const r of receivers()) { const dy = y - r.y, d = Math.hypot(x - r.x, dy > 0 ? Math.max(0, dy - 2.4 * rem) : dy); if (d < cost) { cost = d; best = r; } }
@@ -266,7 +269,7 @@ export function createInput(canvas, uiRoot, bus) {
     const mk = e.target.closest('[data-look]');
     if (menu || (!mk && e.target.closest(BLOCKS))) return;
     if (mk) act('look', +mk.dataset.look);
-    if (mode === 'pass') charge(true, 'mouse'); else if (!mk && CLICK[moment()]) act(CLICK[moment()]);
+    if (AIMS.has(mode)) charge(true, 'mouse'); else if (!mk && CLICK[moment()]) act(CLICK[moment()]);
   }
   let over = null;
   function mouseMove(e) {
@@ -307,11 +310,11 @@ export function createInput(canvas, uiRoot, bus) {
     navDir = '';
     for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && pressed(b)) control(c, `pad:${PAD[b]}`); }
     // The right trigger throws from the pocket and sprints everywhere else.
-    pad.sprint = mode === 'pass' ? 0 : pad.rt;
+    pad.sprint = AIMS.has(mode) ? 0 : pad.rt;
     if (looked < 0.35) armed = true;
     else if (armed && looked > 0.7) {
       armed = false;
-      if (mode === 'pass' || mode === 'offPre') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
+      if (AIMS.has(mode) || mode === 'offPre') { const m = Math.hypot(pad.rx, pad.ry); lookToward(pad.rx / m, pad.ry / m); } else { const name = FLICKS[moment()]?.[flickDir(pad.rx, pad.ry)]; if (name) act(name); }
     }
   }
   // Menus need the pad when nobody is polling: it is read once a frame for as long as one is plugged in.
@@ -336,8 +339,8 @@ export function createInput(canvas, uiRoot, bus) {
     last = t;
     if (m !== mode && m !== 'menu') {
       mode = m; modeAt = t; steered = false;
-      if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass') side = 'O';
-      if (m !== 'pass') uncharge();
+      if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass' || m === 'mesh' || m === 'rpo') side = 'O';
+      if (!AIMS.has(m)) uncharge();
       if (m === 'kick') aim = 0;
       // A thumb that was already swiping keeps its finger but answers to the new moment.
       for (const p of pointers.values()) if (p.kind === 'swipe') p.map = FLICKS[moment()] || {};
@@ -374,17 +377,20 @@ export function createInput(canvas, uiRoot, bus) {
   }
   const stamps = [];
 
-  function rumble(strength = 0.5, ms = 100) {
-    if (!set.haptics || strength <= 0) return;
-    const s = clamp(strength, 0, 1);
+  let felt = 0, until = 0;
+  /** heavy, light: the two motors, 0..1. A new effect ends the one before it: a tick may not cut off a hit. */
+  function rumble(heavy, light, ms) {
+    const s = heavy * 2 + light, t = now(); if (!set.haptics || s <= 0 || t < until && s < felt) return; felt = s; until = t + ms;
     if (device === 'pad') {
       const gp = [...navigator.getGamepads()].find((g) => g?.vibrationActuator);
-      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: s, weakMagnitude: s * 0.6 })?.catch?.(() => {});
-    } else if (device === 'touch') navigator.vibrate?.(Math.round(ms * s));
+      gp?.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: heavy, weakMagnitude: light })?.catch?.(() => {});
+    } else if (device === 'touch' && heavy > 0) navigator.vibrate?.(Math.round(ms * Math.min(1, 0.2 + heavy)));
   }
+  /** Something happened on the field: if it was the player's own man, he feels it. */
+  function feel(e, sim, me) { const f = feelOf(e, sim, me, sim.settings.user); if (f) rumble(...f); }
 
   return {
-    poll, rumble,
+    poll, feel,
     get lastDevice() { return device; },
     dispose() { release(); cancelAnimationFrame(raf); for (const f of offs) f(); offs.length = 0; },
   };

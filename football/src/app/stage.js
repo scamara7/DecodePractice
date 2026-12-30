@@ -95,7 +95,7 @@ export class Stage {
   open(name) {
     const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
     if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
-    this.on = on; if (on) { this.scene = name === 'teams' || name === 'post' ? name : 'title'; this.hidden = COVERED.has(name); }
+    this.on = on; if (on) { this.scene = name === 'teams' ? name : name === 'post' || name === 'verdict' ? 'post' : 'title'; this.hidden = COVERED.has(name); }
   }
   /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
   pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; } }
@@ -103,11 +103,11 @@ export class Stage {
   cast() {
     const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', star = this.scene === 'post' ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
     const other = solo && w[0] > 0.1 && w[0] < 0.28;      // the name of the game stands over his right hand: the ball goes into the left
-    const key = `${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
+    const his = picked.user === 1 ? 1 : 0, finish = app.progress.worn('finish'), key = `${finish}:${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
     const rest = star && facesOf(star.team ? away : home).filter((m) => m.num !== star.num), hero = star && app.session.sim.rosters[star.team].men.find((m) => m.num === star.num);
     this.men = BLOCK[star ? 'post' : solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
       const side = star ? star.team : s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = star ? i ? rest[i - 1] : hero : facesOf(team)[face], pick = star && !i ? (star.won ? (star.ball ? 'win' : 'flex') : star.ball ? 'tuck' : 'stand') : pose !== 'tuck' ? pose : m.pos !== 'QB' ? 'stand' : s ? 'lean' : 'tuck'; // there is one ball, and it is yours
-      app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
+      app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips', finish: side === his ? finish : '' });      // who rests his hands on his hips has taken it off
       return { m, side, pose: other && !i ? mirrored(POSES[pick]) : POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }

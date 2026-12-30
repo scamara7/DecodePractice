@@ -1,0 +1,41 @@
+// His career on this device: what he has done in every game he has played himself, the goals he has reached, his level, and what he wears of
+// all that he has earned (src/football/goals.js knows the rules). The pages read this object as model.progress.
+import { Count, GIFTS, add, addStars, addTitle, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
+import { pickKits } from '../football/uniforms.js';
+import { safeStore } from '../input/bindings.js';
+
+const store = safeStore(), KEY = 'padlevel.career';
+function read() {
+  const S = newCareer(); try { const v = JSON.parse(store?.getItem(KEY) || 'null'); if (v?.v === S.v) for (const k in S) if (typeof v[k] === typeof S[k] && v[k] !== null) S[k] = v[k]; } catch { /* he begins again */ } return S;
+}
+export class Progress {
+  constructor(app) { this.app = app; this.S = read(); this.count = null; this.report = null; this.version = 0; }
+  get level() { return levelOf(this.S.xp); }
+  /** What he has earned so far, and what comes next: [{ level, kind, id, name, has }]. */
+  get gifts() { const { level } = this.level; return GIFTS.map((g) => ({ ...g, has: g.level <= level })); }
+  near(n) { return near(this.S, n); }
+  has(kind, id) { const g = giftOf(kind, id); return !!g && g.level <= this.level.level; }
+  /** What he has chosen of a kind, or ''. */
+  worn(kind) { const id = this.S.worn[kind]; return id && this.has(kind, id) ? id : ''; }
+  /** What the two teams wear when nobody has asked for anything else: his in the uniform he has earned and chosen. */
+  kits(home, away, user) { const own = this.worn('kit'); return own && user !== null ? pickKits(home, away, user === 1 ? [null, own] : [own, null], user === 1 ? 1 : 0) : pickKits(home, away); }
+  /** Puts it on; the same once more takes it off. */
+  wear(kind, id) { if (!this.has(kind, id)) return; this.S.worn[kind] = this.S.worn[kind] === id ? '' : id; this.save(); this.show(); }
+  /** What he has earned goes onto the field. */
+  show() { this.app.ball?.wear(this.worn('ball')); const s = this.app.session?.sim.settings; if (s) s.joy = s.user === null ? '' : this.worn('joy'); }
+  save() { this.version++; try { store?.setItem(KEY, JSON.stringify(this.S)); } catch { /* this visit only */ } }
+
+  // ---------------------------------------------------------------- while he plays
+  /** from: what was counted before the page was closed in the middle of it. */
+  begin(from = null) { const { sim } = this.app.session, u = sim.settings.user; this.report = null; this.count = u === null || sim.settings.practice ? null : new Count(sim, u, from); this.show(); }
+  leave() { this.count = null; }
+  event(e) { this.count?.event(e); }
+  tick() {
+    const C = this.count; if (!C) return; C.tick(); if (this.app.session.sim.game.phase !== 'final') return; this.count = null;
+    this.pay(add(this.S, C.end(), { part: !!this.app.trials.on, level: this.app.session.sim.settings.difficulty }));
+  }
+  /** Stars from a situation. */
+  stars(fresh, all, days) { this.pay(addStars(this.S, fresh, all, days)); }
+  title() { this.pay(addTitle(this.S)); }
+  pay(r) { this.report = join(this.report, r); this.save(); if (r.gifts.length) this.app.bus.emit('earned', r.gifts); }
+}

@@ -35,9 +35,10 @@ import { createTicker } from './ticker.js';
 import { createTracer } from './tracer.js';
 import { createBadges } from './badges.js';
 import { createHits } from './hits.js';
+import { createMission } from './mission.js';
 import { loadKeys, loadPads } from '../input/bindings.js';
 
-const SHEETS = ['ui', 'strip', 'moment', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow', 'hits'];
+const SHEETS = ['ui', 'strip', 'moment', 'hud', 'paper', 'menus', 'art', 'air', 'season', 'say', 'school', 'pad', 'pads', 'wide', 'thumbs', 'flow', 'hits', 'modes'];
 
 function loadStyles() {
   const all = document.querySelector('link[data-all]'); if (all) return Promise.resolve(all.sheet || new Promise((done) => { all.addEventListener('load', done); all.addEventListener('error', done); }));   // the packed game brings them in one file
@@ -81,7 +82,7 @@ export function createUI(rootElement, bus) {
   const kick = createKick(env), panels = createPanels(env, bus), sheet = createCallSheet(env, bus), ticker = createTicker(env, bus), film = createFilm(env, bus), school = createSchool(env, bus);
   const talk = createTalk(), tips = env.tips = createTips(env.learned), P = env.places; r.under.append(strip.el, panels.strip, talk.el, reads.strip); // the booth writes its captions into the same line (src/audio/caption.js)
   r.hud.prepend(markers.el, badges.el, reads.el, callouts.el, hits.el);
-  const spot = createSpot(env, bus); const tracer = createTracer(); r.hud.append(tracer.el, bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
+  const spot = createSpot(env, bus); const tracer = createTracer(), mission = createMission(); r.hud.append(mission.el, tracer.el, bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
   const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
@@ -126,14 +127,14 @@ export function createUI(rootElement, bus) {
       if (lastPaused) { if (!screens.open) screens.show('pause'); } else if (screens.name === 'pause' || screens.name === 'settings' || screens.name === 'howto' || screens.name === 'controls') screens.show('game');
     }
     // The box score follows the final whistle once the last banner has been read.
-    if (m.screen === 'game' && m.game.phase === 'final' && m.stats && !m.scene) { finalAt += dt; if (finalAt > 0.1 && finalAt - dt <= 0.1 && !screens.open) screens.show('post'); } else finalAt = 0;
+    if (m.screen === 'game' && m.game.phase === 'final' && m.stats && !m.scene) { finalAt += dt; if (finalAt > 0.1 && finalAt - dt <= 0.1 && !screens.open) screens.show(m.trials?.result ? 'verdict' : 'post'); } else finalAt = 0;
 
     const menu = screens.open, inGame = m.screen === 'game' && !(menu && m.game.phase === 'final' && screens.name !== 'pause'); // (over the last picture of a game lie pages, not the controls)
     hudOn(inGame && !(menu && screens.covers));
     screens.update(m, dt);
     if (!inGame) return;
 
-    schooling(!!m.school); school.update(m, menu); const covered = menu || !!m.film || school.open;
+    schooling(!!m.school); school.update(m, menu); mission.update(m, menu || !!m.film); const covered = menu || !!m.film || school.open || !!m.mission;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
     if (!m.last || !m.playSheet) env.why = false; env.sheetOpen = !!m.playSheet && !covered && !env.why;
     bug.update(m, dt);

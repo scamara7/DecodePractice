@@ -17,7 +17,7 @@ export function readySetup(nav, model) {
   const s = nav.setup, m = model?.settings || {};
   if (!TEAM[s.home] || !TEAM[s.away]) Object.assign(s, { home: TEAM[m.home] ? m.home : model?.teams[0].id || 'POR', away: TEAM[m.away] ? m.away : model?.teams[1].id || 'ORL', user: m.user === 1 ? 1 : 0, wish: Array.isArray(m.kits) ? m.kits.slice() : [null, null], last: 0 });
   if (s.home === s.away) s.away = TEAMS.find((t) => t.id !== s.home).id;
-  s.kits = pickKits(TEAM[s.home], TEAM[s.away], s.wish, s.last); return s;
+  s.kits = s.wish[s.user] || !model?.progress ? pickKits(TEAM[s.home], TEAM[s.away], s.wish, s.last) : model.progress.kits(TEAM[s.home], TEAM[s.away], s.user); return s;
 }
 
 export function createTeams(env, bus, nav) {

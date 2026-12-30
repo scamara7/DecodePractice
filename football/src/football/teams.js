@@ -6,7 +6,7 @@
 //
 // uniform = {
 //   name:   what the team calls it
-//   helmet: { shell, finish: 'gloss'|'satin'|'matte'|'metallic', stripes: [[color, width], ...] centre outward, mask },
+//   helmet: { shell, finish: 'gloss'|'satin'|'matte'|'metallic'|'pearl'|'chrome', stripes: [[color, width], ...] centre outward, mask },
 //           width 1 = 6 cm for the centre stripe, 3 cm for each of the outer pair; a wide pair makes a two-tone helmet
 //   jersey: { base, yoke (shoulder colour or null), number, outline, sleeve: [stripe colours top to bottom], collar,
 //             cut, trim, shade (third colour of the numbers or null), weave },
@@ -127,6 +127,16 @@ const SAC = {
     alt: kit('Selvedge', [PAPER, 'satin', DENIM, [DENIM, 0.6], [GOLD, 0.3]], [DENIM, DENIM, PAPER, GOLD, COAL, GOLD], [DENIM, GOLD, COAL], [COAL, GOLD, PAPER], [PAPER, DENIM, COAL], STITCHED),
   },
 };
+
+// ---- four more for everybody, in his own cut. Nobody is given them: they are earned by playing (goals.js, uniforms.js EARNED).
+const BLACK = '#0E0F12', PITCHBLACK = '#0A0B0D', ICE = '#F6F6F3', WOOL = '#EFE3C8', LEATHER = '#7B4B27', CANVAS = '#B89766', GILT = '#DDB33A';
+const earn = (t, style, glow, deep) => Object.assign(t.uniforms, {
+  dark: kit('Lights out', [PITCHBLACK, 'matte', glow, [glow, 0.3]], [BLACK, null, glow, BLACK, BLACK, glow, PITCHBLACK], [BLACK, glow], [BLACK, glow], [BLACK, glow, BLACK], { ...style, trim: 'plain' }),
+  white: kit('Whiteout', [ICE, 'gloss', deep, [deep, 0.3]], [ICE, null, deep, glow, ICE, deep, glow], [ICE, deep, glow], [ICE, deep], [ICE, ICE, ICE], style),
+  old: kit('Leather days', [LEATHER, 'satin', '#2A1A10'], [deep, null, WOOL, WOOL, deep, WOOL, deep, WOOL], [CANVAS], [deep, WOOL], ['#2A1A10', LEATHER, WOOL], { cut: 'bands', trim: 'plain', weave: 'grain' }),
+  gold: kit('Champions', [GILT, 'chrome', BLACK, [BLACK, 0.3]], [GILT, null, BLACK, '#FFF1C2', BLACK, BLACK, '#FFF1C2'], [BLACK, GILT], [BLACK, GILT], [BLACK, GILT, BLACK], style),
+});
+earn(POR, PINE, '#E4583A', FIR); earn(ORL, STRIKE, BOLT, STORM); earn(SAT, WOVEN, '#2CB5AC', HIDE); earn(SLC, ALPINE, AURORA, SLATE); earn(STL, CURRENT, '#4FB2DC', RIVER); earn(COL, PLATED, '#F2571F', IRON); earn(MEM, TAILORED, ROSE, VELVET); earn(SAC, STITCHED, GOLD, DENIM);
 
 export const TEAMS = [POR, ORL, SAT, SLC, STL, COL, MEM, SAC];
 export const TEAM = Object.fromEntries(TEAMS.map((t) => [t.id, t]));

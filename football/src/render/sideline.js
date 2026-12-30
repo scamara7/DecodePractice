@@ -76,12 +76,12 @@ function cameraCart(b, x, z, yaw) {
 
 /** athletes: the renderer of the players, which lends its bodies to everybody beside the field (none without it). */
 export function createSideline({ renderer, home, away, group, athletes = null, quality = 'high', scene, kits }) {
-  const b = new Parts();
-  for (const e of [-1, 1]) goal(b, e, home);
+  const b = new Parts(); goal(b, -1, home); const first = b.i.length;                       // one goal at the beginning of the mesh, one at its end: either can be left out
   for (const e of [-1, 1]) for (const s of [-1, 1]) for (const z of [FIELD.GOAL_Z + 0.08, FIELD.END_Z + 0.08]) { b.box('#ff6a13', s * (X + 0.08), 0.23, e * z, 0.10, 0.46, 0.10); }
   for (const e of [-1, 1]) for (const s of [-1, 1]) b.box('#ff6a13', s * FIELD.HASH_X, 0.23, e * (FIELD.END_Z + 0.55 + FIELD.BORDER), 0.10, 0.46, 0.10);
   bench(b, -1, home); bench(b, 1, away);
   for (const s of [-1, 1]) { cameraCart(b, s * (X + 6.2), -31.5, -s * HALF_PI); cameraCart(b, s * (X + 6.2), 32.5, -s * HALF_PI); cameraCart(b, s * 13, 61.5, Math.PI); cameraCart(b, s * 13, -61.5, 0); }
+  const last = b.i.length; goal(b, 1, home);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0 });
   const props = new THREE.Mesh(b.build(), material); props.castShadow = props.receiveShadow = true; props.name = 'sideline'; group.add(props);
 
@@ -110,7 +110,11 @@ export function createSideline({ renderer, home, away, group, athletes = null, q
       want.box = los; if (Number.isFinite(first) && Math.abs(first) < FIELD.GOAL_Z - 0.01) want.chain = first - dir * TEN / 2; else if (!placed) want.chain = los;
       if (!placed || Math.abs(now.box - want.box) > 45) { Object.assign(now, want); placed = true; lay(); }
     },
-    update(dt, view, lights) { // the crew jogs to the new spot
+    update(dt, view, lights) {
+      // a team backed up to its own goal line is seen from behind the goal: that goal steps out of the picture, or its crossbar hides the line of men
+      const c = view.camera.position, e = Math.sign(c.z), behind = Math.abs(c.z) - FIELD.END_Z, near = behind > -0.6 && behind < 14 && Math.abs(c.x) < 10 && c.y < 10 && view.camera.matrixWorld.elements[10] * e > 0.3;
+      props.geometry.setDrawRange(near && e < 0 ? first : 0, near ? (e < 0 ? Infinity : last) : Infinity);
+      // the crew jogs to the new spot
       let moved = false; for (const k of ['box', 'chain']) { const d = want[k] - now[k]; if (Math.abs(d) < 0.004) continue; now[k] += Math.sign(d) * Math.min(Math.abs(d), dt * 5.5); moved = true; }
       if (moved) lay(); if (squads) { if (stale && !--stale && !squads.photograph(lights)) stale = 1; squads.update(dt, view); } people?.update(dt, view);
     },

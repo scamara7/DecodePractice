@@ -74,11 +74,15 @@ kicker punter holder official`.
 
 ## Physics (src/sim/)
 
-`move.js` locomotion with force limits; `body.js` a full physical body (18 mass points on the skeleton, bones as
-rigid rods, joint limits, muscles that pull toward the animated pose, real segment masses); `contact.js` who touches
-whom, blocks, grips, tackles, falls, fumbles; `ball.js` the ball as a spinning ellipsoid with drag, lift, wobble and
-bounce. Player-to-player forces are always equal and opposite; only the ground is external. Outcomes come from
-momentum, leverage and grip, never from a scripted "tackle animation".
+`move.js` locomotion with force limits; `balance.js` staying on two feet (`e.tip`, `shove`, the hand on the turf); `tackle.js` commit,
+lunge, contact, and then one of: wrap (`held`), hang on (`hangOn`: his whole body pulls at the runner, who stays on his feet), knocked off his feet
+(`blast`), run over (`trample`), a miss; the pile and getting up. `body.js` is the physical body of a man off his feet: 13 rigid parts with real
+masses, joints with limits and muscles, grips, contacts (XPBD, 7 substeps); `Ghost` stands in for a man still on his feet. `loose.js` how the ball gets
+out and the scramble for it. `impact.js` gives a hit its name from what the collision did, never from dice, and emits `impact`; `src/app/impact.js`
+makes the moment of it (time, lens, tag), `src/app/highlights.js` plans the replay, `src/render/angles.js` finds the place for the lens. `ball.js`
+the ball as a spinning ellipsoid with drag, lift, wobble and bounce. Player-to-player forces are always equal and opposite; only the ground is
+external. Outcomes come from momentum, leverage and grip, never from a scripted "tackle animation". `settings.hits` 'big' | 'real' says how far a
+big hit throws a man, not who wins it.
 
 When `player.body` is set, `player.body.W` holds the world pose (same layout as `fk`) and overrides animation.
 `poseWorld(player, W)` in `src/anim/motion.js` returns whichever applies: renderers call only that.
@@ -89,7 +93,7 @@ When `player.body` is set, `player.body.W` holds the world pose (same layout as 
 hit{a,b,impulse,x,y,z,big} tackle{by,on,yards,big} breakTackle{by,from} juke{by} spin{by} stiffarm{by,on} hurdle{by} pancake{by,on}
 sack{by,on,yards} pressure{by} fumble{by} recover{by} handoff firstDown touchdown{team,by} safety{team} fieldgoal{good,dist}
 pat{good} twopoint{good} punt{by} kickoff{by} touchback fairCatch{by} bounce{x,z,speed} post{x,y,z} footstep{id,x,z,speed} outOfBounds{by}
-flag{foul,on} impact{name,force,mph,show,big,by,on,x,y,z,nx,nz} named{name,on,by} quarterEnd twoMinute halftime final timeout{team} playCalled{off,def} read{by,key,decision}`
+flag{foul,on} impact{name,force,mph,show,big,by,on,x,y,z,nx,nz} named{name,on,by} save{by} (a hand on the turf keeps him up) squirt{by,x,z} (the loose ball slips away from under him) quarterEnd twoMinute halftime final timeout{team} playCalled{off,def} read{by,key,decision}`
 
 ## Game (src/football/game.js)
 

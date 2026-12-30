@@ -97,11 +97,12 @@ def head():
     face = pads.ramp(v[:, 2], 0.045, 0.085) * pads.ramp(v[:, 1], 1.625, 1.655) * (1 - pads.ramp(v[:, 1], 1.800, 1.825))
     face = np.maximum(face, 0.6 * pads.ramp(np.abs(v[:, 0]), 0.076, 0.082) * pads.ramp(v[:, 1], 1.70, 1.72))      # ears
     face = np.maximum(face, 0.35 * pads.ramp(v[:, 1], 1.79, 1.82))
-    lv, o = [], 2
-    for n in (2300, 600, 150):
+    lv, o, skull = [], 2, (v, F.vertex_normals(v, tri), cKDTree(v))
+    for n in (2300, 600, 190):
         a, t = thin(v, tri, n, face)
         good = np.linalg.norm(np.cross(a[t[:, 1]] - a[t[:, 0]], a[t[:, 2]] - a[t[:, 0]]), axis=1) > 1e-10
         a, t = cloth.compact(a, t[good])
+        a = np.where(a[:, 1:2] > 1.74, _out(a, skull, 0.0, 1.0), a)             # few triangles have corners outside the skull, which would come through the helmet
         lv.append((a, t, np.stack([np.full(len(a), -1.0), (o + np.arange(len(a))) / 10000], 1)))
         o += len(a)
     return Part(lv[0][0], lv[0][1], SKIN, lv[0][2], None, 'head', levels=lv)
@@ -253,7 +254,7 @@ def jersey():
     m, tri = cloth.largest_piece(m, tri)
     v, loose = (over_belt(x.copy(), m[:, 6]) for x in (m[:, :3], m[:, 3:6]))
     neck = np.where((v[:, 1] > 1.46) & (np.abs(v[:, 0]) < 0.17), np.clip(pads.collar(v[:, 0], v[:, 1], v[:, 2]), 0, 0.05), 0.05)
-    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 400), 'jersey', hem=0.012, edge=edge_jersey)
+    p = Part(v, tri, JERSEY, np.stack([pads_along(v), neck], 1), (2950, 1160, 540), 'jersey', hem=0.012, edge=edge_jersey)
     p.loose = loose
     return p
 
@@ -378,7 +379,7 @@ def socks():
         for k in (0.5, -0.52):
             v = np.where(rim[:, None], v, v + k * (A @ v - v))
     u, seam = leg_coord(v)
-    p = Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 64), 'legs')
+    p = Part(v, tri, SOCK, np.stack([u, seam], 1), (640, 200, 84), 'legs')
     # slack knit gathers in rings above the shoe
     s, n = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R')), F.vertex_normals(v, tri)
     a = np.arctan2(v[:, 2] + 0.01, np.abs(v[:, 0]) - 0.17)
@@ -495,6 +496,27 @@ def shoes():
 
 
 # --- helmet ---------------------------------------------------------------------------------------------------------
+def dome(l):
+    """The helmet of the middle (1) and the far (2) model: a net on its smooth skin with the opening for the face, and in the
+    middle also the cushions. Thinned from its vents and walls it would have dents at the brow and a point on top."""
+    M, K = ((26, 15), (16, 9))[l - 1]
+    el, az = np.meshgrid(np.linspace(np.pi / 2, -np.pi / 2, K + 1), np.arange(M) * 2 * np.pi / M, indexing='ij')
+    d, r = np.stack([np.cos(el) * np.sin(az), np.sin(el), np.cos(el) * np.cos(az)], -1).reshape(-1, 3), np.full(((K + 1) * M, 1), 0.13)
+    for _ in range(30):
+        r -= H.skin(*(H.C + d * r).T)[:, None]
+    a, v = np.arange(K * M), H.C + d * r
+    b = a // M * M + (a + 1) % M
+    tri = np.concatenate([np.stack([a, a + M, b], 1), np.stack([b, a + M, b + M], 1)])
+    tri = tri[np.linalg.norm(np.cross(v[tri[:, 1]] - v[tri[:, 0]], v[tri[:, 2]] - v[tri[:, 0]]), axis=1) > 1e-10]
+    v, tri = cloth.compact(*cut(v, tri, -H.opening(v[:, 1], v[:, 2])))
+    u = np.zeros(len(v))
+    if l == 1:
+        p = cached('shell')
+        w, t = cloth.compact(*thin(p.v, p.tri[(p.uv[p.tri, 0] < -0.04).all(1)], 190))
+        v, tri, u = np.concatenate([v, w]), np.concatenate([tri, t + len(v)]), np.concatenate([u, np.full(len(w), -0.05)])
+    return v, tri, np.stack([u, np.abs(v[:, 0])], 1)
+
+
 def shell():
     """uv: distance to the smooth outer skin (0 outside, negative within the wall, -0.05 = a cushion), distance from the middle."""
     g, s, o = H.shell_field()

@@ -102,7 +102,7 @@ export const START = {
  "src/football/snapshot.js": 2631,
  "src/football/special.js": 22778,
  "src/football/stats.js": 9912,
- "src/football/teams.js": 11986,
+ "src/football/teams.js": 12167,
  "src/football/tendencies.js": 4138,
  "src/football/uniforms.js": 3214,
  "src/football/whatif.js": 2939,

@@ -19,7 +19,9 @@ float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * 
 void main() {
   vec3 d = normalize(vDir); float el = degrees(asin(clamp(d.y, -1., 1.)));
   vec2 uv = vec2(fract(atan(d.z, d.x) / 6.2831853 + uTurn), clamp((el + 6.) / 96., .002, .998));
-  vec3 e = pow(textureLod(uA, uv, 0.).rgb, vec3(2.2)), c = e / max(1. - e, vec3(.02));
+  // the picture is packed small: where nothing but its blocks is to be seen, the smooth copy stands in, clouds keep their edges
+  vec3 raw = textureLod(uA, uv, 0.).rgb, calm = textureLod(uA, uv, 3.).rgb, off = abs(raw - calm); raw = mix(calm, raw, smoothstep(.012, .050, max(off.r, max(off.g, off.b))));
+  vec3 e = pow(raw, vec3(2.2)), c = e / max(1. - e, vec3(.02));
   c = mix(vec3(.8, .9, 1.1), c, uReady) * uGain;
   c *= mix(vec3(1.), uWarm, exp(-max(el, 0.) * .045));                                    // the lower the light comes in, the redder
   float near = max(0., dot(d, uSunWay)); c += uGlow * exp(-max(el, 0.) * .085) * (.35 + .65 * near * near) + uSunGlow * (pow(near, 26.) * .30 + pow(near, 420.));
@@ -40,7 +42,7 @@ export async function createSky(scene, { config, group }) {
   scene.fog = new THREE.FogExp2('#000', 0.001);
   async function picture(name) {
     if (!cache.has(name)) {
-      const t = await loadTexture(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping;
+      const t = await loadTexture(`${ROOT}${name}-${config.sky}.webp`); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.wrapS = THREE.RepeatWrapping;
       cache.set(name, t);
     }
     return cache.get(name);
@@ -53,7 +55,7 @@ export async function createSky(scene, { config, group }) {
       uniforms.uA.value = t; uniforms.uReady.value = 1; for (const [k, old] of cache) if (k !== name) { old.dispose(); cache.delete(k); }     // one sky in memory at a time
       const sun = sunOf(time) || { x: 0.2, z: 0.6 }; uniforms.uTurn.value = s.sunU - Math.atan2(sun.z, sun.x) / (Math.PI * 2);
       const dim = grey ? (day ? 0.72 : time === 'dusk' ? 0.55 : 1.3) : 1;
-      uniforms.uGain.value.fromArray(h.gain).multiplyScalar(dim); uniforms.uWarm.value.fromArray(!grey && h.warm || [1, 1, 1]); uniforms.uGlow.value.fromArray(h.glow).multiplyScalar(grey ? 1.5 : 1); uniforms.uSunWay.value.copy(sunOf(time) || dome.up); uniforms.uSunGlow.value.fromArray(!grey && h.sun || [0, 0, 0]); uniforms.uStars.value = time === 'night' && !grey ? 0.5 : 0;
+      uniforms.uGain.value.fromArray(h.gain).multiplyScalar(dim); uniforms.uWarm.value.fromArray(!grey && h.warm || [1, 1, 1]); uniforms.uGlow.value.fromArray(h.glow).multiplyScalar(!grey ? 1 : time === 'dusk' ? 0.25 : 1.5); uniforms.uSunWay.value.copy(sunOf(time) || dome.up); uniforms.uSunGlow.value.fromArray(!grey && h.sun || [0, 0, 0]); uniforms.uStars.value = time === 'night' && !grey ? 0.5 : 0;
       scene.fog.color.set(h.fog); scene.fog.density = h.density * (weather === 'rain' ? 3 : weather === 'snow' ? 4.2 : weather === 'cloudy' ? 1.3 : 1);
       if (grey) scene.fog.color.lerp(new THREE.Color(day ? '#8d97a3' : time === 'dusk' ? '#4a4b58' : '#1a212c'), 0.7);
     },

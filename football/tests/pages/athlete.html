@@ -62,7 +62,7 @@ const eye = (tx, ty, tz, az, el, dist, fov) => { const a = az * Math.PI / 180, e
 
 const SHOTS = {
   lineup(o) { LOOKS.forEach((l, i) => put({ ...l, kit: i % 2 ? 'away' : 'home' }, o.pose || 'stand', { x: (i - 1.5) * 1.05 })); eye(0, 0.98, 0, o.az ?? 0, o.el ?? 4, 9, 15); },
-  close(o) { put(LOOKS[o.who ?? 0], o.pose || 'stand', {}); eye(0, o.y ?? 1.45, 0, o.az ?? 25, o.el ?? 4, o.dist ?? 4, o.fov ?? 14); },
+  close(o) { put({ ...LOOKS[o.who ?? 0], kit: o.kit || 'home', ...o.look }, o.pose || 'stand', {}); people.looks.soil(0, o.grass ?? 0, o.mud ?? 0); people.wet = o.wet ?? 0; eye(o.x ?? 0, o.y ?? 1.45, 0, o.az ?? 25, o.el ?? 4, o.dist ?? 4, o.fov ?? 14); },
   stances(o) { (o.poses ? String(o.poses).split(',') : ['three', 'throw', 'sprint', 'dive', 'two', 'wr']).forEach((p, i, a) => put({ ...LOOKS[[2, 0, 3, 1][i % 4]], kit: i % 2 ? 'away' : 'home' }, p, { x: (i - (a.length - 1) / 2) * 1.35 })); eye(0, 0.85, 0, o.az ?? 30, o.el ?? 6, 12, o.fov ?? 17); },
   staff(o) { put({ kind: 'official', skin: 0.2, height: 1.83, bulk: 0.3 }, 'stand', { x: -1.5 }); put({ kind: 'official', skin: 0.7, height: 1.8, bulk: 0.55 }, 'stand', { x: -0.5, yaw: Math.PI }); put({ kind: 'coach', skin: 0.3, height: 1.8, bulk: 0.8, number: 3 }, 'stand', { x: 0.5 }); put({ ...LOOKS[3], helmet: false }, 'stand', { x: 1.5 }); eye(0, 0.98, 0, o.az ?? 8, 4, 9, 15); },
   game(o) {

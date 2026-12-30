@@ -140,8 +140,8 @@ export class Show {
 
   /** Everybody who can stand in front of a lens: the 22, the officials, the men on the sideline. */
   bodies() {
-    const { app, men } = this, W = app.session.out, players = app.session.sim.players; let n = 22;
-    for (let i = 0; i < 22; i++) { this.put(men[i], i); men[i].off = !players[i].onField; }
+    const { app, men } = this, players = app.session.sim.players, who = app.session.sim.carrier(); let n = 22;
+    for (let i = 0; i < 22; i++) { const e = players[i], m = this.put(men[i], i); m.off = !e.onField; m.busy = !!who && !e.hold && (!!e.engaged || e.team === who.team); }
     for (const m of app.extras.men) { if (n >= men.length) men.push(P()); const o = men[n++]; o.x = m.p.x; o.y = 1; o.z = m.p.z; o.off = false; }
     for (let i = n; i < men.length; i++) men[i].off = true; return men;
   }

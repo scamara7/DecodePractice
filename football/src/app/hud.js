@@ -17,6 +17,7 @@ import { ripe } from '../sim/timing.js';
 import { untilBreak } from '../football/ai/routes.js';
 import { inMesh, coming } from '../football/ai/options.js';
 import { hands } from '../input/bindings.js';
+import { ringed } from './paint.js';
 
 const _v = new THREE.Vector3(), _q = {}, _u = {};
 const TITLE = {
@@ -176,7 +177,7 @@ export class Hud {
       const E = this.eyed; if (best && (!E || E.id !== best.id && now - E.at > 1.1)) this.eyed = { id: best.id, at: now, seen: now }; else if (E && best && best.id === E.id) E.seen = now; else if (E && now - E.seen > 0.7) this.eyed = null;
       if (this.eyed) put('eyes', this.eyed.id, P[this.eyed.id].num, 'follows your eyes', 'eyes');
     } else this.eyed = null;
-    if (e) { if (this.named !== e.id) { this.named = e.id; this.namedAt = now; } if (now - this.namedAt < 1.8 || g.phase === 'presnap' && !mine) put('name', e.id, e.num, e.last, 'name', true); }
+    if (e) { const o = P[ringed(sim, e.id)]; if (this.named !== o.id) { this.named = o.id; this.namedAt = now; } if (now - this.namedAt < 1.8 || g.phase === 'presnap') put('name', o.id, o.num, o.last, 'name', true); }
     return out;
   }
 

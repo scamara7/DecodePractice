@@ -57,7 +57,7 @@ export function createPadView(env, bus) {
   look('ps');
 
   return {
-    el,
+    el, get on() { return shown; },
     /** Called every frame, before the input code reads the same pad: want = the setting. */
     update(m, dt, want, menu) {
       const gp = want ? [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 10) : null, see = !!gp;

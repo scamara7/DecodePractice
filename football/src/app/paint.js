@@ -34,6 +34,11 @@ export function describe(sim) {
   };
 }
 
+/** The man the ring lies round. Before a run begins that is the one who will get the ball: he is the one the player is about to steer. */
+export function ringed(sim, id) {
+  const P = sim.play, off = P.off, back = sim.game.phase === 'presnap' && P.offTeam === sim.settings.user && !P.special && !P.quick && off?.kind === 'run' && off.scheme !== 'sneak' && !off.option ? sim.slot('RB') : null; return back ? back.id : id;
+}
+
 /** Who gets at the man with the ball next, if nothing happens: { id, k }, k from 0 (more than a second away) to 1 (he is there). Whoever is held by a blocker does not count. */
 function chasers(sim, b) {
   const e = b.state === 'held' ? sim.players[b.holder] : null, out = []; if (!e || sim.game.phase !== 'live') return out; const most = e.ai.runner ? 0.8 : 1.3;

@@ -60,6 +60,13 @@ function company(c, s, o, w) {
 /** How far the runner is through the traffic: 0 in the backfield, 1 in the open field. Slow, so the camera breathes. */
 function openField(c, s, r, d) { const want = smooth(((r.z - c.losZ) * d + 1) / 9); s.open = s.open === undefined ? want : damp(s.open, want, 1.8, s.dt); return s.open; }
 
+/** Near the runner the lens looks past its own man's shoulder, on the side it is on already: straight behind him he would hide the one he is after. to, D: which way and how far that one is. */
+function beside(c, s, to, D) {
+  const lag = wrap(s.rig.yaw - to), goes = s.fresh || s.to0 === undefined || !s.dt ? 0 : clamp(wrap(to - s.to0) / s.dt, -4, 4); s.to0 = to; s.goes = s.fresh ? 0 : damp(s.goes || 0, goes, 8, s.dt); // where he is going from there: he runs out of the shadow by himself on that side
+  if (Math.abs(s.goes) > 0.3) s.past = s.goes > 0 ? -1 : 1; else if (!s.past || Math.abs(lag) > 0.2) s.past = lag < 0 ? -1 : 1; const want = c.live && c.carrier && !c.over ? s.past * 0.36 * smooth((7 - D) / 3) : 0;
+  return s.beside = s.fresh ? want : damp(s.beside || 0, want, 6, s.dt);
+}
+
 /**
  * What a shot can look at (ctx):
  *   dir, losZ, ballX, aspect, t, live, runPlay       the play
@@ -130,7 +137,7 @@ const SHOTS = {
     const bx = b.x - u.x, bz = b.z - u.z, D = Math.hypot(bx, bz), duty = c.duty; let to = D > 0.5 ? Math.atan2(bx, bz) : base;
     if (duty) { const a = Math.atan2(duty.x - u.x, duty.z - u.z), e = wrap(a - to); if (Math.abs(e) < 1.6 && Math.hypot(duty.x - u.x, duty.z - u.z) > 1.5) to += clamp(e * 0.45, -0.4, 0.4); }
     let off = wrap(to - base); if (!c.live) off = clamp(off * 0.6, -0.5, 0.5); else if (Math.abs(off) < 0.9) off *= 0.8;
-    const was = s.dyaw ?? off, k = s.fresh ? 1 : 1 - Math.exp(-(c.live ? 3.2 : 4) * clamp01((D - 1.6) / 4) * s.dt); s.dyaw = was + wrap(off - was) * k; const yaw = base + s.dyaw, far = clamp((D - 4) / 16, 0, 1);
+    const was = s.dyaw ?? off, k = s.fresh ? 1 : 1 - Math.exp(-(c.live ? 3.2 : 4) * clamp01((D - 1.6) / 4) * s.dt); s.dyaw = was + wrap(off - was) * k; const yaw = base + s.dyaw + beside(c, s, to, D), far = clamp((D - 4) / 16, 0, 1);
     F.clear().man(u, G.low).man(b, G.high); if (duty) F.soft(u, duty, 0.8, G.high); company(c, s, u, G.high);
     const big = BIG(c); return hold(c, s, yaw, tall ? -0.42 : big ? -0.19 : -0.27, tall ? 46 : big ? 40 : 38, tall ? lerp(8.6, 12.5, far) : lerp(8, big ? 9.6 : 10.5, far), big ? 14 : 17, big ? 4.6 : 5, v, { hy: big ? 1 : 0.8 });
   },
@@ -138,7 +145,7 @@ const SHOTS = {
   // His men run down under a kick. He is at the lower edge, the man they are after at the upper one; the field stays the way round it was.
   cover(c, s) {
     const tall = TALL(c), G = glass(c), L = c.landing || c.ball, r = c.carrier || L, u = c.user || r, d = c.dir, v = c.userV || ZERO; F.clear().man(u, G.low).man(r, G.high); company(c, s, u, G.high);
-    const turn = clamp(Math.atan2(r.x - u.x, Math.max(6, (r.z - u.z) * d)), -0.5, 0.5) * 0.8; return hold(c, s, d > 0 ? turn : Math.PI - turn, tall ? -0.36 : BIG(c) ? -0.18 : -0.24, tall ? 56 : 42, tall ? 8 : 8.4, 17 + clamp((u.z - r.z) * d + 4, 0, 12), 5, v, { keep: 4, hy: 0.6 });
+    const turn = clamp(Math.atan2(r.x - u.x, Math.max(6, (r.z - u.z) * d)), -0.5, 0.5) * 0.8, to = Math.atan2(r.x - u.x, r.z - u.z); return hold(c, s, (d > 0 ? turn : Math.PI - turn) + beside(c, s, to, Math.hypot(r.x - u.x, r.z - u.z)), tall ? -0.36 : BIG(c) ? -0.18 : -0.24, tall ? 56 : 42, tall ? 8 : 8.4, 17 + clamp((u.z - r.z) * d + 4, 0, 12), 5, v, { keep: 4, hy: 0.6 });
   },
   // broadcast: high on the sideline, travelling with the ball and leading it
   sideline(c, s) {
@@ -224,7 +231,7 @@ export class Director {
   /** Change shot. cut = jump there this frame, else glide. look = an angle from angles.js, path = a move for 'scene'. */
   go(shot, { cut = false, side = this.s.side, seed = 0, force = false, look = null, path = null } = {}) {
     if (this.shot === shot && !force) return;
-    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.gone = 0; s.dyaw = undefined; s.yaw0 = undefined; s.side0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
+    const s = this.s; this.shot = shot; s.t = 0; s.fresh = cut; s.side = side; s.seed = seed; s.look = look; s.path = path; s.open = undefined; s.gone = 0; s.past = 0; s.beside = 0; s.to0 = undefined; s.dyaw = undefined; s.yaw0 = undefined; s.side0 = undefined; s.stand = null; s.from = this.yaw; if (shot !== 'pass') s.swing = undefined;
     if (cut) this.cuts++;
   }
   /** Impulse in newton seconds: a big tackle is around 400 to 900. Shakes only: the push along the force is src/app/impact.js's. */

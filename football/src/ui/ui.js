@@ -83,7 +83,7 @@ export function createUI(rootElement, bus) {
   const spot = createSpot(env, bus); r.hud.append(bug.el, kick.el, controls.el, post.el, ticker.el, air.el, panels.el, sheet.el, sheet.go, spot.el, film.el, school.el);
   const screens = createScreens(r.screens, env, bus, { wipe }), pad = createPadView(env, bus); r.toasts.before(pad.el);
 
-  const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded');
+  const hudOn = classCell(r.hud, 'show'), crowded = classCell(r.under, 'crowded'), padded = classCell(root, 'padded');
   const lift = varCell(r.under, '--up'), backOn = classCell(r.backB, 'show'), backT = textCell(r.backT), giving = (s) => { backOn(!!s); if (s) backT(s === 'set' ? 'After this play' : 'Get the ball back'); }, pauseOn = classCell(r.pauseB, 'show'), filming = classCell(r.hud, 'filming'), schooling = classCell(r.hud, 'schooling'), calling = classCell(r.hud, 'calling'), playing = classCell(r.hud, 'playing'), asking = classCell(r.hud, 'asking'), snapping = classCell(r.hud, 'snapping'), hand = attrCell(root, 'data-hand'), kickAt = attrCell(root, 'data-kick');
   let model = null, lastScreen = null, lastPaused = false, finalAt = 0, disposed = false;
 
@@ -98,7 +98,7 @@ export function createUI(rootElement, bus) {
   /** Everything per frame. Cheap by construction: each piece compares before it writes. */
   function update(m, dt = 1 / 60) {
     if (disposed) return;
-    draw(m, dt); pad.update(m, dt, m.settings?.showPad, api.menuOpen);
+    draw(m, dt); pad.update(m, dt, m.settings?.showPad, api.menuOpen); padded(pad.on);
     const s = scope();
     if (s !== scopeWas) { scopeWas = s; if (!screens.open) { focus.reset(); if (s && env.device !== 'touch') focus.home(); } }
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.

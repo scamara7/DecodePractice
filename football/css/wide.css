@@ -27,7 +27,6 @@
 /* ---- prompts: small, in the corner, never a box ---- */
 [data-layout=wide] .legend { left: calc(var(--sl) + 1.6rem); bottom: calc(var(--bug-y) + .1rem); flex-direction: column; align-items: start; gap: .6rem; max-width: calc(50% - var(--bug-w) / 2 - 2rem); text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 .5rem rgba(0, 0, 0, .55); }
 [data-layout=wide] .legend > div { display: grid; grid-auto-flow: column; grid-template-rows: repeat(4, auto); gap: .42rem .8rem; } [data-layout=wide] .legend > div:empty { display: none; }
-[data-layout=wide] .legend span { padding: 0; gap: .45rem; background: none; font-size: .98rem; font-weight: 650; font-stretch: 88%; }
 [data-layout=wide] .legend header { display: grid; padding-left: .7rem; border-left: .22rem solid var(--flag); } [data-layout=wide] .legend header b { font-size: 1.3rem; line-height: 1.1; font-weight: 820; font-stretch: 102%; } [data-layout=wide] .legend header i { font-style: normal; font-size: .95rem; font-weight: 600; font-stretch: 90%; color: #e4e5e7; }
 
 [data-layout=wide] .kickm { left: 50%; margin-left: -13.5rem; bottom: var(--over); width: 27rem; }

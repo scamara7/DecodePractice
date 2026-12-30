@@ -13,6 +13,11 @@
 // Touch: a stick appears wherever the thumb lands on one half of the screen; buttons, taps and swipes on the rest.
 // Buttons are described by the data attributes listed in src/ui/controls.js.
 //
+// Mouse: enough for the whole game, and at home beside W A S D. A man or his badge takes a click as he takes a finger. With the
+// ball he runs to the pointer for as long as the button is down (without it, too, for somebody who never touches the keys); a short
+// click is the move for the side the pointer is on, the right button goes through the man. On defense he goes where the button is
+// held, and on the man with the ball that means after him; a click on a mate takes that one over, the right button is the big hit.
+//
 // Passing, the standard way: a finger on a man's badge (src/ui/badges.js) throws to him. A tap leaves the speed to the passer,
 // held longer the ball comes harder, and pulled aside before it lifts the finger says where in front of him. "Pro passing" is
 // the other way: look at a man, wind up on one button, let go.
@@ -41,7 +46,9 @@ const FLICKS = { // what a flick of the right stick does, and a swipe on the ope
 };
 const SWIPES = { ...FLICKS, run: { left: 'jukeL', right: 'jukeR', up: 'hurdle', down: 'lower' } }; // a thumb goes the way his body goes: over a man, or down and through him
 const PLAIN = { switchL: 'switch', switchR: 'switch' }; // the same thing, with a side
-const CLICK = { mesh: 'keep', run: 'skill', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick', field: 'fairCatch' }; // the left mouse button
+const CLICK = { mesh: 'keep', def: 'tackle', airO: 'catchSecure', airD: 'pick', kick: 'kick' }, RIGHT = { run: 'lower', def: 'hitstick', airO: 'catchHigh', airD: 'swat', field: 'fairCatch' }; // the buttons of a mouse
+const LEADS = new Set(['pass', 'run', 'def', 'defPre', 'field']);          // the moments in which he goes where the button is held down (under a ball in the air he finds the way himself)
+const HABIT = 60000, SHORT = 220;                                          // ms: so long after the last direction key the pointer alone does not steer; up to here a press was a click
 const MENU_KEYS = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyW: 'up', KeyS: 'down', KeyA: 'left', KeyD: 'right',
   Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Escape: 'back', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR',
@@ -66,7 +73,7 @@ export function createInput(canvas, uiRoot, bus) {
   const set = loadSettings();
   let modeAt = 0, keys = loadKeys(), pads = loadPads(), mode = 'watch', side = 'O', menu = false, device = '', brand = 'xbox', last = 0;
   let aim = 0, charging = null;                       // who is holding the throw: 'key:Space' 'pad:7' 'mouse' or a pointer id
-  let steered = false, again = null;
+  let steered = false, again = null, keyed = -1e9;    // when a direction key was last touched
   const held = new Set(), pointers = new Map(), queue = [], v3 = [0, 0, 0];
   const cmd = { team: null, moveX: 0, moveY: 0, sprint: 0, lookX: 0, lookY: 0, leadX: 0, leadY: 0, camYaw: 0, real: false, glass: false, chase: false, actions: [] };
 
@@ -84,7 +91,7 @@ export function createInput(canvas, uiRoot, bus) {
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
-    else push(name === 'look' ? { look: id } : name); name = PLAIN[name] || name;
+    else push(name === 'look' || name === 'take' ? { [name]: id } : name); name = PLAIN[name] || name;
     again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
     bus.emit('act', { name, id, device }); if (TICK[name]) rumble(0, 0.22, 25);
   }
@@ -113,7 +120,7 @@ export function createInput(canvas, uiRoot, bus) {
   function release() {
     held.clear(); uncharge();
     for (const p of [...pointers.values()]) drop(p);
-    pointers.clear();
+    pointers.clear(); mouse.does = '';
   }
 
   // ---------------------------------------------------------------- keyboard
@@ -132,7 +139,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (c || ARROWS[e.code]) e.preventDefault(); // no scrolling, no quick find
     if (e.repeat || held.has(e.code)) return;
     held.add(e.code);
-    if (c || ARROWS[e.code]) setDevice('keys');
+    if (c || ARROWS[e.code]) setDevice('keys'); if (ARROWS[e.code] || c?.group === 'move' && c.id !== 'sprint') keyed = now();
     if (c && c.group !== 'move') control(c, `key:${e.code}`);
   });
   listen(window, 'keyup', (e) => {
@@ -278,7 +285,7 @@ export function createInput(canvas, uiRoot, bus) {
   listen(document, 'click', (e) => { if (e.isTrusted && now() - clicked < 400) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
   function lift(e, cancelled) {
-    if (e.pointerType === 'mouse') { if (charging === 'mouse' && (cancelled || e.button === 0)) { if (cancelled) uncharge(); else charge(false, 'mouse', hand); } return; }
+    if (e.pointerType === 'mouse') { mouseUp(e, cancelled); return; }
     const p = pointers.get(e.pointerId);
     if (!p) return;
     const offered = p.offer, quick = now() - p.at < TAP_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < 0.75 * remPx();
@@ -290,9 +297,9 @@ export function createInput(canvas, uiRoot, bus) {
     else if (p.act && !p.done) act(p.act);
     else if (p.done || p.kind === 'button') return;
     else if (!quick) { if (p.kind === 'swipe' && mode === 'run') { const name = p.map[flickDir(p.x - p.x0, p.y - p.y0)]; if (name && Math.hypot(p.x - p.x0, p.y - p.y0) > p.flick) act(name); } }
-    else if (!lookAt(p.x, p.y) && p.kind === 'swipe') { if (mode === 'run') { tapped.at = now(); tapped.x = p.x; tapped.y = p.y; } else if (AIMS.has(mode) && simple() && out?.(p.x, p.y)) act('throwAway'); }
+    else if (!lookAt(p.x, p.y) && p.kind === 'swipe') { if (mode === 'run') { tapped.at = now(); tapped.x = p.x; tapped.y = p.y; } else if (AIMS.has(mode) && simple() && field?.beyond(p.x, p.y)) act('throwAway'); }
   }
-  let out = null;                                                 // tells whether a place on the glass lies beyond the sideline (set by the app, which knows the camera)
+  let field = null;                                               // what a place on the glass is on the field (src/app/hud.js: beyond, toward, under), given by the app, which knows the lens
   listen(window, 'pointerup', (e) => lift(e, false));
   listen(window, 'pointercancel', (e) => lift(e, true));
 
@@ -310,18 +317,41 @@ export function createInput(canvas, uiRoot, bus) {
   for (const n of ['gesturestart', 'gesturechange', 'dblclick']) listen(document, n, (e) => e.preventDefault(), { passive: false });
 
   // ---------------------------------------------------------------- mouse
+  // does: what the button that is down is doing, 'run' (he comes to it), 'hunt' (he goes for the ball). lx, ly: how far a badge is pulled. trail: how far it has moved since this moment began
+  const mouse = { x: 0, y: 0, x0: 0, y0: 0, lx: 0, ly: 0, at: 0, trail: 0, does: '', click: false }, way = { x: 0, y: 0, far: 0, right: 0 };
+  const byKeys = () => now() - keyed < HABIT, seen = () => field?.toward(mouse.x, mouse.y, way) || null;
+  /** The pointer alone leads a runner who has never been led by keys: once it has been moved on purpose, and never back to where the hand came from. */
+  const leads = () => mode === 'run' && mouse.trail > 24 && !byKeys() && !!seen() && way.far > 1.5 && way.y > 0.05;
+  /** The move for the side the pointer is on. A hand that steers with the keys has the pointer anywhere: then the best one. */
+  function sidestep() { const w = byKeys() ? null : seen(); act(!w || Math.abs(w.right) < 0.38 ? 'skill' : w.right < 0 ? 'jukeL' : 'jukeR'); }
   function mouseDown(e) {
-    if (e.button !== 0 || !(e.target === canvas || uiRoot.contains(e.target) || e.target === document.body)) return;
-    setDevice('keys');
-    const mk = e.target.closest('[data-look]');
-    if (menu || (!mk && e.target.closest(BLOCKS))) return;
-    if (AIMS.has(mode) && simple()) { const id = mk ? +mk.dataset.look : nearMan(e.clientX, e.clientY)?.id; if (id !== undefined) { hand.x0 = e.clientX; hand.y0 = e.clientY; hand.lx = hand.ly = 0; charge(true, 'mouse', id); } return; }
-    if (mk) act('look', +mk.dataset.look);
-    if (AIMS.has(mode)) charge(true, 'mouse'); else if (!mk && CLICK[moment()]) act(CLICK[moment()]);
+    if (e.button !== 0 && e.button !== 2 || !(e.target === canvas || uiRoot.contains(e.target) || e.target === document.body)) return;
+    setDevice('keys'); const b = e.target.closest('[data-act]'), mk = e.target.closest('[data-look]'), M = moment(), x = e.clientX, y = e.clientY;
+    if (menu || !b && !mk && e.target.closest(BLOCKS)) return;
+    if (e.button === 2) { if (RIGHT[M]) act(RIGHT[M]); return; } if (b) { act(b.dataset.act); return; }
+    mouse.x = mouse.x0 = x; mouse.y = mouse.y0 = y; mouse.lx = mouse.ly = 0; mouse.at = now(); mouse.does = ''; mouse.click = false;
+    if (AIMS.has(mode)) {
+      if (!simple()) { if (mk) act('look', +mk.dataset.look); charge(true, 'mouse'); return; }
+      const id = mk ? +mk.dataset.look : nearMan(x, y)?.id; if (id !== undefined) { charge(true, 'mouse', id); return; } if (field?.beyond(x, y)) { act('throwAway'); return; }
+    } else if (mk) { act('look', +mk.dataset.look); return; }
+    if (M === 'def' || M === 'defPre') { const who = field?.under(x, y); if (who === 'ball') { if (M === 'def') mouse.does = 'hunt'; } else if (who !== null && who !== undefined) { act('take', who); return; } }
+    if (M === 'run') { if (byKeys() || leads()) { sidestep(); return; } mouse.click = true; } // whoever is on his way there already need not wait for the button to come up
+    if (!mouse.does && LEADS.has(mode)) mouse.does = 'run';
+    if (CLICK[M]) act(CLICK[M]);
   }
-  let over = null; const hand = { x0: 0, y0: 0, lx: 0, ly: 0 };     // the mouse pulls a badge as a finger does
+  function mouseUp(e, cancelled) {
+    if (!cancelled && e.button !== 0) return;
+    if (charging === 'mouse') { if (cancelled) uncharge(); else charge(false, 'mouse', mouse); }
+    if (mouse.click && !cancelled && mode === 'run' && now() - mouse.at < SHORT && Math.hypot(e.clientX - mouse.x0, e.clientY - mouse.y0) < 0.75 * remPx()) sidestep();
+    mouse.does = ''; mouse.click = false;
+  }
+  let over = null;
   function mouseMove(e) {
-    if (charging === 'mouse' && simple()) { const dx = e.clientX - hand.x0, dy = e.clientY - hand.y0; pull(hand, dx, dy, Math.hypot(dx, dy)); return; }
+    if (e.button === 2 && e.buttons & 2) { mouseDown(e); return; }             // the second button while the first is down: browsers call that a movement
+    if (e.button === 0 && !(e.buttons & 1)) { mouseUp(e, false); return; }
+    mouse.trail += Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y); mouse.x = e.clientX; mouse.y = e.clientY;
+    if (charging === 'mouse' && simple()) { const dx = mouse.x - mouse.x0, dy = mouse.y - mouse.y0; pull(mouse, dx, dy, Math.hypot(dx, dy)); return; }
+    if (mode === 'kick' && !menu) { aim = clamp((mouse.x / innerWidth - 0.5) / 0.3, -1, 1); push({ kickAim: aim }); }
     const mk = !menu && mode === 'pass' && charging === null && !simple() ? e.target.closest?.('[data-look]') : null, id = mk ? +mk.dataset.look : null;
     if (id !== over) { over = id; if (id !== null && device === 'keys') act('look', id); }
   }
@@ -387,7 +417,7 @@ export function createInput(canvas, uiRoot, bus) {
     const t = now(), dt = last ? Math.min(0.1, (t - last) / 1000) : 1 / 60;
     last = t;
     if (m !== mode && m !== 'menu') {
-      mode = m; modeAt = t; steered = false;
+      mode = m; modeAt = t; steered = false; mouse.trail = 0;
       if (m === 'defPre' || m === 'def') side = 'D'; else if (m === 'offPre' || m === 'pass' || m === 'mesh' || m === 'rpo') side = 'O';
       if (!AIMS.has(m)) uncharge();
       if (m === 'kick') aim = 0;
@@ -401,7 +431,8 @@ export function createInput(canvas, uiRoot, bus) {
     if (!idle) {
       x = (down('right') ? 1 : 0) - (down('left') ? 1 : 0); y = (down('up') ? 1 : 0) - (down('down') ? 1 : 0);
       const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; }
-      if (held.has(keys.sprint)) sprint = 1;
+      if (held.has(keys.sprint) || n && !AIMS.has(mode)) sprint = 1;                    // a key is all the way, and with no finger to spare for speed he runs: only a passer keeps his feet unless he is told
+      if (!n && device === 'keys' && (mouse.does === 'run' && seen() && way.far > 0.8 || leads())) { x = way.x; y = way.y; if (!AIMS.has(mode) || way.far > 5) sprint = 1; }
       if (pad.on && Math.hypot(pad.lx, pad.ly) > Math.hypot(x, y)) { x = pad.lx; y = -pad.ly; }
       sprint = Math.max(sprint, pad.on ? pad.sprint : 0);
       for (const p of pointers.values()) {
@@ -413,15 +444,15 @@ export function createInput(canvas, uiRoot, bus) {
       }
       if (tapped.at > 0 && t - tapped.at > TWICE_MS) { tapped.at = -1e9; if (mode === 'run') act('skill'); }
       if (!steered && Math.hypot(x, y) > 0.3 && STICKY.has(mode)) { steered = true; bus.emit('act', { name: 'stick', device }); }
-      if (set.autoSprint && device !== 'touch' && (x || y)) sprint = sprint > 0 ? 0 : 1;
+      if (set.autoSprint && device === 'pad' && (x || y)) sprint = sprint > 0 ? 0 : 1;
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }
-    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.real = set.handling === 'real'; cmd.glass = device === 'touch';
-    const f = charging === null ? null : charging === 'mouse' ? hand : pointers.get(charging); cmd.leadX = f?.lx || 0; cmd.leadY = f?.ly || 0;
+    cmd.moveX = x; cmd.moveY = y; cmd.sprint = sprint; cmd.real = set.handling === 'real'; cmd.glass = device !== 'pad';
+    const f = charging === null ? null : charging === 'mouse' ? mouse : pointers.get(charging); cmd.leadX = f?.lx || 0; cmd.leadY = f?.ly || 0;
     cmd.lookX = idle || !pad.on ? 0 : pad.rx; cmd.lookY = idle || !pad.on ? 0 : -pad.ry;
 
     // The tackle held down: he goes for the man by himself for as long as it is.
-    cmd.chase = mode === 'def' && !idle && ([...pointers.values()].some((p) => p.el?.dataset.act === 'tackle' && t - p.at > HOLD_MS) || held.has(keys.tackle) || pad.on && !!was[PAD[pads.tackle]]);
+    cmd.chase = mode === 'def' && !idle && (mouse.does === 'hunt' || [...pointers.values()].some((p) => p.el?.dataset.act === 'tackle' && t - p.at > HOLD_MS) || held.has(keys.tackle) || pad.on && !!was[PAD[pads.tackle]]);
     if (again) { if (mode !== 'def' || t > again.until) again = null; else if (!queue.length && !cmd.actions.length) push(again.name); }
     if (queue.length) { for (const q of queue) { cmd.actions.push(q.action); stamps.push(q.at); } queue.length = 0; }
     if (!cmd.actions.length) stamps.length = 0;
@@ -446,8 +477,7 @@ export function createInput(canvas, uiRoot, bus) {
 
   return {
     poll, feel,
-    /** f(x, y) -> true: that place on the glass lies beyond the sideline. A tap there throws the ball away. */
-    set outside(f) { out = f; },
+    set field(f) { field = f; },
     get lastDevice() { return device; },
     dispose() { release(); cancelAnimationFrame(raf); for (const f of offs) f(); offs.length = 0; },
   };

@@ -33,6 +33,7 @@ export const CONTROLS = [
   { id: 'sprint', label: 'Sprint', group: 'move', key: 'ShiftLeft', pad: 'RT', hold: true },
 
   { id: 'snap', label: 'Snap the ball', group: 'line', key: 'Space', pad: 'A', action: 'snap', only: 'offPre' },
+  { id: 'more', label: 'What can be changed', group: 'line', key: 'Tab', pad: 'LT', ui: 'more' },
   { id: 'audible', label: 'Audible', group: 'line', key: 'KeyX', pad: 'X', ui: 'audible' },
   { id: 'hot', label: 'Hot route', group: 'line', key: 'KeyR', pad: 'Y', ui: 'hot', only: 'offPre' },
   { id: 'motion', label: 'Send a man in motion', group: 'line', key: 'KeyQ', pad: 'B', action: 'motion', only: 'offPre' },

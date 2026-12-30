@@ -189,7 +189,7 @@
 .prac-lists { flex: 1 1 0; min-height: 0; display: flex; }
 .prac-list { display: none; flex: 1; min-width: 0; flex-direction: column; }
 .prac-list.on { display: flex; }
-.prac-list .grid { flex: 1; min-height: 0; } .tablet .prac-list .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.prac-list .grid { flex: 1; min-height: 0; } .tablet .prac-list .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tablet .prac-list .card:not(:nth-child(4n)) { border-right: 1px solid var(--ink); }
 .prac-list .tabs { flex: none; }
 .prac-opts { flex: none; border-top: 2px solid var(--ink); padding: .5rem .8rem .6rem; display: grid; gap: .4rem; }
 .prac-opts > div { display: grid; grid-template-columns: 4.4rem 1fr; align-items: center; }

@@ -14,7 +14,7 @@ from body import WORK, NB
 from rig import B, BIND_P, BIND_R
 
 # Paint ids, shared with src/render/athlete-shader.js.
-SKIN, JERSEY, PANTS, SOCK, SHOE, SHELL, MASK, STRAP, VISOR, BELT, EYE, TOWEL, CAP, SHIRT, SLACKS, BULL = range(16)
+SKIN, JERSEY, PANTS, SOCK, SHOE, SHELL, MASK, STRAP, VISOR, BELT, EYE, TOWEL, CAP, SHIRT, SLACKS, BULL, HAIR, LOCKS, HEADSET = range(19)
 
 HEM = PN.HEM
 
@@ -105,9 +105,25 @@ def head():
     return Part(lv[0][0], lv[0][1], SKIN, lv[0][2], None, 'head', levels=lv)
 
 
+def ripped():
+    """The same man with next to no fat on him, in the same pose: his arms are the arms of everybody, the builds differ by the morphs."""
+    import body
+    h = mh.Human().macro(muscle=1.0, weight=0.45, height=0.6, proportions=0.6, race={'african': 0.55, 'caucasian': 0.35, 'asian': 0.10})
+    for n in ('upperarm-shoulder-muscle', 'upperarm-muscle', 'lowerarm-muscle'):
+        h.both('arms/{s}-' + n + '-incr', 0.8)
+    adj, w = body.adjacency(QUADS, NB), body.group_weights()
+    for k in w:
+        for _ in range(6):
+            w[k] = 0.5 * w[k] + 0.5 * (adj @ w[k])
+    return body.warp(h, w, None)
+
+
 def arms():
-    v = BODY
-    f = np.where(np.abs(v[:, 0]) > 0.15, arm_coord(v) - 0.080, -1)
+    # from below the sleeve to the wrist the shape of a man without fat, the hand as it is
+    u = arm_coord(BODY)
+    k = np.where(np.abs(BODY[:, 0]) > 0.15, pads.ramp(u, 0.10, 0.20) * (1 - pads.ramp(u, 0.50, 0.57)), 0)[:, None] * 0.75
+    v = BODY + (ripped() - BODY) * k
+    f = np.where(np.abs(v[:, 0]) > 0.15, u - 0.080, -1)
     limb = sum(gw(g + s) for g in ('acro', 'uarm', 'farm1', 'farm2', 'hand') for s in 'LR')
     f = np.where((np.abs(v[:, 0]) < 0.15) | (limb < 0.3), -1, f)
     v, tri = cut(v, BTRI, f)
@@ -726,47 +742,133 @@ def slacks():
     return Part(v, tri, SLACKS, np.stack([u, seam], 1), (1700, 700, 260), 'legs', hem=0.012)
 
 
-def ball(c, r, nu=10, nv=6):
-    """An ellipsoid of quads, as triangles."""
-    v = [[np.cos(b) * np.cos(a), np.sin(b), np.cos(b) * np.sin(a)] for b in np.linspace(-np.pi / 2, np.pi / 2, nv) for a in np.arange(nu) * 2 * np.pi / nu]
-    t = [q for j in range(nv - 1) for i in range(nu) for q in ([j * nu + i, (j + 1) * nu + i, j * nu + (i + 1) % nu], [j * nu + (i + 1) % nu, (j + 1) * nu + i, (j + 1) * nu + (i + 1) % nu])]
-    return np.array(v) * r + c, np.array(t)
-
-
-def headset():
-    """What a coach talks into: a bow over the cap, a cup on one ear, the microphone and the cable down to the box on his belt."""
-    lv = []
-    for l, (n, k) in enumerate(((5, 20), (4, 9), (3, 5))):
-        bow = tube([[0.097, 1.748, 0.004], [0.101, 1.800, 0.002], [0.088, 1.862, 0.000], [0.050, 1.903, -0.002], [0, 1.915, -0.002], [-0.050, 1.903, -0.002], [-0.088, 1.862, 0.000], [-0.100, 1.800, 0.002]], 0.0050, n, k, flat=0.5)
-        out = [bow, ball([0.100, 1.748, 0.004], [0.017, 0.036, 0.031], (12, 8, 5)[l], (7, 5, 4)[l]), ball([-0.098, 1.790, 0.002], [0.008, 0.022, 0.014], (8, 6, 4)[l], (5, 4, 3)[l])]
-        if l < 2:
-            out.append(tube([[0.108, 1.738, 0.020], [0.100, 1.712, 0.070], [0.066, 1.694, 0.112], [0.030, 1.690, 0.128]], 0.0024, n, (10, 5)[l]))
-            out.append(ball([0.026, 1.690, 0.129], [0.012, 0.008, 0.008], 6, 5))
-            out.append(tube([[0.108, 1.722, -0.004], [0.112, 1.660, -0.030], [0.118, 1.605, -0.070], [0.122, 1.520, -0.148], [0.112, 1.400, -0.176], [0.110, 1.250, -0.150], [0.125, 1.120, -0.128], [0.130, 1.060, -0.128]], 0.0022, n, (18, 8)[l], out=[[0, 0.1, -1]] * 8))
-            out.append(ball([0.128, 1.028, -0.128], [0.036, 0.050, 0.018], (10, 6)[l], (6, 4)[l]))
-        v, t, uv = join(out)
-        lv.append((v, t, uv))
-    return Part(*lv[0][:2], BULL, lv[0][2], None, 'headset', levels=lv, morph=0)
-
-
 def cap():
     """A fitted ball cap with a curved bill."""
-    g = F.Grid((-0.105, 1.755, -0.115), (0.105, 1.920, 0.270), 0.0030)
+    g = F.Grid((-0.108, 1.755, -0.118), (0.108, 1.925, 0.270), 0.0024)
     k = (gw('head') > 0.5)[BTRI].all(1)
     v0, t0 = cloth.compact(BODY, BTRI[k])
     d = F.mesh_sdf(g, v0, t0)
     s = F.blur(F.close(d, 0.02, g.step), 0.006, g.step)
     line = 1.800 - 0.10 * (g.Z - 0.12)
-    crown = F.smax(F.smax(s - 0.0085, -(s - 0.003), 0.002), line - g.Y, 0.003)
-    z0 = 0.110
-    r = np.hypot(g.X / 0.088, (g.Z - z0) / 0.098)
-    y = 1.806 - 0.9 * g.X ** 2 / 0.088 * 0.35 - 0.10 * (g.Z - z0)
+    crown = F.smax(F.smax(s - 0.0085 - 0.007 * pads.ramp(g.Z, 0.02, 0.10) * pads.ramp(g.Y, 1.82, 1.86), -(s - 0.003), 0.002), line - g.Y, 0.003)
+    z0 = 0.095
+    r = (np.abs(g.X / 0.081) ** 2.3 + np.abs((g.Z - z0) / 0.113) ** 2.3) ** (1 / 2.3)
+    y = 1.8095 - 4.6 * g.X ** 2 - 0.12 * (g.Z - 0.11)
     bill = F.smax((r - 1) * 0.085, np.abs(g.Y - y) - 0.0022, 0.002)
     bill = F.smax(bill, -(s - 0.004), 0.002)
     out = F.smin(crown, bill, 0.003)
     v, tri = g.mesh(out)
     v, tri = cloth.largest_piece(v, tri)
-    return Part(v, tri, CAP, np.stack([v[:, 1] - 1.80, v[:, 2]], 1), (900, 320, 110), 'rigid', morph=0)
+    return Part(v, tri, CAP, np.stack([v[:, 1] - 1.80, v[:, 2]], 1), (1300, 380, 110), 'rigid', morph=0)
+
+
+# --- hair -----------------------------------------------------------------------------------------------------------
+def hairline(a):
+    """Height of the edge of the hair at the angle a from the nose (0..pi)."""
+    return np.interp(a, [0, 0.40, 0.62, 0.72, 0.95, 1.12, 1.20, 1.34, 1.42, 1.55, 1.90, 2.10, 2.40, np.pi], [1.8350, 1.8365, 1.8380, 1.8260, 1.8120, 1.8000, 1.7760, 1.7560, 1.7540, 1.7950, 1.7900, 1.7300, 1.6880, 1.6740])
+
+
+LAYERS = 9
+
+
+def hair():
+    """The scalp in layers, outermost first; the shader keeps a hair here and there in each. uv: 0..1 from the skin to the tips,
+    number of the vertex as in head(), counted on behind it."""
+    a = np.abs(np.arctan2(BODY[:, 0], BODY[:, 2] - 0.020))
+    v, tri = cut(BODY, BTRI, np.where(BODY[:, 1] > 1.60, BODY[:, 1] - hairline(a) + 0.006, -1))
+    v, tri = cloth.largest_piece(v, tri)
+    v, tri = cloth.compact(*thin(v, tri, 520))
+    first = 2 + sum(len(l[0]) for l in cached('head').levels)
+    lv = [(v, tri, np.stack([np.full(len(v), k / LAYERS), (first + np.arange(len(v))) / 10000], 1)) for k in range(LAYERS, 0, -1)]
+    lv = join(lv)
+    return Part(lv[0], lv[1], HAIR, lv[2], None, 'head', levels=[lv])
+
+
+def _out(p, mesh, gap):
+    """Pushes points out of a closed surface until they are gap away from it."""
+    v, n, tree = mesh
+    d, i = tree.query(p, k=6)
+    w = np.exp(-(d / 0.010) ** 2) + 1e-9
+    w /= w.sum(1, keepdims=True)
+    h = np.einsum('ij,ij->i', w, np.einsum('ijk,ijk->ij', p[:, None] - v[i], n[i]))
+    m = np.einsum('ij,ijk->ik', w, n[i])
+    m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+    return p + m * np.where(np.abs(h) < 0.05, np.maximum(gap - h, 0), 0)[:, None]
+
+
+def locks():
+    """Dreadlocks. Those of the nape fall out of the helmet onto the shoulders, those of the crown are for bare heads.
+    uv: 0..1 from root to tip, number of the lock / 100, crown: + 1."""
+    from scipy.spatial import cKDTree
+    solid = []
+    for m in (cached('jersey'), None):
+        v, tri = (BODY, BTRI) if m is None else (m.v, m.tri)
+        solid.append((v, F.vertex_normals(v, tri), cKDTree(v)))
+    rng = np.random.default_rng(12)
+    skin = (BODY[:, 1] > 1.66) & (np.abs(BODY[:, 0]) < 0.082)
+    tree, S = cKDTree(BODY[skin]), BODY[skin]
+    out = [[], []]
+    for crown, count in ((0, 64), (1, 84)):
+        for k in range(count):
+            side = 1 if k % 2 else -1
+            if crown:
+                a, y = side * (0.95 + 2.15 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.05)), 1.785 + 0.093 * rng.uniform(0, 1) ** 0.7
+            else:
+                a, y = side * (1.95 + 1.18 * ((k // 2 + 0.5) / (count // 2)) + rng.normal(0, 0.03)), rng.uniform(1.700, 1.735)
+            d = np.array([np.sin(a), 0, np.cos(a)])
+            p = S[tree.query([0.09 * d[0] * (1 - 0.6 * (y > 1.84)), y, 0.02 + 0.11 * d[2] * (1 - 0.6 * (y > 1.84))])[1]].copy()
+            size, steps = (rng.uniform(0.17, 0.26) if crown else rng.uniform(0.10, 0.19) + 0.03 * (np.abs(a) > 2.6)), 14
+            sway, wave = np.array([0.25 * d[0], 0, -0.30]), rng.uniform(0, 6.28, 2)
+            path, go = [p], d * 0.5 + rng.normal(0, 0.12, 3) + [0, -0.3 if crown else -1, 0]
+            for _ in range(steps):
+                go = go * 0.70 + np.array([0.10 * np.sin(wave[0] + 0.9 * _), -0.55, 0.06 * np.sin(wave[1] + 0.8 * _)]) + sway * 0.25 + rng.normal(0, 0.05, 3)
+                go /= np.linalg.norm(go)
+                q = (path[-1] + go * size / steps)[None]
+                for _ in range(2):
+                    q = _out(_out(q, solid[1], 0.0070 + 0.0050 * (k % 3)), solid[0], 0.0085 + 0.0060 * (k % 3))
+                go = q[0] - path[-1]
+                go /= np.linalg.norm(go)
+                path.append(q[0])
+            path = np.array(path)
+            r = rng.uniform(0.0046, 0.0066)
+            for l, (sides, segs, wide) in enumerate(((4, 6, 1.0), (3, 3, 1.7))):
+                if l and (crown or k % 2 != (k // 2) % 2):
+                    continue
+                v, tri = tube(path, 1.0, sides, segs, out=path - [0, 1.75, 0.02] + 1e-4)
+                along = np.repeat(np.linspace(0, 1, segs + 1), sides)
+                c = v.reshape(segs + 1, sides, 3).mean(1).repeat(sides, 0)
+                v = c + (v - c) * (r * wide * np.interp(along, [0, 0.15, 0.85, 1], [0.8, 1, 0.9, 0.45]))[:, None]
+                n = len(v)
+                tip = np.array([[n - sides + i, n - sides + (i + 1) % sides, n - sides + (i + 2) % sides] for i in range(0, sides - 2)]) if sides < 4 else np.array([[n - 4, n - 3, n - 2], [n - 4, n - 2, n - 1]])
+                out[l].append((v, np.concatenate([tri, tip]), np.stack([along, np.full(n, crown + k / 100)], 1)))
+    lv = [join(o) for o in out]
+    return Part(lv[0][0], lv[0][1], LOCKS, lv[0][2], None, 'locks', levels=lv, morph=0)
+
+
+def headset():
+    """What coaches talk into: a band over the cap, one cup on the left ear, a pad on the right temple, a boom to the mouth. uv: 0 band, 0.1 cup, 0.2 foam."""
+    from scipy.spatial import cKDTree
+    c = cached('cap')
+    solid = (c.v, F.vertex_normals(c.v, c.tri), cKDTree(c.v))
+    a = np.radians(np.linspace(8, 172, 13))
+    band = _out(np.stack([0.095 * np.cos(a), 1.775 + 0.098 * np.sin(a), np.full(13, -0.008)], 1), solid, 0.0055)
+    band[0], band[-1] = [0.0960, 1.785, -0.004], [-0.0900, 1.795, -0.004]
+    level = []
+    for sides, segs, n in ((6, 22, 16), (4, 10, 8)):
+        out = [tag(tube(band, 0.0042, sides, segs, 1.9, out=np.tile([0, 0, 1.0], (13, 1))), 0.0)]
+        for x, r, w in ((0.0875, 0.0300, 0.017), (-0.0860, 0.0150, 0.008)):
+            s = 1 if x > 0 else -1
+            ring = np.linspace(0, 2 * np.pi, n, endpoint=False)
+            v = [np.stack([np.full(n, x + s * h * w), 1.7640 + (0 if s > 0 else 0.028) + r * k * np.sin(ring), 0.002 + r * k * np.cos(ring)], 1) for h, k in ((-0.35, 0.86), (0.35, 1.0), (0.80, 0.95), (1.0, 0.70))] + [np.array([[x + s * w, 1.7640 + (0 if s > 0 else 0.028), 0.002]])]
+            tri = [q for j in range(3) for i in range(n) for q in ([j * n + i, (j + 1) * n + i, j * n + (i + 1) % n], [j * n + (i + 1) % n, (j + 1) * n + i, (j + 1) * n + (i + 1) % n])] + [[3 * n + i, 4 * n, 3 * n + (i + 1) % n] for i in range(n)]
+            tri = np.array(tri)
+            out.append(tag((np.concatenate(v), tri if s < 0 else tri[:, ::-1]), 0.1))
+        boom = [(0.1015, 1.758, 0.012), (0.1030, 1.735, 0.050), (0.0830, 1.708, 0.096), (0.0480, 1.694, 0.1310)]
+        out.append(tag(tube(boom, 0.0017, 4 if sides > 4 else 3, 10 if sides > 4 else 5), 0.0))
+        out.append(tag(tube([(0.0560, 1.6965, 0.1255), (0.0470, 1.6935, 0.1325), (0.0370, 1.6905, 0.1385)], 0.0065, 6 if sides > 4 else 4, 4 if sides > 4 else 2, caps=True), 0.2))
+        level.append(join(out))
+    level.append((np.zeros((0, 3)), np.zeros((0, 3), int), np.zeros((0, 2))))
+    return Part(level[0][0], level[0][1], HEADSET, level[0][2], None, 'rigid', levels=level, morph=0)
 
 
 # --- thinning -------------------------------------------------------------------------------------------------------
@@ -817,7 +919,7 @@ def cached(name):
     import hashlib
     import inspect
     import pickle
-    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, ball, crumple)) + repr((WIRES, UPRIGHT, STRAPS))
+    src = inspect.getsource(globals()[name]) + ''.join(inspect.getsource(o) for o in (_legs, _hips, waist, draped, tuck, tube, screw, mask_level, thin, foot_field, shoe_panels, crumple) + ((ripped,) if name == 'arms' else (hairline, _out, cap, head) if name in ('hair', 'locks', 'headset') else ())) + repr((WIRES, UPRIGHT, STRAPS))
     files = [os.path.join(WORK, f) for f in ('body.npz', 'jersey_sim.npz', 'pants_sim.npz')] + [H.__file__ if name in ('shell', 'mask', 'strap', 'visor') else pads.__file__]
     key = hashlib.md5((src + ''.join(str(os.path.getmtime(f)) for f in files)).encode()).hexdigest()[:12]
     path = os.path.join(WORK, f'part_{name}_{key}.pkl')

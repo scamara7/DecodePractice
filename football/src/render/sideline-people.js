@@ -51,9 +51,9 @@ const mix = {}; const posture = (name) => (mix[name] ||= flat(...name.split('+')
 // ---- jobs ---------------------------------------------------------------------------------------------------------
 // does: postures he changes between; every: how long he keeps one, seconds; walk: how far he paces along the line, metres
 const JOBS = {
-  head: { does: ['sheet', 'folded', 'mouth+wide', 'hips', 'point', 'sheet+slouch', 'wave'], every: 5, walk: 6, sheet: 1, gear: ['headset', 'sheet'] },
-  coach: { does: ['folded', 'mouth', 'sheet', 'hips+slouch', 'point', 'clap', 'folded+wide'], every: 7, walk: 2.5, gear: ['headset'] },
-  tablet: { does: ['squat'], every: 9, gear: ['headset', 'tablet'] },
+  head: { does: ['sheet', 'folded', 'mouth+wide', 'hips', 'point', 'sheet+slouch', 'wave'], every: 5, walk: 6, sheet: 1, headset: 1, gear: ['sheet'] },
+  coach: { does: ['folded', 'mouth', 'sheet', 'hips+slouch', 'point', 'clap', 'folded+wide'], every: 7, walk: 2.5, headset: 1 },
+  tablet: { does: ['squat'], every: 9, headset: 1, gear: ['tablet'] },
   trainer: { does: ['crate', 'crate+slouch', 'crate+wide'], every: 7, walk: 5, gear: ['crate', 'towel'] }, water: { does: ['bottle', 'pass', 'bottle+slouch'], every: 6, walk: 3, gear: ['bottle'] },
   idle: { does: ['hips', 'slouch', 'folded', 'hips+slouch', 'knees', 'clap'], every: 8 }, helmet: { does: ['helmet', 'helmet+slouch', 'helmet+wide'], every: 8, gear: ['helmet'] }, towel: { does: ['towel', 'towel+slouch', 'hips'], every: 7, gear: ['towel'] }, drink: { does: ['bottle', 'drink', 'bottle+slouch', 'drink+wide'], every: 4, gear: ['bottle'] }, cape: { does: ['under', 'under+slouch', 'under+wide'], every: 9, gear: ['cape'] }, knee: { does: ['kneel'], every: 9 },
   sit: { does: ['sit', 'sitLow', 'sitBack', 'sitLow'], every: 8, seat: 1 }, sitTowel: { does: ['sitLow', 'sit'], every: 9, seat: 1, gear: ['towel'] },
@@ -95,7 +95,7 @@ const col = new THREE.Color();
 function dress(people, i, m, home) {
   const t = m.team || home, c = t.colors, s = m.seed;
   if (m.wears === 'kit') { people.setLook(i, { kind: 'player', team: t, kit: m.side ? 'away' : 'home', number: m.number, pos: m.bulk > 0.6 ? 'G' : 'WR', height: m.height, bulk: m.bulk, skin: m.skin, helmet: false, sleeves: s < 0.3 ? 1 : 0, towel: s > 0.7 }); return; }
-  people.setLook(i, { kind: 'coach', team: t, height: m.height, bulk: m.bulk, skin: m.skin, cap: m.wears !== 'mascot' && !(m.wears === 'press' && s < 0.25) });
+  people.setLook(i, { kind: 'coach', team: t, height: m.height, bulk: m.bulk, skin: m.skin, cap: m.wears !== 'mascot' && !(m.wears === 'press' && s < 0.25), headset: !!JOBS[m.job].headset });
   const d = people.looks.data, at = (slot) => (i * SLOTS_ROW + slot) * 4, put = (slot, h) => { col.set(h); d[at(slot)] = col.r; d[at(slot) + 1] = col.g; d[at(slot) + 2] = col.b; };
   const suit = (top, trousers, cap, trim, long, mark = false, shoe = '#17181a') => {
     put(SLOT.jersey, top); put(SLOT.yoke, trim); put(SLOT.collar, trim); put(SLOT.number, top); put(SLOT.outline, top); put(SLOT.sleeve0, top); put(SLOT.pants, trousers); put(SLOT.pants0, trim); put(SLOT.shell, cap); put(SLOT.shellA, trim); put(SLOT.shoe, shoe);

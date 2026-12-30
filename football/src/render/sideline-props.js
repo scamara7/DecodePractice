@@ -41,10 +41,6 @@ function helmet(b) {
 }
 /** bone he wears it on, where and how it is turned there, the colour that the white parts of it take, and how it is built. */
 export const PROPS = {
-  headset: { bone: 'head', color: () => '#ffffff', make(b) {
-    for (let k = 0; k < 10; k++) { const p = (j) => { const a = (j / 10) * Math.PI; return [Math.cos(a) * 0.092, 0.095 + Math.sin(a) * 0.142, -0.004]; }; b.rod('#1a1c20', p(k), p(k + 1), 0.0085); }
-    for (const s of [-1, 1]) { b.tube('#16181b', s * 0.088, 0.085, 0.0, 0.036, 0.032, 0, 0, Math.PI / 2); b.tube('#5c6168', s * 0.106, 0.085, 0.0, 0.022, 0.008, 0, 0, Math.PI / 2); } b.rod('#1a1c20', [0.098, 0.07, 0.02], [0.05, 0.02, 0.118], 0.005); b.ball('#0f1012', 0.045, 0.018, 0.122, 0.014);
-  } },
   sheet: { bone: 'handR', at: [-0.10, 0.03, 0.05], turn: [0.5, 0.2, 0.35], color: () => '#ffffff', make(b) { // the laminated card with every call of the week
     b.box('#e9eaea', 0, 0, 0, 0.30, 0.004, 0.235); const tint = ['#c8473c', '#3c6fc8', '#d9b13a', '#58a15a', '#8b8f95', '#c98438'];
     for (const y of [-0.0026, 0.0026]) for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) { const x = -0.108 + c * 0.072, z = -0.078 + r * 0.076; b.box(tint[(c * 2 + r * 3) % 6], x, y, z - 0.030, 0.064, 0.0008, 0.010); b.box('#b9bcbe', x, y, z + 0.006, 0.060, 0.0006, 0.044); }

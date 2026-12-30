@@ -1,0 +1,40 @@
+// Does every shader fit into what a phone promises? WebGL 2 guarantees 16 pictures per stage, 15 vectors between corners
+// and pixels, 16 values per corner; the software renderer used here allows more and says nothing, a phone shows black men.
+//
+//   node tools/limits.mjs [--tier low,medium,high] [--weather clear,rain] [--time night,day]
+import { open } from './shoot.mjs';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
+const LIMIT = { pixel: 16, corner: 16, both: 32, vectors: 15, values: 16, flat: 0 };
+
+/** Runs in the page: what every program of the renderer really uses. */
+function measure() {
+  const gl = PL.app.renderer.getContext(), out = [], size = { [gl.FLOAT]: 1, [gl.FLOAT_VEC2]: 2, [gl.FLOAT_VEC3]: 3, [gl.FLOAT_VEC4]: 4, [gl.FLOAT_MAT3]: 9, [gl.FLOAT_MAT4]: 16, [gl.FLOAT_MAT2]: 4 };
+  const samplers = new Set([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_CUBE, gl.SAMPLER_2D_SHADOW, gl.SAMPLER_2D_ARRAY, gl.SAMPLER_2D_ARRAY_SHADOW, gl.SAMPLER_CUBE_SHADOW, gl.INT_SAMPLER_2D, gl.UNSIGNED_INT_SAMPLER_2D]);
+  const lengths = { float: 1, int: 1, uint: 1, vec2: 2, ivec2: 2, vec3: 3, ivec3: 3, vec4: 4, ivec4: 4, mat3: 12, mat4: 16 };
+  for (const p of PL.app.renderer.info.programs) {
+    const g = p.program; if (!gl.isProgram(g)) continue; const [vs, fs] = [p.vertexShader, p.fragmentShader].map((s) => gl.getShaderSource(s) || ''); const used = { pixel: [], corner: [] };
+    // what the preprocessor leaves over: enough of it to tell which stage reads a picture
+    const strip = (src) => { const defs = new Map(), out = [], stack = [true]; for (const l of src.split('\n')) { const m = /^\s*#\s*(define|undef|ifdef|ifndef|if|elif|else|endif)\b\s*(.*)$/.exec(l); if (!m) { if (stack.every(Boolean)) out.push(l); continue; } const [, k, r] = m; const val = (e) => { try { const x = e.replace(/\/\/.*$/, '').replace(/defined\s*\(?\s*(\w+)\s*\)?/g, (_, n) => (defs.has(n) || /^GL_|^__VERSION__/.test(n) ? '1' : '0')).replace(/\b[A-Za-z_]\w*\b/g, (n) => { const v = defs.get(n); return v === undefined || v === '' ? '0' : `(${v})`; }).replace(/\b[A-Za-z_]\w*\b/g, '0'); return !!Function(`return (${x})`)(); } catch { return true; } };
+      if (k === 'define') { if (stack.every(Boolean)) { const d = /^(\w+)(\([^)]*\))?\s*(.*)$/.exec(r); if (d && !d[2]) defs.set(d[1], d[3].trim()); out.push(l); } } else if (k === 'undef') defs.delete(r.trim()); else if (k === 'ifdef') stack.push(defs.has(r.trim())); else if (k === 'ifndef') stack.push(!defs.has(r.trim())); else if (k === 'if') stack.push(val(r)); else if (k === 'elif') { const was = stack.pop(); stack.push(was ? false : val(r)); } else if (k === 'else') stack.push(!stack.pop()); else stack.pop(); } return out.join('\n').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''); };
+    const V = strip(vs), F = strip(fs), n = gl.getProgramParameter(g, gl.ACTIVE_UNIFORMS); let corner = 0;
+    for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(g, i); if (!samplers.has(u.type)) continue; const name = u.name.replace(/\[.*$/, '').split('.').pop(), hit = (s) => (s.match(new RegExp(`\\b${name}\\b`, 'g')) || []).length > 1; const f = hit(F), v = hit(V); for (let k = 0; k < u.size; k++) { if (f) used.pixel.push(u.name); if (v) used.corner.push(u.name); if (!f && !v) used.pixel.push('?' + u.name); } }
+    for (let i = 0; i < gl.getProgramParameter(g, gl.ACTIVE_ATTRIBUTES); i++) { const a = gl.getActiveAttrib(g, i); corner += /^gl_/.test(a.name) ? 0 : a.type === gl.FLOAT_MAT4 ? 4 : a.type === gl.FLOAT_MAT3 ? 3 : 1; }
+    let floats = 0, vectors = 0, flat = 0; const seen = new Set(); for (const m of F.matchAll(/^\s*(flat\s+)?(?:varying|in)\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/gm)) for (const raw of m[3].split(',')) { const d = /(\w+)\s*(?:\[\s*(\w+)\s*\])?/.exec(raw.trim()); if (!d || seen.has(d[1]) || (F.match(new RegExp(`\\b${d[1]}\\b`, 'g')) || []).length < 2) continue; seen.add(d[1]); const k = (lengths[m[2]] || 4) * (d[2] ? parseInt(d[2]) || 1 : 1); floats += k; vectors += Math.ceil(k / 4); if (m[1]) flat++; }
+    out.push({ name: p.name || p.type, pixel: used.pixel.length, corner: used.corner.length, both: new Set([...used.pixel, ...used.corner]).size, vectors: Math.ceil(floats / 4), loose: vectors, values: corner, flat, pictures: used.pixel.join(' ') });
+  }
+  return { list: out, has: { pixel: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS), corner: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS), vectors: gl.getParameter(gl.MAX_VARYING_VECTORS) } };
+}
+
+const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 90000 }); let bad = 0; const worst = new Map();
+try {
+  await tab.waitForFunction('window.READY === true', null, { timeout: 60000 }); await tab.evaluate('PL.app.manual = true');
+  for (const tier of arg('tier', 'medium,low').split(',')) for (const weather of arg('weather', 'clear').split(',')) for (const time of arg('time', 'night').split(',')) {
+    await tab.evaluate(async ({ tier, weather, time }) => { const a = PL.app; await a.setSetting('tier', tier); a.setSetting('dynamicRes', false); a.quality.begin?.(0); a.bus.emit('startGame', { home: 'POR', away: 'ORL', userTeam: 0, time, weather, minutes: 4, difficulty: 'pro' }); await new Promise((r) => setTimeout(r, 300)); for (let i = 0; i < 100 && a.loading; i++) await new Promise((r) => setTimeout(r, 100)); a.update(1 / 60); a.render(1 / 60); await a.post.compile?.(); }, { tier, weather, time });
+    const { list, has } = await tab.evaluate(measure);
+    for (const p of list) { const over = Object.keys(LIMIT).filter((k) => p[k] > LIMIT[k]); const key = p.name + p.pixel + p.vectors; if (over.length) bad++; if (over.length || !worst.has(key)) { worst.set(key, 1); if (over.length || p.pixel > 11 || p.vectors > 11) console.log(`${over.length ? 'TOO MUCH ' + over.join('+') : 'fits'}  ${tier} ${weather} ${time}  ${p.name}: ${p.pixel} pictures per pixel, ${p.corner} per corner, ${p.vectors} vectors (${p.loose} loose), ${p.values} values${p.flat ? `, ${p.flat} flat` : ''}\n    ${p.pictures}`); } }
+    console.log(`${tier} ${weather} ${time}: ${list.length} programs, this renderer allows ${JSON.stringify(has)}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+} catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }
+if (errors.length) { console.log('page errors', errors.length, errors.slice(0, 6).map((x) => x.slice(0, 700)).join('\n')); bad++; }
+await close(); console.log(bad ? `${bad} to repair` : 'everything fits'); process.exit(bad ? 1 : 0);

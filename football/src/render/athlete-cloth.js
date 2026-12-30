@@ -202,7 +202,7 @@ void paintSock(inout Paint o, inout Where w) {
   int style = int(gear.w + 0.5); vec3 shoe = slot(${SLOT.shoe}).rgb;
   if (style == 1) o.color = mix(o.color, vec3(0.76), above(u, 0.735));
   o.color *= 1.0 - 0.16 * near * (0.5 + 0.5 * sin(v * 2400.0));
-  if (style == 2) { float bare = 1.0 - above(u, 0.760); o.color = mix(mix(vec3(0.76), base.rgb, step(0.5, seed)), skin.rgb * mix(0.90, 1.08, noise3(p * 30.0)), bare); o.rough = mix(o.rough, 0.46, bare); o.sheen *= 1.0 - bare; o.skin = bare; }
+  if (style == 2) { float bare = 1.0 - above(u, 0.760); o.color = mix(vec3(0.76), base.rgb, step(0.5, seed)); bareLeg(o, q0, skin, bare); }
   if (style == 3) { float wrap = above(u, 0.800); o.color = mix(o.color, vec3(0.74) * (1.0 - 0.2 * smoothstep(0.8, 1.0, abs(sin(u * 240.0 + v * 30.0)))), wrap); }
   soil = 0.7;
   ${SHUT}
@@ -276,6 +276,4 @@ void paintCleat(inout Paint o, inout Where w) {
   ${SHUT}
 }
 
-// The headset of a coach
-void paintHeadset(inout Paint o, inout Where w) { o.color = vec3(0.018); o.rough = 0.38; }
 `;

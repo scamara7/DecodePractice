@@ -74,7 +74,7 @@ export class Atlas {
   }
 
   /** What athlete-head.js reads. */
-  get uniforms() { return { uFaces: { value: this.faces }, uHair: { value: this.hair }, uHeads: { value: this.heads }, uRelief: { value: this.relief }, uMarks: { value: this.marks }, uWords: { value: this.words }, uLogos: { value: this.logos } }; }
+  get uniforms() { return { uFaces: { value: this.faces }, uHair: { value: this.hair }, uHeads: { value: this.heads }, uRelief: { value: this.relief }, uMarks: { value: this.marks }, uArms: { value: this.arms }, uInk: { value: this.ink }, uWords: { value: this.words }, uLogos: { value: this.logos } }; }
 
   async load(base) {
     const font = new FontFace('PL Archivo', `url(${new URL('../ui/archivo.woff2', base)})`, { weight: '100 900', stretch: '62% 125%' });
@@ -82,8 +82,8 @@ export class Atlas {
     this.font = (ok ? '"PL Archivo", ' : '') + '"Arial Narrow", Arial, sans-serif';
     TEAMS.forEach((t, i) => this.write(this.words, i, t.nick.toUpperCase()));
     const picture = async (name) => { const t = await new THREE.TextureLoader().loadAsync(new URL(name, base).href); t.anisotropy = 4; return t; };
-    [this.faces, this.hair, this.heads, this.relief, this.marks] = await Promise.all([picture('faces.webp'), picture('hair.webp'), picture('heads.webp'), picture('helmet-relief.webp'), picture('helmet-marks.webp'), this.drawLogos(), this.loadDigits(new URL('../look/digits.webp', base))]);
-    this.faces.colorSpace = THREE.SRGBColorSpace; this.faces.flipY = this.hair.flipY = this.heads.flipY = false;
+    [this.faces, this.hair, this.heads, this.relief, this.marks, this.arms, this.ink] = await Promise.all([picture('faces.webp'), picture('hair.webp'), picture('heads.webp'), picture('helmet-relief.webp'), picture('helmet-marks.webp'), picture('arms.webp'), picture('ink.webp'), this.drawLogos(), this.loadDigits(new URL('../look/digits.webp', base))]);
+    this.faces.colorSpace = THREE.SRGBColorSpace; this.faces.flipY = this.hair.flipY = this.heads.flipY = this.arms.flipY = this.ink.flipY = false;
     this.heads.minFilter = this.heads.magFilter = THREE.NearestFilter; this.heads.generateMipmaps = false;      // numbers, not a picture
     return this;
   }
@@ -136,5 +136,5 @@ export class Atlas {
     t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.premultiplyAlpha = true;
   }
 
-  dispose() { for (const t of [this.digits, this.names, this.words, this.logos, this.faces, this.hair, this.heads, this.relief, this.marks]) t?.dispose(); }
+  dispose() { for (const t of [this.digits, this.names, this.words, this.logos, this.faces, this.hair, this.heads, this.relief, this.marks, this.arms, this.ink]) t?.dispose(); }
 }

@@ -28,7 +28,7 @@ export const SLOT = {
   hair: 23,      // hair, sweat 0..1
   figure: 24,    // lean weight, heavy weight, part switches, kind (0 player 1 official 2 coach)
   logo: 25,      // atlas cell u v w h, w = 0 without a mark
-  extra: 26,     // name row v, seed 0..1, eye black, tint of the visor
+  extra: 26,     // name row v, seed 0..1, 1 eye black + 2 plaster on the nose, tint of the visor
   build: 27,     // belly, thick limbs, neck, hair that stands off the head in metres
   face: 28,      // jaw, nose, chin, cheeks: -1..1, moved in the vertex shader
   gear: 29,      // left arm, right arm (ARM below), knees (0 none 1 brace 2 sleeve), socks (0 as designed 1 white below 2 worn low 3 taped shoes)
@@ -59,12 +59,12 @@ const CAGE = { QB: 1, K: 1, P: 1, WR: 2, CB: 2, FS: 2, SS: 4, HB: 4, FB: 4, TE: 
 /** What a man wears on an arm. */
 export const ARM = { bare: 0, sleeve: 1, elbow: 2, wrist: 3, fore: 4, biceps: 5, tape: 6, card: 7 };
 // Beards by number: 0 none, 1 stubble, 2 full, 3 around the mouth, 4 moustache.
-const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4 }, VOLUME = [0, 0.005, 0.009, 0.028, 0.004];      // how far it stands off, metres
+const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4, locks: 5, rows: 6 }, VOLUME = [0, 0.011, 0.009, 0.030, 0.006, 0.007, 0.003];      // how far it stands off, metres
 
 /** Switches for whole parts, packed into figure.z as bits. */
-export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8 };
+export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, headset: 16, open: 32 };
 
-const SKIN = ['#E8C2A8', '#D4A585', '#BA8C6A', '#97704F', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
+const SKIN = ['#DDB195', '#C99A78', '#B08260', '#93694A', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
 const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
 const KIND = { player: 0, official: 1, coach: 2 };
 
@@ -75,7 +75,7 @@ const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return
 
 export class LookTable {
   constructor(people, atlas) {
-    this.data = new Float32Array(people * SLOTS * 4); this.atlas = atlas;
+    this.data = new Float32Array(people * SLOTS * 4); this.atlas = atlas; this.hair = new Uint8Array(people); this.marks = new Float32Array(people);      // hair: 1 = stands on a bare head, 2 = locks
     this.texture = new THREE.DataTexture(this.data, SLOTS, people, THREE.RGBAFormat, THREE.FloatType);
     this.texture.needsUpdate = true;
   }
@@ -100,7 +100,7 @@ export class LookTable {
     put(SLOT.plate, base, Math.max(0, cell));
     put(SLOT.word, [H.mask, s[0]?.[0], s[1]?.[0], light ? '#101113' : '#F2F2EF'].filter(Boolean).sort((x, y) => Math.abs(bright(y) - bright(base)) - Math.abs(bright(x) - bright(base)))[0], look.number == null ? -1 : 0);
     const men = MEN[Math.min(3, Math.floor(Math.max(0, Math.min(0.999, look.skin ?? seed)) * 4))], broad = men.filter((m) => BROAD.includes(m)), few = look.bulk > 0.62 && broad.length > 1 ? broad : men;
-    raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, 0.10 + 0.35 * rnd(22));
+    raw(SLOT.head, look.face ?? few[Math.floor(rnd(23) * few.length)], CAGE[look.pos] || (look.bulk > 0.62 ? 8 : [1, 2, 4][Math.floor(rnd(21) * 2.99)]), 0, this.marks[i] = 0.06 + 0.30 * rnd(22) + (look.bulk > 0.62 ? 0.12 : 0));
 
     if (kind === 0) {
       put(SLOT.jersey, J.base, J.yoke ? 1 : 0); put(SLOT.yoke, J.yoke || J.base, Math.max(0, cell)); put(SLOT.collar, J.collar || J.base);
@@ -147,22 +147,23 @@ export class LookTable {
 
     // bulk 0 lean, 0.4 athletic, 1 lineman: the mesh is the athletic man plus a share of one of two differences
     const bulk = Math.max(0, Math.min(1, kind === 2 ? 0.35 + 0.6 * rnd(27) : look.bulk ?? 0.4)), lean = Math.max(0, 1 - bulk / 0.4), heavy = Math.max(0, (bulk - 0.4) / 0.6);
-    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor && rnd(32) < 0.55 ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0);
+    const parts = (kind === 0 && !hat ? PARTS.helmet : 0) | (kind === 0 && !hat && look.visor && rnd(32) < 0.55 ? PARTS.visor : 0) | (kind === 0 && look.towel ? PARTS.towel : 0) | (kind && look.cap !== false && (kind === 1 || seed < 0.75) ? PARTS.cap : 0) | (kind === 2 && look.cap !== false && (look.headset ?? rnd(29) < 0.65) ? PARTS.headset : 0) | (look.strap === 'open' ? PARTS.open : 0);
     raw(SLOT.figure, lean, heavy, parts, kind);
-    this.style(raw, look, { kind, bulk, sleeves, vain, rnd, tone: tone / (SKIN.length - 1) });
+    const hair = this.style(raw, look, { kind, bulk, sleeves, vain, rnd, tone: tone / (SKIN.length - 1) }), bare = !(parts & (PARTS.helmet | PARTS.cap));
+    this.hair[i] = hair === HAIR.locks ? 2 : bare && VOLUME[hair] > 0.004 ? 1 : 0;
 
     if (kind === 1 || cell < 0) raw(SLOT.logo, 0, 0, 0, 0);
     else raw(SLOT.logo, (cell % LOGO.cols) / LOGO.cols, Math.floor(cell / LOGO.cols) / LOGO.rows, 1 / LOGO.cols, 1 / LOGO.rows);
     const name = kind === 0 && look.name && !u.practice ? String(look.name) : '';
     d[row + SLOT.collar * 4 + 3] = name ? this.atlas.drawName(i, name) : 0;
-    raw(SLOT.extra, i, seed, kind === 0 && seed > 0.62 ? 1 : 0, typeof look.visor === 'number' ? look.visor : 1);
+    raw(SLOT.extra, i, seed, kind ? 0 : (seed > 0.62 ? 1 : 0) + (look.nose ?? rnd(28) < 0.10 ? 2 : 0), typeof look.visor === 'number' ? look.visor : 1);
     this.texture.needsUpdate = true;
   }
 
   /** Everything about a man that is his own and not his team's: build, face, beard, tape, sleeves, braces. */
   style(raw, look, { kind, bulk, sleeves, vain, rnd, tone }) {
     const pos = look.pos || '', line = bulk > 0.62 && kind === 0, qb = pos === 'QB', age = kind ? 0.5 : 0;
-    const hair = pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.16 + age * 0.2, HAIR.short, 0.27, HAIR.fade, 0.32 - age * 0.3, HAIR.afro, 0.25 - age * 0.3, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
+    const hair = HAIR[look.hair] ?? pick(rnd(17), tone > 0.4 ? [HAIR.shaved, 0.13 + age * 0.2, HAIR.short, 0.22, HAIR.fade, 0.27 - age * 0.3, HAIR.afro, kind ? 0 : 0.12, HAIR.locks, kind ? 0 : line ? 0.10 : 0.20, HAIR.rows, kind ? 0 : 0.10, HAIR.thin, age * 0.4] : [HAIR.shaved, 0.08 + age * 0.2, HAIR.short, 0.54, HAIR.fade, 0.30 - age * 0.4, HAIR.thin, 0.08 + age * 0.3]);
     // a hundred and forty kilos sit on the belly of one lineman and in the legs of the next
     const fat = clamp01((bulk - 0.42) / 0.5);
     raw(SLOT.build, kind ? clamp01(rnd(2) * 1.3 - 0.35) * 0.7 : fat * (0.45 + 0.75 * rnd(2)), fat * (0.6 + 0.5 * rnd(3)), kind ? 0.2 * rnd(4) : 0.25 + 0.75 * fat * (0.6 + 0.5 * rnd(4)), VOLUME[hair] * (0.7 + 0.6 * rnd(26)));
@@ -181,10 +182,11 @@ export class LookTable {
     const beard = pick(rnd(16), kind === 1 ? [0, 0.8, 1, 0.2] : tone > 0.4 ? [0, 0.18, 1, 0.24, 2, 0.32, 3, 0.18, 4, 0.08] : [0, 0.28, 1, 0.30, 2, 0.30, 3, 0.07, 4, 0.05]);
     const tee = kind ? 0 : rnd(18) < 0.62 ? 1 : 0, ink = kind || rnd(19) > 0.5 ? 0 : 0.5 + rnd(20) * 0.5;
     raw(SLOT.wear, look.grass || 0, look.mud || 0, ink, beard + 8 * hair + 64 * tee);
+    return hair;
   }
 
-  /** Stains of one man, 0..1 each. */
-  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; this.texture.needsUpdate = true; }
+  /** Stains of one man, 0..1 each; his helmet collects marks with them. */
+  soil(i, grass, mud) { const o = (i * SLOTS + SLOT.wear) * 4, d = this.data; if (Math.abs(d[o] - grass) + Math.abs(d[o + 1] - mud) < 0.004) return; d[o] = grass; d[o + 1] = mud; const h = (i * SLOTS + SLOT.head) * 4; d[h + 3] = Math.min(0.80, this.marks[i] + 0.5 * grass); this.texture.needsUpdate = true; }
 
   dispose() { this.texture.dispose(); }
 }

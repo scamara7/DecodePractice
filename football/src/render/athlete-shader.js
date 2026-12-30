@@ -8,7 +8,7 @@ import { clothPaint } from './athlete-cloth.js';
 import { foldPaint } from './athlete-folds.js';
 import { TEXELS } from './athlete-rig.js';
 import { looseCloth } from './athlete-mesh.js';
-import { headPaint } from './athlete-head.js';
+import { headPaint, HAND } from './athlete-head.js';
 
 
 /** Skinning, body type and part switches. Shared by the visible material and the shadow material. */
@@ -26,7 +26,7 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   vec4 b = texelFetch(uLook, ivec2(${SLOT.build}, who), 0);
   float side = p.x < 0.0 ? -1.0 : 1.0; vec3 q = vec3(abs(p.x), p.yz);
   const vec3 A0 = ${v3(header.joints.arm[0])}, A1 = ${v3(header.joints.arm[1])}, A2 = ${v3(header.joints.arm[2])}, L0 = ${v3(header.joints.leg[0])}, L1 = ${v3(header.joints.leg[1])}, L2 = ${v3(header.joints.leg[2])};
-  bool head = part == ${paint.SKIN} && aPaint.y < -5000.0, trunk = part == ${paint.JERSEY} || part == ${paint.PANTS} || part == ${paint.BELT} || part == ${paint.SHIRT} || part == ${paint.SLACKS} || part == ${paint.TOWEL};
+  bool scalp = part == ${paint.HAIR}, head = scalp || part == ${paint.SKIN} && aPaint.y < -5000.0, trunk = part == ${paint.JERSEY} || part == ${paint.PANTS} || part == ${paint.BELT} || part == ${paint.SHIRT} || part == ${paint.SLACKS} || part == ${paint.TOWEL};
   if (trunk) {
     float inside = 1.0 - smoothstep(0.215, 0.27, q.x - max(1.12 - q.y, 0.0) * 0.6), front = smoothstep(-0.10, 0.07, p.z), g = bellyAt(p.y) * inside * b.x;
     vec2 d = normalize(vec2(p.x * 0.85, p.z + 0.045)); float far = mix(0.010, 0.040, front);
@@ -49,7 +49,8 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     int man = int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).x + 0.5) * 2, k = head ? int(aPaint.z + 0.5) : p.x > 0.0 ? 0 : 1; bool shod = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.helmet}) != 0;
     vec3 d = (texelFetch(uHeads, ivec2(k, man), 0).rgb * 255.0 - 128.0) * ${f(0.032 / 127)};
     if (shod && head) d *= 1.0 - 0.6 * smoothstep(1.692, 1.672, p.y) * smoothstep(0.06, 0.09, p.z);         // the cup of the strap holds the chin
-    p += d; if (!head) return;
+    bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
+    p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; if (!head) return;      // one cap fits every skull
     n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); if (!shod) athSky = texelFetch(uHeads, ivec2(k, 24), 0).r;
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
@@ -60,26 +61,50 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     p.x *= 1.0 + 0.30 * f.y * nose; p.z += (0.004 - 0.0045 * f.y) * nose;
     float chin = smoothstep(1.682, 1.655, y) * smoothstep(0.035, 0.075, p.z);
     p.z += 0.0055 * f.z * chin; p.y -= 0.0060 * (f.z + 0.4 * f.w) * chin;
+    p.y += (0.0022 + 0.0008 * f.w) * smoothstep(0.010, 0.026, q.x) * (1.0 - smoothstep(0.030, 0.046, q.x)) * smoothstep(1.680, 1.692, y) * (1.0 - smoothstep(1.697, 1.712, y)) * smoothstep(0.05, 0.08, p.z);      // the scans pull their mouths down
     p.z += 0.0035 * f.z * smoothstep(1.752, 1.766, y) * (1.0 - smoothstep(1.775, 1.795, y)) * smoothstep(0.07, 0.10, p.z);      // brow
     if ((int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.helmet | PARTS.cap}) == 0 && b.w > 0.0) {
       float line = mix(1.700, 1.836, smoothstep(-0.03, 0.095, athBind.z)), hair = smoothstep(line, line + 0.012 + b.w * 1.4, athBind.y) * (1.0 - smoothstep(0.074, 0.080, q.x) * (1.0 - smoothstep(1.785, 1.80, athBind.y)));
-      p += normalize(vec3(p.x, (y - 1.76) * 1.05, p.z - 0.005)) * hair * b.w * (1.0 + 0.10 * sin(p.x * 260.0) * sin(p.y * 230.0) * sin(p.z * 250.0));
+      float t = aPaint.y * 1e-4; p += normalize(vec3(p.x, (y - 1.76) * 1.05, p.z - 0.005)) * (scalp ? hair * b.w * mix(0.50, 1.15, t) + 0.0012 * t : hair * b.w * 0.55);      // the layers of the hair stand on what the head keeps of it
     }
   }
 }
 ${looseCloth(paint)}
+${HAND}
+// The skeleton bends all fingers alike and in two places. A hand at rest closes from the little finger on, and every finger bends at its last joint too.
+void relax(inout vec3 p, inout vec3 n, int who) {
+  float side = p.x < 0.0 ? -1.0 : 1.0; vec3 h = (vec3(abs(p.x), p.yz) - WRIST) * HAND_AXES; float t = clamp((h.x - 0.09) / 0.08, 0.0, 1.0); if (h.x < 0.096 || h.z > 0.066) return;
+  float ring = step(mix(-0.021, -0.036, t), h.z), middle = step(mix(0.0005, -0.007, t), h.z), index = step(mix(0.0267, 0.0337, t), h.z);
+  vec4 a = mix(vec4(0.1023, 0.1161, -0.0190, -0.0250), mix(vec4(0.1238, 0.1440, -0.0180, -0.0260), mix(vec4(0.1333, 0.1578, -0.0215, -0.0310), vec4(0.1227, 0.1430, -0.0220, -0.0310), index), middle), ring);      // both joints: along and up
+  int hand = (side > 0.0 ? ${header.bones.indexOf('handL')} : ${header.bones.indexOf('handR')}) * 3, far = (side > 0.0 ? ${header.bones.indexOf('fingers2L')} : ${header.bones.indexOf('fingers2R')}) * 3; vec3 ax = HAND_AXES[0] * vec3(side, 1.0, 1.0), ay = HAND_AXES[1] * vec3(side, 1.0, 1.0); float closed = 0.0;
+  for (int i = 0; i < 3; i++) closed -= dot(texelFetch(uBones, ivec2(far + i, who), 0).xyz, ax) * dot(texelFetch(uBones, ivec2(hand + i, who), 0).xyz, ay);
+  float own = fract(texelFetch(uLook, ivec2(${SLOT.extra}, who), 0).y * 37.0 + side * 0.21), k = (0.50 - 0.13 * (ring + middle + index) + 0.16 * (own - 0.5)) * (1.0 - smoothstep(0.02, 0.45, closed));      // a hand around the ball needs no help
+  vec3 m = vec3(n.x * side, n.yz) * HAND_AXES;
+  for (int j = 1; j >= 0; j--) {
+    float w = (j == 1 ? 0.75 : 1.0) * k * smoothstep(-0.006, 0.006, h.x - a[j]), c = cos(w), s = sin(w); vec2 o = vec2(a[j], a[j + 2]), q = h.xy - o; h.xy = o + vec2(q.x * c + q.y * s, q.y * c - q.x * s); m.xy = vec2(m.x * c + m.y * s, m.y * c - m.x * s);
+  }
+  p = HAND_AXES * h + WRIST; p.x *= side; n = HAND_AXES * m; n.x *= side;
+}
+// The strap of a helmet nobody plays in: undone on the left, it hangs from the right ear. Unrolled around the cup first, then dropped.
+vec3 swing(vec3 v, vec3 a, float w) { return v * cos(w) + cross(a, v) * sin(w) + a * dot(a, v) * (1.0 - cos(w)); }
+void unbutton(inout vec3 p, inout vec3 n) {
+  const vec3 CUP = vec3(0.034, 1.660, 0.136), EAR = vec3(-0.090, 1.674, 0.102), UP = vec3(0.0, 1.0, 0.0), DROP = vec3(-0.306, 0.0, 0.952);
+  float w = -1.75 * smoothstep(-0.004, 0.012, p.x - CUP.x); p = CUP + swing(p - CUP, UP, w); n = swing(n, UP, w);
+  w = 1.35 * smoothstep(-0.012, 0.016, p.x - EAR.x + 0.4 * (p.z - EAR.z)); p = EAR + swing(p - EAR, DROP, -w); n = swing(n, DROP, -w);
+}
 void athlete() {
   int who = int(aWho.x + 0.5);
   vec4 figure = texelFetch(uLook, ivec2(${SLOT.figure}, who), 0);
   int part = int(aPaint.x + 0.5), on = int(figure.z + 0.5);
   bool hidden = ((part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP}) && (on & ${PARTS.helmet}) == 0)
-    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5) || (part == ${paint.BULL} && figure.w < 1.5)
+    || (part == ${paint.VISOR} && (on & ${PARTS.visor}) == 0) || (part == ${paint.TOWEL} && (on & ${PARTS.towel}) == 0) || (part == ${paint.CAP} && (on & ${PARTS.cap}) == 0) || (part == ${paint.HEADSET} && (on & ${PARTS.headset}) == 0) || (part == ${paint.LOCKS} && aPaint.z > 9000.0 && (on & ${PARTS.helmet | PARTS.cap}) != 0) || (part == ${paint.BELT} && aPaint.y > 5000.0 && figure.w > 0.5)
     || (part == ${paint.MASK} && (int(aPaint.y * 0.01 + 0.5) & int(texelFetch(uLook, ivec2(${SLOT.head}, who), 0).y + 0.5)) == 0);      // wires of other cages
   athBind = position.xyz * ${f(header.reach)} + vec3(${header.centre.map(f).join(', ')});
   vec3 p = athBind + (aLean.xyz * figure.x + aHeavy.xyz * figure.y) * ${f(header.morph)}, n = normal;
   if (figure.w > 0.5 || part != ${paint.SHELL}) grow(p, n, who, part);
+  if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);
   loose(p, n, who, part);
-  athTurn = n;
+  athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];
@@ -153,6 +178,7 @@ vec3 tilt(vec3 n, vec3 at, float h, vec2 extra) {
 ${foldPaint(J)}
 // From the modelling pose to the camera's view, for things that sit on the head.
 vec3 withHead(vec3 n) { vec3 r; for (int k = 0; k < 3; k++) r[k] = dot(texelFetch(uBones, ivec2(${head} + k, vId.y), 0).xyz, n); return normalize(mat3(viewMatrix) * r); }
+void bareLeg(inout Paint o, vec3 q, vec4 skin, float k);
 ${clothPaint(P, J)}
 ${headPaint(P, head)}
 void uniformPaint(inout Paint o) {
@@ -166,11 +192,15 @@ void uniformPaint(inout Paint o) {
   int bits = int(wear.a + 0.5);
 
   Where w = Where(p, bn, q0, u, v, side, ax, seed, near, 0.0, 0.0, skin, gear, wear, part, bits, bits & 7, (bits >> 3) & 7);
+  #ifdef HAIR_MESH
+  if (part == ${P.HAIR}) paintHair(o, w); else paintLocks(o, w);
+  #else
   if (part == ${P.SKIN}) paintSkin(o, w); else if (part == ${P.JERSEY}) paintJersey(o, w); else if (part == ${P.PANTS} || part == ${P.SLACKS}) paintPants(o, w);
   else if (part == ${P.SOCK}) paintSock(o, w); else if (part == ${P.SHOE}) paintCleat(o, w); else if (part == ${P.SHELL}) paintShell(o, w);
   else if (part == ${P.MASK}) paintMask(o, w); else if (part == ${P.STRAP}) paintStrap(o, w); else if (part == ${P.VISOR}) paintVisor(o, w);
   else if (part == ${P.BELT}) paintBelt(o, w); else if (part == ${P.EYE}) paintEye(o, w); else if (part == ${P.TOWEL}) paintTowel(o, w);
-  else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w); else if (part == ${P.BULL}) paintHeadset(o, w);
+  else if (part == ${P.CAP}) paintCap(o, w); else if (part == ${P.SHIRT}) paintShirt(o, w); else if (part == ${P.HEADSET}) paintHeadset(o, w);
+  #endif
   float soil = w.soil, spot = w.spot;
 
   // grass and mud: caught on the parts that hit the ground first, more with every fall
@@ -195,9 +225,10 @@ const skinned = {
 };
 const swap = (source, table) => Object.entries(table).reduce((s, [a, b]) => { if (!s.includes(a)) throw new Error(`three.js shader has no ${a}`); return s.replace(a, b); }, source);
 
-/** Material for the picture. uniforms is shared by all levels of detail. */
-export function athleteMaterial(header, uniforms) {
+/** Material for the picture. uniforms is shared by all levels of detail. hair: the same for the meshes of hair, the only ones with holes. */
+export function athleteMaterial(header, uniforms, hair = false) {
   const P = header.paint, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: THREE.DoubleSide });   // both sides: a lifted arm shows the inside of the jersey
+  if (hair) m.defines.HAIR_MESH = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = swap(s.vertexShader, {
@@ -219,11 +250,16 @@ export function athleteMaterial(header, uniforms) {
         float sky = clamp(vPaint.z, 0.0, 1.0) * pt.open;      // at the rim of a triangle the four samples of a pixel reach past its corners
         reflectedLight.indirectDiffuse *= mix(sky, 1.0, 0.10); reflectedLight.indirectSpecular *= sky * sky; reflectedLight.directDiffuse *= mix(1.0, sky, 0.45); reflectedLight.directSpecular *= mix(1.0, sky, 0.6);
         // lacquer over metal flakes: a second, sharp reflection of the lamps and the bowl
+        #ifdef USE_ENVMAP
         if (pt.coat > 0.0) { vec3 smooth_ = normalize(mix(normalize(vNormal), normal, 0.35)); reflectedLight.indirectSpecular += getIBLRadiance(geometryViewDir, smooth_, 0.05) * (0.04 + 0.96 * pow(1.0 - saturate(dot(smooth_, geometryViewDir)), 5.0)) * pt.coat * sky; }
+        #endif
         float facing = saturate(dot(normal, geometryViewDir)), rim = pow(1.0 - facing, 3.0);
         // cloth fibres catch light at a glancing angle; skin lets a little red through where light falls off
         reflectedLight.indirectDiffuse += (reflectedLight.directDiffuse * 0.8 + reflectedLight.indirectDiffuse) * rim * pt.sheen;
         reflectedLight.indirectDiffuse += reflectedLight.indirectDiffuse * vec3(0.16, 0.04, 0.02) * pt.skin;
+        #ifdef HAIR_MESH
+        reflectedLight.directSpecular *= 0.30; reflectedLight.indirectSpecular *= 0.40;      // hairs shade each other
+        #endif
         #if NUM_DIR_LIGHTS > 0
         if (pt.skin > 0.0) for (int i = 0; i < NUM_DIR_LIGHTS; i++) {      // light wanders through skin: past the edge of the shadow it is still there, and red
           float l = dot(normal, directionalLights[i].direction); vec3 far = vec3(0.25, 0.11, 0.07);

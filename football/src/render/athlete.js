@@ -68,7 +68,7 @@ export class AthleteRenderer {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
       uFolds: { value: assets.folds }, uPeople: { value: PEOPLE }, uDetail: { value: 1 }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
-    this.material = athleteMaterial(assets.header, this.uniforms);
+    this.material = athleteMaterial(assets.header, this.uniforms); this.hairMaterial = athleteMaterial(assets.header, this.uniforms, true);
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
     this.visible = new Uint8Array(max); this.posed = new Uint8Array(max); this.kind = new Array(max).fill('player');
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
@@ -78,6 +78,7 @@ export class AthleteRenderer {
     this.meshes = {}; this.shadows = {};
     for (const [kind, levels] of Object.entries(assets.levels)) {
       this.meshes[kind] = levels.map((shared, l) => this.addMesh(`${kind} ${l}`, shared, false));
+      if (kind === 'hair' || kind === 'locks') continue;
       this.shadows[kind] = levels.slice(1).map((shared, l) => this.addMesh(`${kind} shadow ${l + 1}`, shared, true));
     }
     this.meshes.fine = [];
@@ -87,7 +88,7 @@ export class AthleteRenderer {
   }
 
   addMesh(name, shared, shadowOnly) {
-    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, this.material);
+    const g = crowdGeometry(shared, PEOPLE), m = new THREE.Mesh(g, /^(hair|locks)/.test(name) ? this.hairMaterial : this.material);
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
     m.userData.count = 0; m.userData.triangles = shared.triangles;
     if (shadowOnly) {
@@ -100,7 +101,7 @@ export class AthleteRenderer {
     return m;
   }
 
-  /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet }. */
+  /** look = { kind, team, kit, number, name, skin, height, bulk, sleeves, visor, towel, dirt, sweat, helmet, strap: 'open', hair, nose }. */
   setLook(i, look) {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
     const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
@@ -176,6 +177,7 @@ export class AthleteRenderer {
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l;
       if (l === 0 && px > b.fine && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i, px); else this.put(this.meshes[this.kind[i]][l], i, px);
+      const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i, px); else if (hair && !l) this.put(this.meshes.hair[0], i, px);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
     for (const k in this.meshes) for (const m of this.meshes[k]) {
@@ -191,6 +193,6 @@ export class AthleteRenderer {
 
   dispose() {
     for (const set of [this.meshes, this.shadows]) for (const k in set) for (const m of set[k]) m.geometry.dispose();
-    this.material.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
+    this.material.dispose(); this.hairMaterial.dispose(); this.depthMaterial.dispose(); this.boneTexture.dispose(); this.looks.dispose(); this.group.removeFromParent();
   }
 }

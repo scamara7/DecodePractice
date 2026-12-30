@@ -275,7 +275,7 @@ def scalp(view):
     rng = np.random.default_rng(5)
     wob = gaussian_filter(rng.normal(0, 1, y.shape), 2.5)
     wob *= 0.0009 / wob.std()
-    line = np.interp(a, [0, 0.40, 0.62, 0.72, 0.95, 1.12, 1.20, 1.34, 1.42, 1.55, 1.90, 2.10, 2.40, np.pi], [1.8350, 1.8365, 1.8380, 1.8260, 1.8120, 1.8000, 1.7760, 1.7560, 1.7540, 1.7950, 1.7900, 1.7300, 1.6880, 1.6740])
+    line = PT.hairline(a)
     edge = ramp(y - line + wob, -0.0008, 0.0022)
     low = np.interp(a, [0, 0.62, 0.95, 1.30, 1.9, 2.4, np.pi], [1.70, 1.70, 1.780, 1.768, 1.752, 1.728, 1.722])
     fade = edge * (0.06 + 0.94 * ramp(y, low, low + 0.050))
@@ -335,6 +335,11 @@ def numbers(levels):
     return np.clip(np.round(img), 0, 255).astype(np.uint8)
 
 
+def scalp_layer():
+    v = PT.cached('hair').levels[0][0]
+    return (v[:len(v) // PT.LAYERS],)
+
+
 def main(folder):
     uv = PT._body['uv']
     view = View(CELL)
@@ -344,7 +349,7 @@ def main(folder):
     save = lambda name, a, **kw: (Image.fromarray(a).save(os.path.join(folder, name), method=6, **kw), print(name, a.shape, os.path.getsize(os.path.join(folder, name))))
     save('faces.webp', np.round(srgb(sheet / 2) * 255).astype(np.uint8), quality=86)
     save('hair.webp', np.round(np.concatenate([beards(view), scalp(view), relief(view)], 1) * 255).astype(np.uint8), quality=88)
-    save('heads.webp', numbers(PT.cached('head').levels), lossless=True, exact=True)
+    save('heads.webp', numbers(PT.cached('head').levels + [scalp_layer()]), lossless=True, exact=True)
 
 
 if __name__ == '__main__':

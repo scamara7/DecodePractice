@@ -123,7 +123,7 @@ export function createCity({ shared, home, fine = true }) {
           float rough = vnoise(vPos.xy * .05) * .6 + vnoise(vec2(vPos.x * .16, vPos.y * .22)) * .4, cap = smoothstep(uSnow - 12., uSnow + 26., vPos.y + (rough - .5) * 60. + n.y * 14.); col = mix(mix(col, vec3(.20, .17, .15), smoothstep(.55, .80, rough) * .7 + smoothstep(uSnow * .5, uSnow, vPos.y) * .5), vec3(.80, .84, .90), cap); col *= .75 + .5 * rough;
         } else if (kind == ${KIND.leaf}) { col *= .55 + .7 * vnoise(vPos.xz * .9 + vPos.y * 1.3); sun *= .7; sky *= .8; }
         else if (kind == ${KIND.ground}) { vec2 street = abs(fract(vPos.xz / 62.) - .5); float road = smoothstep(.44, .46, max(street.x, street.y)); col *= .7 + .5 * vnoise(vPos.xz * .06); col = mix(col, vec3(.075), road); glow += vec3(1., .72, .40) * road * .10 * uDark; }
-        else if (kind == ${KIND.plain}) { col *= .88 + .16 * vnoise(vPos.xz * .4 + vPos.y * .15); shine = seed > .8 ? .5 : 0.; glow += col * vec3(1., .86, .68) * .42 * uDark * smoothstep(190., 10., vPos.y) * (1. - .85 * max(0., n.y));   // floodlit from the ground }
+        else if (kind == ${KIND.plain}) { col *= .88 + .16 * vnoise(vPos.xz * .4 + vPos.y * .15); shine = seed > .8 ? .5 : 0.; glow += col * vec3(1., .86, .68) * .42 * uDark * smoothstep(190., 10., vPos.y) * (1. - .85 * max(0., n.y)); }   // floodlit from the ground
         else {
           // a wall of floors: what the glass shows is the sky by day and the rooms by night
           bool glass = kind == ${KIND.glass}, bands = kind == ${KIND.bands}, mill = kind == ${KIND.mill};

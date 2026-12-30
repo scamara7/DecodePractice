@@ -68,7 +68,8 @@ export class Show {
   }
   closing() {
     const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
-    this.play('final', [{ dur: 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => { if (h > v) app.world.react?.('win', { team: 0 }); this.sweep(2.4); } }, best && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
+    // (after a quick game the man who decided it stands on the page that follows)
+    this.play('final', [{ dur: s.settings.quick ? 2.4 : 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => { if (h > v) app.world.react?.('win', { team: 0 }); this.sweep(2.4); } }, best && !s.settings.quick && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
   }
   /** The stands answer: noise on third down when the home side defends, a roar for a big play or a hit, clapping for a first down. */
   crowd(g) {

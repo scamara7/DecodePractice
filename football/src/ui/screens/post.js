@@ -1,11 +1,58 @@
-// The box score: the line, the two teams against each other, what only this game can measure, and the men.
-import { node, refs, htmlCell, textCell, esc, clockText, quarterText, fixed } from '../dom.js';
+// After the game: how it went in one line, the man who decided it in the shirt he got dirty, three numbers, and the next game where
+// Play lies on the title. The box score waits behind it: the line, the two teams against each other, what only this game can measure, and the men.
+import { node, refs, htmlCell, textCell, classCell, esc, clockText, quarterText, fixed } from '../dom.js';
 import { gaugeHTML } from '../ruler.js';
+import { icon } from '../icons.js';
 import { logoSVG } from '../../football/logos.js';
+import { TEAM, TEAMS } from '../../football/teams.js';
 import { footer } from '../screens.js';
 import { readySetup } from './teams.js';
 import { kickoffOf } from '../setup.js';
 import { dailyTile } from './daily.js';
+
+export function createPost(env, bus, nav) {
+  const tile = (go, name, pic, ref = '') => `<button class="tile" ${go} data-focus${ref ? ` data-ref="${ref}"` : ''}>${icon(pic)}<b>${name}</b></button>`;
+  const el = node(`<section class="title fin">
+    <div class="title-stage" data-ref="stage"></div>
+    <header class="fin-t"><p data-ref="over"></p><h1 data-ref="head"></h1><div class="fin-who" data-ref="who"></div></header>
+    <nav class="menu">
+      <div class="bill tally" data-ref="tally"></div><div class="figs" data-ref="figs"></div>
+      <button class="go-now" data-ref="on" data-focus data-default><b data-ref="onB"></b><span data-ref="onS"></span>${icon('next')}</button>
+      <div class="title-day" data-ref="day"></div>
+      <div class="fin-b">${tile('data-fin="film"', 'Best play', 'play', 'film')}${tile('data-go="box"', 'Box score', 'board')}${tile('data-fin="teams"', 'Teams', 'swap', 'teams')}${tile('data-fin="quit"', 'Title', 'back', 'quit')}</div>
+    </nav></section>`);
+  const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), onB = textCell(r.onB), onS = textCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
+  if (day) r.day.append(day.el);
+
+  /** Whoever has won meets the next team, whoever has lost gets the same one again. */
+  function ahead() {
+    const S = readySetup(nav, m), other = S.user === 1 ? 'home' : 'away'; next = null; if (m.story?.won !== true) return;
+    const i = TEAMS.findIndex((t) => t.id === S[other]); for (let k = 1; k <= TEAMS.length && !next; k++) { const t = TEAMS[(i + k) % TEAMS.length]; if (t.id !== S.home && t.id !== S.away) next = t.id; }
+  }
+  function draw() {
+    const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; ahead(); over(S.over); head(S.title); won(S.won === true);
+    who(S.star ? `<b class="n" style="background:${m.teams[S.star.team].colors.primary};color:${m.teams[S.star.team].colors.onPrimary}">${S.star.num}</b><p><strong>${esc(S.star.last)}</strong>${esc(S.star.line)}</p>` : '');
+    tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
+    figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));
+    onB(season ? 'Go on' : next ? 'Next game' : 'Again'); onS(season ? 'Back to the season' : next ? `Against ${TEAM[next].city}` : S.won === false ? 'They owe you one' : 'Same teams');
+    r.film.hidden = !S.film; r.teams.hidden = r.quit.hidden = season;
+  }
+  const show = () => {
+    const S = m?.story, b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(); if (!S || !b.height) return;
+    bus.emit('stage', { home: m.teams[0], away: m.teams[1], star: S.star && { ...S.star, won: S.won !== false }, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] });
+  };
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !m) return; const what = b === r.on ? (m.career?.on ? 'quit' : 'on') : b.dataset.fin; if (!what) return; bus.emit('sound', { name: 'select' });
+    if (what === 'quit') bus.emit('quit'); else if (what === 'film') bus.emit('film', { on: true, id: m.story.film.id }); else if (what === 'teams') nav.show('teams', { quick: m.story.quick });
+    else { const S = readySetup(nav, m); if (next) { S[S.user === 1 ? 'home' : 'away'] = next; readySetup(nav, m); } bus.emit('startGame', { ...kickoffOf(S), userTeam: m.userTeam, again: true }); }
+  });
+  return {
+    el, covers: false,
+    enter(params, model) { if (model) m = model; told = null; requestAnimationFrame(show); },
+    update(model) { m = model; day?.update?.(m); if (m.story && m.story !== told) { told = m.story; draw(); show(); } },
+    relayout() { requestAnimationFrame(show); },
+  };
+}
 
 const pair = (v) => (Array.isArray(v) ? v : [0, 0]);
 const num = (v) => (Number.isFinite(v) ? v : 0);
@@ -24,13 +71,13 @@ const TABLES = [
   ['defense', 'Defense', [['Tkl', (p) => num(p.tkl)], ['TFL', (p) => num(p.tfl)], ['Sack', (p) => num(p.sack)], ['Int', (p) => num(p.int)], ['PD', (p) => num(p.pd)]]],
 ];
 
-export function createPost(env, bus, nav) {
+/** The box score. */
+export function createBox(env, bus, nav) {
   const el = node(`<section class="boxs paper"><header class="box-h" data-ref="head"></header><nav class="tabs" data-ref="tabs"></nav>
     <div class="box-b" data-ref="body"></div></section>`);
-  el.append(node('<div class="title-day" data-ref="day"></div>'), footer('<button class="btn ink" data-go="films" data-focus>Films</button><button class="btn ink" data-box="quit" data-focus data-ref="quit"></button><button class="btn flag" data-box="again" data-focus data-ref="again">Play again</button>'));
-  el.querySelector('.back').remove();
-  const r = refs(el), quit = textCell(r.quit), day = dailyTile(env, bus, nav, 'post'), head = htmlCell(r.head), tabs = htmlCell(r.tabs), body = htmlCell(r.body);
-  let tab = 'team', m = null, key = ''; if (day) r.day.append(day.el);
+  el.append(footer('<button class="btn flag" data-go="films" data-focus data-default>Films</button>'));
+  const r = refs(el), head = htmlCell(r.head), tabs = htmlCell(r.tabs), body = htmlCell(r.body);
+  let tab = 'team', m = null, key = '';
 
   function draw() {
     const s = m.stats || {}, score = m.game.score, line = s.line || [[], []], quarters = Math.max(4, line[0]?.length || 0, line[1]?.length || 0);
@@ -61,12 +108,12 @@ export function createPost(env, bus, nav) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.tab) { tab = b.dataset.tab; r.body.scrollTop = 0; bus.emit('sound', { name: 'move' }); draw(); } else if (b.dataset.box) { bus.emit('sound', { name: 'select' }); if (b.dataset.box === 'again') bus.emit('startGame', { ...kickoffOf(readySetup(nav, m)), userTeam: m.userTeam, again: true }); else bus.emit('quit'); }
+    if (b.dataset.tab) { tab = b.dataset.tab; r.body.scrollTop = 0; bus.emit('sound', { name: 'move' }); draw(); }
   });
   return {
     el, covers: true,
-    enter(params, model) { if (!model) return; m = model; key = ''; tab = 'team'; const season = !!m.career?.on; quit(season ? 'On with the season' : 'Title'); r.again.hidden = season; for (const b of [r.quit, r.again]) b.toggleAttribute('data-default', b === (season ? r.quit : r.again)); r.quit.classList.toggle('flag', season); r.quit.classList.toggle('ink', !season); },
-    update(model) { m = model; day?.update?.(m); const k = `${m.game.score}|${m.game.phase}|${m.stats?.team?.[0]?.plays}|${m.stats?.team?.[1]?.plays}`; if (k !== key) { key = k; draw(); } },
+    enter(params, model) { if (!model) return; m = model; key = ''; tab = 'team'; },
+    update(model) { m = model; const k = `${m.game.score}|${m.game.phase}|${m.stats?.team?.[0]?.plays}|${m.stats?.team?.[1]?.plays}`; if (k !== key) { key = k; draw(); } },
     step(d) { const all = [...r.tabs.children], i = all.findIndex((b) => b.dataset.tab === tab); all[(i + d + all.length) % all.length]?.click(); },
   };
 }

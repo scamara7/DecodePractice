@@ -59,6 +59,20 @@
 .tile:active { background: #232427; }
 @keyframes rise { from { transform: translateY(40%); opacity: 0; } }
 
+/* ---- after a game: the page of the title, with what has happened where the name stood ---- */
+.fin::before { background: linear-gradient(rgba(12, 12, 13, .4), transparent 16%, transparent 32%, rgba(12, 12, 13, .8) 54%, var(--ink) 68%); }
+.fin .title-stage { bottom: calc(var(--sb) + 21.5rem); }
+.fin-t { position: relative; padding: 0 1.1rem .95rem; animation: rise .3s cubic-bezier(.2, .8, .2, 1); }
+.fin-t > p { font-size: 1.05rem; line-height: 1; font-weight: 800; } .won .fin-t > p { color: var(--flag); }
+.fin-t h1 { margin: .3rem 0 0; font-size: 3.2rem; line-height: .94; font-weight: 900; font-stretch: 86%; letter-spacing: -.025em; text-wrap: balance; }
+.fin-who { display: flex; align-items: center; gap: .6rem; margin-top: .75rem; } .fin-who:empty { display: none; }
+.fin-who > b { flex: none; min-width: 2.5rem; padding: .28rem .4rem .22rem; font-size: 1.75rem; line-height: 1; text-align: center; } .fin-who p { font-size: 1rem; line-height: 1.15; font-weight: 600; } .fin-who strong { display: block; font-size: 1.2rem; line-height: 1.05; font-weight: 850; }
+.tally em { flex: none; margin-left: auto; font-style: normal; font-size: 2.8rem; line-height: 1; } .tally .bill-t:last-child em { margin: 0 auto 0 0; } .tally .less em { opacity: .55; }
+.tally .bill-t { padding-right: .8rem; } .tally .bill-t:last-child { padding: 0 .7rem 0 .8rem; } .tally .bill-t b { font-size: min(1.2rem, calc(10rem / var(--n))); }
+.figs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto); } .figs div { padding: .6rem .5rem .7rem .9rem; border-left: 1px solid var(--line); } .figs div:first-child { padding-left: 1.1rem; border: 0; }
+.figs p { font-size: .95rem; line-height: 1; font-weight: 700; font-stretch: 88%; white-space: nowrap; } .figs p b { margin-right: .3rem; font-size: 2rem; } .figs span { display: block; margin-top: .22rem; font-size: .92rem; line-height: 1; font-weight: 550; color: var(--dim); }
+.fin .go-now b { font-size: 2.8rem; white-space: nowrap; } .fin-b { grid-column: 1 / -1; display: flex; } .fin-b .tile { flex: 1; min-height: 4.1rem; } .ui .fin-b .tile:first-child { border-left: 0; } .tile[hidden] { display: none; }
+
 /* ---- loading ---- */
 .loading { background: linear-gradient(transparent 20%, rgba(12, 12, 13, .94) 62%); justify-content: flex-end; padding-bottom: calc(var(--sb) + 5rem); overflow: hidden; }
 .loading .mark { width: 15rem; margin: 0 auto 3.5rem 1.5rem; }
@@ -433,3 +447,13 @@
 [data-layout=wide] .tm-strip svg { width: 3.3rem; height: 3.3rem; }
 [data-layout=wide] .cred { padding: 1.5rem 4rem 3rem; }
 [data-layout=wide] .cred-s { columns: 3; }
+/* after a game */
+[data-layout=short] .fin .title-stage { left: 22%; } [data-layout=short] .fin-t { flex: 1; min-width: 0; padding: 0 1.2rem calc(var(--sb) + 1.1rem) calc(var(--sl) + 1.4rem); } [data-layout=short] .fin-t h1 { font-size: 2.6rem; max-width: 20rem; }
+[data-layout=short] .fin .menu { grid-template-rows: auto auto 1fr auto auto; } [data-layout=short] .fin .go-now b { font-size: 2.4rem; }
+[data-layout=short] .tally .bill-t b { font-size: 0; } [data-layout=short] .tally .bill-t b::after { content: attr(data-ab); font-size: 1.5rem; } /* (no room for a name beside a score) */ [data-layout=short] .fin-t .fin-who { max-width: 17rem; }
+[data-layout=wide] .fin::before { background: linear-gradient(90deg, rgba(12, 12, 13, .86), rgba(12, 12, 13, .5) 32%, transparent 56%); } [data-layout=wide] .fin .title-stage { left: 40%; bottom: 0; }
+[data-layout=wide] .fin-t { width: 39rem; padding: 0; margin: 0 0 1.8rem 4rem; } [data-layout=wide] .fin-t h1 { font-size: 5.4rem; } [data-layout=wide] .fin-t > p { font-size: 1.35rem; } [data-layout=wide] .fin-who { margin-top: 1.2rem; }
+[data-layout=wide] .fin-who p { font-size: 1.15rem; } [data-layout=wide] .fin-who strong { font-size: 1.45rem; } [data-layout=wide] .fin-who > b { min-width: 3.2rem; font-size: 2.3rem; } [data-layout=wide] .tally .bill-t b { font-size: min(1.4rem, calc(12.5rem / var(--n))); } [data-layout=wide] .tally em { font-size: 3.2rem; }
+[data-layout=wide] .fin .go-now b { font-size: 3.4rem; } [data-layout=wide] .figs div { padding-left: 1.2rem; } [data-layout=wide] .figs div:first-child { padding-left: 1.5rem; }
+.tablet .fin .go-now b { font-size: 3.9rem; } .tablet .fin .title-stage { left: 30%; bottom: calc(var(--sb) + 19.6rem); } .tablet .fin-t { padding: 0 1.6rem 1.3rem; } .tablet .fin-t h1 { max-width: 25rem; font-size: 4.1rem; } .tablet .tally em { font-size: 3.2rem; }
+.tablet .figs div { padding-left: 1.4rem; } .tablet .figs div:first-child { padding-left: 1.6rem; } .tablet .figs p { font-size: 1.05rem; } .tablet .figs p b { font-size: 2.5rem; } .tablet .fin-b .tile { min-height: 4.4rem; }

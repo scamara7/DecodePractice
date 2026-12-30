@@ -116,7 +116,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, d = app.director, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    const told = this.posts(g); c.kick = told || kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead' || !!told; c.over = g.phase === 'dead'; c.chosen = g.phase === 'presnap'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line') for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep);
+    const told = this.posts(g); c.kick = told || kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead' || !!told; c.over = g.phase === 'dead'; c.chosen = g.phase === 'presnap'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line' || d.shot === 'pass' && (g.phase !== 'live' || play.t < 1)) for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep);
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who && d.shot !== 'line' ? at(B.carrier, who.id) : null; if (who || !c.over) c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir; // (after the whistle nobody turns round)
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
@@ -200,7 +200,7 @@ export class Show {
     const { app } = this, d = app.director, t = g.phaseT, sim = app.session.sim, H = honour(sim);
     if (d.shot === 'hero') {
       if (t < this.heroCheck) return; this.heroCheck = t + 0.2; const L = d.s.look; if (!L) return;
-      const h = this.put(this.box.hero, this.hero), bad = lensCost(d.p.x, d.p.y, d.p.z, h, this.bodies(), this.hero), far = Math.hypot(d.p.x - h.x, d.p.z - h.z); this.blocked = bad > 1.6 || far > L.r + 5 || far < 3 ? (this.blocked || 0) + 1 : 0;
+      const h = this.put(this.box.hero, this.hero), bad = lensCost(d.p.x, d.p.y, d.p.z, h, this.bodies(), this.hero, 0.35, L.gone), far = Math.hypot(d.p.x - h.x, d.p.z - h.z); this.blocked = bad > 1.6 || far > L.r + 5 || far < Math.min(3, L.r * 0.6) ? (this.blocked || 0) + 1 : 0;
       if (this.blocked < 2 || d.s.t < 0.8) return;
     } else {
       this.hero = H ? H.by : g.result?.by >= 0 ? g.result.by : play.thrown?.to >= 0 ? play.thrown.to : play.qb;
@@ -214,16 +214,16 @@ export class Show {
   later(i, u, now) { const m = now[i], e = i < 22 ? this.app.session.sim.players[i] : this.app.extras.men[i - 22], v = e?.v; return { x: m.x + (v ? v.x * u : 0), y: m.y, z: m.z + (v ? v.z * u : 0), off: m.off }; }
   /** Where to stand for a picture of one man now, with room for the card. */
   portrait(id, avoid = null, group = false, low = false) {
-    const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, r = group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8];
+    const app = this.app, tall = app.width < app.height, W = app.session.out[id], h = this.put(P(), id), up = h.y > 0.62, gone = low ? 0.5 : 0, r = low ? [3.2, 4.2, 5.4, 7.4] : group ? [7.4, 9] : tall ? [5.6, 7] : [5.2, 6.8]; // (low: he has scored, and the nearer the lens the more he stands above everybody around him)
     const now = this.bodies(), yaw = up ? app.session.sim.players[id]?.act?.yaw ?? facing(W) : null, moments = [{ h, yaw, men: now, w: 0.8 }]; for (const u of AHEAD) moments.push({ h: this.later(id, u, now), yaw: null, men: now.map((m, i) => this.later(i, u, now)), w: 0.4 });
-    const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, heights: low ? [0.85, 1.25, 1.9] : group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); // low: the crowd behind him, not the paint under him
+    const L = findAngle(moments, { stand: h, skip: id, radii: r, avoid, gone, heights: low ? [0.85, 1.25, 1.9] : group ? [1.5, 2.3, 3.2] : up ? [1.2, 1.7, 2.6] : [1.5, 2.4, 3.4], prefer: 0.55 }); // low: the crowd behind him, not the paint under him
     if (!L) return null;
-    this.frame(L, up, group); return L;
+    L.gone = gone; this.frame(L, up, group); return L;
   }
   /** Keep him clear of the result card and the score: the lens slides instead of the camera turning away. */
   frame(L, up = true, group = false) {
-    const { app } = this, tall = app.width < app.height, desk = !tall && app.height >= 520;
-    if (tall) { L.fov = lensFor(group ? 0.46 : up ? 0.44 : 0.5, L.r); L.sx = 0; L.sy = up ? 0.25 : 0.12; } // between the words and the card
+    const { app } = this, tall = app.width < app.height, wide = app.width > app.height * 0.7, desk = !tall && app.height >= 520;
+    if (tall) { L.fov = lensFor(wide ? 0.64 : group ? 0.46 : up ? 0.44 : 0.5, L.r); L.sx = 0; L.sy = wide ? 0.1 : up ? 0.25 : 0.12; } // between the words and the card
     else if (desk) { L.fov = lensFor(group ? 0.76 : up ? 0.86 : 1.1, L.r); L.sx = 0.22; L.sy = 0; }
     else { L.fov = lensFor(group ? 0.64 : up ? 0.72 : 0.62, L.r); L.sx = 0.16; L.sy = up ? (group ? 0.2 : 0.12) : 0.16; } return L; // sideways: from the belt up, over the card
   }

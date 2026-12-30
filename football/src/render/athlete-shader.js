@@ -37,6 +37,9 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
   q = vec3(abs(p.x), p.yz);
   if (part == ${paint.PANTS} || part == ${paint.SLACKS} || part == ${paint.SOCK}) {
     vec3 t = q.y > L1.y ? thicken(q, L0, L1, 0.06 * b.y * (1.0 - smoothstep(0.80, 0.95, q.y)) * mix(0.5, 1.0, smoothstep(L1.y, L1.y + 0.16, q.y))) : thicken(q, L1, L2, b.y * 0.08 * smoothstep(0.16, 0.30, q.y) * mix(0.5, 1.0, smoothstep(L1.y, L1.y - 0.12, q.y)));
+    // trousers hug the leg: seen from the front a passer's thigh is four fifths of his helmet wide, a lineman's as wide as it
+    float slim = 1.0 - 0.7 * b.y, axis = mix(L0.x, L1.x, clamp((L0.y - t.y) / (L0.y - L1.y), 0.0, 1.0)), up = smoothstep(L1.y - 0.02, L1.y + 0.18, t.y);
+    t.x -= (t.x - axis) * slim * (up * (1.0 - smoothstep(0.93, 1.03, t.y)) * 0.16 + (1.0 - up) * smoothstep(0.14, 0.28, t.y) * 0.07);
     p = vec3(side * t.x, t.yz);
   } else if (part == ${paint.JERSEY} && q.x > 0.19) {
     float along = dot(q - A0, normalize(A1 - A0)); vec3 t = thicken(q, A0, A1, 0.05 * b.y * smoothstep(0.03, 0.11, along)); p = vec3(side * t.x, t.yz);
@@ -51,10 +54,10 @@ void grow(inout vec3 p, inout vec3 n, int who, int part) {
     bool cap = (int(texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).z + 0.5) & ${PARTS.cap}) != 0; float under = cap && head ? smoothstep(1.785, 1.805, p.y + 0.10 * (p.z - 0.12)) : 0.0;
     p += d * (1.0 - under) - normalize(vec3(p.x, p.y - 1.76, p.z)) * 0.005 * under; ${shadow ? 'return;' : 'if (!head) return;'}      // one cap fits every skull
     n = normalize(texelFetch(uHeads, ivec2(k, man + 1), 0).rgb * 255.0 - 128.0); athSky = shod ? 0.35 + 0.65 * mod(aPaint.w, 256.0) / 255.0 : texelFetch(uHeads, ivec2(k, 24), 0).r;      // light finds its way through the bars, off the pads and the bright grass
-    if (texelFetch(uLook, ivec2(${SLOT.figure}, who), 0).w > 0.5) p -= n * 0.012 * smoothstep(1.550, 1.520, p.y) * smoothstep(0.040, 0.065, q.x);      // a shirt lies closer to the shoulders than pads do: bent forward, his neck came through it
     vec4 f = texelFetch(uLook, ivec2(${SLOT.face}, who), 0) * 0.5;
     float y = p.y, neck = smoothstep(1.47, 1.56, y) * (1.0 - smoothstep(1.64, 1.70, y)) * (1.0 - smoothstep(0.045, 0.075, p.z) * smoothstep(1.60, 1.635, y));
     p.xz += (p.xz - vec2(0.0, -0.012)) * vec2(0.26, 0.14) * b.z * neck;
+    float deep = smoothstep(0.90, 1.06, length(vec2(p.x / 0.108, (p.z + 0.004) / 0.112))) * (1.0 - smoothstep(1.585, 1.615, y)) * (1.0 - smoothstep(0.02, 0.06, p.z)); p.xz *= 1.0 - 0.32 * deep; p.y -= 0.110 * deep;      // under the collar the skin goes down, not out: when he blocks and his shoulder comes up it showed through the jersey beside his name
     float face = smoothstep(-0.01, 0.05, p.z);
     p.x *= 1.0 + 0.085 * f.x * smoothstep(1.625, 1.66, y) * (1.0 - smoothstep(1.695, 1.745, y)) + 0.055 * f.w * smoothstep(1.67, 1.705, y) * (1.0 - smoothstep(1.735, 1.77, y)) * face;
     float nose = smoothstep(0.034, 0.010, q.x) * smoothstep(1.693, 1.708, y) * (1.0 - smoothstep(1.742, 1.762, y)) * smoothstep(0.075, 0.100, p.z);

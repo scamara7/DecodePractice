@@ -79,7 +79,7 @@ export function applyUser(sim, cmd, dt) {
     }
     const passer = off && e.id === play.qb && (e.hasBall || sim.ball.kind === 'snap') && !e.ai.runner && play.off.kind === 'pass'; // the ball may still be on its way to him: what he is asked for is done when it is there
     if (passer && PASSER.has(name)) pocket(sim, e, name, a, cmd.camYaw || 0);
-    else if (e.hasBall && (e.ai.runner || !off)) { if (!move(sim, e, name)) play.wish = { name, by: e.id, till: sim.t + EARLY }; }
+    else if (e.hasBall && (e.ai.runner || !off)) { play.asked = sim.t; if (!move(sim, e, name)) play.wish = { name, by: e.id, till: sim.t + EARLY }; }
     else if (CATCH[name]) e.ai.catchMode = CATCH[name];
     else if (!off) defend(sim, e, name);
   }
@@ -112,6 +112,7 @@ export function applyUser(sim, cmd, dt) {
     W.off = (W.off || 0) + dt; const s = hypot2(e.v.x, e.v.z), k = cmd.glass ? 0.8 : 0; e.cmd.x = e.v.x * k; e.cmd.z = e.v.z * k; e.cmd.sprint = k; e.cmd.yaw = null; if (!cmd.real && s > 0.5) quicken(sim, e, W.off);
     if (cmd.glass && W.off > LET_GO) e.ai.steered = false;
   }
+  if (carrying) help(sim, e);
 }
 /**
  * The button is held: he goes for the man with the ball, by a better way than a thumb could find, and gets him when he is there. As soon as
@@ -124,6 +125,15 @@ function after(sim, e) {
 const _p = { x: 0, z: 0 };
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
 function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
+
+/**
+ * On the first level his man does not wait to be told: when somebody is about to have him he puts the shoulder down or the arm out, which
+ * takes nothing from the way he is steered. Not every time, a little late, and not for somebody who makes his own moves.
+ */
+function help(sim, e) {
+  const p = sim.play; if (sim.settings.difficulty !== 'rookie' || sim.t < (p.helped ?? 0) || sim.t - (p.asked ?? -9) < 3) return; const a = threat(sim, e); if (!a || a.t > 0.26 || a.ahead < -0.4) return;
+  p.helped = sim.t + 1; if (sim.rng.phys.chance(0.6)) move(sim, e, a.ahead > 0.72 ? 'truck' : 'stiffarm');
+}
 
 const SURE = 0.4;                // seconds before the pads meet in which a tackle that is asked for holds better
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */

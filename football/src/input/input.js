@@ -22,7 +22,7 @@
 // held longer the ball comes harder, and pulled aside before it lifts the finger says where in front of him. "Pro passing" is
 // the other way: look at a man, wind up on one button, let go.
 
-import { PAD, awake, controlFor, grip, loadKeys, loadPads, plugged } from './bindings.js';
+import { PAD, awake, controlFor, grip, loadKeys, loadPads, plugged, printed } from './bindings.js';
 import { loadSettings } from '../config.js';
 import { feelOf, TICK } from './feel.js';
 
@@ -57,6 +57,7 @@ const MENU_KEYS = {
 const MENU_DIGITS = { Digit1: 'X', Digit2: 'A', Digit3: 'B', Digit4: 'Y', Digit5: 'LT', Digit6: 'RT', KeyT: 'BACK' }; // the four thumb buttons of a pad, from left to right, for whatever shows them
 const MENU_PAD = { A: 'ok', B: 'back', START: 'back', LB: 'tabL', RB: 'tabR', X: '', Y: '', BACK: '', LT: '', RT: '' };
 const SONY = /054c|playstation|dualshock|dualsense|^wireless controller/i; // (Sony's own call themselves nothing but "Wireless Controller", one from Microsoft "Xbox Wireless Controller")
+const NINTENDO = /057e|nintendo|joy-?con|^pro controller/i;
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -141,9 +142,9 @@ export function createInput(canvas, uiRoot, bus) {
     }
     const c = controlFor(keys, e.code, mode, side);
     if (c || ARROWS[e.code]) e.preventDefault(); // no scrolling, no quick find
-    if (e.repeat || held.has(e.code)) return;
+    const goes = ARROWS[e.code] || c?.group === 'move'; if (held.has(e.code) || e.repeat && !goes) return; // (a direction he has held since before the cards or a pause counts again, a move does not)
     held.add(e.code);
-    if (c || ARROWS[e.code]) setDevice('keys'); if (ARROWS[e.code] || c?.group === 'move' && c.id !== 'sprint') keyed = now();
+    if (c || goes) setDevice('keys'); if (goes && c?.id !== 'sprint') keyed = now();
     if (c && c.group !== 'move') { byHand(false); control(c, `key:${e.code}`); }
   });
   listen(window, 'keyup', (e) => {
@@ -158,9 +159,9 @@ export function createInput(canvas, uiRoot, bus) {
     return [...uiRoot.querySelectorAll('.mk:not([hidden]) [data-look], .bd:not([hidden])')].map((h) => { const e = h.closest('.mk') || h, b = h.getBoundingClientRect(); return { id: +h.dataset.look, man: +h.dataset.man, read: +h.dataset.read, on: e.classList.contains('on'), x: b.left + b.width / 2, y: b.top + b.height * 0.55 }; });
   }
   /** The man meant by a finger that is not quite on his badge. He himself stands just below it: a tap on him counts as much. */
-  function nearMan(x, y) {
+  function nearMan(x, y, reach = 3.4) {
     const rem = remPx();
-    let best = null, cost = 3.4 * rem;
+    let best = null, cost = reach * rem;
     for (const r of receivers()) { const dy = y - r.y, d = Math.hypot(x - r.x, dy > 0 ? Math.max(0, dy - 2.4 * rem) : dy); if (d < cost) { cost = d; best = r; } }
     return best;
   }
@@ -223,6 +224,12 @@ export function createInput(canvas, uiRoot, bus) {
     const name = p.map[flickDir(dx, dy)]; if (name) { p.done = true; act(name); }
   }
 
+  const finger = (e, rem = remPx(), x = e.clientX, y = e.clientY) => ({ id: e.pointerId, x0: x, y0: y, x, y, tx: x, ty: y, turn: 0, at: now(), el: null, kind: 'swipe', done: false, R: 3.1 * rem, flick: 1.2 * rem, full: false });
+  /** A thumb that stayed on the glass under the cards or a pause is still his: it steers again as soon as it moves. */
+  function rests(e) {
+    if (!e.buttons || menu || !STICKY.has(mode) || seconds.has(e.pointerId) || (e.clientX < innerWidth / 2) === set.leftHanded || [...pointers.values()].some((q) => q.kind === 'stick')) return null;
+    const p = finger(e); p.kind = 'stick'; p.shy = true; pointers.set(p.id, p); return p;
+  }
   listen(document, 'pointerdown', (e) => {
     if (e.pointerType === 'mouse') { mouseDown(e); return; }
     setDevice('touch');
@@ -230,7 +237,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (menu || !(t === canvas || uiRoot.contains(t) || t === document.body || t === document.documentElement)) return;
     const b = t.closest('[data-act], [data-hold]'), mk = t.closest('[data-look]');
     if (!b && !mk && t.closest(BLOCKS)) return;
-    const rem = remPx(), x = e.clientX, y = e.clientY, p = { id: e.pointerId, x0: x, y0: y, x, y, tx: x, ty: y, turn: 0, at: now(), el: null, kind: 'swipe', done: false, R: 3.1 * rem, flick: 1.2 * rem, full: false };
+    const rem = remPx(), x = e.clientX, y = e.clientY, p = finger(e);
     // Everything after this comes to the root, which stays put when the buttons are swapped under the thumb.
     try { uiRoot.setPointerCapture(e.pointerId); } catch { /* the finger has already left */ }
     if (b) {
@@ -256,7 +263,7 @@ export function createInput(canvas, uiRoot, bus) {
 
   listen(window, 'pointermove', (e) => {
     if (e.pointerType === 'mouse') { mouseMove(e); return; }
-    const p = pointers.get(e.pointerId);
+    const p = pointers.get(e.pointerId) || rests(e);
     if (!p) return;
     if (p.kind === 'swipe' && !p.done && mode === 'run') for (const q of e.getCoalescedEvents?.() || []) trace(p, q.clientX, q.clientY);
     p.x = e.clientX; p.y = e.clientY;
@@ -337,8 +344,9 @@ export function createInput(canvas, uiRoot, bus) {
     if (AIMS.has(mode)) {
       if (!simple()) { if (mk) act('look', +mk.dataset.look); charge(true, 'mouse'); return; }
       const id = mk ? +mk.dataset.look : nearMan(x, y)?.id; if (id !== undefined) { charge(true, 'mouse', id); return; } if (field?.beyond(x, y)) { act('throwAway'); return; }
+    } else if (M === 'offPre') { // on a man or his badge: his route; beside everything: the snap, or away with the list that lies open
+      const id = mk ? +mk.dataset.look : nearMan(x, y, 2.1)?.id; if (now() - modeAt > SETTLE.offPre) { if (id !== undefined) act('look', id); else bus.emit('ui', { name: 'grass' }); } return;
     } else if (mk) { act('look', +mk.dataset.look); return; }
-    if (M === 'offPre') { if (now() - modeAt > SETTLE.offPre && !nearMan(x, y)) bus.emit('ui', { name: 'grass' }); return; } // a click beside everything: the snap, or away with the list that lies open
     if (M === 'def' || M === 'defPre') { const who = field?.under(x, y); if (who === 'ball') { if (M === 'def') mouse.does = 'hunt'; } else if (who !== null && who !== undefined) { act('take', who); return; } }
     if (M === 'run') { if (byKeys() || leads()) { sidestep(); return; } mouse.click = true; } // whoever is on his way there already need not wait for the button to come up
     if (!mouse.does && LEADS.has(mode)) mouse.does = 'run';
@@ -387,7 +395,7 @@ export function createInput(canvas, uiRoot, bus) {
   function scanPad() {
     const gp = inHand();
     if (!gp) { if (pad.on) { const mine = device === 'pad'; pad.on = false; grip.at = -2; pad.lx = pad.ly = pad.rx = pad.ry = pad.sprint = 0; was.fill(0); if (mine) { uncharge(); setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); } bus.emit('pad', { on: false, mine }); } return; }
-    pad.brand = SONY.test(gp.id) ? 'ps' : 'xbox'; if (!pad.on) { pad.on = true; bus.emit('pad', { on: true, brand: pad.brand }); }
+    pad.brand = SONY.test(gp.id) ? 'ps' : NINTENDO.test(gp.id) ? 'nin' : 'xbox'; if (!pad.on) { pad.on = true; bus.emit('pad', { on: true, brand: pad.brand }); }
     const dead = 0.04 + 0.32 * (set.deadZone ?? 0.35);
     shape(gp.axes[0] || 0, gp.axes[1] || 0, v3, dead); pad.lx = v3[0]; pad.ly = v3[1]; const moved = v3[2] > 0.4;
     shape(gp.axes[2] || 0, gp.axes[3] || 0, v3, dead); pad.rx = v3[0]; pad.ry = v3[1]; const looked = v3[2];
@@ -437,6 +445,7 @@ export function createInput(canvas, uiRoot, bus) {
     bus.on('setting', ({ key, value }) => { if (key in set) set[key] = value; }),
   );
   setDevice(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys');
+  printed.then((other) => { if (other) bus.emit('keymap', {}); }); // other letters on his keys: the caps on the screen are drawn again
 
   function poll(m) {
     const t = now(), dt = last ? Math.min(0.1, (t - last) / 1000) : 1 / 60;

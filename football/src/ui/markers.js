@@ -28,7 +28,7 @@ export function createMarkers(env) {
     const q = (s) => e.querySelector(s);
     pool.push({
       e, move: moveCell(e), num: textCell(q('.mk-n')), sub: textCell(q('.mk-sub')), jl: moveCell(q('.jaw.l')), jr: moveCell(q('.jaw.r')),
-      on: classCell(e, 'on'), off: attrCell(e, 'data-off'), show: attrCell(e, 'hidden'), look: attrCell(q('.mk-hit'), 'data-look'),
+      on: classCell(e, 'on'), off: attrCell(e, 'data-off'), tone: attrCell(e, 'data-open'), show: attrCell(e, 'hidden'), look: attrCell(q('.mk-hit'), 'data-look'),
       name: attrCell(q('.mk-hit'), 'aria-label'), man: attrCell(q('.mk-hit'), 'data-man'), read: attrCell(q('.mk-hit'), 'data-read'), bt: htmlCell(q('.mk-bt')), ring: varCell(q('.mk-bt'), '--o'), who: htmlCell(q('.mk-who')), rank: (z) => { if (e.style.zIndex !== z) e.style.zIndex = z; }, ch: scaleCell(q('.mk-ch u'), 'Y'), charging: classCell(e, 'charging'), pre: classCell(e, 'pre'), gone: classCell(e, 'gone'),
       stem: lineCell(q('.mk-ln')), dx: 0, dy: 0, was: { x: 0, y: 0 }, id: null,
     });
@@ -74,7 +74,7 @@ export function createMarkers(env) {
       c.name(`Read ${x.order}${x.last ? `, ${x.last}` : ''}${x.route ? `, ${x.route}` : ''}`);
 
       // Where it would like to stand: over his helmet. A man out of the picture gets it at the edge, with an arrow.
-      const label = pre ? x.route || x.slot : '', hw = (big ? pre ? 1.4 + label.length * 0.25 : on ? 1.3 + (x.last || '').length * 0.27 : 1.35 : pre ? 1.1 + label.length * 0.23 : 1.9) * rem, up = (big ? pre ? 2 : on ? 3.9 : 2.7 : pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre && !big ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0, J = off ? aside : I;
+      const label = pre ? x.route || x.slot : '', hw = (big ? pre ? 1.75 + label.length * 0.25 : on ? 1.3 + (x.last || '').length * 0.27 : 1.35 : pre ? 1.1 + label.length * 0.23 : 1.9) * rem, up = (big ? pre ? 2 : on ? 3.9 : 2.7 : pre ? 1.85 : on ? 2.4 : 1.95) * rem, down = (on && !pre && !big ? 1.25 : 0) * rem, off = x.onScreen === false, side = off ? 0.9 * rem : 0, J = off ? aside : I;
       if (c.fresh) c.was.x = c.was.y = 0;
       const lx = clamp(x.x, I.x0 + hw + side, I.x1 - hw - side), s = nearest(lx - hw, x.y - up, 2 * hw, up + down, blocks, J, { air: 3, down: 1.5, was: c.was }) || { x: lx - hw, y: x.y - up };
       const px = s.x + hw, py = s.y + up; c.was.x = px - lx; c.was.y = py - x.y;
@@ -90,6 +90,7 @@ export function createMarkers(env) {
 
       c.man(x.man || null); c.read(x.order); if (big) c.bt(manGlyph(env, x));
       const open = m.settings?.openness === false && !on ? 0.5 : clamp(x.open ?? 0.5, 0, 1), gap = Math.round(open * 14) / 14, charging = on && p.charging;
+      c.tone((big && !pre && m.settings?.openness !== false && x.colour) || null); // (green, yellow, red as on the badges)
       if (big) { c.ring(charging ? p.charge.toFixed(2) : pre ? '0' : gap.toFixed(2)); c.who(pre ? `<b>${label}</b>` : on ? `<b>${x.last || ''}</b>${x.sep !== undefined ? `<em>${fixed(Math.max(0, x.sep), 1)}</em>` : ''}` : ''); }
       c.jl(-gap * jaw, 0); c.jr(gap * jaw, 0); c.charging(charging); if (charging) c.ch(p.charge); c.gone(!pre && !on && p.charging);
       c.sub(pre ? label : !on ? '' : x.sep !== undefined ? `${fixed(Math.max(0, x.sep), 1)} yd` : open > 0.66 ? 'Open' : open > 0.33 ? 'Tight' : 'Covered');

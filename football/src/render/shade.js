@@ -11,9 +11,11 @@
 //
 // The result is read by the turf: red = floodlight that arrives, green = open sky, blue = sun (the key light). It is soft,
 // so half the size of the slab picture is enough. What has to be sharp, the dark line right under a sole, the turf reads
-// from the slab picture itself (TOUCH).
+// from the slab picture itself (TOUCH). The sun is not soft: where no shadow map draws it (tier low), shade-rods.js puts
+// the men's own shadows on top of what the walk finds.
 import * as THREE from 'three';
 import { B } from '../anim/skeleton.js';
+import { createRods } from './shade-rods.js';
 
 const TOP = 3.4, TALL = 1.95;                                // metres: what the map can hold, and how high a man reaches
 const AROUND = 2.7;                                          // shadows reach this far, so casters this far outside count
@@ -128,8 +130,8 @@ void main() {
   over = 1. - exp(-over * .95);
   light = pow(light / total, 2.1) * (1. - .72 * over);                                        // the lamps between the groups are hidden like the sky is
   if (uSunSteps > 0) {
-    vec3 up = shift(uSunArm.xy); float a = 0.;
-    for (int j = 1; j <= uSunSteps; j++) { float b = rise(float(j) / float(uSunSteps)); float h = (a + b) * .5; sun *= 1. - blocks(slab(here + up * h, log2(.02 + .035 * h)), a, b); a = b; }
+    vec3 up = shift(uSunArm.xy); float a = 0., stride = .5 * length(uSunArm.xy);                // every look is as wide as the way to the next one, or a low sun tears shadows into beads
+    for (int j = 1; j <= uSunSteps; j++) { float b = rise(float(j) / float(uSunSteps)); float h = (a + b) * .5; sun *= 1. - blocks(slab(here + up * h, log2(max(.02 + .035 * h, stride * (b - a)))), a, b); a = b; }
     sun = 1. - (1. - sun) * uSunArm.z;
   } else sun = light;
   vec3 c = vec3(light, 1. - .88 * over, sun);                                      // never black: grass passes light on
@@ -152,7 +154,7 @@ export function createShade(renderer, { size, steps }) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, toneMapped: false, defines: { STEPS: steps }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FRAGMENT }));
   quad.frustumCulled = false; const page = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); page.add(quad);
   const stage = new THREE.Scene(), materials = new Map(), found = [], own = [], clear = new THREE.Color(), PEOPLE = 64;
-  const shoes = [shoeMesh(PEOPLE)];                                  // one mesh for each picture of bones: the men on the field, the people at the sideline
+  const shoes = [shoeMesh(PEOPLE)], rods = new THREE.Scene();        // one mesh for each picture of bones: the men on the field, the people at the sideline
   // a material that is lent to two kinds of mesh in turn is looked up anew at every change, by a text of a hundred words: one for each kind
   const materialOf = (o) => { const key = o.customDepthMaterial || (o.isInstancedMesh ? 'instanced' : o.isBatchedMesh ? 'batched' : 'plain'); let m = materials.get(key); if (!m) materials.set(key, m = slabMaterial(o.customDepthMaterial)); return m; };
   /** Everybody who is about to throw a shadow gets a pair of shoes: the bodies' own list says which rows of bones are in use. */
@@ -162,6 +164,7 @@ export function createShade(renderer, { size, steps }) {
       const who = o.customDepthMaterial && o.geometry.attributes.aWho, bones = who && o.customDepthMaterial.userData.bones; if (!bones) continue; let s = shoes.find((q) => q.geometry.instanceCount && q.material.uniforms.uBones.value === bones.value) || shoes.find((q) => !q.geometry.instanceCount); if (!s) shoes.push(s = shoeMesh(PEOPLE)); s.material.uniforms.uBones.value = bones.value;
       const feet = s.geometry.attributes.aFoot, m = Math.min(o.userData.count || 0, PEOPLE - s.geometry.instanceCount / 2); for (let i = 0; i < m; i++) for (let side = 0; side < 2; side++) { const n = s.geometry.instanceCount++; feet.array[n * 2] = who.array[i * 2]; feet.array[n * 2 + 1] = side; } feet.needsUpdate = true;
     }
+    if (uniforms.uSunSteps.value) for (let i = 0; i < shoes.length; i++) { if (!rods.children[i]) rods.add(createRods(PEOPLE, uniforms)); rods.children[i].follow(shoes[i]); }
   }
   return {
     texture: target.texture, slabs: slabs.texture, size, to, strip, targets: { slabs, shade: target },
@@ -169,7 +172,7 @@ export function createShade(renderer, { size, steps }) {
       let total = 0; arms.forEach((v, i) => { uniforms.uArms.value[i].set(...v); total += v[2]; });
       uniforms.uReach.value = TALL * Math.max(...arms.map((v) => Math.hypot(v[0], v[1])), sun ? Math.hypot(sun[0], sun[1]) : 0);
       uniforms.uOpen.value = Math.max(1e-3, total * open / Math.max(1e-3, 1 - open));
-      if (sun) uniforms.uSunArm.value.set(...sun); uniforms.uSunSteps.value = sun ? Math.min(26, Math.round(8 + 6 * Math.hypot(sun[0], sun[1]))) : 0;   // a low sun throws long shadows
+      if (sun) uniforms.uSunArm.value.set(...sun); uniforms.uSunSteps.value = sun ? Math.min(16, Math.round(8 + 6 * Math.hypot(sun[0], sun[1]))) : 0;   // a low sun throws long shadows
     },
     draw(camera, focus, roots) {
       stripMatrices(fitStrip(camera, focus, strip), to, from, above.projectionMatrix);
@@ -180,9 +183,10 @@ export function createShade(renderer, { size, steps }) {
       const was = renderer.shadowMap.enabled, back = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear; renderer.getClearColor(clear);
       renderer.shadowMap.enabled = false; renderer.autoClear = true; renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(slabs); renderer.render(stage, above); renderer.setRenderTarget(target); renderer.render(page, eye);
+      if (uniforms.uSunSteps.value) { renderer.autoClear = false; renderer.render(rods, eye); }                       // the men's own long shadows, drawn sharp
       renderer.setRenderTarget(back); renderer.setClearColor(clear, alpha); renderer.autoClear = auto; renderer.shadowMap.enabled = was; stage.children = [];
       found.forEach((o, i) => { o.material = own[i]; o.onAfterShadow(renderer, o, camera, above, o.geometry, null, null); });
     },
-    dispose() { slabs.dispose(); target.dispose(); quad.geometry.dispose(); quad.material.dispose(); for (const s of shoes) { s.geometry.dispose(); s.material.dispose(); } for (const m of materials.values()) m.dispose(); materials.clear(); },
+    dispose() { slabs.dispose(); target.dispose(); quad.geometry.dispose(); quad.material.dispose(); for (const s of [...shoes, ...rods.children]) { s.geometry.dispose(); s.material.dispose(); } for (const m of materials.values()) m.dispose(); materials.clear(); },
   };
 }

@@ -136,6 +136,7 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
 * After the game: `src/app/story.js` (headline, three figures, the man of the game, the play worth seeing again) and `src/ui/screens/post.js`.
 * A place for something of the day: `dailyTile(env, bus, nav, where)` in `src/ui/screens/daily.js` returns `{ el, update?(model) }` or null; where is 'title' or 'post'.
 `tests/tempo.test.mjs` counts the taps and the seconds.
+Menus are walked through with arrows, the cross or a stick (`src/ui/focus.js`): everything that can be pressed carries `data-focus`, what a button does at once `data-pad`.
 
 ## User commands (`sim.setUser(cmd)` once per tick)
 
@@ -150,6 +151,8 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
 Actions: `snap nextRead prevRead {look:id} chargeStart {chargeTo:id, stay, tap, finger} chargeEnd {chargeEnd:{x,y}} chargeCancel throwAway tuck keep
 pumpfake skill (the right move) lower (truck, or dive near a line) jukeL jukeR spin stiffarm truck hurdle dive slide switch switchL switchR {take:id}
 tackle hitstick strip swat pick catchHigh catchSecure catchRun fairCatch kickAim{v} kickPower kickSwing motion motionL motionR`.
+What a level changes: how wide the right moment is (`EASY` in src/sim/timing.js), and on 'rookie' also that the computer's men see everything later
+(`level()` in src/football/gameplan.js: what they read, never how they run or hit) and that his runner helps himself (`help()` in src/sim/user.js).
 When a move is worth something is written in src/sim/timing.js; `input.field` (src/app/app.js) tells the mouse what lies under it on the grass.
 
 ## HUD model (what the UI is given each frame)

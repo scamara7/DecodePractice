@@ -154,7 +154,8 @@ export function createShade(renderer, { size, steps }) {
   quad.frustumCulled = false; const page = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); page.add(quad);
   const stage = new THREE.Scene(), materials = new Map(), found = [], own = [], clear = new THREE.Color(), PEOPLE = 64;
   const shoes = shoeMesh(PEOPLE), feet = shoes.geometry.attributes.aFoot;
-  const materialOf = (o) => { const source = o.customDepthMaterial || null; let m = materials.get(source); if (!m) materials.set(source, m = slabMaterial(source, shoes.material)); return m; };
+  // a material that is lent to two kinds of mesh in turn is looked up anew at every change, by a text of a hundred words: one for each kind
+  const materialOf = (o) => { const key = o.customDepthMaterial || (o.isInstancedMesh ? 'instanced' : o.isBatchedMesh ? 'batched' : 'plain'); let m = materials.get(key); if (!m) materials.set(key, m = slabMaterial(o.customDepthMaterial, shoes.material)); return m; };
   /** Everybody who is about to throw a shadow gets a pair of shoes: the bodies' own list says which rows of bones are in use. */
   function lace() {
     let n = 0; for (const o of found) { const who = o.customDepthMaterial && o.geometry.attributes.aWho, m = who ? Math.min(o.userData.count || 0, PEOPLE - n / 2) : 0; for (let i = 0; i < m; i++) for (let side = 0; side < 2; side++, n++) { feet.array[n * 2] = who.array[i * 2]; feet.array[n * 2 + 1] = side; } }

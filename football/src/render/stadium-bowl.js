@@ -348,7 +348,7 @@ export function bowlMaterial(shared, { crowd = 1, fine = false, skin = 0 } = {})
       }
       #endif
       void main() {
-        int vKind = int(vWhat + .5); vec3 n = normalize(vNor) * (gl_FrontFacing ? 1. : -1.), col = vColor, glow = vec3(0);
+        vec3 n = normalize(vNor) * (gl_FrontFacing ? 1. : -1.), col = vColor, glow = vec3(0);
         vec2 w = fwidth(vUv); float ao = 1., far = clamp(w.x * 1.5, 0., 1.);
         vec4 light = vLight; int vKind = int(vSort + .5);
         #ifdef FINE

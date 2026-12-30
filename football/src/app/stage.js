@@ -42,7 +42,7 @@ const turn = (W, bone, from, x, y, z, deg) => { const s = Math.sin(deg * DEG / 2
 
 /** Writes the world pose of a man who stands at x, z and faces yaw. t only makes him breathe. */
 function strike(P, W, { x, z, yaw, scale, t, seed, look = 0 }) {
-  const breath = Math.sin(t * 1.55 + seed * 5), sway = Math.sin(t * 0.42 + seed * 9), nod = Math.sin(t * 0.31 + seed * 3), set = (b, e) => qCopy(W.q, b * 4, e, 0), E = T3().concat(0);
+  const breath = Math.sin(t * 1.55 + seed * 5), sway = Math.sin(t * 0.42 + seed * 9), nod = Math.sin(t * 0.31 + seed * 3), set = (b, e) => qCopy(W.q, b * 4, e, 0), E = new Float64Array(4);
   const [hx, down, hz, hyaw, hroll] = P.hips; W.p[0] = hx + sway * 0.006; W.p[1] = 1 - down - 0.004; W.p[2] = hz;
   euler(E, hyaw, 0, hroll); set(B.hips, E); const [cy, cp, cr] = P.chest;
   euler(E, hyaw + (cy - hyaw) * 0.35, cp * 0.3, hroll * 0.4); put(W, B.spine1, B.hips); set(B.spine1, E);

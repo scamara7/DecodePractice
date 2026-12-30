@@ -23,17 +23,19 @@ export function shareOfGame() {
  *   update(dt, { camera, focus, excitement, homeBias, clock, score, game })   once per frame, before drawing
  *   setConditions({ time, weather })     setChains({ los, first })     stamp({ x, z, r, kind, strength })
  *   react(kind, event)                   dress(kits)                      conditions: { traction, ballGrip, wind }
+ *   atOnce: a tool wants the men in the back rows in the very first picture; in a game they are photographed one picture after the other
+ *   lit(): called as soon as there are lights, long before the stadium stands
  *   age: null (the field ages with the game clock) or 0..1, how much of a game the turf has been through
  */
-export async function createWorld(renderer, scene, { home, away, time = 'night', weather = 'clear', quality = 'high', athletes = null, kits }) {
+export async function createWorld(renderer, scene, { home, away, time = 'night', weather = 'clear', quality = 'high', athletes = null, kits, lit, atOnce = false }) {
   const tier = tierOf(quality), config = TIERS[tier], group = new THREE.Group(); group.name = 'world'; scene.add(group);
-  const lights = createLights(renderer, scene, { config, group, colors: home.colors });
+  const lights = createLights(renderer, scene, { config, group, colors: home.colors }); scene.fog ||= new THREE.FogExp2('#000', 0.001); lit?.();
   const [field, sky, stadium] = await Promise.all([
     createField(renderer, { home, config, light: lights.field, group }), createSky(scene, { config, group }),
     createStadium({ renderer, scene, home, away, quality: tier, time }),
   ]);
   group.add(stadium.group);
-  const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
+  const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits, atOnce }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
   let version = 0, now = { time, weather }, seed = 5;
   // ---- the turf remembers the game: it ages with the clock, and ten linemen dig up every line of scrimmage ----
   const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; }, line = { z: null, x: null }, last = { z: 0 }; let played = shareOfGame();
@@ -73,6 +75,8 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     },
     /** The soft shadows on the turf and nothing else, for whoever builds shaders ahead of time. */
     shadows(camera) { lights.update(seen, camera, casters()); },
+    /** One photograph of the men in the back rows; true when none is left to take. */
+    develop() { return sideline.develop(lights); },
     dispose() { scene.remove(group); for (const part of [lights, field, sky, stadium, sideline, air, fire]) part.dispose(); delete scene.userData.look; },
   };
   await api.setConditions(now);

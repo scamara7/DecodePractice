@@ -75,10 +75,10 @@ export function guessTier({ gpu = '', mobile = false, phone = mobile, cores = 4,
  * stops when the chip has finished and not when it has been asked. A chip that was asleep needs a few pictures to wake
  * up: the quick ones count. A machine far too slow for the picture gives itself away with the first one.
  */
-export function timePicture(gl, draw, { least = 3, most = 16, span = 260, enough = 700, now = () => performance.now() } = {}) {
+export async function timePicture(gl, draw, { least = 3, most = 16, span = 260, enough = 700, now = () => performance.now(), rest = null } = {}) {
   const pixel = new Uint8Array(4), times = []; let total = 0;
   while (times.length < most && total < enough && (times.length < least || total < span)) {
-    const t = now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); const ms = now() - t; times.push(ms); total += ms;
+    const t = now(); draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); const ms = now() - t; times.push(ms); total += ms; await rest?.();          // the menu goes on in between
   }
   times.sort((a, b) => a - b); return times[times.length >> 2];
 }

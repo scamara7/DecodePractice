@@ -74,7 +74,7 @@ function slabMaterial(source, shoes) {
     source?.onBeforeCompile(s, r); if (s.uniforms.uBones) shoes.uniforms.uBones.value = s.uniforms.uBones.value;
     s.vertexShader = 'varying float vTall;\n' + s.vertexShader.replace('#include <project_vertex>', FROM_ABOVE).replace(/varying vec2 vHighPrecisionZW;|vHighPrecisionZW = gl_Position.zw;/g, ''); s.fragmentShader = SLAB_FRAGMENT;
   };
-  m.customProgramCacheKey = () => `slab ${source?.name || ''}`; return m;                    // the next stadium paints its shadows with the same shaders
+  const key = `slab ${source?.customProgramCacheKey() || ''}`; m.customProgramCacheKey = () => key; return m;                    // the next stadium paints its shadows with the same shaders
 }
 
 // Shoes. The thinned body that casts shadows ends in a spike at the ankle, and a man without shoes on the ground floats.

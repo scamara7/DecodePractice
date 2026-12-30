@@ -4,13 +4,11 @@ import { YD, FIELD, toMph } from '../core/units.js';
 import { clamp01, hypot2 } from '../core/math.js';
 import { createModel } from '../ui/model.js';
 import { speedOf } from '../sim/player.js';
-import { playSheet, offenseGroups, defenseGroups } from './coach.js';
+import { playSheet } from './coach.js';
 import { leaders } from './airtime.js';
 import { boxScore } from '../football/stats.js';
 import { playCard } from './cards.js';
 import { CARD } from './show.js';
-import { overall, rosterOf } from '../football/roster.js';
-import { TEAMS } from '../football/teams.js';
 import { meterModel } from '../football/special.js';
 import { turned, bestMoves } from '../sim/user.js';
 import { ripe } from '../sim/timing.js';
@@ -54,8 +52,7 @@ export class Hud {
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
-  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; this.books(); return m; }
-  books() { const { m } = this; m.playbook ||= { off: offenseGroups(), def: defenseGroups() }; m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
+  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.campus = app.school.campus(); m.films = NONE; return m; }
 
   update(session) {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
@@ -80,7 +77,7 @@ export class Hud {
     const canAudible = m.mode === 'offPre' || m.mode === 'defPre'; const audKey = m.mode === 'offPre' ? play.off : play.def; if (canAudible && this.audKey !== audKey) { this.audKey = audKey; m.audibles = g.audibles(m.mode === 'offPre' ? 'O' : 'D').map(app.card); } if (!canAudible) { m.audibles = NONE; this.audKey = null; }
     m.school = app.school.model(this); m.campus = app.school.campus(); m.film = app.film && !app.school.on ? app.film.model : null; m.callouts = this.callouts(session, m); m.keep = m.callouts.length ? this.kept(session) : NONE; m.air = app.show.air();
     m.tracer = calm ? this.tracer(sim) : null; if (this.statsAt !== g.box.plays.length || !m.stats) { this.statsAt = g.box.plays.length; m.stats = boxScore(g); }
-    m.films = this.filmList(session); this.books();
+    m.films = this.filmList(session);
     m.settings.draw = app.quality.draw || m.settings.draw;
     return m;
   }
@@ -220,13 +217,6 @@ export class Hud {
     const mph = toMph(speedOf(c)); this.top = Math.max(this.top, mph);
     const sp = sim.play.special, d = (c.p.z - sim.play.losZ) * sim.play.dir / YD; m.runner = { mph, stamina: c.stamina, gained: sp && sp.retBy === c.id ? sp.retFrom - (50 + c.p.z * sim.play.dir / YD) : d, top: this.top };
   }
-}
-
-/** Team ratings by area for the team screen. rosters: [{ id, roster }] */
-export function teamRatings(roster) {
-  const o = (pos, n) => { const L = (roster.by[pos] || []).slice(0, n); return L.length ? L.reduce((s, m) => s + overall(m), 0) / L.length : 70; }, r = Math.round, mean = (...a) => a.reduce((x, y) => x + y, 0) / a.length;
-  const t = { pass: r(mean(o('QB', 1), o('QB', 1), o('WR', 3), o('TE', 1))), run: r(mean(o('HB', 1), o('T', 2), o('G', 2), o('C', 1))), coverage: r(mean(o('CB', 3), o('FS', 1), o('SS', 1))), front: r(mean(o('DE', 2), o('DT', 2), o('OLB', 1), o('MLB', 1))), special: r(mean(o('K', 1), o('P', 1))) };
-  t.overall = r(mean(t.pass, t.pass, t.run, t.coverage, t.front)); return t;
 }
 
 /** Yards to the nearest defender, and a 0..1 openness that also counts the time he needs to close. */

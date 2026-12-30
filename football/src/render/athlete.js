@@ -40,7 +40,7 @@ export async function loadAthletes(renderer, baseURL) {
   const base = new URL(String(baseURL), globalThis.document?.baseURI || import.meta.url);
   const [file, atlas, folds] = await Promise.all([
     fetchBytes(new URL('athlete.json', base)),
-    new Atlas(PEOPLE).load(base),
+    new Atlas().load(base),
     loadFolds(renderer, base, '-half'),
   ]);
   const { header, models } = readAthleteFile(file);
@@ -64,7 +64,6 @@ export class AthleteRenderer {
   constructor(assets, { max = 48, quality = 'high' } = {}) {
     if (max > PEOPLE) throw new Error(`at most ${PEOPLE} people`);
     this.assets = assets; this.max = max; this.quality = quality; this.renderer = assets.renderer;
-    this.sharp = true;                                        // false while the finest paint is still being built (src/app/warm.js)
     this.stains = new Map(); this.who = new Array(PEOPLE).fill(''); this.wet = 0; this.live = true; this.down = new Uint8Array(max);   // live = false while a film runs: stains only come from the game itself
     this.group = new THREE.Group(); this.group.name = 'athletes';
     this.looks = new LookTable(PEOPLE, assets.atlas);
@@ -72,7 +71,7 @@ export class AthleteRenderer {
     this.boneTexture = new THREE.DataTexture(this.bones, ROW, PEOPLE, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true;
     this.uniforms = {
       uBones: { value: this.boneTexture }, uLook: { value: this.looks.texture }, uDigits: { value: assets.atlas.digits }, uNames: { value: assets.atlas.names }, ...assets.atlas.uniforms,
-      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uPeople: { value: PEOPLE }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
+      uFolds: { value: assets.folds }, uNoise: { value: assets.noise }, uWet: { value: 0 }, uBall: { value: new THREE.Vector3(0, 1, 60) },
     };
     const paint = (how) => athleteMaterials(assets.header, this.uniforms, how); this.paint = { close: paint('close'), near: paint('near'), hair: hairMaterial(assets.header, this.uniforms) };
     this.depthMaterial = athleteDepthMaterial(assets.header, this.uniforms);
@@ -100,7 +99,7 @@ export class AthleteRenderer {
   addMesh(name, shared, paint) {
     const g = crowdGeometry(shared, PEOPLE, Array.isArray(paint)), m = new THREE.Mesh(g, paint || this.paint.near[0]), shadowOnly = !paint;
     m.name = name; m.frustumCulled = false; m.matrixAutoUpdate = false; m.castShadow = shadowOnly; m.receiveShadow = !shadowOnly; m.customDepthMaterial = this.depthMaterial;
-    m.userData.count = 0; m.userData.triangles = shared.triangles;
+    m.userData.count = 0; m.userData.triangles = shared.triangles; m.userData.closeUp = paint === this.paint.close; m.userData.dark = shadowOnly;
     if (shadowOnly) {
       // People outside the picture still throw shadows into it, and shadows need less detail than the picture: these
       // meshes exist only while a shadow map is being drawn.
@@ -116,10 +115,13 @@ export class AthleteRenderer {
     this.kind[i] = look.kind === 'official' || look.kind === 'coach' ? 'staff' : 'player';
     const who = this.who[i] = `${look.team?.id || ''}${look.number ?? i}${look.name || ''}`; let s = this.stains.get(who);
     if (!s) this.stains.set(who, s = [0, 0, 0.6 + ((i * 37) % 10) * 0.08]);
-    const key = JSON.stringify({ ...look, team: look.team?.id });       // before every play all of them are set again, and most have not changed
-    if (key !== this.worn[i]) { this.worn[i] = key; this.looks.set(i, look); } else if (look.name) this.assets.atlas.drawName(String(look.name));
+    const key = JSON.stringify({ ...look, team: look.team?.id, plate: look.name ? this.assets.atlas.plate(String(look.name)).row : 0 });
+    if (key !== this.worn[i]) { this.worn[i] = key; this.looks.set(i, look); }        // before every play all of them are set again, and most have not changed
     this.looks.soil(i, s[0], s[1]);
   }
+
+  /** names: everybody who may be needed. Resolves when their names are ready to be worn. */
+  expect(names) { return this.assets.atlas.expect(names); }
 
   /** The day the game is played on: wet 1 in rain, -1 in snow. fresh = a new game, clean uniforms. */
   setConditions({ weather = 'clear' } = {}, fresh = false) { this.wet = weather === 'rain' ? 1 : weather === 'snow' ? -1 : 0; if (fresh) this.stains.clear(); }
@@ -191,13 +193,13 @@ export class AthleteRenderer {
       const { atlas, folds } = this.assets, u = this.uniforms; u.uFaces.value = atlas.faces; u.uArms.value = atlas.arms; u.uFolds.value = folds; this.meshes.fine = sets.map((shared, k) => this.addMesh(`fine ${k}`, shared, this.paint.close));
     }, (e) => console.error('no fine cloth', e));
     order.sort((x, y) => distance[x] - distance[y]);                                 // near ones first: less overdraw
-    let finest = b.finest;
+    let finest = b.finest; const sharp = this.assets.sharp !== false;                  // false while the finest paint is still being built (src/app/warm.js)
     for (const i of order) {
       const px = lens * centre[i * 4 + 3] / Math.max(0.3, distance[i]), was = this.level[i], keep = (k) => (was >= 0 && was <= k ? 0.88 : 1);
       let l = px > b.near * keep(0) ? 0 : px > b.mid * keep(1) ? 1 : LEVELS - 1;
       if (l === 0 && finest-- <= 0) l = 1;
       this.level[i] = l; const gone = this.veil ? this.veil[i] : 0; if (gone > 0.94) continue; if (gone > 0.02) { this.put(this.meshes[`${this.kind[i]} glass`][l], i, gone); continue; }
-      if (l === 0 && px > b.fine && this.sharp && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close && this.sharp ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
+      if (l === 0 && px > b.fine && sharp && this.kind[i] === 'player' && this.meshes.fine.length) for (const m of this.meshes.fine) this.put(m, i); else this.put(l === 0 && px > b.close && sharp ? this.meshes[this.kind[i] === 'staff' ? 'staff close' : 'player close'][0] : this.meshes[this.kind[i]][l], i);
       const hair = this.looks.hair[i]; if (hair === 2) this.put(this.meshes.locks[l ? 1 : 0], i); else if (hair && !l) this.put(this.meshes.hair[0], i);
     }
     const st = this.stats; st.drawn = order.length; st.triangles = 0; st.calls = 0;
@@ -208,9 +210,6 @@ export class AthleteRenderer {
     for (const k in this.shadows) for (const m of this.shadows[k]) { m.visible = m.userData.count > 0; m.geometry.instanceCount = 0; this.send(m); }
     this.boneTexture.needsUpdate = true;
   }
-
-  /** What is painted with the finest shaders. */
-  closeUps() { return [...this.meshes['player close'], ...this.meshes['staff close'], ...this.meshes.fine]; }
 
   put(mesh, i, gone = 0) { const a = mesh.geometry.attributes.aWho.array, o = mesh.userData.count++ * 2; a[o] = i; a[o + 1] = gone; }
   send(mesh) { if (mesh.userData.count) mesh.geometry.attributes.aWho.needsUpdate = true; }

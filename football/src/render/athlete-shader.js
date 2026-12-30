@@ -131,7 +131,7 @@ ivec2 vId;                      // part, person
 uniform highp sampler2D uLook, uBones;
 uniform sampler2D uDigits, uNames, uLogos;
 uniform highp sampler2DArray uFolds;
-uniform float uPeople, uWet;
+uniform float uWet;
 uniform highp sampler3D uNoise;
 // slope: change of height from pixel to pixel, for folds that come as slopes; open: 0 at the bottom of a fold; turn: a normal of the head in the modelling pose instead of the mesh's own, or 0; coat: clear lacquer on top
 struct Paint { vec3 color; float rough; float metal; float sheen; float skin; float height; vec2 slope; float open; vec3 turn; float coat; };

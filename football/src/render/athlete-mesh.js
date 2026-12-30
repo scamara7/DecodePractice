@@ -12,19 +12,25 @@ const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights
 
 /** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. A second file with finer cloth says only what is its own: known = header of the first. */
 export function readAthleteFile(buffer, known = {}) {
-  const size = new DataView(buffer).getUint32(0, true), base = 4 + size;
-  const header = { ...known, ...JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, size))) };
+  const base = 4 + new DataView(buffer).getUint32(0, true), own = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, base - 4))), header = { ...known, ...own };
   if (header.format !== 1) throw new Error(`athlete file format ${header.format} is not supported`);
   const models = {};
   for (const [name, levels] of Object.entries(header.models)) {
     models[name] = levels.map((l) => {
       const a = { vertices: l.vertices, triangles: l.triangles };
       for (const [k, [at, count]] of Object.entries(l.arrays)) a[k] = new (k === 'index' ? Uint16Array : TYPES[k][0])(buffer, base + at, count);
-      measureSleeves(a, header); sortTriangles(a, header.paint);
+      if (own.order === ORDER) a.ranges = l.ranges; else { measureSleeves(a, header); sortTriangles(a, header.paint); }
       return a;
     });
   }
   return { header, models };
+}
+const ORDER = JSON.stringify(PAINTERS);
+/** What tools/manifest.mjs packs for the page: the same file with its sleeves measured and its triangles sorted, so that no phone has to do it. */
+export function prepareAthleteFile(buffer, known) {
+  const { models } = readAthleteFile(buffer, known), base = 4 + new DataView(buffer).getUint32(0, true), own = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, base - 4))); own.order = ORDER;
+  for (const [name, levels] of Object.entries(own.models)) levels.forEach((l, k) => { const a = models[name][k]; l.ranges = a.ranges; new Uint16Array(buffer, base + l.arrays.index[0], a.index.length).set(a.index); });
+  const text = new TextEncoder().encode(JSON.stringify(own)), size = text.length + 3 & ~3, out = new Uint8Array(4 + size + buffer.byteLength - base).fill(32, 0, 4 + size); new DataView(out.buffer).setUint32(0, size, true); out.set(text, 4); out.set(new Uint8Array(buffer, base), 4 + size); return out;
 }
 
 /**

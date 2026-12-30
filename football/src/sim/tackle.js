@@ -38,6 +38,10 @@ export function stepTackles(sim, dt) {
       if (d.tackle || dist < 0.95) if (dist < (d.tackle && d.tackle.style === 'dive' ? 1.5 : d.tackle && d.tackle.now ? 1.3 : 0.85) + 0.15 * clamp(closing, 0, 9)) commit(sim, d, c, d.tackle ? d.tackle.style : 'wrap', dist, closing);
     }
   }
+  if (live && c && c.state === 'air' && !c.body && c.p.y > 0.12 && c.mv?.name === 'hurdle') for (const d of sim.players) { // he has jumped at somebody who did not go low: that one takes him out of the air
+    if (d.team === c.team || !d.onField || d.state !== 'up' || d.body || d.lunge || d.hold || d.engaged || (d.ai.missUntil ?? 0) > sim.t || lost(sim, d, c)) continue; const dx = c.p.x - d.p.x, dz = c.p.z - d.p.z, dist = hypot2(dx, dz) || 1, closing = ((d.v.x - c.v.x) * dx + (d.v.z - c.v.z) * dz) / dist; if (closing < 1 || dist > CHEST + 0.06 + 0.02 * closing) continue;
+    arrive(sim, d, c, { style: 'wrap', x: dx / dist, z: dz / dist }, dx, dz, dist); break;
+  }
   if (live && c) sinkIn(sim, c);
   if (c && c.body) pile(sim, c, live, dt);
   if (c && sim.play.dead && sim.game.result?.why === 'out') shoveOut(sim, c, dt);
@@ -96,7 +100,8 @@ function lunge(sim, d, c, dt) {
 /** Nothing but air. How long it costs him depends on how much he had thrown into it. */
 function whiff(sim, d, L) {
   sim.emit('miss', { by: d.id }); const s = hypot2(d.v.x, d.v.z), all = L && L.style === 'hit'; if (all && L.blind && !d.fooled) sim.emit('timing', { by: d.id, on: L.on, move: 'hitstick', how: 'early' });
-  d.ai.missUntil = sim.t + 0.55 + 0.07 * s; if (all && s > 4.5) { fall(sim, d); beaten(sim, d, true); return; } startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72; beaten(sim, d);
+  const f = d.fooled, under = f && f.move === 'hurdle' && L && L.style === 'dive'; if (under) sim.players[f.by].over = d.id; // he goes over him, and does not trip on him where he comes down
+  d.ai.missUntil = sim.t + 0.55 + 0.07 * s; if (under || all && s > 4.5) { fall(sim, d); beaten(sim, d, true); return; } startAct(d, 'stumble', 0.8); balanceOf(d); d.tipV.x += d.v.x * 0.16; d.tipV.z += d.v.z * 0.16; d.v.x *= 0.72; d.v.z *= 0.72; beaten(sim, d);
 }
 
 // ---------------------------------------------------------------- the second and the third man

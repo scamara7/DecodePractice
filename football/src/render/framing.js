@@ -9,7 +9,12 @@
 // The first man is the one the picture is about, and he never leaves his window. When they will not all fit from `far`, the camera
 // stops there and what sticks out sticks out equally on both sides. For the first `keep` points it goes back further, as far as
 // `most`, and the lens slides for them before it slides for the rest.
+import { lerp, clamp01 } from '../core/math.js';
+
 const MAX = 40, W = 7;
+
+/** The numbers of a shot go with the shape of the window: those of an upright phone, those of a television, or between them; short: a phone held sideways. */
+export const by = (c, tall, big, short = big) => (c.thumbs ? short : lerp(tall, big, clamp01((c.aspect - 0.47) / 0.9)));
 
 export class Framing {
   constructor() { this.n = 0; this.a = new Float64Array(MAX * W); this.q = new Float64Array(MAX * 3); this.r = [0, 0, 0, 0]; this.out = { x: 0, y: 0, z: 0, d: 0, fits: true }; }

@@ -8,7 +8,7 @@
 import { clamp, clamp01, lerp, damp, smooth, smoothstep, wrap, DEG } from '../core/math.js';
 import { YD, FIELD } from '../core/units.js';
 import { KICK_SHOTS } from './kick-shots.js';
-import { Framing } from './framing.js';
+import { Framing, by } from './framing.js';
 import { Sight } from './sight.js';
 import { insideWall } from './stadium-shape.js';
 
@@ -23,8 +23,6 @@ function out(px, py, pz, tx, ty, tz, fov, w = 6, vx = 0, vz = 0, dof = 0, sx = 0
 const TALL = (c) => c.aspect < 0.7;
 const SHORT = (c) => c.aspect > 1.95;
 const SQUARE = (c) => c.aspect >= 0.7 && c.aspect < 1.25; // a window on a desk may have any shape
-/** The numbers of a shot go with the shape of the window: those of an upright phone, those of a television, or between them; short: a phone held sideways. */
-const by = (c, tall, big, short = big) => (c.thumbs ? short : lerp(tall, big, clamp01((c.aspect - 0.47) / 0.9)));
 const face = (dir) => (dir > 0 ? 0 : Math.PI);
 
 // The part of the glass that belongs to the players, -1..1: left, right, bottom, top (who has the rest: src/ui/places.js).
@@ -284,7 +282,10 @@ export class Director {
       if (Math.abs(sx) + Math.abs(sy) > 1e-3) c.setViewOffset(1000 * ctx.aspect, 1000, -sx * 500 * ctx.aspect, sy * 500, 1000 * ctx.aspect, 1000); else if (c.view) c.clearViewOffset(); else c.updateProjectionMatrix(); // (three sets the aspect from the offset, so it has to be a true one)
     }
     c.updateMatrixWorld();
-    const see = this.seen, line = this.shot === 'line'; see.length = 0; if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); } s.sight.update(dt, W.on && see.length > 0, ctx.over || line, p, f.yaw.x, see, ctx.all || ctx.men || see, cut); // (at the line everybody is whole while he chooses: only who fills the glass goes)
+    const see = this.seen, line = this.shot === 'line'; see.length = 0;
+    if (W.on && ctx.over && ctx.heroes[0]) see.push(ctx.heroes[0]); // the whistle has gone: nobody else has a right to stand in the lens, not even his own man
+    else if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); }
+    s.sight.update(dt, W.on && see.length > 0, ctx.over || line, p, f.yaw.x, see, ctx.all || ctx.men || see, cut); // (at the line everybody is whole while he chooses: only who fills the glass goes)
   }
   /** How far each man lets the light through, because he stands in front of the one who matters: 0 solid .. 1 gone. */
   get veil() { return this.s.sight.veil; }

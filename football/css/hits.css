@@ -7,8 +7,6 @@
 .hit-t i:empty { display: none; }
 .hit-t.in > div { animation: slam .2s cubic-bezier(.16, .9, .3, 1); }
 .hit-t.bye > div { opacity: 0; transform: translateX(-50%) skewX(-9deg) rotate(-3deg) translateY(-.8rem); }
-.hit-t.corner > div { transform: skewX(-9deg); transform-origin: 0 100%; justify-items: start; padding-left: .9rem; } .hit-t.corner.in > div { animation: swing .22s cubic-bezier(.16, .9, .3, 1); }
-@keyframes swing { from { opacity: 0; transform: translateX(-3rem) skewX(-24deg); } }
 @keyframes slam { 0% { opacity: 0; transform: translateX(-50%) skewX(-9deg) rotate(-7deg) scale(2.1); } 55% { opacity: 1; transform: translateX(-50%) skewX(-9deg) rotate(-2deg) scale(.94); } }
 [data-layout=tall] .hit-t b { font-size: 3.1rem; } [data-layout=wide] .hit-t b { font-size: 3.6rem; }
 .hit-t.small b { font-size: 1.9rem; } .hit-t.small i { font-size: .95rem; }

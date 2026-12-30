@@ -62,7 +62,7 @@ export function createReads(env) {
     const s = m.prompt, one = s && (s.id === 'shed' ? 'tackle' : env.device === 'keys' && MOVES.has(s.id) ? 'skill' : s.id), how = m.settings?.hints || 'auto', due = env.device !== 'touch' && !quiet && s && CONTROL[one] && how !== 'off' && (how === 'on' || env.learned.count(one) < ENOUGH); c.cue(due ? null : '');
     if (due) { // on his right, and on his left when the picture ends there. It lights up at the moment itself
       c.cueHot(!!s.hot);
-      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) wide = r.cue.offsetWidth;
+      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) { const hot = r.cue.classList; hot.add('hot'); wide = r.cue.offsetWidth; hot.toggle('hot', !!s.hot); } // (lit up it is a little wider: it may not have to change sides at that moment)
       c.cueAt(s.x + off + wide < env.inside.x1 ? s.x + off : Math.max(env.inside.x0, s.x - off - wide), clamp(s.y + H * 0.22, env.inside.y0, env.bugTop - 4 * rem));
     }
   }

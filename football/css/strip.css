@@ -35,7 +35,7 @@
 .loud .new .dd { animation: loud .42s cubic-bezier(.2, 1.4, .3, 1); } @keyframes loud { 30% { transform: scale(1.14); } }
 
 /* the chain */
-.chain { flex: 1 1 5rem; min-width: 3.6rem; max-width: 14rem; display: flex; align-items: stretch; align-self: stretch; padding: .3rem 0; }
+.chain { flex: 1 1 5rem; min-width: 3rem; max-width: 14rem; display: flex; align-items: stretch; align-self: stretch; padding: .3rem 0; }
 .plain .chain, .made.plain .readout { visibility: hidden; } .plain .chain { min-width: 0; }
 .run { position: relative; flex: 1; margin: 0 .04rem; }
 .run svg:not(.ic) { position: absolute; left: 0; top: 50%; width: 100%; height: .62rem; margin-top: -.31rem; fill: none; stroke: rgba(255, 255, 255, .42); stroke-width: 1.9; }

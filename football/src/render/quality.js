@@ -9,6 +9,7 @@ export const TIER_NAMES = ['low', 'medium', 'high', 'ultra'];
 export const TIERS = {
   low: {                      // phones from about 2018 on, and laptops without a real GPU
     dpr: 1.5, pixels: 1.0e6,  // canvas limit: device pixel ratio and total pixels
+    desk: 1.06e6,             // on a screen that is no phone's, a picture up to this size is painted exactly, dot for dot (1366 x 768 here, 1920 x 1200 on medium): stretched by three hundredths it is soft in stripes
     least: 0.5,               // the smallest render scale worth showing; below it the next tier down is the better picture
     msaa: 2, small: true,     // samples; small = 32-bit HDR colour (R11G11B10) instead of 64-bit
     aniso: 2, turf: 512,      // anisotropy; size of the baked grass tile
@@ -18,7 +19,7 @@ export const TIERS = {
     bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.45, particles: 0.35, env: 256,
   },
   medium: {                   // current iPhones: about 936 x 2026, four fifths of what their screen can show
-    dpr: 2.4, pixels: 1.95e6, least: 0.55, msaa: 4, small: true, aniso: 4, turf: 1024,
+    dpr: 2.4, pixels: 1.95e6, desk: 2.31e6, least: 0.55, msaa: 4, small: true, aniso: 4, turf: 1024,
     shadow: 1536, shadowTaps: 6, shade: 1024, armSteps: 13,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
     bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.45, particles: 0.6, env: 256,
@@ -86,16 +87,18 @@ export async function timePicture(gl, draw, { least = 3, most = 16, span = 260, 
 const ROOM = 0.6;             // share of a frame the picture may take: the rest is for the game, the browser and a chip that gets warm
 const FIXED = 0.2;            // share of a picture that costs the same at any size: men's bones, shadow maps
 
-/** The smallest share of the full size worth showing. ratio: pixels of the full picture for each pixel of the page. Where that is one, as on most laptops,
- *  a smaller picture is soft everywhere, and the next tier down at full size is the better one; on the screen of a phone hardly anybody sees it. */
-const smallest = (tier, ratio, sharp) => (tier === 'low' ? TIERS.low.least : Math.min(1, Math.max(TIERS[tier].least, sharp / ratio)));
+/** Real pixels for each pixel of the page that a tier paints at its full size. */
+const fullness = (tier, width, height, dpr) => { const c = TIERS[tier], d = Math.min(dpr, c.dpr), all = Math.max(1, width * height * d * d); return dpr < 2 && all <= c.desk ? d : d * Math.min(1, Math.sqrt(c.pixels / all)); };
+/** The smallest share of a tier's full size worth showing. page: width, height, pixel ratio. Where one real pixel stands for one of the page, as on most laptops, a smaller
+ *  picture is soft everywhere: there the next tier down takes over as soon as its picture is the sharper one. On the screen of a phone hardly anybody sees that. */
+const smallest = (tier, page, sharp) => { const i = TIER_NAMES.indexOf(tier), c = TIERS[tier]; return i ? Math.min(1, Math.max(c.least, Math.min(sharp, fullness(TIER_NAMES[i - 1], ...page)) / fullness(tier, ...page))) : c.least; };
 
 /** From what one picture cost to the picture that fits: { tier, scale }. A tier other than the one timed wants to be timed again. */
-export function fitPicture(ms, tier, targetFps = 60, scale = 1, ratio = 3) {
-  const room = 1000 / targetFps * ROOM, i = TIER_NAMES.indexOf(tier), least = smallest(tier, ratio, 0.85);
+export function fitPicture(ms, tier, targetFps = 60, scale = 1, page = [390, 844, 3]) {
+  const room = 1000 / targetFps * ROOM, i = TIER_NAMES.indexOf(tier), least = smallest(tier, page, 0.85);
   const fit = scale * Math.sqrt(Math.max(0.01, (room / ms - FIXED) / (1 - FIXED)));
   if (fit < least && i > 0) return { tier: TIER_NAMES[ms > room * 9 ? 0 : i - 1], scale: 1 };
-  return { tier, scale: fit > 0.9 && ratio < 1.5 ? 1 : Math.max(least, Math.min(1, fit)) };      // the room is measured generously: a tenth less of every line is not worth it
+  return { tier, scale: fit > 0.9 && fullness(tier, ...page) < 1.5 ? 1 : Math.max(least, Math.min(1, fit)) };      // the room is measured generously: a tenth less of every line is not worth it
 }
 
 /**
@@ -171,16 +174,15 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
   const known = hints || deviceHints(renderer?.getContext?.()), listeners = new Set();
   let governor, last = 0;
   const q = {
-    hints: known, targetFps, dynamic, version: 0, guess: guessTier(known), ratio: globalThis.devicePixelRatio || 1,      // ratio: see smallest
+    hints: known, targetFps, dynamic, version: 0, guess: guessTier(known), page: [globalThis.innerWidth || 390, globalThis.innerHeight || 844, globalThis.devicePixelRatio || 1],
     hold: false,                                              // true while pictures are timed or built: nothing may change size then
     tier: TIERS[tier] ? tier : guessTier(known),                // guess: what 'auto' means here, corrected by src/app/pace.js
     get config() { return TIERS[q.tier]; },
     get scale() { return governor.scale; },
-    /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. */
+    /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. To the very pixel: the owner's window is 987 high, and a canvas of 988 in it is soft in its middle. */
     sizeFor(width, height, ratio = globalThis.devicePixelRatio || 1) {
-      const c = q.config, dpr = Math.min(ratio, c.dpr), fit = Math.min(1, Math.sqrt(c.pixels / Math.max(1, width * height * dpr * dpr)));
-      const even = (v) => Math.max(2, Math.round(v / 2) * 2), w = even(width * dpr * fit), h = even(height * dpr * fit); q.ratio = w / Math.max(1, width);
-      return { width: w, height: h, renderWidth: even(w * governor.scale), renderHeight: even(h * governor.scale) };
+      const px = (v) => Math.max(2, Math.round(v)), k = fullness(q.tier, width, height, ratio), w = px(width * k), h = px(height * k); q.page[0] = width; q.page[1] = height; q.page[2] = ratio;
+      return { width: w, height: h, renderWidth: px(w * governor.scale), renderHeight: px(h * governor.scale) };
     },
     /** Called once per shown frame with performance.now(). Returns true when the render size changed. */
     tick(now) {
@@ -212,7 +214,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
   };
   function restart(start = Infinity) {
     const max = Math.min(2, Math.max(0.5, renderScale));
-    governor = new Governor({ targetFps: q.targetFps, min: Math.min(smallest(q.tier, q.ratio, 0.7), max), max, start });
+    governor = new Governor({ targetFps: q.targetFps, min: Math.min(smallest(q.tier, q.page, 0.7), max), max, start });
   }
   restart();
   return q;

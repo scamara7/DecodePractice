@@ -112,7 +112,7 @@ export function replay(el, name) {
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const fixed = (v, n = 0) => (Number.isFinite(v) ? v.toFixed(n) : '0');
-export const thousands = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+$)/g, ',');
+export { thousands } from '../core/units.js';
 export const clockText = (s) => {
   s = Math.max(0, Math.ceil(s - 1e-6));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

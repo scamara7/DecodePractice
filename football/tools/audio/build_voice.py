@@ -1,4 +1,5 @@
-"""Packs the spoken lines: assets/audio/say-*.mp3 and voice.json. argv: folder with the cut takes (report.json and one WAV per line), out folder.
+"""Packs the spoken lines: assets/audio/say-*.mp3 and voice.json. argv: folder with the cut takes (report.json and one WAV per line), out folder, and
+which of the files, if not all of them.
 Every line is a small MP3 of its own, one behind the other in the file: the page keeps the files packed and decodes only what is said
 next. voice.json: {file: {line: [first byte, bytes, seconds before the first sound, seconds]}}. The line called click tells the page how
 much silence its decoder adds. 16 kHz, and less than that at the top: a headset in a loud stadium has nothing up there, and the few bits go
@@ -11,7 +12,7 @@ import dsp
 
 SR = 24000; dsp.SR = SR; MARK, OUT = 0.06, 16000
 # file: level of the voice while it speaks, kbit/s, top end in Hz. A stadium lies under all of it, so the talk between the plays can do with less
-FILES = {'say-hot': (-15.0, 22, 6800), 'say-calm': (-17.5, 19, 6400), 'say-why': (-17.0, 18, 6200), 'say-house': (-16.0, 16, 4600)}
+FILES = {'say-hot': (-15.0, 22, 6800), 'say-calm': (-17.5, 18, 6400), 'say-why': (-17.0, 18, 6200), 'say-house': (-16.0, 16, 4600)}
 
 
 def level(x):
@@ -57,9 +58,9 @@ def best(folder):
 
 
 if __name__ == '__main__':
-    folder, out = sys.argv[1:3]; got = best(folder); index, data = {}, {}
+    folder, out = sys.argv[1:3]; got = best(folder); only = sys.argv[3:] or list(FILES); index = json.load(open(f'{out}/voice.json')) if sys.argv[3:] else {}
     with tempfile.TemporaryDirectory() as d:
-        for file in FILES:
+        for file in only:
             m, parts, at = {}, [], 0
             def put(key, x):
                 f = frames(x, file, d); parts.append(f); m[key] = [at, len(f)]; return len(f)
@@ -69,6 +70,6 @@ if __name__ == '__main__':
                 s, w, c, take = got[key]
                 if c['file'] != file: continue
                 x, r = sf.read(w); assert r == SR; x = ready(x, file); pad = np.zeros(int(0.012 * SR)); n = len(x) / SR
-                at += put(key, np.concatenate([pad, x, np.zeros(int(0.03 * SR))])); m[key] += [0.012, round(n, 3)]
+                at += put(key, np.concatenate([pad, x])); m[key] += [0.012, round(n, 3)]
             if len(parts): index[file] = m; open(f'{out}/{file}.mp3', 'wb').write(b''.join(parts)); print(file, len(m), 'lines', round(sum(v[3] for v in m.values()), 1), 's', at, 'bytes', round(at * 8 / 1000 / max(1, sum(v[3] for v in m.values())), 1), 'kbit/s')
     json.dump(index, open(f'{out}/voice.json', 'w'), separators=(',', ':'), ensure_ascii=False); print('voice.json', os.path.getsize(f'{out}/voice.json'))

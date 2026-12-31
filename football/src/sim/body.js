@@ -92,7 +92,7 @@ export class Body {
     this.keep = new Float32Array(N * 4);           // hands, fingers, toes and collarbones keep the pose they had
     this.W = makeWorldPose(); this.reset();
   }
-  reset() { this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; this.off = null; this.on = null; this.under = false; this.away = null; this.sorted = false; this.said = 0; this.work = null; this.feet = 0; this.daze = 0; this.over = false; }
+  reset() { this.rub = 1; this.flat = false; this.t = 0; this.down = null; this.touch = 0; this.still = 0; this.asleep = false; this.tone = 1; this.grips = []; this.com = { x: 0, y: 0, z: 0 }; this.vel = { x: 0, y: 0, z: 0 }; this.morph = 0; this.off = null; this.on = null; this.under = false; this.away = null; this.sorted = false; this.said = 0; this.work = null; this.feet = 0; this.daze = 0; this.over = false; }
   /** Where he is on the field: his centre of mass, reached without a jump from the point under his feet where he stood. */
   where(p) {
     if (!this.off) this.off = { x: p.x + this.vel.x / 60 - this.com.x, z: p.z + this.vel.z / 60 - this.com.z };
@@ -241,7 +241,7 @@ export class Body {
         // friction: undo this step's slide of the contact point as far as the load allows
         rot(Q, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s); const bx = _r[0], by = _r[1] - r, bz = _r[2], wx = X[i3] + bx, wz = X[i3 + 2] + bz; rot(Q0, i4, C[i3] * s, C[i3 + 1] * s, C[i3 + 2] * s);
         const dx = X0[i3] + _r[0] - wx, dz = X0[i3 + 2] + _r[2] - wz, d = Math.sqrt(dx * dx + dz * dz); if (d < 1e-7) continue;
-        const nx = dx / d, nz = dz / d, F = Math.min(d / this.soft(i, bx, by, bz, nx, 0, nz), mu * L * (DOWN[i] ? 0.62 : 1)); this.push(i, bx, by, bz, nx * F, 0, nz * F);
+        const nx = dx / d, nz = dz / d, F = Math.min(d / this.soft(i, bx, by, bz, nx, 0, nz), mu * L * (DOWN[i] ? 0.62 * this.rub : 1)); this.push(i, bx, by, bz, nx * F, 0, nz * F);
       }
     }
     this.feet = feet;

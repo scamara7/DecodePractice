@@ -20,11 +20,17 @@ export function honour(sim) {
   else if (T >= 0 && r.why === 'down' && !p.thrown && by === p.qb && r.yards < 0 && p.off?.kind !== 'run') h = { by: T, kind: 'sack' };
   else if (T >= 0 && r.why === 'down' && !r.first && (r.yards < -1.5 || sim.game.down > 3)) h = { by: T, kind: 'stop' };
   else if (by >= 0 && r.yards >= 15) h = { by, kind: 'big' };
-  else if (p.struck && p.struck.on === by && p.struck.J > BEATEN && r.why === 'down') h = { by: p.struck.by, kind: 'hit' };
+  else if (p.struck && p.struck.on === by && p.struck.J > BEATEN && r.why === 'down' && !r.first && r.yards < 7) h = { by: p.struck.by, kind: 'hit' }; // (nobody flexes over a first down)
   else if (by >= 0 && r.first) h = { by, kind: 'first' };
   if (h && h.by >= 0) h.team = sim.players[h.by].team; else h = null;
   return p.honour = h;
 }
+
+/** Seconds after the whistle until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
+export const CARD = 0.25;
+export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
+/** So long after a touchdown's graphic the picture belongs to the man who scored: what he has thought up for it begins then, and not before. */
+export const SOLO = 0.85;
 
 // ---- what the whistle does to people
 /** The joy of each occasion. A touchdown has ten of them and goes through them all before one comes again; those that begin with td have the ball in the hand. */
@@ -54,8 +60,9 @@ function cast(sim, g, H) {
   const p = sim.play, r = g.result; if (p.castOf === r) return p.cast; p.castOf = r; const C = p.cast = {}, by = r.by >= 0 ? sim.players[r.by] : null, spot = by ? by.p : sim.ball.p, worth = H ? WORTH[H.kind] : 0, D = (e) => hypot2(e.p.x - spot.x, e.p.z - spot.z), missed = r.why === 'incomplete';
   const give = (e, clip, at) => { if (e && !C[e.id] && e.state === 'up' && !e.body) C[e.id] = { clip, at: at + 0.2 * own(e, g, 15), done: false }; }, team = (t) => sim.players.filter((e) => e.onField && e.team === t && e.state === 'up' && !e.body && e.id !== H?.by).sort((a, b) => D(a) - D(b)), off = p.offTeam;
   if (worth > 1) {
-    team(H.team).forEach((e, i) => { const k = own(e, g, 16), d = D(e); give(e, d > 10 ? (k < 0.45 ? 'armsUp' : k < 0.75 ? 'clapping' : 'pointing') : i < 4 ? ['joyJump', 'joyPump', 'armsUp', 'joyLoud', 'joyJump'][Math.floor(k * 5)] : k < 0.5 ? 'armsUp' : k < 0.8 ? 'clapping' : 'pointing', 0.05 + Math.min(0.4, d * 0.025)); });
-    team(1 - H.team).slice(0, 3).forEach((e, i) => { if (i === 0 || own(e, g, 16) < 0.4) give(e, 'damn', 0.15 + 0.2 * i); });
+    const gave = H.kind === 'hit' && r.yards >= 3; // a big hit, but the yards are gone: that is a matter for him and whoever stands beside him
+    team(H.team).forEach((e, i) => { const k = own(e, g, 16), d = D(e); if (!gave || i < 2 && d < 6) give(e, d > 10 ? (k < 0.45 ? 'armsUp' : k < 0.75 ? 'clapping' : 'pointing') : i < 4 ? ['joyJump', 'joyPump', 'armsUp', 'joyLoud', 'joyJump'][Math.floor(k * 5)] : k < 0.5 ? 'armsUp' : k < 0.8 ? 'clapping' : 'pointing', 0.05 + Math.min(0.4, d * 0.025)); });
+    if (!gave) team(1 - H.team).slice(0, 3).forEach((e, i) => { if (i === 0 || own(e, g, 16) < 0.4) give(e, 'damn', 0.15 + 0.2 * i); });
   } else if (worth) { // the chains move: the one who already looks down the field says so
     const A = team(H.team), way = g.dir > 0 ? 0 : Math.PI, turned = (e) => Math.abs(wrap(way - e.yaw)); give(A.filter((e) => D(e) < 12).sort((a, b) => D(a) + 6 * turned(a) - D(b) - 6 * turned(b))[0], 'firstDown', 0.1); A.slice(0, 6).forEach((e) => { const k = own(e, g, 16); if (k < 0.6) give(e, k < 0.42 ? 'clapping' : 'pointing', 0.15); });
   } else if (missed) {
@@ -229,7 +236,7 @@ export function sidelineBrain(sim, e) {
 
 /** Phases 'dead' and 'final'. */
 export function afterBrain(sim, e, dt = 1 / 60) {
-  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if (e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) room(sim, e, e.ai.helps ?? -1, e.ai.near ? 0.35 : 1); if (e.ai.calm) gently(e, dt, e.ai.near ? 5 : 3.2); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
+  act(sim, e, dt); if (e.state !== 'up' || e.body || e.act && !WALKING.has(e.act.clip)) return; if ((e.ai.calm || hypot2(e.v.x, e.v.z) < 2.6) && !(e.ai.armed && !e.ai.last)) room(sim, e, e.ai.helps ?? -1, e.ai.near ? 0.35 : 1); if (e.ai.calm) gently(e, dt, e.ai.near ? 5 : 3.2); else if (e.ai.run !== undefined && !e.act) gently(e, dt, 5.5);
 }
 function act(sim, e, dt) {
   const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;
@@ -246,28 +253,34 @@ function act(sim, e, dt) {
   const c = over ? null : cast(sim, g, H)[e.id]; if (c && !c.done && t > c.at && !e.act && (WALKING.has(c.clip) || t > c.at + 0.8 || clear(sim, e))) { c.done = true; cheer(e, c.clip, { turn: g.playNo }); return; }
   if (over && e.ai.cheered && g.phaseT % 5 < 0.02) e.ai.cheered = false;                      // they keep at it
 
+  const solo = !over && H?.kind === 'td' ? cardAt(sim) + SOLO - 0.05 : 0;
   if (hero && e === hero && !e.ai.cheered) {
     const speed = hypot2(e.v.x, e.v.z), big = H.kind === 'td' || H.kind === 'turnover', joy = e.ai.joy ??= choose(sim, e, H, speed), field = headingOf(-e.p.x, -e.p.z * 0.6);
-    if (joy === 'tdSlide' && t > 0.12) return cheer(e, joy, { yaw: headingOf(e.v.x, e.v.z) });
+    if (joy === 'tdSlide' && t > 0.12) { cheer(e, joy, { yaw: headingOf(e.v.x, e.v.z) }); if (solo) { e.ai.cheered = false; e.ai.armed = true; e.ai.joy = own(e, g, 18) < 0.5 ? 'joyFlex' : 'joyLoud'; } return; }
+    if (t < solo) { // first he has the whole stadium: he runs it out, arms up, and turns round to it
+      if (!e.ai.armed && t > 0.1) { e.ai.armed = true; cheer(e, 'armsUp'); e.ai.cheered = false; } e.ai.pace = Math.min(e.ai.pace ?? speed, speed + 0.3) - 0.08; if (e.ai.pace > 1.2) slow(e, e.ai.pace); else hold(e, unhurried(e, field, 0.12)); return;
+    }
     if (big && speed > (joy.startsWith('td') ? 1.6 : 3.4) && t < 1.2) { slow(e, Math.max(1.2, speed - 0.17)); return; }        // run it out: what the arms do can begin while the legs still slow down
     if (!big && !e.ai.calm && coast(sim, e, 5, dt)) return; e.ai.calm = 1;
     if (H.kind === 'first') { hold(e, unhurried(e, g.dir > 0 ? 0 : Math.PI, 0.12)); if (speed < 1) cheer(e, joy); return; }
     if (joy === 'joyBump') { // somebody comes running at him; when he is near enough both of them jump
-      const q = sim.players[e.ai.mate], to = headingOf(q.p.x - e.p.x, q.p.z - e.p.z); hold(e, to); if (away(e, q) < 1.95 && q.state === 'up' && !q.body) { cheer(e, joy, { yaw: to, side: 'L' }); cheer(q, joy, { yaw: to + Math.PI, side: 'L' }); } else if (t > 1.7) e.ai.joy = 'joyFlex'; return;
+      const q = sim.players[e.ai.mate], to = headingOf(q.p.x - e.p.x, q.p.z - e.p.z); hold(e, to); if (away(e, q) < 1.95 && q.state === 'up' && !q.body) { cheer(e, joy, { yaw: to, side: 'L' }); cheer(q, joy, { yaw: to + Math.PI, side: 'L' }); } else if (t > Math.max(1.7, solo + 0.35)) e.ai.joy = 'joyFlex'; return;
     }
     hold(e, big ? field : null); if (speed < (joy.startsWith('td') ? 1.7 : 3.5)) cheer(e, joy, big ? { yaw: joy === 'tdGift' ? Math.abs(e.p.x) > 14 ? Math.sign(e.p.x) * Math.PI / 2 : e.p.z > 0 ? 0 : Math.PI : field } : null); return;
   }
   if (over && e === hero) { hold(e, headingOf(-e.p.x, -e.p.z * 0.6)); return; }
+  if (solo && e === hero && t < solo + 3.6) { hold(e, unhurried(e, headingOf(-e.p.x, -e.p.z * 0.6))); if (!e.ai.last && !e.act) { e.ai.last = true; cheer(e, 'armsUp'); } return; } // they have come to him, and he takes it all in
   if (hero && e.team === H.team && e !== hero) {
     // the nearest ones come to him: how many depends on how much it was worth
     const want = H.kind === 'td' || H.kind === 'turnover' ? 6 : H.kind === 'sack' || H.kind === 'big' ? 3 : 1, mine = hypot2(e.p.x - hero.p.x, e.p.z - hero.p.z); let ahead = 0;
     for (const o of sim.players) if (o !== e && o !== hero && o.team === e.team && o.onField) { const q = hypot2(o.p.x - hero.p.x, o.p.z - hero.p.z); if (q < mine || (q === mine && o.id < e.id)) ahead++; }
-    if (hero.ai.joy === 'joyBump' && hero.ai.mate === e.id && !e.ai.cheered && !hero.ai.cheered) { seek(e, hero.p.x, hero.p.z, 5.5); eyes(e, hero.p.x, 1.7, hero.p.z); return; }
+    if (hero.ai.joy === 'joyBump' && hero.ai.mate === e.id && !hero.ai.cheered && (solo ? t > solo - 0.3 : !e.ai.cheered)) { seek(e, hero.p.x, hero.p.z, 5.5); eyes(e, hero.p.x, 1.7, hero.p.z); return; }
+    if (solo && !e.ai.twice && t > solo + 0.25 + 0.7 * own(e, g, 18)) { e.ai.twice = true; if (mine < 3.4) e.ai.cheered = false; } // and once more with him, when the picture is there
     if ((ahead < want || e.ai.joined) && mine < 30) {
       e.ai.joined = true; const a = e.ai.place ??= want > 3 ? headingOf(-hero.p.x, -hero.p.z * 0.6) + 1.35 + Math.min(5, ahead) / 5 * 3.58 : Math.atan2(e.p.x - hero.p.x, e.p.z - hero.p.z), /* a crowd leaves the side he faces open, and room for what he does */ ring = (hero.act ? 1.75 : 1.15) + (e.id % 3) * 0.32, x = hero.p.x + Math.sin(a) * ring, z = hero.p.z + Math.cos(a) * ring, d = hypot2(x - e.p.x, z - e.p.z), face = headingOf(hero.p.x - e.p.x, hero.p.z - e.p.z);
       eyes(e, hero.p.x, 1.7, hero.p.z);
       if (d > 0.5) { _p.x = x; _p.z = z; if (d > 2) skirt(sim, e, _p, hero.id); seek(e, _p.x, _p.z, H.kind === 'td' || H.kind === 'turnover' ? 6 : 4, { stop: true, yaw: d < 1.5 ? face : null }); return; }
-      if (!e.ai.calm) relax(e, g); hold(e, unhurried(e, face, 0.12)); if (!e.ai.cheered && mine < 2.6 && (e.id + g.playNo) % 3 !== 0) cheer(e, ['joyJump', 'joyPump', 'armsUp', 'joyLoud', 'joyPound'][Math.floor(own(e, g, 17) * 5)], { turn: g.playNo }); return;
+      if (!e.ai.calm) relax(e, g); hold(e, unhurried(e, face, 0.12)); if (!e.ai.cheered && mine < 2.6 && (solo ? t < solo || e.ai.twice : (e.id + g.playNo) % 3 !== 0)) cheer(e, ['joyJump', 'joyPump', 'armsUp', 'joyLoud', 'joyPound'][Math.floor(own(e, g, 17) * 5)], { turn: g.playNo }); return;
     }
   }
   // The rest. He runs it out and goes back: one walks, one jogs, one has his hands on his hips; a few who are not in the way stand and look.

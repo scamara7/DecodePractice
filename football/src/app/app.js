@@ -134,7 +134,7 @@ export class App {
   sew(squads = this.teams.map(rosterOf)) { return this.athletes.expect?.(squads.flatMap((s) => s.men.map((m) => m.last))); }
   match(o) {
     const s = this.settings;
-    Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen });
+    Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen }); this.talk.booth.sky = { time: s.time, weather: s.weather }; // (they say what kind of an evening it is)
     if (s.home === s.away) s.away = TEAMS.find((t) => t.id !== s.home).id;
     if (o.kits !== undefined) s.kits = o.kits;
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = o.kits || !o.home && s.kits ? pickKits(...this.teams, o.kits || s.kits) : this.progress.kits(...this.teams, s.user);

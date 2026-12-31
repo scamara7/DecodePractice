@@ -9,17 +9,16 @@ import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airt
 import { INK } from './paint.js';
 import { stakes } from './coach.js';
 import { Replay } from './film.js';
-import { honour } from '../football/ai/after.js';
+import { honour, cardAt, CARD, SOLO } from '../football/ai/after.js';
+export { cardAt, CARD };
 
 const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 
 const AHEAD = [0.5, 1.1];
 /** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
-export const CARD = 0.25, FACE = 2.1;
+export const FACE = 2.1;
 /** The man a pass was meant for (nobody, when it was thrown away). */
 const meant = (sim) => { const t = sim.play.thrown; return t && !t.away && t.to >= 0 ? sim.players[t.to] : null; };
-/** Until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
-export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
 /** A television, not a phone on its side. */
 const big = (app) => app.width > app.height && app.height >= 520;
 export class Show {
@@ -123,7 +122,7 @@ export class Show {
   put(o, i) { const p = this.app.session.out[i].p; o.x = p[0]; o.y = p[1]; o.z = p[2]; return o; }
   context() {
     const { app, ctx: c, box: B } = this, d = app.director, sim = app.session.sim, play = sim.play, g = sim.game, b = sim.ball, who = sim.carrier(), id = app.userId, at = (o, i) => (i >= 0 ? this.put(o, i) : null);
-    const told = this.posts(g); c.kick = told || kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead' || !!told; c.over = g.phase === 'dead'; c.chosen = g.phase === 'presnap'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line' || d.shot === 'pass' && (g.phase !== 'live' || play.t < 1)) for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep);
+    const told = this.posts(g); c.kick = told || kickOf(play.special); c.dir = play.dir; c.losZ = play.losZ; c.ballX = play.ballX; c.aspect = app.width / app.height; c.t = play.t; c.live = g.phase === 'live' || g.phase === 'dead' || !!told; c.over = g.phase === 'dead'; c.chosen = g.phase === 'presnap'; c.runPlay = play.off?.kind === 'run'; c.holeX = -play.dir * (play.holeU || 0) * YD; const back = c.runPlay && !play.special ? sim.slot('RB') : null; c.back = back ? at(B.back, back.id) : null; let deep = play.qb; if (d.shot === 'line' || d.shot === 'pass' && (g.phase !== 'live' || play.t < 1)) for (const e of sim.players) if (e.team === play.offTeam && e.onField && (deep < 0 || (sim.players[deep].p.z - e.p.z) * play.dir > 0)) deep = e.id; c.deep = at(B.deep, deep); c.span = d.shot === 'line' ? this.span(sim) : null;
     c.nextZ = g.los; c.nextX = g.ballX; c.nextDir = g.dir; c.ball = app.session.ballOut.p; c.qb = at(B.qb, play.qb); c.focus = at(B.focus, play.focus); c.carrier = who && d.shot !== 'line' ? at(B.carrier, who.id) : null; if (who || !c.over) c.runDir = who && who.team !== play.offTeam ? -play.dir : play.dir; // (after the whistle nobody turns round)
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
@@ -136,6 +135,8 @@ export class Show {
     return c;
   }
 
+  /** From one wide man of the line-up to the other, across the field: [x, x]. */
+  span(sim) { const o = this.box.span ||= [0, 0]; let a = 99, b = -99; for (const e of sim.players) if (e.onField && e.team === sim.play.offTeam) { a = Math.min(a, e.p.x); b = Math.max(b, e.p.x); } o[0] = a; o[1] = b; return b > a ? o : null; }
   /** Who else is worth seeing: the two who can stop the runner first, who waits behind the hole, who goes for the same ball. Those who are in the picture have a small right to stay. */
   rivals(sim, c, list) {
     const { play, ball: b, game: g } = sim, user = sim.settings.user, had = this.had ||= []; had.length = 0; had.push(...list); list.length = 0; if (play.special && !c || g.phase !== 'live' && g.phase !== 'presnap') return;
@@ -181,7 +182,7 @@ export class Show {
     if (g.phase === 'coin' || g.phase === 'halftime') return d.go('aerial', { cut: true });
     if (play.special && kickShot(sim, d)) return undefined;
     const fixed = st.camera === 'broadcast' ? 'sideline' : st.camera === 'all22' ? 'all22' : st.camera === 'cable' ? 'cable' : null, offense = mine || user === null, base = fixed || (offense ? (play.off?.kind === 'run' ? 'hand' : 'pass') : 'defense');
-    if (g.phase === 'presnap') return mine && !fixed && app.width < app.height && play.off?.kind === 'run' ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // on an upright phone the picture he chose in stays until the ball is gone, on wider ones it glides on. Men who came on from somewhere else are a cut
+    if (g.phase === 'presnap') return mine && !fixed && (app.width < app.height || play.off?.kind !== 'run') ? line() : d.go(base, { cut: d.shot !== base && (d.shot !== 'line' || g.jumped) }); // the picture he chose in stays until the ball is gone; before a run, on a wide picture, it glides on to the runner. Men who came on from somewhere else are a cut
     if (g.phase === 'live') {
       if (fixed) return d.go(base);
       const runs = c && c.ai.runner; if (b.state === 'loose' && b.live) return d.go('loose');
@@ -193,7 +194,7 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + 0.85 : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
+    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + SOLO : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
     if (td && !fixed && !this.wiping && g.phaseT > card + 3.4 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
     if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
       const cut = app.session.facts?.breakup ?? -1, m = meant(sim); this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : m ? (cut >= 0 && sim.players[cut].team === user ? cut : m.id) : -1; if (this.hero >= 0) d.go('pile'); } return undefined; } // a pass nobody caught: the man it was meant for, or our own man who got a hand on it

@@ -246,7 +246,7 @@ function fly(e, g, dt) {
     p.y = 0; v.y = 0; g.phase = 0; g.foot = -g.foot; g.steps++;
     e.balance = Math.max(0.2, e.balance - 0.22);                // the first step after a landing is not his best
     if (e.state === 'air') { e.state = 'up'; e.stateT = 0; }
-    if (e.mv) landed(e);
+    if (e.mv) landed(e); if (e.flat) { e.flat = false; e.belly = true; }
   }
   g.x = p.x; g.z = p.z; g.vx = v.x; g.vz = v.z;
 }

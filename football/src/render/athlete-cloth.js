@@ -123,11 +123,11 @@ void paintPants(inout Paint o, inout Where w) {
   vec3 p0 = slot(${SLOT.pants0}).rgb; vec4 t = cutAt(vec2(clamp(v * ${f(1 / FRAME.leg[2])} + 0.5, 0.004, 0.996), (u - ${f(FRAME.leg[1])}) * fit), cloth.z, max(${f(FRAME.leg[2])}, 1.0 / fit), soft);
   o.color = mix(mix(mix(slot(${SLOT.pants}).rgb, p0, t.x), slot(${SLOT.pants1}).rgb, t.y), slot(${SLOT.pants2}).rgb, t.z) * (1.0 - 0.72 * vPaint.w); o.sheen = 0.30; o.rough = 0.80; w.soil = 0.1;
   float knit = clamp(u * 22.2 - 10.1, 0.0, 1.0), fork = clamp(1.5 - w.ax * 45.0, 0.0, 1.0) * clamp(17.0 - w.p.y * 20.0, 0.0, 1.0);      // below the knee the cloth is a dull stretch knit with a cuff
-  float bent = mix(mix(vWork1.y, vWork1.x, left), mix(vWork1.w, vWork1.z, left), clamp(u * 6.25 - 1.06, 0.0, 1.0)) * 0.7 + 0.3, y = (u + ${f(-LEG[0])}) * ${f(1 / LEG[1])};
-  crease(o, w, vec2(turn, y), 1.0, vec4(${TILE.legs}, ${TILE.stride}, ${TILE.legs}, ${TILE.legs}), vec4(1.0 - bent, bent, 0.0, 0.0), (vec3(-0.10, 0.0, 1.0) * out_ - vec3(1.0, 0.0, 0.10) * across) * (${f(TRUNK.r)} / max(across * across + out_ * out_, 1.2e-3)), d, (1.0 - 0.45 * knit) * (1.0 - fork) * clamp(33.0 - y * 33.3, 0.0, 1.0)); o.open *= 1.0 - 0.45 * fork;
-  if (satin) {      // satin: a broad gleam on what looks at the lamps, dull beside it
+  float bent = mix(min(mix(vWork1.y, vWork1.x, left), 1.0), mix(vWork1.w, vWork1.z, left), clamp(u * 6.25 - 1.06, 0.0, 1.0)) * 0.86 + 0.14 * (left > 0.5 ? w.seed : 1.0 - w.seed), pale = clamp(3.0 * dot(o.color, vec3(0.30, 0.59, 0.11)) - 0.3, 0.0, 1.0), y = (u + ${f(-LEG[0])}) * ${f(1 / LEG[1])};
+  crease(o, w, vec2(turn, y), 1.0, vec4(${TILE.legs}, ${TILE.stride}, ${TILE.legs}, ${TILE.legs}), vec4(1.0 - bent, bent, 0.0, 0.0), (vec3(-0.10, 0.0, 1.0) * out_ - vec3(1.0, 0.0, 0.10) * across) * (${f(TRUNK.r)} / max(across * across + out_ * out_, 1.2e-3)), d, (0.72 + 0.28 * pale) * (1.0 - 0.45 * knit) * (1.0 - fork) * clamp(33.0 - y * 33.3, 0.0, 1.0)); o.open *= 1.0 - 0.45 * fork;
+  if (satin) {      // satin: a broad gleam on what looks at the lamps, dull beside it. Coloured cloth is matt, with a shine on it a leg looks like vinyl
     ${fine`vec4 tone = slot(${SLOT.weave}); if (tone.x + tone.w > ${f(layer('weave') + 0.5)}) o.color *= 1.0 + 0.045 * weaveOf(vec2(v, u), soft); o.color = mix(o.color, p0, marks(vec2(0.070 - v, 0.095 - u), 0.024, vec2(${f(MARK.maker)}), soft).x * left);`}
-    o.rough = mix(0.45, 0.72, knit); o.metal = 0.14 * (1.0 - knit); o.color *= 1.0 - 0.10 * cover(u - 0.5175, soft);
+    o.rough = mix(0.70 - 0.25 * pale, 0.72, knit); o.metal = (0.02 + 0.12 * pale) * (1.0 - knit); o.color *= 1.0 - 0.10 * cover(u - 0.5175, soft);
     ${fine`o.height = -0.0006 * smoothstep(0.0022, 0.0006, abs(u - 0.5175));`}
     if (w.gear.z > 0.5) {      // a hinged brace over the pants, or a black sleeve
       vec4 k = cutAt(vec2(min(abs(v - 0.10), 0.119) * ${f(1 / 0.12)}, clamp((u - 0.45) * ${f(1 / 0.24)} + 0.5, 0.004, 0.996)), ${f(layer('kneeBrace'))} + step(1.5, w.gear.z), 0.24, soft);

@@ -97,7 +97,7 @@ def hard_solid(kind):
 
 class Bind:
     def __init__(self, kind):
-        self.bind = 'jersey' if kind == 'jersey' else 'legs'
+        self.bind, self.paint = 'jersey' if kind == 'jersey' else 'legs', None
 
 
 def drape(name, binder):
@@ -196,8 +196,10 @@ def main(only=()):
             v = j['v'] if n in ('stand', 'legs') else drape(n, binder)
             if kind == 'pants':
                 # a tight crotch pulls into a few long folds, not into a bundle of small ones
-                fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - 0.845) / 0.075) ** 2)
-                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.25, 1 - 0.65 * fork)
+                fork = np.exp(-(np.abs(smooth[:, 0]) / 0.060) ** 2 - ((smooth[:, 1] - PN.FORK + 0.010) / 0.075) ** 2)
+                # a hip that bends draws the cloth tight over the seat: the fold under it, which bones alone leave there, is gone
+                seat = (n == 'stride') * (1 - ramp(smooth[:, 2], -0.060, -0.005)) * ramp(smooth[:, 1], 0.690, 0.760)
+                tiles[n] = heights(smooth, v, tri[mid[:, 0] > -0.004], leg, LEG[1], 1.6, 0.25, (1 - 0.65 * fork) * (1 - 0.92 * seat))
                 continue
             along, ribs = J.along(mid), J.toward_ribs(mid)
             tiles[n] = heights(smooth, v, tri[(along < 0.070) | (ribs > 0.085) | (np.abs(mid[:, 0]) < 0.19)], trunk, TALL, 1.5, 0.5, 1 - 0.8 * neck)

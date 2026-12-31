@@ -23,7 +23,7 @@ export async function loadFolds(renderer, base, size = '') {
 
 /** Numbers per man: bend and turn of the trunk, left and right arm raised, left and right hip bent, left and right knee bent. */
 export const STANCE = 8;
-const part = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+const part = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a))), far = (x, a, b) => Math.max(0, Math.min(2.15, (x < -1.6 ? x + 2 * Math.PI : x) - a) / (b - a));      // a hip bends further than the tile was draped: the crouch goes on, see aSquat
 /** v turned by conj(a) * b, for a unit vector along one axis: component k of the result. a, b: offsets of world rotations in q. */
 function seen(q, a, b, vx, vy, vz, out) {
   let x = q[b], y = q[b + 1], z = q[b + 2], w = q[b + 3], tx = 2 * (y * vz - z * vy), ty = 2 * (z * vx - x * vz), tz = 2 * (x * vy - y * vx);
@@ -39,8 +39,8 @@ export function stance(W, out, o) {
   seen(q, O.hips, O.chest, 0, 0, 1, _v); out[o + 1] = Math.max(-1, Math.min(1, Math.atan2(_v[0], _v[2]) / 0.62));
   seen(q, O.chest, O.upperArmL, 1, 0, 0, _v); out[o + 2] = part(Math.asin(Math.max(-1, Math.min(1, _v[1]))), -0.80, 0.95);
   seen(q, O.chest, O.upperArmR, -1, 0, 0, _v); out[o + 3] = part(Math.asin(Math.max(-1, Math.min(1, _v[1]))), -0.80, 0.95);
-  seen(q, O.hips, O.thighL, 0, -1, 0, _v); out[o + 4] = part(Math.atan2(_v[2], -_v[1]), 0.25, 1.40);
-  seen(q, O.hips, O.thighR, 0, -1, 0, _v); out[o + 5] = part(Math.atan2(_v[2], -_v[1]), 0.25, 1.40);
+  seen(q, O.hips, O.thighL, 0, -1, 0, _v); out[o + 4] = far(Math.atan2(_v[2], -_v[1]), 0.25, 1.40);
+  seen(q, O.hips, O.thighR, 0, -1, 0, _v); out[o + 5] = far(Math.atan2(_v[2], -_v[1]), 0.25, 1.40);
   seen(q, O.thighL, O.shinL, 0, -1, 0, _v); out[o + 6] = part(Math.atan2(-_v[2], -_v[1]), 0.38, 1.62);
   seen(q, O.thighR, O.shinR, 0, -1, 0, _v); out[o + 7] = part(Math.atan2(-_v[2], -_v[1]), 0.38, 1.62);
 }

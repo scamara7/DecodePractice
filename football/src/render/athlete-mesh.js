@@ -7,8 +7,8 @@ import { PAINTERS } from './athlete-parts.js';
 
 // All of them reach the shader as fractions, also the numbers of the bones and of the paint, which it multiplies back: whole numbers that arrive as
 // such are nothing Direct3D knows, and Chrome on Windows then builds every program a second time, in the middle of the first picture.
-const TYPES = { position: [Int16Array, 4], normal: [Int8Array, 4], bones: [Uint8Array, 4], weights: [Uint8Array, 4], paint: [Int16Array, 4], lean: [Int8Array, 4], heavy: [Int8Array, 4] };
-const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy' };
+const TYPES = { position: [Int16Array, 4], normal: [Int8Array, 4], bones: [Uint8Array, 4], weights: [Uint8Array, 4], paint: [Int16Array, 4], lean: [Int8Array, 4], heavy: [Int8Array, 4], squat: [Int8Array, 4] };
+const NAMES = { position: 'position', normal: 'normal', bones: 'aBones', weights: 'aWeights', paint: 'aPaint', lean: 'aLean', heavy: 'aHeavy', squat: 'aSquat' };
 
 /** ArrayBuffer to { header, models: { player: [level0, level1, level2], staff: [...] } }, plain typed arrays. A second file with finer cloth says only what is its own: known = header of the first. */
 export function readAthleteFile(buffer, known = {}) {
@@ -104,9 +104,9 @@ void loose(inout vec3 p, inout vec3 n, int who, int part) {
     p.xz += normalize(vec2(q.x, q.z + 0.01)) * min(t * 2.5, 1.0) * (0.024 + 0.005 * sin(around * 9.0 + seed * 30.0)); p.y -= t * (0.060 + 0.014 * sin(around * 4.0 + seed * 12.0));
     if (aPaint.y > 300.0) { float open = smoothstep(0.050, 0.110, aPaint.y * 1e-4) * smoothstep(0.35, 0.90, up); p += n * open * 0.012; }
   } else {
-    bool left = q.x > 0.0; float hip = left ? w1.x : w1.y, knee = left ? w1.z : w1.w, u = aPaint.y * 1e-4, back = smoothstep(0.02, -0.06, q.z);
-    p += n * (knee * back * hump(u, 0.445, 0.070) * (0.007 + 0.0025 * sin(u * 120.0 + q.x * 25.0)) + hip * (1.0 - back) * hump(u, 0.075, 0.055) * 0.005 * sin(u * 170.0 + ax * 45.0));
-    vec4 gear = texelFetch(uLook, ivec2(${SLOT.gear}, who), 0); float a = abs(aPaint.z * 1e-4 - 0.10) - 0.080, d = abs(u - 0.45);
+    bool left = q.x > 0.0; float hip = min(left ? w1.x : w1.y, 1.0), knee = left ? w1.z : w1.w, u = aPaint.y * 1e-4, back = smoothstep(0.02, -0.06, q.z);
+    p += n * (knee * back * hump(u, 0.460, 0.085) * (0.008 + 0.0025 * sin(u * 120.0 + q.x * 25.0)) + hip * (1.0 - back) * hump(u, 0.075, 0.055) * 0.005 * sin(u * 170.0 + ax * 45.0));
+    vec4 gear = texelFetch(uLook, ivec2(${SLOT.gear}, who), 0); float a = abs(floor(aPaint.z / 256.0) * 0.002 - 0.10) - 0.080, d = abs(u - 0.45);
     if (gear.z > 0.5 && gear.z < 1.5) p += n * (0.007 * smoothstep(0.024, 0.012, abs(a)) * smoothstep(0.112, 0.098, d) + 0.004 * smoothstep(0.030, 0.018, length(vec2(a, d))));
   }
 }

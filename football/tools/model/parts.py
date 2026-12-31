@@ -291,7 +291,9 @@ def _hips():
 def pants():
     loose, v, tri = draped('pants')
     m, tri = cut(np.hstack([v, loose]), tri, waist(v) - 0.004 - v[:, 1])      # ends under the waistband: above it the jersey lies closer to him than they do
-    v, loose = m[:, :3], m[:, 3:]
+    g, s = _hips()      # and not a hair of it lies on the waistband, or the coarser meshes show through its edge
+    under = lambda x, y: x - g.gradient(s, x) * (np.maximum(g.sample(s, x) - 0.0015 + 0.0080 * pads.ramp(y, -0.024, -0.010), 0) * pads.ramp(y, -0.036, -0.018))[:, None]
+    v, loose = (under(x, x[:, 1] - waist(x)) for x in (m[:, :3], m[:, 3:]))
     u, seam = leg_coord(v)
     # behind the knee the cloth is squeezed when he runs: folds that are there already would cross each other
     loose = loose + (v - loose) * (np.exp(-((u - 0.455) / 0.075) ** 2) * pads.ramp(v[:, 2], 0.030, -0.020))[:, None]
@@ -382,7 +384,8 @@ def socks():
     f = np.where((np.abs(v[:, 0]) < 0.05) | (v[:, 1] > 0.6), -1, f)
     v, tri = cut(v, BTRI, f)
     s = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
-    v = v - F.vertex_normals(v, tri) * (0.011 * pads.ramp(s, HEM + 0.014, HEM - 0.004))[:, None]     # its top disappears under the hem of the pants
+    # its top disappears under the hem of the pants, deep enough for a bent knee, which presses them flat there
+    v = v - F.vertex_normals(v, tri) * (0.011 * pads.ramp(s, HEM + 0.014, HEM - 0.004) + 0.007 * pads.ramp(s, HEM - 0.002, HEM - 0.014))[:, None]
     for _ in range(2):
         tri, (v,) = cloth.finer(tri, v)
     A, rim = cloth.neighbours(tri, len(v)), cloth.boundary_vertices(tri, len(v))
@@ -809,7 +812,7 @@ def slacks():
     s = F.blur(F.close(d, 0.030, g.step), 0.012, g.step) - 0.007
     leg = F.smin(F.capsule(P, T + (K - T) * 0.30, K + [0, 0, -0.012], 0.096, 0.086), F.capsule(P, K + [0, 0, -0.012], A + (K - A) * 0.02 + [0, 0, 0.004], 0.086, 0.080), 0.03)
     out = F.smin(s, leg, 0.035)
-    out = np.where(g.Y < PN.FORK - 0.02, F.smax(out, 0.004 - np.abs(g.X), 0.004), out)
+    out = np.where(g.Y < 0.775, F.smax(out, 0.004 - np.abs(g.X), 0.004), out)
     v, tri = g.mesh(out)
     a = np.where(v[:, 0] > 0, shin_along(v), shin_along(v, 'R'))
     v, tri = cut(v, tri, np.minimum(np.where(v[:, 1] < 0.7, np.minimum(0.462 - a, v[:, 1] - 0.070 - 0.35 * np.maximum(v[:, 2], 0)), 1), waist(v) + 0.012 - v[:, 1]))

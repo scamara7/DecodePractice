@@ -11,7 +11,7 @@ from rig import B, BIND_P, BIND_R
 
 HEM = 0.088      # how far below the knee joint the pants end, along the shin
 TOP = 1.052      # upper edge, under the waistband
-FORK = 0.795     # height of the crotch: below it the legs are two, however close the thighs are
+FORK = 0.862     # height of the crotch, two fingers under the man's own: below it the legs are two, however close the thighs are
 
 HIP, KNEE, ANKLE = (BIND_P[B[n]] for n in ('thighL', 'shinL', 'footL'))
 FORE, AFT = np.linalg.norm(KNEE - HIP), np.linalg.norm(ANKLE - KNEE)
@@ -42,10 +42,8 @@ def solid(g, d):
     p = np.stack([np.abs(g.X), g.Y, g.Z], -1)
     u, a = leg(p)
     s = F.blur(F.close(d, 0.014, g.step), 0.0045, g.step)
-    # a cup in front, and the cloth bridges the seat instead of following it
-    seat = F.blur(F.close(d, 0.060, g.step), 0.010, g.step)
-    t = np.exp(-(((p[..., 1] - 0.90) / 0.120) ** 2 + (p[..., 0] / 0.120) ** 2) ** 2) * (1 - ramp(g.Z, 0.02, 0.06))
-    s = s + (np.minimum(seat, s) - s) * t
+    # these men push with their seats: two full halves with a valley between them. And a cup in front
+    s = F.smin(s, F.ellipsoid(p, (0.080, 0.930, -0.068), (0.070, 0.100, 0.066)), 0.040)
     s = F.smin(s, F.ellipsoid(p, (0, 0.925, 0.092), (0.042, 0.062, 0.046)), 0.030)
     board = plate(u, a, 0.222, 1.16, 0.084, 0.060, 0.026, 0.011) * (0.86 + 0.14 * np.cos((u - 0.228) * 30))
     cup = plate(u, a, FORE + 0.004, 1.42, 0.072, 0.058, 0.036, 0.012)
@@ -114,8 +112,10 @@ def rest_shape(v, narrow=-0.055, long=0.012, crease=0.05, gather=0.03):
 
 
 def held(start, tri):
+    """The waistband, the hems, and behind the seam that is sewn into the valley of the seat: a tight cloth would span it."""
     s = np.where(start[:, 0] > 0, shin_along(start), shin_along(start, 'R'))
-    return (start[:, 1] > TOP - 0.012) | ((s > HEM - 0.008) & (start[:, 1] < 0.7))
+    seam = (np.abs(start[:, 0]) < 0.0045) & (start[:, 2] < -0.02) & (start[:, 1] > FORK - 0.01)
+    return (start[:, 1] > TOP - 0.012) | ((s > HEM - 0.008) & (start[:, 1] < 0.7)) | seam
 
 
 def drape(step=0.0072, shape=None):

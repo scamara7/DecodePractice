@@ -17,6 +17,7 @@ import helmet
 import jersey as J
 import parts as PT
 import rig
+import squat
 import weights as wt
 from body import WORK
 from pads import ramp
@@ -130,6 +131,12 @@ class Binder:
         W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
         if part.bind == 'legs':
             W = wt.smooth_on(tri, W, 12)
+            # The crotch is the pelvis' own: where the four seams meet the cloth stays when the thighs go forward or apart. Shared
+            # with the thighs, a man in his stance wore a hammock.
+            if part.paint != PT.SLACKS:
+                y = v[:, 1] - PT.PN.FORK
+                mid = (np.exp(-(v[:, 0] / 0.045) ** 2) * ramp(y, -0.045, -0.005) * (1 - ramp(y, 0.025, 0.085)))[:, None]
+                W = wt.smooth_on(tri, W * (1 - mid) + np.eye(NA)[I['hips']] * mid, 10)
             # Hem and sock overlap just below the knee; there both ride on the shin, or a bent knee opens a gap between them.
             for m, k in (('L', v[:, 0] > 0), ('R', v[:, 0] <= 0)):
                 t = ramp(PT.shin_along(v, m), 0.040, 0.066) * k * (v[:, 1] < 0.62) * (1 - W[:, I['foot' + m]] - W[:, I['toe' + m]])
@@ -161,6 +168,19 @@ class Binder:
             pit = np.exp(-(((x - 0.215) / 0.075) ** 2 + ((y - 1.295) / 0.085) ** 2))[:, None]
             W = W * (1 - pit) + wt.smooth_on(tri, W, 220) * pit
         return W / np.maximum(W.sum(1, keepdims=True), 1e-9)
+
+    def squat(self, part, v):
+        """What the cloth does when he crouches and no bone says, per vertex: shift, change of normal, open sky, see squat.py."""
+        if part.paint == PT.TOWEL:
+            return self.under(v, lambda p, i: p.s[i]) * [1, 1, 1, 0, 0, 0, 0]
+        if part.paint != PT.PANTS:
+            return np.zeros((len(v), 7))
+        if not hasattr(self, 'crouch'):
+            here, *more = squat.corrective(self)
+            self.crouch = cKDTree(here), np.hstack(more)
+        d, i = self.crouch[0].query(v, k=8)
+        w = np.exp(-((d - d[:, :1]) / 0.004) ** 2)
+        return np.einsum('ij,ijk->ik', w / w.sum(1, keepdims=True), self.crouch[1][i])
 
     def padded(self, v, tri):
         """Where the jersey lies on a lean man with small pads and on a heavy man with big ones, minus where it lies here."""
@@ -207,7 +227,7 @@ def level(part, l, binder, fine=0):
         v, tri, uv = (part.levels[l] if not fine else part.levels[-1])[:3]
         if not len(v):
             return None
-        return dict(v=v, tri=tri, n=F.vertex_normals(v, tri), uv=uv, inside=np.zeros(len(v)), W=binder.weights(part, v, tri), m=binder.morphs(part, v))
+        return dict(v=v, tri=tri, n=F.vertex_normals(v, tri), uv=uv, inside=np.zeros(len(v)), W=binder.weights(part, v, tri), m=binder.morphs(part, v), s=binder.squat(part, v))
     if not (fine or part.tris[l]):
         return None
     shape = getattr(part, 'loose', part.v) if fine else part.v
@@ -236,24 +256,31 @@ def level(part, l, binder, fine=0):
         g = np.stack([helmet.outer(*(v + e[k]).T) - helmet.outer(*(v - e[k]).T) for k in range(3)], 1)
         g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
         n = np.where(((uv[:, 0] > -0.0045) & (np.einsum('ij,ij->i', n, g) > 0.1))[:, None], g, n)
+    if part.paint == PT.PANTS:      # in front, above the fork, the cloth looks forward: light from above would leave a dark spot there
+        n = n + lap(v)[:, None] * ramp(n[:, 2], -0.2, 0.2)[:, None] * [0, 0.25, 0.55]
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
     W = part.W[i[:, 0]]
-    m = part.m[:, i[:, 0]]
+    m, s = part.m[:, i[:, 0]], part.s[i[:, 0]]
     inside = np.zeros(len(v))
     if part.hem and l < 2:
         v2, tri, src, inside = fan(v, tri, 0.0030, part.hem, part.edge)
         n2 = n[src]
         n2[inside > 0.5] *= -1
+        s = s[src]
+        s[inside > 0.5, 3:6] *= -1
         n, uv, W, m, v = n2, uv[src], W[src], m[:, src], v2
     if hasattr(part, 'collar') and l < 2:
         ev, et, eu = part.collar
         v, tri, n, uv, W, m, inside = np.concatenate([v, ev]), np.concatenate([tri, et + len(v)]), np.concatenate([n, F.vertex_normals(ev, et)]), np.concatenate([uv, eu]), \
             np.concatenate([W, binder.weights(part, ev, et)]), np.concatenate([m, binder.morphs(part, ev)], 1), np.concatenate([inside, np.zeros(len(ev))])
+        s = np.concatenate([s, np.zeros((len(ev), 7))])
     if fine and hasattr(part, 'extra'):     # laces
         uv = uv + [1, 0]
         ev, et, eu = part.extra
         v, tri, n, uv, W, m, inside = np.concatenate([v, ev]), np.concatenate([tri, et + len(v)]), np.concatenate([n, F.vertex_normals(ev, et)]), np.concatenate([uv, eu]), \
             np.concatenate([W, binder.weights(part, ev, et)]), np.concatenate([m, np.stack(part.extra_own)], 1), np.concatenate([inside, np.zeros(len(ev))])
-    return dict(v=v, tri=tri, n=n, uv=uv, inside=inside, W=W, m=m)
+        s = np.concatenate([s, np.zeros((len(ev), 7))])
+    return dict(v=v, tri=tri, n=n, uv=uv, inside=inside, W=W, m=m, s=s)
 
 
 def occlusion(v, n, occluder, rays=96, reach=0.30, lift=0.005):
@@ -280,8 +307,24 @@ def occlusion(v, n, occluder, rays=96, reach=0.30, lift=0.005):
     return out
 
 
+def lap(v):
+    """Where his trousers close in front above the fork, 0..1."""
+    x, y = np.abs(v[:, 0]), v[:, 1] - PT.PN.FORK
+    return np.exp(-(x / 0.075) ** 2) * ramp(y, -0.055, -0.010) * (1 - ramp(y, 0.055, 0.115)) * ramp(v[:, 2], 0.030, 0.085)
+
+
+def valley(v, ao):
+    """The sky over the trousers, put right where the rays of a man who stands still mislead. Between the halves of the seat and up between
+    the thighs it is darker: in his stance he closes it with his own body. In front it is brighter: on photos white trousers hardly get
+    darker there, and a soft dark spot looks like a stain."""
+    x, y = np.abs(v[:, 0]), v[:, 1] - PT.PN.FORK
+    seat = np.exp(-(x / 0.020) ** 2) * ramp(y, -0.02, 0.01) * (1 - ramp(y, 0.110, 0.170)) * (1 - ramp(v[:, 2], -0.03, 0.02))
+    fork = np.exp(-(x / 0.055) ** 2 - (np.where(y > 0, y / 0.035, y / 0.060)) ** 2) * (1 - ramp(v[:, 2], -0.030, 0.045))
+    return (1 - (1 - ao) * (1 - 0.6 * lap(v))) * (1 - 0.35 * seat) * (1 - 0.45 * fork)
+
+
 def merge(chunks):
-    o, acc = 0, {k: [] for k in ('v', 'n', 'uv', 'inside', 'W', 'part', 'ao')}
+    o, acc = 0, {k: [] for k in ('v', 'n', 'uv', 'inside', 'W', 's', 'part', 'ao')}
     tri, ml = [], []
     for paint, c in chunks:
         for k in acc:
@@ -335,7 +378,14 @@ def pack(g):
     paint[:, 3] = np.round(np.where(g['part'] == PT.VISOR, 1, np.clip(g['ao'], 0, 1)) * 255) + 256 * np.round(g['inside'] * 100)      # the cage in front shades no mirror
     m = np.zeros((2, n, 4), np.int8)
     m[:, :, :3] = np.clip(np.round(g['m'] / MORPH * 127), -127, 127)
-    return dict(position=pos, normal=nor, bones=i.astype(np.uint8), weights=q.astype(np.uint8), paint=paint, lean=m[0], heavy=m[1],
+    # the crouch: his shift, the change of his normal in what is left of three rows, and the open sky his trousers see then, in the
+    # low byte of the way around the leg, for which two millimetres are fine enough
+    on = g['part'] == PT.PANTS
+    paint[on, 2] = np.clip(np.round(g['uv'][on, 1] / 0.002), -128, 127) * 256 + np.round(np.clip(g['s'][on, 6], 0, 1) * 255)
+    s = np.zeros((n, 4), np.int8)
+    s[:, :3] = np.clip(np.round(g['s'][:, :3] / squat.REACH * 127), -127, 127)
+    s[:, 3], m[0, :, 3], m[1, :, 3] = np.clip(np.round(g['s'][:, 3:6].T / squat.TURN * 127), -127, 127)
+    return dict(position=pos, normal=nor, bones=i.astype(np.uint8), weights=q.astype(np.uint8), paint=paint, lean=m[0], heavy=m[1], squat=s,
                 index=cache_order(g['tri']).astype(np.uint16).ravel())
 
 
@@ -348,8 +398,11 @@ def main():
         if p.levels is None:
             p.W, p.m = binder.weights(p, p.v, p.tri), binder.morphs(p, p.v, p.tri)
     binder.trousers = parts['pants']
+    for p in sorted(parts.values(), key=lambda p: p.paint != PT.PANTS):
+        if p.levels is None:
+            p.s = binder.squat(p, p.v)
     print('bound', flush=True)
-    header = dict(format=1, centre=CENTRE, reach=REACH, morph=MORPH, bones=wt.ALL,
+    header = dict(format=1, centre=CENTRE, reach=REACH, morph=MORPH, crouch=[squat.REACH, squat.TURN, squat.BENT], bones=wt.ALL,
                   joints=dict(arm=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('upperArmL', 'forearmL', 'handL')], leg=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('thighL', 'shinL', 'footL')],
                               footX=[round(float(x), 5) for x in rig.BIND_R[B['footL']].apply([1, 0, 0])]),
                   bind=[[float(f'{x:.6f}') for x in r.as_quat()] for r in rig.BIND_LOCAL], paint=dict((n, getattr(PT, n)) for n in
@@ -401,20 +454,23 @@ def main():
                     first[p.paint, id(p)] = c
                 else:
                     f = first[p.paint, id(p)]
+                    f = {**f, 'ao': f.get('open', f['ao'])}
                     d, i = cKDTree(np.c_[f['v'], f['n'] * 0.03]).query(np.c_[c['v'], c['n'] * 0.03], k=4)
                     c['ao'] = f['ao'][i].mean(1)
+                if p.paint == PT.PANTS:
+                    c['open'], c['ao'] = c['ao'], valley(c['v'], c['ao'])
             g = merge([(p.paint, c) for p, c in lv if c is not None])
             rec = store(g, blob)
             header['models'][name].append(rec)
             print(name, l, rec['vertices'], 'verts', rec['triangles'], 'tris', {k: int((g['part'] == getattr(PT, k)).sum()) for k in header['paint'] if (g['part'] == getattr(PT, k)).any()}, flush=True)
             np.savez(os.path.join(WORK, f'{name}{l}.npz'), **g)
         if name == 'player':
-            sky, chunks = np.concatenate([first[p.paint, id(p)]['ao'] for p, c in levels[0] if c is not None and (p.paint, id(p)) in first]), []
+            sky, chunks = np.concatenate([first[p.paint, id(p)].get('open', first[p.paint, id(p)]['ao']) for p, c in levels[0] if c is not None and (p.paint, id(p)) in first]), []
             f = {k: np.concatenate([c[k] for p, c in levels[0] if c is not None]) for k in 'vn'}
             for k, count in FINE.items():
                 c = level(parts[k], 0, binder, count or 1)
                 _, i = cKDTree(np.c_[f['v'], f['n'] * 0.03]).query(np.c_[c['v'], c['n'] * 0.03], k=4)
-                chunks.append((parts[k].paint, {**c, 'ao': sky[i].mean(1)}))
+                chunks.append((parts[k].paint, {**c, 'ao': valley(c['v'], sky[i].mean(1)) if k == 'pants' else sky[i].mean(1)}))
             g = merge(chunks)
             np.savez(os.path.join(WORK, 'fine.npz'), **g)
             blob2 = []

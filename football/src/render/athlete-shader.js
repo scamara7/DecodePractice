@@ -11,7 +11,7 @@ import { headPaint, HAND } from './athlete-head.js';
 
 /** Skinning, body type and part switches. shadow: what only throws a shadow needs neither a face nor folds nor fingers, and is drawn several times. */
 const vertexHead = (paint, header, shadow = false) => /* glsl */`
-attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy;
+attribute vec4 aBones, aWeights, aPaint, aLean, aHeavy, aSquat;
 #define aPaint floor(aPaint * 32767.0 + 0.5)
 attribute vec2 aWho;       // row of this person, how far he lets the light through 0..1
 uniform highp sampler2D uBones, uLook, uHeads;
@@ -110,6 +110,11 @@ void athlete() {
   ${shadow ? '' : `if (part == ${paint.STRAP} && (on & ${PARTS.open}) != 0) unbutton(p, n);`}
   if (part == ${paint.SHELL} || part == ${paint.MASK} || part == ${paint.STRAP} || part == ${paint.VISOR}) { const vec3 CHIN = vec3(0.0, 1.700, 0.085), SIZE = vec3(1.095, 1.075, 1.12); p = CHIN + (p - CHIN) * SIZE; n /= SIZE; }      // a real helmet is 26 centimetres wide and 31 long: it grows away from the chin, the paint stays where it is
   ${shadow ? '' : `loose(p, n, who, part); athTurn = n; if (part == ${paint.SKIN} && aPaint.y > -5000.0) relax(p, n, who);`}
+  if (part == ${paint.PANTS} || part == ${paint.TOWEL}) {      // a hip that bends as far as a blocker's: the cloth as it was draped over him in his stance, tools/model/squat.py
+    vec2 h = texelFetch(uBones, ivec2(${TEXELS + 1}, who), 0).xy * ${f(1 / header.crouch[2])}; float k = mix(h.y, h.x, clamp(athBind.x * 12.5 + 0.5, 0.0, 1.0));
+    p += aSquat.xyz * k * ${f(header.crouch[0])}; n += vec3(aSquat.w, aLean.w, aHeavy.w) * k * ${f(header.crouch[1])};${shadow ? '' : `
+    if (part == ${paint.PANTS}) athSky = mix(mod(aPaint.w, 256.0), mod(aPaint.z, 256.0), min(k, 1.0)) / 255.0;      // the fold under his seat is open now, his lap is not`}
+  }
   vec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0);
   for (int i = 0; i < 4; i++) {
     float w = aWeights[i];
@@ -184,7 +189,7 @@ void uniformPaint(inout Paint o, float up) {
   o.color = mix(mix(o.color, uWet < 0.0 ? vec3(0.62, 0.65, 0.69) : o.color * vec3(0.42, 0.52, 0.20) + vec3(0.010, 0.018, 0.003), on.x * 0.80), vec3(0.085, 0.052, 0.028), on.y * 0.85); o.rough = mix(o.rough, 0.92, max(on.x * 0.5, on.y)); o.metal *= 1.0 - on.y;      // he gets up white from a field of snow
   // rain: soaked cloth is darker and shines a little, skin and shells run with water. Below 0: snow, it wets a man less and lies on his shoulders and on the back of a man in his stance
   float soak = max(uWet, -0.35 * uWet) * (0.65 + 0.5 * n), lies = max(-uWet, 0.0) * clamp((up + 0.6 * n - 1.04) * 3.0, 0.0, 1.0) * mix(0.20, 0.44, cloth) * (1.0 - o.skin);
-  o.color = mix(o.color * (1.0 - 0.36 * soak * cloth), vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, mix(0.12, 0.40, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak; o.metal *= 1.0 - lies; o.coat *= 1.0 - lies;
+  o.color = mix(o.color * (1.0 - 0.45 * soak * cloth), vec3(0.62, 0.65, 0.69), lies); o.rough = mix(o.rough, mix(0.12, 0.60, cloth), min(soak, 1.0) * 0.75); o.sheen *= 1.0 - 0.7 * soak; o.metal *= (1.0 - lies) * (1.0 - 0.8 * cloth * min(soak, 1.0)); o.coat *= 1.0 - lies;      // wet satin hangs dark and heavy, it does not gleam like foil
 }
 `;
 

@@ -51,3 +51,16 @@ his weight for his height (`bulk` in `src/football/ratings.js`). `grow()` in `sr
 own belly, neck and limbs and draws the trousers close to the leg from the outside: by a sixth on a receiver, by a tenth on
 a back, by a fourteenth on a lineman. Inside, the thighs fill out at the top until they touch when he stands. Turned by 35
 degrees the passer's thigh measures .73; the photo of passer 1 says .70.
+
+## The crouch
+
+A blocker's hips bend by 117 degrees with his thighs 33 degrees apart; a tackle on the other side goes to 142. The trousers are
+draped over a man who stands, and no weights on two bones make a seat out of that: the cloth hung between his thighs like a
+hammock. So `tools/model/squat.py` drapes them a second time over the man in his stance (the mean of five real stances) and
+keeps the difference for every point: a shift, a change of its normal and the open sky it sees then, which is not what it sees
+when he stands. They are the attribute `aSquat`, the last bytes of `aLean` and `aHeavy`, and the low byte of the way around the
+leg in `aPaint.z`. `athlete()` mixes them in by how far each hip bends (`stance()` in `src/render/athlete-folds.js`); the towel
+takes the shift of the cloth under it. The waistband and the hems do not move.
+
+The seat is two round halves with a soft valley, and the line from the crotch to the knee is straight on the inside. Coloured
+trousers are matt with a broad soft gleam; only white satin shines. Rain makes them dark and heavy, not like foil.

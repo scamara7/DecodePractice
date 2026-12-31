@@ -103,3 +103,21 @@ test('the towel lies on the thigh: in no pose does the leg come through it', asy
     const d = under(V), cols = 7, low = d.slice(cols * 4); assert.ok(Math.max(...low) < 0.006, `${name}: the leg is ${(Math.max(...low) * 1000).toFixed(0)} mm in front of the towel`);
   }
 });
+
+test('in his stance a blocker wears trousers, not a hammock, and nothing climbs over his belt', () => {
+  const lap = 2.04, k = Math.min((lap - 0.25) / 1.15, 1.87) / header.crouch[2], own = L0.position.slice(), D = L0.squat, on = (v) => partOf(v) === P.PANTS, step = header.crouch[0] / 127 * k * 32767 / header.reach;
+  for (let v = 0; v < L0.vertices; v++) if (on(v)) for (let c = 0; c < 3; c++) L0.position[v * 4 + c] = Math.round(own[v * 4 + c] + D[v * 4 + c] * step);      // what the shader does with the cloth, see aSquat
+  try {
+    const V = posed((t) => { t('thighL', 1, 0, 0, -lap); t('thighR', 1, 0, 0, -lap); }), low = { middle: 9, thigh: 9 }; let out = -9, band = 0; const belt = [];
+    for (let v = 0; v < L0.vertices; v++) if (partOf(v) === P.BELT) belt.push(v);
+    for (let v = 0; v < L0.vertices; v++) {
+      if (!on(v)) continue; const x = own[v * 4] / 32767 * header.reach, y = own[v * 4 + 1] / 32767 * header.reach + header.centre[1];
+      if (y > 0.70) { low.thigh = Math.min(low.thigh, V[v * 3 + 1]); if (Math.abs(x) < 0.02) low.middle = Math.min(low.middle, V[v * 3 + 1]); }
+      if (y < 1.0 || L0.paint[v * 4 + 3] >= 256 * 50) continue;      // the rest of it is under the band, its inner side does not count
+      const p = [0, 1, 2].map((c) => bind(v, c)), h = p[1] + 0.055 * p[2]; if (Math.abs(h - 1.036) > 0.0175) continue; band++;
+      let d = 9, b = 0; for (const i of belt) { const e = Math.hypot(Math.atan2(p[0], p[2]) - Math.atan2(bind(i, 0), bind(i, 2)), (h - bind(i, 1) - 0.055 * bind(i, 2)) * 12); if (e < d) { d = e; b = i; } }
+      out = Math.max(out, Math.hypot(p[0], p[2]) - Math.hypot(bind(b, 0), bind(b, 2)));
+    }
+    assert.ok(low.middle - low.thigh > 0.025, `the cloth between his thighs lies only ${((low.middle - low.thigh) * 1000).toFixed(0)} mm above their underside`); assert.ok(band > 20 && out < -0.002, `${(out * 1000).toFixed(1)} mm of cloth in front of the belt, ${band} points`);
+  } finally { L0.position.set(own); }
+});

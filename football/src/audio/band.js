@@ -5,8 +5,9 @@
 export class Band {
   constructor(sing, rand = Math.random) { this.sing = sing; this.rand = rand; this.t = 0; this.last = -30; this.now = null; this.phase = ''; this.plan = []; this.opened = null; this.grow = null; this.firsts = -99; }
   /** One thing at a time; rank decides who gives way. */
-  cue(clip, o = {}) { const rank = o.rank ?? 1; if (this.now && this.now.end > this.t && this.now.rank > rank) return; this.plan = this.plan.filter((p) => p.rank > rank); this.plan.push({ clip, rank, at: this.t + (o.wait || 0), gain: o.gain ?? 0.8, loop: !!o.loop }); }
-  hush(seconds = 0.25) { this.plan.length = 0; if (this.now && this.now.end > this.t) { this.now.v.fade(seconds); this.now = null; } }
+  cue(clip, o = {}) { const rank = o.rank ?? 1; if (this.playing && this.now.rank > rank) return; this.plan = this.plan.filter((p) => p.rank > rank); this.plan.push({ clip, rank, at: this.t + (o.wait || 0), gain: o.gain ?? 0.8, loop: !!o.loop }); }
+  get playing() { return !!this.now && this.now.end > this.t; }
+  hush(seconds = 0.25) { this.plan.length = 0; if (this.playing) { this.now.v.fade(seconds); this.now = null; } }
   /** The ball is in play: quiet, but a touchdown song goes on through the extra point, or waits until it is over. */
   live(g) { if (g.trying === null || g.trying === undefined || ![this.now, ...this.plan].some((p) => p && p.rank > 4)) this.hush(0.18); }
   event(e, sim) {
@@ -29,6 +30,6 @@ export class Band {
       if (g.phase === 'playcall' && !sim.settings.practice && this.t - this.last > 38 && this.rand() < 0.45) this.cue(this.rand() < 0.6 ? 'cadence' : 'organ', { rank: 1, wait: 0.6, gain: 0.55 });
       if (g.phase === 'presnap' && g.down === 3 && sim.play.offTeam === 1 && !sim.play.special && !sim.settings.practice && g.toGoYards() >= 2) this.cue('third', { rank: 2, gain: 0.62, loop: true });
     }
-    for (let i = this.plan.length - 1; i >= 0; i--) if (this.t >= this.plan[i].at && g.phase !== 'live' && !talk) { const p = this.plan.splice(i, 1)[0]; if (this.now && this.now.end > this.t) this.now.v.fade(0.15); const v = this.sing(p.clip, p); this.now = v ? { v, rank: p.rank, end: p.loop ? Infinity : this.t + v.seconds } : null; if (v) this.last = this.t; }
+    for (let i = this.plan.length - 1; i >= 0; i--) if (this.t >= this.plan[i].at && g.phase !== 'live' && !talk) { const p = this.plan.splice(i, 1)[0]; if (this.playing) this.now.v.fade(0.15); const v = this.sing(p.clip, p); this.now = v ? { v, rank: p.rank, end: p.loop ? Infinity : this.t + v.seconds } : null; if (v) this.last = this.t; }
   }
 }

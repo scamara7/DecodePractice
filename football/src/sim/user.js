@@ -7,7 +7,7 @@ import { FIELD, toMph } from '../core/units.js';
 import { canAct, startAct } from './player.js';
 import { runnerMove, canMove, carryOf } from './moves.js';
 import { timeToReach } from './move.js';
-import { judge, launch, threat } from './timing.js';
+import { judge, launch, takeBack, threat } from './timing.js';
 import { playBall } from '../football/ai/receivers.js';
 import { cutOff, eyes, seek, skirt } from '../football/ai/common.js';
 import { kickInput, isPlace } from '../football/special.js';
@@ -84,12 +84,12 @@ export function applyUser(sim, cmd, dt) {
     }
     const passer = off && e.id === play.qb && (e.hasBall || sim.ball.kind === 'snap') && !e.ai.runner && play.off.kind === 'pass'; // the ball may still be on its way to him: what he is asked for is done when it is there
     if (passer && PASSER.has(name)) pocket(sim, e, name, a, cmd.camYaw || 0);
-    else if (e.hasBall && (e.ai.runner || !off)) { play.asked = sim.t; if (!move(sim, e, name)) play.wish = { name, by: e.id, till: sim.t + EARLY }; }
+    else if (e.hasBall && (e.ai.runner || !off)) { play.asked = sim.t; const as = typeof a !== 'string' && a[name]; if (!move(sim, e, name, cmd, as)) play.wish = { name, as, by: e.id, till: sim.t + EARLY }; }
     else if (CATCH[name]) e.ai.catchMode = CATCH[name];
     else if (!off) defend(sim, e, name);
   }
   if (g.phase !== 'live') return;
-  const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name); }
+  const w = play.wish; if (w) { if (w.by !== e.id || sim.t > w.till || !e.hasBall) play.wish = null; else move(sim, e, w.name, cmd, w.as); }
   if (cmd.easy && play.focusT > GLANCE) play.focusT = GLANCE;                          // he does not say where to look, so nobody is led anywhere by the passer's eyes
   if (play.charge && (e.id !== play.qb || e.ai.runner)) play.charge = null;            // over the line, or hit: it is too late to throw
   const c = play.charge; if (c) windUp(sim, e, c, cmd, dt); else if (e.act?.wait && e.ai.throwTo === undefined) e.act = null;
@@ -135,7 +135,7 @@ function after(sim, e) {
 }
 const _p = { x: 0, z: 0 }, _i = { x: 0, z: 0 }; const HUNT = { far: 5.5, easy: 6 }; // metres from a runner within which the held button leaves the gap and goes for him
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
-function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
+function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1.3 - since / DIG, 0, 1)); sim.nimble = e; }
 
 /**
  * On the first level his man does not wait to be told: when somebody is about to have him he puts the shoulder down or the arm out, which
@@ -143,15 +143,28 @@ function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : c
  */
 function help(sim, e) {
   const p = sim.play; if (sim.settings.difficulty !== 'rookie' || sim.t < (p.helped ?? 0) || sim.t - (p.asked ?? -9) < 3) return; const a = threat(sim, e); if (!a || a.t > 0.26 || a.ahead < -0.4) return;
-  p.helped = sim.t + 1; if (sim.rng.phys.chance(0.6)) move(sim, e, a.ahead > 0.72 ? 'truck' : 'stiffarm');
+  p.helped = sim.t + 1; if (sim.rng.phys.chance(0.6)) move(sim, e, a.ahead > 0.72 ? 'truck' : 'stiffarm', sim.userCmd);
 }
 
 const SURE = 0.4;                // seconds before the pads meet in which a tackle that is asked for holds better
 /** A move asked for a moment too early, with his weight not yet under him again, is not lost: he makes it as soon as he can. */
 const EARLY = 0.16;
-function move(sim, e, name) {
+const TURN = 0.28, MIND = 0.1;    // seconds: so young a move may still become a spin (a second tap, a thumb that goes on round); and so long the arm that came out may have been a slow tap
+/** he: how the hand is set and what it points at (the command). as: a side as he runs, not as the picture lies (a pointer beside his way). */
+function move(sim, e, name, he, as) {
   if (name === 'lower') name = lineAhead(sim, e) ? 'dive' : 'truck'; else if (name === 'spin') { const B = bestMoves(sim, e); name = B && !B.left ? 'spinL' : 'spinR'; } // round him on the side where he is not
-  const ok = name === 'skill' ? bestMove(sim, e) : runnerMove(sim, e, name, name === 'stiffarm' || name === 'truck' ? { on: nearest(sim, e)?.id ?? -1 } : null); if (ok) { sim.play.wish = null; judge(sim, e); } return ok;
+  const young = e.mv, round = name === 'spinL' || name === 'spinR'; if (young && young.own && !e.engaged && e.p.y <= 0 && young.name !== 'spin' && young.t < (round ? TURN : young.name === 'stiffarm' && name !== 'stiffarm' ? MIND : 0)) { e.mv = e.guard = null; takeBack(sim); }
+  const quick = !he.real, side = name === 'jukeL' ? 1 : name === 'jukeR' ? -1 : 0, way = side ? sideways(sim, e, side, he, as) : null; if (way) name = way.left ? 'jukeL' : 'jukeR';
+  const ok = name === 'skill' ? bestMove(sim, e, quick) : runnerMove(sim, e, name, { own: true, quick, way, on: name === 'stiffarm' || name === 'truck' ? nearest(sim, e)?.id ?? -1 : -1 }); if (ok) { sim.play.wish = null; judge(sim, e); } return ok;
+}
+/**
+ * Left is left in the picture, whichever way he runs: a swipe to the left never carries him further to the right. Straight up the field that is
+ * simply the side his body has there; running across it he cuts back, half that way and half where his feet can push him. Ahead is where the thumb points, if that is not another world.
+ */
+function sideways(sim, e, side, he, as) {
+  const s = hypot2(e.v.x, e.v.z), c = hypot2(e.cmd.x, e.cmd.z); let fx = s > 0.8 ? e.v.x / s : Math.sin(e.yaw), fz = s > 0.8 ? e.v.z / s : Math.cos(e.yaw); if (e.ai.steered && c > 1 && (e.cmd.x * fx + e.cmd.z * fz) > 0.35 * c) { fx = e.cmd.x / c; fz = e.cmd.z / c; }
+  if (as) return { fx, fz, lx: fz * side, lz: -fx * side, left: side > 0 };
+  const P = inPicture(-side, 0, he.camYaw || 0), d = P.x * fz - P.z * fx, up = -fx * (e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir), k = Math.abs(d) > 0.2 ? Math.sign(d) : Math.sign(up) || side, x = fz * k + P.x, z = -fx * k + P.z, l = hypot2(x, z) || 1; return { fx, fz, lx: x / l, lz: z / l, left: k > 0 };
 }
 /** The goal line, or the line to gain with somebody in the way: near enough to be worth laying himself out for. */
 function lineAhead(sim, e) {
@@ -210,14 +223,14 @@ export function bestMoves(sim, e, reach = 6) {
   // round him on the side with more grass, and rather where he is not on his way to: what carries him now carries him past
   const over = d.v.x * fz - d.v.z * fx, room = (k) => { const x = e.p.x + fx * 3 + fz * 2.2 * k, z = e.p.z + fz * 3 - fx * 2.2 * k; let q = Math.abs(x) > FIELD.HALF_W - 1 ? 0 : 4; for (const o of sim.players) if (o.team !== e.team && o !== d && o.onField && o.state === 'up' && !o.engaged) q = Math.min(q, hypot2(o.p.x + o.v.x * 0.35 - x, o.p.z + o.v.z * 0.35 - z)); return q - 0.45 * clamp(over * k, -3, 3) - (left === k > 0 ? 0.4 : 0); }, go = room(1) > room(-1) ? 'L' : 'R';
   // beside him: the arm. Square in front: go through him if you are the bigger man, round him if you are the quicker one
-  const order = ahead < 0.72 ? ['stiffarm', left ? 'spinR' : 'spinL'] : power > agile + 6 ? ['truck', `juke${go}`] : [`juke${go}`, D < 1.6 ? `spin${go}` : 'jumpcutL'];
+  const order = ahead < 0.72 ? ['stiffarm', left ? 'spinR' : 'spinL'] : power > agile + 6 ? ['truck', `juke${go}`] : [`juke${go}`, D < 1.6 ? `spin${go}` : `jumpcut${go}`];
   return { order, on: d, beside: ahead < 0.72, left };
 }
 /** One button, the right move. */
-export function bestMove(sim, e) {
+export function bestMove(sim, e, quick = false) {
   const B = bestMoves(sim, e); if (!B) { if (!sim.play.wish) runnerMove(sim, e, 'switchball'); return false; } // nobody there to beat: the ball goes into the other arm, which costs him nothing, and he is ready for the next man
   if (B.beside) carryOf(e).want = B.left ? 'R' : 'L';
-  for (const n of B.order) if (canMove(e, n)) return runnerMove(sim, e, n, { on: B.on.id });
+  for (const n of B.order) if (canMove(e, n)) return runnerMove(sim, e, n, { own: true, quick, on: B.on.id });
   return false;
 }
 

@@ -44,7 +44,7 @@ function laces() {
 }
 
 // leather, laces and how it shines: the one everybody plays with, and those that are earned (src/football/goals.js)
-const SKIN = { game: ['#7a3517', '#efeae0', 0.62], night: ['#1b1b1f', '#ffcc00', 0.5], old: ['#9c6636', '#5a3a1c', 0.82], white: ['#e9e7df', '#d8432a', 0.55] };
+const SKIN = { game: ['#7a3517', '#efeae0', 0.62], night: ['#1b1b1f', '#ffcc00', 0.5], old: ['#9c6636', '#5a3a1c', 0.82], white: ['#e9e7df', '#d8432a', 0.55], cup: ['#dde1e6', '#a9aeb5', 0.2, 0.85] }; // (the last: metal)
 /** Returns { group, set(p, axis, roll, size), wear(which) }. */
 export function createBall() {
   const group = new THREE.Group();
@@ -82,7 +82,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.84, 0.78), band * 0.94);`)
   const z = new THREE.Vector3(0, 0, 1), ax = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   return {
     group, material: skin,
-    wear(which) { const [color, thread, rough] = SKIN[which] || SKIN.game; skin.color.set(color); skin.roughness = rough; lace.material.color.set(thread); },
+    wear(which) { const [color, thread, rough, metal = 0] = SKIN[which] || SKIN.game; skin.color.set(color); skin.roughness = rough; skin.metalness = metal; lace.material.color.set(thread); },
     set(p, axis, roll = 0, size = 1) {
       group.position.set(p.x, p.y, p.z); group.scale.setScalar(size);
       ax.set(axis.x, axis.y, axis.z).normalize();

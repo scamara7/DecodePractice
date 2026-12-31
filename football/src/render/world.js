@@ -36,6 +36,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     createStadium({ renderer, scene, home, away, quality: tier, time }),
   ]);
   group.add(stadium.group);
+  let host = 0;
   await breath(); const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits, atOnce }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
   let version = 0, now = { time, weather }, seed = 5, painted = '';
   // ---- the turf remembers the game: it ages with the clock, and ten linemen dig up every line of scrimmage ----
@@ -62,10 +63,12 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     flag(o) { sideline.flag(o); },
     /** The names of the uniforms both teams wear, for everybody beside the field. */
     dress(kits) { sideline.dress(kits); },
+    /** Whose show it is when the flames go up: the home team's, unless a guest has earned the lights of the house (src/app/progress.js). */
+    house(side, colors) { host = side; fire.dress(colors || home.colors); },
     /** touchdown, sack, turnover, groan, kickoff, bigplay, thirdDown, wave; entrance and win: the house puts on a show. The event tells whose moment it is. */
     react(kind, event = {}) {
       if (kind === 'score' && event.good === false) kind = 'groan';                       // a kick that missed
-      const team = event.team ?? (event.by >= 0 ? (event.by < 11 ? 0 : 1) : 0); if (team === 0 && FIRE[kind]) fire.start(kind, FIRE[kind](last.z));
+      const team = event.team ?? (event.by >= 0 ? (event.by < 11 ? 0 : 1) : 0); if ((team === host || kind === 'entrance') && FIRE[kind]) fire.start(kind, FIRE[kind](last.z));
       stadium.react(kind, team === 0 ? 1 : -1); sideline.react(kind, team === 0 ? 1 : -1);
     },
     update(dt, { camera, focus = { x: 0, z: 0 }, excitement = 0.2, homeBias = 0, clock = 0, score = [0, 0], game = null, film = false }) {

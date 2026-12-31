@@ -105,7 +105,7 @@ export class App {
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
     let gone = null; if (this.world) { const old = this.world; this.world = null; gone = keepShaders(() => old.dispose()); }      // no picture and no game time until the new one stands: the last picture stays on the screen
     this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits, atOnce: !!parts.quick, lit: () => { if (this.post.inside) early(this); } });
-    this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
+    this.progress.house(); this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
   }
 
   /** Another level of detail: whatever is sized when it is built (stadium, shadows, turf) is built again. The last picture stays on the screen meanwhile. */
@@ -164,7 +164,8 @@ export class App {
 
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
-    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o)); on('moment', ({ id }) => { this.practice = false; this.trials.start(id); }); on('goOn', () => { this.practice = false; this.kept.resume(); });
+    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o)); on('coming', ({ home, away, userTeam: user, time, weather }) => saveSettings({ ...this.settings, home, away, user, time, weather, kits: null }));  // the next pairing: whoever comes back tomorrow finds that stadium already built
+    on('moment', ({ id }) => { this.practice = false; this.trials.start(id); }); on('goOn', () => { this.practice = false; this.kept.resume(); });
     on('school', async (o) => { await this.stands(); const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { if (this.paused && this.session?.sim.game.phase === 'live') this.linger = 0.9; this.paused = false; this.ui?.show('game'); }); // back in the middle of a play: it comes up to speed while his hands find the keys
@@ -218,7 +219,7 @@ export class App {
   }
   closeFilm() {
     if (!this.film) return; this.film = null; this.director.free = null;
-    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : 'post');
+    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : this.trials.result ? 'verdict' : 'post');
     else if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
     else { this.dressed = -1; this.director.s.fresh = true; }
   }

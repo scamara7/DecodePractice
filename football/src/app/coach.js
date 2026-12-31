@@ -21,7 +21,7 @@ export function playSheet(sim) {
   const g = sim.game, user = sim.settings.user; if (user === null || g.phase !== 'playcall') return null;
   const side = g.possession === user ? 'O' : 'D'; if (g.call[side === 'O' ? 'off' : 'def']) return null;
   const long = g.toGoYards(), goal = Math.abs(g.first) >= 45.7;
-  const groups = side === 'O' ? offenseGroups() : defenseGroups(), best = g.lined && g.advice || suggest(sim, side); // the men stand in the look of the first of them already
+  const only = side === 'O' && sim.settings.only, all = side === 'O' ? offenseGroups() : defenseGroups(), groups = only ? [{ name: 'Only these', plays: all.flatMap((x) => x.plays).filter((p) => only.includes(p.id)) }] : all, best = g.lined && g.advice || suggest(sim, side); // the men stand in the look of the first of them already
   const kicks = side === 'O' && g.kicks ? g.kicks() : [];
   if (kicks.length) groups.unshift({ name: g.down === 4 ? 'Kick' : 'Clock', plays: kicks.map((k) => ({ id: k.id, name: k.name, formation: k.note, personnel: '', group: 'Kick', type: 'kick', note: k.note, why: k.why, players: k.players || {} })) });
   const pick = withKick(g, kicks, best);

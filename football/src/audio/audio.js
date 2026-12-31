@@ -110,7 +110,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
-    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } show('touchdown'); horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 3); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
+    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 3); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
     timeout() { whistle('three'); announce(['pa/Timeout on the field'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
     audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
     firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1); },
@@ -127,7 +127,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const later = []; let speakerTill = 0, boothTill = 0, calling = false;
   const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
   /** Somebody speaks over the loudspeakers of the bowl. First the booth says what has happened, then it is his turn, and what else the booth has to say waits for him. */
-  function announce(keys, wait, loud = 1.4) {
+  function announce(keys, wait, loud = 2) {
     if (!reel.seconds(keys[0]) || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
     later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; cue({ k: 's', c, g: c.map(() => 0.2), v: loud, b: 'horn' }); cue({ k: 't', s: r3(s) }); } });
   }
@@ -141,7 +141,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     for (let i = 0; i < n; i++) soon(from + i * gap + rnd(0.32, 0.6), () => play('house', 'shell', { gain: rnd(0.4, 0.75), pan: rnd(-0.7, 0.7), rate: rnd(0.86, 1.12), bus: 'front', rank: 2 }));
   }
   /** The referee switches his microphone on once the captain has chosen: "Holding, offense. Ten yard penalty. Repeat second down." */
-  function referee() { const g = sim.game, n = g.box.flags?.length || 0; if (g.box !== flagBox) { flagBox = g.box; flags = n; } if (n > flags) { flags = n; announce(penalty(sim, g.box.flags[n - 1]), 1.3, 1.8); } }
+  function referee() { const g = sim.game, n = g.box.flags?.length || 0; if (g.box !== flagBox) { flagBox = g.box; flags = n; } if (n > flags) { flags = n; announce(penalty(sim, g.box.flags[n - 1]), 1.3, 2.2); } }
 
   /** Replays and the film room have sound too: what is on the tape, slower and lower when the picture is. */
   let film = null, filmAt = 0;

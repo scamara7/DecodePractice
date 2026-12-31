@@ -17,5 +17,7 @@ export function roadOf(own, beat = [], lap = 0) {
   const L = ROAD.map((s, i) => { const o = s.id === own ? { ...s, ...HOME } : { ...s }, k = Math.min(lap, 2); o.n = i + 1; o.away = !!s.away; o.level = LEVEL[k][i]; if (k) o.sky = SKY[k][i]; o.done = beat.includes(o.id); return o; });
   const next = L.find((s) => !s.done); if (next) next.next = true; return L;
 }
+/** How a team plays, in one line. */
+export const styleOf = (id) => (ROAD.find((s) => s.id === id) || HOME).line;
 /** The next one of them, or null when all are beaten. */
 export const nextOn = (own, beat, lap) => roadOf(own, beat, lap).find((s) => s.next) || null;

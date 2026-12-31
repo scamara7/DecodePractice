@@ -4,7 +4,7 @@ import { Count, GIFTS, add, addStars, addTitle, giftOf, join, levelOf, near, new
 import { pickKits } from '../football/uniforms.js';
 import { safeStore } from '../input/bindings.js';
 
-const store = safeStore(), KEY = 'padlevel.career';
+const store = safeStore(), KEY = 'padlevel.career', GOLD = { primary: '#ffc31a', secondary: '#fff0b8', accent: '#ff8a12' };
 function read() {
   const S = newCareer(); try { const v = JSON.parse(store?.getItem(KEY) || 'null'); if (v?.v === S.v) for (const k in S) if (typeof v[k] === typeof S[k] && v[k] !== null) S[k] = v[k]; } catch { /* he begins again */ } return S;
 }
@@ -22,7 +22,12 @@ export class Progress {
   /** Puts it on; the same once more takes it off. */
   wear(kind, id) { if (!this.has(kind, id)) return; this.S.worn[kind] = this.S.worn[kind] === id ? '' : id; this.save(); this.show(); }
   /** What he has earned goes onto the field. */
-  show() { this.app.ball?.wear(this.worn('ball')); const s = this.app.session?.sim.settings; if (s) s.joy = s.user === null ? '' : this.worn('joy'); }
+  show() { this.app.ball?.wear(this.worn('ball')); const s = this.app.session?.sim.settings; if (s) s.joy = s.user === null ? '' : this.worn('joy'); this.house(); }
+  /** The lights of the house: flames and rockets for his touchdowns wherever he plays, in his colours or all in gold. */
+  house() {
+    const { session, world, teams } = this.app, s = session?.sim.settings, u = s && !s.practice ? s.user : null, id = u === null ? '' : this.worn('lamps'), side = id ? u : 0;
+    if (s) s.house = side; world?.house?.(side, id === 'gold' ? GOLD : id ? teams[u].colors : null);
+  }
   save() { this.version++; try { store?.setItem(KEY, JSON.stringify(this.S)); } catch { /* this visit only */ } }
 
   // ---------------------------------------------------------------- while he plays

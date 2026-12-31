@@ -86,8 +86,8 @@ test('The coach has more than one idea, does not repeat what has just failed, an
 });
 
 test('Everybody begins as a rookie, his second win makes him a pro, and the drives he does not play know the level', () => {
-  const level = () => kickoffOf({}).difficulty; assert.equal(level(), 'rookie'); assert.equal(record(), ''); assert.equal(book(true), 'You are 1-0'); assert.equal(level(), 'rookie'); assert.equal(book(false), 'You are 1-1');
-  assert.match(book(true), /Pro/); assert.equal(level(), 'pro'); assert.equal(book(true), '2 wins in a row'); changeSetup('difficulty', 'rookie'); book(true); assert.equal(level(), 'rookie', 'he wants it that way'); assert.equal(record(), '4-1');
+  const level = () => kickoffOf({}).difficulty; assert.equal(level(), 'rookie'); assert.equal(record(), ''); assert.equal(book(true, 'POR', 'SAT'), 'You are 1-0'); assert.equal(level(), 'rookie'); assert.equal(book(false, 'POR', 'COL'), 'You are 1-1');
+  assert.match(book(true, 'POR', 'COL'), /Pro/); assert.equal(level(), 'pro'); assert.equal(book(true, 'POR', 'SLC'), '2 wins in a row'); changeSetup('difficulty', 'rookie'); book(true, 'POR', 'STL'); assert.equal(level(), 'rookie', 'he wants it that way'); assert.equal(record(), '4-1');
   const theirs = (difficulty) => { const sim = quick(9, { defense: 'none', difficulty }), g = sim.game; let points = 0; sim.step(); for (let i = 0; i < 60; i++) { g.quarter = 1; g.clock = 110; g.score[0] = g.score[1] = 0; g.takeOver(1, 29); for (let k = 0; g.phase === 'paper' && k < 200; k++) { g.skip(); sim.step(); } points += g.score[1]; } return points / 60; };
   const easy = theirs('rookie'), pro = theirs('pro'), hard = theirs('real'); assert.ok(easy < pro && pro < hard, `${easy.toFixed(1)}, ${pro.toFixed(1)}, ${hard.toFixed(1)} points a drive`); assert.ok(easy < 2.1 && pro > 1.6 && pro < 2.8, `${easy.toFixed(1)}, ${pro.toFixed(1)}`);
 });

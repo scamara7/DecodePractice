@@ -80,7 +80,7 @@ export const GIFTS = [
 export const giftOf = (kind, id) => GIFTS.find((g) => g.kind === kind && g.id === id) || null;
 
 /** What one game is worth, in points: [what, how many]. */
-const worth = (r) => [[r.won ? 'Won' : 'Played', r.won ? 120 : 40], [`${r.yards} yards`, Math.round(Math.max(0, r.yards) / 2)], [`${r.td} touchdown${r.td === 1 ? '' : 's'}`, r.td * 25], [`${r.sacks + r.takes} stops`, (r.sacks + r.takes) * 20], [`${r.broken} broken tackles`, r.broken * 5]].filter((x) => x[1] > 0);
+const some = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`, worth = (r) => [[r.won ? 'Won' : 'Played', r.won ? 120 : 40], [some(r.yards, 'yard'), Math.round(Math.max(0, r.yards) / 2)], [some(r.td, 'touchdown'), r.td * 25], [some(r.sacks + r.takes, 'stop'), (r.sacks + r.takes) * 20], [some(r.broken, 'broken tackle'), r.broken * 5]].filter((x) => x[1] > 0);
 /** Goals he has reached now and not before: into the books, and out as a list. */
 function reach(S) { const L = GOALS.filter((g) => !S.got[g.id] && g.v(S) >= g.n); for (const g of L) { S.got[g.id] = S.games || 1; S.xp += g.xp; } return L; }
 /** Points for something: { xp, parts, goals, from, to, gifts }. */

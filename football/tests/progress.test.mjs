@@ -8,6 +8,9 @@ import { EARNED, contrast, lab, pickKits, clash } from '../src/football/uniforms
 import { Progress } from '../src/app/progress.js';
 import { Challenges, dayKey } from '../src/app/challenges.js';
 import { daily, MOMENTS } from '../src/football/moments.js';
+import { Kept } from '../src/app/kept.js';
+import { nextOn, roadOf } from '../src/football/road.js';
+import { ahead, book, matchSetup, road } from '../src/ui/setup.js';
 
 const game = (seed, more = {}) => new Sim({ seed, home: 'POR', away: 'STL', settings: { user: 0, auto: false, quarterLen: 60, difficulty: 'rookie', quick: true, defense: 'big', ...more } });
 function run(sim, see) {
@@ -44,4 +47,19 @@ test('today, yesterday and the day after a month: the row of days, stars that st
 });
 test('what is worn has to be earned', () => {
   const P = new Progress({ bus: { emit() {} } }); P.S = newCareer(); P.wear('finish', 'matte'); assert.equal(P.worn('finish'), ''); P.S.xp = 1000; P.wear('finish', 'matte'); assert.equal(P.worn('finish'), 'matte'); P.wear('finish', 'matte'); assert.equal(P.worn('finish'), ''); assert.deepEqual(P.kits(TEAMS[0], TEAMS[1], 0), pickKits(TEAMS[0], TEAMS[1])); P.S.xp = 1e6; P.wear('kit', 'dark'); assert.equal(P.kits(TEAMS[0], TEAMS[1], 0)[0], 'dark'); assert.equal(P.kits(TEAMS[0], TEAMS[1], 1)[1], 'dark');
+});
+test('the road: seven teams, each win opens the next, all seven beaten start it again a level harder', () => {
+  for (const t of TEAMS) { const L = roadOf(t.id); assert.equal(L.length, 7); assert.equal(new Set(L.map((s) => s.id)).size, 7); assert.ok(!L.some((s) => s.id === t.id)); assert.ok(L.filter((s) => s.away).length >= 3); for (const s of L) assert.ok(s.line.length <= 30, s.line); assert.equal(nextOn(t.id, []).n, 1); }
+  const S = matchSetup(); Object.assign(S, { beat: [], lap: 0, slump: 0, won: 0, lost: 0, run: 0, own: false, difficulty: 'rookie' }); let last = ''; const seen = [];
+  for (let i = 0; i < 7; i++) { const s = ahead('MEM'); seen.push(s.difficulty); assert.equal(s.n, i + 1); assert.equal(road('MEM').filter((x) => x.done).length, i); last = book(true, 'MEM', s.id); }
+  assert.deepEqual(seen, ['rookie', 'rookie', 'pro', 'pro', 'pro', 'pro', 'allpro']); assert.equal(last, 'You have beaten them all'); assert.equal(S.lap, 1); assert.equal(ahead('MEM').n, 1); assert.equal(ahead('MEM').difficulty, 'pro');
+  const them = ahead('MEM').id; book(false, 'MEM', them); assert.equal(ahead('MEM').id, them, 'the same team again'); assert.match(book(false, 'MEM', them), /Rookie/); assert.equal(ahead('MEM').difficulty, 'rookie', 'a step easier after two losses'); assert.match(book(true, 'MEM', them), /All-Pro/); S.own = true; S.difficulty = 'real'; assert.equal(ahead('MEM').difficulty, 'real', 'he has chosen for himself');
+});
+test('a game that is left in the middle goes on where it was', async () => {
+  const app = { teams: [TEAMS[0], TEAMS[4]], kits: ['home', 'away'], settings: { time: 'night', weather: 'clear' }, session: { sim: game(9) }, progress: { count: null, begin(from) { this.count = new Count(app.session.sim, 0, from); } }, startGame(o) { asked = o; app.session = { sim: game(10, o.rules) }; app.kept.begin(true); app.progress.begin(); return Promise.resolve(); } }; let asked = null, n = 0;
+  app.kept = new Kept(app); app.kept.begin(true); app.progress.begin(); const { sim } = app.session, g = sim.game;
+  run(sim, (ev) => { for (const e of ev) app.progress.count?.event(e); app.progress.count?.tick(); if (n < 9 && g.phase !== 'final') { const was = app.kept.o; app.kept.tick(); if (app.kept.o !== was) n++; } }); const { snap, go, count } = app.kept.o, W = app.kept.waits;
+  assert.equal(n, 9); assert.equal(W.me, snap.score[0]); assert.equal(W.quarter, snap.quarter); assert.equal(go.home, 'POR'); assert.ok(count.yards > 0); JSON.parse(JSON.stringify(app.kept.o));
+  await app.kept.resume(); const h = app.session.sim.game; assert.equal(asked.again, true); assert.equal(asked.rules.quarterLen, 60); assert.deepEqual(h.score, snap.score); assert.ok(h.quarter === snap.quarter || snap.clock < 1 && h.quarter === snap.quarter + 1); assert.equal(app.progress.count.r.yards, count.yards); assert.ok(app.kept.o, 'still kept until the next whistle');
+  run(app.session.sim, () => app.kept.tick()); assert.equal(app.session.sim.game.phase, 'final'); assert.equal(app.kept.o, null, 'nothing waits when it is over'); assert.ok(app.session.sim.game.score[0] >= snap.score[0]);
 });

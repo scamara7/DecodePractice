@@ -1,8 +1,0 @@
-   12.9 ready
-   18.9 seed 12
-   1. 0. down kickoff/kickreturn kick 0 yd in 4.1s | 
-   2. 1. down curlflat/c4 out 7.1 yd in 4.1s | call
-   3. 2. down tunnel/creep down -0.8 yd in 2.9s | call wrap up
-   4. 3. down choice/c3sky incomplete 0 yd in 2.1s | call
-   5. 4. down punt/puntreturn kick 0 yd in 6.2s | 
-   6. 1. down mills/blitz1 incomplete 0 yd in 3.2s | call motion throw>H Sumner 11yd gap 2.6 way 2.8 hold 0.07

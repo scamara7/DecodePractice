@@ -180,7 +180,7 @@ export const START = {
  "src/sim/sim.js": 4499,
  "src/sim/tackle.js": 51348,
  "src/sim/timing.js": 10252,
- "src/sim/user.js": 26355,
+ "src/sim/user.js": 27207,
  "src/ui/badges.js": 6529,
  "src/ui/book.js": 660,
  "src/ui/broadcast.js": 3641,

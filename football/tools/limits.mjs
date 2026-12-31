@@ -55,11 +55,12 @@ async function ears() {
 }
 /** Runs in the page after ears(): a quick game from the first snap to the last whistle, everything heard, nothing painted, as fast as it goes. It plays itself, but between two plays the men belong to a person: so the drives of the others are told, as he gets them. */
 async function evening() {
-  const a = PL.app, from = performance.now(); await a.startGame({ home: 'MEM', away: 'STL', userTeam: 0, quick: true, again: true }); const s = a.session.sim, g = s.game; let n = 0, end = 0, worst = 0, at = '', told = 0, phase = '';
-  for (; end < 480 && n < 90000; n++) {
-    s.settings.auto = g.phase !== 'dead'; if (g.phase !== phase) { phase = g.phase; if (phase === 'paper') told++; } if (g.choice) g.choose(g.choice.options[0].id); const t = performance.now(); a.update(1 / 60); a.after(1 / 60, 0); const d = performance.now() - t; if (d > worst) { worst = d; at = `${g.phase}, play ${g.playNo}`; } if (g.phase === 'final') end++; if (n % 30 === 29) await new Promise((r) => setTimeout(r));
+  const a = PL.app, from = performance.now(), rest = (ms) => new Promise((r) => setTimeout(r, ms)); await a.startGame({ home: 'MEM', away: 'STL', userTeam: 0, quick: true, again: true }); const s = a.session.sim, g = s.game; let n = 0, end = 0, worst = 0, at = '', told = 0, shown = 0, phase = '', film = null;
+  for (; end < 480 && performance.now() - from < 420000; n++) {
+    s.settings.auto = g.phase !== 'dead'; if (g.phase !== phase) { phase = g.phase; if (phase === 'paper') told++; } if (g.choice) g.choose(g.choice.options[0].id); if (a.replay !== film) { film = a.replay; if (film) shown++; }
+    const t = performance.now(); film?.update(1 / 60); a.update(1 / 60); a.after(1 / 60, 0); const d = performance.now() - t; if (d > worst) { worst = d; at = `${g.phase}, play ${g.playNo}`; } if (g.phase === 'final') end++; if (a.show.wiping) await rest(16); else if (n % 30 === 29) await rest(0); // (a wipe takes real time, a replay moves on with the picture)
   }
-  return { over: end > 0, seconds: Math.round(n / 60), took: Math.round((performance.now() - from) / 1000), plays: g.box.plays.length, told, score: g.score.join('-'), worst: Math.round(worst), at, state: a.audio.state };
+  return { over: end > 0, seconds: Math.round(n / 60), took: Math.round((performance.now() - from) / 1000), plays: g.box.plays.length, told, shown, score: g.score.join('-'), phase, worst: Math.round(worst), at, state: a.audio.state };
 }
 const tuned = () => { try { return process.argv.includes('--evening') || !!execFileSync('git', ['diff', '--name-only', 'wt-merge...HEAD', '--', 'src/audio', 'assets/audio'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return false; } };
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
@@ -81,7 +82,7 @@ try {
     if (wrong) bad++; console.log(`${wrong ? 'WRONG SOUND' : 'sound'}: ${before} before the first tap, ${s.tap} after it, ${s.hidden} while the page is hidden, ${s.back} afterwards; ${s.lines} lines${s.dumb ? `, ${s.dumb} of them cannot be read` : ''}, one is unpacked in ${s.unpack} ms (the slowest ${s.slowest}); ${s.level} dB`);
     if (tuned()) {
       const e = await Promise.race([tab.evaluate(evening), new Promise((r) => setTimeout(r, 480000, null))]), fine = e && e.over && e.state === 'running'; if (!fine) bad++;
-      console.log(e ? `${fine ? 'a whole quick game' : 'WRONG: a quick game that does not end'} with the sound on: ${e.seconds} s, ${e.plays} plays and ${e.told} told drives in ${e.took} s, ${e.score}, the longest step ${e.worst} ms (${e.at}), the sound is ${e.state}` : 'STOOD STILL in a quick game with the sound on');
+      console.log(e ? `${fine ? 'a whole quick game' : 'WRONG: a quick game that does not end'} with the sound on: ${e.seconds} s, ${e.plays} plays, ${e.told} told drives and ${e.shown} replays in ${e.took} s, ${e.score} (${e.phase}), the longest step ${e.worst} ms (${e.at}), the sound is ${e.state}` : 'STOOD STILL in a quick game with the sound on');
     }
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }

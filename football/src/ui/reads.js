@@ -7,7 +7,7 @@ import { badged, caps, glyph } from './prompts.js';
 import { manGlyph } from './markers.js';
 import { nearest } from './places.js';
 
-const SAY = { jukeL: 'Juke', jukeR: 'Juke', spin: 'Spin', truck: 'Lower the pads', stiffarm: 'Stiff arm', tackle: 'Wrap up', shed: 'Knock him off', hitstick: 'Big hit', strip: 'Go for the ball', catchSecure: 'Secure it', catchHigh: 'High point', catchRun: 'Catch and run', pick: 'Play the ball', swat: 'Swat' };
+const SAY = { jukeL: 'Juke', jukeR: 'Juke', spin: 'Spin', truck: 'Lower the pads', stiffarm: 'Stiff arm', tackle: 'Tackle', shed: 'Knock him off', hitstick: 'Big hit', strip: 'Go for the ball', catchSecure: 'Secure it', catchHigh: 'Jump for it', catchRun: 'On the run', pick: 'Play the ball', swat: 'Swat' };
 const ENOUGH = 9; // times he has done it himself: he does not need to be told any more
 const MOVES = new Set(['jukeL', 'jukeR', 'spin', 'truck', 'stiffarm']); // with keys one of them does them all, and the word says which one it will be
 
@@ -20,11 +20,11 @@ export function createReads(env) {
   const c = { meter: attrCell(r.meter, 'hidden'), at: moveCell(r.meter), fill: scaleCell(r.fill, 'Y'), how: textCell(r.how), mph: textCell(r.mph), cue: attrCell(r.cue, 'hidden'), cueAt: moveCell(r.cue), cueHot: classCell(r.cue, 'hot'), cueG: htmlCell(r.cueG), cueT: htmlCell(r.cueT), html: htmlCell(strip), show: classCell(strip, 'show') };
   const opt = { show: attrCell(r.opt, 'hidden'), at: moveCell(r.opt), html: htmlCell(r.opt), hot: classCell(r.opt, 'hot'), left: classCell(r.opt, 'l') };
   const tags = Array.from({ length: 3 }, () => { const e = node('<div class="tg" hidden></div>'); el.append(e); return { e, key: null, show: attrCell(e, 'hidden'), at: moveCell(e), html: htmlCell(e), tone: attrCell(e, 'data-tone'), w: 0, h: 0, was: { x: 0, y: 0 } }; }), blocks = [];
-  let key = '', chips = [], wide = 0;
+  let key = '', chips = [], wide = 0, high = 0; const hint = { x0: 0, y0: 0, x1: 0, y1: 0 }, boxes = [];
 
   /** Words over a man stand on nobody else's: they ask for the nearest free place, and are not shown when there is none near. */
-  function words(m, quiet, boxes) {
-    const list = quiet ? [] : m.tags || [], { rem } = env.layout; blocks.length = 0; blocks.push(...env.places.blocks, ...boxes);
+  function words(m, quiet, pins) {
+    const list = quiet ? [] : m.tags || [], { rem } = env.layout; blocks.length = 0; blocks.push(...env.places.blocks, ...pins);
     for (const t of tags) { const x = list.find((q) => q.key === t.key); if (!x) { t.show(''); t.key = null; } }
     for (const x of list) {
       let t = tags.find((q) => q.key === x.key), fresh = !t; if (fresh) { t = tags.find((q) => q.key === null); if (!t) continue; t.key = x.key; t.was.x = t.was.y = 0; }
@@ -35,8 +35,8 @@ export function createReads(env) {
     }
   }
 
-  function update(m, quiet, boxes = []) {
-    words(m, quiet, boxes);
+  function update(m, quiet, pins = []) {
+    words(m, quiet, pins); boxes.length = 0;
     const { w, h, rem, kind } = env.layout, p = kind === 'wide' && !quiet && !m.film && !m.school ? m.passing : null, live = p && (m.mode === 'pass' || m.hands === 'rpo'), pre = p && m.mode === 'offPre', row = (live || pre) && !badged(env, m); // (with badges over the men the thumb has them, and needs its corner)
     c.show(!!row);
     if (row) {
@@ -62,9 +62,9 @@ export function createReads(env) {
     const s = m.prompt, one = s && (s.id === 'shed' ? 'tackle' : env.device === 'keys' && MOVES.has(s.id) ? 'skill' : s.id), how = m.settings?.hints || 'auto', due = env.device !== 'touch' && !quiet && s && CONTROL[one] && how !== 'off' && (how === 'on' || env.learned.count(one) < ENOUGH); c.cue(due ? null : '');
     if (due) { // on his right, and on his left when the picture ends there. It lights up at the moment itself
       c.cueHot(!!s.hot);
-      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) { const hot = r.cue.classList; hot.add('hot'); wide = r.cue.offsetWidth; hot.toggle('hot', !!s.hot); } // (lit up it is a little wider: it may not have to change sides at that moment)
-      c.cueAt(s.x + off + wide < env.inside.x1 ? s.x + off : Math.max(env.inside.x0, s.x - off - wide), clamp(s.y + H * 0.22, env.inside.y0, env.bugTop - 4 * rem));
+      const H = s.foot - s.y, off = H * 0.34 + 0.4 * rem; if (c.cueT(SAY[s.id] || CONTROL[s.id].label) | c.cueG(caps(env, one))) { const hot = r.cue.classList; hot.add('hot'); wide = r.cue.offsetWidth; high = r.cue.offsetHeight; hot.toggle('hot', !!s.hot); } // (lit up it is a little wider: it may not have to change sides at that moment)
+      hint.x0 = s.x + off + wide < env.inside.x1 ? s.x + off : Math.max(env.inside.x0, s.x - off - wide); hint.y0 = clamp(s.y + H * 0.22, env.inside.y0, env.bugTop - 4 * rem); hint.x1 = hint.x0 + wide; hint.y1 = hint.y0 + high; boxes.push(hint); c.cueAt(hint.x0, hint.y0);
     }
   }
-  return { el, strip, update };
+  return { el, strip, update, /** The hint beside his man, while there is one: numbers stand elsewhere. */ boxes };
 }

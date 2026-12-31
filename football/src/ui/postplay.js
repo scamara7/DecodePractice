@@ -61,9 +61,9 @@ export function createCallouts(env) {
     const e = node('<div class="co" hidden><i class="co-line"></i><div class="co-box"></div></div>'); el.append(e);
     return { e, show: attrCell(e, 'hidden'), wide: varCell(e, '--w'), move: moveCell(e), box: htmlCell(e.querySelector('.co-box')), line: lineCell(e.querySelector('.co-line')), was: { x: 0, y: 0 }, x: 0, y: 0, id: null };
   }), blocks = [];
-  function update(m, dt, blocked, markers = null) {
+  function update(m, dt, blocked, markers = null, hint = null) {
     const list = blocked ? [] : m.callouts || [], { rem } = env.layout, h = H * rem; if (!list.length) { for (const c of pool) { c.show(''); c.id = null; } return; }
-    blocks.length = 0; for (const b of env.places.blocks) blocks.push(b); for (const b of m.keep || []) blocks.push(b); if (markers) for (const b of markers) blocks.push(b);
+    blocks.length = 0; for (const b of env.places.blocks) blocks.push(b); for (const b of m.keep || []) blocks.push(b); if (markers) for (const b of markers) blocks.push(b); if (hint) for (const b of hint) blocks.push(b);
     for (let i = 0; i < CALLOUTS; i++) {
       const c = pool[i], x = list[i]; if (!x) { c.show(''); c.id = null; continue; }
       const w = Math.max(W, x.label.length * 0.43 + 1.5) * rem, fresh = c.id !== x.id || c.at !== x.at, dock = x.x === undefined; if (fresh) { c.id = x.id; c.at = x.at; c.was.x = c.was.y = 0; }

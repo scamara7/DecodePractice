@@ -341,20 +341,21 @@ def belt():
 
 
 def towel():
-    """A hand towel that comes out from under the jersey: gathered where it is tucked in, falling in pleats over the thigh board,
-    one corner lower than the other."""
+    """A hand towel that comes out from under the jersey: gathered where it is tucked in, two big folds, a straight hem. It lies on
+    the front of his left thigh and is bound like the trousers under it (export.py), so that no pose brings the leg through it."""
     q = cached('pants').v
-    q = q[(q[:, 2] > 0.02) & (np.abs(q[:, 0]) < 0.16) & (q[:, 1] > 0.72)]
+    q = q[(q[:, 2] > 0.02) & (np.abs(q[:, 0]) < 0.17) & (q[:, 1] > 0.72)]
     near = cKDTree(q[:, :2])
     lv = []
     for nx, ny in ((7, 8), (4, 5), (3, 3), (25, 27)):
         tri = []
         t, s = np.linspace(0, 1, ny)[:, None], np.linspace(-0.5, 0.5, nx)[None]
-        x, y = 0.062 + s * (0.056 + 0.034 * t ** 0.7) - 0.006 * t, 1.012 - (0.227 + 0.030 * s + 0.010 * np.sin(s * 9)) * t
-        lies = q[near.query(np.stack([x, y], 2), k=12)[1], 2].max(2) + 0.0005 + 0.006 * np.minimum(1, t * 7.5)
+        x, y = 0.076 + 0.004 * t + s * (0.058 + 0.040 * t ** 0.8), 1.012 - 0.236 * t + 0.006 * s * t
+        lies = q[near.query(np.stack([x, y], 2), k=12)[1], 2].max(2) + 0.0005 + 0.007 * np.minimum(1, t * 7.5)
         lies = np.maximum.accumulate(lies)      # it falls straight down from whatever sticks out
-        pleat = (1 + np.sin(s * 15.0 + 0.7 + 0.5 * np.sin(t * 3))) * 0.0075 * (0.35 + t) * (1 - 0.35 * t) + 0.003 * (1 + np.sin(s * 31.0 + t * 4.0)) * (0.3 + 0.7 * (1 - t))
-        v = np.stack([x + 0 * t, y, lies + pleat * np.minimum(1, 0.10 + 4 * t)], 2).reshape(-1, 3)
+        fold = 0.5 - 0.5 * np.cos(4 * np.pi * (s + 0.035 * np.sin(3 * t + 1)))
+        fold = (0.0105 * fold * (1.15 - 0.3 * s) + 0.0025 * (0.5 - 0.5 * np.cos(12 * np.pi * s + 1.2 * t)) * (1 - 0.6 * t)) * (0.55 + 0.45 * t)
+        v = np.stack([x + 0 * t, y, lies + fold * np.minimum(1, 0.10 + 4 * t)], 2).reshape(-1, 3)
         for j in range(ny - 1):
             for i in range(nx - 1):
                 a = j * nx + i
@@ -367,7 +368,8 @@ def towel():
         u, inv, c = np.unique(key[:, 0] * n + key[:, 1], return_inverse=True, return_counts=True)
         e = edge[c[inv] == 1]
         tri = np.concatenate([tri, tri[:, ::-1] + n, np.stack([e[:, 1], e[:, 0], e[:, 0] + n], 1), np.stack([e[:, 1], e[:, 0] + n, e[:, 1] + n], 1)])
-        lv.append((w, tri, np.stack([w[:, 0], w[:, 1] - 1.028], 1)))
+        hang = np.tile((-0.016 - 0.236 * t + 0 * s).ravel(), 2)      # the stripe runs along the hem
+        lv.append((w, tri, np.stack([w[:, 0], hang], 1)))
     return Part(*lv[0][:2], TOWEL, lv[0][2], None, 'towel', levels=lv)
 
 

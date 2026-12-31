@@ -68,3 +68,38 @@ test('bones for a full field take well under a millisecond', () => {
   let ms = 1e9; for (let r = 0; r < 25; r++) { const t = performance.now(); run(); run(); ms = Math.min(ms, (performance.now() - t) / 2); }      // the best round: a machine with other work must not decide this
   console.log(`48 people: ${ms.toFixed(3)} ms`); assert.ok(ms < 1.5, `${ms} ms`);
 });
+
+const L0 = models.player[0], P = header.paint, bind = (v, c) => L0.position[v * 4 + c] / 32767 * header.reach + header.centre[c], partOf = (v) => L0.paint[v * 4];
+/** He stands with his arms hanging; f(turn) moves what the test is about: turn(bone, x, y, z, angle). Every point of the near model in that pose. */
+const posed = (f, after) => {
+  const pose = makePose(), turn = (b, x, y, z, a) => qAxis(pose.q, B[b] * 4, x, y, z, a); turn('upperArmL', 0, 0, 1, -1.25); turn('upperArmR', 0, 0, 1, 1.25); f?.(turn); const W = fk(pose, 1, makeWorldPose());
+  const M = new Float32Array(TEXELS * 4), out = new Float32Array(L0.vertices * 3), p = [0, 0, 0]; rig.write(W, M, 0); after?.(M, W);
+  for (let v = 0; v < L0.vertices; v++) for (let k = 0; k < 4; k++) { const w = L0.weights[v * 4 + k] / 255; if (!w) continue; skinPoint(M, 0, L0.bones[v * 4 + k], bind(v, 0), bind(v, 1), bind(v, 2), p); for (let c = 0; c < 3; c++) out[v * 3 + c] += p[c] * w; }
+  return out;
+};
+
+test('names and numbers keep their shape whatever the arms do', () => {
+  const tri = { back: [], front: [] }; for (let t = 0; t < L0.index.length; t += 3) { const T = [L0.index[t], L0.index[t + 1], L0.index[t + 2]]; if (partOf(T[0]) === P.JERSEY && Math.abs(bind(T[0], 2)) > 0.03) tri[bind(T[0], 2) < 0 ? 'back' : 'front'].push(T); }
+  const find = (x, y, where) => { for (const T of tri[where]) { const [a, b, c] = T.map((i) => [bind(i, 0), bind(i, 1)]), d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-12) continue;
+    const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d; if (u >= -0.001 && v >= -0.001 && u + v <= 1.001) return [T, [u, v, 1 - u - v]]; } return null; };
+  const at = (V, [T, f]) => [0, 1, 2].map((k) => T.reduce((q, i, j) => q + V[i * 3 + k] * f[j], 0)), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const arms = { forward: (t) => { t('upperArmL', 0, 1, 0, -1.4); t('upperArmR', 0, 1, 0, 1.4); }, up: (t) => { t('clavicleL', 0, 0, 1, 0.3); t('clavicleR', 0, 0, 1, -0.3); t('upperArmL', 0, 0, 1, 1.1); t('upperArmR', 0, 0, 1, -1.1); }, running: (t) => { t('upperArmL', 0, 1, 0, -1.1); t('upperArmR', 0, 1, 0, -0.7); } }, still = posed();
+  for (const [what, where, y0, y1, w, lo, hi] of [['name', 'back', 1.500, 1.555, 0.150, 0.75, 1.12]        /* the halves of the pads are laced together at his spine: there it bends */, ['number', 'back', 1.19, 1.43, 0.125, 0.90, 1.12], ['number', 'front', 1.22, 1.40, 0.125, 0.90, 1.12]]) {
+    const rows = [y0, y1].map((y) => { const r = []; for (let x = -w; x <= w + 1e-6; x += 0.025) r.push(find(x, y, where)); return r; });
+    for (const [pose, f] of Object.entries(arms)) { const V = posed(f), wide = (Q, i) => rows.reduce((w, r) => w + far(at(Q, r[i]), at(Q, r[i - 1])), 0); for (let i = 1; i < rows[0].length; i++) { const k = wide(V, i) / wide(still, i); assert.ok(k > lo && k < hi, `${what} on the ${where}, arms ${pose}: letters ${(k * 100).toFixed(0)} % as wide at ${(-w + i * 0.025).toFixed(3)}`); } }
+  }
+});
+
+test('the towel lies on the thigh: in no pose does the leg come through it', async () => {
+  const { AthleteRenderer } = await import('../src/render/athlete.js'), towel = [], legs = []; for (let v = 0; v < L0.vertices; v++) if (partOf(v) === P.TOWEL) towel.push(v); towel.length /= 2;      // its front
+  for (let t = 0; t < L0.index.length; t += 3) if (partOf(L0.index[t]) === P.PANTS && bind(L0.index[t], 1) > 0.65 && bind(L0.index[t], 0) > -0.05 && bind(L0.index[t], 2) > -0.05) legs.push([L0.index[t], L0.index[t + 1], L0.index[t + 2]]);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  // how far the cloth of the leg lies in front of a point of the towel, looking at it straight from outside
+  const under = (V) => { const at = (i) => [V[i * 3], V[i * 3 + 1], V[i * 3 + 2]], n = towel.length, side = Math.round(Math.sqrt(n)) - 1, out = []; const c = at(towel[n - 1 - (side >> 1)]), up = sub(at(towel[side >> 1]), c), across = sub(at(towel[n - 1]), at(towel[n - 1 - side])); let q = cross(across, up); const l = Math.hypot(...q); q = q.map((x) => x / l);
+    for (const i of towel) { const p = at(i); let most = -9; for (const T of legs) { const a = at(T[0]), e1 = sub(at(T[1]), a), e2 = sub(at(T[2]), a), h = cross(q, e2), d = dot(e1, h); if (d < 1e-12) continue; const s = sub(p, a), u = dot(s, h) / d; if (u < 0 || u > 1) continue; const r = cross(s, e1), v = dot(q, r) / d; if (v < 0 || u + v > 1) continue; const t = dot(e2, r) / d; if (t < 0.035) most = Math.max(most, t); }        /* further in front of it is the other leg */ out.push(most); } return out; };
+  const poses = { standing: null, 'knee up': (t) => t('thighL', 1, 0, 0, -0.7), 'sitting low': (t) => { t('thighL', 1, 0, 0, -1.3); t('thighR', 1, 0, 0, -1.3); }, 'leg behind': (t) => t('thighL', 1, 0, 0, 0.45), astride: (t) => { t('thighL', 0, 0, 1, 0.35); t('thighR', 0, 0, 1, -0.35); }, stride: (t) => { t('thighL', 1, 0, 0, 0.4); t('thighR', 1, 0, 0, -0.8); } };
+  for (const [name, f] of Object.entries(poses)) {
+    const V = posed(f, (M, W) => { const him = { towel: new Float32Array(7), bones: new Float32Array(M.length), centre: [W.p[0], W.p[1], W.p[2], 1] }; for (let k = 0; k < 180; k++) { him.bones.set(M); AthleteRenderer.prototype.swing.call(him, 0, 0, 0); } M.set(him.bones); });
+    const d = under(V), cols = 7, low = d.slice(cols * 4); assert.ok(Math.max(...low) < 0.006, `${name}: the leg is ${(Math.max(...low) * 1000).toFixed(0)} mm in front of the towel`);
+  }
+});

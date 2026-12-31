@@ -170,10 +170,17 @@ export function createInput(canvas, uiRoot, bus) {
     for (const r of receivers()) { const dy = y - r.y, d = Math.hypot(x - r.x, dy > 0 ? Math.max(0, dy - 2.4 * rem) : dy); if (d < cost) { cost = d; best = r; } }
     return best;
   }
+  /**
+   * Whom does a finger or a mouse mean while they all run? It set out for a place where a button was a quarter of a second ago, and the
+   * app knows the way of each of them (src/ui/places.js). mk: the button that lies there now. -> his id, or null
+   */
+  function meant(x, y, mk) {
+    const rem = remPx(), b = uiRoot.getBoundingClientRect(); return field?.man?.(x - b.left, y - b.top, 3.4 * rem, 2.4 * rem) ?? (mk ? +mk.dataset.look : nearMan(x, y)?.id ?? null);
+  }
   function lookAt(x, y) {
     if (!AIMS.has(mode) && mode !== 'offPre' || AIMS.has(mode) && simple()) return false;
-    const best = nearMan(x, y); if (best) act('look', best.id);
-    return !!best;
+    const id = AIMS.has(mode) ? meant(x, y) : nearMan(x, y)?.id ?? null; if (id !== null) act('look', id);
+    return id !== null;
   }
   /** Right stick: the next man in that direction from the one he is looking at. */
   function lookToward(dx, dy) {
@@ -211,7 +218,7 @@ export function createInput(canvas, uiRoot, bus) {
     s.classList.add('held'); s.classList.toggle('full', p.full);
   }
   /** The ball goes to this man: the arm goes back now, and forward when the finger lifts. */
-  function aimAt(p, id, el = null) { p.kind = 'throw'; p.el = el; p.lx = p.ly = 0; el?.classList.add('down'); charge(true, p.id, id); }
+  function aimAt(p, id) { p.kind = 'throw'; p.el = uiRoot.querySelector(`[data-look="${id}"]`); p.lx = p.ly = 0; p.el?.classList.add('down'); charge(true, p.id, id); }
   /** How far the finger has pulled his badge, -1..1 each way, as the picture lies. The first bit of it is a finger that is not quite still. */
   function pull(p, dx, dy, m) { const r = remPx(), k = clamp((m - 0.7 * r) / (1.9 * r), 0, 1) / (m || 1); p.lx = dx * k; p.ly = -dy * k; }
 
@@ -260,8 +267,8 @@ export function createInput(canvas, uiRoot, bus) {
     } else {
       const left = (x < innerWidth / 2) !== set.leftHanded, free = ![...pointers.values()].some((q) => q.kind === 'stick'), high = y < innerHeight * (innerHeight > innerWidth ? 0.6 : 0.42), aims = AIMS.has(mode) && simple() && !echo;
       // A finger on a man, or close to him up there where no stick is wanted, throws to him.
-      const to = !aims ? null : mk ? +mk.dataset.look : high || !left ? nearMan(x, y)?.id ?? null : null;
-      if (to !== null) aimAt(p, to, mk);
+      const to = aims && (mk || high || !left) ? meant(x, y, mk) : null;
+      if (to !== null) aimAt(p, to);
       // A finger high up on the left half, or on a man, may only want to point at him: the stick comes to it when it moves.
       else if (left && free && STICKY.has(mode)) { p.kind = 'stick'; p.shy = !!mk || high; if (!p.shy) drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else {
         p.map = aims || echo ? {} : SWIPES[moment()] || {}; if (echo) p.done = true;
@@ -322,7 +329,7 @@ export function createInput(canvas, uiRoot, bus) {
     else if (!quick) { if (p.kind === 'swipe' && mode === 'run' && !still) { const name = p.map[flickDir(p.x - p.x0, p.y - p.y0)]; if (name) act(name); } } // however short it was: a flick of the thumb is a swipe
     else if (!lookAt(p.x, p.y) && p.kind === 'swipe') { if (mode === 'run') tap(p); else if (AIMS.has(mode) && simple() && field?.beyond(p.x, p.y)) act('throwAway'); }
   }
-  let field = null;                                               // what a place on the glass is on the field (src/app/hud.js: beyond, toward, under), given by the app, which knows the lens
+  let field = null;                                               // what a place on the glass is on the field (src/app/hud.js: beyond, toward, under) and whose button has been there (man), given by the app, which knows the lens
   listen(window, 'pointerup', (e) => lift(e, false));
   listen(window, 'pointercancel', (e) => lift(e, true));
 
@@ -355,7 +362,7 @@ export function createInput(canvas, uiRoot, bus) {
     mouse.x = mouse.x0 = x; mouse.y = mouse.y0 = y; mouse.lx = mouse.ly = 0; mouse.at = now(); mouse.does = ''; mouse.click = false;
     if (AIMS.has(mode)) {
       if (!simple()) { if (mk) act('look', +mk.dataset.look); charge(true, 'mouse'); return; }
-      const id = mk ? +mk.dataset.look : nearMan(x, y)?.id; if (id !== undefined) { charge(true, 'mouse', id); return; } if (field?.beyond(x, y)) { act('throwAway'); return; }
+      const id = meant(x, y, mk); if (id !== null) { charge(true, 'mouse', id); return; } if (field?.beyond(x, y)) { act('throwAway'); return; }
     } else if (M === 'offPre') { // on a man or his badge: his route; beside everything: the snap, or away with the list that lies open
       const id = mk ? +mk.dataset.look : nearMan(x, y, 2.1)?.id; if (now() - modeAt > SETTLE.offPre) { if (id !== undefined) act('look', id); else bus.emit('ui', { name: 'grass' }); } return;
     } else if (mk) { act('look', +mk.dataset.look); return; }

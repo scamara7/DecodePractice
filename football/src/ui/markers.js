@@ -83,7 +83,7 @@ export function createMarkers(env) {
       const k = c.fresh ? 1 : Math.min(1, dt * 14); c.fresh = false; c.dx += (c.was.x - c.dx) * k; c.dy += (c.was.y - c.dy) * k; if (Math.abs(c.was.x - c.dx) < 0.5) c.dx = c.was.x; if (Math.abs(c.was.y - c.dy) < 0.5) c.dy = c.was.y;
       // On the way there it may not cross anything either: rather a jump than one on top of another.
       if (!free(lx + c.dx - hw, x.y + c.dy - up, 2 * hw, up + down, blocks, 1)) { c.dx = c.was.x; c.dy = c.was.y; }
-      const mx = clamp(lx + c.dx, I.x0 + hw, I.x1 - hw), my = clamp(x.y + c.dy, I.y0 + up, I.y1 - down); c.move(mx, my); boxes.push(box(mx - hw, my - up, mx + hw, my + down));
+      const mx = clamp(lx + c.dx, I.x0 + hw, I.x1 - hw), my = clamp(x.y + c.dy, I.y0 + up, I.y1 - down); c.move(mx, my); boxes.push(box(mx - hw, my - up, mx + hw, my + down)); env.trail.put(x.id, mx, my - (big ? 1.2 : 0.7) * rem, 1.7 * rem);
       blocks.push(box(mx - hw, my - up - (pre ? 1.05 : on ? 0.2 : 0.7) * rem, mx + hw, my + down + (pre ? 0.95 : 0.2) * rem)); // and round it the room a thumb needs
       // And a line down to him when it could not stay.
       const ex = x.x - mx, ey = x.y - my, sx = clamp(ex, -hw, hw), sy = clamp(ey, -up, down); if (!out && Math.hypot(ex - sx, ey - sy) > 0.6 * rem) c.stem(sx, sy, ex, ey); else c.stem(0, 0, 0, 0);

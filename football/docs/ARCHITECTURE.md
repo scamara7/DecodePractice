@@ -50,9 +50,10 @@ ph              { height m, mass kg, vmax m/s, tau s, alat m/s2, brake m/s2, tur
 p {x,y,z}       root: ground point under the pelvis; y > 0 while airborne
 v {x,y,z}  a {x,z}  yaw
 cmd             { x, z desired velocity m/s; yaw desired facing or null; sprint 0..1 }   written by a brain or the user
-look            { x, y, z, w } where the eyes go, w = weight 0..1
+look            { x, y, z, w, turn } where the eyes go, w = weight 0..1, turn = how much more than usual the shoulders go with them
 state           'up' | 'air' | 'contact' | 'falling' | 'down' | 'getup'
 engaged         null or the block engagement he is part of
+foe  foeT       the man in front of him and the seconds until their pads meet (`sees` in blocks.js; for the eye only)
 act             null or { name, t, dur, ...params } the current whole-body action (see Actions)
 stance          pre-snap stance name (see Stances)
 hands           { L:{x,y,z,w}, R:{x,y,z,w} } world IK targets with weights 0..1
@@ -64,6 +65,9 @@ anim            animator state (src/anim/motion.js)
 ai              scratch space for his brain, cleared every snap
 assign          his assignment this play (see Playbook)
 ```
+
+Every field a man can ever have is there from the start (`makeEntity`, `mind`): a browser translates a function for men who are laid out alike, and
+starts over in the middle of a play when one of them turns out to be different.
 
 ## Actions and stances (names are the contract between sim, animation and audio)
 
@@ -99,8 +103,9 @@ When `player.body` is set, `player.body.W` holds the world pose (same layout as 
 `motion.js` turns what a man does (speed, turning, `act`, `stance`, `engaged`, `crouch`, `meet`) into a pose, 60 times a second. **Legs**: families of
 cycles (`fwd easy strut back side chop set pocket drive`, and `drop burst brake`) are blended by speed and by the way he goes relative to his hips; a foot
 that is down stays down in the world (`plant`) and is let go with a real step, never by sliding. **Trunk**: lean from the acceleration he really has,
-absorbed at every step. **Block**: `grapple.js` lets both men trade blows, `apart` keeps two helmets out of one place, `engaged.past` is the outside of a
-double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The picture changes 1.3 seconds
+absorbed at every step. **Block**: hands first (`stepApproach` in `grapple.js`, by `e.foeT`), then the pads, then both men trade blows; `apart` keeps two helmets
+and two trunks out of one place, `engaged.past` is the outside of a double team. **Before the snap**: `waiting.js` (weight, bounce, small steps, eyes, busy hands; who may
+do what stands in `HABITS`), and the real steps of the back seven come from `creep` in `src/football/ai/between.js`. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The picture changes 1.3 seconds
 after an ordinary play, so nobody waits lying down: the heap comes apart from the top (`untangle` in `tackle.js`), and whoever is on his knees or sits rises from
 there (`startRise` in `src/sim/rise.js`; `e.rise` says which recording and where in it he is, the animation only shows it). **Rhythm**: the drawn legs follow the
 simulated step (`e.gait`) closely only in a real cut; else within a sixth, so a man at full speed takes 4 to 4.6 steps a second as sprinters do. The library is written by

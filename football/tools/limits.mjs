@@ -5,8 +5,10 @@
 // its compiler takes longest for them.
 // And, because it once went out black: is the grass in the finished picture green, are the men and the stands neither black nor burnt?
 // And the sound: not a note before the first tap, awake after it, its words there, something to hear, silent while the page is hidden.
+// Whoever has changed the sound plays a whole quick game with it as well: an endless loop in a shout of the crowd once stopped everybody's game on a third down.
 //
 //   node tools/limits.mjs [--tier low,medium,high] [--weather clear,rain] [--time night,day]
+import { execFileSync } from 'node:child_process';
 import { open } from './shoot.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]; };
@@ -51,6 +53,17 @@ async function ears() {
   a.output.connect(ear); const said = a.say(keys.filter((k) => /^Touchdown, /.test(k)).slice(0, 1), [0]); for (let i = 0; i < 120; i++) { PL.app.update(1 / 60); PL.app.after(1 / 60, 0); if (i % 10 < 9) continue; await wait(50); ear.getFloatTimeDomainData(y); level = Math.max(level, Math.hypot(...y.subarray(0, 4096)) / 64); } a.output.disconnect(ear);
   ms.sort((p, q) => p - q); hide(true); const hidden = await till('suspended'); hide(false); return { tap, hidden, back: await till('running'), lines: keys.length, dumb: said ? dumb : keys.length, unpack: Math.round(ms[ms.length >> 1]), slowest: Math.round(ms.at(-1)), level: Math.round(20 * Math.log10(level + 1e-6)) };
 }
+/** Runs in the page after ears(): a quick game from the first snap to the last whistle, everything heard, nothing painted, as fast as it goes. It plays itself, but between two plays the men belong to a person: so the drives of the others are told, as he gets them. */
+async function evening() {
+  const a = PL.app, from = performance.now(), rest = (ms) => new Promise((r) => setTimeout(r, ms)); await a.startGame({ home: 'MEM', away: 'STL', userTeam: 0, quick: true, again: true }); const s = a.session.sim, g = s.game; let n = 0, end = 0, worst = 0, at = '', told = 0, shown = 0, phase = '', film = null;
+  for (; end < 480 && performance.now() - from < 420000; n++) {
+    s.settings.auto = g.phase !== 'dead'; if (g.phase !== phase) { phase = g.phase; if (phase === 'paper') told++; } if (g.choice) g.choose(g.choice.options[0].id); if (a.replay !== film) { film = a.replay; if (film) shown++; }
+    const t = performance.now(); film?.update(1 / 60); a.update(1 / 60); a.after(1 / 60, 0); const d = performance.now() - t; if (d > worst) { worst = d; at = `${g.phase}, play ${g.playNo}`; } if (g.phase === 'final') end++; if (a.show.wiping) await rest(16); else if (n % 30 === 29) await rest(0); // (a wipe takes real time, a replay moves on with the picture)
+  }
+  const seconds = Math.round(n / 60), took = Math.round((performance.now() - from) / 1000), score = g.score.join('-'); a.bus.emit('quit', {}); for (let i = 0; i < 1200 && !a.audio.theme; i++) { a.update(1 / 60); a.after(1 / 60, 0); await rest(16); } // back in the menus their theme begins (it is unpacked only then)
+  return { over: end > 0, theme: a.audio.theme, seconds, took, plays: g.box.plays.length, told, shown, score, phase, worst: Math.round(worst), at, state: a.audio.state };
+}
+const tuned = () => { try { return process.argv.includes('--evening') || !!execFileSync('git', ['diff', '--name-only', 'wt-merge...HEAD', '--', 'src/audio', 'assets/audio'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return false; } };
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
 
 const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 600000 }); let bad = 0; const worst = new Map();      // a slow start is the fault of a busy machine, not of the page: land.sh sets the limit
@@ -68,6 +81,10 @@ try {
   if (/medium/.test(arg('tier', 'medium,low'))) {
     const before = await tab.evaluate('PL.app.audio.state'); await tab.touchscreen.tap(195, 300); const s = await tab.evaluate(ears), wrong = before !== 'locked' || s.tap !== 'running' || s.hidden !== 'suspended' || s.back !== 'running' || !s.lines || s.dumb || s.level < -60;
     if (wrong) bad++; console.log(`${wrong ? 'WRONG SOUND' : 'sound'}: ${before} before the first tap, ${s.tap} after it, ${s.hidden} while the page is hidden, ${s.back} afterwards; ${s.lines} lines${s.dumb ? `, ${s.dumb} of them cannot be read` : ''}, one is unpacked in ${s.unpack} ms (the slowest ${s.slowest}); ${s.level} dB`);
+    if (tuned()) {
+      const e = await Promise.race([tab.evaluate(evening), new Promise((r) => setTimeout(r, 480000, null))]), fine = e && e.over && e.theme && e.state === 'running'; if (!fine) bad++;
+      console.log(e ? `${fine ? 'a whole quick game' : 'WRONG: a quick game that does not end, or no theme behind it,'} with the sound on: ${e.seconds} s, ${e.plays} plays, ${e.told} told drives and ${e.shown} replays in ${e.took} s, ${e.score} (${e.phase}), the longest step ${e.worst} ms (${e.at}), the sound is ${e.state}` : 'STOOD STILL in a quick game with the sound on');
+    }
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }
 if (errors.length) { console.log('page errors', errors.length, errors.slice(0, 6).map((x) => x.slice(0, 700)).join('\n')); bad++; }

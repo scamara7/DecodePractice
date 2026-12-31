@@ -25,7 +25,7 @@ export function createPostplay(env) {
     const why = env.why ? m.last : null, res = why || m.result; c.brief(!why && !m.result?.next); if (res && c.act !== !!why) { c.act = !!why; c.next(why ? 'Back' : res.next || 'Next'); }
     // Behind a menu the card only steps aside: forgetting it would play the whole moment again on the way back.
     if (blocked && res) { c.show(false); key = ''; return; }
-    if (!res) big.stop();
+    if (!res && m.game.phase !== 'dead') big.stop(); // (behind it the replay begins)
     if (res !== shown) {
       if (res && (!shown || shown.title !== res.title || shown.detail !== res.detail)) {
         c.tone(res.tone || 'info');

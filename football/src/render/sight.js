@@ -15,7 +15,7 @@ function blocks(ex, ey, ez, tx, ty, tz, x, z, h, arm) {
 }
 
 export class Sight {
-  constructor(n) { this.veil = new Float32Array(n); this.long = new Float32Array(n); this.rest = new Float32Array(n); this.turn = 0; this.side = 0.5; }
+  constructor(n) { this.veil = new Float32Array(n); this.way = new Uint8Array(n); this.long = new Float32Array(n); this.rest = new Float32Array(n); this.turn = 0; this.side = 0.5; }
 
   /**
    * How far to turn round `r`, and where in its room the lens stands (0..1, the shots call it hx), so that nobody is in the way: the
@@ -59,7 +59,7 @@ export class Sight {
           else want = lens || !(m.foe && Math.hypot(m.x - a.x, m.z - a.z) < 2.2) && (m.idle ? hides > 0.15 : hides > 0.35 && long[i] > 0.15) ? 1 : 0;
         }
       }
-      long[i] = fresh ? 0 : hides > 0.1 ? long[i] + dt : Math.max(0, long[i] - 2 * dt); rest[i] = fresh || hides > 0.03 ? 0 : rest[i] + dt; const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -12 * dt, dt * (over ? 18 : 12)); // within a twelfth of a second
+      long[i] = fresh ? 0 : hides > 0.1 ? long[i] + dt : Math.max(0, long[i] - 2 * dt); rest[i] = fresh || hides > 0.03 ? 0 : rest[i] + dt; const v = veil[i]; if (!fresh && v > 0 && v < 1) want = this.way[i]; this.way[i] = want; /* on his way out or in he goes all the way: turned round half-way he would be half there for twice as long */ veil[i] = fresh ? want : v + clamp(want - v, -12 * dt, dt * (over ? 18 : 12)); // within a twelfth of a second
     }
   }
 }

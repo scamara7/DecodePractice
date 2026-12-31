@@ -101,21 +101,26 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     meter(e) { if (e.step === 'power') cue({ k: 'u', n: 'move' }); },
     snapCaught(e, P) { const q = P(e.by), p = place(q.x, 1, q.z, 16); play('field', 'catch', { gain: 0.8 * p.g, pan: p.pan, rate: 1.12, rank: 2 }); },
     handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); if (chance(0.45)) shout('run', defender(), 0.5, 0.15); },
-    fake(e) { if (chance(0.4)) shout('run', defender(), 0.45, 0.2); },
+    fake() { const kick = !!sim.play.special; if (kick || chance(0.4)) shout('run', defender(), kick ? 0.8 : 0.45, kick ? 0.6 : 0.2); }, // (a punt that nobody kicks: they see it late, and then they all shout)
+    pumpfake(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.1 * p.g, pan: p.pan, rate: 1.15, bus: 'field', rank: 1 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (chance(0.4)) shout('ball', defender(), 0.5, 0.15); },
     throw(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 11); play('field', 'whoosh', { gain: 1.9 * p.g, pan: p.pan, rate: clamp((e.speed || 18) / 19, 0.8, 1.35), bus: 'field', rank: 2 }); play('field', 'pads', { gain: 0.3 * p.g, pan: p.pan, rate: 1.25, bus: 'field' }); if (e.speed > 21) grunt(p, 0.4); if (chance(0.5) && !e.away) shout('ball', defender(), 0.6, 0.12); },
     catch(e, P) { const q = P(e.by), p = place(q.x, 1.5, q.z, 22); play('field', 'catch', { gain: 2.1 * p.g, pan: p.pan, rate: rnd(0.96, 1.12), rank: 3 }); },
     breakup(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 20); play('field', 'catch', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, rate: 1.25, rank: 2 }); },
     fumble() { for (let i = 0; i < 2; i++) shout('loose', sim.ball.p, 0.8, 0.15 + i * 0.5); },
+    squirt() { const q = sim.ball.p, p = place(q.x, 0.3, q.z, 16); play('field', 'catch', { gain: 0.8 * p.g, pan: p.pan, dist: p.d, rate: 0.85, rank: 1 }); shout('loose', q, 0.7, 0.15); }, // two hands on it, and it slips away again
     bounce(e) { const p = place(e.x, 0, e.z, 14); if (e.speed > 3) play('field', 'step', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: 1.2 }); },
     kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
     whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 2.2, 2.8); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
     timeout() { whistle('three'); announce(['pa/Timeout on the field'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
-    audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
+    // something is changed at the line: another play, another protection, another way for one receiver, another coverage
+    audible(e) { if (e.off) word('kill'); }, adjust(e) { if (e.kind === 'coverage') shout('defense', defender(), 0.8, 0.05); else word('mike'); }, hotRoute() { word('call'); },
     firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1, 2.4); },
   };
   on.punt = on.kickoff = on.kick; on.fielded = on.catch; on.recover = on.catch; on.intercept = (e, P) => { on.catch(e, P); shout('loose', P(e.by), 0.6, 0.3); };
+  /** The passer breaks off what he was saying and says this. */
+  const word = (clip) => { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + clip, q.p, 0.9, 0.05); line.next = T + 1.5; } };
   const defender = () => { const L = sim.players.filter((e) => e.side === 'D' && (e.slot === 'MLB' || e.slot === 'SS' || e.slot === 'FS' || e.slot === 'WLB')); return (L[(rand() * L.length) | 0] || sim.players[0]).p; };
   let whistleAt = -9;
   function whistle(kind, wait = 0.03) { if (T - whistleAt < 0.7) return; whistleAt = T; const clip = typeof kind === 'string' ? kind : 'whistle'; play('field', clip, { gain: 0.36, pan: rnd(-0.35, 0.35), rate: rnd(0.98, 1.02), wait: wait + rnd(0, 0.06), rank: 2 }); }
@@ -210,7 +215,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     /** The house sets something off: 'entrance' or 'win' (a touchdown does it by itself). */
     show(kind) { if (awake() && SHOW[kind]) show(kind); },
     event(e, s) { if (s.sim) sim = s.sim; if (!awake() || !sim) return; if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 }; on[e.type]?.(e, (id) => sim.players[id]?.p || sim.ball.p); band.event(e, sim); cheers(stands.event(e, sim), 0.05); },
-    ui(n, r = 1) { if (awake()) cue({ k: 'u', n, r }); },
+    /** A button, r: higher or lower. The very first one is pressed while the sound is still waking up: it is heard as soon as that is done. */
+    ui(n, r = 1) { const go = () => cue({ k: 'u', n, r }); if (awake()) return go(); if (!ctx || closed) return; const at = performance.now(); ctx.resume?.()?.then(() => { if (performance.now() - at < 800) go(); }, () => {}); },
     update(dt, s) {
       T += dt; if (s.sim) sim = s.sim; if (!awake() || !sim) return; view = view || {}; view.x = s.camera.x; view.y = s.camera.y; view.z = s.camera.z; view.yaw = s.camera.yaw;
       const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !reel.ready) reel.load();
@@ -223,7 +229,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
       const loud = still || title ? 0 : b.chant; if (loud > 0.05 && !chantOn) { const a = play('crowd', 'defense', { loop: true, gain: 0.02, pan: -0.7, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0.02, pan: 0.7, wait: 0.026, bus: 'crowd', rank: 3 }); chantOn = a && c && [a, c]; }
       if (chantOn) { const v = r3(loud * 0.62); if (loud < 0.02) { for (const c of chantOn) fade(c, 0.7); chantOn = null; } else if (Math.abs(v - chantOn[0].c.g) > 0.02) for (const c of chantOn) fade(c, 0.7, v); }
     },
-    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return desk ? desk.voices : 0; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return desk && desk.loading; }, get output() { return desk && desk.out; }, get levels() { return desk && desk.beds && Object.fromEntries(level); },
+    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return desk ? desk.voices : 0; }, get theme() { return desk ? desk.theme : 0; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return desk && desk.loading; }, get output() { return desk && desk.out; }, get levels() { return desk && desk.beds && Object.fromEntries(level); },
   };
   return api;
 }

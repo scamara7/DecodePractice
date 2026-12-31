@@ -51,6 +51,8 @@
 //                suggested: [ id | { id, why } ], flip [+] boolean, title [+] } | null
 //   adjust: { title, options: [{ id, label, on, detail [+] }], x [+], y [+] } | null
 //   audibles [+]: [Play | Call]      up to four, offered at the line
+//   rest [+]: 'play' | 'replay' | 'scene' | 'told' | 'half' or '': something is only shown to him (the end of a play, the play again, the opening, a drive that is told,
+//             the half): any press ends it            may2 [+] his touchdown, and he can still go for two (Y, 4)        two [+] a button at the side says it
 //   choice [+]: { title, detail, options: [{ id, label, detail, primary }] } | null     coin toss, penalties, tries
 //
 //   film: { t, dur, speed, playing, cam, notes: [{ t, text, focus }],

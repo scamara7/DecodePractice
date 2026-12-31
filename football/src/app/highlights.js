@@ -1,5 +1,5 @@
 // What to show again, and from where. Reads the tape of the play that just ended, finds the moment that decided it, and plans one,
-// two or three pieces of film, three to five seconds together. A hit is seen from the height of his hips through a long lens, from
+// two or three pieces of film, three to five seconds together; in a quick game only the best of them, unless he asks for it. A hit is seen from the height of his hips through a long lens, from
 // the side, so that one sees both men and how far he flies, and with the sun behind the camera; in a crowd
 // the men between the lens and the hit are left out. The biggest ones and touchdowns are shown from a second place.
 import { findAngle, facing, lensFor } from '../render/angles.js';
@@ -13,8 +13,14 @@ const MEN = 22, V = () => ({ x: 0, y: 0, z: 0 });
 /** Is this play worth stopping for? 0 = no; more = more. best: the biggest hit of the play (src/app/impact.js). */
 export function worth(sim, facts, best = null) {
   const r = sim.game.result; if (!r || r.kick) return 0;
-  if (r.why === 'touchdown' || r.turnover) return 3; if (best && best.big >= (sim.play.honour?.kind === 'sack' ? 0.35 : AGAIN)) return 2;
+  if (r.why === 'touchdown') return more(sim, facts, best) ? 3 : 0; if (r.turnover) return 3; if (best && best.big >= (sim.play.honour?.kind === 'sack' ? 0.35 : AGAIN)) return 2;
   return r.yards >= 25 ? 1.5 : facts.broken >= 3 ? 1 : 0;
+}
+
+/** Was there more to a touchdown than he has just seen from beginning to end? A long way, a ball far through the air, somebody left standing or run over, a ball taken away, the last two minutes. A plunge from the two is over when it is over. */
+function more(sim, facts, best) {
+  const g = sim.game, r = g.result, t = r.by >= 0 ? sim.players[r.by].team : 0, lead = g.score[t] - g.score[1 - t], late = g.quarter >= 4 && (g.quarter > 4 || g.clock <= (sim.settings.quick ? 60 : 120));
+  return r.turnover || r.yards >= 20 || r.thrown?.air >= 15 * YD || facts.broken > 0 || best && best.big >= 0.7 * AGAIN || late && lead > -3 && lead < 7;
 }
 
 /** The hit of the play: the biggest one that has a name, with the better name if it got one later. */
@@ -26,26 +32,28 @@ export function planReplay(tape, sim, facts, aspect, asked = false, sun = null) 
   const ev = tape.events, last = (type, ok = () => true) => { for (let i = ev.length - 1; i >= 0; i--) if (ev[i].type === type && ok(ev[i])) return ev[i]; return null; };
   const snap = tape.snapAt, end = tape.length - 0.05, thrown = last('throw'), got = last('intercept') || last('catch'), down = last('tackle'), score = last('touchdown'), out = last('fumble'), stop = last('whistle')?.at ?? end;
   const by = r.by >= 0 ? r.by : sim.play.qb, hit = struck(ev, snap), sack = sim.play.honour?.kind === 'sack', kind = r.why === 'touchdown' ? 'td' : r.turnover ? 'turnover' : hit && (hit.big >= AGAIN || sack || asked && hit.big > 0.2) ? 'hit' : r.yards >= 15 ? 'big' : 'play';
+  const brief = !asked && !!sim.settings.quick, run = brief ? 0.75 : 1.1; // (brief: he is here to play. The one piece of film that says most, and not long)
   const pass = thrown && got && got.at > thrown.at, broke = ev.filter((e) => e.type === 'breakTackle' && e.by === by).pop(), first = broke ? broke.at : score ? score.at - 0.5 : down ? down.at - 0.25 : stop - 0.4;
   const clips = [], add = (o) => { const c = { shot: 'replay', side: 1, speed: 1, ...o }; c.from = clamp(c.from, Math.max(0, snap - 0.3), end - 0.3); c.to = clamp(c.to, c.from + 0.25, end); if (aim(tape, c, aspect, sun)) clips.push(c); }, last2 = () => clips[clips.length - 1]?.look?.az ?? null;
   // the hit: first the run-up and the flight, then the contact again from the other side, nearer and slower
   const strike = (h, long = true) => { const K = h.at, two = { hero: h.on, mate: h.by, across: Math.atan2(h.nx, h.nz), at: K + 0.15, low: 1, hit: 1, most: asked || kind !== 'hit' ? 4 : h.name === 'Sandwich' ? 3.2 : 2.4 }; // (a hit in a heap of men shows nothing: then there is no replay; to a sandwich a third man belongs)
-    const L = lands(tape, h.on, K + 0.1, Math.min(end, K + 1)); add({ ...two, from: K - (long ? 0.75 : 0.35), to: Math.max(K + (long ? 1.15 : 0.75), L ? L + 0.5 : 0), speed: 1, slow: { at: K + 0.15, till: L ? L + 0.12 : K + 0.25, v: 0.3, w: 0.5 } }); if (clips.length && long && (h.big > 0.75 || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
+    const L = lands(tape, h.on, K + 0.1, Math.min(end, K + 1)); add({ ...two, from: K - (long ? 0.75 : 0.35), to: Math.max(K + (long ? 1.15 : 0.75), L ? L + 0.5 : 0), speed: 1, slow: { at: K + 0.15, till: L ? L + 0.12 : K + 0.25, v: 0.3, w: 0.5 } }); if (clips.length && long && (h.big > (brief ? 0.9 : 0.75) || asked)) add({ ...two, near: 1, from: K - 0.1, to: K + 0.66, speed: 0.36, avoid: last2(), same: last2() }); };
 
   if (r.kick) { /* from high up, below */ } else if (kind === 'hit') strike(hit);
   else if (kind === 'turnover') {
-    if (got && r.turnover && got.type === 'intercept') { add({ hero: got.by, from: Math.max(thrown ? thrown.at : 0, got.at - 1.1), to: got.at + 0.65, speed: 0.95, slow: { at: got.at, v: 0.28, w: 0.5 }, at: got.at, show: ['ball'] }); if (hit && hit.at > got.at && hit.big > 0.3) strike(hit, false); else if (!score) add({ hero: got.by, from: got.at - 0.3, to: got.at + 0.5, speed: 0.4, at: got.at, near: 1, avoid: last2() }); }
+    if (got && r.turnover && got.type === 'intercept') { add({ hero: got.by, from: Math.max(thrown ? thrown.at : 0, got.at - run), to: got.at + 0.65, speed: 0.95, slow: { at: got.at, v: 0.28, w: 0.5 }, at: got.at, show: ['ball'] }); if (hit && hit.at > got.at && hit.big > 0.3) strike(hit, false); else if (!score) add({ hero: got.by, from: got.at - 0.3, to: got.at + 0.5, speed: 0.4, at: got.at, near: 1, avoid: last2() }); }
     else if (out) { add({ hero: out.by, mate: out.forced, from: out.at - 0.7, to: out.at + 0.8, speed: 0.95, slow: { at: out.at + 0.1, v: 0.26, w: 0.5 }, at: out.at, low: 1, show: ['ball'] }); const back = last('recover'); if (back && back.at > out.at + 0.5) add({ hero: back.by, from: back.at - 0.6, to: back.at + 0.4, speed: 0.6, at: back.at, avoid: last2() }); }
     if (score) add({ hero: by, from: score.at - 0.9, to: score.at + 0.4, speed: 0.65, at: score.at, low: 1, front: 1, avoid: last2() });
   } else {
-    if (pass) add({ hero: got.by, from: Math.max(thrown.at, got.at - 1.1), to: got.at + 0.55, speed: 0.95, slow: { at: got.at, v: 0.3, w: 0.42 }, at: got.at, low: 1, show: ['ball', kind === 'td' ? '' : 'throw'] });
-    const late = pass ? got.at + 0.7 : snap; if (hit && hit.big > 0.25 && hit.at > late) strike(hit, !pass); else if (broke && broke.at > late) add({ hero: by, mate: broke.from ?? -1, from: broke.at - 0.55, to: broke.at + 0.6, speed: 0.9, slow: { at: broke.at, v: 0.3, w: 0.42 }, at: broke.at, low: 1, avoid: last2(), show: ['trail'] });
+    if (pass) add({ hero: got.by, from: Math.max(thrown.at, got.at - run), to: got.at + 0.55, speed: 0.95, slow: { at: got.at, v: 0.3, w: 0.42 }, at: got.at, low: 1, show: ['ball', kind === 'td' ? '' : 'throw'] });
+    const late = pass ? got.at + 0.7 : snap; if (hit && hit.big > 0.25 && hit.at > late) strike(hit, !pass); else if (broke && broke.at > late) add({ key: 1, hero: by, mate: broke.from ?? -1, from: broke.at - 0.55, to: broke.at + 0.6, speed: 0.9, slow: { at: broke.at, v: 0.3, w: 0.42 }, at: broke.at, low: 1, avoid: last2(), show: ['trail'] });
     else if (!pass || !score && stop - got.at > 1.6) add({ hero: by, from: Math.max(snap + 0.4, first - 1.1), to: first + 0.6, speed: 0.7, at: first, avoid: last2(), show: ['trail', 'yac'] });
     if (score && score.at - (pass ? got.at : broke?.at ?? 0) > 0.6) add({ hero: by, from: score.at - 0.95, to: score.at + 0.45, speed: 0.6, at: score.at, low: 1, front: 1, avoid: last2() });
   }
   // Nothing clear from down on the field, but he asked for it: the whole end of the play from the top of the stands.
   if (!clips.length && (asked || kind === 'td')) add({ hero: by, from: Math.max(snap, stop - 3.4), to: stop + 0.2, speed: 0.75, at: Math.max(snap, stop - 1), wide: 1, high: 1, show: r.kick ? [] : ['trail'] });
   if (!clips.length) return null;
+  if (brief && kind !== 'hit' && clips.length > 1) clips.splice(0, clips.length, clips.find((c) => c.key || c.hit) || clips[0]);
   return { kind, clips, hit: clips.some((c) => c.hit) ? hit : null, facts: { throwAt: thrown?.at ?? null, from: thrown ? where(tape, thrown.at, thrown.by) : null, got: got ? { at: got.at, by: got.by } : null, contact: firstContact(tape, ev.filter((e) => e.type === 'hit' && e.at > snap), by), stopAt: stop, by, dir: sim.play.dir, sep: null } };
 }
 

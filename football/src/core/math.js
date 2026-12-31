@@ -5,6 +5,9 @@ export const PI = Math.PI;
 export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
 
+// clamp, lerp, hypot2 and toward are called thousands of times a picture. An engine builds in what is this short (V8: 27 bytes of its code and no call
+// inside); anything longer it calls, and packs every number that goes in or comes out into memory of its own. So keep them short.
+const { sqrt } = Math;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -14,9 +17,14 @@ export const smooth = (t) => { t = clamp01(t); return t * t * (3 - 2 * t); };
 export const smoothstep = (a, b, v) => smooth((v - a) / (b - a));
 /** Frame-rate independent exponential approach. rate is 1/s. */
 export const damp = (cur, target, rate, dt) => target + (cur - target) * Math.exp(-rate * dt);
+/** The same for hundreds of values with one dt: tempo(dt) once, then toward(), rate in whole numbers under 64. */
+const LEFT = new Float64Array(64); let tempoOf = -1;
+export function tempo(dt) { if (dt !== tempoOf) { tempoOf = dt; for (let i = 0; i < 64; i++) LEFT[i] = Math.exp(-i * dt); } }
+export const toward = (cur, target, rate) => target + (cur - target) * LEFT[rate | 0];
 export const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 export const sign = (v) => (v < 0 ? -1 : 1);
-export const hypot2 = (x, z) => Math.sqrt(x * x + z * z);
+export const hypot2 = (x, z) => sqrt(x * x + z * z);
+export const hypot3 = (x, y, z) => sqrt(x * x + y * y + z * z);
 export const dist2 = (a, b) => { const dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz); };
 
 /** Wrap an angle to (-PI, PI]. */

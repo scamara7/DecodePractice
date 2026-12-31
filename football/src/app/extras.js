@@ -11,7 +11,7 @@ const ENV = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
 function person(id, kind, x, z, ph = PH) {
   return {
     id, kind, team: -1, side: '', slot: kind, pos: kind, height: ph.height, mass: ph.mass, rt: { stamina: 90 }, ph,
-    p: { x, y: 0, z }, v: { x: 0, y: 0, z: 0 }, a: { x: 0, z: 0 }, yaw: 0, yawRate: 0, cmd: { x: 0, z: 0, yaw: null, sprint: 0.6 }, look: { x: 0, y: 1.6, z: 0, w: 0.7 },
+    p: { x, y: 0, z }, v: { x: 0, y: 0, z: 0 }, a: { x: 0, z: 0 }, yaw: 0, yawRate: 0, cmd: { x: 0, z: 0, yaw: null, sprint: 0.6 }, look: { x: 0, y: 1.6, z: 0, w: 0.7, turn: 0 },
     hands: { L: { x: 0, y: 0, z: 0, w: 0 }, R: { x: 0, y: 0, z: 0, w: 0 } }, state: 'up', stateT: 0, act: null, stance: null, engaged: null, hasBall: false, stamina: 1, body: null, anim: null, ai: {}, onField: true,
   };
 }

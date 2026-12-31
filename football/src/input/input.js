@@ -98,6 +98,16 @@ export function createInput(canvas, uiRoot, bus) {
   /** What he pressed last, and what had been pressed when the ball was snapped: people press twice when nothing seems to happen, and a double click is a habit. Neither may throw the ball. */
   const press = { by: '', x: 0, y: 0 }, snap = { by: '', x: 0, y: 0, at: -1e9 };
   function twice(by, x = 0, y = 0) { if (now() - snap.at < AGAIN && by === snap.by && Math.hypot(x - snap.x, y - snap.y) < 3.2 * remPx()) return true; press.by = by; press.x = x; press.y = y; return false; }
+  /**
+   * What the menu is that has the buttons: 'rest' something is only shown to him, 'cards' he is to call a play. And whether he presses on until
+   * something happens, the same button three times a second: the card that comes up under his thumb meanwhile is not what he means, nor the snap
+   * after it. It counts again once they have been there for a moment and he has held still for one. Every other button counts at once.
+   */
+  let shown = ''; const run = { by: '', last: 0, at: 0 };
+  function headlong(by) {
+    const t = now(), gap = t - run.last; if (shown === 'rest') { run.by = by; run.last = t; return false; } if (run.by !== by) { if (shown) run.by = ''; return false; }
+    const seen = t - run.at; run.last = t; if (seen > 700 && gap > 480) { run.by = ''; return false; } return seen < 1100;
+  }
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
@@ -123,6 +133,7 @@ export function createInput(canvas, uiRoot, bus) {
   function uncharge() { if (charging !== null) { charging = null; push('chargeCancel'); } }
 
   function control(c, who) {
+    if (c.id === 'snap' && headlong(who)) return;
     if (c.start) charge(true, who); else if (c.man) { const r = receivers().find((q) => q.man === c.man); if (r) charge(true, who, r.id); } else if (c.action) act(c.action); else if (c.ui) bus.emit('ui', { name: c.ui }); else if (c.bus) bus.emit(c.bus);
   }
 
@@ -138,10 +149,10 @@ export function createInput(canvas, uiRoot, bus) {
   listen(window, 'keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey) return;
     if (menu) {
-      const dir = MENU_KEYS[e.code], btn = MENU_DIGITS[e.code];
+      const dir = MENU_KEYS[e.code], btn = MENU_DIGITS[e.code] || (shown === 'rest' && !dir && /^Key/.test(e.code) ? 'ANY' : ''); // (while something is only shown every letter goes on: he may have his hand on any of them)
       if (!dir && !btn) return;
       e.preventDefault();
-      if (e.repeat && (btn || dir === 'ok' || dir === 'back')) return;
+      if (e.repeat && (btn || dir === 'ok' || dir === 'back')) return; if (shown && (btn || dir === 'ok') && headlong(`key:${e.code}`)) return;
       setDevice('keys'); byHand(false); bus.emit('nav', btn ? { dir: '', btn } : { dir });
       return;
     }
@@ -433,7 +444,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (menu) {
       const dir = was[PAD.UP] ? 'up' : was[PAD.DOWN] ? 'down' : was[PAD.LEFT] ? 'left' : was[PAD.RIGHT] ? 'right' : Math.hypot(pad.lx, pad.ly) > 0.55 ? flickDir(pad.lx, pad.ly) : '', t = now();
       if (dir !== navDir) { navDir = dir; navAt = t + 380; if (dir) bus.emit('nav', { dir }); } else if (dir && t > navAt) { navAt = t + 110; bus.emit('nav', { dir }); }
-      for (const btn in MENU_PAD) if (pressed(btn)) { bus.emit('nav', { dir: MENU_PAD[btn], btn }); break; }
+      for (const btn in MENU_PAD) if (pressed(btn)) { if (shown && MENU_PAD[btn] !== 'back' && headlong(`pad:${PAD[btn]}`)) break; bus.emit('nav', { dir: MENU_PAD[btn], btn }); break; }
       armed = false;
       return;
     }
@@ -459,7 +470,7 @@ export function createInput(canvas, uiRoot, bus) {
   listen(document, 'visibilitychange', () => { if (document.hidden) release(); });
   listen(window, 'pagehide', release);
   offs.push(
-    bus.on('menu', ({ open }) => { if (open !== menu) { menu = open; release(); queue.length = 0; cmd.actions.length = 0; } }),
+    bus.on('menu', ({ open, what = '' }) => { if (what !== shown) { if (what === 'rest') run.by = ''; shown = what; run.at = now(); } if (open !== menu) { menu = open; release(); queue.length = 0; cmd.actions.length = 0; } }),
     bus.on('act', ({ name }) => { if (name === 'snap') { snap.by = press.by; snap.x = press.x; snap.y = press.y; snap.at = now(); } }), // (a click beside everything snaps too: src/ui/ui.js)
     bus.on('keymap', (k) => { keys = { ...keys, ...k }; }), bus.on('padmap', (k) => { pads = { ...pads, ...k }; }),
     bus.on('setting', ({ key, value }) => { if (key in set) set[key] = value; }),

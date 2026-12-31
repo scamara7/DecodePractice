@@ -37,6 +37,23 @@ test('the governor reacts to a machine that manages three pictures a second, and
 });
 test('a display that only shows 30 a second is not mistaken for a slow machine', () => { const g = hold(() => 8, 12, 1000 / 30); assert.equal(g.scale, 1); assert.equal(g.slow, 0); });
 test('a picture that is too heavy at any size asks for a lower tier instead of settling for ten a second', () => { const g = hold(() => 95); assert.ok(g.stuck && g.slow > 3500); });
+/** Five minutes of football on a machine of the user's kind: plays of six seconds and four seconds at the call sheet, a 60 Hz display, one picture waiting. full(t): ms for a picture at its full size, a third of them at any size. */
+function evening(full, { flat = false, seconds = 300 } = {}) {
+  const g = new Governor({ targetFps: 60, min: 0.7 }), V = 1000 / 60, seen = { changes: 0, inPlay: 0, late: 0, n: 0, slow: 0 }; let seed = 7, now = 0, done = 0; const dice = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  while (now < seconds * 1000) {
+    const s = g.scale, sheet = now / 1000 % 10 > 6, cost = full(now / 1000) * (flat ? 1 : 0.33 + 0.67 * s * s) * (0.94 + dice() * 0.12); done = Math.max(now, done) + cost; const next = Math.max(now + V, Math.ceil((done - V * 0.95) / V) * V), ms = next - now; now = next;
+    if (!sheet) { seen.n++; if (ms > V * 1.3) seen.late++; } if (g.push(ms, sheet, sheet)) { seen.changes++; if (!sheet) seen.inPlay++; } if (g.slow > 3500) { seen.slow ||= now / 1000; break; }
+  }
+  return { ...seen, late: seen.late / seen.n, scale: g.scale };
+}
+test('a chip that is a little too slow gets a smaller picture, once, and between two plays', () => {
+  for (const ms of [18, 19, 20, 22]) { const e = evening((t) => (t < 20 ? 11 : ms)); assert.ok(e.late < 0.03 && !e.slow, `${ms} ms: ${(e.late * 100).toFixed(1)} % late`); assert.ok(e.changes <= 7 && !e.inPlay, `${ms} ms: ${e.changes} changes, ${e.inPlay} of them in a play`); }
+  const cool = evening((t) => (t < 60 ? 21 : 9), { seconds: 500 }); assert.ok(cool.scale === 1, 'and the sharp one again when it has cooled down'); assert.equal(evening(() => 12).changes, 0);
+});
+test('what the size of the picture cannot cure leaves it alone', () => {
+  const e = evening(() => 18, { flat: true }); assert.ok(e.changes <= 6 && e.scale === 1 && !e.slow, `${e.changes} changes, size ${e.scale}`);
+  const bad = evening(() => 24, { flat: true }); assert.ok(bad.slow > 3 && bad.slow < 40 && bad.changes <= 3, `a third late at any size: the lighter tier is asked for after ${bad.slow} s`);
+});
 test('one long hiccup changes nothing', () => { const g = new Governor(); for (let i = 0; i < 400; i++) assert.equal(g.push(i === 200 ? 700 : 16.7), false); });
 test('the stopwatch picks the tier and the scale', async () => {
   assert.deepEqual(fitPicture(5, 'medium'), { tier: 'medium', scale: 1 }); assert.equal(fitPicture(40, 'medium').tier, 'low'); assert.equal(fitPicture(30, 'high').tier, 'medium'); assert.equal(fitPicture(900, 'high').tier, 'low'); assert.equal(fitPicture(900, 'low').scale, 0.5);

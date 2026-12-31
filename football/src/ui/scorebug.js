@@ -52,7 +52,7 @@ export function createScorebug(env) {
 
   function update(m, dt = 1 / 60) {
     const g = m.game; setTeams(m.teams);
-    const live = m.mode === 'pass' || m.mode === 'run' || m.mode === 'air' || m.mode === 'def' || m.live && g.now !== null; c.live(live);
+    const live = m.mode === 'pass' || m.mode === 'run' || m.mode === 'air' || m.mode === 'def' || m.live && g.now !== null;
     for (const [s, i] of [['home', 0], ['away', 1]]) {
       const v = g.score[i], cell = sides[s]; cell.score(String(v), cell.last !== null && v > cell.last); if (cell.last !== null && v > cell.last) replay(r[s], 'scored');
       cell.last = v; cell.tos(g.timeouts[i]); cell.has(g.possession === i);
@@ -64,7 +64,7 @@ export function createScorebug(env) {
     // First down: said the moment he crosses the line, and once more until the next play has a down of its own.
     const made = scrimmage && !flag && !g.goalToGo && g.now !== null && g.now !== undefined && g.now >= g.toGo - 0.02; if (made && !was) shout = SHOUT; else if (made) shout = Math.max(shout, 0.4); else shout = flag || g.wiped ? 0 : Math.max(0, shout - dt); was = made; const first = scrimmage && (made || shout > 0); // (with a flag down nothing is made yet)
     if (g.phase !== 'dead') told = ''; else if (m.told) told = m.told; else if (m.result && m.result.tone === 'big') told = m.result.title; const big = told; // a touchdown stays there until the next play is up
-    const loud = scrimmage && !first && !big && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || first); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big);
+    const loud = scrimmage && !first && !big && !live && (g.down === 4 || g.down === 3 && g.toGo <= 2.5); c.made(!!big || first); c.loud(loud); c.flag(flag); c.goal(!!g.goalToGo); c.plain(!scrimmage || !!big); c.live(live || g.phase === 'dead' && !g.ahead && !big && !first); // the old down does not light up once more after the whistle: the next one does, with the card
     say(big ? big : flag ? 'Flag' : first ? 'First down' : scrimmage ? `${ordinal(g.down)} & ${g.goalToGo ? 'goal' : g.toGo < 0.5 ? 'inches' : yards}` : kick || NONE[g.phase] || '');
 
     // The chain. A long way to go makes the links longer, there are always ten.

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Framing } from '../src/render/framing.js';
 import { createView } from '../tools/eyes.mjs';
+import { ringed } from '../src/app/paint.js';
 
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
 /** Where a point of the world lies on the glass of a camera at o, -1..1. */
@@ -32,7 +33,6 @@ test('the solver: when there is no room for all, the first ones stay and the res
   F.clear().man(me, w).man({ x: 7, z: 4 }, w); const p = F.solve(0, -0.35, 0.5, 0.46, 5, 9, { keep: 4, most: 60 }), q = glass(p, 7, 0, 4, 0, -0.35, 0.5, 0.46); assert.ok(p.d > 9 && Math.abs(q.a) < 0.801, 'for one of the first it goes further back');
 });
 
-// (Upright, the whole line-up is in the picture before the snap, and then the routes: the passer is smaller there than a runner.)
 test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 240000 }, () => {
   for (const size of ['390x844', '844x390']) {
     const T = {}; for (const user of [0, 1]) {
@@ -44,6 +44,31 @@ test('over a stretch of football his own man never leaves the picture, upright a
       }
     }
     for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? { offPre: 40, pass: 62 }[mode] || 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
+  }
+});
+
+const upTo = (v, phase, most = 6000) => { let i = 0; const g = v.sim.game; while (!(g.phase === phase && g.phaseT > 0.05) && i++ < most) v.step(); assert.equal(g.phase, phase); };
+// (The men were once five per cent of the picture high at the snap of a pass, because everybody had to be in it, and the lens dived when the ball came.)
+test('before a pass he sees big men, the first one to throw to is in the picture, and nothing jumps at the snap', { timeout: 240000 }, () => {
+  for (const [size, least] of [['848x988', 0.165], ['1920x1080', 0.22], ['390x844', 0.15], ['844x390', 0.22]]) {
+    const v = createView({ size, seed: 5, user: 0, roam: false }), { sim } = v, g = sim.game; let small = 1, jump = 1, seen = 0, looks = 0; upTo(v, 'playcall');
+    for (const [k, off] of ['slantflat', 'stick', 'smash', 'verts', 'flood', 'ycross'].entries()) {
+      const H = () => v.see(sim.play.qb).h / v.app.height; let i = 0; g.choice = null; g.clock = 200; g.begin({ t: 0, next: 'scrimmage', spot: 30, line: 40, x: [-2.8, 0, 2.8][k % 3], down: 1, fresh: true }); upTo(v, 'playcall', 600);
+      g.callPlay('O', off, k % 2 === 1); g.callPlay('D', ['c3sky', 'c2man', 'c4'][k % 3]); upTo(v, 'presnap', 900); let set = 0; while (g.phase === 'presnap' && i++ < 1200) { set = H(); v.step(); } assert.equal(g.phase, 'live', off);
+      const first = sim.play.reads[0], at = H(); while (g.phase === 'live' && sim.play.t < 0.6) { v.step(); looks++; if (v.see(first).on) seen++; } const h = H(); small = Math.min(small, at); jump = Math.max(jump, h / set, set / h);
+    }
+    assert.ok(small > least, `${size}: the passer is ${(100 * small).toFixed(0)} % of the picture high at the snap`); assert.ok(jump < 1.35, `${size}: he is ${jump.toFixed(2)} times as large or small half a second after it`); assert.ok(seen / looks > 0.9, `${size}: his first man in the picture ${(100 * seen / looks).toFixed(0)} %`);
+  }
+});
+
+test('nobody is taken out of the picture at the line before a run: the ring always has a man in it', { timeout: 240000 }, () => {
+  for (const size of ['1920x1080', '844x390']) {
+    const v = createView({ size, seed: 5, user: 0 }), { sim } = v, g = sim.game; upTo(v, 'playcall');
+    for (const off of ['toss', 'split', 'powero', 'izr', 'dive']) {
+      let i = 0, n = 0; g.choice = null; g.clock = 200; g.begin({ t: 0, next: 'scrimmage', spot: 35, line: 45, x: 0, down: 1, fresh: true }); upTo(v, 'playcall', 600); g.callPlay('O', off, false); g.callPlay('D', 'c3sky'); upTo(v, 'presnap', 900);
+      while (i++ < 1200) { v.step(); if (g.phase !== 'presnap') break; if (g.phaseT < 0.4) continue; n++; const u = ringed(sim, v.app.userId), veil = v.app.director.veil; assert.ok(u >= 0 && veil[u] < 0.05, `${size} ${off}: nobody stands in the ring`); }
+      assert.ok(n > 10, `${off} ${n}`);
+    }
   }
 });
 

@@ -7,6 +7,7 @@
 //
 //   game: { phase, quarter, clock (s), playClock (s), clockRunning, score[2], timeouts[2], possession 0|1|null,
 //           down, toGo (yards), goalToGo, flag [+] one lies on the grass, now [+] yards made on this play so far or null, spot: { yard 0..50, half -1|1, text: 'POR 35' },
+//           ahead [+] the play is over and all this is already the next down (when the card says it),
 //           dir [+] +1|-1, the way the offense attacks, used to place the ball on the ruler when text cannot }
 //
 //   mode: 'offPre' | 'pass' | 'run' | 'air' | 'defPre' | 'def' | 'kick' | 'watch' | 'playcall'

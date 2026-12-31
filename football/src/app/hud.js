@@ -31,12 +31,9 @@ const TITLE = {
 export const routeTitle = (n) => (n ? TITLE[n] || n.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()) : '');
 
 const NONE = [], EASY = new Set(['rookie', 'pro']); // the levels that show when the moment has come
-export function spotText(g, teams) {
-  const own = g.yardsToGoal() > 50, y = Math.round(own ? 100 - g.yardsToGoal() : g.yardsToGoal());
-  if (y === 50) return { yard: 50, half: 0, text: '50' };
-  const t = own ? g.possession : 1 - g.possession;
-  return { yard: y, half: g.los < 0 ? -1 : 1, text: `${teams[t].abbr} ${y}` };
-}
+export const spotText = (g, teams) => yardText(g.possession, g.yardsToGoal(), g.los < 0 ? -1 : 1, teams);
+/** Where team t has the ball, that many yards from the end zone it attacks. */
+function yardText(t, far, half, teams) { const own = far > 50, y = Math.round(own ? 100 - far : far); return y === 50 ? { yard: 50, half: 0, text: '50' } : { yard: y, half, text: `${teams[own ? t : 1 - t].abbr} ${y}` }; }
 
 export class Hud {
   constructor(app) {
@@ -95,10 +92,11 @@ export class Hud {
     const { app, m } = this, sim = session.sim, g = sim.game, play = sim.play, user = sim.settings.user;
     m.teams = sim.teams; m.userTeam = user; m.paused = app.paused; m.settings = app.settings;
     const G = m.game; G.phase = g.phase; G.quarter = g.quarter; G.clock = g.clock; G.playClock = sim.settings.quick ? 0 : g.playClock; G.clockRunning = g.clockRunning; G.untimed = g.untimed(); G.score = g.score; G.timeouts = g.timeouts;
-    G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
+    G.possession = g.possession; G.down = g.down; G.toGo = g.toGoYards(); G.goalToGo = !play.special && Math.abs(g.first) >= FIELD.GOAL_Z - 0.05; G.flag = !!g.flag; G.spot = spotText(g, sim.teams); G.dir = g.dir;
     // how far they have come on this play, in yards: while somebody runs with it, and after the whistle; null while nobody has made anything yet
     const c = sim.carrier(), res = g.result; G.now = play.special ? null : g.phase === 'live' ? (c && c.ai.runner && c.team === play.offTeam ? (c.p.z - play.losZ) * play.dir / YD : null) : g.phase === 'dead' && res && !res.turnover && res.why !== 'penalty' && res.why !== 'incomplete' ? res.yards : null;
-    const up = g.phase === 'dead' && res?.why === 'penalty' && g.up?.next === 'scrimmage' ? g.up : null; G.wiped = !!up; if (up) { G.down = up.down; G.toGo = up.line - up.spot; G.goalToGo = up.line > 99.9; } // a foul took the play back: what he gained is no news, where they go on is
+    const foul = res?.why === 'penalty', up = g.phase === 'dead' && res && g.up?.next === 'scrimmage' && (foul || g.phaseT > cardAt(sim)) ? g.up : null; G.wiped = !!up && foul; G.ahead = !!up; // the card says what comes next, and the strip says the same. (A foul took the play back: what he gained is no news)
+    if (up) { G.possession = up.t; G.down = up.down; G.toGo = up.line - up.spot; G.goalToGo = up.line > 99.9; G.now = null; G.spot = yardText(up.t, 100 - up.spot, (up.spot - 50) * (up.t === g.possession ? g.dir : -g.dir) < 0 ? -1 : 1, sim.teams); }
     m.mode = this.mode(sim, user);
     const id = app.userId, e = id >= 0 ? sim.players[id] : null;
     if (g.phase !== this.phaseWas) { this.phaseWas = g.phase; if (g.phase === 'presnap') m.lineup++; } m.live = g.phase === 'live'; m.loose = m.live && sim.ball.state === 'loose' && !!sim.ball.live; m.alarm = user === null || !m.live || app.screen !== 'game' ? '' : m.loose ? 'Loose ball. Run onto it.' : m.mode === 'def' && play.offTeam === user && !play.special ? 'They have it. Bring him down.' : ''; m.at = this.moment(sim, user, m.mode);

@@ -6,7 +6,7 @@ import { kickOf, kickShot } from './kickcam.js';
 import { findAngle, facing, lensFor, lensCost } from '../render/angles.js';
 import { planReplay, measure, worth } from './highlights.js';
 import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airtime.js';
-import { INK } from './paint.js';
+import { INK, ringed } from './paint.js';
 import { stakes } from './coach.js';
 import { Replay } from './film.js';
 import { honour, cardAt, CARD, SOLO } from '../football/ai/after.js';
@@ -26,7 +26,7 @@ export class Show {
     this.app = app; this.men = Array.from({ length: 60 }, P); this.manyMen = 22; this.hero = -1;
     // what the camera operator is told, one object for the whole evening
     const c = this.ctx = { dir: 1, losZ: 0, ballX: 0, aspect: 1, t: 0, live: false, runPlay: false, holeX: 0, ball: null, qb: null, focus: null, carrier: null, carrierV: null, runDir: 1, receivers: [], landing: null, target: null, targetV: null, user: null, userV: null, duty: null, heroes: [null], men: Array.from({ length: 22 }, P), rivals: [], thumbs: false, left: false };
-    this.box = { qb: P(), back: P(), deep: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
+    this.box = { qb: P(), back: P(), deep: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), ring: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
   open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.hush = 0; this.stripT = 0; this.drives = 0; this.quarter = 1; this.sheet = ''; this.before = ''; this.ended = false; this.stake = ''; this.lastPhase = ''; this.blocked = 0; }
@@ -135,14 +135,14 @@ export class Show {
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
     c.landing = null; if (b.state === 'air' && b.target && !play.thrown?.away) { const L = B.landing; L.x = clamp(b.target.x, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
     const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : d.shot === 'air' && !who ? meant(sim) : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
-    const u = id >= 0 && g.phase !== 'paper' ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
+    const u = id >= 0 && g.phase !== 'paper' ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; c.ring = u ? at(B.ring, ringed(sim, id)) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
     c.duty = null; if (u && u.side === 'D' && u.assign?.do === 'man') { const m = sim.slot(u.assign.on); if (m) c.duty = at(B.duty, m.id); } // (his zone is painted: a camera that tried to hold it as well stood too high)
     for (let i = 0; i < 22; i++) this.put(c.men[i], i); c.all = this.bodies(); c.thumbs = app.width > app.height && app.height < 520; c.left = !!app.settings.leftHanded; this.rivals(sim, who, c.rivals);
     const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; const other = g.phase !== 'dead' ? -1 : play.tackler >= 0 ? play.tackler : app.session.facts?.breakup ?? -1; if (other >= 0 && other !== h && h >= 0 && Math.hypot(c.men[other].x - c.men[h].x, c.men[other].z - c.men[h].z) < 3.5) c.heroes.push(c.men[other]); const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
     return c;
   }
 
-  /** From one wide man of the line-up to the other, across the field: [x, x]. */
+  /** From one wide man of the offense to the other, across the field: [x, x]. */
   span(sim) { const o = this.box.span ||= [0, 0]; let a = 99, b = -99; for (const e of sim.players) if (e.onField && e.team === sim.play.offTeam) { a = Math.min(a, e.p.x); b = Math.max(b, e.p.x); } o[0] = a; o[1] = b; return b > a ? o : null; }
   /** Who else is worth seeing: the two who can stop the runner first, who waits behind the hole, who goes for the same ball. Those who are in the picture have a small right to stay. */
   rivals(sim, c, list) {

@@ -79,6 +79,22 @@ test('two sheets do not share the name of an animation, and none hides what anot
   assert.deepEqual(Object.entries(moves).filter(([, files]) => files.length > 1), []);
   assert.deepEqual(Object.entries(shows).filter(([, by]) => Object.keys(by).length > 1 && Object.values(by).flat().some(Boolean)).map(([name, by]) => `${name}: ${Object.keys(by)}`), []);
 });
+test('what the score strip calls itself while the ball is live, at the goal line, on a first down is dressed by its own sheet alone', async () => {
+  const strip = fs.readFileSync(new URL('../src/ui/scorebug.js', import.meta.url), 'utf8'), names = [...new Set([...strip.matchAll(/classCell\(el, '([\w-]+)'\)/g)].map((m) => m[1]))]; assert.ok(names.length >= 5 && names.includes('goal'), names.join(' '));
+  for (const f of fs.readdirSync(new URL('../css/', import.meta.url))) for (const m of fs.readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g))
+    for (const one of m[1].split(',').map((x) => x.trim())) for (const n of names) assert.ok(!new RegExp(`^(\\[[^\\]]*\\]\\s+)?\\.${n}$`).test(one), `${f} dresses everything called .${n}, the score strip too: ${one}`);
+});
+
+test('the score strip says the next down together with the card, never the old one beside it, and no down at a kick', async () => {
+  const { createView } = await import('../tools/eyes.mjs'), v = createView({ size: '848x988', seed: 4, user: 0, sim: { settings: { user: 0, auto: true, quarterLen: 300 } } }), { sim } = v, g = sim.game, hud = v.app.hud, G = hud.m.game; Object.assign(v.app, { career: v.app.career || {}, trials: v.app.trials || {} });
+  let i = 0, cards = 0, kicks = 0, was = null; while (cards < 12 && i++ < 60 * 600) {
+    v.step(); if (g.choice) g.choose((g.choice.options.find((x) => x.primary) || g.choice.options[0]).id); if (i % 3) continue; hud.update(v.session); if (sim.play.special) { kicks++; assert.equal(G.goalToGo, false, 'goal to go at a kick'); }
+    if (g.phase !== 'dead' || g.up?.next !== 'scrimmage') { if (was && g.phase === 'playcall' && !sim.play.special) { assert.deepEqual([g.down, g.possession, Math.round(g.toGoYards()), hud.m.game.spot.text], was, 'the down with the card was another one'); } if (g.phase !== 'dead') was = null; continue; }
+    if (hud.m.result && !was) { cards++; was = [G.down, G.possession, Math.round(G.toGo), G.spot.text]; assert.ok(G.ahead, 'the card is there, and the strip still says the old down'); }
+  }
+  assert.ok(cards >= 12 && kicks > 20, `${cards} ${kicks}`);
+});
+
 test('every play and call in the book can be drawn, with finite numbers', () => {
   const b = bookOf(null);
   assert.ok(b.off.length && b.def.length);

@@ -1,7 +1,7 @@
 // The season on this phone: three places to keep one, saved after every step, and the bridge between the league on paper
 // (src/football/season.js) and the game on the field. The interface reads this object as model.career and asks for things
 // with bus 'season' { do: name, ... }; the names are the methods in ACTIONS.
-//   was    the week that has just been finished: { w, y, seen (he has played it himself), film (he watches the score come in) }
+//   was    the week that has just been finished: { w, y, seen (he has played it himself), from (which score the film begins with), brought (what his work was good for) }
 //   focus  what he worked on this week (src/football/focus.js), during a game: with `team`, and `used` once the trick play has been shown
 import * as S from '../football/season.js';
 import * as O from '../football/offseason.js';
@@ -9,7 +9,7 @@ import { pack, unpack } from '../football/save.js';
 import { takeSnapshot, restore, toPaper } from '../football/snapshot.js';
 import { makePrep } from '../football/gameplan.js';
 import { workout, ROSTER, spare, money } from '../football/people.js';
-import { choose } from '../football/focus.js';
+import { choose, focusOf, brought } from '../football/focus.js';
 
 export const SLOTS = 3;
 const KEY = 'padlevel.season.', LIVE = 'padlevel.live.', INDEX = 'padlevel.seasons';
@@ -42,7 +42,7 @@ export class Career {
 
   /** The user's game of this week, on the field: a quick one unless he wants all of it. again: go on where it was left. */
   async play(again = false) {
-    const L = this.L, g = L && S.gameOf(L, L.user); if (!g || g.r) return; const s = S.gameSetup(L, g), app = this.app, live = again ? this.live : null, quick = L.quick !== false, F = this.focus = s.focus; if (live) { app.quick = quick; if (F) F.used = live.used; } else this.keepLive(null);
+    const L = this.L, g = L && S.gameOf(L, L.user); if (!g || g.r) return; const s = S.gameSetup(L, g), app = this.app, live = again ? this.live : null, quick = L.quick !== false, F = this.focus = s.focus; if (live) { app.quick = quick; if (F) { F.used = live.used; F.yards = live.yards; } } else this.keepLive(null);
     this.on = true; this.game = g; this.phase = ''; this.told = null; this.sc = live?.sc || []; this.done = false; this.rosters = s.rosters; this.was = null;
     const up = await app.startGame({ home: s.home, away: s.away, userTeam: s.userTeam, minutes: s.minutes, difficulty: s.difficulty, time: s.time, weather: s.weather, quick, keep: true, again: !!live, note: S.weekName(g.w), rules: { must: g.w >= S.WEEKS, trick: F?.id === 'trick' && !F.used ? F.play : null }, sim: { rosters: s.rosters, prep: makePrep(s.plans, F), seed: live ? (s.seed + live.snap.playNo * 131) >>> 0 : s.seed } });
     if (!up) { this.on = false; return; }
@@ -52,7 +52,7 @@ export class Career {
   tick() {
     const sim = this.app.session.sim, g = sim.game; if (g.told && g.told !== this.told) { this.told = g.told; this.tell(g.told.rows); } if (g.phase === this.phase) return; this.phase = g.phase; this.feel(sim, g);
     if (g.phase === 'dead') { const card = this.app.session.card; for (const t of [0, 1]) { const d = g.score[t] - this.score[t]; if (!d) continue; const last = this.sc[this.sc.length - 1]; if (d <= 2 && last && last[0] === t && g.trying !== null) { last[3] = g.score[0]; last[4] = g.score[1]; last[5] += d === 2 ? ', two points good' : ', kick good'; } else this.sc.push([t, g.quarter, Math.round(g.clock), g.score[0], g.score[1], scoring(sim, card, d)]); } this.score = [...g.score]; }
-    if (g.phase === 'dead' || g.phase === 'halftime') { const snap = takeSnapshot(g); if (snap) { this.keepLive({ year: this.L.year, week: this.L.week, used: !!this.focus?.used, snap, sc: this.sc, score: [...g.score], quarter: g.quarter, clock: Math.round(g.clock), half: g.phase === 'halftime' }); if (!this.index.slots[this.slot].live) this.save(); } }
+    if (g.phase === 'dead' || g.phase === 'halftime') { const snap = takeSnapshot(g); if (snap) { this.keepLive({ year: this.L.year, week: this.L.week, used: !!this.focus?.used, yards: this.focus?.yards, snap, sc: this.sc, score: [...g.score], quarter: g.quarter, clock: Math.round(g.clock), half: g.phase === 'halftime' }); if (!this.index.slots[this.slot].live) this.save(); } }
     if (g.phase === 'final' && !this.done) { this.done = true; this.finish(this.result(g), true); }
   }
   /** What was scored in a drive that is only told (src/football/paper.js) belongs to the list as well. */
@@ -66,7 +66,7 @@ export class Career {
     const F = this.focus, say = (text) => this.app.ui?.toast(text), own = g.possession === F?.team, ph = g.phase; if (!F) return;
     if (F.id === 'signals' && ph === 'presnap' && own && g.call.def?.group === 'Pressure') say('They bring the blitz. Throw it early');
     if (F.id === 'third' && ph === 'presnap' && own && g.down === 3 && !F.said) { F.said = true; say('Third down. This is what you worked on'); }
-    if (F.id !== 'trick' || !own) return; if (ph === 'live' && sim.play.fresh) { F.used = this.shown = true; sim.settings.trick = null; } else if (ph === 'dead' && this.shown) { this.shown = false; const y = Math.round(g.result?.yards || 0); if (y > 9 && !g.result.turnover) say(`They had never seen that one: ${y} yards`); }
+    if (F.id !== 'trick' || !own) return; if (ph === 'live' && sim.play.fresh) { F.used = this.shown = true; sim.settings.trick = null; } else if (ph === 'dead' && this.shown) { this.shown = false; const y = F.yards = g.result?.turnover ? 0 : Math.round(g.result?.yards || 0); if (y > 9) say(`They had never seen that one: ${y} yards`); }
   }
   /** The box of a game that was played, in the league's shape. */
   result(g) {
@@ -74,7 +74,9 @@ export class Career {
     g.box.team.forEach((T, t) => { if (T.fga || T.xpa) { const k = of(t, 'K'), good = g.box.plays.filter((p) => p.team === t && p.kind === 'special' && p.good && p.score === 'FG').map((p) => p.dist); Object.assign(k, { fga: T.fga, fgm: T.fgm, xpa: T.xpa, xpm: T.xpm, fgLong: Math.round(Math.max(0, ...good)) }); } if (T.punts) Object.assign(of(t, 'P'), { punts: T.punts, puntYds: T.puntNet || T.puntYds }); });
     return { s: [...g.score], line: g.box.line.map((l) => [...l]), ot: g.quarter > 4, team: g.box.team, rows, sc: this.sc, mine: true };
   }
-  finish(res, seen = false) { const L = this.L, w = S.finishWeek(L, res); this.keepLive(null); this.was = { w, y: L.year, seen, film: !seen }; if (L.phase === 'review' && L.history[L.history.length - 1].champ === L.user) this.app.progress.title(); this.save(); }
+  finish(res, seen = false, from = 0) {
+    const L = this.L, g = S.gameOf(L, L.user), F = seen ? this.focus && { used: false, ...this.focus } : focusOf(L), w = S.finishWeek(L, res); this.keepLive(null); this.was = { w, y: L.year, seen, from, brought: brought(L, F, g, g?.h === L.user ? 0 : 1) }; if (L.phase === 'review' && L.history[L.history.length - 1].champ === L.user) this.app.progress.title(); this.save();
+  }
   /** Back from the field: the interface opens on the week that was, or on the game that waits. */
   leave() { this.on = false; this.game = null; this.version++; }
 
@@ -96,8 +98,7 @@ const ACTIONS = {
   /** Several weeks at once, up to the one that is asked for. */
   simTo(C, o) { const L = C.L; if (C.live) ACTIONS.rest(C); while (S.playing(L) && L.week < o.week) { const w = S.finishWeek(L, null); C.was = { w, y: L.year }; } C.was = null; C.save(); },
   /** Let the computer finish a game that was left. */
-  rest(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = S.simulate(L, g, toPaper(l.snap)), box = new Map(r.rows.map((x) => [x.pid, x])); mergeLive(C, g, l, r, box); C.finish(r); },
-  concede(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = l ? partOf(C, g, l) : S.simulate(L, g), i = g.h === L.user ? 0 : 1; if (r.s[i] >= r.s[1 - i]) { r.s = i ? [r.s[1] > 0 ? 7 : 2, 0] : [0, 2]; r.s[i] = 0; r.s[1 - i] = 2; r.line = [[0, 0, 0, r.s[0]], [0, 0, 0, r.s[1]]]; r.sc = [[1 - i, 4, 0, r.s[0], r.s[1], 'Forfeit']]; } C.finish(r); },
+  rest(C) { const L = C.L, g = S.gameOf(L, L.user), l = C.live, r = S.simulate(L, g, toPaper(l.snap)), box = new Map(r.rows.map((x) => [x.pid, x])); mergeLive(C, g, l, r, box); C.finish(r, false, l.sc.length); },
   swap(C, o) { if (S.swapDepth(C.L, C.L.user, o.a, o.b)) { C.L.own = true; C.save(); } }, // (whoever moves his men about himself goes on doing so: the coach leaves them alone from now on)
   plan(C, o) { Object.assign(C.L.teams[C.L.user].plan, { [o.key]: o.val, own: true }); C.save(); },
   sign(C, o) { const L = C.L, m = L.free.find((x) => x.pid === o.pid), out = S.playing(L) && L.teams[L.user].men.length >= ROSTER ? spare(L, m.pos) : null; if (out) { const left = S.room(L.teams[L.user]) + out.pay / 2, want = m.want?.pay || 0; if (want > 0.9 && left < want) return `He costs ${money(want)} and you have ${money(Math.max(0, left))}`; S.release(L, L.user, out.pid); } const no = S.sign(C.L, C.L.user, o.pid, m?.want || { pay: 0.9, years: 1 }); if (no) return no; C.save(); return out ? `${m.last} signs, ${out.last} goes` : `${m.last} signs`; },

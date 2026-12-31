@@ -4,6 +4,7 @@
 import { OFF } from './playbook/index.js';
 import { report } from './scout.js';
 import { physicalFor } from './ratings.js';
+import { unpackLine, unpackTeam } from './ledger.js';
 import { WEEKS, teamOf, depthOf, gameOf, otherTeam, powerTable, playing } from './season.js';
 
 const NTH = ['', 'best', 'second best', 'third best', 'fourth', 'fifth', 'sixth', 'seventh', 'worst'], FRONT = ['T', 'G', 'C', 'TE', 'FB'], CATCH = ['WR', 'TE', 'HB'];
@@ -40,6 +41,16 @@ export function prepare(L, rosters, me, paper) {
   const F = focusOf(L); if (!F) return null; const own = rosters[me].men, them = rosters[1 - me].men; if (L.spring?.w === L.week) lift(own.filter((m) => m.pid === L.spring.pid), SPRING);
   if (F.id === 'rest') { const m = own.find((x) => x.pid === F.pid); if (m) m.out = true; } else if (F.id === 'ball') lift(them, [[['QB', 'HB', 'WR', 'TE', 'FB'], { carrying: -40 }]]); else if (MORE[F.id] && (paper || !PAPER.has(F.id))) lift(own, MORE[F.id]);
   return F;
+}
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+/** What it brought, in the numbers of the finished game: F as prepare() has returned it, i: which side is his. Empty when there is nothing to say. */
+export function brought(L, F, g, i) {
+  if (!F || !g?.r) return ''; const own = unpackTeam(g.r.t[i]), them = unpackTeam(g.r.t[1 - i]), t = teamOf(L, i ? g.a : g.h);
+  if (F.id === 'run') return `Your line at work: ${own.rushYds} yards on the ground.`; if (F.id === 'rush') { const who = F.name.slice(7); return them.sacks ? `${who} went down ${times(them.sacks)}.` : `Nobody got to ${who} this time.`; }
+  if (F.id === 'shot') { const best = g.r.m.map(([pid, l]) => [t.men.find((m) => m.pid === pid), unpackLine(l).recLong || 0]).filter((x) => x[0]).sort((a, b) => b[1] - a[1])[0]; return best?.[1] ? `The longest one: ${best[1]} yards to ${best[0].last}.` : ''; }
+  if (F.id === 'ball') return them.fumblesLost ? `They lost the ball ${times(them.fumblesLost)}.` : 'They held on to the ball this time.'; if (F.id === 'third') return own.third ? `Third downs: ${own.thirdConv} of ${own.third}.` : '';
+  if (F.id === 'signals') return own.sacks ? `They got to your quarterback ${times(own.sacks)}.` : 'Nobody touched your quarterback.'; if (F.id === 'rest') return `${F.name.slice(5)} is fresh again. Next week he is at his very best.`;
+  return F.yards !== undefined ? `Your new trick play: ${F.yards > 0 ? `${F.yards} yards` : 'they smelled it'}.` : F.used === undefined ? '' : 'You never showed them the new trick play.';
 }
 /** Whoever rested has not played (season.js, record) and is fresh again. */
 export const rested = (L) => (L.focus?.id === 'rest' ? focusOf(L)?.pid ?? 0 : 0);

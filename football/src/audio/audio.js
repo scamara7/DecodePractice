@@ -94,6 +94,11 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     hurdle(e, P) { const q = P(e.by), p = place(q.x, 0.8, q.z, 13); play('field', 'cut', { gain: 1.1 * p.g, pan: p.pan, rate: 1.1, rank: 2 }); effort(p, 0.85); play('field', 'whoosh', { gain: 0.8 * p.g, pan: p.pan, rate: 0.8, wait: 0.1 }); play('field', 'step', { gain: 1.3 * p.g, pan: p.pan, rate: 0.8, wait: 0.62, rank: 1 }); },
     beat(e, P) { if (!e.runner) return; const q = P(e.on), p = place(q.x, 0.2, q.z, 13); play('field', e.fell ? 'fall' : 'cut', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: 1.1, wait: 0.1, bus: 'hits' }); },
     miss(e, P) { const q = P(e.by), p = place(q.x, 0.2, q.z, 12); play('field', 'fall', { gain: 0.42 * p.g, pan: p.pan, dist: p.d, rate: rnd(1.05, 1.2), wait: 0.16, bus: 'hits' }); effort(p, 0.45); },
+    // a man put on his back, a receiver held up at the line, a runner who catches himself with one hand on the ground
+    pancake(e, P) { const q = P(e.on), p = place(q.x, 0.3, q.z, 13); play('field', 'fall', { gain: 0.75 * p.g, pan: p.pan, dist: p.d, rate: rnd(0.82, 0.95), wait: 0.05, bus: 'hits', rank: 2 }); grunt(p, 0.5, 0.06); },
+    jam(e, P) { const q = P(e.on), p = place(q.x, 1.3, q.z, 13); play('field', 'pads', { gain: 0.6 * p.g, pan: p.pan, dist: p.d, rate: rnd(1.05, 1.25), bus: 'hits', rank: 1 }); },
+    save(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 13); play('field', 'cut', { gain: 0.8 * p.g, pan: p.pan, dist: p.d, rate: 0.85, rank: 1 }); effort(p, 0.55, 0.04); },
+    meter(e) { if (e.step === 'power') cue({ k: 'u', n: 'move' }); },
     snapCaught(e, P) { const q = P(e.by), p = place(q.x, 1, q.z, 16); play('field', 'catch', { gain: 0.8 * p.g, pan: p.pan, rate: 1.12, rank: 2 }); },
     handoff(e, P) { const q = P(e.to), p = place(q.x, 1.1, q.z, 11); play('field', 'catch', { gain: 0.35 * p.g, pan: p.pan, rate: 0.82 }); if (chance(0.55)) shout('run', defender(), 0.5, 0.15); },
     fake(e) { if (chance(0.4)) shout('run', defender(), 0.45, 0.2); },
@@ -199,7 +204,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
     speech(seconds) { cue({ k: 't', s: r3(seconds) }); },
     /** Somebody is on the loudspeakers, or his turn has come: the booth waits. */
-    get busy() { return T < speakerTill || later.some((l) => l.talk && T > l.at - 0.3); },
+    get busy() { return T < speakerTill || later.length > 0 && later.some((l) => l.talk && T > l.at - 0.3); },
     /** The house sets something off: 'entrance' or 'win' (a touchdown does it by itself). */
     show(kind) { if (awake() && SHOW[kind]) show(kind); },
     event(e, s) { if (s.sim) sim = s.sim; if (!awake() || !sim) return; if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 }; on[e.type]?.(e, (id) => sim.players[id]?.p || sim.ball.p); band.event(e, sim); cheers(stands.event(e, sim), 0.05); },

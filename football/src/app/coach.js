@@ -88,6 +88,7 @@ function again(sim) {
 /** One sentence: why it worked or did not. */
 function explain(sim, r, f, to) {
   const play = sim.play, call = play.def, off = play.off, th = r.thrown; if (!call || !off) return '';
+  if (play.known > 0.55 && r.yards < 4 && sim.settings.user === play.offTeam) return `They have seen ${off.name} too often today, and ${call.name} was waiting for it. Show them something else first.`;
   const O = off.option, K = O && play.key >= 0 ? sim.players[play.key] : null; if (K) { // he read one man: was it the right answer?
     const came = K.ai.crash, who = `${K.num} ${nameOf(K)}`;
     if (play.kept !== undefined) return came ? `${who} ran after the back, so the way round him was free. Right read.` : `${who} had waited for that. When he stays outside, the back is the one to have it.`;

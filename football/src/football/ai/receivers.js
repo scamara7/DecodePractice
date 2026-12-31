@@ -18,11 +18,34 @@ export function routeBrain(sim, e) {
   // a back who checks the rush first and finds a man nobody has: he stays, and the passer has one receiver less
   if (e.ai.wait && !e.ai.route && e.slot === 'RB' && e.ai.kind !== 'screen' && (e.engaged || spare(sim, e, qb, 7, true))) { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; return passBlock(sim, e); }
   if (!e.ai.route) e.ai.route = { leg: 0 };
+  if (e.ai.loose || broken(sim, e, qb)) return getOpen(sim, e, qb);
   if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);
   const s = runRoute(e, e.ai.legs, e.ai.route, qb.p.x, qb.p.z);
   if (s !== 'run' || e.ai.route.leg > 0) eyes(e, qb.p.x, 1.7, qb.p.z, 0.8);
   else eyes(e, e.p.x + e.v.x * 3, 1.6, e.p.z + e.v.z * 3, 0.6);
+}
+
+/** The play has broken down: he has run his route, and the man with the ball is out of the pocket or has stood there longer than anybody planned. */
+function broken(sim, e, qb) {
+  const p = sim.play, a = e.ai; if (!qb.hasBall || qb.ai.runner || p.off.screen || a.kind === 'screen' || p.t < 2.3 || a.route.leg <= (a.open ?? 0) && a.legs[a.route.leg]?.how !== 'sit') return false;
+  return p.t > (p.off.drop === 'three' ? 3.4 : 4.1) + (p.faked ? 0.6 : 0) || Math.abs(qb.p.x - (p.off.boot && qb.ai.set ? qb.ai.set.x : p.ballX)) > 5.5;
+}
+/**
+ * Then everybody finds his own way to the ball. Who is deep comes back to it, who is short goes past his man, the others run along at the depth
+ * they have, to the side the passer runs to, and each of them where nobody stands. It is written as a route, so the passer knows where he will be.
+ */
+function getOpen(sim, e, qb) {
+  const p = sim.play, a = e.ai, dir = p.dir; if (!a.loose || sim.t > a.loose) {
+    a.loose = sim.t + 0.35; const roll = Math.abs(qb.v.x) > 1.5 ? Math.sign(qb.v.x) : Math.abs(qb.p.x - p.ballX) > 4 ? Math.sign(qb.p.x - p.ballX) : 0, d = (e.p.z - p.losZ) * dir / YD, wish = d > 17 ? d - 6 : d < 6 ? d + 8 : d; let best = -1e9, bx = e.p.x, bz = e.p.z;
+    for (let i = -3; i <= 3; i++) for (let k = -1; k <= 1; k++) {
+      const x = clamp(e.p.x + (i * 2.2 + roll * 2) * YD, -FIELD.HALF_W + 1.2, FIELD.HALF_W - 1.2), z = clamp(p.losZ + dir * (wish + k * 3) * YD, -FIELD.END_Z + 1.2, FIELD.END_Z - 1.2); let room = 7, crowd = 0;
+      for (const q of sim.players) { if (q === e || !q.onField || q.state !== 'up' || LINEMEN.has(q.slot)) continue; const s = hypot2(q.p.x + q.v.x * 0.4 - x, q.p.z + q.v.z * 0.4 - z) / YD; if (q.team !== e.team) room = Math.min(room, s); else if (q !== qb && s < 6) crowd += (6 - s) * 0.3; }
+      const v = room - crowd - 0.16 * hypot2(x - e.p.x, z - e.p.z) - 0.10 * Math.max(0, hypot2(x - qb.p.x, z - qb.p.z) / YD - 22); if (v > best) { best = v; bx = x; bz = z; }
+    }
+    a.legs = [{ x: bx, z: bz, how: 'sit' }]; a.route = { leg: 0 }; a.open = 0; if (a.kind === 'deep' && d < 20) a.kind = 'mid';
+  }
+  runRoute(e, a.legs, a.route, qb.p.x, qb.p.z); eyes(e, qb.p.x, 1.7, qb.p.z);
 }
 
 /**
@@ -55,7 +78,7 @@ function settle(sim, e, qb) {
 }
 
 export function ballInAirOffense(sim, e) {
-  const b = sim.ball, me = b.to === e.id;
+  const b = sim.ball, me = b.to === e.id; if (b.touched && tipped(sim, e)) return;
   if (!me) { // everyone else turns into a blocker near the catch
     const r = b.to >= 0 ? sim.players[b.to] : null;
     if (e.ai.stalk) return stalk(sim, e);
@@ -67,13 +90,16 @@ export function ballInAirOffense(sim, e) {
   playBall(sim, e);
 }
 
+/** Somebody has had a hand on it and it is still in the air: whoever is close goes for it, from both sides. */
+export function tipped(sim, e) { const b = sim.ball; if (hypot2(b.p.x - e.p.x, b.p.z - e.p.z) > 4.5) return false; playBall(sim, e); return true; }
+
 /** Go to where the ball can be caught. Used by both sides. Returns the time he gets there minus the ball's. */
 export function playBall(sim, e) {
   const b = sim.ball, reach = e.ph.reach - 0.15;
   // first point on the path low enough to touch that he can get to in time; else the best chance
   let best = null, bestSlack = -1e9;
   // the man it is meant for runs to the place it was thrown to, as long as he can get there at all: that is where they have met a thousand times
-  if (b.to === e.id && b.flight - b.t > 0.05) {
+  if (b.to === e.id && !b.touched && b.flight - b.t > 0.05) {
     const T = b.flight - b.t, d = Math.max(0, hypot2(b.target.x - e.p.x, b.target.z - e.p.z) - 0.45), ux = (b.target.x - e.p.x) / (d + 0.45), uz = (b.target.z - e.p.z) / (d + 0.45), slack = T - timeToCover(e, d, Math.max(0, e.v.x * ux + e.v.z * uz));
     if (slack > -0.16) { bestSlack = slack; best = { x: b.target.x, y: b.target.y, z: b.target.z, t: T }; }
   }

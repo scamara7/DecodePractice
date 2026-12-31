@@ -1,7 +1,8 @@
 // The voice in the headset while a play is called: which calls fit the moment, and why. It looks at down and distance, the spot,
 // the clock and what the other side has shown today. The first one is also what his men line up in while he makes up his mind.
-import { OFF, DEF } from './playbook/index.js';
+import { OFF, DEF, VERSUS } from './playbook/index.js';
 import { halfLeft } from './decide.js';
+import { known } from './callsheet.js';
 
 const yards = (n) => `${Math.max(1, Math.round(Math.abs(n)))} yard${Math.round(Math.abs(n)) === 1 ? '' : 's'}`;
 /** How many cards lie on the table: one for each thumb button of a controller. */
@@ -28,10 +29,12 @@ export function firstSteps(g) {
 /** Up to four calls worth making now, each with its reason. What is special about the moment comes first. */
 export function suggest(sim, side) {
   const g = sim.game, long = g.toGoYards(), red = g.yardsToGoal(), out = [], h = habits(g, g.possession), often = (k) => h.n > 3 && h[k] / h.n, lead = g.score[g.possession] - g.score[1 - g.possession], H = halfLeft(g), late = H < 120, name = sim.teams[1 - g.possession]?.city;
+  // against a beginner the headset has seen the other side's sheet: what is good against it comes first, what runs into it last. What they have seen too often comes last for everybody
+  const their = sim.settings.difficulty === 'rookie' ? (side === 'O' ? g.call.def : g.call.off) : null, fit = (id) => { const V = !their ? null : side === 'O' ? VERSUS[id] : VERSUS[their.id], at = side === 'O' ? their?.id : id, good = side === 'O' ? 0 : 1; return (!V ? 0 : V[good].includes(at) ? -1 : V[1 - good].includes(at) ? 1 : 0) + (tired(id) ? 2 : 0); }, tired = (id) => side === 'O' && known(g, id) > 0.55;
   /** Puts a call on the table. The first one is never the one that has just failed. */
-  const add = (id, why) => { if (!(side === 'O' ? OFF : DEF)[id] || out.length >= HAND || out.some((x) => x.id === id) || !out.length && h.last && h.last[side === 'O' ? 'off' : 'def'] === id && (side === 'O' ? h.last.yards < 5 : h.last.yards > 5)) return false; out.push({ id, why }); return true; };
+  const add = (id, why) => { if (tired(id)) { if (!out.length) return false; why = `They have seen ${OFF[id].name} too often today. They are waiting for it.`; } if (!(side === 'O' ? OFF : DEF)[id] || out.length >= HAND || out.some((x) => x.id === id) || !out.length && h.last && h.last[side === 'O' ? 'off' : 'def'] === id && (side === 'O' ? h.last.yards < 5 : h.last.yards > 5)) return false; out.push({ id, why }); return true; };
   /** One of several that fit, a different one from play to play. */
-  const one = (...list) => { for (let i = 0; i < list.length; i++) if (add(...list[(g.playNo + i) % list.length])) return; };
+  const one = (...list) => { const L = list.map((x, i) => ({ x, r: fit(x[0]) * 100 + (i - g.playNo % list.length + list.length) % list.length })).sort((a, b) => a.r - b.r); for (const { x } of L) if (add(...x)) return; };
   const first = side === 'O' && firstSteps(g); if (first) { for (const id of [...first.plays, first.plays[0]]) add(id, OFF[id].note); return out; }      // the one that has just failed comes last
   if (side === 'O') {
     if (long <= 1.3 && red > 3) one(['duo', 'One yard. Two double teams push the pile forward.'], ['dive', 'One yard. Pads down, straight ahead.'], ['powero', 'One yard. Pull the guard and follow him.']);

@@ -48,6 +48,7 @@ function offense(sim, e, dt) {
   if (play.off.kind === 'run') return e.slot === 'RB' && play.kept === undefined ? handoffBrain(sim, e, dt) : e.ai.legs && play.gave === undefined && play.kept === undefined ? routeBrain(sim, e, dt) : runBlock(sim, e, dt); // a man with a route on a run waits for the ball until the back has it
   if (play.off.pa && e.slot === 'RB' && fakeBrain(sim, e)) return;
   if (e.ai.stalk) return stalk(sim, e);
+  if (e.ai.scan !== undefined) { e.ai.manId = e.ai.scan; e.ai.scan = undefined; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; }        // the ball is snapped and there he comes: the back stays in for him
   if (e.ai.pickup) return passBlock(sim, e, dt);
   return routeBrain(sim, e, dt);
 }

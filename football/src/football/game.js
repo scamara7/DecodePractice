@@ -2,7 +2,7 @@
 import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
 import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, tripsOf, tripsCheck, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
-import { callOffense, callDefense } from './callsheet.js';
+import { callOffense, callDefense, known } from './callsheet.js';
 import { suggest, firstSteps } from './advice.js';
 import { convoy } from './ai/screens.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
@@ -109,7 +109,7 @@ export class Game {
   }
   /** Whoever plays does not wait in a huddle: both teams are at the line, the other side in what it has called, his own in the look of the first card. He chooses from there. */
   lineUp() {
-    const O = this.mine(this.possession), c = this.call; this.advice = suggest(this.sim, O ? 'O' : 'D'); this.autoCall(O ? 'D' : 'O'); if (O) c.off = OFF[this.advice[0].id]; else c.def = DEF[this.advice[0].id];
+    const O = this.mine(this.possession), c = this.call; this.autoCall(O ? 'D' : 'O'); this.advice = suggest(this.sim, O ? 'O' : 'D'); if (O) c.off = OFF[this.advice[0].id]; else c.def = DEF[this.advice[0].id];
     this.deploy(false, true); if (O) c.off = null; else c.def = null; this.lined = true;
   }
 
@@ -186,12 +186,12 @@ export class Game {
     const back = e.slot === 'RB', name = back ? BACK_ROUTE[route] || route : route === 'flat' ? 'arrow' : route;
     if (route === 'block') { e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const p = this.sim.play; p.reads = p.reads.filter((i) => i !== id); if (p.focus === id) p.focus = p.reads[0] ?? -1; }
     else if (!ROUTES[name]) return false;
-    else { e.ai.pickup = false; e.ai.hot = name; this.giveRoute(e, name); if (!this.sim.play.reads.includes(id)) this.sim.play.reads.push(id); }
+    else { e.ai.pickup = false; e.ai.scan = undefined; e.ai.hot = name; this.giveRoute(e, name); if (!this.sim.play.reads.includes(id)) this.sim.play.reads.push(id); }
     this.sim.emit('hotRoute', { by: id, route: name }); return true;
   }
   timeout(team) {
     if (team === null || !this.timeouts[team] || !this.clockRunning || this.phase === 'live' || this.phase === 'final') return false;
-    this.timeouts[team]--; this.clockRunning = false; this.playClock = Math.max(this.playClock, 25); this.sim.emit('timeout', { team }); return true;
+    this.timeouts[team]--; this.box.team[team].timeouts++; this.clockRunning = false; this.playClock = Math.max(this.playClock, 25); this.sim.emit('timeout', { team }); return true;
   }
   /** Skip the dead time after a play. */
   skip() { if (this.choice) return; if (this.phase === 'paper') return hurryPaper(this); if (this.phase === 'dead' && this.phaseT > 0.3) this.next(); else if (this.phase === 'halftime' && this.phaseT > 0.5) this.secondHalf(); }
@@ -210,7 +210,7 @@ export class Game {
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base';
-    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
+    Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, sharedAt: undefined, deepAt: undefined, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir, shift, walks); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir, shift, walks); if (this.jumped) this.placed++;
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
@@ -229,12 +229,12 @@ export class Game {
   /** Routes, reads and blocking for the play that is called, from where everybody stands now. */
   assignOffense() {
     const sim = this.sim, off = this.call.off, p = sim.play, by = {};
-    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.hot = undefined; e.ai.manId = undefined; e.ai.pickup = e.ai.stalk = e.ai.convoy = false; e.ai.wait = 0; } }
+    for (const e of sim.players) { by[e.slot] = e; if (e.side === 'O') { e.ai.legs = null; e.ai.hot = undefined; e.ai.manId = e.ai.scan = undefined; e.ai.pickup = e.ai.stalk = e.ai.convoy = false; e.ai.wait = 0; } }
     p.off = off; p.holeU = (off.hole ?? 0) * (this.call.flip ? -1 : 1);
     for (const slot in off.routes) { const e = by[slot], what = off.routes[slot]; if (!e) continue; if (JOBS.has(what)) { e.ai.routeName = ''; if (what === 'block') e.ai.pickup = true; else e.ai.stalk = true; } else this.giveRoute(e, what); }
     p.reads = (off.reads || []).map((s) => by[s]?.id).filter((i) => i !== undefined);
     p.focus = p.reads[0] ?? -1; p.focusT = 0;
-    this.protection(off, by); if (sim.prep) sim.prep(sim, off, p.def || this.call.def); level(sim);
+    this.protection(off, by); p.known = known(this, off.id); if (sim.prep) sim.prep(sim, off, p.def || this.call.def); level(sim);
   }
   giveRoute(e, what) {
     const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];
@@ -253,17 +253,20 @@ export class Game {
       const r = Math.min(1, STEP * 0.8 / (far || 1)); e.p.x = _q.x + dx * r; e.p.z = _q.z + dz * r; e.v.x = -dx / (far || 1) * 4 * r; e.v.z = -dz / (far || 1) * 4 * r; e.yaw = yaw; e.cut = this.jumped = true;
     });
   }
-  /** Who blocks whom: linemen take the nearest rusher in order, a back takes the man left over. */
+  /** Who blocks whom: the five in front take those who stand on the line, in order. The one who comes from out wide, or one too many, is the back's; without a back he is the one the ball has to be faster than. */
   protection(off, by) {
     let rushers = Object.values(by).filter((e) => e.assign && e.assign.do === 'rush').sort((a, b) => this.uOf(a) - this.uOf(b));
     const line = ['LT', 'LG', 'C', 'RG', 'RT'].map((s) => by[s]).sort((a, b) => this.uOf(a) - this.uOf(b));
     if (off.kind === 'pass') {
       if (off.boot && rushers.length > 3) rushers = off.boot[0] * (this.call.flip ? -1 : 1) < 0 ? rushers.slice(1) : rushers.slice(0, -1); // the man on that side is left alone: the run fake has to take care of him
       if (off.screen) convoy(off, by, null, this.call.flip);
-      const slide = this.prot === 'left' ? -1.5 : this.prot === 'right' ? 1.5 : 0, pairs = matchInOrder(line, rushers, (a) => this.uOf(a) + (a.side === 'O' ? slide * YD : 0));
+      const slide = this.prot === 'left' ? -1.5 : this.prot === 'right' ? 1.5 : 0, side = Math.sign(this.align.RB.u) || 1, wide = (r) => Math.abs(this.uOf(r)), out = rushers.filter((r) => wide(r) > 6.2 * YD && Math.abs((r.ai.home || r.p).z - this.los) > 1.5 * YD), front = rushers.filter((r) => !out.includes(r));
+      while (front.length > 5) { const w = front.reduce((a, b) => (wide(b) + (this.uOf(b) * side > 0 ? 1 : 0) > wide(a) + (this.uOf(a) * side > 0 ? 1 : 0) ? b : a)); front.splice(front.indexOf(w), 1); out.unshift(w); }
+      const pairs = matchInOrder(line, front, (a) => this.uOf(a) + (a.side === 'O' ? slide * YD : 0));
       for (const [o, d] of pairs) o.ai.manId = d.id;
-      const left = rushers.some((r) => !pairs.find((p) => p[1] === r)), stay = (e) => { if (!e || !e.ai.legs) return; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const P = this.sim.play; P.reads = P.reads.filter((i) => i !== e.id); if (P.focus === e.id) P.focus = P.reads[0] ?? -1; };
-      if (left && this.prot !== 'free' && !off.screen && !off.pa && Math.abs(this.align.RB.u) < 6) by.RB.ai.pickup = true;
+      const stay = (e) => { if (!e || !e.ai.legs) return; e.ai.legs = null; e.ai.pickup = true; e.ai.routeName = ''; const P = this.sim.play; P.reads = P.reads.filter((i) => i !== e.id); if (P.focus === e.id) P.focus = P.reads[0] ?? -1; };
+      // he sees who is coming, most of the time; when the ball is meant for him he goes, and it has to be out before the free man is there
+      if (out.length && this.prot !== 'free' && !off.screen && !off.pa && off.reads[0] !== 'RB' && Math.abs(this.align.RB.u) < 6 && this.sim.rng.game.chance(0.72 + 0.26 * (by.RB.rt.awareness ?? 70) / 100)) by.RB.ai.scan = out[0].id;
       if (this.prot === 'max') { stay(by.RB); if (by.Y && Math.abs(this.align.Y?.u ?? 9) < 7) stay(by.Y); } else if (this.prot === 'back') stay(by.RB);
     } else { const k = blockRun(off, by, (e) => { const h = e.ai.home || e.p, q = this.sim.toPlay(h.x, h.z, _q); return { u: q.u / YD, d: q.d / YD }; }, Math.sign(this.sim.play.holeU) || 1); this.sim.play.key = k ? k.id : -1; }
   }
@@ -315,7 +318,7 @@ export class Game {
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {
-    if (!this.clockRunning) return; const s = this.sim.settings, real = Coach.PACE[how] * s.quarterLen / 900; if (this.sinceWhistle < real) { const c = this.clock, m = this.mark(); this.clock = Math.max(0, c - (real - this.sinceWhistle)); if (c > m && this.clock <= m) this.clock = m; }
+    if (!this.clockRunning) return; const s = this.sim.settings, real = Coach.between(this, how) * s.quarterLen / 900; if (this.sinceWhistle < real) { const c = this.clock, m = this.mark(); this.clock = Math.max(0, c - (real - this.sinceWhistle)); if (c > m && this.clock <= m) this.clock = m; }
   }
   mark() { return !this.sim.settings.quick && (this.quarter === 2 || this.quarter === 4) && !this.warned[this.quarter] ? twoMinuteMark(this.sim.settings.quarterLen) : -1; }
   runClock(dt) {

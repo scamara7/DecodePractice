@@ -6,11 +6,11 @@ import { clamp, clamp01, hypot2, lerp, headingOf } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { ZONES } from '../playbook/index.js';
 import { hold, yawTo, eyes, seek, glimpse, cutOff, skirt } from './common.js';
-import { playBall } from './receivers.js';
+import { playBall, tipped } from './receivers.js';
 import { timeToReach } from '../../sim/move.js';
 import { speedOf } from '../../sim/player.js';
 
-const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 13, share: 1, far: 1.7, lead: 0.7, cross: 0.6, round: 1, ahead: 0.35, sink: 0, mind: 0, lev: 0, third: 4, rv: 4.5, ant: 0.15, rob: 0.3, out: 1.6 };
+const TU = globalThis.TUC = { s0: 0.20, s1: -0.05, sm: 0.22, go: 0.10, near: 3.4, bend: 0.2, away: 0.045, wall: 1, t0: 1.0, dt: 0.8, tight: 0.95, wide: 8, on: 0.8, deep: 15, share: 1, far: 1.7, lead: 0.7, drive: 1, cross: 0.6, round: 1, ahead: 0.35, sink: 0, mind: 0, lev: 0, third: 4, rv: 4.5, ant: 0.15, rob: 0.3, out: 1.6 };
 const _q = {}, _w = {}, _g = {}, _i = {}, _c = { p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 } };
 
 export function coverBrain(sim, e, dt) {
@@ -138,22 +138,42 @@ function shareOut(sim) {
   }
 }
 
+/** The same for the men who are deep: each has the one he can stay on top of. Who is left over belongs to all of them. Two safeties running with one man is how the next one is alone. */
+function shareDeep(sim) {
+  const play = sim.play; if (play.deepAt !== undefined && play.t >= play.deepAt && play.t - play.deepAt < 0.1) return; play.deepAt = play.t; _D.length = _R.length = 0;
+  for (const d of sim.defense()) { if (!d.assign || d.assign.do !== 'zone' || !ZONES[d.assign.zone].deep || ZONES[d.assign.zone].match || d.state !== 'up') continue; _D.push(d); d.ai.had = d.ai.has; d.ai.has = undefined; }
+  for (const r of sim.offense()) { r.ai.under = -1; if (!r.ai.legs || r.state !== 'up') continue; if (sim.toPlay(r.p.x, r.p.z, _q).d / YD + Math.max(0, r.v.z * play.dir / YD) * 0.8 > 9) _R.push(r); }
+  for (let n = Math.min(_D.length, _R.length); n > 0; n--) {
+    let best = 17, bd = null, br = null;
+    for (const d of _D) {
+      if (d.ai.has !== undefined) continue; const Z = ZONES[d.assign.zone], u0 = Z.u * (d.assign.side || 1), m = sim.toPlay(d.p.x, d.p.z, _g), mu = m.u / YD, md = m.d / YD;
+      for (const r of _R) { if (r.ai.under >= 0) continue; const p = sim.toPlay(r.p.x, r.p.z, _q), au = p.u / YD - r.v.x * play.dir / YD * 0.5, c = Math.abs(au - mu) + 1.5 * Math.max(0, Math.abs(au - u0) - Z.w) + Math.max(0, p.d / YD + 1 - md) - (d.ai.had === r.id ? 3 : 0); if (c < best) { best = c; bd = d; br = r; } }
+    }
+    if (!bd) break; bd.ai.has = br.id; br.ai.under = bd.id;
+  }
+  for (const d of sim.defense()) if (d.assign && d.assign.do === 'man') { const r = sim.slot(d.assign.on); if (r && r.ai.under < 0) r.ai.under = d.id; }
+}
+
 function zone(sim, e, as) {
   const Z = ZONES[as.zone], play = sim.play, qb = sim.players[play.qb], dir = play.dir, u0 = Z.u * (as.side || 1), iq = (e.rt.zoneCover ?? 70) / 100, me = sim.toPlay(e.p.x, e.p.z, _w), md = me.d / YD, mu = me.u / YD;
   let u = u0, d = Z.d, fu = 0, fd = 0;
   if (Z.deep) {
     // nobody gets behind him: count everyone who is, or soon will be, in his part of the field and going up it
-    let top = -9, su = 0, sw = 0, tv = 0, man = null;
+    if (!Z.match) shareDeep(sim);
+    let top = -9, su = 0, sw = 0, tv = 0, man = null, others = 0;
     for (const r of sim.offense()) {
       if (!r.ai.legs || r.state !== 'up') continue; const p = sim.toPlay(r.p.x, r.p.z, _q), pu = p.u / YD, pd = p.d / YD, vd = r.v.z * dir / YD, vu = -r.v.x * dir / YD, au = pu + vu * 0.7, ad = pd + Math.max(0, vd) * 0.8;
       const off = Math.max(0, Math.abs(au - u0) - Z.w); if (off > 6 || ad < 6) continue;
       // the one who can get deepest counts most: twice as much for every three yards
-      const w = clamp01(1 - off / 6) * clamp01((ad - 6) / 7) * (vd > 3 ? 1 : 0.4) * Math.pow(2, (ad - 18) / 3); if (w < 0.02) continue;
-      su += au * w; sw += w; if (w > top) { top = w; tv = vd; man = { u: pu, d: pd, vu, vd }; }
+      const w = clamp01(1 - off / 6) * clamp01((ad - 6) / 7) * (vd > 3 ? 1 : 0.4) * Math.pow(2, (ad - 18) / 3) * (Z.match || r.ai.under < 0 || r.ai.under === e.id ? 1 : 0.1); if (w < 0.02) continue;
+      su += au * w; sw += w; if (w > top) { others = Math.max(others, top); top = w; tv = vd; man = { u: pu, d: pd, vu, vd }; } else others = Math.max(others, w);
     }
     // He backs off from the snap, whatever the line does in front of him, and is always deeper than the deepest man he can see. The time he has for that is the time before the cut
-    const floor = Z.match ? 9.5 : Math.min(Z.d, md + 3);
-    if (man) { u = lerp(u0, su / sw, 0.85); d = Math.max(Z.match ? 9 : Math.min(floor, man.d + 9), man.d + (Z.match ? 1.6 : 4.6) - 0.4 * Math.max(0, play.t - 2.6)); fd = Math.max(0, tv) * (man.d > md - 7 ? 1 : clamp01(1.5 - (md - man.d) * 0.1)); fu = man.vu * 0.7; }
+    // With two of them to look after he needs more grass behind him, or he is late to both
+    const two = man && !Z.match ? clamp01(1.6 * others / (top || 1) - 0.3) : 0, floor = Z.match ? 9.5 : Math.min(Z.d + 4 * two, md + 3);
+    // a man who has stopped running deep is no reason to stay deep: with nobody else behind him he comes down on him, and is there when the ball is
+    const drive = man && !Z.match ? clamp01((4.6 - man.vd) / 3) * clamp01((man.d - 7) / 3) * clamp01(1.4 - 3 * others / (top || 1)) * TU.drive : 0;
+    if (man) { u = lerp(u0, su / sw, 0.85); d = Math.max(Z.match ? 9 : lerp(Math.min(floor, man.d + 9 + 6 * two), 0, drive), man.d + (Z.match ? 1.6 : lerp(4.6, 1.4, drive) + 3 * two) - 0.4 * Math.max(0, play.t - 2.6)); fd = Math.max(0, tv) * (man.d > md - 7 ? 1 : clamp01(1.5 - (md - man.d) * 0.1)); fu = man.vu * 0.7; }
     else d = Z.match ? clamp(md + (play.t < 1.2 ? 2 : 0), 9.5, Z.d - 4) : floor;
   } else {
     // eyes on the passer: a man in front of him he sees a moment late, one who has gone behind him he can only feel
@@ -162,7 +182,7 @@ function zone(sim, e, as) {
     if (e.ai.mind === undefined) e.ai.mind = sim.rng.ai.normal(TU.mind + (play.toGo > 8 ? 0.25 : play.toGo < 4 ? -0.5 : 0), 0.8); let best = null, bs = -1e9;
     for (const r of sim.offense()) {
       if (!r.ai.legs || r.state !== 'up') continue; const real = sim.toPlay(r.p.x, r.p.z, _q).d / YD, back = clamp01((real - md - 0.5) / 3), g = glimpse(sim, r, lerp(lerp(0.36, 0.20, iq), 0.62, back), _g), vu = -g.vx * dir / YD, vd = g.vz * dir / YD, p = sim.toPlay(g.x, g.z, _q), pu = p.u / YD + vu * 0.35, pd = p.d / YD + vd * 0.35, off = Math.max(0, Math.abs(pu - u0) - Z.w);
-      const his = late > 0 && e.ai.has === r.id, s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75 - back * 0.7 + e.ai.mind * clamp((pd - Z.d + 1.5) / 4, -1, 1) * 0.5 + (his ? 9 * late : 0); if ((off < 5 || his) && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd, his }; }
+      const his = late > 0 && e.ai.has === r.id, s = (pd > Z.d + 9 ? -4 : 1.5 - Math.abs(pd - Z.d) * 0.10) - off * 0.75 - back * 0.7 + e.ai.mind * clamp((pd - Z.d + 1.5) / 4, -1, 1) * 0.5 + (his ? 9 * late : 0); if ((off < 5 || his) && s > bs) { bs = s; best = { u: pu, d: pd, vu, vd, his, alone: r.ai.under === -1 }; }
     }
     if (best && best.his) { best.u += best.vu * TU.lead * late; best.d += best.vd * TU.lead * late; } // where the ball could get to him, not where he is
     // the middle is his side to defend: until the man in front of him goes outside, he stays a step inside of him, so that a
@@ -170,10 +190,10 @@ function zone(sim, e, as) {
     if (best && TU.lev) { const side = Math.sign(best.u), out = best.vu * side; best.u -= side * TU.lev * clamp01((Math.abs(best.u) - 3) / 4) * clamp01(1 - out / 3.5); }
     if (best) {
       const go = best.vd > 5 && best.d < 17, near = best.his ? late : 0, tight = lerp(go ? 0.75 : lerp(0.36, 0.62, iq), lerp(0.8, 1, iq) * TU.tight, near); const far = u0 >= 0 ? 1 : -1, in0 = lerp(2.6, TU.wide, near), out0 = lerp(4.4, TU.wide, near); u = u0 + clamp((best.u - u0) * tight, far > 0 ? -in0 : -out0, far > 0 ? out0 : in0); fu = Math.abs((best.u - u0) * tight) < in0 ? best.vu * tight * lerp(0.6, 0.9, near) : 0;
-      // carry an inside man who runs straight through his zone, let an outside one go to the corner, otherwise sit on top of the shortest throw
+      // carry an inside man who runs straight through his zone (all the way if nobody deep has him), let an outside one go to the corner, otherwise sit on top of the shortest throw
       if (!go && Math.abs(best.vu) > 3.5 && best.d < Z.d + 2.5 && TU.wall) { // a crosser: run with him through the zone, a step ahead of him and on top, and hand him on at the far edge
         const c = Math.sign(best.vu), k = lerp(0.55, 0.95, iq) * TU.wall, at = clamp(best.u + c * 1.4, u0 - Z.w - 1.5, u0 + Z.w + 1.5), inside = Math.abs(best.u + c * 1.4 - u0) < Z.w + 1.5; u = lerp(u, at, k); fu = inside ? best.vu * 0.9 * k : 0; d = clamp(best.d + 1.4, 2.5, Z.d + 1.5);
-      } else if (go) { const last = Z.d + (Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d + lerp(-0.3, TU.on, near), lerp(0.42, 0.95, near)), lerp(2.5, 0.8, near), Z.d + lerp(2.5, 5, near));
+      } else if (go) { const last = Z.d + (best.alone ? 10 : Math.abs(best.u) < 12 ? 5 : 2); d = clamp(best.d + 0.8, Z.d, last); fd = md > last - 1 ? 0 : best.vd * clamp01((best.d - md + 5) / 5); } else d = clamp(lerp(Z.d, best.d + lerp(-0.3, TU.on, near), lerp(0.42, 0.95, near)), lerp(2.5, 0.8, near), Z.d + lerp(2.5, 5, near));
     }
     if (play.t < 0.9 && md < Z.d - 1) fd = Math.max(fd, 2.4);
   }
@@ -191,7 +211,7 @@ function zone(sim, e, as) {
 export function ballInAirDefense(sim, e) {
   const b = sim.ball, a = e.ai, man = e.assign && e.assign.do === 'man';
   if (a.seeBall === undefined) a.seeBall = sim.t + lerp(TU.s0, TU.s1, (e.rt.awareness ?? 70) / 100) + (man ? TU.sm : 0); // eyes on the passer: he has seen the arm go back
-  if (sim.t < a.seeBall) { if (e.assign && e.assign.do !== 'rush') coverBrain(sim, e); return; }
+  if (b.touched && tipped(sim, e)) return; if (sim.t < a.seeBall) { if (e.assign && e.assign.do !== 'rush') coverBrain(sim, e); return; }
   const D = hypot2(b.target.x - e.p.x, b.target.z - e.p.z), left = Math.max(0.05, b.flight - b.t), deep = e.assign && e.assign.do === 'zone' && ZONES[e.assign.zone]?.deep, r = b.to >= 0 ? sim.players[b.to] : null, dir = sim.play.dir;
   // a corner may gamble on the ball; a man with nobody behind him goes for it only when he is sure to be there
   const rd = r ? hypot2(r.p.x - e.p.x, r.p.z - e.p.z) : 99, screened = rd < 2.6 && hypot2(b.target.x - r.p.x, b.target.z - r.p.z) + 0.35 < D && (b.target.x - e.p.x) * (r.p.x - e.p.x) + (b.target.z - e.p.z) * (r.p.z - e.p.z) > 0.7 * D * rd; // the receiver's back is between him and the ball

@@ -129,7 +129,7 @@ function tryCatch(sim) {
   // what the user asked for: hands and body around it, over everybody's head, or in stride
   const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;
   const timed = want && sim.t - (e.ai.ballAt ?? -9) < TIMELY; if (!offense && want) p = want === 'pick' ? Math.min(0.8, p * (timed ? 1.9 : 1.35) + (timed ? 0.08 : 0.03)) : 0.015;
-  if (dive) p *= 0.60; if (b.touched) p *= 0.4; if (offense && NOT_ELIGIBLE.has(e.slot)) p = 0;
+  if (dive) p *= 0.60; if (b.touched) p *= 0.6; if (offense && NOT_ELIGIBLE.has(e.slot)) p = 0;
   if (rng.chance(clamp01(p))) {
     // reaching back or down for it costs him stride, running under it hardly any
     const vb = hypot2(b.v.x, b.v.z) || 1, ve = hypot2(e.v.x, e.v.z) || 1, along = (b.v.x * e.v.x + b.v.z * e.v.z) / (vb * ve), keep = how === 'secure' ? 0.62 : how === 'high' ? 0.55 : clamp(0.80 + 0.17 * along - 0.12 * wide + (how === 'run' ? 0.08 : 0), 0.6, 0.985); if (how === 'secure') carryOf(e).cover = 1; e.v.x *= keep; e.v.z *= keep;
@@ -142,7 +142,7 @@ function tryCatch(sim) {
     if (!offense && want === 'pick' && rng.chance(timed ? 0.25 : 0.5)) return; // he went for the ball and got nothing: it goes through to the receiver
     const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) { if (!(e.act && e.act.early && e.act.name === 'swat')) startAct(e, 'swat', 0.55); } else { startAct(e, 'drop', 1.8); e.hands.L.w = e.hands.R.w = 0; }
     b.touched = true;
-    b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(0.25) ? rng.range(0.5, 3) : rng.range(-4, -1);
+    b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(offense && contested ? 0.42 : 0.3) ? rng.range(1, 4.2) : rng.range(-4, -1); // most of them go down, some go up, and then it is anybody's ball
     b.cd = 0.45; b.tumble = 12;
   }
 }

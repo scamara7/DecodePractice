@@ -1,7 +1,8 @@
 """Packs the spoken lines: assets/audio/say-*.mp3 and voice.json. argv: folder with the cut takes (report.json and one WAV per line), out folder.
 Every line is a small MP3 of its own, one behind the other in the file: the page keeps the files packed and decodes only what is said
 next. voice.json: {file: {line: [first byte, bytes, seconds before the first sound, seconds]}}. The line called click tells the page how
-much silence its decoder adds. 16 kHz: a headset in a loud stadium has nothing above 7.6 kHz, and the bits go where the words are."""
+much silence its decoder adds. 16 kHz, and less than that at the top: a headset in a loud stadium has nothing up there, and the few bits go
+where the words are. The loudspeakers of the bowl end at 4.3 kHz anyway (src/audio/desk.js)."""
 import json, os, subprocess, sys, tempfile
 import numpy as np, soundfile as sf
 from scipy import signal
@@ -10,7 +11,7 @@ import dsp
 
 SR = 24000; dsp.SR = SR; MARK, OUT = 0.06, 16000
 # file: level of the voice while it speaks, kbit/s, top end in Hz. A stadium lies under all of it, so the talk between the plays can do with less
-FILES = {'say-hot': (-15.0, 23, 7600), 'say-calm': (-17.5, 20, 7000), 'say-why': (-17.0, 20, 7000), 'say-house': (-16.0, 20, 7000)}
+FILES = {'say-hot': (-15.0, 22, 6800), 'say-calm': (-17.5, 19, 6400), 'say-why': (-17.0, 18, 6200), 'say-house': (-16.0, 16, 4600)}
 
 
 def level(x):

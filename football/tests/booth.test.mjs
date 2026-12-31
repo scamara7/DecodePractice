@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Sim } from '../src/sim/sim.js';
 import { Booth } from '../src/audio/booth.js';
+import { SHOUT, CALLS, REASONS, MARKS } from '../src/audio/booth/aloud.js';
 import { lines } from '../src/audio/caption.js';
 
 const play = (seed, booth, len = 240) => {
@@ -17,3 +19,26 @@ test('the booth talks about whole games without a broken sentence, a lie about t
 });
 test('listening changes nothing in the game', () => assert.equal(play(41, new Booth(1), 60).hash, play(41, null, 60).hash));
 test('captions fit the line', () => { for (const t of ['One on one with Kowalczyk, and Middlebrook won it.', 'That is nine catches with Middlebrook on him. I would keep going there until somebody stops it.']) for (const l of lines(t, 39)) assert.ok(l.length <= 43, l); });
+
+// ---- the recorded men -----------------------------------------------------------------------------------------------------
+const CLIPS = new Map(Object.values(JSON.parse(readFileSync(new URL('../assets/audio/voice.json', import.meta.url), 'utf8'))).flatMap((f) => Object.entries(f).map(([k, c]) => [k, c[3]])));
+test('everything he may shout is recorded', () => { for (const [k, [, lines]] of Object.entries(SHOUT)) for (const l of lines) assert.ok(CLIPS.has(l), `${k}: ${l}`); for (const [, lines] of MARKS) for (const l of lines) assert.ok(CLIPS.has(l), l); for (const [, , lines] of REASONS) assert.ok(lines.some((l) => CLIPS.has(l)), lines.join(' | ')); assert.ok(CALLS.length > 20); });
+test('the recorded men say what is true, at once, nothing twice, and nothing over the snap', () => {
+  const b = new Booth(3), NTH = ['', 'First', 'Second', 'Third', 'Fourth'], N = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']; b.speak({ seconds: (c) => CLIPS.get(c) || 0 }); let lines = 0, plays = 0, names = 0; const late = [], big = [];
+  for (const seed of [51, 52]) {
+    const sim = new Sim({ seed, home: seed % 2 ? 'POR' : 'MEM', away: 'SLC', settings: { quarterLen: 75, auto: true } }), g = sim.game, heard = new Map(); let phase = '', now = null, until = 0, t = 0, td = null;
+    while ((g.phase !== 'final' || b.queue.length || now) && t < 4000) {
+      const down = g.down; sim.step(); const ev = sim.takeEvents(); for (const e of ev) { if (e.type === 'touchdown') td = { e, s: [...g.score] }; if (/^(touchdown|intercept|sack|fumble|blocked|safety)$/.test(e.type)) big.push({ type: e.type, at: t, said: '' }); } b.tick(sim, ev); b.clock(1 / 60); t += 1 / 60; if (phase !== 'live' && g.phase === 'live') { plays++; if (now && now.pri < 3) now = null; assert.ok(!b.queue.some((q) => q.pri < 3), 'nothing of the last play waits when the ball is snapped'); } phase = g.phase;
+      if (now && t > until) now = null; b.busy = now ? now.pri : 0; const it = b.next(b.busy); if (!it) continue; lines++; now = it; until = t + it.clips.reduce((a, c) => a + CLIPS.get(c) + 0.15, 0); if (it.pri > 3) late.push(b.t - it.at); if (it.pri > 3.5) for (const x of big) if (t - x.at < 0.4) x.said ||= it.text; const r = g.result, T = sim.teams;
+      for (const c of it.clips) {
+        assert.ok(CLIPS.has(c), `recorded: ${c}`); const again = (heard.get(c) || 0) + 1; heard.set(c, again); let m; if (/^[A-Z][\w'-]+[.!]$/.test(c) && !/^(Incomplete|Overthrown|Complete|Touchback|Touchdown|Flattened|Unbelievable|Intercepted)/.test(c)) { names++; assert.ok(sim.players.some((p) => p.last === c.slice(0, -1)), `${c} plays here`); continue; }
+        if (again > 1) assert.match(c, /^((First|Second|Third|Fourth) and|A (gain|loss) of|.* takes over|(He's at the|To the|The) (five|ten|twenty|thirty|forty)|Touchback|Fair catch)/, `twice in a game: ${c}`);
+        if ((m = c.match(/^A (gain|loss) of (\w+)/))) assert.equal(N[Math.abs(Math.round(r.yards))], m[2], `${c} ${r.yards}`); if (/first down/i.test(c) && it.pri < 3) assert.ok(r.first || r.why === 'touchdown', c); if (/ncomplete/.test(c)) assert.equal(r.why, 'incomplete', c);
+        if ((m = c.match(/^Touchdown, (.*)!$/))) assert.ok([T[td.e.team].city, T[td.e.team].nick].includes(m[1]), c); if (/ties the game/.test(c)) assert.equal(td.s[td.e.team] + 6, td.s[1 - td.e.team]); if (/take the lead/.test(c)) assert.ok(td.s[td.e.team] + 6 > td.s[1 - td.e.team] && td.s[td.e.team] <= td.s[1 - td.e.team]); if (/win it/.test(c)) assert.notEqual(g.score[0], g.score[1]);
+        if ((m = c.match(/^(First|Second|Third|Fourth) and (\w+)\.$/)) && g.phase === 'presnap') assert.equal(NTH[g.down], m[1], c);
+      }
+    }
+  }
+  const missed = big.filter((x) => !x.said); assert.ok(big.length > 8 && missed.length <= big.length * 0.1, `called out within 0.4 s: ${big.length - missed.length} of ${big.length}, not: ${missed.map((x) => x.type)}`);
+  late.sort((a, c) => a - c); assert.ok(late[Math.floor(late.length * 0.95)] < 0.3, `a call comes ${late[Math.floor(late.length * 0.95)]} s late`); assert.ok(lines > plays * 1.3, `${lines} lines in ${plays} plays`); assert.ok(names > 6, `${names} names`);
+});

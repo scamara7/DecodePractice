@@ -40,6 +40,7 @@
  {"id": "A28", "voice": "talk1", "after": "calm", "lines": ["St. Louis takes over.", "Columbus takes over.", "St. Louis football.", "Columbus football."]},
  {"id": "A29", "voice": "talk1", "after": "calm", "lines": ["Memphis takes over.", "Sacramento takes over.", "Memphis football.", "Sacramento football."]},
  {"id": "A30", "voice": "talk1", "after": "calm", "lines": ["A good gain.", "That's halftime.", "Off his fingertips."]},
+ {"id": "A31", "voice": "talk1", "after": "calm", "lines": ["Flag down.", "We have a flag on the field.", "And there's a flag."]},
  {"id": "B00", "voice": "analyst1", "after": "why", "lines": ["Oh, you could hear that one from up here!", "He is going to feel that one tomorrow."]},
  {"id": "B01", "voice": "analyst1", "after": "why", "lines": ["That is how you tackle. Head up, and run your feet.", "I felt that one all the way up here."]},
  {"id": "B02", "voice": "analyst1", "after": "why", "lines": ["That's a football play right there.", "Welcome to the big leagues."]},

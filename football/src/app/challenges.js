@@ -42,9 +42,15 @@ export class Challenges {
   tick() {
     const { on: M, trial: T } = this; if (this.result || this.app.session.sim.game.phase !== 'final') return; const v = T.verdict(), had = this.mask(M), now = v.stars.reduce((s, x, i) => s | (x ? 1 << i : 0), 0);
     const book = M.day ? this.days : this.done, r = book[M.day || M.id] ||= { s: 0, n: 0 }; r.n++; r.s |= now; if (now & 1 && !r.w) r.w = r.n; // w: the try that did it
-    try { store?.setItem(M.day ? DAYS : KEY, JSON.stringify(book)); } catch { /* this visit only */ }
+    this.write(M.day ? DAYS : KEY, book);
     this.result = { ...v, M, now, had, mask: r.s, fresh: r.s & ~had, tries: r.n, streak: this.streak }; this.version++; this.app.progress.stars(count(r.s & ~had), this.stars, this.streak);
   }
   leave() { this.on = this.trial = null; this.version++; }
+  /** What he has done on another device (src/app/cloud.js): the stars of both, and the shorter way to the first. */
+  take(o) {
+    if (!o) return; for (const [book, more] of [[this.done, o.done], [this.days, o.days]]) for (const k in more || {}) { const r = book[k], x = more[k]; if (!r) book[k] = { ...x }; else { r.s |= x.s; r.n = Math.max(r.n, x.n); if (x.w) r.w = r.w ? Math.min(r.w, x.w) : x.w; } }
+    this.write(KEY, this.done); this.write(DAYS, this.days); this.version++;
+  }
+  write(key, book) { try { store?.setItem(key, JSON.stringify(book)); } catch { /* this visit only */ } }
 }
 export { count, dayNo };

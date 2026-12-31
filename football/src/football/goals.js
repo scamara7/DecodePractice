@@ -73,7 +73,7 @@ const TITLE = ['Walk-on', 'Backup', 'Starter', 'Captain', 'All-League', 'MVP', '
 export function levelOf(xp) { let level = 1, at = xp; while (level < TOP && at >= needs(level)) at -= needs(level++); return { level, title: TITLE[Math.min(TITLE.length - 1, Math.floor((level - 1) / 3))], at, of: needs(level), f: level < TOP ? at / needs(level) : 1 }; }
 /** kind: 'finish' what the helmet is painted with, 'kit' a uniform every team has, 'joy' what a man does after a touchdown, 'ball', 'lamps' the light in the house when he scores. */
 export const GIFTS = [
-  [2, 'finish', 'matte', 'Matte helmet'], [3, 'joy', 'tdSpike', 'The spike'], [4, 'kit', 'dark', 'Lights out uniform'], [5, 'ball', 'night', 'Black ball'], [6, 'joy', 'tdSlide', 'Slide on the knees'], [7, 'finish', 'metallic', 'Metal flake helmet'], [8, 'lamps', 'team', 'House in your colours'], [9, 'joy', 'joyDance', 'The dance'],
+  [2, 'finish', 'matte', 'Matte helmet'], [3, 'joy', 'tdSpike', 'The spike'], [4, 'kit', 'dark', 'Lights out uniform'], [5, 'ball', 'night', 'Black ball'], [6, 'joy', 'tdSlide', 'Slide on the knees'], [7, 'finish', 'metallic', 'Metal flake helmet'], [8, 'lamps', 'team', 'House in your colors'], [9, 'joy', 'joyDance', 'The dance'],
   [10, 'kit', 'white', 'All white uniform'], [11, 'ball', 'old', 'Old leather ball'], [12, 'joy', 'tdGift', 'A ball for the stands'], [13, 'finish', 'pearl', 'Pearl helmet'], [14, 'lamps', 'gold', 'Golden light'], [15, 'joy', 'joyHammer', 'The hammer'], [16, 'kit', 'old', 'Leather helmet uniform'],
   [17, 'ball', 'white', 'White ball'], [18, 'joy', 'joyBump', 'Chest to chest'], [19, 'finish', 'chrome', 'Chrome helmet'], [20, 'kit', 'gold', 'Golden uniform'],
 ].map(([level, kind, id, name]) => ({ level, kind, id, name }));
@@ -97,5 +97,9 @@ export function addStars(S, fresh, stars, days) { S.stars = stars; S.days = max(
 export function addTitle(S) { S.titles++; return pay(S, [['Champions', 400]]); }
 /** The goals he is nearest to, not reached yet: what the pages show him next. */
 export const near = (S, n = 3) => GOALS.filter((g) => !S.got[g.id]).map((g) => [g, share(S, g)]).sort((a, b) => b[1] - a[1] || a[0].xp - b[0].xp).slice(0, n).map((x) => x[0]);
+/** The same man's books from two devices: the fuller one, with the goals and the records only the other one has. */
+export function both(a, b) {
+  const [S, o] = b.xp > a.xp ? [b, a] : [a, b], R = { ...S, got: { ...o.got, ...S.got }, best: { ...S.best } }; for (const k of ['runBest', 'pro', 'allpro', 'stars', 'days', 'titles']) R[k] = max(S[k], o[k]); for (const k in o.best) R.best[k] = max(S.best[k] ?? -99, o.best[k]); return R;
+}
 /** Joins two reports about the same evening. */
 export const join = (a, b) => (!a ? b : !b ? a : { xp: a.xp + b.xp, parts: [...a.parts, ...b.parts], goals: [...a.goals, ...b.goals], from: a.from, to: b.to, gifts: [...a.gifts, ...b.gifts] });

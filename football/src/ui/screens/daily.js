@@ -5,9 +5,9 @@ import { lineOf } from '../../football/moments.js';
 
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const date = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
-/** "Wednesday 30 December", "Wed", and a leaf of the calendar. */
+/** "Wednesday, December 30", "Wed", and a leaf of the calendar. */
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const dayName = (key) => { const d = date(key); return `${DAY[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+export const dayName = (key) => { const d = date(key); return `${DAY[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`; };
 export const leaf = (key, week = false) => { const d = date(key); return `<span class="leaf"><i>${week ? DAY[d.getDay()].slice(0, 3) : MONTH[d.getMonth()]}</i><b class="n">${d.getDate()}</b></span>`; };
 /** Three stars, the ones he has in yellow. */
 export const starRow = (mask) => `<span class="stars">${[0, 1, 2].map((i) => icon('star', mask >> i & 1 ? 'got' : '')).join('')}</span>`;
@@ -26,7 +26,8 @@ export function dailyTile(env, bus, nav) {
     el,
     update(m) {
       T = m.trials; if (!T || performance.now() < at) return; at = performance.now() + 500; const M = T.day(), mask = T.mask(M), run = T.streak;
-      page(leaf(M.day)); line(brief(M, env.layout.tablet)); stars(starRow(mask)); won(!!(mask & 1)); more(mask & 1 ? `Next in ${until(T.wait())}` : run ? `${run} day${run > 1 ? 's' : ''} in a row` : ''); count(`${T.stars} of 90`);
+      page(leaf(M.day)); const days = run ? `${run} day${run > 1 ? 's' : ''} in a row` : '', wait = `Next in ${until(T.wait())}`, small = env.layout.kind !== 'wide' && !env.layout.tablet, did = !!(mask & 1); /* (a phone has room for one of the two) */
+      line(small && (did || run > 1) ? (did ? wait : days) : brief(M, env.layout.tablet)); stars(starRow(mask)); won(did); more(small ? '' : did ? wait : days); count(`${T.stars} of 90`);
     },
   };
 }

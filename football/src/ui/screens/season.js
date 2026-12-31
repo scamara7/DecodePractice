@@ -1,7 +1,7 @@
 // Behind the season's front page (week.js): the league, the team, the news, scouting, and the summer for whoever wants to do it by
 // hand. Tabs, and pages that open on top of them. It shows model.career (src/app/career.js) and asks for everything through bus
 // 'season'. The pages are in season-*.js.
-import { node, refs, htmlCell, esc } from '../dom.js';
+import { node, refs, htmlCell } from '../dom.js';
 import { TEAM, S, logoSVG, colors, link } from './season-parts.js';
 import { plan, scout } from './season-week.js';
 import { league, box, teampage, yearpage, news } from './season-league.js';
@@ -45,10 +45,9 @@ export function createSeason(env, bus, nav) {
   return {
     el, covers: true,
     /** tab: one of the tabs, or a page that closes back to the front (home). */
-    enter(params, model) { C = model?.career || null; if (!C) return; const at = params.page || params.tab; home = !!PAGE[at]; stack = home ? [{ page: at, id: params.id }] : []; if (ROOT[at]) tab = at; seen = C.version; draw(); r.body.scrollTop = 0; },
+    enter(params, model) { C = model?.career || null; if (!C) return; const at = params.page || params.tab; home = !!PAGE[at]; stack = home ? [{ page: at, id: params.id }] : []; if (ROOT[at]) tab = at; if (tab === 'week' && C.L && S.playing(C.L)) tab = 'league'; seen = C.version; draw(); r.body.scrollTop = 0; },
     update(model) { C = model.career || C; if (tab === 'week' && !stack.length && C?.L && S.playing(C.L)) return DO.front(); if (C && C.version !== seen) { seen = C.version; const y = r.body.scrollTop, k = shown; draw(); if (shown === k) r.body.scrollTop = y; } },
     back() { if (stack.length) DO.back(); else DO.front(); return true; },
     step(d) { if (stack.length || !C?.L) return; const i = TABS.findIndex(([x]) => x === tab); DO.tab(TABS[(i + d + TABS.length) % TABS.length][0]); },
   };
 }
-void esc;

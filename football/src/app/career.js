@@ -32,12 +32,29 @@ export class Career {
 
   save() {
     const L = this.L; if (!L) return; store.set(KEY + this.slot, pack(L)); const g = S.playing(L) ? S.gameOf(L, L.user) : null, row = S.records(L)[L.user];
-    this.index.slots[this.slot] = { user: L.user, year: L.year, week: L.week, phase: L.phase, rec: S.recordText(row), vs: g ? S.otherTeam(g, L.user) : null, home: g ? g.h === L.user : false, live: !!this.live }; this.index.last = this.slot; store.set(INDEX, JSON.stringify(this.index)); this.version++;
+    this.index.slots[this.slot] = { user: L.user, year: L.year, week: L.week, phase: L.phase, rec: S.recordText(row), vs: g ? S.otherTeam(g, L.user) : null, home: g ? g.h === L.user : false, live: !!this.live, seed: L.seed, at: Date.now() }; this.index.last = this.slot; store.set(INDEX, JSON.stringify(this.index)); this.version++;
   }
-  keepLive(o) { this.live = o; if (o) store.set(LIVE + this.slot, JSON.stringify(o)); else store.del(LIVE + this.slot); }
+  keepLive(o) { if (o) o.at = Date.now(); this.live = o; if (o) store.set(LIVE + this.slot, JSON.stringify(o)); else store.del(LIVE + this.slot); }
   open(slot) {
     if (this.L && this.slot === slot) return true; const text = store.get(KEY + slot), L = text && unpack(text); if (!L) return false; this.L = L; this.slot = slot; this.was = null; this.index.last = slot;
     try { this.live = JSON.parse(store.get(LIVE + slot)); } catch { this.live = null; } if (this.live && (this.live.year !== L.year || this.live.week !== L.week)) this.keepLive(null); this.version++; return true;
+  }
+
+  /** What stands in a place, or the game he is in the middle of there: as it is written down. */
+  text(i, live = false) { return this.index.slots[i] && store.get((live ? LIVE : KEY) + i) || ''; }
+  /** His seasons from another device (src/app/cloud.js), one [season, game] for each place: of the same league the newer one counts, another league goes into a free place.
+   *  Nothing is given up: it answers with the places where two leagues meet and nothing is free. */
+  join(all) {
+    const { slots } = this.index, places = Array.from({ length: SLOTS }, (_, i) => i), apart = [], mine = (i) => JSON.parse(store.get(LIVE + i) || '{}').at || 0;
+    const put = (i, r, l) => {
+      const o = l?.text ? JSON.parse(l.text) : null, on = !!o && o.year === r.row.year && o.week === r.row.week; store.set(KEY + i, r.text); if (on) store.set(LIVE + i, l.text); else store.del(LIVE + i); slots[i] = { ...r.row, live: on };
+      if (this.slot === i) { this.L = null; this.slot = -1; this.open(i); }
+    };
+    for (const i of places) {
+      const [r, l] = all[i], here = slots[i]; if (!r?.text || !r.row) continue; const same = here && here.user === r.row.user && (here.seed ?? r.row.seed) === r.row.seed;
+      if (!here || same && (r.at > (here.at || 0) || r.at === here.at && l?.text && l.at > mine(i))) put(i, r, l); else if (!same) { const free = places.find((k) => !slots[k] && !all[k][0]?.text); if (free === undefined) apart.push(i); else put(free, r, l); }
+    }
+    for (const i of places) if (slots[i] && (slots[i].at || 0) > (slots[this.index.last]?.at || 0)) this.index.last = i; store.set(INDEX, JSON.stringify(this.index)); this.version++; return apart;
   }
 
   /** The user's game of this week, on the field: a quick one unless he wants all of it. again: go on where it was left. */

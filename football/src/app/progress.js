@@ -1,6 +1,6 @@
 // His career on this device: what he has done in every game he has played himself, the goals he has reached, his level, and what he wears of
 // all that he has earned (src/football/goals.js knows the rules). The pages read this object as model.progress.
-import { Count, GIFTS, add, addStars, addTitle, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
+import { Count, GIFTS, add, addStars, addTitle, both, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
 import { pickKits } from '../football/uniforms.js';
 import { safeStore } from '../input/bindings.js';
 
@@ -28,6 +28,11 @@ export class Progress {
     const { session, world, teams } = this.app, s = session?.sim.settings, u = s && !s.practice ? s.user : null, id = u === null ? '' : this.worn('lamps'), side = id ? u : 0;
     if (s) s.house = side; world?.house?.(side, id === 'gold' ? GOLD : id ? teams[u].colors : null);
   }
+  /** What he has done on another device (src/app/cloud.js). */
+  take(o) { const { S } = this; if (o?.v !== S.v || !o.best || !o.got) return; const R = both(S, o); if (JSON.stringify(R) === JSON.stringify(S)) return; Object.assign(S, R); this.save(); this.show(); }
+  /** Where it is kept: 2 with his account as well (src/app/cloud.js), 1 on this device, 0 nowhere. */
+  get safe() { if (this.with) return 2; try { store.setItem('padlevel.try', '1'); store.removeItem('padlevel.try'); return 1; } catch { return 0; } }
+  away() { if (!this.with) { this.with = true; this.version++; } }
   save() { this.version++; try { store?.setItem(KEY, JSON.stringify(this.S)); } catch { /* this visit only */ } }
 
   // ---------------------------------------------------------------- while he plays

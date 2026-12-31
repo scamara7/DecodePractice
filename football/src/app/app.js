@@ -25,6 +25,7 @@ import { Career } from './career.js';
 import { Challenges } from './challenges.js';
 import { Progress } from './progress.js';
 import { Kept } from './kept.js';
+import { Cloud } from './cloud.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
@@ -43,7 +44,7 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.young = 0; this.manual = false; this.covered = false;       // covered: the start picture lies over the canvas (main.js)
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.trials = new Challenges(this); this.progress = new Progress(this); this.kept = new Kept(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.trials = new Challenges(this); this.progress = new Progress(this); this.kept = new Kept(this); this.cloud = new Cloud(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
 
   /** The menu comes first: it lies over the start picture (index.html) and works while everything behind it is still fetched and built. report(step) says how far it is. */
@@ -229,7 +230,7 @@ export class App {
   }
 
   // ---------------------------------------------------------------- the loop
-  start() { const f = (now) => { this.raf = requestAnimationFrame(f); if (!this.manual && this.pace.beat.due(now, this.quality.targetFps)) this.frame(now); }; this.raf = requestAnimationFrame(f); }
+  start() { this.cloud.open(); const f = (now) => { this.raf = requestAnimationFrame(f); if (!this.manual && this.pace.beat.due(now, this.quality.targetFps)) this.frame(now); }; this.raf = requestAnimationFrame(f); }
   frame(now) {
     if (this.loading || this.dark || !this.world) { this.last = 0; return; } const ms = this.last ? now - this.last : 0, dt = ms ? Math.min(0.25, ms / 1000) : 1 / 60; this.last = now;    // the clock of the game is the clock on the wall, down to four pictures a second
     const a = performance.now(); this.update(dt); const b = performance.now(); this.render(dt); this.pace.frame(ms, b - a, performance.now() - b);

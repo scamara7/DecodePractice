@@ -23,12 +23,12 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   function cue(c) { if (reelOf) reelOf.push({ at: r3(T - from), ...c }); if (desk && !closed && ctx.state === 'running') desk.cue(c, ctx.currentTime); }
   /** A slow level: written down only when it has really moved. */
   function set(n, v, s) { const was = level.get(n); if (was !== undefined && Math.abs(v - was) < Math.max(0.004, Math.abs(was) * 0.012)) return; level.set(n, v); cue({ k: 'l', n, v: r3(v), ...(s ? { s } : null) }); }
-  /** One of n that was not heard lately: of twelve blows the last six are out of the question. */
-  function other(clip, n) { const L = (mem[clip] ||= []), k = Math.min(6, n >> 1); let i = (rand() * n) | 0; while (L.includes(i)) i = (i + 1) % n; if (k) { L.push(i); if (L.length > k) L.shift(); } return i; }
+  /** One of n that was not heard lately: of twelve blows the last six are out of the question. Every file remembers its own: the crowd's "defense" is one recording, the men's are three. */
+  function other(f, clip, n) { const L = (mem[`${f} ${clip}`] ||= []), k = Math.min(6, n >> 1); let i = (rand() * n) | 0; for (let q = 0; q < n && L.includes(i); q++) i = (i + 1) % n; if (k) { L.push(i); if (L.length > k) L.shift(); } return i; }
   /** Play a clip. o: { gain, pan, rate, bus, pick, wait, rank 0..3, dist, loop } rank decides who gives way when all voices are taken. */
   function play(f, clip, o = {}) {
     const list = BANK[f] && BANK[f][clip]; if (!list || !(o.gain > 0.012)) return null; let i = o.pick;
-    if (i === undefined) i = other(clip, list.length); else i %= list.length;
+    if (i === undefined) i = other(f, clip, list.length); else i %= list.length;
     const c = { k: 'p', f, c: clip, i, g: r3(o.gain), b: o.bus || 'field', q: o.rank ?? 1 }; if (o.pan) c.p = r3(clamp(o.pan, -1, 1)); if (o.rate && o.rate !== 1) c.r = r3(o.rate); if (o.wait) c.w = r3(o.wait); if (o.dist > 26) c.far = 1; if (o.loop) c.loop = 1;
     const long = list[i][1] / (o.rate || 1), until = o.loop ? Infinity : T + (o.wait || 0) + long, v = { id: 0, until, seconds: until - T, c, at: T + (o.wait || 0) }; if (o.loop || long > 1.4 || o.keep) { v.id = c.id = ++ids; for (let j = going.length - 1; j >= 0; j--) if (going[j].until < T) going.splice(j, 1); going.push(v); }
     cue(c); return v;
@@ -36,7 +36,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const fade = (v, s, g = 0) => { if (!v || v.until < T) return; if (g > 0) { v.c.g = r3(g); cue({ k: 'f', id: v.id, g: r3(g), s: r3(s) }); } else { v.until = T; cue({ k: 'f', id: v.id, s: r3(s), end: 1 }); } };
   /** The crowd is everywhere: the same voice twice, a few hundredths apart, left and right. */
   function crowd(clip, gain, pick, wait = 0, bus = 'crowd') {
-    const n = BANK.crowd[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) pick = other(clip, n);
+    const n = BANK.crowd[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) pick = other('crowd', clip, n);
     const r = rnd(0.97, 1.03); play('crowd', clip, { pick, gain: gain * 0.8, pan: -0.8, rate: r, wait, bus, rank: 3 }); play('crowd', clip, { pick, gain: gain * 0.8, pan: 0.8, rate: r * 1.013, wait: wait + 0.021, bus, rank: 3 });
   }
   const cheers = (c, wait) => { if (c && T - (last['at' + c.clip] ?? -9) > 0.5) { last['at' + c.clip] = T; crowd(c.clip, c.gain, c.pick, c.wait + wait, c.front && 'front'); } };
@@ -110,10 +110,10 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
-    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 2.2); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
+    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 2.2, 2.8); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
     timeout() { whistle('three'); announce(['pa/Timeout on the field'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
     audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
-    firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1); },
+    firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1, 2.4); },
   };
   on.punt = on.kickoff = on.kick; on.fielded = on.catch; on.recover = on.catch; on.intercept = (e, P) => { on.catch(e, P); shout('loose', P(e.by), 0.6, 0.3); };
   const defender = () => { const L = sim.players.filter((e) => e.side === 'D' && (e.slot === 'MLB' || e.slot === 'SS' || e.slot === 'FS' || e.slot === 'WLB')); return (L[(rand() * L.length) | 0] || sim.players[0]).p; };
@@ -126,10 +126,12 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   /** What comes a little later: { at, end: too late, f: do it, talk: seconds of speech }. */
   const later = []; let speakerTill = 0, boothTill = 0, calling = false;
   const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
+  /** A voice in all this noise: the louder the crowd or the band, the louder he is and the further the rest steps back. o: the sentence, s: its seconds. (lift: what they are about to do; the roar needs a moment, he does not.) */
+  function over(o, s) { const r = Math.min(1, Math.max(0, stands.out.roar * 1.1, stands.numb ? 0 : (stands.lift - 0.25) / 0.65, band.playing ? 0.8 : 0)); cue({ k: 's', ...o, v: r3(o.v * (1 + 0.6 * r)) }); cue({ k: 't', s: r3(s), d: r3(0.56 - 0.2 * r) }); }
   /** Somebody speaks over the loudspeakers of the bowl. First the booth says what has happened, then it is his turn, and what else the booth has to say waits for him. */
   function announce(keys, wait, loud = 2) {
     if (!reel.seconds(keys[0]) || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
-    later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; cue({ k: 's', c, g: c.map(() => 0.2), v: loud, b: 'horn' }); cue({ k: 't', s: r3(s) }); } });
+    later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; over({ c, g: c.map(() => 0.2), v: loud, b: 'horn' }, s); } });
   }
   function duties() { for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; if (T < l.at || l.talk && (calling || T < Math.max(boothTill, speakerTill)) && T < l.end) continue; later.splice(i, 1); if (T < l.end) l.f(); } }
   /** The horn on the scoreboard belongs to the home team, and every town has tuned its own. */
@@ -199,7 +201,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     tape() { return { seconds: r3(T - from), cues: reelOf || [] }; },
     /** The recorded voices, for the booth: which sentences there are, and say one. parts: keys, gaps: pauses after each. Returns its seconds. */
     reel,
-    say(parts, gaps, loud = 1) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); cue({ k: 's', c: parts, g: gaps.map(r3), v: loud, b: 'booth' }); cue(loud > 1 ? { k: 't', s: r3(s), d: 0.4 } : { k: 't', s: r3(s) }); boothTill = T + s; return s; },
+    say(parts, gaps) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); over({ c: parts, g: gaps.map(r3), v: 0.88, b: 'booth' }, s); boothTill = T + s; return s; },
     hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); boothTill = 0; },
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
     speech(seconds) { cue({ k: 't', s: r3(seconds) }); },
@@ -214,7 +216,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
       const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !reel.ready) reel.load();
       if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { cheers(stands.dead(sim), 0); if (chance(0.5) && !title) shout('after', defender(), 0.45, rnd(0.6, 1.4)); } lastPhase = g.phase; }
       if (!still && !title && !s.film) { cadence(); feet(); breath(dt); people(b); referee(); } duties(); tape(s.paused ? null : s.film);
-      band.update(dt, sim, still || title); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
+      band.update(dt, sim, still || title, T < speakerTill || later.some((l) => l.talk)); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
       const want = title && !s.paused; if (want !== tune) { tune = want; cue({ k: 'm', on: want ? 1 : 0 }); }
       const quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1, wave = 1 + 0.07 * Math.sin(T * 0.7) + 0.05 * Math.sin(T * 1.9 + 1); set('room', s.paused ? 0 : title ? 0.3 : 1); set('lift', 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1));
       set('quiet', b.quiet * quiet * wave); set('charged', b.charged * quiet * wave * 0.9); set('roar', b.roar * quiet * (2 - wave) * 1.45); set('roarTop', 2600 + 9000 * b.bright); set('chargedTop', 3000 + 7000 * b.bright);

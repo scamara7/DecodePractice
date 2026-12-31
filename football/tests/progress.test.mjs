@@ -52,7 +52,7 @@ test('a goal is his in the moment he reaches it, he hears of it, and it counts o
   const heard = [], sim = game(9), app = { session: { sim, card: null }, trials: {}, ui: { toast: (t) => heard.push(t) }, bus: { emit() {} } }, P = new Progress(app), plain = newCareer(), C = new Count(sim, 0); let mid = 0; P.S = newCareer(); P.begin();
   run(sim, (ev) => { for (const e of ev) { P.event(e); C.event(e); } C.tick(); P.tick(); if (sim.game.phase !== 'final') mid = Object.keys(P.S.got).length; });
   const r = add(plain, C.end(), { level: 'rookie' }); assert.ok(mid >= 1, 'something before the end'); assert.deepEqual(Object.keys(P.S.got).sort(), Object.keys(plain.got).sort()); assert.equal(P.S.xp, plain.xp); assert.equal(P.report.xp, r.xp); assert.equal(P.report.goals.length, r.goals.length); assert.equal(P.report.from.level, 1); assert.deepEqual(P.report.to, r.to);
-  assert.ok(heard.length && heard.length <= mid && heard.every((t) => /^Goal reached: \w/.test(t) && t.length < 34), heard.join(', '));
+  assert.ok(heard.length && heard.length <= mid && heard.every((t, i) => t.startsWith(`Goal ${i + 1} of 40: `) && t.length < 36), heard.join(', '));
 });
 test('what a new level brings is worn at once, until he chooses for himself', () => {
   const P = new Progress({}), S = P.S = newCareer(), earn = (xp) => P.pay(addStars(S, xp / 40, 0, 0)); earn(400); assert.equal(P.level.level, 2); assert.equal(P.worn('finish'), 'matte'); assert.equal(P.report.gifts[0].on, true);

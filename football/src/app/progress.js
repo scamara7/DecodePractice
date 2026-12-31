@@ -1,6 +1,6 @@
 // His career on this device: what he has done in every game he has played himself, the goals he has reached, his level, and what he wears of
 // all that he has earned (src/football/goals.js knows the rules). The pages read this object as model.progress.
-import { Count, GIFTS, add, addStars, addTitle, both, early, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
+import { Count, GIFTS, GOALS, add, addStars, addTitle, both, early, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
 import { pickKits } from '../football/uniforms.js';
 import { safeStore } from '../input/bindings.js';
 
@@ -50,7 +50,7 @@ export class Progress {
   /** After every play: what he has reached with it is his at once, and he hears of it as soon as the big word is out of the picture. */
   whistle(C, g, card) {
     if (g.phase === 'live') { this.due = true; return; } const dead = g.phase === 'dead'; if (this.due && (!dead || g.phaseT > 0.3)) { this.due = false; const r = early(this.S, C.r); if (r.goals.length) { this.pay(r); this.news.push(...r.goals); } }
-    if (!this.news.length || g.phaseT < (!dead ? 0.4 : card?.tone === 'big' ? 3.2 : 0.9)) return; for (const x of this.news) this.app.ui?.toast(`Goal reached: ${x.name}`, 3); this.news.length = 0; this.app.bus.emit('sound', { name: 'select', rate: 1.5 });
+    if (!this.news.length || g.phaseT < (!dead ? 0.4 : card?.tone === 'big' ? 3.2 : 0.9)) return; const n = Object.keys(this.S.got).length - this.news.length; this.news.forEach((x, i) => this.app.ui?.toast(`Goal ${n + i + 1} of ${GOALS.length}: ${x.name}`, 3)); this.news.length = 0; this.app.bus.emit('sound', { name: 'select', rate: 1.5 });
   }
   /** Stars from a situation. */
   stars(fresh, all, days) { this.pay(addStars(this.S, fresh, all, days)); }

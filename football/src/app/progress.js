@@ -1,6 +1,6 @@
 // His career on this device: what he has done in every game he has played himself, the goals he has reached, his level, and what he wears of
 // all that he has earned (src/football/goals.js knows the rules). The pages read this object as model.progress.
-import { Count, GIFTS, add, addStars, addTitle, both, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
+import { Count, GIFTS, add, addStars, addTitle, both, early, giftOf, join, levelOf, near, newCareer } from '../football/goals.js';
 import { pickKits } from '../football/uniforms.js';
 import { safeStore } from '../input/bindings.js';
 
@@ -9,7 +9,7 @@ function read() {
   const S = newCareer(); try { const v = JSON.parse(store?.getItem(KEY) || 'null'); if (v?.v === S.v) for (const k in S) if (typeof v[k] === typeof S[k] && v[k] !== null) S[k] = v[k]; } catch { /* he begins again */ } return S;
 }
 export class Progress {
-  constructor(app) { this.app = app; this.S = read(); this.count = null; this.report = null; this.held = null; this.version = 0; }
+  constructor(app) { this.app = app; this.S = read(); this.count = null; this.report = null; this.held = null; this.news = []; this.due = false; this.version = 0; }
   get level() { return levelOf(this.S.xp); }
   /** What he has earned so far, and what comes next: [{ level, kind, id, name, has }]. */
   get gifts() { const { level } = this.level; return GIFTS.map((g) => ({ ...g, has: g.level <= level })); }
@@ -40,12 +40,17 @@ export class Progress {
 
   // ---------------------------------------------------------------- while he plays
   /** from: what was counted before the page was closed in the middle of it. */
-  begin(from = null) { const { sim } = this.app.session, u = sim.settings.user; this.report = null; this.held = null; this.count = u === null || sim.settings.practice ? null : new Count(sim, u, from); this.show(); }
+  begin(from = null) { const { sim } = this.app.session, u = sim.settings.user; this.report = null; this.held = null; this.news.length = 0; this.count = u === null || sim.settings.practice ? null : new Count(sim, u, from); this.show(); }
   leave() { this.count = null; this.held = null; }
   event(e) { this.count?.event(e); }
   tick() {
-    const C = this.count; if (!C) return; C.tick(); if (this.app.session.sim.game.phase !== 'final') return; this.count = null;
-    this.pay(add(this.S, C.end(), { part: !!this.app.trials.on, level: this.app.session.sim.settings.difficulty }));
+    const C = this.count; if (!C) return; C.tick(); const { sim, card } = this.app.session, g = sim.game; if (g.phase !== 'final') return this.whistle(C, g, card); this.count = null; this.news.length = 0;
+    this.pay(add(this.S, C.end(), { part: !!this.app.trials.on, level: sim.settings.difficulty }));
+  }
+  /** After every play: what he has reached with it is his at once, and he hears of it as soon as the big word is out of the picture. */
+  whistle(C, g, card) {
+    if (g.phase === 'live') { this.due = true; return; } const dead = g.phase === 'dead'; if (this.due && (!dead || g.phaseT > 0.3)) { this.due = false; const r = early(this.S, C.r); if (r.goals.length) { this.pay(r); this.news.push(...r.goals); } }
+    if (!this.news.length || g.phaseT < (!dead ? 0.4 : card?.tone === 'big' ? 3.2 : 0.9)) return; for (const x of this.news) this.app.ui?.toast(`Goal reached: ${x.name}`, 3); this.news.length = 0; this.app.bus.emit('sound', { name: 'select', rate: 1.5 });
   }
   /** Stars from a situation. */
   stars(fresh, all, days) { this.pay(addStars(this.S, fresh, all, days)); }

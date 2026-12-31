@@ -47,7 +47,7 @@ export const PARTS = [{ id: 'run', name: 'Run' }, { id: 'throw', name: 'Throw' }
 export const GOALS = [
   goal('run', 'long15', 'Through the hole', 'Run for 15 yards on one play', 15, best('long'), 60), goal('run', 'truck1', 'Right through him', 'Run a man over, or keep him off with your arm', 1, best('trucks'), 60),
   goal('run', 'broken3', 'Three of them', 'Break three tackles in one run', 3, best('brokenOne'), 150), goal('run', 'hurdle1', 'Over the top', 'Hurdle a tackler', 1, best('hurdles'), 150), goal('run', 'ankles1', 'Broken ankles', 'Make a man fall with a juke or a spin', 1, best('ankles'), 150),
-  goal('run', 'long40', 'Gone', 'Run for 40 yards on one play', 40, best('long'), 200), goal('run', 'speed21', 'Twenty-one miles an hour', 'Reach 21 mph with the ball', 21, best('speed'), 200), goal('run', 'rush150', 'All day long', '150 yards on the ground in one game', 150, best('rush'), 250),
+  goal('run', 'long40', 'Gone', 'Run for 40 yards on one play', 40, best('long'), 200), goal('run', 'speed21', 'Track speed', 'Reach 21 mph with the ball', 21, best('speed'), 200), goal('run', 'rush150', 'All day long', '150 yards on the ground in one game', 150, best('rush'), 250),
 
   goal('throw', 'td1', 'Six points', 'Throw a touchdown', 1, best('tdPass'), 60), goal('throw', 'hands5', 'Everybody eats', 'Throw to five different men in one game', 5, best('hands'), 100), goal('throw', 'air30', 'Let it fly', 'Complete a throw of 30 yards through the air', 30, best('air'), 100),
   goal('throw', 'streak10', 'Ten in a row', 'Complete ten throws in a row', 10, best('streak'), 150), goal('throw', 'tdpass3', 'Three of them count', 'Throw three touchdowns in one game', 3, best('tdPass'), 150), goal('throw', 'catch50', 'Catch and run', 'A catch that goes for 50 yards', 50, best('catch'), 200),
@@ -81,16 +81,19 @@ export const giftOf = (kind, id) => GIFTS.find((g) => g.kind === kind && g.id ==
 
 /** What one game is worth, in points: [what, how many]. */
 const some = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`, worth = (r) => [[r.won ? 'Won' : 'Played', r.won ? 120 : 40], [some(r.yards, 'yard'), Math.round(Math.max(0, r.yards) / 2)], [some(r.td, 'touchdown'), r.td * 25], [some(r.sacks + r.takes, 'stop'), (r.sacks + r.takes) * 20], [some(r.broken, 'broken tackle'), r.broken * 5]].filter((x) => x[1] > 0);
-/** Goals he has reached now and not before: into the books, and out as a list. */
-function reach(S) { const L = GOALS.filter((g) => !S.got[g.id] && g.v(S) >= g.n); for (const g of L) { S.got[g.id] = S.games || 1; S.xp += g.xp; } return L; }
+/** The numbers of a game on top of all the others: sums, records, the plays he has called. */
+function enter(S, r) { for (const k in r) if (typeof r[k] === 'number') { S.all[k] = (S.all[k] || 0) + r[k]; S.best[k] = max(S.best[k] ?? -99, r[k]); } for (const k in r.calls) S.calls[k] = (S.calls[k] || 0) + r.calls[k]; return S; }
+/** Goals he has reached by these numbers and not before: into the books, and out as a list. */
+function reach(S, by) { const L = GOALS.filter((g) => !S.got[g.id] && g.v(by) >= g.n); for (const g of L) { S.got[g.id] = S.games || 1; S.xp += g.xp; } return L; }
 /** Points for something: { xp, parts, goals, from, to, gifts }. */
-function pay(S, parts) { const was = S.xp, from = levelOf(was); S.xp += parts.reduce((s, x) => s + x[1], 0); const goals = reach(S), to = levelOf(S.xp); return { xp: S.xp - was, parts, goals, from, to, gifts: GIFTS.filter((g) => g.level > from.level && g.level <= to.level) }; }
+function pay(S, parts, by = S) { const was = S.xp, from = levelOf(was); S.xp += parts.reduce((s, x) => s + x[1], 0); const goals = reach(S, by), to = levelOf(S.xp); return { xp: S.xp - was, parts, goals, from, to, gifts: GIFTS.filter((g) => g.level > from.level && g.level <= to.level) }; }
 /** One game (or a situation: part) goes into the books. r = Count.end(). */
 export function add(S, r, { part = false, level = '' } = {}) {
-  for (const k in r) if (typeof r[k] === 'number') { S.all[k] = (S.all[k] || 0) + r[k]; S.best[k] = max(S.best[k] ?? -99, r[k]); } for (const k in r.calls) S.calls[k] = (S.calls[k] || 0) + r.calls[k];
-  if (!part) { S.games++; if (r.won) { S.won++; S.run++; S.runBest = max(S.runBest, S.run); if (level === 'pro' || level === 'allpro' || level === 'real') S.pro++; if (level === 'allpro' || level === 'real') S.allpro++; } else if (r.by < 0) { S.lost++; S.run = 0; } }
+  enter(S, r); if (!part) { S.games++; if (r.won) { S.won++; S.run++; S.runBest = max(S.runBest, S.run); if (level === 'pro' || level === 'allpro' || level === 'real') S.pro++; if (level === 'allpro' || level === 'real') S.allpro++; } else if (r.by < 0) { S.lost++; S.run = 0; } }
   return pay(S, part ? worth(r).slice(1).map(([w, n]) => [w, Math.round(n / 2)]).filter((x) => x[1]) : worth(r));
 }
+/** In the middle of a game: what he has reached with the count so far (r) is his at once. The game itself goes into the books when it is over. */
+export const early = (S, r) => pay(S, [], enter({ ...S, all: { ...S.all }, best: { ...S.best }, calls: { ...S.calls } }, r));
 /** Stars from a situation: how many new ones, how many he has in all, and his days in a row. */
 export function addStars(S, fresh, stars, days) { S.stars = stars; S.days = max(S.days, days); return pay(S, fresh ? [[`${fresh} star${fresh > 1 ? 's' : ''}`, fresh * 40]] : []); }
 /** The championship. */

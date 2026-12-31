@@ -51,8 +51,8 @@ export class Show {
     if (lensCost(d.p.x, d.p.y, d.p.z, this.put(this.box.hero, this.hero), this.bodies(), this.hero) > 1.6) { if ((this.blocked += dt) > 0.35) { this.blocked = 0; this.close(this.hero, L.az); } } else this.blocked = 0;
   }
   endScene(wipe) { const S = this.scene; if (!S || S.leaving) return; const f = () => { if (this.scene === S) this.scene = null; S.done?.(); }; if (wipe) { S.leaving = true; this.wipe(f); } else f(); }
-  /** A man on his own, waist up to head to toe, with his name under him. */
-  close(id, avoid = null) { const d = this.app.director; this.hero = id; const L = this.portrait(id, avoid); if (!L) return d.go('aerial', { cut: true, force: true }); const tall = this.app.width < this.app.height; L.sx = tall ? 0 : 0.2; L.sy = tall ? 0.1 : 0.02; L.fov = lensFor(tall ? 0.56 : 0.95, L.r); d.go('hero', { cut: true, force: true, look: L }); }
+  /** A man on his own, waist up to head to toe, with his name under him. near: more of him, higher up, because a page of words lies over his legs. */
+  close(id, avoid = null, near = this.scene?.name === 'mission') { const d = this.app.director; this.hero = id; const L = this.portrait(id, avoid); if (!L) return d.go('aerial', { cut: true, force: true }); const tall = this.app.width < this.app.height; L.sx = tall ? 0 : 0.2; L.sy = tall ? near ? 0.24 : 0.1 : 0.02; L.fov = lensFor(tall ? near ? 0.92 : 0.56 : near ? 1.25 : 0.95, L.r); d.go('hero', { cut: true, force: true, look: L }); }
   /** Of a team's better players, the one whose face the cameras can get at now. */
   bestFace(team) {
     const s = this.app.session.sim, top = starsOf(s, team, 6); let best = -1, cost = 1e9;
@@ -72,6 +72,8 @@ export class Show {
     const star = (t) => ({ dur: 2.5, start: () => { const id = this.bestFace(t); if (id < 0) return; this.scene.air = { ...lower(s, id), skip: true }; this.close(id); } });
     this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [note, home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => { app.world.react?.('entrance', { team: 0 }); this.sweep(0.6); } }, star(1), star(0)].filter(Boolean));
   }
+  /** One situation instead of a game: he who has to do it, and what it is (src/ui/mission.js). (A moment later: before the men stand no lens can find a free place.) */
+  mission(M) { this.play('mission', [{ dur: 0.1, start: () => this.sweep(0.6) }, { dur: 8, start: () => { const id = this.bestFace(M.away ? 1 : 0); if (id >= 0) this.close(id); else this.sweep(0.6); } }]); }
   closing() {
     const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
     // (after a quick game the man who decided it stands on the page that follows)
@@ -101,7 +103,7 @@ export class Show {
     const now = g.phase === 'playcall' ? stakes(s) : null; if (now && this.stake !== `${D.length}${now.line}`) { this.stake = `${D.length}${now.line}`; this.strip = now; this.stripT = 7; }
     if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
     if (g.phase === 'playcall' && this.seenNo !== g.playNo) { this.seenNo = g.playNo; const c = this.app.session.card, w = c && c.who; if (w && !(this.strip && this.stripT > 0) && (c.yards >= 7 || c.tone === 'big' || w.team !== s.play.offTeam)) { this.strip = { type: 'strip', team: w.team, num: w.num, last: w.name, name: w.name, line: w.line }; this.stripT = 4.5; } } // he did something: what he has done today
-    if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; this.closing(); }
+    if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; if (!this.app.trials.on) this.closing(); }
   }
   /** Full-width stripes, and the picture changes behind them. */
   wipe(change, hold) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f, hold); else f(); }

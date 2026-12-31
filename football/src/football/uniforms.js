@@ -1,6 +1,7 @@
 // Which uniforms go on the field together. Two teams must be told apart at a glance: by a phone in the sun and by eyes that do
 // not see red and green. So lightness counts most, and the trousers and helmets help a little.
 export const KITS = ['home', 'away', 'alt'];
+export const EARNED = ['dark', 'white', 'old', 'gold']; // every team has them, and whoever plays has to earn them (goals.js)
 export const KIT_LABEL = { home: 'Home', away: 'Away', alt: 'Alternate' };
 
 const cache = new Map();
@@ -22,7 +23,7 @@ export const clash = (home, homeKit, away, awayKit) => contrast(home.uniforms[ho
  * stands, the other one changes if the two are hard to tell apart.
  */
 export function pickKits(home, away, want = [null, null], last = 0) {
-  const ok = (k) => (KITS.includes(k) ? k : null), kits = [ok(want[0]) || 'home', ok(want[1]) || 'away'];
+  const ok = (k) => (KITS.includes(k) || EARNED.includes(k) ? k : null), kits = [ok(want[0]) || 'home', ok(want[1]) || 'away'];
   if (!clash(home, kits[0], away, kits[1])) return kits;
   const other = 1 - last, team = other ? away : home, mine = (last ? away : home).uniforms[kits[last]];
   const order = other ? ['away', 'home', 'alt'] : ['home', 'away', 'alt'], best = order.find((k) => contrast(team.uniforms[k], mine) >= ENOUGH) || order.reduce((a, b) => (contrast(team.uniforms[b], mine) > contrast(team.uniforms[a], mine) ? b : a));

@@ -9,6 +9,7 @@ import { weekName } from '../../football/season.js';
 import { readySetup } from './teams.js';
 import { kickoffOf, setupLine, record } from '../setup.js';
 import { dailyTile } from './daily.js';
+import { levelChip } from './card.js';
 
 const BALL = 'Your ball at the 25';
 export function createTitle(env, bus, nav) {
@@ -24,7 +25,7 @@ export function createTitle(env, bus, nav) {
       ${tile('practice', 'Practice', 'cone')}${tile('school', 'School', 'board')}${tile('films', 'Films', 'film')}${tile('settings', 'Settings', 'dials')}
     </nav></section>`);
   const r = refs(el), line = textCell(r.line), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null;
-  if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
+  const chip = levelChip(); el.append(chip.el); if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
   r.play.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); bus.emit('startGame', { ...kickoffOf(readySetup(nav, last)), userTeam: nav.setup.user, quick: true }); });
   r.bill.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); nav.show('teams', { quick: true }); });
   /** Who plays whom, in their colours: his team on the left. */
@@ -44,7 +45,7 @@ export function createTitle(env, bus, nav) {
     progress(f, text) { r.play.style.setProperty('--p', f.toFixed(3)); if (el.classList.contains('waits')) line(`${text}...`); },
     /** One tap goes on where the last season stands. */
     update(m) {
-      if (!rated && m.ratings) { rated = m.ratings; draw(); } day?.update?.(m);
+      if (!rated && m.ratings) { rated = m.ratings; draw(); } day?.update?.(m); chip.update(m);
       const s = m.career?.latest; season(!s ? 'Fourteen weeks' : s.live ? 'Your game is waiting' : s.vs ? `${weekName(s.week)} ${s.home ? 'against' : 'at'} ${TEAM[s.vs].city}` : `${TEAM[s.user].city} ${s.rec}. ${s.phase === 'regular' || s.phase === 'playoffs' ? weekName(s.week) : 'Off-season'}`);
     },
   };

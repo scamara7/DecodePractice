@@ -218,7 +218,7 @@ function dive(e, mv, M) {
     M.low = 0.9; M.drive = 1.1;
     if (mv.t > 0.08) {
       mv.stage = 1;
-      const s = speedOf(e), add = clamp(9.2 - s, 0, 0.9);
+      const s = speedOf(e), add = clamp(9 - s, 0, 0.6);
       e.v.x += mv.fx * add; e.v.z += mv.fz * add; e.v.y = 1.7; e.p.y = 0.001; setState(e, 'air');
     }
   }
@@ -237,7 +237,7 @@ function reachOut(e, mv, M) { M.low = 0.5; M.top = 0.93; carryOf(e).reach = clam
 /** Feet touch the ground again with a move still running. */
 export function landed(e) {
   const mv = e.mv;
-  if (mv.name === 'dive') { setState(e, 'down'); e.mv = null; return; }
+  if (mv.name === 'dive') { e.mv = null; e.belly = true; return; }                    // chest and elbows first: from here on the ground does with him what it does with a body (src/sim/tackle.js)
   if (mv.name === 'jumpcut') { e.balance = Math.max(0.5, e.balance + 0.12); e.gait.foot = mv.side; e.gait.phase = 0; dig(e, 0.2, 0.9); }
 }
 

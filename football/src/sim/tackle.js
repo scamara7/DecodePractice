@@ -48,8 +48,8 @@ export function stepTackles(sim, dt) {
   for (const e of sim.players) if (e.holds && e.holds.length) held(sim, e, dt);
   // a man who left his feet for a tackle and got nothing lands on his chest
   if (live) for (const d of sim.players) if (d.act && d.act.name === 'tackleDive' && d.act.t > 0.24 && d.p.y <= 0 && !d.hold && !d.body && d.state === 'up') { d.lunge = null; fall(sim, d); beaten(sim, d, true); }
-  // so does one who has thrown himself after a pass, with the ball in his hands or without it
-  for (const e of sim.players) if (e.act && e.act.name === 'diveCatch' && e.act.t > 0.3 && e.p.y <= 0.02 && !e.body && e.onField && (e.state === 'up' || e.state === 'air')) { makeBody(sim, e); setState(e, 'falling'); e.hurry = 1.0; brace(e.body, e); }
+  // so does one who has thrown himself after a pass, with the ball in his hands or without it, and one who dives with it
+  for (const e of sim.players) if (e.belly) { e.belly = false; if (!e.body && e.onField) land(sim, e, 0.25); }
   // everyone on his feet has to stay there
   for (const e of sim.players) if (e.onField && !e.body && e.state !== 'down' && e.p.y <= 0) { if (stepBalance(e, dt, sim.env)) fall(sim, e); else if (e.save && e.save.t === 0) sim.emit('save', { by: e.id }); }
   bodies(sim, dt);
@@ -331,7 +331,7 @@ export function makeBody(sim, e) {
   if (sim.animate && e.anim) { const dx = clamp(e.p.x - e.anim.px, -0.3, 0.3), dz = clamp(e.p.z - e.anim.pz, -0.3, 0.3); for (let i = 0; i < _w1.p.length; i += 3) { _w1.p[i] -= dx; _w1.p[i + 2] -= dz; } } // (his legs have carried him through this tick already, and now his body does it once more)
   b.start(e, _w1, e.v);
   const h = 0.56 * e.height; for (let i = 0; i < 13; i++) { const y = b.X[i * 3 + 1] / h; b.V[i * 3] += e.tipV.x * y; b.V[i * 3 + 2] += e.tipV.z * y; b.O[i * 3] += e.tipV.z / h; b.O[i * 3 + 2] -= e.tipV.x / h; }
-  e.body = b; e.hands.L.w = e.hands.R.w = 0; e.lunge = null; e.mv = null; e.guard = null; if (e.engaged) release(e); return b;
+  e.body = b; e.flat = e.belly = false; e.hands.L.w = e.hands.R.w = 0; e.lunge = null; e.mv = null; e.guard = null; if (e.engaged) release(e); return b;
 }
 function lean(W, e) {
   const x = e.tip.x, z = e.tip.z, l = hypot2(x, z); if (l < 0.02) return; const a = Math.atan2(l, 0.56 * e.height), s = Math.sin(a), c = Math.cos(a), nx = x / l, nz = z / l;
@@ -340,6 +340,11 @@ function lean(W, e) {
   for (let i = 0; i < W.q.length; i += 4) { const bx = W.q[i], by = W.q[i + 1], bz = W.q[i + 2], bw = W.q[i + 3]; W.q[i] = aw * bx + ax * bw - az * by; W.q[i + 1] = aw * by - ax * bz + az * bx; W.q[i + 2] = aw * bz + az * bw + ax * by; W.q[i + 3] = aw * bw - ax * bx - az * bz; }
 }
 
+/** Laid out flat and coming down: chest, elbows and knees take the ground, pads and facemask dig into it. */
+function land(sim, e, fell) {
+  makeBody(sim, e); const b = e.body, v = Math.sqrt(2 * 9.81 * fell); for (let i = 0; i < 13; i++) { b.V[i * 3] = e.v.x; b.V[i * 3 + 1] = -v; b.V[i * 3 + 2] = e.v.z; b.O[i * 3] = b.O[i * 3 + 1] = b.O[i * 3 + 2] = 0; }
+  b.rub = 2.4; b.flat = true; setState(e, 'falling'); e.hurry = 1.0; brace(b, e);
+}
 /** Lost his balance with nobody holding him. */
 function fall(sim, e) {
   if (e.hasBall && e.holds && e.holds.length) return drop(sim, e, 'balance');
@@ -459,7 +464,7 @@ function untangle(sim, dt) {
 }
 /** Knee, elbow, back or helmet on the grass with the ball in his hands. */
 function groundedCarrier(sim, e, b) {
-  const touched = e.fellBy >= 0 || (e.touched !== undefined && sim.t - e.touched < 1.2) || b.t > 0.7; if (!touched) return;
+  const touched = e.fellBy >= 0 || (e.touched !== undefined && sim.t - e.touched < 1.2) || b.flat || b.t > 0.7; if (!touched) return; // (whoever throws himself down with the ball is down where he lands)
   setState(e, 'down'); const by = e.fellBy >= 0 ? e.fellBy : e.touchedBy ?? -1, ahead = e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir;
   // forward progress: the spot is as far as he got before they drove him back
   const arm = b.X[(e.ai.ballArm === 'L' ? PART.foreL : PART.foreR) * 3 + 2] * ahead + 0.12, at = Math.max(e.p.z * ahead, Math.min(arm, e.p.z * ahead + 0.9)); // the ball counts, not his belt

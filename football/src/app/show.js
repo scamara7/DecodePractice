@@ -9,17 +9,16 @@ import { lower, driveSummary, quarterBreak, playerOfGame, starsOf } from './airt
 import { INK } from './paint.js';
 import { stakes } from './coach.js';
 import { Replay } from './film.js';
-import { honour } from '../football/ai/after.js';
+import { honour, cardAt, CARD, SOLO } from '../football/ai/after.js';
+export { cardAt, CARD };
 
 const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 
 const AHEAD = [0.5, 1.1];
 /** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
-export const CARD = 0.25, FACE = 2.1;
+export const FACE = 2.1;
 /** The man a pass was meant for (nobody, when it was thrown away). */
 const meant = (sim) => { const t = sim.play.thrown; return t && !t.away && t.to >= 0 ? sim.players[t.to] : null; };
-/** Until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
-export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
 /** A television, not a phone on its side. */
 const big = (app) => app.width > app.height && app.height >= 520;
 export class Show {
@@ -193,7 +192,7 @@ export class Show {
       if (d.shot === 'run' || d.shot === 'air') return undefined; // the ball is on the ground: stay with it
       return d.go(base);
     }
-    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + 0.85 : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
+    const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + SOLO : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
     if (td && !fixed && !this.wiping && g.phaseT > card + 3.4 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
     if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
       const cut = app.session.facts?.breakup ?? -1, m = meant(sim); this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : m ? (cut >= 0 && sim.players[cut].team === user ? cut : m.id) : -1; if (this.hero >= 0) d.go('pile'); } return undefined; } // a pass nobody caught: the man it was meant for, or our own man who got a hand on it

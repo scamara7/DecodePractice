@@ -22,15 +22,15 @@ export function prance(sim, c) {
   c.ai.strut = free;
 }
 
-const WAIT = { draw: 0.85, power: 0.16, counter: 0.36, split: 0.14, sneak: 9 };
+const WAIT = { draw: 0.85, power: 0.16, counter: 0.25, split: 0.14, sneak: 9 };
 /** The way to the ball. look = what he shows: a real run, or a fake of one. Returns how far he is from the quarterback's hands. */
 function mesh(sim, e, qb, look, hole) {
   const play = sim.play, scheme = look.scheme, wait = WAIT[scheme] ?? 0.1, s = -play.dir * Math.sign(hole || 1);
   if (scheme === 'sneak') { seek(e, qb.p.x, qb.p.z - play.dir * 1.1, 4); return 9; }            // he gets behind the pile and pushes
   if (play.t < wait) { if (scheme === 'counter' && play.t > 0.08) seek(e, e.p.x - s, e.p.z + play.dir * 0.25, 2.6); else hold(e, play.dir > 0 ? 0 : Math.PI); return 9; }
   // from the gun he crosses in front of the quarterback, from under centre he comes past him on the side of the run
-  const gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : 0.42 * s, z = gun ? 0.42 : 0.1; if (!gun) e.ai.deep = true;
-  const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : look.option ? 5.2 : 5.4);
+  const gun = Math.abs(e.p.z - qb.p.z) < 1.4 && !e.ai.deep, across = !gun && scheme === 'counter', x = gun ? Math.sign(e.p.x - qb.p.x || -s) * 0.38 : across ? -0.2 * s : 0.42 * s, z = gun ? 0.42 : across ? 0.8 : 0.1; if (!gun) e.ai.deep = true; // after the false step he comes back across in front of him
+  const d = seek(e, qb.p.x + x, qb.p.z + play.dir * z, scheme === 'outsideZone' ? 5.8 : across ? 5.8 : look.option ? 5.2 : 5.4);
   eyes(e, qb.p.x + s * 3, 1.3, qb.p.z + play.dir * 6); return d;
 }
 export function handoffBrain(sim, e) {

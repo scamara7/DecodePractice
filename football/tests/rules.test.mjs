@@ -8,6 +8,8 @@ import { setKick } from '../src/football/special.js';
 import { endgame, pace, stops, fourth } from '../src/football/decide.js';
 import { deadFoul, flag } from '../src/football/flags.js';
 import { YD, FIELD } from '../src/core/units.js';
+import { throwBall } from '../src/sim/play-ball.js';
+import { scenario } from '../src/football/scenario.js';
 
 const S = (o) => ({ kind: 'scrimmage', down: 1, spot: 40, line: 50, ...o });
 const is = (n, o) => { for (const k in o) assert.deepEqual(n[k], o[k], `${k}: ${JSON.stringify(n)}`); };
@@ -96,4 +98,14 @@ test('the user is asked about a penalty against the other team, the computer ans
   const s = new Sim({ seed: 4, settings: { quarterLen: 900, user: 0, auto: false } }), g = s.game; g.choice = null; g.quarter = 1; g.possession = 0; g.down = 2; g.openDrive(40); at(g, 40); g.up = null; g.playCall(); g.callPlay('O', 'stick'); let i = 0; while (g.phase !== 'presnap' && i++ < 400) s.step();
   while (g.phase === 'presnap') g.snap(); assert.equal(g.phase, 'live'); for (i = 0; i < 20; i++) s.step(); const d = s.players.find((e) => e.side === 'D'); g.flag = null; flag(g, 'defHolding', d.id); g.whistle('incomplete', s.play.losZ);
   assert.ok(g.choice && g.choice.options.length === 2); assert.ok(g.choose('accept')); assert.equal(g.up.first, true); assert.equal(g.result.why, 'penalty');
+});
+test('a ball caught over a line is caught by nobody, a step inside it counts', () => {
+  const at = (dx, dz) => { // the first receiver stands so far over the sideline or the back line, and the ball comes to his chest
+    let last = null; for (let seed = 1; seed <= 6; seed++) {
+      const s = scenario({ seed, off: 'hitches', def: 'prevent', spot: 97, toGo: 3 }), g = s.game; while (g.phase === 'presnap') g.snap(); for (let i = 0; i < 40; i++) s.step(); const r = s.slot('X'), q = s.players[s.play.qb]; s.takeEvents(); for (const e of s.defense()) { e.p.x *= 0.1; e.p.z = s.play.losZ; }
+      r.p.x = dx === null ? 0 : FIELD.HALF_W + dx; r.p.z = s.play.dir * (dz === null ? FIELD.GOAL_Z + 4 : FIELD.END_Z + dz); r.v.x = r.v.z = 0; q.p.x = r.p.x - Math.sign(r.p.x || 1) * 6; q.p.z = r.p.z - s.play.dir * 8; q.hasBall = false; s.ball.p.x = q.p.x; s.ball.p.z = q.p.z; throwBall(s, q, { x: r.p.x, y: r.height * 0.75, z: r.p.z }, 17, { to: r.id });
+      for (let i = 0; i < 60 && g.phase === 'live'; i++) { r.v.x = r.v.z = 0; s.step(); } const E = s.takeEvents(); if (E.some((e) => e.type === 'incomplete' && e.out)) last = 'out'; else if (g.result?.why === 'touchdown') last = 'touchdown'; else continue; return last;
+    } return last;
+  };
+  assert.equal(at(null, 0.4), 'out'); assert.equal(at(0.5, null), 'out'); assert.equal(at(null, -1), 'touchdown');
 });

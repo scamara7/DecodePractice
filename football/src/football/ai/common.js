@@ -80,7 +80,7 @@ export function seen(sim, c, lag) {
  * the goal line he is after (up = +1 or -1 along z) and cannot leave the field. wait = seconds until he gets going: a man
  * who has to stop for the ball and turn round gives everybody that much time. most = he looks no further ahead than this.
  */
-const CUT = globalThis.CUT = { to: 0.14, away: 0.045 };
+const CUT = { to: 0.14, away: 0.045 };
 export function cutOff(e, c, up, out = {}, top = 0, early = 0, wait = 0, bend = null, most = 99) {
   const toward = (e.p.x - c.p.x) * c.v.x > 0, b0 = bend ?? (toward ? CUT.to : CUT.away); // running at him he turns up soon, running away from him he keeps going until the sideline stops him
   const s0 = hypot2(c.v.x, c.v.z); let s = Math.max(wait ? 1.6 : 3.5, s0), dx = c.v.x / s, dz = c.v.z / s, x = c.p.x, z = c.p.z, t = wait; const h = 0.12;

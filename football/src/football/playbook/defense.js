@@ -110,8 +110,8 @@ function mirrored(assign, map) {
 /** A man next to the tackle, close enough to block. */
 export const attached = (a) => !!a && a.pos !== 'WR' && a.d > -2.6 && Math.abs(a.u) < 7.4;
 
-/** Eleven defenders with spot, stance and a resolved assignment. */
-export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
+/** Eleven defenders with spot, stance and a resolved assignment. goal: yards from the ball to the goal line they defend. */
+export function alignDefense(call, off, { roomL = 26, roomR = 26, goal = 99 } = {}) {
   const cnt = countReceivers(off), out = {}, taken = new Set(), strong = cnt.R.length >= cnt.L.length ? 1 : -1, people = personnelOf(call, off), pos = { ...POS, ...PEOPLE[people] };
   const slots = [...cnt.L.slice(1), ...cnt.R.slice(1)].filter((s) => s !== 'Y' || off.Y.pos === 'WR').sort((a, b) => Math.abs(off[b].u) - Math.abs(off[a].u)), nb = slots.length ? off[slots[0]] : null, tight = ['X', 'Y', 'Z', 'H'].filter((s) => attached(off[s])), teL = tight.some((s) => off[s].u < 0), teR = tight.some((s) => off[s].u > 0);
   const nbSide = Math.sign(nb ? nb.u : people === 'base' && (teL !== teR) ? (teR ? 1 : -1) : -strong) || 1;
@@ -169,5 +169,7 @@ export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
   // underneath zones go from left to right to whoever stands there; nobody crosses the field to find his
   const at = (a) => ZONES[a.zone].u * (a.side || 1), from = (s) => out[s].u * (s[0] === 'D' ? 0.4 : 1), under = Object.keys(out).filter((s) => { const a = out[s].assign; return a.do === 'zone' && !ZONES[a.zone].deep && s !== 'CB1' && s !== 'CB2'; }).sort((p, q) => from(p) - from(q)), zones = under.map((s) => out[s].assign).sort((p, q) => at(p) - at(q));
   under.forEach((s, i) => { out[s].assign = zones[i]; });
+  // the nearer the goal line, the less grass there is to guard: the safeties come up to it, corners stand on their men, linebackers step up
+  const near = Math.max(0, Math.min(1, (16 - goal) / 10)); if (near > 0 && people !== 'goal') for (const s in out) { const p = out[s], most = s === 'FS' || s === 'SS' ? Math.max(6, goal + 1.5) : s === 'NB' || s[0] === 'C' ? 7 - 4.2 * near : s[1] === 'L' ? 5 - 1.4 * near : 9; if (p.d > most) p.d = most; }
   return out;
 }

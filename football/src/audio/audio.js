@@ -120,7 +120,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   /** The referee switches his microphone on: "Holding, offense, number 67. Ten yard penalty. Repeat second down." */
   function referee() {
     const g = sim.game, p = g.lastFlag; if (!p || p === flagSeen) return; flagSeen = p; if (sim.settings.practice || !reel.index) return; const F = penalty(sim, p); if (!F) return;
-    const c = F.filter((k) => reel.find(k)); if (c.length < 2) return; const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0); quietUntil = T + 1.3 + s; later.push({ at: T + 1.3, c: { k: 's', c, g: c.map(() => 0.2), v: 1, b: 'horn' }, s });
+    const c = F.filter((k) => reel.seconds(k)); if (c.length < 2) return; const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0); quietUntil = T + 1.3 + s; later.push({ at: T + 1.3, c: { k: 's', c, g: c.map(() => 0.2), v: 1, b: 'horn' }, s });
   }
   const later = []; let quietUntil = 0;
 

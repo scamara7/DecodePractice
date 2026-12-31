@@ -30,18 +30,17 @@ async function sprite(ctx, name) {
   for (const k in BANK[name]) clips[k] = BANK[name][k].map(([s, d]) => [Math.max(0, s + shift), d]); return { buffer, clips };
 }
 
-/** The recorded voices: many minutes, so they stay packed and only the parts of the next sentence are decoded. The MP3 has frames of one
- *  size that do not lean on each other, so any run of them is a file of its own. voice.json: { file: { bytes, clips: { text: [frame, frames, lead, seconds] } } } */
+/** The recorded voices: ten minutes, so they stay packed and only the clips of the next sentence are decoded. The frames of these MP3 files do
+ *  not lean on each other, so any run of them is a file of its own. voice.json: { file: { words of the clip: [first byte, bytes, lead, seconds] } } */
 export class Reel {
-  constructor() { this.index = null; this.files = {}; this.ready = null; this.shift = undefined; this.keep = false; this.bufs = new Map(); }
-  load() { if (!VOICES) return Promise.resolve(); return (this.ready = this.ready || (async () => { const j = await (await fetch(url('voice.json'))).json(); await Promise.all(Object.keys(j).map(async (n) => { this.files[n] = await get(n + '.mp3'); })); this.index = j; })().catch(() => { this.ready = null; })); }
-  /** key is "file/text". */
-  find(key) { const i = key.indexOf('/'), F = this.index && this.index[key.slice(0, i)]; return F && F.clips[key.slice(i + 1)]; }
-  seconds(key) { const c = this.find(key); return c ? c[3] : 0; }
-  async cut(ctx, file, frame, frames) { const n = this.index[file].bytes; return decode(ctx, this.files[file].slice(frame * n, (frame + frames) * n)); }
+  constructor() { this.index = null; this.files = {}; this.ready = null; this.failed = false; this.shift = undefined; this.keep = false; this.bufs = new Map(); }
+  load() { if (!VOICES) return Promise.resolve(); return (this.ready = this.ready || (async () => { const j = await (await fetch(url('voice.json'))).json(), m = new Map(); await Promise.all(Object.keys(j).map(async (f) => { this.files[f] = await get(f + '.mp3'); for (const k in j[f]) m.set(k, [f, ...j[f][k]]); })); this.index = m; })().catch(() => { this.failed = true; })); }
+  /** Are they here, or on their way? */
+  get coming() { return VOICES && !this.failed; }
+  seconds(key) { const c = this.index && this.index.get(key); return c ? c[4] : 0; }
   async buffer(ctx, key) {
-    if (this.bufs.has(key)) return this.bufs.get(key); const c = this.find(key), file = key.slice(0, key.indexOf('/')); if (!c) return null;
-    if (this.shift === undefined) this.shift = this.cut(ctx, file, 0, 8).then(late, () => 0); const shift = await this.shift, b = await this.cut(ctx, file, c[0], c[1]), out = { b, at: Math.max(0, c[2] + shift), d: c[3] };
+    if (this.bufs.has(key)) return this.bufs.get(key); const c = this.index && this.index.get(key); if (!c) return null; const cut = ([f, at, n]) => decode(ctx, this.files[f].slice(at, at + n));
+    if (this.shift === undefined) this.shift = cut(this.index.get('click')).then(late, () => 0); const shift = await this.shift, b = await cut(c), out = { b, at: Math.max(0, c[3] + shift), d: c[4] };
     this.bufs.set(key, out); if (!this.keep && this.bufs.size > 60) this.bufs.delete(this.bufs.keys().next().value); return out;
   }
 }

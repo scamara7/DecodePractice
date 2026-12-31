@@ -58,6 +58,8 @@ stance          pre-snap stance name (see Stances)
 hands           { L:{x,y,z,w}, R:{x,y,z,w} } world IK targets with weights 0..1
 hasBall         stamina 0..1
 body            null, or the physical body while contact physics owns him (see Physics)
+lies  rise      how he lay when physics let go of him { front, low, hips, chest }; null, or his way up { clip, mirrored, t, rate, up, ... }
+gait  plant     the step he is in { foot, phase, rate, steps }; null, or the foot he digs in to cut or stop { side, t, dur, strength }
 anim            animator state (src/anim/motion.js)
 ai              scratch space for his brain, cleared every snap
 assign          his assignment this play (see Playbook)
@@ -67,7 +69,8 @@ assign          his assignment this play (see Playbook)
 
 Actions `act.name`: `snap throw pumpfake handoff takeHandoff pitch jukeL jukeR spinL spinR stiffarmL stiffarmR truck
 hurdle dive slide catch jumpCatch diveCatch swat tackle tackleDive hitstick passSet drive cutblock swimL swimR rip
-bull kick punt hold fairCatch celebrate* getupFront getupBack stumble signalTD signalFirst signalIncomplete
+bull kick punt hold fairCatch celebrate* getupFront getupFrontKnee getupFrontCrawl getupFrontTired
+getupBack getupBackKnee getupBackRoll pulledFront pulledBack stumble signalTD signalFirst signalIncomplete
 signalDead throwFlag`.
 
 Stances `stance`: `three (3-point) four two (2-point tackle) center qbUnder qbGun back wr slot te lb db safety
@@ -79,7 +82,8 @@ kicker punter holder official`.
 a blow he survives, which `motion.js` shows as a twist of the trunk and a whip of the head); `tackle.js` commit,
 lunge, contact, and then one of: wrap (`held`), hang on (`hangOn`: his whole body pulls at the runner, who stays on his feet), knocked off his feet
 (`blast`), run over (`trample`), a miss; the pile and getting up. Who hits instead of holding is decided three steps away (`thumps` in
-`src/football/ai/pursuit.js`, rating `hitPower`). `body.js` is the physical body of a man off his feet: 13 rigid parts with real
+`src/football/ai/pursuit.js`, rating `hitPower`). `rise.js` how a man gets up: one of seven recorded movements that fits how he lies, how heavy and
+tired he is and where nobody is in his way, and he is moved along it. `ground.js` keeps whoever lies, rises or stands by out of each other once physics has let go. `body.js` is the physical body of a man off his feet: 13 rigid parts with real
 masses, joints with limits and muscles, grips, contacts (XPBD, 7 substeps); `Ghost` stands in for a man still on his feet. `loose.js` how the ball gets
 out and the scramble for it. `impact.js` gives a hit its name from what the collision did, never from dice, and emits `impact`; `src/app/impact.js`
 makes the moment of it (time, lens, tag), `src/app/highlights.js` plans the replay, `src/render/angles.js` finds the place for the lens. `ball.js`
@@ -98,7 +102,8 @@ that is down stays down in the world (`plant`) and is let go with a real step, n
 absorbed at every step. **Block**: `grapple.js` lets both men trade blows, `apart` keeps two helmets out of one place, `engaged.past` is the outside of a
 double team. **After the whistle**: `winds` (he straightens up and runs it out), the clips come from `src/football/ai/after.js`. The picture changes 1.3 seconds
 after an ordinary play, so nobody waits lying down: the heap comes apart from the top (`untangle` in `tackle.js`), and whoever is on his knees or sits rises from
-there (`rise` starts his `stateT` further on, the clip begins at the same place). The library is written by
+there (`startRise` in `src/sim/rise.js`; `e.rise` says which recording and where in it he is, the animation only shows it). **Rhythm**: the drawn legs follow the
+simulated step (`e.gait`) closely only in a real cut; else within a sixth, so a man at full speed takes 4 to 4.6 steps a second as sprinters do. The library is written by
 `tools/motion/build.mjs` from mirrored motion capture and `tools/motion/author/*.mjs`; it also writes the times of all actions (`action-times.js`).
 What to run after a change: `tests/motion`, `motion-man`, `after`, `athlete`, and `tools/bodycheck.mjs 16` (sliding feet, limbs in the turf, bodies in each other).
 

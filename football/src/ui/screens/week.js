@@ -112,7 +112,7 @@ export function createWeek(env, bus, nav) {
     el, covers: false,
     enter(p, model) { if (model) m = model; C = m?.career || C; if (!C) return; if (p?.slot !== undefined) making = fresh(p.slot); else if (!C.L && C.latest) C.open(C.latest.slot); draw(); },
     update(model, dt = 0) {
-      m = model; C = model.career || C; if (!C) return; if (C.version !== seen) return draw(); if (mode.now !== 'film' || film.done) return;
+      m = model; C = model.career || C; if (!C) return; if (C.version !== seen) { if (making && C.index.slots[making.slot]) { making = null; if (!C.L && C.latest) C.open(C.latest.slot); } return draw(); } /* (one of his seasons has come in from another device) */ if (mode.now !== 'film' || film.done) return;
       // the clock runs from one score to the next, faster than any clock
       const g = film.g, sc = g.r.sc, Q = C.L.minutes * 60, at = (x) => (x[1] - 1) * Q + (x[1] > 4 ? 0 : Q - x[2]), a = film.n ? at(sc[film.n - 1]) : 0, b = film.n < sc.length ? at(sc[film.n]) : Math.max(4 * Q, a), step = Math.max(0.55, Math.min(1.05, 7 / (sc.length + 1))); film.t += dt; const s = a + (b - a) * Math.min(1, film.t / step), q = Math.min(3, Math.floor(s / Q)), chip = r.tally.querySelector('[data-chip]');
       if (chip) chip.textContent = s >= 4 * Q && film.n && sc[film.n - 1][1] > 4 ? 'OT' : `Q${q + 1} ${clockText(Math.max(0, (q + 1) * Q - s))}`; if (film.t < step) return; film.t = 0; if (film.n < sc.length) { film.n++; sound('move'); } else film.done = true; draw();

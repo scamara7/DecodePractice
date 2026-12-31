@@ -69,7 +69,7 @@ export function topSpeed(e) {
 
 function makeGait() {
   return {
-    foot: 1, phase: 0, rate: 0, steps: 0,
+    foot: 1, phase: 0, rate: 0, steps: 0, side: 0, bend: 0,
     x: NaN, z: 0, vx: 0, vz: 0, ai: undefined,             // where the last step left him, to notice that something else moved him
     plant: { side: 'L', t: 0, dur: 0.2, strength: 0 },
   };
@@ -78,7 +78,7 @@ function makeGait() {
 /** Forget every step taken so far: a new play, a man getting up, a shadow used for a prediction. */
 export function resetMotion(e) {
   const g = e.gait || (e.gait = makeGait());
-  g.foot = (e.id | 0) % 2 ? 1 : -1; g.phase = 0; g.rate = 0;
+  g.foot = (e.id | 0) % 2 ? 1 : -1; g.phase = 0; g.rate = 0; g.side = g.bend = 0;
   g.vx = e.v.x; g.vz = e.v.z; g.ai = e.ai;
   e.a.x = e.a.z = 0; e.yawRate = 0;
   if (!e.lean) e.lean = { x: 0, z: 0 };
@@ -94,7 +94,7 @@ export function copyMotion(to, from) {
   to.p.x = from.p.x; to.p.y = from.p.y; to.p.z = from.p.z; to.v.x = from.v.x; to.v.y = from.v.y; to.v.z = from.v.z;
   to.a.x = from.a.x; to.a.z = from.a.z; to.yaw = from.yaw; to.yawRate = from.yawRate;
   to.ph = from.ph; to.rt = from.rt; to.stamina = from.stamina; to.hasBall = from.hasBall; to.balance = from.balance; to.padLevel = from.padLevel;
-  g.foot = f.foot; g.phase = f.phase; g.rate = f.rate; g.x = from.p.x; g.z = from.p.z; g.vx = from.v.x; g.vz = from.v.z; g.ai = to.ai;
+  g.foot = f.foot; g.phase = f.phase; g.rate = f.rate; g.side = f.side; g.bend = f.bend; g.x = from.p.x; g.z = from.p.z; g.vx = from.v.x; g.vz = from.v.z; g.ai = to.ai;
   to.plant = null; to.mv = null;
   return to;
 }
@@ -177,7 +177,7 @@ export function stepMove(e, dt, env) {
   if (want < 0.01 && v.x * v.x + v.z * v.z < 0.01) { v.x = v.z = 0; a.x = a.z = 0; }
   p.x += v.x * dt; p.z += v.z * dt;
 
-  stride(e, g, dt, speed, load, M.foot || cut);
+  stride(e, g, dt, speed, load, M.foot || cut, a.x * v.x + a.z * v.z < -0.3 * brake * speed);
   turn(e, dt, ph, speed, want, Q.turn);
 
   e.lean.x = a.x / G; e.lean.z = a.z / G;
@@ -192,22 +192,25 @@ export function stepMove(e, dt, env) {
   g.x = p.x; g.z = p.z; g.vx = v.x; g.vz = v.z;
 }
 
-/** Which foot is down. A man who needs the other one to make his cut chops his step to get to it. */
-function stride(e, g, dt, speed, load, cut) {
-  const pl = e.plant, busy = load > 0.6;
+/**
+ * Which foot is down. A man who needs the other one to make his cut chops his step to get to it; in a long bend he finds his rhythm
+ * again and only stays on the outside foot a little longer. Straight ahead nobody plants, however hard he runs. brakes: he slows down.
+ */
+function stride(e, g, dt, speed, load, cut, brakes) {
+  const pl = e.plant, busy = load > 0.6; g.bend = cut && cut === g.side ? g.bend + dt : 0; g.side = cut; const long = clamp01((g.bend - 0.2) * 4);
   let rate = speed < 0.3 && !busy ? 0 : 2.2 + 0.24 * speed;
   if (busy) rate = Math.max(rate, 3.4 + 0.06 * e.ph.alat);
-  if (cut && g.foot !== cut) rate *= 1.25 + 0.07 * e.ph.alat;
+  if (cut && g.foot !== cut) rate *= 1.25 + 0.07 * e.ph.alat * (1 - long);
   if (pl) { rate = 1 / pl.dur; pl.t += dt; pl.strength = Math.max(pl.strength, Math.min(1, load)); }
   g.rate = rate; g.phase += rate * dt;
   if (g.phase < 1) return;
   g.phase = 0; g.foot = -g.foot; g.steps++;
   e.plant = null;
   // this step is a plant if he is loading it: the outside foot in a cut, either foot when he slams on the brakes
-  if (load > 0.72 && (!cut || g.foot === cut)) {
+  if (load > 0.72 && (cut ? g.foot === cut : brakes)) {
     const q = g.plant;
     q.side = g.foot > 0 ? 'L' : 'R'; q.t = 0; q.strength = Math.min(1, load);
-    q.dur = clamp(LEGS.through / Math.max(1, speed), 0.11, 0.24);
+    q.dur = clamp(LEGS.through / Math.max(1, speed) * (1 + 0.5 * long), 0.11, 0.26);
     e.plant = q;
   }
 }

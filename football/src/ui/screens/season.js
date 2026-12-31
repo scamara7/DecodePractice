@@ -1,7 +1,7 @@
 // Behind the season's front page (week.js): the league, the team, the news, scouting, and the summer for whoever wants to do it by
 // hand. Tabs, and pages that open on top of them. It shows model.career (src/app/career.js) and asks for everything through bus
 // 'season'. The pages are in season-*.js.
-import { node, refs, htmlCell, esc } from '../dom.js';
+import { node, refs, htmlCell } from '../dom.js';
 import { TEAM, S, logoSVG, colors, link } from './season-parts.js';
 import { plan, scout } from './season-week.js';
 import { league, box, teampage, yearpage, news } from './season-league.js';
@@ -51,4 +51,3 @@ export function createSeason(env, bus, nav) {
     step(d) { if (stack.length || !C?.L) return; const i = TABS.findIndex(([x]) => x === tab); DO.tab(TABS[(i + d + TABS.length) % TABS.length][0]); },
   };
 }
-void esc;

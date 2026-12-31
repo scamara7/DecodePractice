@@ -58,7 +58,7 @@ export const CONTROLS = [
   { id: 'tuck', label: 'Tuck and run', group: 'pass', key: 'KeyR', pad: 'LS', action: 'tuck', in: 'mesh' },
   { id: 'throwAway', label: 'Throw it away', group: 'pass', key: 'KeyF', pad: 'RS', action: 'throwAway' },
 
-  { id: 'skill', label: 'Best move', group: 'run', key: 'Space', pad: '', action: 'skill' },
+  { id: 'skill', label: 'Make him miss', group: 'run', key: 'Space', pad: '', action: 'skill' },
   { id: 'jukeL', label: 'Juke left', group: 'run', key: 'KeyJ', alt: 'KeyQ', pad: 'RSTICK', action: 'jukeL' },
   { id: 'jukeR', label: 'Juke right', group: 'run', key: 'KeyL', alt: 'KeyE', pad: 'RSTICK', action: 'jukeR' },
   { id: 'truck', label: 'Lower the pads', group: 'run', key: 'KeyK', alt: 'KeyR', pad: 'LB', action: 'truck' },
@@ -69,10 +69,10 @@ export const CONTROLS = [
   { id: 'slide', label: 'Slide', group: 'run', key: 'KeyX', pad: 'RB', action: 'slide' },
 
   { id: 'catchSecure', label: 'Secure it', group: 'catch', key: 'Space', pad: 'A', action: 'catchSecure' },
-  { id: 'catchHigh', label: 'High point', group: 'catch', key: 'KeyI', alt: 'KeyR', pad: 'Y', action: 'catchHigh' },
+  { id: 'catchHigh', label: 'Jump for it', group: 'catch', key: 'KeyI', alt: 'KeyR', pad: 'Y', action: 'catchHigh' },
   { id: 'catchRun', label: 'Catch on the run', group: 'catch', key: 'KeyL', alt: 'KeyF', pad: 'X', action: 'catchRun' },
 
-  { id: 'tackle', label: 'Wrap up', group: 'def', key: 'Space', pad: 'A', action: 'tackle' },
+  { id: 'tackle', label: 'Tackle', group: 'def', key: 'Space', pad: 'A', action: 'tackle' },
   { id: 'hitstick', label: 'Big hit', group: 'def', key: 'KeyK', alt: 'KeyR', pad: 'RSTICK', action: 'hitstick' },
   { id: 'switch', label: 'Switch defender', group: 'def', key: 'KeyJ', alt: 'KeyQ', pad: 'B', action: 'switch' },
   { id: 'strip', label: 'Go for the ball', group: 'def', key: 'KeyL', alt: 'KeyF', pad: 'RB', action: 'strip', only: 'def' },

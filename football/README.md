@@ -19,7 +19,7 @@ It needs a browser with WebGL2: Chrome, Edge, Firefox and Safari of the last thr
 | | Keys and mouse | Controller |
 | --- | --- | --- |
 | Choose a play | `1` to `4`, or click a card | the button drawn on the card |
-| Snap, best move, wrap up | `Space` | A or cross |
+| Snap, best move, tackle | `Space` | A or cross |
 | Run | `W` `A` `S` `D`, `Shift` to sprint | left stick, right trigger to sprint |
 | Throw | `J` `I` `L` `K` `O`, or click the man. Tap for a lob, hold for a hard ball, pull to lead him | the button over his head |
 | Look at the next man | `E` and `Q` | right stick, or the cross left and right |

@@ -46,12 +46,12 @@ function solve(W, rot, pos) {
     qConj(t, 12, t, 8); qMul(t, 0, t, 4, t, 12);                       // t0 = swing
     qMul(rot, s.arm0 * 4, q, s.clav * 4, t, 0); at(s.arm0, s.arm);
     qNlerp(t, 12, ID, 0, t, 8, 0.5); qMul(rot, s.arm1 * 4, rot, s.arm0 * 4, t, 12); at(s.arm1, s.arm);
-    // pad: moves with the shoulder blade and gives a third of the way with the arm
-    qNlerp(t, 12, ID, 0, t, 0, 0.34); qMul(t, 4, q, s.clav * 4, t, 12);
+    // pad: moves with the shoulder blade and rises a quarter of the way with the arm. An arm that reaches forward comes out from under it: a plate that turned with it would tear the name on his back in two
+    t[1] = 0; qNlerp(t, 12, ID, 0, t, 0, 0.25); qMul(t, 4, q, s.clav * 4, t, 12);
     qNlerp(rot, s.pad * 4, q, B.chest * 4, t, 4, 0.85); at(s.pad, s.clav);
   }
-  const h = H.towel * 4;
-  qNlerp(t, 0, q, B.thighL * 4, q, B.thighR * 4, 0.5); qNlerp(rot, h, q, 0, t, 0, 0.45); at(H.towel, B.hips);
+  // the towel lies on his left thigh and starts as its copy: src/render/athlete.js swing() lets it hang and fly
+  rot.set(q.subarray(B.thighL * 4, B.thighL * 4 + 4), H.towel * 4); at(H.towel, B.thighL);
 }
 
 export class Rig {

@@ -12,6 +12,7 @@ for (const seed of seeds) {
     const app = window.PL.app, bus = app.bus, root = app.ui.root; app.manual = true; let s0 = seed >>> 0, vt = performance.now(); app.setSetting('tier', 'low');
     const rnd = () => { s0 = (s0 + 0x6d2b79f5) >>> 0; let x = Math.imul(s0 ^ (s0 >>> 15), s0 | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }, pick = (a) => a[(rnd() * a.length) | 0];
     Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};   // these fingers are not real
+    Element.prototype.requestFullscreen = () => Promise.resolve();                              // a full screen cannot be given another size
     app.post.render = () => {}; app.renderer.render = () => {}; const M = window.MONKEY = { did: [], counts: {}, stuck: [], still: 0, key: '', seconds: 0, plays: 0, scores: '', screens: {} };
     const note = (k, v = '') => { M.did.push(`${k} ${v}`.trim()); if (M.did.length > 14) M.did.shift(); M.counts[k] = (M.counts[k] || 0) + 1; };
     const fire = (type, t, x, y, id) => t.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0 }));

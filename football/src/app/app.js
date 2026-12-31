@@ -289,7 +289,7 @@ export class App {
     const goes = this.fx.time(film, this.paused ? 0 : dt * this.impact.rate); // grass and dust fly in the time of the picture, slowly in a slow replay
     athletes.live = !film; for (let i = 0; i < MEN; i++) { athletes.setPose(i, W[i]); athletes.setVisible(i, sim.players[i].onField && !film?.look?.hide?.includes(i)); if (sim.players[i].onField) this.fx.step(i, W[i], goes); const o = this.spots[i]; o.x = W[i].p[0]; o.y = W[i].p[1]; o.z = W[i].p[2]; }
     this.extras.men.forEach((m, i) => { this.parts.motion.poseWorld(m, this.extraW[i]); athletes.setPose(MEN + i, this.extraW[i]); athletes.setVisible(MEN + i, !film || m.kind !== 'official'); });
-    this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; this.ball.set(b.p, b.axis, b.roll);
+    this.ball.group.visible = film ? true : sim.game.phase !== 'playcall' || sim.game.lined; { const c = this.camera, d = c.position; this.ball.set(b.p, b.axis, b.roll, this.fx.flight(film ? null : sim.ball, b.p, 2 * Math.tan(c.fov * Math.PI / 360) * Math.hypot(b.p.x - d.x, b.p.y - d.y, b.p.z - d.z))); }
     this.show.shot(); const ctx = film ? film.context(this.width / this.height) : this.show.context(); director.update(dt, ctx); if (!film) this.impact.lens(this.camera, dt);
 
     const s = film ? film.moment() : describe(sim), me = game && this.userId >= 0 && !film && sim.game.phase !== 'paper' ? sim.players[ringed(sim, this.userId)] : null, mine = game && sim.settings.user === sim.play.offTeam;

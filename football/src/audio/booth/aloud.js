@@ -168,7 +168,7 @@ export class Aloud {
   blow(e, sim) {
     const S = this.saw, on = sim.players[e.on], ball = on.hasBall || on.id === sim.play.qb; if (e.type === 'impact') { if (!/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) && e.big > S.big) { S.big = e.big; S.solid = /Big hit|Decleater/.test(e.name); } if (!ball && e.big < 0.5) return; }
     if (e.name === 'Stood up') { this.shout('wall', 0.15); return; } if (/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) || e.type === 'impact' && (e.big < 0.3 || e.big < 0.45 && this.b.rnd() < 0.5)) return;
-    if (S.hit && e.type !== 'named') return; S.hit = this.shout(SHOUT[e.name] ? e.name : 'hit', 0.16, 0.9) > 0 || this.shout(S.solid && this.b.rnd() < 0.3 ? 'chest' : 'hit', 0.16, 0.9) > 0;
+    if (S.hit && e.type !== 'named') return; const wait = Math.max(0.16, (S.hit || 0) - this.b.t + 0.05), end = this.shout(SHOUT[e.name] ? e.name : 'hit', wait, 0.9) || this.shout(S.solid && this.b.rnd() < 0.3 ? 'chest' : 'hit', wait, 0.9); if (end) S.hit = this.b.t + end; // (a hit that gets a better name in the air: he finishes the first sentence)
   }
   touchdown(e, sim) {
     const p = sim.play, g = sim.game, w = this.b.watch, T = sim.teams[e.team], me = sim.players[e.by], S = this.saw; if (S.td) return; S.td = true;

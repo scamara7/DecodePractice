@@ -127,7 +127,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const later = []; let speakerTill = 0, boothTill = 0, calling = false;
   const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
   /** Somebody speaks over the loudspeakers of the bowl. First the booth says what has happened, then it is his turn, and what else the booth has to say waits for him. */
-  function announce(keys, wait, loud = 1.4) {
+  function announce(keys, wait, loud = 2) {
     if (!reel.seconds(keys[0]) || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
     later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; cue({ k: 's', c, g: c.map(() => 0.2), v: loud, b: 'horn' }); cue({ k: 't', s: r3(s) }); } });
   }
@@ -141,7 +141,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     for (let i = 0; i < n; i++) soon(from + i * gap + rnd(0.32, 0.6), () => play('house', 'shell', { gain: rnd(0.4, 0.75), pan: rnd(-0.7, 0.7), rate: rnd(0.86, 1.12), bus: 'front', rank: 2 }));
   }
   /** The referee switches his microphone on once the captain has chosen: "Holding, offense. Ten yard penalty. Repeat second down." */
-  function referee() { const g = sim.game, n = g.box.flags?.length || 0; if (g.box !== flagBox) { flagBox = g.box; flags = n; } if (n > flags) { flags = n; announce(penalty(sim, g.box.flags[n - 1]), 1.3, 1.8); } }
+  function referee() { const g = sim.game, n = g.box.flags?.length || 0; if (g.box !== flagBox) { flagBox = g.box; flags = n; } if (n > flags) { flags = n; announce(penalty(sim, g.box.flags[n - 1]), 1.3, 2.2); } }
 
   /** Replays and the film room have sound too: what is on the tape, slower and lower when the picture is. */
   let film = null, filmAt = 0;

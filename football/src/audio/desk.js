@@ -52,7 +52,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
   const comp = (threshold, ratio, attack, release, knee, to) => node('DynamicsCompressor', { threshold, ratio, attack, release, knee }, to), panner = (pan, to) => (ctx.createStereoPanner && pan ? node('StereoPanner', { pan }, to) : to);
 
   // from the loudspeaker backwards: the big slider (last, so that the mix is the same at every volume), a trim, a stop that nothing passes, the slow hand of the man who mixes the broadcast, the sum
-  const out = node('Gain', { gain: 1 }, ctx.destination), stop = comp(-4, 20, 0.001, 0.07, 0, node('Gain', { gain: 0.66 / 2 }, node('WaveShaper', { curve: soft(0.56, 0.8), oversample: '2x' }, out))), ride = comp(-22, 2.2, 0.018, 0.28, 14, stop), sum = node('Gain', { gain: 1 }, ride);
+  const out = node('Gain', { gain: 1 }, ctx.destination), stop = comp(-4, 20, 0.001, 0.07, 0, node('Gain', { gain: 0.78 / 2 }, node('WaveShaper', { curve: soft(0.56, 0.8), oversample: '2x' }, out))), ride = comp(-22, 2.2, 0.018, 0.28, 14, stop), sum = node('Gain', { gain: 1 }, ride);
   // the blows go past his hand, straight to the stop: he would even them out, and nothing may be as loud as they are
   const beside = node('Gain', { gain: 1.9 }, stop), hard = node('Gain', { gain: 1 }, beside), harder = node('Gain', { gain: 1 }, hard);
   // the building steps back when somebody talks; hits, crowd and music each have their own way there

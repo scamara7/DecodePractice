@@ -185,7 +185,7 @@ export const START = {
  "src/ui/callsheet.js": 10488,
  "src/ui/color.js": 1266,
  "src/ui/controls.js": 12348,
- "src/ui/credits.js": 3531,
+ "src/ui/credits.js": 3657,
  "src/ui/dom.js": 4706,
  "src/ui/film.js": 6390,
  "src/ui/focus.js": 5188,

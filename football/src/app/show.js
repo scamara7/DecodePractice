@@ -16,6 +16,8 @@ const P = () => ({ x: 0, y: 1, z: 0 }), V = () => ({ x: 0, z: 0 });
 const AHEAD = [0.5, 1.1];
 /** Seconds after the whistle. The hit has to breathe: first the picture of it, then what it was worth, then the man himself. */
 export const CARD = 0.25, FACE = 2.1;
+/** The man a pass was meant for (nobody, when it was thrown away). */
+const meant = (sim) => { const t = sim.play.thrown; return t && !t.away && t.to >= 0 ? sim.players[t.to] : null; };
 /** Until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
 export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
 /** A television, not a phone on its side. */
@@ -124,11 +126,11 @@ export class Show {
     if (who) { B.carrierV.x = who.v.x; B.carrierV.z = who.v.z; c.carrierV = B.carrierV; } else c.carrierV = null;
     c.receivers.length = 0; if (play.reads) for (let i = 0; i < play.reads.length && i < 6; i++) c.receivers.push(this.put(B.recs[i], play.reads[i]));
     c.landing = null; if (b.state === 'air' && b.target && !play.thrown?.away) { const L = B.landing; L.x = clamp(b.target.x, -FIELD.HALF_W - 1, FIELD.HALF_W + 1); L.z = b.target.z; L.left = Math.max(0, b.flight - b.t); L.flight = b.flight; c.landing = L; }
-    const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
+    const to = b.state === 'air' && b.to >= 0 ? sim.players[b.to] : d.shot === 'air' && !who ? meant(sim) : null; c.target = to ? at(B.target, to.id) : null; if (to) { B.targetV.x = to.v.x; B.targetV.z = to.v.z; c.targetV = B.targetV; } else c.targetV = null;
     const u = id >= 0 && g.phase !== 'paper' ? sim.players[id] : null; c.user = u ? at(B.user, id) : null; if (u) { B.userV.x = u.v.x; B.userV.z = u.v.z; c.userV = B.userV; } else c.userV = null;
     c.duty = null; if (u && u.side === 'D' && u.assign?.do === 'man') { const m = sim.slot(u.assign.on); if (m) c.duty = at(B.duty, m.id); } // (his zone is painted: a camera that tried to hold it as well stood too high)
     for (let i = 0; i < 22; i++) this.put(c.men[i], i); c.all = this.bodies(); c.thumbs = app.width > app.height && app.height < 520; c.left = !!app.settings.leftHanded; this.rivals(sim, who, c.rivals);
-    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; if (g.phase === 'dead' && play.tackler >= 0 && play.tackler !== h && h >= 0 && Math.hypot(c.men[play.tackler].x - c.men[h].x, c.men[play.tackler].z - c.men[h].z) < 3.5) c.heroes.push(c.men[play.tackler]); const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
+    const h = this.hero >= 0 ? this.hero : who ? who.id : play.qb; c.heroes[0] = at(B.hero, h); c.heroes.length = 1; const other = g.phase !== 'dead' ? -1 : play.tackler >= 0 ? play.tackler : app.session.facts?.breakup ?? -1; if (other >= 0 && other !== h && h >= 0 && Math.hypot(c.men[other].x - c.men[h].x, c.men[other].z - c.men[h].z) < 3.5) c.heroes.push(c.men[other]); const hv = B.heroV ||= P(); if (h >= 0) { hv.x = sim.players[h].v.x; hv.z = sim.players[h].v.z; c.heroV = hv; } else c.heroV = null;
     return c;
   }
 
@@ -192,7 +194,7 @@ export class Show {
     const td = g.phase === 'dead' && honour(sim)?.kind === 'td', card = td ? cardAt(sim) : 0, face = td ? card + 0.85 : FACE; // he who scored is on his feet, and the picture of him is the point; it changes behind the graphics
     if (td && !fixed && !this.wiping && g.phaseT > card + 3.4 && honour(sim).team === 0) return d.go('stand', { cut: true }); // and then the stand that saw it
     if (g.phase === 'dead' && !fixed && !play.quick && g.phaseT > 0.3 && g.phaseT <= face && !this.wiping && d.shot !== 'hero') { if (d.shot !== 'pile' && !td && !(play.special && play.tackler < 0)) { // (a kick nobody brings back has no pile)
-      this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : -1; if (this.hero >= 0) d.go('pile'); } return undefined; }
+      const cut = app.session.facts?.breakup ?? -1, m = meant(sim); this.hero = c ? c.id : g.result?.by >= 0 ? g.result.by : m ? (cut >= 0 && sim.players[cut].team === user ? cut : m.id) : -1; if (this.hero >= 0) d.go('pile'); } return undefined; } // a pass nobody caught: the man it was meant for, or our own man who got a hand on it
     if (g.phase === 'dead' && g.phaseT > face && !this.wiping && !play.quick) return this.reaction(g, play);
     return undefined;
   }

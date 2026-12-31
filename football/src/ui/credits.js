@@ -24,7 +24,7 @@ export const SOUNDS = [
   ['Pillow hit Single Hit punch whack 002', 'MattRuthSound', 562041, '4.0'],
 ];
 /** People whose recordings are free of any condition, named all the same. */
-export const THANKS = ['qubodup', 'Veridiansunrise', 'enmiller2', 'blaukreuz', 'scottfromscott', 'phillyfan972', 'timmyg62', 'Samulis', 'Douglas711', 'TOMPARSONS', 'toddcircle', 'craigsmith', 'Sandermotions', 'Kinoton', 'leonelmail', 'Fission9', 'D.jones', 'adr1911', 'Julien Matthey', 'MWsfx', 'TRP', 'BenjaminNelan', 'mincedbeats', 'unfa', 'felix.blume', 'WelvynZPorterSamples', 'Flem0527'];
+export const THANKS = ['qubodup', 'Veridiansunrise', 'enmiller2', 'blaukreuz', 'scottfromscott', 'phillyfan972', 'timmyg62', 'Samulis', 'Douglas711', 'TOMPARSONS', 'toddcircle', 'craigsmith', 'Sandermotions', 'Kinoton', 'leonelmail', 'Fission9', 'D.jones', 'adr1911', 'Julien Matthey', 'MWsfx', 'TRP', 'BenjaminNelan', 'mincedbeats', 'unfa', 'felix.blume', 'WelvynZPorterSamples', 'Flem0527', 'producerdan', 'NeoSpica', 'aonntc', 'izzytherobloxgamer09', '1skyland', 'Alexamin', 'EvanSki', 'jbledger1984', 'mrrap4food'];
 
 /** [heading, [[name, text], ...]] */
 export const SECTIONS = [

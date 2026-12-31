@@ -177,7 +177,7 @@ export class Aloud {
     const kind = !own ? (w.picked ? 'tdPick' : 'tdBack') : w.caught && p.t - w.caught.t < 0.6 ? (w.caught.sep > 4 ? 'tdFree' : 'tdCatch') : y < 4 ? (me.act?.name === 'dive' ? 'tdOver' : 'tdPush') : w.contact === null && y < 15 ? 'tdWalk' : run && !p.thrown ? 'tdRun' : 'tdAny';
     const line = this.pick(own && this.b.rnd() < 0.5 ? L(kind) : [city, nick]) || this.pick([...L(kind), city, nick]) || (n > 1 && this.pick(L('tdMore'))) || this.pick(L('tdAny')); this.say('A', line, 3.95, 0.02, 2);
     const d = g.score[e.team] + 6 - g.score[1 - e.team]; S.state = d === 0 ? 'And that ties the game!' : d > 0 && d <= 6 && g.score[1 - e.team] > 0 ? 'And they take the lead!' : d >= 21 ? 'They are running away with it!' : ''; // (the points are written down a moment later)
-    const who = this.name(me, '!', 99); if (who && line && !S.named) { this.say('A', [who], 3.2, this.seconds(line) + 0.1, 1.5); S.named = true; }
+    const who = this.name(me, '!', 99); if (who && line && !S.named) { this.say('A', [who], 3.9, this.seconds(line) + 0.1, 1.5); S.named = true; }
   }
   /** Every tick of a live play: a man in the open, and the marks he passes. */
   runs(sim) {

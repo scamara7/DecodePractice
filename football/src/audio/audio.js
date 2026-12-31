@@ -110,7 +110,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
-    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 2.2); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
+    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team === (sim.settings.house || 0)) show('touchdown'); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 2.2, 2.8); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
     timeout() { whistle('three'); announce(['pa/Timeout on the field'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
     audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
     firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1); },
@@ -126,10 +126,12 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   /** What comes a little later: { at, end: too late, f: do it, talk: seconds of speech }. */
   const later = []; let speakerTill = 0, boothTill = 0, calling = false;
   const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
+  /** A voice in all this noise: the louder the crowd, the louder he is and the further the rest steps back. o: the sentence, s: its seconds, big: the roar comes with it. */
+  function over(o, s, big) { const r = Math.max(big ? 0.9 : 0, Math.min(1, stands.out.roar * 1.1)); cue({ k: 's', ...o, v: r3(o.v * (1 + 0.6 * r)) }); cue({ k: 't', s: r3(s), d: r3(0.56 - 0.2 * r) }); }
   /** Somebody speaks over the loudspeakers of the bowl. First the booth says what has happened, then it is his turn, and what else the booth has to say waits for him. */
   function announce(keys, wait, loud = 2) {
     if (!reel.seconds(keys[0]) || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
-    later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; cue({ k: 's', c, g: c.map(() => 0.2), v: loud, b: 'horn' }); cue({ k: 't', s: r3(s) }); } });
+    later.push({ at: T + wait, end: T + wait + 4, talk: s, f: () => { speakerTill = T + s; over({ c, g: c.map(() => 0.2), v: loud, b: 'horn' }, s); } });
   }
   function duties() { for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; if (T < l.at || l.talk && (calling || T < Math.max(boothTill, speakerTill)) && T < l.end) continue; later.splice(i, 1); if (T < l.end) l.f(); } }
   /** The horn on the scoreboard belongs to the home team, and every town has tuned its own. */
@@ -199,7 +201,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     tape() { return { seconds: r3(T - from), cues: reelOf || [] }; },
     /** The recorded voices, for the booth: which sentences there are, and say one. parts: keys, gaps: pauses after each. Returns its seconds. */
     reel,
-    say(parts, gaps, loud = 1) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); cue({ k: 's', c: parts, g: gaps.map(r3), v: loud, b: 'booth' }); cue(loud > 1 ? { k: 't', s: r3(s), d: 0.4 } : { k: 't', s: r3(s) }); boothTill = T + s; return s; },
+    say(parts, gaps, big) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); over({ c: parts, g: gaps.map(r3), v: 1, b: 'booth' }, s, big); boothTill = T + s; return s; },
     hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); boothTill = 0; },
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
     speech(seconds) { cue({ k: 't', s: r3(seconds) }); },
@@ -214,7 +216,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
       const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !reel.ready) reel.load();
       if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { cheers(stands.dead(sim), 0); if (chance(0.5) && !title) shout('after', defender(), 0.45, rnd(0.6, 1.4)); } lastPhase = g.phase; }
       if (!still && !title && !s.film) { cadence(); feet(); breath(dt); people(b); referee(); } duties(); tape(s.paused ? null : s.film);
-      band.update(dt, sim, still || title); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
+      band.update(dt, sim, still || title, T < speakerTill || later.some((l) => l.talk)); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
       const want = title && !s.paused; if (want !== tune) { tune = want; cue({ k: 'm', on: want ? 1 : 0 }); }
       const quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1, wave = 1 + 0.07 * Math.sin(T * 0.7) + 0.05 * Math.sin(T * 1.9 + 1); set('room', s.paused ? 0 : title ? 0.3 : 1); set('lift', 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1));
       set('quiet', b.quiet * quiet * wave); set('charged', b.charged * quiet * wave * 0.9); set('roar', b.roar * quiet * (2 - wave) * 1.45); set('roarTop', 2600 + 9000 * b.bright); set('chargedTop', 3000 + 7000 * b.bright);

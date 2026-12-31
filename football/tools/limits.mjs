@@ -4,6 +4,7 @@
 // (otherwise it builds the program a second time in the middle of the first picture), and no more programs for the men than MEN:
 // its compiler takes longest for them.
 // And, because it once went out black: is the grass in the finished picture green, are the men and the stands neither black nor burnt?
+// And the sound: not a note before the first tap, awake after it, its words there, something to hear, silent while the page is hidden.
 //
 //   node tools/limits.mjs [--tier low,medium,high] [--weather clear,rain] [--time night,day]
 import { open } from './shoot.mjs';
@@ -42,6 +43,14 @@ async function colours() {
   for (let i = 0; i < all.length; i += 4) if (Math.abs(all[i] - with_[i]) + Math.abs(all[i + 1] - with_[i + 1]) + Math.abs(all[i + 2] - with_[i + 2]) > 60) { theirs++; if (Math.max(with_[i], with_[i + 1], with_[i + 2]) < 22) black++; }
   return { men: Math.round(1000 * theirs / (W * H)) / 10, black: Math.round(1000 * black / Math.max(1, theirs)) / 10, grass: [0, 1, 2].map((c) => mid(spots.map((p) => p[c]))), dark: part(0.02), middle: part(0.5), bright: part(0.995) };
 }
+/** Runs in the page after a tap. The machine may be slow, so everything gets a minute. */
+async function ears() {
+  const a = PL.app.audio, wait = (ms) => new Promise((r) => setTimeout(r, ms)), till = async (s) => { for (let i = 0; i < 300 && a.state !== s; i++) await wait(200); return a.state; }, hide = (h) => { Object.defineProperty(document, 'hidden', { get: () => h, configurable: true }); document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+  const tap = await till('running'); await a.loading; await a.reel.load(); const R = a.reel, keys = [...(R.index || new Map()).keys()], ms = [], ear = a.context.createAnalyser(), y = new Float32Array(ear.fftSize = 8192); let level = 0, dumb = 0;
+  for (let i = 1; i < 30 && keys.length; i++) { const k = keys[i * 37 % keys.length], t = performance.now(); R.bufs.delete(k); const c = await R.buffer(a.context, k); ms.push(performance.now() - t); if (!c || c.b.duration < c.at + c.d - 0.02) dumb++; }
+  a.output.connect(ear); for (let i = 0; i < 120; i++) { PL.app.update(1 / 60); if (i % 10 < 9) continue; await wait(50); ear.getFloatTimeDomainData(y); level = Math.max(level, Math.hypot(...y.subarray(0, 4096)) / 64); } a.output.disconnect(ear);
+  ms.sort((p, q) => p - q); hide(true); const hidden = await till('suspended'); hide(false); return { tap, hidden, back: await till('running'), lines: keys.length, dumb, unpack: Math.round(ms[ms.length >> 1]), slowest: Math.round(ms.at(-1)), level: Math.round(20 * Math.log10(level + 1e-6)) };
+}
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
 
 const t0 = Date.now(), { tab, errors, close } = await open({ page: 'index.html', size: '390x700', dpr: 1, touch: true, timeout: 600000 }); let bad = 0; const worst = new Map();      // a slow start is the fault of a busy machine, not of the page: land.sh sets the limit
@@ -55,6 +64,10 @@ try {
     const c = await tab.evaluate(async (o) => { await PL.app.startGame({ home: 'POR', away: 'ORL', userTeam: 0, minutes: 4, quick: true, ...o }); return null; }, { time, weather }).then(() => tab.evaluate(colours)), wrong = !(WANT[weather] || WANT.clear)(c.grass) || c.middle < 40 || c.bright < 130 || c.dark > 90 || c.men < 1 || c.black > 5;
     if (wrong) bad++; console.log(`${wrong ? 'WRONG COLOURS' : 'colours'} ${tier} ${weather} ${time}: grass ${c.grass}, darkest ${c.dark}, middle ${c.middle}, brightest ${c.bright}, men ${c.men} % of it, ${c.black} % of them black`);
     console.log(`${tier} ${weather} ${time}: ${list.length} programs, this renderer allows ${JSON.stringify(has)}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+  }
+  if (/medium/.test(arg('tier', 'medium,low'))) {
+    const before = await tab.evaluate('PL.app.audio.state'); await tab.touchscreen.tap(195, 300); const s = await tab.evaluate(ears), wrong = before !== 'locked' || s.tap !== 'running' || s.hidden !== 'suspended' || s.back !== 'running' || !s.lines || s.dumb || s.level < -60;
+    if (wrong) bad++; console.log(`${wrong ? 'WRONG SOUND' : 'sound'}: ${before} before the first tap, ${s.tap} after it, ${s.hidden} while the page is hidden, ${s.back} afterwards; ${s.lines} lines${s.dumb ? `, ${s.dumb} of them cannot be read` : ''}, one is unpacked in ${s.unpack} ms (the slowest ${s.slowest}); ${s.level} dB`);
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }
 if (errors.length) { console.log('page errors', errors.length, errors.slice(0, 6).map((x) => x.slice(0, 700)).join('\n')); bad++; }

@@ -13,7 +13,7 @@ import { levelBar } from './card.js';
 
 export function createPost(env, bus, nav) {
   const tile = (go, name, pic, ref = '') => `<button class="tile" ${go} data-focus${ref ? ` data-ref="${ref}"` : ''}>${icon(pic)}<b>${name}</b></button>`;
-  const el = node(`<section class="title fin">
+  const el = node(`<section class="title fin fulltime">
     <div class="title-stage" data-ref="stage"></div>
     <header class="fin-t"><p data-ref="over"></p><h1 data-ref="head"></h1><div class="fin-who" data-ref="who"></div></header>
     <nav class="menu">
@@ -22,7 +22,7 @@ export function createPost(env, bus, nav) {
       <div class="title-day" data-ref="day"></div>
       <div class="fin-b">${tile('data-fin="film"', 'Best play', 'play', 'film')}${tile('data-go="box"', 'Box score', 'board')}${tile('data-fin="teams"', 'Teams', 'swap', 'teams')}${tile('data-fin="quit"', 'Title', 'back', 'quit')}</div>
     </nav></section>`);
-  const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), way = htmlCell(r.road), onB = textCell(r.onB), onS = textCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
+  const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), way = htmlCell(r.road), onB = textCell(r.onB), onS = htmlCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
   if (day) r.day.append(day.el); const bar = levelBar(); r.xp.replaceWith(bar.el);
 
   function draw() {
@@ -31,7 +31,7 @@ export function createPost(env, bus, nav) {
     tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
     figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));
     next = season || !S.quick ? null : quickOf(nav, m); const stop = next?.stop, again = stop?.id === them; r.road.hidden = !stop; if (stop) way(road(own).map((s) => `<i class="${s.done ? 'done' : s.next ? 'next' : ''}">${logoSVG(s.id, { size: 40 })}${s.done ? icon('check') : ''}</i>`).join(''));
-    onB(season ? 'Go on' : !stop || again ? 'Again' : 'Next game'); onS(season ? 'Back to the season' : !stop ? 'Same teams' : again ? S.won === false ? 'They owe you one' : 'Same teams' : `${stop.away ? 'At' : 'Against'} ${TEAM[stop.id].city}. ${stop.line}`);
+    onB(season ? 'Go on' : !stop || again ? 'Again' : 'Next game'); onS(season ? 'Back to the season' : !stop ? 'Same teams' : again ? S.won === false ? 'They owe you one' : 'Same teams' : `${stop.away ? 'At' : 'Against'} ${TEAM[stop.id].city}<i>. ${stop.line}</i>`);
     r.film.hidden = S.film === null; r.teams.hidden = r.quit.hidden = season;
   }
   const show = () => {

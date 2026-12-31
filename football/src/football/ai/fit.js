@@ -58,7 +58,7 @@ export function shoots(sim, e) {
 }
 
 // how far out the ball has to be heading before the gaps inside stop mattering: from there on everybody runs with it
-const FT = globalThis.FT = { out: 4.2, over: 2.6 };
+const FT = { out: 4.2, over: 2.6 };
 /** Playing the run while the ball is still behind the line. */
 export function fitBrain(sim, e, c) {
   if (!c) return hold(e);

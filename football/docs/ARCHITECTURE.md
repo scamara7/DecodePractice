@@ -155,7 +155,9 @@ pages in `src/ui/screens`, their looks in `css/modes.css`. Every page is a `.tit
   `padlevel.days`), `src/ui/mission.js` is the card before the first play, `screens/daily.js` and `moments.js` are the pages and the verdict. After a change of the football run
   `tests/moments.test.mjs`: each one has to be won and lost by the computer.
 * **His career** (`goals.js`): `Count` counts what he does in a game, forty goals, twenty levels, nineteen gifts (`GIFTS`: uniform, helmet, celebration, ball, lights). `src/app/progress.js` keeps
-  the books (`padlevel.career`) and puts on what he has chosen: `kits`, `worn(kind)`, `sim.settings.joy`, `ball.wear`, `world.house`. Page: `card.js`.
+  the books (`padlevel.career`) and puts on what he has chosen: `kits`, `worn(kind)`, `sim.settings.joy`, `ball.wear`, `world.house`. Page: `card.js`. A goal that is reached in the middle of a game is his
+  after that play (`early`, `whistle`: "Goal 3 of 40: Got him" in the line under the score); what a new level brings goes on by itself until he has chosen something of that kind himself (`S.own`), the helmet
+  in the picture after the game in the moment the bar gets there (`paint`, `unveil`).
 * **The road** (`road.js`): quick games lead past the seven other teams, and round again, one level harder. `ahead()` and `book()` in `src/ui/setup.js`.
 * **A game that was left** (`src/app/kept.js`, `padlevel.game`): written down after every play, the title offers it first.
 * **The second copy** (`src/app/cloud.js`): where the page offers `claude.use('db')` and knows who is there (`claude.use('user')`, both have to be declared for the page), all of this is also written to

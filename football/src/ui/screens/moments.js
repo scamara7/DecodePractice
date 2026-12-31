@@ -24,8 +24,10 @@ function createSituation(kind, env, bus, nav) {
       <div class="fin-b">${after ? tile('again', 'Again', 'replay', 'again') + tile('film', 'Best play', 'play', 'film') : ''}${kind === 'moments' ? tile('daily', 'Daily drive', 'sun') : tile('list', 'Moments', 'star', 'list')}${tile('quit', after ? 'Title' : 'Back', 'back', 'quit')}</div>
     </nav></section>`);
   const r = refs(el), over = textCell(r.over), head = textCell(r.head), story = textCell(r.story), goals = htmlCell(r.goals), tally = htmlCell(r.tally), onB = textCell(r.onB), onS = textCell(r.onS), tabs = htmlCell(r.tabs), row = htmlCell(r.row), listB = r.listB ? textCell(r.listB) : () => {}, won = classCell(el, 'won'), shut = classCell(el, 'shut');
-  let m = null, M = null, group = '', seen = -1, tick = 0; const bar = after ? levelBar() : null; if (bar) r.xp.replaceWith(bar.el); else r.xp.remove();
-  const T = () => m?.trials;
+  let m = null, M = null, group = '', seen = -1, tick = 0; const bar = after ? levelBar(bus, 1700) : null; if (bar) r.xp.replaceWith(bar.el); else r.xp.remove();
+  const T = () => m?.trials; let rung = null;
+  /** Every new star lands with a sound, each one higher than the last (modes.css, star-in, says when). */
+  const ring = () => { const R = T()?.result; if (!R || R === rung) return; rung = R; let n = 0; for (let k = 0; k < 3; k++) if (R.fresh >> k & 1) { const rate = [1, 1.26, 1.5][n++]; setTimeout(() => { if (el.classList.contains('on') && T()?.result === R) bus.emit('sound', { name: 'select', rate }); }, 620 + 280 * k); } };
 
   /** Which one is on the page. */
   function pick(id = '') { const t = T(); if (!t) return; if (kind === 'daily') M = t.day(id || undefined); else if (after) M = t.result?.M || null; else { M = momentOf(id) || M || t.next(null) || MOMENTS[0]; group = M.id.replace(/\d+$/, ''); } draw(); requestAnimationFrame(show); }
@@ -55,7 +57,7 @@ function createSituation(kind, env, bus, nav) {
   });
   return {
     el, covers: false,
-    enter(p, model) { if (model) m = model; if (!after) M = null; pick(p?.id); },
+    enter(p, model) { if (model) m = model; if (!after) M = null; pick(p?.id); if (after) ring(); },
     update(model) { m = model; bar?.update(m); if (!M || seen !== T()?.version) pick(M && (M.day || M.id)); else if (M.day && performance.now() > tick) { tick = performance.now() + 1000; const n = r.row.querySelector('.sit-wait b'); if (n) n.textContent = until(T().wait()); } },
     relayout() { requestAnimationFrame(show); },
     step(d) { if (kind !== 'moments' || !M) return; const i = GROUPS.findIndex((g) => g.id === group); r.tabs.children[(i + d + GROUPS.length) % GROUPS.length]?.click(); },

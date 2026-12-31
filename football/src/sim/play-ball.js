@@ -123,9 +123,9 @@ function tryCatch(sim) {
   let rival = null, crowd = 0; for (const o of sim.players) { if (o.team === e.team || !o.onField || o.state === 'down') continue; const q = clamp01((1.5 - Math.hypot(o.p.x - b.p.x, o.p.z - b.p.z)) / 0.6) * (o.ai.seeBall === undefined || sim.t > o.ai.seeBall ? 1 : 0.55); if (q <= 0) continue; if (!rival || q > crowd) rival = o; crowd = Math.max(crowd, q) + 0.4 * Math.min(crowd, q); }
   const contested = crowd > 0.3; crowd = Math.min(1.35, crowd);
   const hands = (e.rt.hands ?? (offense ? 55 : 45)) / 100, dive = !!e.act && e.act.name === 'diveCatch', wide = dive ? clamp((n.d - 0.55) / 0.5, 0, 1) : clamp((n.d - 0.38) / 0.4, 0, 1), fast = clamp01((hypot2(b.v.x, b.v.z) - 19) / 9), aware = e.ai.seeBall === undefined || sim.t - e.ai.seeBall > 0.32; let p;
-  // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
-  if (offense) p = 0.90 + 0.07 * hands - 0.30 * wide - 0.05 * fast - crowd * (0.78 - 0.30 * ((e.rt.contested ?? 60) / 100)) - (b.to !== e.id ? 0.08 : 0);
-  else p = (0.12 + 0.48 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
+  // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands. In the end zone there is no run after the catch to fear: whoever is with him goes for his hands
+  if (offense) p = 0.90 + 0.07 * hands - 0.30 * wide - 0.05 * fast - crowd * (0.78 - 0.30 * ((e.rt.contested ?? 60) / 100)) * (Math.abs(b.p.z) > FIELD.GOAL_Z - 1 ? 1.5 : 1) - (b.to !== e.id ? 0.08 : 0);
+  else p = (0.09 + 0.37 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
   // what the user asked for: hands and body around it, over everybody's head, or in stride
   const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;
   const timed = want && sim.t - (e.ai.ballAt ?? -9) < TIMELY; if (!offense && want) p = want === 'pick' ? Math.min(0.8, p * (timed ? 1.9 : 1.35) + (timed ? 0.08 : 0.03)) : 0.015;
@@ -136,6 +136,7 @@ function tryCatch(sim) {
       e.tuck = how === 'secure' ? 0.6 : how === 'run' ? 0.28 : 0.45;
     if (!(e.act && e.act.early)) { startAct(e, how === 'high' ? 'jumpCatch' : 'catch', how === 'high' ? 0.75 : 0.45); e.act.t = how === 'high' ? 0.28 : 0.1; }
     e.hands.L.w = e.hands.R.w = 0; e.act.got = e.act.t; sim.giveBall(e); e.ai.steered = false;
+    if (Math.abs(e.p.z) > FIELD.END_Z || Math.abs(e.p.x) > FIELD.HALF_W + (e.act.clip === 'catchToe' ? 0.25 : 0)) return sim.emit('incomplete', { x: e.p.x, z: e.p.z, by: e.id, out: true }); // a fine catch, and nobody's: he was over the line
     e.ai.runner = true;
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });
   } else {

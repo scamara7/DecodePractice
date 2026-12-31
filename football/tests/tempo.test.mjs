@@ -66,7 +66,7 @@ test('A quick game lasts six to eight minutes, has a half and an end, and overti
 });
 
 test('Somebody new: plays that work against a defense that sits back, no flags, and after four plays he is one like everybody', () => {
-  let gained = 0, won = 0; const N = 6; for (let seed = 1; seed <= N; seed++) {
+  let gained = 0, won = 0; const N = 12; for (let seed = 1; seed <= N; seed++) {
     const sim = quick(seed * 11, { first: true, defense: 'none' }), g = sim.game, seen = []; let before = 0;
     person(sim, { most: 60, stop: (G) => { if (G.phase === 'playcall' && G.possession === HIM && G.playNo !== before) { before = G.playNo; if (firstSteps(G)) { seen.push(G.call.def?.id); assert.ok(G.easy); } } return G.possession !== HIM || G.box.plays.length >= 4; } });
     assert.ok(seen.length >= 1 && seen.every((id) => ['c4', 'c3sky', undefined].includes(id)), seen.join()); assert.ok(!(g.box.flags || []).length, 'no flag'); const two = g.box.plays.slice(0, 2).reduce((s, x) => s + (x.yards || 0), 0); gained += two; if (two >= 10) won++;

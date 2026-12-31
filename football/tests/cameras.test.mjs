@@ -47,6 +47,19 @@ test('over a stretch of football his own man never leaves the picture, upright a
   }
 });
 
+test('nobody stands half there beside the man with the ball: in the picture, or out of it within a tenth of a second', { timeout: 120000 }, () => {
+  for (const [size, seed] of [['848x988', 3], ['1920x1080', 5]]) {
+    const v = createView({ size, seed, user: 0, sim: { settings: { user: 0, auto: true, quick: true, difficulty: 'pro' } } }), g = v.sim.game, calls = ['stretch', 'izr', 'powero', 'counter', 'toss'], run = new Int32Array(22); let i = 0, plays = 0, no = -1, take = false, longest = 0, moments = 0, struck = 0, glass = 0;
+    while (plays < 9 && i++ < 60 * 400) {
+      const before = g.phase; if (g.phase === 'playcall' && g.possession === 0 && !v.sim.play.special && g.playNo !== no) { no = g.playNo; g.callPlay('O', calls[no % calls.length], no % 2 === 0); } if (g.choice) g.choose((g.choice.options.find((x) => x.primary) || g.choice.options[0]).id);
+      v.step(); const P = v.sim.play; if (g.phase === 'live' && before !== 'live') { take = P.offTeam === 0 && P.off?.kind === 'run'; if (take) plays++; } if (g.phase !== 'live' || !take) { run.fill(0); continue; }
+      const c = v.sim.carrier(), veil = v.app.director.veil; moments++; for (let k = 0; k < 22; k++) { run[k] = veil[k] > 0.05 && veil[k] < 0.95 && v.sim.players[k].onField && v.see(k).on ? run[k] + 1 : 0; longest = Math.max(longest, run[k]); }
+      if (c) for (const d of v.sim.defense()) if (d.onField && Math.hypot(d.p.x - c.p.x, d.p.z - c.p.z) < 0.8 && c.slot !== 'QB') { struck++; if (veil[d.id] > 0.05) glass++; }
+    }
+    assert.ok(plays >= 6 && moments > 900, `${size}: ${plays} plays`); assert.ok(longest <= 6, `${size}: somebody was half there for ${(longest / 60).toFixed(2)} s`); assert.ok(glass / struck < 0.05, `${size}: the man who hits him is missing in ${(100 * glass / struck).toFixed(1)} % of the pictures`);
+  }
+});
+
 test('on defense somebody who only pushes forward still sees where the ball goes, and his man stands low in the picture', { timeout: 120000 }, () => {
   const user = 1, v = createView({ size: '848x988', seed: 8, user }), g = v.sim.game, S = v.sim.settings, H = v.app.height, W = v.app.width, o = {}, set = v.sim.setUser.bind(v.sim); let i = 0, plays = 0, n = 0, high = 0, away = 0, throws = 0, stuck = 0, flew = false;
   v.sim.setUser = (c) => set(v.sim.play.offTeam !== user && g.phase === 'live' ? { ...c, moveX: 0, moveY: 1, sprint: 0, actions: [] } : c);

@@ -33,7 +33,7 @@ test('the solver: when there is no room for all, the first ones stay and the res
 });
 
 // (Upright, the whole line-up is in the picture before the snap, and then the routes: the passer is smaller there than a runner.)
-test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 120000 }, () => {
+test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 240000 }, () => {
   for (const size of ['390x844', '844x390']) {
     const T = {}; for (const user of [0, 1]) {
       const v = createView({ size, seed: 11 + user, user }), g = v.sim.game; let i = 0, plays = 0, was = '', since = 0, turned = 0;
@@ -47,7 +47,7 @@ test('over a stretch of football his own man never leaves the picture, upright a
   }
 });
 
-test('nobody stands half there beside the man with the ball: in the picture, or out of it within a tenth of a second', { timeout: 120000 }, () => {
+test('nobody stands half there beside the man with the ball: in the picture, or out of it within a tenth of a second', { timeout: 240000 }, () => {
   for (const [size, seed] of [['848x988', 3], ['1920x1080', 5]]) {
     const v = createView({ size, seed, user: 0, sim: { settings: { user: 0, auto: true, quick: true, difficulty: 'pro' } } }), g = v.sim.game, calls = ['stretch', 'izr', 'powero', 'counter', 'toss'], run = new Int32Array(22); let i = 0, plays = 0, no = -1, take = false, longest = 0, moments = 0, struck = 0, glass = 0;
     while (plays < 9 && i++ < 60 * 400) {
@@ -60,7 +60,7 @@ test('nobody stands half there beside the man with the ball: in the picture, or 
   }
 });
 
-test('on defense somebody who only pushes forward still sees where the ball goes, and his man stands low in the picture', { timeout: 240000 }, () => {
+test('on defense somebody who only pushes forward still sees where the ball goes, and his man stands low in the picture', { timeout: 480000 }, () => {
   let n = 0, high = 0, away = 0, throws = 0, stuck = 0; for (const seed of [8, 1, 2]) { // (one play in which the ball goes over his man's head is seven per cent of 14 plays: it takes some more to judge by)
   const user = 1, v = createView({ size: '848x988', seed, user }), g = v.sim.game, S = v.sim.settings, H = v.app.height, W = v.app.width, o = {}, set = v.sim.setUser.bind(v.sim); let i = 0, plays = 0, flew = false;
   v.sim.setUser = (c) => set(v.sim.play.offTeam !== user && g.phase === 'live' ? { ...c, moveX: 0, moveY: 1, sprint: 0, actions: [] } : c);

@@ -30,11 +30,13 @@ export class Booth {
   // ---- speaking --------------------------------------------------------------------------------------------------------
   /** pri 3 = now, it interrupts; 2 = the call; 1 = everything that can wait or be left out. past: it is about the play that is over. */
   say(who, text, pri, delay = 0, life = 4, clips = null, running = false) { if (!text || BROKEN.test(text)) return false; this.queue.push({ who, text, pri, clips, running, past: this.past, at: this.t + delay, die: this.t + delay + life }); return true; }
-  /** The next sentence that is due, or null. busy = the priority of what is being said now, 0 = nothing. */
-  next(busy = 0) {
+  /** Does somebody still have to say what has just happened? */
+  get calls() { for (const q of this.queue) if (q.pri >= 2 && q.at < this.t + 0.3) return true; return false; }
+  /** The next sentence that is due, or null. busy = the priority of what is being said now, 0 = nothing. least: nothing that matters less. */
+  next(busy = 0, least = 0) {
     let best = -1; const q = this.queue;
     for (let i = q.length - 1; i >= 0; i--) if (this.t > q[i].die) q.splice(i, 1);
-    for (let i = 0; i < q.length; i++) if (this.t >= q[i].at && (busy === 0 || q[i].pri > busy && q[i].pri > 2) && (best < 0 || q[i].pri > q[best].pri)) best = i;
+    for (let i = 0; i < q.length; i++) if (this.t >= q[i].at && q[i].pri >= least && (busy === 0 || q[i].pri > busy && q[i].pri > 2) && (best < 0 || q[i].pri > q[best].pri)) best = i;
     return best < 0 ? null : q.splice(best, 1)[0];
   }
   drop(pri) { for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i].pri <= pri) this.queue.splice(i, 1); }

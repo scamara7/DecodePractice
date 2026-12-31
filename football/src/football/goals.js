@@ -41,7 +41,7 @@ export class Count {
 
 // ---------------------------------------------------------------- the books of a career
 /** What a page and a goal can ask for: all.<number> is the sum of everything, best.<number> the most in one game (or in one play, for what is counted by the play). */
-export const newCareer = () => ({ v: 1, xp: 0, games: 0, won: 0, lost: 0, run: 0, runBest: 0, pro: 0, allpro: 0, stars: 0, days: 0, titles: 0, all: {}, best: {}, calls: {}, got: {}, worn: {} });
+export const newCareer = () => ({ v: 1, xp: 0, games: 0, won: 0, lost: 0, run: 0, runBest: 0, pro: 0, allpro: 0, stars: 0, days: 0, titles: 0, all: {}, best: {}, calls: {}, got: {}, worn: {}, own: {} });   // worn: what he has on, by kind; own: the kinds he has chosen himself
 const goal = (g, id, name, text, n, v, xp) => ({ id, g, name, text, n, v, xp }), best = (k) => (S) => S.best[k] || 0, all = (k) => (S) => S.all[k] || 0, own = (k) => (S) => S[k] || 0;
 export const PARTS = [{ id: 'run', name: 'Run' }, { id: 'throw', name: 'Throw' }, { id: 'stop', name: 'Stop them' }, { id: 'win', name: 'Win' }, { id: 'stay', name: 'Keep at it' }];
 export const GOALS = [
@@ -99,7 +99,7 @@ export function addTitle(S) { S.titles++; return pay(S, [['Champions', 400]]); }
 export const near = (S, n = 3) => GOALS.filter((g) => !S.got[g.id]).map((g) => [g, share(S, g)]).sort((a, b) => b[1] - a[1] || a[0].xp - b[0].xp).slice(0, n).map((x) => x[0]);
 /** The same man's books from two devices: the fuller one, with the goals and the records only the other one has. */
 export function both(a, b) {
-  const [S, o] = b.xp > a.xp ? [b, a] : [a, b], R = { ...S, got: { ...o.got, ...S.got }, best: { ...S.best } }; for (const k of ['runBest', 'pro', 'allpro', 'stars', 'days', 'titles']) R[k] = max(S[k], o[k]); for (const k in o.best) R.best[k] = max(S.best[k] ?? -99, o.best[k]); return R;
+  const [S, o] = b.xp > a.xp ? [b, a] : [a, b], R = { ...newCareer(), ...S, got: { ...o.got, ...S.got }, best: { ...S.best } }; for (const k of ['runBest', 'pro', 'allpro', 'stars', 'days', 'titles']) R[k] = max(S[k], o[k]); for (const k in o.best) R.best[k] = max(S.best[k] ?? -99, o.best[k]); return R;
 }
 /** Joins two reports about the same evening. */
 export const join = (a, b) => (!a ? b : !b ? a : { xp: a.xp + b.xp, parts: [...a.parts, ...b.parts], goals: [...a.goals, ...b.goals], from: a.from, to: b.to, gifts: [...a.gifts, ...b.gifts] });

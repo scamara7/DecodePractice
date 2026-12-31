@@ -129,7 +129,7 @@ function sidestep(e, mv, M, ag) {
   const g = e.gait, q = mv.quick, aside = (e.p.x - mv.x0) * mv.lx + (e.p.z - mv.z0) * mv.lz; M.low = 0.6;
   if (mv.stage === 0) { mv.stage = 1; g.foot = -mv.side; g.phase = 0; dig(e, 0.2, 1); }
   if (mv.stage === 1) {
-    const out = q ? 4.2 + 0.6 * ag : 3.6 + 1.5 * ag, keep = (0.52 + 0.10 * ag) * mv.gain; M.foot = -mv.side; M.side = M.brake = q ? 2.6 : 1.25; M.lean = q ? 4 : 1.6; M.yaw = mv.yaw;
+    const out = q ? 4.2 + 0.6 * ag : 3.6 + 1.5 * ag, keep = (0.44 + 0.08 * ag) * mv.gain; M.foot = -mv.side; M.side = M.brake = q ? 2.6 : 1.25; M.lean = q ? 4 : 1.6; M.yaw = mv.yaw;
     M.x = mv.fx * mv.v0 * keep + mv.lx * out; M.z = mv.fz * mv.v0 * keep + mv.lz * out; if (aside > 0.75 || mv.t > 0.34) { mv.stage = 2; mv.mark = mv.t; g.foot = mv.side; g.phase = 0; dig(e, 0.16, 0.8); }
   } else if (mv.t - mv.mark < 0.12 && M.x * mv.lx + M.z * mv.lz < 2) { M.foot = mv.side; M.side = q ? 1.9 : 1.2; M.lean = q ? 3 : 1.4; } // down on the other foot: it stops him there, unless he is told to go on that way
 }

@@ -395,7 +395,7 @@ export function stepAnim(e, dt) {
   composeBase(a, a.raw); composeAction(a, a.raw, side); shaken(e, a, sy, cy, dt, jumped);
   if (a.hadBody && !e.body) { worldToFrame(a.bodyW, e, yaw, a.f); changed = released = true; }
   if (e.body) { copyWorld(a.bodyW, e.body.W); a.hadBody = true; } else if (a.hadBody) { a.hadBody = false; a.down[0] = a.down[1] = 0; a.corr.fill(0); }
-  if (jumped) a.offDur = 0; else if (changed) absorb(a, Math.max(a.clip && a.actKey !== before ? a.clip.blend : 0.2, a.free < 1 || released ? LET_GO : 0, a.tail)); a.tail = 0; // (tail: from the last of a get-up he straightens without hurry)
+  if (jumped) a.offDur = 0; else if (changed) absorb(a, Math.max(a.clip && a.actKey !== before ? a.clip.blend : 0.2, a.free < 1 || released ? LET_GO : 0, a.tail)); a.tail = 0; // (tail: from the last of a get-up he straightens without hurry, and a throw he has called off is no fake: the arm comes down quietly)
   // as long as he stays down he lies the way he fell; only when he gets up his limbs find their way from there into the movement
   const lies = !jumped && !released && a.free < 1 && e.state === 'down'; if (!lies) a.offT += dt; if (!released) { a.lain = jumped ? 1 : Math.min(1, a.lain + dt / LET_GO); if (!lies) a.free = jumped ? 1 : Math.min(1, a.free + dt / LET_GO); }
   if (a.offT < a.offDur) {
@@ -542,7 +542,7 @@ function chooseAction(e, a, dt) {
     if (rises && e.rise) a.actT = e.rise.t; // (the simulation walks him along the same movement)
     return;
   }
-  if (a.clip) { a.tail = a.act === 'rise' ? 0.45 : 0; a.clip = null; a.act = null; a.actKey = ''; a.turnRate = 10; }
+  if (a.clip) { a.tail = a.act === 'rise' ? 0.45 : a.act?.wait ? 0.5 : 0; a.clip = null; a.act = null; a.actKey = ''; a.turnRate = 10; }
   a.lying = '';
 }
 const faceDown = (W) => { qRot(tv, 0, W.q, B.chest * 4, 0, 0, 1); return tv[1] < 0; };

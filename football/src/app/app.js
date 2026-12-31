@@ -53,7 +53,7 @@ export class App {
     this.teams = [TEAM[settings.home], TEAM[settings.away]]; this.bus = parts.bus; this.hud = new Hud(this);
     this.audio = parts.createAudio ? parts.createAudio() : null; this.talk = createTalk({ audio: this.audio, parent: this.uiRoot, seed: Date.now() % 1e9 }); this.volume();
     this.ui = parts.createUI ? parts.createUI(this.uiRoot, this.bus) : null;
-    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null; if (this.input) this.input.field = { beyond: (x, y) => this.hud.beyond(x, y), toward: (x, y, out) => this.hud.toward(x, y, out), under: (x, y) => this.hud.under(x, y) };
+    this.input = parts.createInput ? parts.createInput(this.canvas, this.uiRoot, this.bus) : null; if (this.input) this.input.field = { beyond: (x, y) => this.hud.beyond(x, y), toward: (x, y, out) => this.hud.toward(x, y, out), under: (x, y) => this.hud.under(x, y), man: (...at) => this.ui?.meant?.(...at) ?? null };
     this.wire();
     if (this.ui) { await this.ui.ready; this.ui.update(this.hud.idle(), 0); report('title'); await breath(); }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, depth: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: !!parts.keepBuffer });      // no depth: only the last pass paints on the canvas itself, 8 MB less on a phone

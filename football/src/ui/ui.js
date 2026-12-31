@@ -22,7 +22,7 @@ import { createSchool } from './school.js';
 import { createLearned, createTips } from './learned.js';
 import { createSpot } from './spot.js';
 import { createTalk } from './talk.js';
-import { createPlaces, box } from './places.js';
+import { createPlaces, createTrail, box } from './places.js';
 import { createPadView } from './pad-view.js';
 import { glyph, hint, caps, badged } from './prompts.js';
 import { createFocus } from './focus.js';
@@ -69,7 +69,7 @@ export function createUI(rootElement, bus) {
 
   const env = {
     layout: { kind: 'tall', w: 390, h: 844, rem: 16, u: 1 }, inside: box(4, 4, 386, 840), device: 'touch', brand: 'xbox', keys: loadKeys(), pads: loadPads(), keysVersion: 0,
-    learned: createLearned(), tips: null, places: createPlaces(root), safe: { t: 0, r: 0, b: 0, l: 0 }, /* where the picture is free below and above the score */ bugBottom: 100, bugTop: 844, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
+    learned: createLearned(), tips: null, places: createPlaces(root), trail: createTrail(), safe: { t: 0, r: 0, b: 0, l: 0 }, /* where the picture is free below and above the score */ bugBottom: 100, bugTop: 844, bugRight: 390, still: matchMedia('(prefers-reduced-motion: reduce)').matches, root,
     /** Colours of the team whose plays are drawn: the ink on white paper has to be dark enough to read. */
     teamInk(el, team, other) {
       el.style.setProperty('--team', inkOn('#ffffff', team.colors));
@@ -154,8 +154,8 @@ export function createUI(rootElement, bus) {
     P.set('card', panels.key || post.key || air.key || ticker.key || env.sheetOpen && 'sheet', panels.key ? panels.shown : post.key ? post.card : air.key ? air.el : ticker.key ? ticker.el : sheet.el); P.set('kick', kick.key, kick.el);
     const les = !covered && m.school ? `${m.school.state}${m.school.i}` : ''; for (const [id, q] of [['sc1', '.sc-h'], ['sc2', '.sc-cue'], ['sc3', '.sc-card']]) P.set(id, les && (id === 'sc1' || (id === 'sc2' ? m.school.cue : m.school.card)) ? les + (id === 'sc2' ? m.school.cue : '') : '', les ? school.el.querySelector(q) : null);
     if (env.layout.kind === 'wide') { let y = env.bugTop; for (const id of ['card', 'kick']) { const b = P.get(id); if (b && b.x0 < env.bugRight && b.y0 < y) y = b.y0; } lift(`${Math.round(env.bugTop - y)}px`); } // words stand on whatever lies on the bar
-    markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; hits.update(m, covered || !!m.playSheet, pins); spot.update(m, dt, covered || panels.open || !!m.result, pins); reads.update(m, quiet, pins);
-    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins); // a broadcast shows its numbers after the play, not on top of it
+    env.trail.step(dt); markers.update(m, dt); badges.update(m, dt); const pins = badges.boxes.length ? badges.boxes : markers.boxes; hits.update(m, covered || !!m.playSheet, pins); spot.update(m, dt, covered || panels.open || !!m.result, pins); reads.update(m, quiet, pins);
+    callouts.update(m, dt, covered || !!m.playSheet || !!m.result || env.layout.kind === 'wide', pins, reads.boxes); // a broadcast shows its numbers after the play, not on top of it
   }
 
   const words = (text) => text.replace(/\{(\w+)\}/g, (_, id) => glyph(id, env.device, env.keys, env.brand, env.pads));
@@ -279,6 +279,7 @@ export function createUI(rootElement, bus) {
     get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || ((!!model?.result || !!model?.two) && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
     /** How often he has done something himself ('snap', 'stick', 'call' ...). */ done: (id) => env.learned.count(id),
+    /** Whose button a finger means that lands here now: his id, or null. */ meant: (x, y, reach, tall) => env.trail.aimed(x, y, reach, tall),
     ready, env, root,
     dispose() { disposed = true; removeEventListener('pointerdown', onward); for (const t of ['pointermove', 'pointerdown', 'pointerup']) removeEventListener(t, moved); clearTimeout(mouse); stopLayout(); for (const f of offs) f(); clearTimeout(wiping); root.remove(); },
   };

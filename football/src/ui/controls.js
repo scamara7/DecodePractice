@@ -33,8 +33,8 @@ const CLUSTERS = {
   rpoPro: main('Throw', 'data-hold="charge"') + side(1, 'Next read', 'data-act="nextRead"'),
   run: ring([['u', 'Hurdle'], ['l', 'Juke'], ['r', 'Juke'], ['d', 'Truck'], ['s', 'Spin']], '<b>Hold</b><span>Stiff arm</span>'),
   runButtons: main('Move', 'data-act="skill" data-up="truck" data-left="jukeL" data-right="jukeR" data-down="spin"', chev(['u', 'l', 'r', 'd'])) + side(1, 'Stiff arm', 'data-act="stiffarm"') + side(2, 'Hurdle', 'data-act="hurdle"') + side(3, 'Dive', 'data-act="dive"'),
-  airO: ring([['u', 'Jump'], ['l', 'Run on'], ['r', 'Run on'], ['d', 'Secure it']], ''),
-  airOButtons: main('Secure', 'data-act="catchSecure"') + side(1, 'High point', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
+  airO: ring([['u', 'Jump'], ['l', 'On the run'], ['r', 'On the run'], ['d', 'Secure it']], ''),
+  airOButtons: main('Secure', 'data-act="catchSecure"') + side(1, 'Jump for it', 'data-act="catchHigh"') + side(2, 'On the run', 'data-act="catchRun"'),
   airD: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'], { u: 'Swat' })) + side(1, 'Switch', 'data-act="switch"'),
   airDButtons: main('Pick it', 'data-act="pick" data-up="swat"', chev(['u'])) + side(1, 'Switch', 'data-act="switch"') + side(2, 'Swat', 'data-act="swat"') + side(3, 'Hit', 'data-act="hitstick"'),
   defPre: `<div class="nomain"></div>${side(0, 'Switch', 'data-act="switch"')}${side(1, 'Change', 'data-ui="more"')}`,
@@ -57,12 +57,12 @@ const FEW = {
   run: [['skill', 'Make him miss'], ['jukeL', 'Juke'], ['spin', 'Spin'], ['truck', 'Lower the pads']],
   airD: [['pick', 'Play the ball'], ['swat', 'Swat'], ['switch', 'Switch']],
   defPre: [['preSwitch', 'Switch'], ['more', 'Change']], defMore: [['preSwitch', 'Switch'], ['deepMan', 'Take the deep man'], ['coverage', 'Coverage'], ['audible', 'Audible'], ['timeout', 'Timeout'], ['more', 'Close']],
-  def: [['tackle', 'Hold: after him'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
+  def: [['tackle', 'Hold: tackle him'], ['hitstick', 'Big hit'], ['switch', 'Switch']],
   loose: [['switch', 'Switch']], field: [['fairCatch', 'Fair catch']],
 }, ALL = {
   offPre: FEW.offMore.slice(0, -1), pass: [['charge', 'Throw where he looks'], ['tuck', 'Tuck and run'], ['pumpfake', 'Pump fake'], ['throwAway', 'Throw away']],
-  run: [['skill', 'Best move'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower the pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
-  airO: [['catchSecure', 'Secure it'], ['catchHigh', 'High point'], ['catchRun', 'On the run']], defPre: FEW.defMore.slice(0, -1), def: [...FEW.def, ['strip', 'Go for the ball'], ['defDive', 'Dive']],
+  run: [['skill', 'Make him miss'], ['jukeL', 'Juke left'], ['jukeR', 'Juke right'], ['truck', 'Lower the pads'], ['stiffarm', 'Stiff arm'], ['spin', 'Spin'], ['hurdle', 'Hurdle'], ['dive', 'Dive']],
+  airO: [['catchSecure', 'Secure it'], ['catchHigh', 'Jump for it'], ['catchRun', 'On the run']], defPre: FEW.defMore.slice(0, -1), def: [...FEW.def, ['strip', 'Go for the ball'], ['defDive', 'Dive']],
 }, STAY = new Set(['snap', 'more', 'fairCatch', 'keep']);
 
 /** Which arrow of the ring a move belongs to. */

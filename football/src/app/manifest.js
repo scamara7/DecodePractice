@@ -213,7 +213,7 @@ export const START = {
  "src/ui/screens.js": 5766,
  "src/ui/screens/card.js": 9547,
  "src/ui/screens/credits.js": 1909,
- "src/ui/screens/daily.js": 2964,
+ "src/ui/screens/daily.js": 3082,
  "src/ui/screens/films.js": 1455,
  "src/ui/screens/howto.js": 9367,
  "src/ui/screens/match.js": 2897,

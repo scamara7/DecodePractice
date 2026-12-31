@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGlass, El } from '../tools/play/glass.js';
 import { scenario } from '../src/football/scenario.js';
-import { threat } from '../src/sim/timing.js';
+import { moveLog, threat } from '../src/sim/timing.js';
 import { defaultPads, rebind } from '../src/input/bindings.js';
 
 const TICK = 1000 / 60, NONE = { moveX: 0, moveY: 0, sprint: 0, camYaw: 0, glass: true };
@@ -33,18 +33,20 @@ test('twelve pictures a second: a tap between two of them still throws, a hold i
 });
 
 test('the right thumb: every way of the finger is its own move', () => {
-  const G = createGlass(), go = (pts, last = 60) => { G.input.poll('run'); G.take('run'); G.wait(600); G.touch('pointerdown', 3, ...pts[0]); for (const p of pts.slice(1)) { G.wait(TICK); G.touch('pointermove', 3, ...p); } G.wait(last); const before = G.take('run'); G.touch('pointerup', 3, ...pts.at(-1)); G.wait(20); const a = [...before, ...G.take('run')]; G.wait(200); return [...a, ...G.take('run')]; };
+  const G = createGlass(), go = (pts, last = 60) => { G.input.poll('run'); G.take('run'); G.wait(600); const before = []; G.touch('pointerdown', 3, ...pts[0]); for (const p of pts.slice(1)) { G.wait(TICK); G.touch('pointermove', 3, ...p); before.push(...G.take('run')); } G.wait(last); before.push(...G.take('run')); G.touch('pointerup', 3, ...pts.at(-1)); G.wait(20); const a = [...before, ...G.take('run')]; G.wait(200); return [...a, ...G.take('run')]; };
   const line = (dx, dy) => [0, 1, 2, 3].map((k) => [300 + dx * k * 12, 600 + dy * k * 12]);
   assert.deepEqual(go(line(-1, 0)), ['jukeL']); assert.deepEqual(go(line(1, 0)), ['jukeR']); assert.deepEqual(go(line(0, -1)), ['hurdle']); assert.deepEqual(go(line(0, 1)), ['lower']); assert.deepEqual(go([[300, 600], [338, 604]], 0), ['jukeR'], 'one move of the finger is all a slow machine sees');
   assert.deepEqual(go(Array.from({ length: 12 }, (_, k) => [300 + 26 * Math.sin(k * 0.6), 600 - 26 * Math.cos(k * 0.6)])), ['spin'], 'round and round');
   assert.deepEqual(go([[300, 600]], 40), ['skill'], 'a tap: he picks the move');
-  assert.deepEqual(go([[300, 600]], 260), ['stiffarm'], 'a thumb that rests holds the arm out');
-  G.wait(600); for (const n of [4, 5]) { G.touch('pointerdown', n, 300, 600); G.wait(40); G.touch('pointerup', n, 300, 600); G.wait(60); } assert.deepEqual(G.take('run'), ['spin'], 'two taps'); G.wait(300); assert.deepEqual(G.take('run'), []);
+  assert.deepEqual(go([[300, 600]], 260), ['stiffarm'], 'a thumb that rests holds the arm out'); assert.deepEqual(go([[300, 600]], 180), ['stiffarm', 'skill'], 'a slow tap is still a tap');
+  assert.deepEqual(go([[300, 600], [307, 600], [315, 601]], 0), ['jukeR'], 'a short flick is a swipe'); assert.deepEqual(go(Array.from({ length: 28 }, (_, k) => [300 + 36 * Math.sin(k * 0.2), 600 - 36 * (1 - Math.cos(k * 0.2))])), ['jukeR', 'spin'], 'a wide circle begins like a swipe and ends as a spin');
+  assert.deepEqual(go([[300, 600], ...Array(16).fill([300, 600]), [312, 600], [326, 600]], 0), ['stiffarm', 'jukeR'], 'from rest he can still swipe');
+  G.wait(600); for (const n of [4, 5]) { G.touch('pointerdown', n, 300, 600); G.wait(40); G.touch('pointerup', n, 300, 600); G.wait(60); } assert.deepEqual(G.take('run'), ['skill', 'spin'], 'two taps: the first is answered at once, with the second he turns out of it'); G.wait(300); assert.deepEqual(G.take('run'), []);
 });
 
 /** One runner, one man in front of him, nobody else: a move when he is so many seconds away. Did he get by? */
 function duel(seed, move, at, { log = null } = {}) {
-  const sim = scenario({ seed, off: 'duo', def: 'c3sky', settings: { user: 0, auto: false, difficulty: 'pro' } }), cmd = (c = {}) => { sim.setUser({ ...NONE, team: 0, ...c, actions: c.actions || [] }); sim.step(); }; sim.game.snap(); if (log) sim.moveLog = log;
+  const sim = scenario({ seed, off: 'duo', def: 'c3sky', settings: { user: 0, auto: false, difficulty: 'pro' } }), cmd = (c = {}) => { sim.setUser({ ...NONE, team: 0, ...c, actions: c.actions || [] }); sim.step(); }; sim.game.snap(); if (log) { sim.moveLog = log; log.bad = -9; }
   for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(); const e = sim.carrier(), dir = sim.play.dir, D = sim.defense().filter((d) => /^(FS|SS|MLB|WLB|NB)/.test(d.slot)), d = D[seed % D.length], a = [0, 0.08, -0.08, 0.16, -0.16][(seed / D.length | 0) % 5];
   for (const p of sim.players) { p.engaged = null; p.lunge = null; p.act = null; p.mv = null; p.tackle = null; if (p !== e && p !== d) { p.onField = false; p.p.x = 80 + p.id * 3; } }
   e.ai.runner = true; e.p.x = 0; e.p.z = sim.play.losZ + 6 * dir; e.v.x = 0; e.v.z = 7.6 * dir; d.p.x = Math.sin(a) * 14; d.p.z = e.p.z + Math.cos(a) * 14 * dir; d.v.x = -Math.sin(a) * 4; d.v.z = -Math.cos(a) * 4 * dir; let asked = !move; const seen = [];
@@ -57,11 +59,16 @@ test('a move has its moment: as he throws himself it beats him, too early it doe
   assert.ok(right > none + 0.25, `past him: ${right} with a cut at the right moment, ${none} without`); assert.ok(early < right - 0.25, `${early} too early`);
   assert.ok(duel(101, 'jukeL', 0.9).seen.some((x) => x.type === 'timing' && x.how === 'early')); const good = [100, 101, 102, 103].map((s) => duel(s, 'jukeL', 0.25).seen.find((x) => x.type === 'beat')).find(Boolean); assert.ok(good.runner && good.by >= 0 && good.on >= 0);
 });
+test('a juke goes to the side that was asked for, in the picture, whatever the stick does', () => {
+  const run = (deg, move, stick = deg) => { const sim = scenario({ seed: 5, off: 'duo', def: 'c1', settings: { user: 0, auto: false, difficulty: 'pro' } }), cmd = (a, on = []) => { sim.setUser({ ...NONE, team: 0, moveX: Math.sin(a), moveY: Math.cos(a), sprint: 1, actions: on }); sim.step(); }; sim.game.snap();
+    for (let k = 0; k < 400 && !(sim.carrier() && sim.carrier().slot !== 'QB'); k++) cmd(0); const e = sim.carrier(); for (const p of sim.players) if (p !== e) { p.onField = false; p.p.x = 80 + p.id * 3; } e.engaged = e.mv = null; e.p.x = e.p.z = 0; for (let k = 0; k < 50; k++) cmd(deg / 57.3); const x = e.p.x, z = e.p.z; let first = 0; for (let k = 0; k < 20; k++) { cmd(stick / 57.3, k ? [] : move ? [move] : []); if (k === 4) first = x - e.p.x; } return [x - e.p.x, e.p.z - z, first]; }; // (the camera looks along +z: its right is -x)
+  for (const [move, s] of [['jukeL', -1], ['jukeR', 1]]) { const on = run(0, null), a = run(0, move); assert.ok((a[0] - on[0]) * s > 1, `${move}: ${(a[0] * s).toFixed(2)} m aside after 20 ticks`); assert.ok(a[2] * s > 0.05, `after 5 ticks ${a[2].toFixed(2)}`); for (const deg of [30, -30]) assert.ok((run(deg, move)[0] - run(deg, null)[0]) * s > (deg * s < 0 ? 1 : 0.05), `${move} at ${deg} degrees`); }
+});
 test('a hurdle goes over the man who has gone low, and never hangs in the air before one who stands', () => {
   assert.ok(rate('hurdle', 0.3) > 0.6, 'over him'); const how = Array.from({ length: 15 }, (_, k) => duel(100 + k, 'hurdle', 0.1)); assert.ok(how.every((r) => !r.by && r.seen.some((x) => x.type === 'hit')), 'too late, and he is hit out of the air');
 });
 test('the same move three times in a row is read', () => {
-  const log = { key: '', n: 0 }, how = [0, 1, 2].map((s) => { const e = duel(100 + s, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing' || x.type === 'beat'); return e?.how || e?.type; });
+  const log = moveLog(), how = [0, 1, 2].map((s) => { const e = duel(100 + s, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing' || x.type === 'beat'); return e?.how || e?.type; });
   assert.equal(how[2], 'read'); assert.ok(!how.slice(0, 2).includes('read')); duel(104, 'spin', 0.25, { log }); assert.notEqual(duel(105, 'jukeL', 0.25, { log }).seen.find((x) => x.type === 'timing')?.how, 'read', 'something else in between, and he has to guess again');
 });
 /** The other side of the ball: one tackler under the thumb, one runner of the computer. Did the runner get by? */
@@ -123,7 +130,7 @@ test('the mouse alone: a click is the snap, the throw, the move and the tackle, 
   const G = desk(), one = new El({ look: '7', man: '1' }, { x: 200, y: 300, r: 25 }), click = (x, y, b = 0, on) => { G.mouse('pointerdown', x, y, b, on); G.wait(80); G.mouse('pointerup', x, y, b); }, grass = () => G.heard.filter(([n, p]) => n === 'ui' && p.name === 'grass').length; G.root.kids = [one];
   G.take('offPre'); G.wait(100); click(500, 700); assert.equal(grass(), 0, 'the second half of the click on the card'); G.wait(400); G.take('offPre'); click(210, 340); assert.equal(grass(), 0); assert.deepEqual(G.take('offPre'), [{ look: 7 }], 'a man is meant'); click(200, 250); assert.equal(grass(), 1, 'above his badge: the snap'); click(500, 700); assert.equal(grass(), 2);
   G.take('pass'); click(200, 300, 0, one); const a = G.take('pass'); assert.equal(a[0].chargeTo, 7); assert.ok(a.some(ended), 'and off it goes'); G.at.out = true; click(20, 500); assert.deepEqual(G.take('pass'), ['throwAway']); G.at.out = false;
-  G.take('run'); G.at.way = { x: 0.6, y: 0.8, far: 8, right: 0.6 }; G.mouse('pointermove', 500, 500); G.mouse('pointermove', 540, 460); let c = G.input.poll('run'); assert.ok(Math.abs(c.moveX - 0.6) < 0.01 && c.sprint === 1, 'he runs to the pointer'); c.actions = []; click(540, 460); assert.deepEqual(G.take('run'), ['jukeR'], 'to the side it is on');
+  G.take('run'); G.at.way = { x: 0.6, y: 0.8, far: 8, right: 0.6 }; G.mouse('pointermove', 500, 500); G.mouse('pointermove', 540, 460); let c = G.input.poll('run'); assert.ok(Math.abs(c.moveX - 0.6) < 0.01 && c.sprint === 1, 'he runs to the pointer'); c.actions = []; click(540, 460); assert.deepEqual(G.take('run'), [{ jukeR: true }], 'to the side of his way it is on');
   G.key('keydown', 'KeyW'); G.key('keyup', 'KeyW'); c = G.input.poll('run'); assert.equal(c.moveX, 0, 'whoever steers with keys is not led by the pointer'); c.actions = [];
   G.take('def'); G.at.who = 'ball'; G.mouse('pointerdown', 400, 400); assert.equal(G.input.poll('def').chase, true, 'held on the ball he goes after it'); G.mouse('pointerup', 400, 400); G.take('def'); click(400, 400, 2); assert.ok(G.take('def').includes('hitstick')); G.at.who = 5; G.wait(400); G.take('def'); click(300, 300); assert.deepEqual(G.take('def'), [{ take: 5 }]);
 });

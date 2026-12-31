@@ -155,10 +155,10 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   // heights: a man's shoulder comes down with his pads; the contact lies between the two shoulders
   const shD = d.height * (0.80 - 0.26 * clamp01(d.padLevel ?? 0.4)), shC = c.height * (0.80 - 0.26 * clamp01(c.padLevel ?? 0.3)), h = low ? 0.42 + 0.25 * R(d, 'tackle') : L.legs ? 0.44 + 0.14 * R(d, 'tackle') : clamp((shD + Math.min(shC, shD + 0.12)) / 2, 0.55, 1.45);
   let q = lerp(0.20, 1.0, flush) * lerp(0.62, 1.04, R(d, 'tackle')) * (hard ? (L.full ? 1 : 0.7) : L.style === 'strip' ? 0.55 : (d.ai.sure ?? 0) > sim.t ? 1.22 : 1) * (dist < 0.8 ? 1 : lerp(1, 0.55, clamp01((dist - 0.8) / 0.3)));
-  // the free arm: he meets it before he meets the man
-  const dupe = lost(sim, d, c), move = dupe ? d.fooled.move : '', g = c.guard, arm = g && g.push > 0.3 && (g.x * -nx + g.z * -nz) > 0.55 ? Math.min(1.1, g.push * R(c, 'stiffArm', 70) * (move === 'stiffarm' ? 1 + 0.28 * dupe : 1)) : 0, glance = slipped(sim, d, c) ? (dupe > 1 ? 0.25 : 0.5) : 1; q *= glance;
+  // the free arm: he meets it before he meets the man. Who has seen a move coming from far away (timing.js) knocks the arm down, waits for the spin to end and gets under the pads
+  const dupe = lost(sim, d, c), move = dupe ? d.fooled.move : '', seen = (d.ai.wary ?? 0) > sim.t, g = c.guard, arm = g && g.push > 0.3 && (g.x * -nx + g.z * -nz) > 0.55 ? Math.min(1.1, g.push * R(c, 'stiffArm', 70) * (move === 'stiffarm' ? 1 + 0.28 * dupe : seen ? 0.35 : 1)) : 0, glance = slipped(sim, d, c) ? (dupe > 1 ? 0.25 : 0.5) : 1; q *= glance;
   if (arm > 0) { const j = 85 + 130 * arm; shove(d, -nx * j, -nz * j, 1.35); shove(c, nx * j * 0.6, nz * j * 0.6, 1.2); q *= 1 - 0.78 * arm; sim.emit('stiffarm', { by: c.id, on: d.id }); }
-  if (c.spinT > 0.12 && c.spinT < 0.85) q *= 0.42;
+  if (c.spinT > 0.12 && c.spinT < 0.85) q *= seen ? 0.8 : 0.42;
   if (c.p.y > 0.45 && !low) q *= 0.5; else if (c.p.y > 0.35 && low) return whiff(sim, d, L);
   const mu = c.mass * d.mass / (c.mass + d.mass), pad = 0.42 + 0.58 * flush, J = mu * closing * (L.full ? 1.38 : hard ? 0.95 + 0.45 * R(d, 'hitPower') : 1.12) * pad * (1 - 0.5 * arm) * glance; // at the right moment the hips go through with it
   const x = d.p.x + nx * l * 0.55, z = d.p.z + nz * l * 0.55, big = J > 330;
@@ -166,7 +166,7 @@ function arrive(sim, d, c, L, dx, dz, dist) {
   loosen(sim, d, c, J, hard, L.style === 'strip', nx, nz);
   c.touched = sim.t; c.touchedBy = d.id;
   // whose hit is it? the momentum both bring along the line between them, and whose pads are under the other's
-  const pd = Math.max(0, d.v.x * nx + d.v.z * nz) * d.mass, pc = -(c.v.x * nx + c.v.z * nz) * c.mass, edge = clamp((pd - pc) / (pd + Math.abs(pc) + 80) + 0.8 * (shC - shD) + (c.mv && c.mv.name === 'truck' ? -0.35 - (move === 'truck' ? 0.12 * dupe : 0) : 0), -1, 1);
+  const pd = Math.max(0, d.v.x * nx + d.v.z * nz) * d.mass, pc = -(c.v.x * nx + c.v.z * nz) * c.mass, edge = clamp((pd - pc) / (pd + Math.abs(pc) + 80) + 0.8 * (shC - shD) + (c.mv && c.mv.name === 'truck' ? (seen ? -0.1 : -0.35) - (move === 'truck' ? 0.12 * dupe : 0) : 0), -1, 1);
   const H = { J, closing, x, z, nx, nz, h, q, edge, side: clamp(side, -0.45, 0.45), lx: L.z, lz: -L.x, lift: clamp(0.95 + 1.4 * (shC - shD), 0.5, 1.4), low: low || !!L.legs };
   // would this take him off his feet at once? then let the bodies collide for real. Hit in the legs his feet stop and the rest of him goes on
   const wc = J / c.mass, share = clamp(0.5 + (h / (0.56 * c.height) - 1) * 0.95, -0.35, 1), stay = footing(c), jolt = offFeet2(c, nx * wc * share, nz * wc * share) / stay / (move === 'truck' ? 1 + 0.3 * dupe : 1);

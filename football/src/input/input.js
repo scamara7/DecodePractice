@@ -30,7 +30,8 @@ const DEAD = 0.16;               // of a stick's travel; a pad's own is a settin
 const ALL_THE_WAY = 0.92;        // of that same stick, dead zone taken out: from here on he runs as fast as he can
 const THUMB = [0.07, 0.70];      // the drawn stick: it stands where the thumb came down, so nothing has to be hidden, and two thirds of the way is all he has
 const KEEP = 0.25;               // seconds an action waits for a tick before it is too late to mean anything
-const TAP_MS = 280, HOLD_MS = 150, TWICE_MS = 130; // a second tap comes that soon after the first, or it is another one
+const TAP_MS = 280, HOLD_MS = 150, SLOW_MS = 230, TWICE_MS = 250, STILL = 0.75; // a finger that rests holds the arm out from HOLD_MS on, but one that is gone again before SLOW_MS was only a slow tap; a second tap comes that soon after the first, or it is another one; rem a finger may wander and still be still
+const ROUND = 2.8;                                                                // radians a thumb has turned on its way: no swipe bends that much, so it is a spin
 const REACH = { tackle: 320, hitstick: 320, dive: 320, strip: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
 const AGAIN = 500;               // ms after the snap in which the same button, or a tap on the same spot, is only the second half of the press that snapped the ball
@@ -100,7 +101,7 @@ export function createInput(canvas, uiRoot, bus) {
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
-    else push(name === 'look' || name === 'take' ? { [name]: id } : name); name = PLAIN[name] || name;
+    else push(id === undefined ? name : { [name]: id }); name = PLAIN[name] || name;
     again = mode === 'def' && REACH[name] ? { name, until: now() + REACH[name] } : null;
     bus.emit('act', { name, id, device }); if (TICK[name]) rumble(0, 0.22, 25);
   }
@@ -216,19 +217,25 @@ export function createInput(canvas, uiRoot, bus) {
 
   /**
    * One finger's way over the open half of the screen while he runs. Straight: the move that way, as soon as it is clear which.
-   * Round and round: a spin. (A way that bends from the start is not called a swipe before it is known which of the two it is.)
+   * Round and round: a spin. (A way that bends from the start is not called a swipe before it is known which of the two it is. A wide
+   * circle looks straight for a while: then the move has begun, and he turns out of it when the thumb goes on round: src/sim/user.js.)
    */
   function trace(p, x, y) {
     const dx = x - p.tx, dy = y - p.ty, l = Math.hypot(dx, dy); if (l < 0.22 * remPx()) return; p.tx = x; p.ty = y; const h = Math.atan2(dy, dx);
     if (p.h !== undefined) { const d = Math.atan2(Math.sin(h - p.h), Math.cos(h - p.h)); p.turn += d; } p.h = h;
   }
   function swipe(p, dx, dy, m) {
-    if (Math.abs(p.turn) > 3.7) { p.done = true; act('spin'); return; }
-    if (m < p.flick || Math.abs(p.turn) > 0.55 && now() - p.at < 260) return;
-    const name = p.map[flickDir(dx, dy)]; if (name) { p.done = true; act(name); }
+    if (Math.abs(p.turn) > ROUND) { p.done = true; p.arm = 0; act('spin'); return; }
+    if (p.done || m < p.flick || Math.abs(p.turn) > 0.55 && now() - p.at < 260) return;
+    const name = p.map[flickDir(dx, dy)]; if (name) { p.done = p.bends = true; p.arm = 0; act(name); }
   }
+  /** A tap: he makes the best move there is, at once. */
+  function tap(p) { tapped.at = now(); tapped.x = p.x; tapped.y = p.y; act('skill'); }
 
-  const finger = (e, rem = remPx(), x = e.clientX, y = e.clientY) => ({ id: e.pointerId, x0: x, y0: y, x, y, tx: x, ty: y, turn: 0, at: now(), el: null, kind: 'swipe', done: false, R: 3.1 * rem, flick: 1.2 * rem, full: false });
+  /** From here on it counts as if it had come down where it is now. */
+  function rebase(p) { p.x0 = p.tx = p.x; p.y0 = p.ty = p.y; p.turn = 0; p.h = undefined; }
+
+  const finger = (e, rem = remPx(), x = e.clientX, y = e.clientY) => ({ id: e.pointerId, x0: x, y0: y, x, y, tx: x, ty: y, turn: 0, at: now(), el: null, kind: 'swipe', done: false, bends: false, arm: 0, R: 3.1 * rem, flick: 1.2 * rem, full: false });
   /** A thumb that stayed on the glass under the cards or a pause is still his: it steers again as soon as it moves. */
   function rests(e) {
     if (!e.buttons || menu || !STICKY.has(mode) || seconds.has(e.pointerId) || (e.clientX < innerWidth / 2) === set.leftHanded || [...pointers.values()].some((q) => q.kind === 'stick')) return null;
@@ -258,18 +265,18 @@ export function createInput(canvas, uiRoot, bus) {
       // A finger high up on the left half, or on a man, may only want to point at him: the stick comes to it when it moves.
       else if (left && free && STICKY.has(mode)) { p.kind = 'stick'; p.shy = !!mk || high; if (!p.shy) drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else {
         p.map = aims || echo ? {} : SWIPES[moment()] || {}; if (echo) p.done = true;
-        if (mode === 'run' && p.at - tapped.at < TWICE_MS + 60 && Math.hypot(x - tapped.x, y - tapped.y) < 3.4 * rem) { p.done = true; act('spin'); } tapped.at = -1e9;
+        if (mode === 'run' && p.at - tapped.at < TWICE_MS && Math.hypot(x - tapped.x, y - tapped.y) < 3.4 * rem) { p.done = true; act('spin'); } tapped.at = -1e9;
       }
     }
     pointers.set(p.id, p);
   });
-  const tapped = { at: -1e9, x: 0, y: 0 };                        // a tap that may still become a double one
+  const tapped = { at: -1e9, x: 0, y: 0 };                        // the last tap: with a second one he spins out of the move he has begun
 
   listen(window, 'pointermove', (e) => {
     if (e.pointerType === 'mouse') { mouseMove(e); return; }
     const p = pointers.get(e.pointerId) || rests(e);
     if (!p) return;
-    if (p.kind === 'swipe' && !p.done && mode === 'run') for (const q of e.getCoalescedEvents?.() || []) trace(p, q.clientX, q.clientY);
+    if (p.kind === 'swipe' && (!p.done || p.bends) && mode === 'run') for (const q of e.getCoalescedEvents?.() || []) trace(p, q.clientX, q.clientY);
     p.x = e.clientX; p.y = e.clientY;
     const dx = p.x - p.x0, dy = p.y - p.y0, m = Math.hypot(dx, dy);
     if (p.kind === 'stick') {
@@ -283,7 +290,7 @@ export function createInput(canvas, uiRoot, bus) {
     } else if (p.hold) { // up fakes at once; down and to the side are only offered, and count when the thumb lets go there
       const dir = m > p.flick * 1.5 ? flickDir(dx, dy) : '', name = dir ? p.map[dir] : null;
       if (name === 'pumpfake') { if (!p.done) { p.done = true; uncharge(); act(name); } } else if (name) { if (p.offer !== name) { uncharge(); offer(p, name); } } else if (p.offer && m < p.flick * 1.2) { offer(p, null); charge(true, p.id); }
-    } else if (!p.done && p.kind === 'swipe' && mode === 'run') { trace(p, p.x, p.y); swipe(p, dx, dy, m); } else if (!p.done && m > p.flick) {
+    } else if (p.kind === 'swipe' && mode === 'run') { if (!p.done || p.bends) { trace(p, p.x, p.y); const was = p.done; swipe(p, dx, dy, m); if (was && Math.abs(p.turn) > ROUND) p.bends = false; } } else if (!p.done && m > p.flick) {
       const name = p.map[flickDir(dx, dy)];
       if (!name) return;
       p.done = true;
@@ -303,7 +310,7 @@ export function createInput(canvas, uiRoot, bus) {
     if (e.pointerType === 'mouse') { mouseUp(e, cancelled); return; }
     const p = pointers.get(e.pointerId);
     if (!p) return;
-    const offered = p.offer, quick = now() - p.at < TAP_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < 0.75 * remPx();
+    const offered = p.offer, far = Math.hypot(p.x - p.x0, p.y - p.y0), still = far < STILL * remPx(), quick = now() - p.at < TAP_MS && still;
     drop(p);
     if (cancelled) { if (p.hold || p.kind === 'throw') uncharge(); return; }
     if (offered) act(offered);
@@ -311,8 +318,9 @@ export function createInput(canvas, uiRoot, bus) {
     else if (p.hold) { if (p.early && now() - p.at < 110) uncharge(); else charge(false, p.id); } // the second half of a double tap on Snap is not a throw
     else if (p.act && !p.done) act(p.act);
     else if (p.done || p.kind === 'button') return;
-    else if (!quick) { if (p.kind === 'swipe' && mode === 'run') { const name = p.map[flickDir(p.x - p.x0, p.y - p.y0)]; if (name && Math.hypot(p.x - p.x0, p.y - p.y0) > p.flick) act(name); } }
-    else if (!lookAt(p.x, p.y) && p.kind === 'swipe') { if (mode === 'run') { tapped.at = now(); tapped.x = p.x; tapped.y = p.y; } else if (AIMS.has(mode) && simple() && field?.beyond(p.x, p.y)) act('throwAway'); }
+    else if (p.told) { if (quick && now() - p.at < SLOW_MS) tap(p); } // the arm had come out already, and he puts it to better use
+    else if (!quick) { if (p.kind === 'swipe' && mode === 'run' && !still) { const name = p.map[flickDir(p.x - p.x0, p.y - p.y0)]; if (name) act(name); } } // however short it was: a flick of the thumb is a swipe
+    else if (!lookAt(p.x, p.y) && p.kind === 'swipe') { if (mode === 'run') tap(p); else if (AIMS.has(mode) && simple() && field?.beyond(p.x, p.y)) act('throwAway'); }
   }
   let field = null;                                               // what a place on the glass is on the field (src/app/hud.js: beyond, toward, under), given by the app, which knows the lens
   listen(window, 'pointerup', (e) => lift(e, false));
@@ -337,8 +345,8 @@ export function createInput(canvas, uiRoot, bus) {
   const byKeys = () => now() - keyed < HABIT, seen = () => field?.toward(mouse.x, mouse.y, way) || null;
   /** The pointer alone leads a runner who has never been led by keys: once it has been moved on purpose, and never back to where the hand came from. */
   const leads = () => mode === 'run' && mouse.trail > 24 && !byKeys() && !!seen() && way.far > 1.5 && way.y > 0.05;
-  /** The move for the side the pointer is on. A hand that steers with the keys has the pointer anywhere: then the best one. */
-  function sidestep() { const w = byKeys() ? null : seen(); act(!w || Math.abs(w.right) < 0.38 ? 'skill' : w.right < 0 ? 'jukeL' : 'jukeR'); }
+  /** The move for the side of his way the pointer is on (true: as he runs, not as the picture lies). A hand that steers with the keys has the pointer anywhere: then the best one. */
+  function sidestep() { const w = byKeys() ? null : seen(); if (!w || Math.abs(w.right) < 0.38) act('skill'); else act(w.right < 0 ? 'jukeL' : 'jukeR', true); }
   function mouseDown(e) {
     if (e.button !== 0 && e.button !== 2 || !(e.target === canvas || uiRoot.contains(e.target) || e.target === document.body)) return;
     setDevice('keys'); byHand(true); const b = e.target.closest('[data-act]'), mk = e.target.closest('[data-look]'), M = moment(), x = e.clientX, y = e.clientY;
@@ -461,7 +469,7 @@ export function createInput(canvas, uiRoot, bus) {
       if (!AIMS.has(m)) uncharge();
       if (m === 'kick') aim = 0;
       // A thumb that was already swiping keeps its finger but answers to the new moment.
-      for (const p of pointers.values()) if (p.kind === 'swipe') { p.map = SWIPES[moment()] || {}; if (!p.done) { p.at = t; p.x0 = p.tx = p.x; p.y0 = p.ty = p.y; p.turn = 0; p.h = undefined; } }
+      for (const p of pointers.values()) if (p.kind === 'swipe') { p.map = SWIPES[moment()] || {}; if (!p.done) { p.at = t; p.arm = 0; p.told = false; rebase(p); } p.bends = false; }
     }
     if (pad.on) scanPad();
     const idle = menu || m === 'menu' || m === 'watch' || m === 'playcall';
@@ -478,10 +486,9 @@ export function createInput(canvas, uiRoot, bus) {
         if (p.kind === 'stick') { shape((p.x - p.x0) / p.R, (p.y - p.y0) / p.R, v3, ...THUMB); x = v3[0]; y = -v3[1]; if (p.full || !AIMS.has(mode)) sprint = 1; } // a thumb has nothing free to hold for speed: he always runs as fast as it pushes
         // A button that can be flicked waits a moment for the flick. Held still, it means the plain action.
         else if (p.act && !p.done && t - p.at > HOLD_MS) { p.done = true; act(p.act); }
-        // A thumb that rests on the open half holds the arm out, for as long as it rests.
-        else if (p.kind === 'swipe' && mode === 'run' && (!p.done && t - p.at > HOLD_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < 0.5 * p.flick || p.arm && t > p.arm)) { p.done = true; p.arm = t + 420; if (p.told) push('stiffarm'); else { p.told = true; act('stiffarm'); } }
+        // A thumb that rests on the open half holds the arm out, for as long as it rests. From there it can still swipe.
+        else if (p.kind === 'swipe' && mode === 'run' && (p.arm ? t > p.arm : !p.done && t - p.at > HOLD_MS && Math.hypot(p.x - p.x0, p.y - p.y0) < STILL * remPx())) { p.arm = t + 420; rebase(p); if (p.told) push('stiffarm'); else { p.told = true; act('stiffarm'); } }
       }
-      if (tapped.at > 0 && t - tapped.at > TWICE_MS) { tapped.at = -1e9; if (mode === 'run') act('skill'); }
       if (!steered && Math.hypot(x, y) > 0.3 && STICKY.has(mode)) { steered = true; bus.emit('act', { name: 'stick', device }); }
       if (mode === 'kick' && x) { aim = clamp(aim + x * dt * 0.9, -1, 1); push({ kickAim: aim }); }
     }

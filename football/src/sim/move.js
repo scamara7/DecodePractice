@@ -44,15 +44,15 @@ export const LEGS = {
  */
 const QUICK = {
   start: [0.06, 0.45],  // first steps
-  side: [0.3, 1.2],   // grip in a cut
-  brake: [0.4, 0.8],  // grip in a stop
-  lean: [1.3, 2.7],     // how fast he throws his weight over
+  side: [0.3, 2.9],   // grip in a cut
+  brake: [0.4, 2.4],  // grip in a stop
+  lean: [1.3, 6.0],     // how fast he throws his weight over
   foot: [0.4, 0.6],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
   turn: [0.5, 0.7],     // his hips
 };
-const TOLL = 0.7;               // of the extra grip in a cut: the body goes where the thumb says at once, and pays for it with speed
+const TOLL = 0.55;               // of the extra grip in a cut: the body goes where the thumb says at once, and pays for it with speed
 const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
-function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }
+function gifts(e) { const n = e.mv && e.mv.quick && e.mv.stage === 1 ? 1 : e.nimble; if (!(n > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (n - 1) * QUICK[k][1]; return HIS; }
 
 // Fraction of top speed available when moving at an angle to where the hips face, from its cosine. Forward 1, shuffle a half, backpedal under two thirds.
 function gaitCos(c) {
@@ -100,7 +100,7 @@ export function copyMotion(to, from) {
 }
 
 /** What an active move (moves.js) may bend for a moment. One scratch object: this runs 22 times a tick. */
-const M = { x: 0, z: 0, yaw: null, turn: 0, top: 1, side: 1, brake: 1, drive: 1, foot: 0, low: 0 };
+const M = { x: 0, z: 0, yaw: null, turn: 0, top: 1, side: 1, brake: 1, drive: 1, lean: 1, foot: 0, low: 0 };
 
 export function stepMove(e, dt, env) {
   const ph = e.ph, v = e.v, p = e.p, cmd = e.cmd, a = e.a;
@@ -120,7 +120,7 @@ export function stepMove(e, dt, env) {
   if (p.y > 0 || v.y > 0) { fly(e, g, dt); return; }
 
   const mu = env ? env.traction : 1, bal = e.balance;
-  M.x = cmd.x; M.z = cmd.z; M.yaw = cmd.yaw; M.turn = 0; M.top = 1; M.side = 1; M.brake = 1; M.drive = 1; M.foot = 0; M.low = cmd.low || 0;
+  M.x = cmd.x; M.z = cmd.z; M.yaw = cmd.yaw; M.turn = 0; M.top = 1; M.side = 1; M.brake = 1; M.drive = 1; M.lean = 1; M.foot = 0; M.low = cmd.low || 0;
   // arms around him: he cannot sprint any more, only drive (the drive itself is in tackle.js)
   if (e.gripped > 0.1) { const k = clamp01(1 - 0.85 * e.gripped); M.drive *= k; M.side *= 0.35 + 0.65 * k; }
   if (e.mv) {
@@ -140,7 +140,7 @@ export function stepMove(e, dt, env) {
   const dx = M.x * k - v.x, dz = M.z * k - v.z, need = Math.sqrt(dx * dx + dz * dz);
 
   // Never lean harder than can be taken off again by the time the change is made.
-  const Q = gifts(e), lean = LEGS.lean * Q.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
+  const Q = gifts(e), lean = LEGS.lean * Q.lean * M.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
   const w = need > 1e-5 ? Math.min(need / dt, Math.sqrt(1.6 * lean * need)) / need : 0;
   let ax = dx * w, az = dz * w;
 
@@ -160,7 +160,7 @@ export function stepMove(e, dt, env) {
     const lim = al < 0 ? brake : Math.max(fwd, 0.35 * side), q = (al * al) / (lim * lim) + (an * an) / (lat * lat);
     load = Math.sqrt((al * al) / (lim * lim) + (an * an) / (side * side * 1.2));
     if (q > 1) { const s = 1 / Math.sqrt(q); al *= s; an *= s; }
-    if (Q !== PLAIN) { const more = Math.abs(an) - lat / Q.side; if (more > 0 && al > -brake) al = Math.max(-brake, al - TOLL * more); } // what his legs would not have given him costs speed
+    if (Q !== PLAIN && !e.mv) { const more = Math.abs(an) - lat / Q.side; if (more > 0 && al > -brake) al = Math.max(-brake, al - TOLL * more); } // what his legs would not have given him costs speed
     if (Math.abs(an) < 0.55 * side) cut = 0;
     ax = al * ux - an * uz; az = al * uz + an * ux;
   } else {

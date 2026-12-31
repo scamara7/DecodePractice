@@ -93,7 +93,7 @@ function hunt(off, def, seed, { chase = true } = {}) {
 }
 test('held down, the tackle key goes after the ball, and nobody is taken away from the thumb while he has the runner', () => {
   const pass = hunt('drive', 'c3sky', 3), zone = hunt('drive', 'c3sky', 3, { chase: false }); assert.ok(pass.near < zone.near - 4, `after a second and a half he is ${pass.near.toFixed(1)} m from the passer, left alone ${zone.near.toFixed(1)}`);
-  let made = 0, all = 0; for (let s = 0; s < 14; s++) { const t = hunt(['duo', 'izr'][s % 2], ['c3sky', 'c1'][s >> 1 & 1], 20 + s).tackle; if (!t) continue; all++; if (t.by === t.his) made++; }
+  let made = 0, all = 0; for (let s = 0; s < 28; s++) { const t = hunt(['duo', 'izr'][s % 2], ['c3sky', 'c1'][s >> 1 & 1], 20 + s).tackle; if (!t) continue; all++; if (t.by === t.his) made++; }
   assert.ok(made / all > 0.4, `his own man made ${made} of ${all} tackles`);
 });
 test('a man he points at is his: before the snap on defense, and while somebody runs with the ball', () => {
@@ -103,7 +103,7 @@ test('a man he points at is his: before the snap on defense, and while somebody 
 });
 
 test('on the first level the runner helps himself with his shoulder or his arm, on the others and for whoever makes his own moves he does not', () => {
-  const did = (level, own) => { const sim = scenario({ seed: 6, off: 'izr', def: 'c1', settings: { user: 0, auto: false, difficulty: level } }), L = new Set(); sim.game.snap(); for (let i = 0; i < 200 && sim.game.phase === 'live'; i++) { const c = sim.carrier(), runs = !!c?.ai.runner; sim.setUser({ ...NONE, team: 0, moveY: runs ? 1 : 0, sprint: 1, actions: own && runs ? [own] : [] }); sim.step(); if (c?.mv) L.add(c.mv.name); } return [...L]; };
+  const did = (level, own) => { const L = new Set(); for (let seed = 6; seed < 10; seed++) { const sim = scenario({ seed, off: 'izr', def: 'c1', settings: { user: 0, auto: false, difficulty: level } }); sim.game.snap(); for (let i = 0; i < 200 && sim.game.phase === 'live'; i++) { const c = sim.carrier(), runs = !!c?.ai.runner; sim.setUser({ ...NONE, team: 0, moveY: runs ? 1 : 0, sprint: 1, actions: own && runs ? [own] : [] }); sim.step(); if (c?.mv) L.add(c.mv.name); } } return [...L]; };
   const his = ['truck', 'stiffarm'], got = did('rookie'); assert.ok(got.length && got.every((x) => his.includes(x)), `${got}`); assert.deepEqual(did('pro'), []); assert.ok(!did('rookie', 'jukeL').some((x) => his.includes(x)));
 });
 

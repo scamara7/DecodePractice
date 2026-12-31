@@ -80,9 +80,9 @@ export function toFree(L) {
 function price(L, rng) { for (const m of L.free) if (!m.want) m.want = P.ask(m, rng.range(0.95, 1.15)); L.free.sort((a, b) => overall(b) - overall(a)); }
 /** How badly a team wants him: better than what it has, at a place where it is thin. */
 function wanted(t, m) { const at = t.men.filter((x) => x.pos === m.pos).map(overall).sort((a, b) => b - a), n = P.STARTERS[m.pos], o = overall(m), last = at[n - 1] ?? 55; return (o - last) * 1.2 + (at.length < NEED[m.pos] ? 5 : -7) + (at.length < n ? 14 : 0); }
-/** A day of free agency: the computer teams sign the men they want most; whoever is left asks for less. */
-export function freeDay(L) {
-  const rng = dice(L, `free${L.day}`), order = [...IDS].filter((id) => id !== L.user), turns = [9, 14, 30][L.day - 1] ?? 30;
+/** A day of free agency: the computer teams sign the men they want most; whoever is left asks for less. all: his team is looked after as well. */
+export function freeDay(L, all = false) {
+  const rng = dice(L, `free${L.day}`), order = [...IDS].filter((id) => all || id !== L.user), turns = [9, 14, 30][L.day - 1] ?? 30;
   for (let k = 0; k < turns; k++) {
     const id = order[k % order.length], t = L.teams[id]; if (t.men.length >= P.ROSTER - 5) continue; const spare = (P.ROSTER - 6 - t.men.length) * P.MIN_PAY, list = L.free.filter((m) => m.want.pay <= room(t) - spare - 3);
     const c = list.map((m) => [m, wanted(t, m) + rng.normal(0, 2.5)]).sort((a, b) => b[1] - a[1])[0]; if (!c || c[1] < 1) continue; const { pay, years } = c[0].want, from = c[0].from; if (!sign(L, id, c[0].pid, { pay, years })) L.moves.push({ pid: c[0].pid, name: `${c[0].first} ${c[0].last}`, pos: c[0].pos, team: id, from, pay, years, day: L.day, o: overall(c[0]) });
@@ -131,6 +131,13 @@ function makeStreet(L, rng, pos) { const m = makePlayer(pos, clamp(rng.normal(69
 /** What stands between the user and the first week: '' when the team is ready. */
 export function notReady(L) {
   const t = L.teams[L.user]; if (t.men.length > P.ROSTER) return `${t.men.length - P.ROSTER} over the limit of ${P.ROSTER}`; if (room(t) < -0.05) return `${P.money(-room(t))} over the cap`; return '';
+}
+/** The whole summer in one tap, from wherever it stands: the best of his men stay, the coach signs, drafts and cuts as the seven others do. */
+export function summer(L) {
+  if (L.phase === 'review') toResign(L);
+  if (L.phase === 'resign') { for (const m of L.teams[L.user].men.filter((x) => L.expiring.includes(x.pid)).sort((a, b) => overall(b) - overall(a))) if (overall(m) > 68 || L.teams[L.user].men.filter((x) => x.pos === m.pos).length <= NEED[m.pos]) keep(L, m.pid); toFree(L); }
+  if (L.phase === 'free') { while (L.day <= FREE_DAYS) freeDay(L, true); toDraft(L); }
+  if (L.phase === 'draft') toCamp(L); squad(L, L.user); sortDepth(L.teams[L.user]); return toSeason(L);
 }
 export function toSeason(L) { squad(L, L.user); L.year++; L.grown = L.moves = L.gone = L.kept = L.picks = L.order = null; for (const id of IDS) for (const m of L.teams[id].men) m.want = m.from = null; nextSeason(L); return L; }
 void records;

@@ -31,6 +31,7 @@ const P = {
   cone: '<path d="M10.2 2h3.6l1.4 4.8H8.8zM8 9.3h8l1.3 4.5H6.7zM6 16.3h12l.2.7H22v4.5H2V17h3.8z"/>',
   board: '<path d="M1.5 3h21v15h-21zM4 5.5v10h16v-10zM5 19.5h14V22H5z" fill-rule="evenodd"/><path d="M5.7 8.6 7 7.3l1.5 1.5L10 7.3l1.3 1.3-1.5 1.5 1.5 1.5-1.3 1.3-1.5-1.5L7 12.9l-1.3-1.3 1.5-1.5zM16 6.7l2.9 3.3h-1.7v4.2h-2.4V10h-1.7z"/>',
   dials: '<path d="M2 5h8.5V3h3.5v7h-3.5V8H2zM15.5 5H22v3h-6.5zM2 16h13v-2h3.5v7H15v-2H2zM20 16h2v3h-2z"/>',
+  news: '<path d="M2 3h16v15a3 3 0 0 0 3 3H5a3 3 0 0 1-3-3zM19.5 8H22v10a1.3 1.3 0 0 1-2.5 0zM4.6 5.8v3.8h10.8V5.8zm0 6v2h10.8v-2zm0 4v2h7v-2z" fill-rule="evenodd"/>',
   star: '<path d="M12 1.2 15.3 8.4 23 9.3 17.3 14.6 18.8 22.3 12 18.4 5.2 22.3 6.7 14.6 1 9.3 8.7 8.4z"/>',
   lock: '<path d="M7 10V7.5a5 5 0 0 1 10 0V10h2v11H5V10zm2.6 0h4.8V7.5a2.4 2.4 0 0 0-4.8 0z" fill-rule="evenodd"/>',
   clock: '<path d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zm1.4 4.7v5.2l3.7 2.6-1.6 2.2-4.8-3.4V6.2z" fill-rule="evenodd"/>',

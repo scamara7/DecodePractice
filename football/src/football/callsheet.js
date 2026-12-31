@@ -86,5 +86,6 @@ export function rankDefense(g) {
     return { call: d, w };
   }).filter((x) => x.w > 0);
 }
-export function callDefense(g) { const list = rankDefense(g); return g.sim.rng.game.weighted(list, list.map((x) => x.w)).call; }
+/** (settings.they: what the story of a situation says about this defense, as weights for its groups of calls, src/football/moments.js) */
+export function callDefense(g) { const list = rankDefense(g), they = g.sim.settings.they; return g.sim.rng.game.weighted(list, list.map((x) => x.w * (they?.[x.call.group] ?? 1))).call; }
 export { OFF, DEF };

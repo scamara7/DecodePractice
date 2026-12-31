@@ -1,16 +1,30 @@
-// Settings, one tab each for the picture, the game, the sound and the controls. A change applies at once and
-// goes out on the bus as it is made. The picture tab shows the pixels really being drawn, as a ruler against
-// the pixels the screen has, so "resolution" is something you can see and not a word.
+// Settings: a few things a tab, and under each of them what the choice that is on does, in words. Whoever wants to turn every screw opens
+// "More" at the end of the tab. A change applies at once and goes out on the bus as it is made.
 import { node, refs, htmlCell, textCell, scaleCell, clamp } from '../dom.js';
 import { CAMERAS, DEFAULT_SETTINGS } from '../model.js';
 import { CONTROL, CONTROLS, GROUPS, conflicts, defaultKeys, defaultPads, keyName, movable, rebind, saveKeys, savePads } from '../../input/bindings.js';
 import { padGlyph } from '../prompts.js';
 import { segment, field, toggle, slider } from '../widgets.js';
+import { icon } from '../icons.js';
+import { LEVELS, matchSetup, changeSetup } from '../setup.js';
 import { rulerSVG } from '../ruler.js';
 import { footer } from '../screens.js';
 
-const TABS = [['picture', 'Picture'], ['game', 'Game'], ['sound', 'Sound'], ['controls', 'Controls']];
-const TIERS = [{ id: 'auto', label: 'Auto' }, { id: 'low', label: 'Low' }, { id: 'medium', label: 'Medium' }, { id: 'high', label: 'High' }, { id: 'ultra', label: 'Ultra' }];
+const TABS = [['game', 'Game'], ['picture', 'Picture'], ['sound', 'Sound'], ['controls', 'Controls']];
+// what can be chosen: [id, name, what it does]
+const PICK = {
+  level: [['auto', 'Grows with you', 'You start as a rookie, and every few wins the next one is harder.'], ...LEVELS.map((x) => [x.id, x.label, x.note])],
+  defense: [['auto', 'Auto', 'In a quick game you defend the downs that decide a drive, in a full game all of them.'], ['all', 'Every play', 'You are on the field for every one of their plays.'], ['big', 'Big downs', 'You defend third downs, fourth downs and your last 20 yards. The rest is told in three seconds.'], ['none', 'Offense only', 'You always have the ball. What they do with theirs is told in three seconds.']],
+  pace: [['auto', 'Auto', 'A little faster than life in a quick game, real time in a full one.'], ['real', 'Real', 'A play takes as long as it takes on a real field.'], ['quick', 'Quick', 'A little faster than life. Reading a defense takes as long as ever.'], ['fast', 'Fast', 'The fastest there is. Your eyes have to keep up.']],
+  hints: [['auto', 'Until I know it', 'A tip disappears once you have done it yourself a few times.'], ['on', 'Every play', 'The next button is always written on the field.'], ['off', 'Never', 'No tips. The field is all yours.']],
+  contact: [['big', 'Big', 'A big hit throws a man further than life does. Who wins it stays the same.'], ['real', 'Real', 'Men fall the way their weight and speed say.']],
+  tier: [['auto', 'Auto', 'The game measures your device and takes the best picture it can hold.'], ['low', 'Low', 'Soft shadows under the men, plain grass. For slow devices.'], ['medium', 'Medium', 'Real shadows and sharper grass.'], ['high', 'High', 'Single blades of grass and light in every corner. For a good graphics card.'], ['ultra', 'Ultra', 'Everything at once. For a strong desktop card.']],
+  camera: CAMERAS.map((c) => [c.id, c.label, c.detail]),
+  commentary: [['voice', 'Voice', 'Two announcers call the game.'], ['captions', 'Words only', 'What the announcers say is written under the score.'], ['off', 'Off', 'Nobody talks. You hear the field and the crowd.']],
+  passing: [['tap', 'Pick a man', 'Every man has his own button. Tap it to throw to him, hold it to throw harder, pull it to lead him.'], ['pro', 'Pro', 'Look at a man, hold Throw to wind up, let go.']],
+  handling: [['quick', 'Quick', 'Your man starts, stops and cuts better than his ratings. His top speed stays his own.'], ['real', 'Real', 'Your man starts, stops and cuts exactly as his ratings allow.']],
+  moves: [['swipe', 'Swipes', 'Juke, spin and truck with a swipe of the thumb that does not steer.'], ['buttons', 'Buttons', 'Juke, spin and truck have a button each.']],
+};
 const BOOLS = new Set(['dynamicRes', 'speedNotes', 'readClock', 'openness', 'art', 'haptics', 'leftHanded', 'showPad']);
 const NUMBERS = new Set(['fps']);
 
@@ -19,7 +33,7 @@ export function createSettings(env, bus) {
   el.append(footer('<button class="btn flag" data-go="back" data-focus data-default>Done</button>', 'Back'));
   el.querySelector('.back').remove();
   const r = refs(el), tabs = htmlCell(r.tabs);
-  let tab = 'picture', s = { ...DEFAULT_SETTINGS }, sliders = {}, asking = null, drawn = null, wait = 0;
+  let tab = 'game', s = { ...DEFAULT_SETTINGS }, sliders = {}, asking = null, drawn = null, wait = 0; const wide = new Set(); // wide: the tabs on which he has opened the rest
 
   const send = (key, value) => { s[key] = value; bus.emit('setting', { key, value }); };
   const row = (label, control, note) => r.fields.append(node(field(label, typeof control === 'string' ? control : '<span class="slot"></span>', note)));
@@ -30,42 +44,30 @@ export function createSettings(env, bus) {
     sliders[key] = x;
   };
 
+  /** A choice and what it does. */
+  const pick = (label, key, value = s[key], more = '') => row(label, segment(key, PICK[key].map(([id, name]) => ({ id, label: name })), value, key === 'camera' ? 'cams' : ''), (PICK[key].find((x) => x[0] === value) || PICK[key][0])[2] + more);
+  const flip = (label, key, note) => row(label, toggle(key, s[key]), note);
+
+  // each tab: what everybody may want, and what is behind "More"
   const PAGE = {
-    picture() {
+    game: [() => {
+      const x = matchSetup(); pick('How hard', 'level', x.own ? x.difficulty : 'auto', ' From the next game on.'); pick('Their ball', 'defense', s.defense, ' From the next game on.'); pick('Speed', 'pace'); pick('Tips', 'hints');
+    }, () => {
+      pick('Hits', 'contact'); bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.'); flip('Colours show who is open', 'openness', 'Green: free. Yellow: even odds. Red: covered. On Rookie and Pro only.');
+      flip('Routes on the field', 'art', 'Drawn on the grass until the ball is snapped.'); flip('Read clock', 'readClock', 'Shows when each receiver makes his cut.');
+    }],
+    picture: [() => { pick('Detail', 'tier'); pick('Camera', 'camera'); bar('Camera shake', 'shake', {}, 'How much a big hit shakes the picture.'); }, () => {
       r.fields.append(node(`<div class="pixels"><p><b class="n" data-ref="size"></b><span data-ref="of"></span></p><div class="pix-r"><div class="pix-f"><u data-ref="fill"></u></div>${rulerSVG({ from: 0, to: 100, minor: 2.5, mid: 25, major: 25, h: 16, len: [0.4, 1, 1] })}</div><p class="pix-l"><span data-ref="note"></span></p></div>`));
-      const q = refs(r.fields);
-      drawn = { size: textCell(q.size), of: textCell(q.of), fill: scaleCell(q.fill), note: textCell(q.note) };
-      row('Detail', segment('tier', TIERS, s.tier), 'Crowd, shadows, turf and light. Auto picks for this device.');
-      bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.');
-      row('Hold the frame rate', toggle('dynamicRes', s.dynamicRes), 'Softens the picture for a moment instead of dropping frames.');
-      row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps));
-      row('Speed notes', toggle('speedNotes', s.speedNotes), 'The game writes down how it runs here: graphics chip, picture size, time per picture, one small picture of the field. Nothing about you, and only the owner of this page can read it.');
-      row('Camera', segment('camera', CAMERAS, s.camera, 'cams'), (CAMERAS.find((c) => c.id === s.camera) || CAMERAS[0]).detail);
-      bar('Camera height', 'camHeight'); bar('Camera shake', 'shake');
-    },
-    game() {
-      row('Game speed', segment('pace', [{ id: 'auto', label: 'Auto' }, { id: 'real', label: 'Real' }, { id: 'quick', label: 'Quick' }, { id: 'fast', label: 'Fast' }], s.pace), 'Auto: a little faster than life in a quick game. Reading a defense always takes as long as it takes.');
-      row('Their ball', segment('defense', [{ id: 'auto', label: 'Auto' }, { id: 'all', label: 'Every play' }, { id: 'big', label: 'Big downs' }, { id: 'none', label: 'Offense only' }], s.defense), 'What you do not play is told in three seconds. Big downs: third, fourth, and inside your 20. From the next game on.');
-      row('Hits', segment('contact', [{ id: 'real', label: 'Real' }, { id: 'big', label: 'Big' }], s.contact), 'Big throws a man further than life does. Who wins and how many yards it costs stays the same.');
-      bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.');
-      row('Read clock', toggle('readClock', s.readClock), 'When each receiver makes his cut.');
-      row('Colours show who is open', toggle('openness', s.openness), 'Green: free. Yellow: even odds. Red: covered. On Rookie and Pro only.');
-      row('Routes on the field', toggle('art', s.art), 'Drawn on the grass until the ball is snapped.');
-      row('Tips', segment('hints', [{ id: 'auto', label: 'Until I know it' }, { id: 'on', label: 'Every play' }, { id: 'off', label: 'Never' }], s.hints));
-    },
-    sound() {
-      row('Commentary', segment('commentary', [{ id: 'voice', label: 'Voice' }, { id: 'captions', label: 'Words only' }, { id: 'off', label: 'Off' }], s.commentary), 'Two announcers. Words only writes what they say under the score.');
-      for (const [k, l] of [['master', 'Everything'], ['crowd', 'Crowd'], ['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials'], ['booth', 'Announcers'], ['music', 'Music']]) bar(l, k);
-    },
-    controls() {
-      row('Passing', segment('passing', [{ id: 'tap', label: 'Pick a man' }, { id: 'pro', label: 'Pro' }], s.passing), s.passing === 'pro' ? 'Look at a man, hold Throw to wind up, let go.' : 'Every man has his own button. Tap it to throw to him, hold it to throw harder, pull it to lead him.');
-      row('Running moves', segment('moves', [{ id: 'swipe', label: 'Swipes' }, { id: 'buttons', label: 'Buttons' }], s.moves), 'On a touch screen, with the thumb that does not steer.');
-      row('Handling', segment('handling', [{ id: 'quick', label: 'Quick' }, { id: 'real', label: 'Real' }], s.handling), s.handling === 'real' ? 'The man you steer starts, stops and cuts as his ratings allow.' : 'The man you steer starts, stops and cuts better than his ratings. His top speed stays his own.');
-      row('Left handed', toggle('leftHanded', s.leftHanded), 'Stick on the right, buttons on the left.');
-      row('Rumble', toggle('haptics', s.haptics), 'Hits you can feel, where the device allows it.');
-      row('Show the controller', toggle('showPad', s.showPad), 'Draws your controller in the corner with every press. For streams, clips and learning the buttons.');
-      row('Tips you have had', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
-      r.fields.append(node('<h3 class="keys-h">Keyboard and controller</h3>'));
+      const q = refs(r.fields); drawn = { size: textCell(q.size), of: textCell(q.of), fill: scaleCell(q.fill), note: textCell(q.note) }; // the pixels really being drawn, against the pixels the screen has
+      bar('Sharpness', 'renderScale', { min: 0.5, max: 2, step: 0.05, major: 0.5, fmt: (v) => `${Math.round(v * 100)}%` }, 'Above 100% draws more pixels than the screen has and shrinks them.'); flip('Hold the frame rate', 'dynamicRes', 'Softens the picture for a moment instead of dropping frames.');
+      row('Frames a second', segment('fps', [30, 60, 120].map((n) => ({ id: n, label: String(n) })), s.fps)); bar('Camera height', 'camHeight');
+      flip('Speed notes', 'speedNotes', 'The game writes down how it runs here: graphics chip, picture size, time per picture, one small picture of the field. Nothing about you, and only the owner of this page can read it.');
+    }],
+    sound: [() => { pick('Commentary', 'commentary'); bar('Everything', 'master'); bar('Crowd', 'crowd'); bar('Music', 'music'); }, () => { for (const [k, l] of [['hits', 'Pads and hits'], ['field', 'Field and wind'], ['voices', 'Quarterback and officials'], ['booth', 'Announcers']]) bar(l, k); }],
+    controls: [() => {
+      pick('Throwing', 'passing'); pick('Running', 'handling'); if (env.device === 'touch') { pick('Running moves', 'moves'); flip('Left handed', 'leftHanded', 'Stick on the right, buttons on the left.'); } flip('Rumble', 'haptics', 'Hits you can feel, where the device allows it.');
+    }, () => {
+      flip('Show the controller', 'showPad', 'Draws your controller in the corner with every press. For streams, clips and learning the buttons.'); row('Tips you have had', '<button class="tool ink wide" data-cmd="hints" data-focus>Show them again</button>');
       for (const g of GROUPS) {
         const list = CONTROLS.filter((c) => c.group === g.id);
         r.fields.append(node(`<div class="keys"><h4>${g.label}</h4>${list.map((c) => {
@@ -74,14 +76,15 @@ export function createSettings(env, bus) {
         }).join('')}</div>`));
       }
       r.fields.append(node('<button class="tool ink wide" data-cmd="keys" data-focus>Put them all back</button>'));
-    },
+    }],
   };
+  const MORE = { game: 'Hits, throwing help, routes', picture: 'Sharpness, frame rate, camera height', sound: 'Every sound by itself', controls: 'Every key and button' };
 
   function draw() {
     const at = r.fields.scrollTop;
     tabs(TABS.map(([id, label]) => `<button data-tab="${id}" data-focus class="${id === tab ? 'on' : ''}">${label}</button>`).join(''));
     r.fields.textContent = ''; sliders = {}; drawn = null;
-    PAGE[tab](); measure(s.draw);
+    const [few, rest] = PAGE[tab], open = wide.has(tab); few(); r.fields.append(node(`<button class="rest-b" data-cmd="more" data-focus aria-expanded="${open}"><b>${open ? 'Less' : 'More'}</b><span>${MORE[tab]}</span>${icon(open ? 'up' : 'next')}</button>`)); if (open) rest(); measure(s.draw);
     r.fields.scrollTop = at;
   }
 
@@ -110,16 +113,15 @@ export function createSettings(env, bus) {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.tab) { tab = d.tab; asking = null; r.fields.scrollTop = 0; } else if (d.set) send(d.set, BOOLS.has(d.set) ? d.val === '1' : NUMBERS.has(d.set) ? +d.val : d.val);
+    if (d.tab) { tab = d.tab; asking = null; r.fields.scrollTop = 0; } else if (d.set === 'level') { if (d.val === 'auto') changeSetup('own', false); else changeSetup('difficulty', d.val); } else if (d.set) send(d.set, BOOLS.has(d.set) ? d.val === '1' : NUMBERS.has(d.set) ? +d.val : d.val);
     else if (d.key) asking = asking === d.key || env.device === 'pad' && !movable(CONTROL[d.key]) ? null : d.key;
-    else if (d.cmd === 'keys') { setKeys(defaultKeys()); setPads(defaultPads()); return; } else if (d.cmd === 'hints') { env.tips.reset(); b.textContent = 'They are back'; return; } else return;
-    bus.emit('sound', { name: 'move' });
-    draw();
+    else if (d.cmd === 'more') { if (!wide.delete(tab)) wide.add(tab); } else if (d.cmd === 'keys') { setKeys(defaultKeys()); setPads(defaultPads()); return; } else if (d.cmd === 'hints') { env.tips.reset(); b.textContent = 'They are back'; return; } else return;
+    bus.emit('sound', { name: 'move' }); draw(); if (env.device !== 'touch') r.fields.querySelector(d.cmd === 'more' ? '.rest-b' : d.key ? `[data-key="${d.key}"]` : `[data-set="${d.set}"][data-val="${d.val}"]`)?.focus({ preventScroll: true });
   });
 
   return {
     el, covers: true,
-    enter(params, model) { s = { ...DEFAULT_SETTINGS, ...(model?.settings || {}) }; if (params.tab) tab = params.tab; asking = null; r.fields.scrollTop = 0; draw(); },
+    enter(params, model) { s = { ...DEFAULT_SETTINGS, ...(model?.settings || {}) }; if (params.tab) { tab = params.tab; if (params.more) wide.add(tab); } asking = null; r.fields.scrollTop = 0; draw(); },
     leave() { asking = null; },
     update(m, dt) {
       if (m.settings) for (const k in sliders) if (m.settings[k] !== undefined && m.settings[k] !== s[k]) { s[k] = m.settings[k]; sliders[k].set(s[k]); }

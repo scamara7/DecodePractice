@@ -8,7 +8,7 @@ void link;
 
 export function squad(X) {
   const { L, v } = X, page = v.squad || 'depth', week = S.playing(L) ? S.weekName(L.week) : 'Off-season';
-  return { title: 'Team', body: `<div class="snav">${seg('squad', [['depth', 'Depth chart'], ['pay', 'Contracts'], ['free', 'Free agents']], page)}</div>${{ depth, pay, free }[page](X)}`, foot: foot(['title', '', 'Menu'], ['tab', 'week', week, 'flag']) };
+  return { title: 'Team', body: `<div class="snav">${seg('squad', [['depth', 'Depth chart'], ['pay', 'Contracts'], ['free', 'Free agents']], page)}</div>${{ depth, pay, free }[page](X)}`, foot: foot(['front', '', 'Back'], ['tab', 'week', week, 'flag']) };
 }
 const UNITS = { O: P.OFF_POS, D: P.DEF_POS, K: P.KICK_POS };
 function depth({ L, v }) {

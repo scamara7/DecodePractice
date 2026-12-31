@@ -59,7 +59,7 @@ export function createControlsPage(env, bus, nav) {
       return pic ? `<div class="hd"><span>${pic}</span><p><b>${say}</b>${more ? `<i>${more}</i>` : ''}</p></div>` : '';
     }).join('')}</section>`).join(''));
   }
-  el.addEventListener('click', (e) => { const h = e.target.closest('[data-hand]')?.dataset.hand; if (!h) return; bus.emit('sound', { name: 'move' }); if (h === 'set') nav.show('settings', { tab: 'controls' }); else { hand = h; draw(); } });
+  el.addEventListener('click', (e) => { const h = e.target.closest('[data-hand]')?.dataset.hand; if (!h) return; bus.emit('sound', { name: 'move' }); if (h === 'set') nav.show('settings', { tab: 'controls', more: true }); else { hand = h; draw(); } });
   return { el, covers: true, enter() { hand = env.device; draw(); }, relayout: draw, step(d) { const i = HANDS.findIndex((h) => h[0] === hand); hand = HANDS[(i + d + 3) % 3][0]; draw(); } };
 }
 

@@ -54,6 +54,11 @@ function getOpen(sim, e, qb) {
  */
 function choose(sim, e, qb) {
   const a = e.ai, L = a.legs[0], D = hypot2(L.x - e.p.x, L.z - e.p.z); if (D > 1.9 * YD || a.route.leg > 0) return; a.chosen = true;
+  if (a.option === 'flat') { // to the corner: with somebody waiting deep over it he runs it flatter and stays in front of him, with nobody there he keeps climbing
+    const o = a.outward, dir = sim.play.dir, to = (x, z) => ({ x: clamp(L.x + o * x * YD, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9), z: L.z + dir * z * YD, how: 'run' });
+    for (const d of sim.defense()) { const w = (d.p.x - e.p.x) * o / YD; if (d.state === 'up' && (d.p.z - e.p.z) * dir > 4.5 * YD && w > -4 && w < 14) { a.legs[1] = to(9, 5.5); a.legs[2] = to(19, 8.5); return; } }
+    return;
+  }
   let near = 4.6, m = null; for (const d of sim.defense()) { if (d.state !== 'up' || d.engaged || (d.p.z - e.p.z) * sim.play.dir < -1.5) continue; const q = hypot2(d.p.x + d.v.x * 0.25 - e.p.x, d.p.z + d.v.z * 0.25 - e.p.z); if (q < near) { near = q; m = d; } }
   if (!m) return; const out = a.outward || 1, side = (m.p.x + m.v.x * 0.2 - e.p.x) * out, dir = sim.play.dir;          // > 0: he stands between him and the sideline
   const go = side > 0 ? -out : out, wide = go === out ? 11 : 14; a.legs[1] = { x: clamp(L.x + go * wide * YD, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9), z: L.z + dir * 0.5 * YD, how: 'run' }; void qb;

@@ -82,7 +82,7 @@ export function createControls(env) {
     cluster: htmlCell(r.cluster), clusterMode: attrCell(r.cluster, 'data-mode'), legend: htmlCell(r.legend),
     stick: classCell(r.stick, 'show'), touch: classCell(r.touch, 'show'), leg: classCell(r.legend, 'show'), kickLabel: null,
   };
-  let legendKey = '', taken = null, lit = '';
+  let legendKey = '', taken = null, lit = '', since = 0, was = '';
 
   function modeKey(m) {
     if (m.mode === 'air') return m.user?.side === 'D' || (m.userTeam !== null && m.game.possession !== null && m.game.possession !== m.userTeam) ? 'airD' : 'airO';
@@ -98,7 +98,8 @@ export function createControls(env) {
   function update(m, blocked) {
     const touch = env.device === 'touch', key = setOf(modeKey(m), m, touch), has = CLUSTERS[key] && !blocked && m.userTeam !== null;
     const stick = has && touch && STICK.has(key);
-    c.touch(has && touch); c.stick(stick);
+    c.touch(has && touch); c.stick(stick); if (key !== was) { was = key; since = performance.now(); }
+    const early = (key === 'pass' || key === 'passPro') && performance.now() - since < 800; r.cluster.classList.toggle('early', early); // where Snap has just been nothing may lie that throws the ball away
     if (has && touch) {
       if (c.cluster(CLUSTERS[key])) {
         lit = ''; c.clusterMode(key); c.kickLabel = key === 'kick' ? textCell(r.cluster.querySelector('.main b')) : null;
@@ -109,7 +110,7 @@ export function createControls(env) {
     }
     const how = m.settings?.hints || 'auto';
     const big = env.layout.kind === 'wide', call = big && !touch && !blocked ? (m.mode === 'offPre' ? m.play.off : m.mode === 'defPre' ? m.play.def : null) : null; // the play and its buttons are one thing
-    let list = !has || touch || how === 'off' ? [] : how === 'on' && ALL[key] || FEW[key] || []; const pad = env.device === 'pad';
+    let list = !has || touch || how === 'off' || early ? [] : how === 'on' && ALL[key] || FEW[key] || []; const pad = env.device === 'pad';
     list = list.filter(([id]) => (pad ? id !== 'skill' : key !== 'run' || how === 'on' || id === 'skill') && !(id === 'snap' && env.snapAt) && (how === 'on' || env.more || STAY.has(id) || done(env, id) < KNOWN)); // a hand on a pad has the moves on a stick; keys need to know one: it makes the right move by itself
     c.leg(list.length > 0 || !!call);
     if (list.length || call) {

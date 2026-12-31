@@ -48,7 +48,7 @@ export function ripe(sim, e, move) {
 /** The runner has just started a move that the player asked for. */
 export function judge(sim, e) {
   const mv = e.mv, kind = SAME[mv.name] || mv.name, W = WINDOW[kind]; if (!W) return; const a = threat(sim, e), k = width(sim);
-  if (!a) { mv.gain = 0.88; return; }                             // a move for nobody
+  if (!a) { mv.gain = 1.2; return; }                              // a move for nobody: it fools nobody, and with nobody to sell it to he hardly slows down for it
   const L = sim.moveLog || (sim.moveLog = { key: '', n: 0 }), key = kind === 'juke' ? `juke${mv.side}` : kind; L.n = L.key === key ? L.n + 1 : 1; L.key = key;
   const how = a.t > W[3] * k ? 'early' : a.t < W[0] / k ? 'late' : L.n > 2 ? 'read' : fits(kind, e, a) ? '' : 'wrong';
   if (how) { if (how !== 'late') mv.gain = 0.88; if (how !== 'wrong') sim.emit('timing', { by: e.id, on: a.on.id, move: kind, how }); return; }

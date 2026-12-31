@@ -3,23 +3,25 @@
 // team pose for a camera on five sides, once, in the light of this game, and everybody in the line is one of those pictures on
 // a card that turns to the lens. One draw call for the lot, and nothing to work out while the game runs.
 import * as THREE from 'three';
-import { FIELD } from '../core/units.js';
+import { FIELD, LANE } from '../core/units.js';
 import { hdrFormat } from './post.js';
 
 const RAD = Math.PI / 180, VIEWS = [-66, -24, 24, 66, 180], AWAY = 40, UP = 8 * RAD, WIDE = 1.25, TALL = 2.5, LOW = 0.12;      // from where they are photographed: degrees from a man's nose, metres; and how much of the world one picture shows
 // job, posture, clothes, helmet on. The last three are for good news.
 const SITTERS = [['idle', 'hips', 'kit'], ['idle', 'folded+wide', 'kit', 1], ['idle', 'slouch', 'kit'], ['idle', 'folded', 'kit'], ['idle', 'hips+slouch', 'kit', 1], ['idle', 'under+wide', 'kit'], ['coach', 'folded+wide', 'coach'], ['coach', 'sheet', 'coach'], ['trainer', 'behind', 'staff'], ['idle', 'up', 'kit'], ['idle', 'fist+wide', 'kit', 1], ['coach', 'up+wide', 'coach']];
 const COLS = SITTERS.length, CALM = 9, KITS = 6;
-const SIZE = { low: 48, medium: 64, high: 96, ultra: 128 }, EACH = { low: 26, medium: 40, high: 46, ultra: 50 };
+const SIZE = { low: 48, medium: 96, high: 112, ultra: 128 }, EACH = { low: 26, medium: 40, high: 46, ultra: 50 };
 
 const VERTEX = /* glsl */`
 #include <common>
 #include <fog_pars_vertex>
-attribute vec4 aSpot, aMan; uniform vec4 uBall, uEdge; uniform vec3 uShade; uniform vec2 uGlad, uDim; uniform float uTime; varying vec2 vUv; varying float vFlat; varying vec3 vTone;
+attribute vec4 aSpot, aMan; uniform vec4 uBall, uEdge; uniform vec3 uShade; uniform vec2 uGlad, uDim; uniform float uTime; varying vec2 vUv; varying float vFlat, vNear; varying vec3 vTone;
 void main() {
-  vec2 p = aSpot.xy, off = p - uBall.xy; float side = aMan.x * 2. - 1., seed = aSpot.w, near = 1. - smoothstep(1.5, 5., length(off));
-  p += (off / max(length(off), .1) * .5 + vec2(side, 0.)) * near * 1.7;                                     // here comes the ball carrier: back!
-  vec2 to = cameraPosition.xz - p; to /= max(length(to), .01); vec2 right = vec2(to.y, -to.x);
+  vec2 p = aSpot.xy, off = p - uBall.xy; float side = aMan.x * 2. - 1., seed = aSpot.w, near = 1. - smoothstep(1.5, 5., length(off)), open = side * uBall.x > 0. ? smoothstep(${(FIELD.HALF_W + LANE.from).toFixed(3)}, ${(FIELD.HALF_W + LANE.to).toFixed(3)}, abs(uBall.x)) : 0.;
+  p += (off / max(length(off), .1) * .5 + vec2(side, 0.)) * near * 1.7 * (1. - open); p.y += (off.y < 0. ? -1. : 1.) * ${LANE.near.toFixed(2)} * max(0., 1. - abs(off.y) / ${LANE.far.toFixed(2)}) * open;   // (units.js: lane)
+                                      // here comes the ball carrier: back!
+  vec2 to = cameraPosition.xz - p; vNear = smoothstep(4.3, 5.1, length(to)); to /= max(length(to), .01);                 // (a picture of a man is no man: whoever comes too close to the lens steps out of it)
+  vec2 right = vec2(to.y, -to.x);
   float rel = mod(atan(to.x, to.y) - aSpot.z + PI, PI2) - PI, view = abs(rel) > 2. ? 4. : clamp(floor((rel + 1.5708) / .7854), 0., 3.);
   float glad = step(seed, aMan.x < .5 ? uGlad.x : uGlad.y), col = glad > .5 ? ${CALM}. + floor(fract(seed * 17.3) * ${COLS - CALM}.) : aMan.y;
   vec3 W; vFlat = position.z;
@@ -37,14 +39,14 @@ void main() {
 const FRAGMENT = /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
-uniform sampler2D uMen; varying vec2 vUv; varying float vFlat; varying vec3 vTone;
+uniform sampler2D uMen; varying vec2 vUv; varying float vFlat, vNear; varying vec3 vTone;
 void main() {
   vec4 t = texture2D(uMen, vUv, -.4); float edge = max(fwidth(t.a), .04);
-  if (vFlat > .5) { vec2 q = vUv * 2. - 1.; gl_FragColor = vec4(0., 0., 0., .55 * smoothstep(1., .1, length(q))); return; }      // where he stands
+  if (vFlat > .5) { vec2 q = vUv * 2. - 1.; gl_FragColor = vec4(0., 0., 0., .55 * vNear * smoothstep(1., .1, length(q))); return; }      // where he stands
   float a = clamp((t.a - .45) / edge + .5, 0., 1.); if (a < .04) discard;
   vec3 c = t.rgb / max(t.a, .02); c *= c; gl_FragColor = vec4(c / (1.02 - c) * vTone, 1.);
   #include <fog_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
+  a *= vNear; gl_FragColor = vec4(gl_FragColor.rgb * a, a);
 }`;
 
 /** people: createSidelinePeople() with COLS rows to spare. taken: [{ x, z }] where somebody stands already. */
@@ -58,7 +60,9 @@ export function createSquads({ renderer, scene, group, people, taken, quality })
   for (const side of [0, 1]) for (let i = 0; i < each; i++) for (let tries = 0; tries < 14; tries++) {
     const s = side ? 1 : -1, off = 3.7 + rnd() ** 1.5 * 3.0, z = (rnd() + rnd() - 1) * 14 + (rnd() * 2 - 1) * 17, x = s * (FIELD.HALF_W + off);        // thickest around midfield, nobody past the benches
     if (Math.abs(z) > 29 || crowd.some((c) => Math.hypot(c[0] - x, c[1] - z) < 0.62)) continue;
-    crowd.push([x, z]); spots.push({ x, z, spot: [x, z, -s * Math.PI / 2 + (rnd() - 0.5) * 0.5, rnd()], man: [side, rnd() < 0.74 ? Math.floor(rnd() * KITS) : KITS + Math.floor(rnd() * (CALM - KITS)), 0.95 + rnd() * 0.10, 0.82 + rnd() * 0.24] }); break;
+    const kit = rnd() < 0.74, k0 = kit ? 0 : KITS, many = kit ? KITS : CALM - KITS, first = Math.floor(rnd() * many), alone = (c) => { let d = 99; for (const o of spots) if (o.man[0] === side && o.man[1] === c) d = Math.min(d, Math.hypot(o.x - x, o.z - z)); return d; };
+    let col = k0 + first, best = -1; for (let q = 0; q < many; q++) { const c = k0 + (first + q) % many, d = Math.min(6, alone(c)); if (d > best) { best = d; col = c; } }                    // no twins next to each other
+    crowd.push([x, z]); spots.push({ x, z, spot: [x, z, -s * Math.PI / 2 + (rnd() - 0.5) * 0.5, rnd()], man: [side, col, 0.95 + rnd() * 0.10, 0.82 + rnd() * 0.24] }); break;
   }
   const card = new THREE.InstancedBufferGeometry(), aSpot = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 4), 4), aMan = new THREE.InstancedBufferAttribute(new Float32Array(spots.length * 4), 4);
   card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3)); card.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); card.setAttribute('aSpot', aSpot); card.setAttribute('aMan', aMan); card.instanceCount = spots.length;

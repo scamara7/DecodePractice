@@ -5,8 +5,7 @@ import { icon } from '../icons.js';
 import { shirtSVG } from '../kit.js';
 import { TEAM } from '../../football/teams.js';
 import { GOAL, GOALS, PARTS, TOP, giftOf, levelOf, share } from '../../football/goals.js';
-import { readySetup } from './teams.js';
-import { kickoffOf } from '../setup.js';
+import { quickOf, readySetup } from './teams.js';
 
 const num = (v) => thousands(Math.round(v));
 /** What stands in the small field of a goal: the number that has to be reached. */
@@ -14,7 +13,7 @@ const big = (g) => (g.n >= 1000 ? `${+(g.n / 1000).toFixed(1)}k` : g.n), SIGN = 
 const KIND = [['kit', 'Uniform'], ['finish', 'Helmet'], ['joy', 'Touchdown'], ['ball', 'Ball'], ['lamps', 'Lights']];
 
 export function createCard(env, bus, nav) {
-  const el = node(`<section class="title fin card">
+  const el = node(`<section class="title fin mycard">
     <div class="title-stage" data-ref="stage"></div>
     <header class="fin-t"><p data-ref="rank"></p><h1 data-ref="level"></h1><div class="lv" data-ref="bar"><u></u></div><p class="lv-n" data-ref="next"></p></header>
     <nav class="menu"><div class="sit-tabs" data-ref="tabs">${[['goals', 'Goals'], ['locker', 'Locker'], ['book', 'Record']].map(([id, name]) => `<button data-tab="${id}" data-focus>${name}</button>`).join('')}</div>
@@ -27,7 +26,7 @@ export function createCard(env, bus, nav) {
 
   const goals = (S) => PARTS.map((p) => `<div class="gl"><i>${p.name}</i>${GOALS.filter((g) => g.g === p.id).map((g) => `<button data-goal="${g.id}" data-focus class="${S.got[g.id] ? 'got' : ''}${at === g.id ? ' on' : ''}" style="--f:${share(S, g).toFixed(3)}" aria-label="${esc(g.name)}"><b class="n">${g.n === 1 && icon(SIGN[g.id] || 'star') || big(g)}</b></button>`).join('')}</div>`).join('');
   function locker(p) {
-    const G = p.gifts, team = TEAM[(m && nav.setup.user === 1 ? nav.setup.away : nav.setup.home) || 'POR'], pic = { kit: (g) => shirtSVG(team, g.id), finish: (g) => `<s class="orb ${g.id}"></s>`, joy: () => icon('trophy'), ball: (g) => `<s class="egg ${g.id}"></s>`, lamps: (g) => `<s class="lamp ${g.id}" style="--c:${team.colors.primary}"></s>` };
+    const G = p.gifts, team = TEAM[(m && nav.setup.user === 1 ? nav.setup.away : nav.setup.home) || 'POR'], pic = { kit: (g) => shirtSVG(team.uniforms[g.id]), finish: (g) => `<s class="orb ${g.id}"></s>`, joy: () => icon('trophy'), ball: (g) => `<s class="egg ${g.id}"></s>`, lamps: (g) => `<s class="lamp ${g.id}" style="--c:${team.colors.primary}"></s>` };
     return KIND.map(([kind, name]) => `<div class="lk"><i>${name}</i>${G.filter((g) => g.kind === kind).map((g) => `<button data-wear="${kind}:${g.id}" data-focus class="${g.has ? '' : 'shut'}${p.worn(kind) === g.id ? ' on' : ''}" aria-label="${esc(g.name)}">${g.has ? pic[kind](g) : `${icon('lock')}<b class="n">${g.level}</b>`}</button>`).join('')}</div>`).join('');
   }
   const book = (S) => [[num(S.all.yards || 0), 'yards'], [num(S.all.td || 0), 'touchdowns'], [Math.max(0, S.best.long || 0), 'longest run'], [Math.max(0, S.best.catch || 0), 'longest catch'], [num(S.best.hit || 0), 'pounds, hardest hit'], [num(S.all.broken || 0), 'tackles broken'], [S.runBest, 'wins in a row, best'], [S.all.perfect || 0, 'perfect drives'], [`${S.won}-${S.lost}`, 'won and lost'], [(S.best.speed || 0).toFixed(1), 'mph, top speed'], [num(S.all.sacks || 0), 'sacks'], [`${m.trials?.stars || 0} of 90`, 'stars in the moments']].map(([v, t]) => `<div class="bk"><b class="n">${v}</b><i>${t}</i></div>`).join('');
@@ -47,7 +46,7 @@ export function createCard(env, bus, nav) {
   el.addEventListener('focusin', (e) => { const d = e.target.dataset, id = d?.goal || d?.wear; if (id && id !== at) pick(id); });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !P() || b.dataset.go) return; const d = b.dataset;
-    if (b === r.on) { bus.emit('sound', { name: 'select' }); bus.emit('startGame', { ...kickoffOf(readySetup(nav, m)), userTeam: nav.setup.user, quick: true }); return; }
+    if (b === r.on) { bus.emit('sound', { name: 'select' }); bus.emit('startGame', quickOf(nav, m).go); return; }
     if (d.tab) { tab = d.tab; at = ''; bus.emit('sound', { name: 'move' }); draw(); requestAnimationFrame(show); } else if (d.goal) { bus.emit('sound', { name: 'move' }); pick(d.goal); }
     else if (d.wear) { const [kind, id] = d.wear.split(':'), ok = P().has(kind, id); bus.emit('sound', { name: ok ? 'select' : 'back' }); if (ok) { P().wear(kind, id); if (kind === 'kit') nav.setup.wish = [null, null]; } pick(d.wear); show(); }
   });
@@ -73,7 +72,7 @@ export function levelBar() {
       const p = m.progress, R = p?.report || null; if (R === was) return; was = R; el.hidden = !R; if (!R) return; clearTimeout(timer); const more = R.to.level > R.from.level, N = p.near(1)[0];
       r.bar.style.setProperty('--f', R.from.f.toFixed(3)); n(String(R.from.level)); up(false); plus(`+${num(R.xp)}`);
       t(R.goals.length ? R.goals.slice(0, 2).map((g) => `${icon('star')}<strong>${esc(g.name)}</strong>`).join('') + (R.goals.length > 2 ? `<strong>and ${R.goals.length - 2} more</strong>` : '') : N ? `Next goal: ${esc(N.text)}` : esc(R.to.title));
-      timer = setTimeout(() => { r.bar.style.setProperty('--f', more ? '1' : R.to.f.toFixed(3)); if (more) timer = setTimeout(() => { up(true); n(String(R.to.level)); r.bar.style.setProperty('--f', R.to.f.toFixed(3)); t(`<strong>Level ${R.to.level}.</strong> Yours now: ${esc(R.gifts.map((g) => g.name.toLowerCase()).join(', ') || R.to.title)}`); }, 1100); }, 700);
+      timer = setTimeout(() => { r.bar.style.setProperty('--f', more ? '1' : R.to.f.toFixed(3)); if (more) timer = setTimeout(() => { up(true); n(String(R.to.level)); r.bar.style.setProperty('--f', R.to.f.toFixed(3)); t(`<strong>Level ${R.to.level}.</strong> Yours now: ${esc(R.gifts.map((g) => g.name.toLowerCase()).join(', ') || R.to.title)}`); }, R.goals.length ? 2200 : 1100); }, 900);
     },
   };
 }

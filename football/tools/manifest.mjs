@@ -40,7 +40,7 @@ for (const f of walk('assets')) if (f.endsWith('.bin')) writeFileSync(join(ROOT,
 // the small copies of the big pictures belong to the pictures of today
 const HALVES = join(ROOT, 'assets/models/halves.txt'), stale = !existsSync(HALVES) || readFileSync(HALVES, 'utf8').trim().split('\n').some((l) => { const [sum, name] = l.split(' '); return createHash('sha256').update(readFileSync(join(ROOT, 'assets/models', name))).digest('hex').slice(0, 16) !== sum; });
 if (stale && spawnSync('python3', [join(ROOT, 'tools/model/halves.py')], { stdio: 'inherit' }).status) { console.log('tools/model/halves.py needs Python with Pillow: the phones would get old faces, arms and folds'); process.exit(1); }
-const data = [...walk('assets'), ...walk('css')].filter((f) => !/\.(md|txt|json5|bin)$|audio.voice/.test(f)).sort(); // the recorded voices come late, not while the bar runs
+const data = [...walk('assets'), ...walk('css')].filter((f) => !/\.(md|txt|json5|bin)$/.test(f)).sort();
 // What the title waits for: the code, and what its picture shows on a phone. Sounds, other skies, bigger stands and the finest cloth come behind it.
 const LATER = /-fine|models\/(faces|arms|folds)\.|^assets\/audio|start-|sky\/(?!night-2048|skies)|people-L|fonts\/(?!numerals|POR)/, size = (f) => statSync(join(ROOT, f)).size, files = [...mods, ...data], start = files.filter((f) => !LATER.test(f));
 writeFileSync(join(ROOT, 'src/app/manifest.js'), `// Written by tools/manifest.mjs. Do not edit. What the start waits for, with its size in bytes, and everything there is.\nexport const START = ${JSON.stringify(Object.fromEntries(start.map((f) => [f, size(f)])), null, 1)};\nexport const ALL = ${JSON.stringify(files, null, 1)};\n`);

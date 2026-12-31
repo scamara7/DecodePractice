@@ -26,7 +26,7 @@ export function dailyTile(env, bus, nav) {
     el,
     update(m) {
       T = m.trials; if (!T || performance.now() < at) return; at = performance.now() + 500; const M = T.day(), mask = T.mask(M), run = T.streak;
-      page(leaf(M.day)); line(brief(M, env.layout.kind === 'wide' || env.layout.tablet)); stars(starRow(mask)); won(!!(mask & 1)); more(mask & 1 ? `Next in ${until(T.wait())}` : run ? `${run} day${run > 1 ? 's' : ''} in a row` : ''); count(`${T.stars} of 90`);
+      page(leaf(M.day)); line(brief(M, env.layout.tablet)); stars(starRow(mask)); won(!!(mask & 1)); more(mask & 1 ? `Next in ${until(T.wait())}` : run ? `${run} day${run > 1 ? 's' : ''} in a row` : ''); count(`${T.stars} of 90`);
     },
   };
 }

@@ -330,6 +330,8 @@ export const CALLS = [
 ];
 
 /** Kicks. k = c.kick, the card with the ruling; sp = the kick itself. */
+/** "Orlando at their own 29", not "Orlando at the Orlando 29". */
+const theirs = (c) => c.spot.replace(`the ${c.D} `, 'their own ');
 export const KICKS = [
   ['fg.good.long', 90, (c, sp) => sp.kind === 'fieldgoal' && sp.good && sp.dist >= 50, (c, sp, K) => [
     `Good, from ${sp.dist} yards. ${K} has a big leg.`,
@@ -362,9 +364,9 @@ export const KICKS = [
   ['ko.back', 85, (c, sp, K, B, back) => back >= 32, (c, sp, K, B, back, R) => [`${R} brings it out to ${c.spot}. A ${back}-yard return.`, `Good return by ${R}, ${back} yards.`]],
   ['onside.got', 98, (c, sp) => sp.kind === 'onside' && c.nt === c.o, (c) => [`They got it. ${c.O} has the onside kick.`, `The onside kick works, and ${c.O} is still alive.`]],
   ['onside', 90, (c, sp) => sp.kind === 'onside', (c) => [`${c.D} is on it. The onside kick fails.`, `No luck for ${c.O}. ${c.D} has the ball and the clock.`]],
-  ['ko.tb', 20, (c) => c.kick && /Touchback/.test(c.kick.title), (c) => [`Touchback. ${c.D} starts at ${c.spot}.`, `Through the end zone. ${c.D} at ${c.spot}.`]],
-  ['ko.foul', 60, (c) => c.kick && /bounds|short/.test(c.kick.title), (c) => [`That one is a gift. ${c.D} starts at ${c.spot}.`]],
-  ['ko', 25, () => true, (c, sp, K, B, back, R) => [`${R ? `${R} out to` : 'Down at'} ${c.spot}.`, `${c.D} will start at ${c.spot}.`, `Brought out to ${c.spot}. First and ten, ${c.D}.`, `They cover the kick well enough. ${c.D} from ${c.spot}.`, `${R ? `${R} is wrapped up` : 'That one stops'} at ${c.spot}.`, `Here comes the ${c.Dn} offense, at ${c.spot}.`]],
+  ['ko.tb', 20, (c) => c.kick && /Touchback/.test(c.kick.title), (c) => [`Touchback. ${c.D} starts at ${theirs(c)}.`, `Through the end zone. ${c.D} at ${theirs(c)}.`]],
+  ['ko.foul', 60, (c) => c.kick && /bounds|short/.test(c.kick.title), (c) => [`That one is a gift. ${c.D} starts at ${theirs(c)}.`]],
+  ['ko', 25, () => true, (c, sp, K, B, back, R) => [`${R ? `${R} out to` : 'Down at'} ${c.spot}.`, `${c.D} will start at ${theirs(c)}.`, `Brought out to ${c.spot}. First and ten, ${c.D}.`, `They cover the kick well enough. ${c.D} from ${theirs(c)}.`, `${R ? `${R} is wrapped up` : 'That one stops'} at ${c.spot}.`, `Here comes the ${c.Dn} offense, at ${theirs(c)}.`]],
 ];
 
 /** What the referee said. f = the foul, name = its name, who = the man, taken = the yards were walked off. */

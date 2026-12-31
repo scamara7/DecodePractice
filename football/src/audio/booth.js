@@ -3,6 +3,7 @@
 import { Watch, call as man } from './booth/watch.js';
 import { CALLS, KICKS, FLAGS, LIVE } from './booth/calls.js';
 import { WHY, SCENES } from './booth/why.js';
+import { Aloud } from './booth/aloud.js';
 import { FOULS } from '../football/penalties.js';
 import { rowOf } from '../football/stats.js';
 import { overall, rosterOf } from '../football/roster.js';
@@ -14,19 +15,21 @@ const BROKEN = /undefined|NaN|null|\[object|  |\.\.| \.|, ,|the the /;
 export const saying = (text) => 0.35 + text.length / 15.5;
 
 export class Booth {
-  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.reset(null); }
+  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.aloud = null; this.busy = 0; this.reset(null); }
   rnd() { let x = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }
   /** A new game: forget everything except the lines used lately. */
   reset(game) {
     this.game = game; this.queue.length = 0; this.said = this.said || new Map(); this.rules = new Map(); this.n = 0; this.phase = ''; this.done = true; this.lead = -1; this.driveSeen = null; this.quietB = 0; this.last = ''; this.opened = false; this.closed = false; this.live = { deep: false, open: false, gone: false, t: -9 }; this.noted = new Set(); this.heard = new Map(); this.deepAt = -9; this.whistleAt = -1; this.pace = 99; this.linedAt = -1; this.room = [2.2, 2.2];
-    this.mem = { pair: new Map(), pd: new Map(), drops: new Map(), streak: [0, 0], cold: [0, 0], calls: [new Map(), new Map()] };
+    this.aloud?.reset(); this.mem = { pair: new Map(), pd: new Map(), drops: new Map(), streak: [0, 0], cold: [0, 0], calls: [new Map(), new Map()] };
   }
 
   clock(dt) { this.t += dt; }
+  /** Two recorded men can be heard: from now on only what they have said is said (booth/aloud.js). voice.seconds(clip), or null when nobody hears them. */
+  speak(voice) { if (!voice !== !this.aloud) { this.aloud = voice ? new Aloud(this, voice) : null; this.queue.length = 0; } }
 
   // ---- speaking --------------------------------------------------------------------------------------------------------
   /** pri 3 = now, it interrupts; 2 = the call; 1 = everything that can wait or be left out. past: it is about the play that is over. */
-  say(who, text, pri, delay = 0, life = 4) { if (!text || BROKEN.test(text)) return false; this.queue.push({ who, text, pri, past: this.past, at: this.t + delay, die: this.t + delay + life }); return true; }
+  say(who, text, pri, delay = 0, life = 4, clips = null, running = false) { if (!text || BROKEN.test(text)) return false; this.queue.push({ who, text, pri, clips, running, past: this.past, at: this.t + delay, die: this.t + delay + life }); return true; }
   /** The next sentence that is due, or null. busy = the priority of what is being said now, 0 = nothing. */
   next(busy = 0) {
     let best = -1; const q = this.queue;
@@ -60,8 +63,8 @@ export class Booth {
   /** Once per tick of the simulation, with the events of that tick. */
   tick(sim, events) {
     const g = sim.game; if (sim.settings.practice) return; if (g.box !== this.game) this.reset(g.box); this.sim = sim; const w = this.watch;
-    for (const e of events) { w.event(e, sim); if (g.phase === 'live' || e.type === 'snap') this.onLive(e, sim); this.onGame(e, sim); }
-    if (g.phase === 'live') { w.tick(sim); this.running(sim); }
+    for (const e of events) { w.event(e, sim); if (this.aloud) this.aloud.event(e, sim); else if (g.phase === 'live' || e.type === 'snap') this.onLive(e, sim); this.onGame(e, sim); }
+    if (g.phase === 'live') { w.tick(sim); if (this.aloud) this.aloud.runs(sim); else this.running(sim); }
     if (g.phase !== this.phase) { this.phase = g.phase; this.onPhase(sim); }
     if (!this.done && g.phase !== 'live' && g.result) { this.done = true; this.whistleAt = this.t; this.past = true; this.after(sim); this.past = false; }
   }
@@ -71,7 +74,7 @@ export class Booth {
     else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
-    this.opened = true; const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));
+    this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));
     this.scene('open', { stadium: h.stadium, home: h.city, away: a.city, Hn: h.nick, An: a.nick, star: star.last, styleH: `You know what you get from ${h.city}. ${h.style}.`, hello: night ? 'Good evening from' : 'Welcome to', lights: night ? 'Under the lights in' : 'Kickoff is close in' }, 0.8, 8);
   }
   onLive(e, sim) {
@@ -91,18 +94,16 @@ export class Booth {
     else if (!L.open && gain >= 12 && ahead <= 2 && close > 2.2) { L.open = true; L.t = this.t; this.say('A', this.vary('live.open', LIVE.open({ R: man(sim, c), wide: this.watch.wide > 14 })), 3, 0, 0.5); }
   }
   onGame(e, sim) {
-    const g = sim.game, T = sim.teams;
-    if (e.type === 'quarterEnd') {
-      const q = e.quarter, x = { q, score: this.score(sim), stadium: T[0].stadium, note: this.note(sim) }; if (q >= 4 && g.score[0] === g.score[1]) this.scene('ot', x, 0.6); else if (q === 2) this.scene('half', x, 0.8, 8); else if (q === 1 || q === 3) this.scene('quarter', x, 0.8, 6);
-    } else if (e.type === 'twoMinute') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5);
-    else if (e.type === 'timeout') this.scene('timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
+    const g = sim.game, T = sim.teams, q = e.quarter, kind = e.type === 'twoMinute' ? 'two' : e.type === 'timeout' ? 'timeout' : e.type !== 'quarterEnd' ? '' : q >= 4 && g.score[0] === g.score[1] ? 'ot' : q === 2 ? 'half' : q === 1 || q === 3 ? 'quarter' : ''; if (!kind) return; if (this.aloud) return this.aloud.scene(kind, sim);
+    if (kind === 'two') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5); else if (kind === 'timeout') this.scene('timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
+    else this.scene(kind, { q, score: this.score(sim), stadium: T[0].stadium, note: this.note(sim) }, kind === 'ot' ? 0.6 : 0.8, kind === 'half' ? 8 : kind === 'quarter' ? 6 : 5);
   }
   score(sim) { const S = sim.game.score, a = S[0] >= S[1] ? 0 : 1; return S[0] === S[1] ? S[0] ? `${num(S[0])} all` : 'no score' : `${sim.teams[a].city} ${S[a]}, ${sim.teams[1 - a].city} ${S[1 - a]}`; }
   stops(sim) { const g = sim.game, S = g.score, b = S[0] === S[1] ? g.possession : S[0] < S[1] ? 0 : 1, n = g.timeouts[b]; return `${sim.teams[b].city} has ${n ? `${num(n)} timeout${n === 1 ? '' : 's'}` : 'no timeouts'}. ${n ? 'That is plenty if they are careful.' : 'The sideline is the only friend they have.'}`; }
 
   /** The men who line up, before the snap. They take as long as they took the last few times, and he has to be done by then. */
   before(sim) {
-    const g = sim.game, p = sim.play, o = p.offTeam, T = sim.teams; if (p.special || p.quick || g.trying !== null || sim.settings.fast && !this.log) return; const tg = Math.max(1, Math.round(g.toGoYards())), goal = Math.abs(g.first) >= 45.7;
+    if (this.aloud) return this.aloud.lineUp(sim, this.room[sim.play.offTeam] + 0.2); const g = sim.game, p = sim.play, o = p.offTeam, T = sim.teams; if (p.special || p.quick || g.trying !== null || sim.settings.fast && !this.log) return; const tg = Math.max(1, Math.round(g.toGoYards())), goal = Math.abs(g.first) >= 45.7;
     if (g.drive && g.drive !== this.driveSeen) { this.driveSeen = g.drive; if (this.rnd() < 0.7) return this.drive(sim, g.drive); return; }
     const room = this.room[o] + 0.3; if (g.down === 4) return this.scene('fourth', { tg: goal ? 'goal' : num(tg) }, 0.1, 2.5, 1, room);
     if (g.down === 3 && o === 1 && g.quarter >= 2 && tg >= 3 && this.rnd() < 0.22) return this.scene('thirdHome', { next: `third and ${goal ? 'goal' : num(tg)}` }, 0.2, 1.5, 1, room);
@@ -119,9 +120,9 @@ export class Booth {
 
   // ---- the whistle -----------------------------------------------------------------------------------------------------
   after(sim) {
-    const g = sim.game, w = this.watch, r = g.result; this.n++; this.drop(3); if (!w.snap && r.why !== 'penalty') return; if (r.why === 'penalty') return this.flag(sim, true);
+    const g = sim.game, w = this.watch, r = g.result; this.n++; if (this.aloud) this.queue = this.queue.filter((q) => q.pri > 3 && !q.running); else this.drop(3); if (!w.snap && r.why !== 'penalty') return; if (r.why === 'penalty') return this.aloud ? undefined : this.flag(sim, true);
     const c = w.context(sim, this.mem); if (!c) return; c.s.dur = sim.play.thrown ? sim.play.thrown.t : r.t || 0; const p = g.lastFlag, wiped = w.flag && r.kick && r.kick.tone === 'flag';
-    if (wiped) { this.remember(c, true); return this.flag(sim, false); } this.remember(c, false);
+    if (wiped) { this.remember(c, true); return this.aloud ? undefined : this.flag(sim, false); } this.remember(c, false); if (this.aloud) return this.aloud.after(sim, c);
     let call = null, why = null; const loud = c.td || c.turn || c.sack || c.stop4 || c.conv || Math.abs(c.y) >= 12;
     if (c.special) call = this.kicked(sim, c); else {
       call = this.choose(CALLS, [c]); if (c.quick && c.quick !== 'kneel' && c.quick !== 'spike') call = null;
@@ -169,5 +170,5 @@ export class Booth {
     for (const o of [0, 1]) { const t = box.team[o], n = (t.ints || 0) + (t.fumblesLost || 0); if (n >= 2) add(11 + n * 3, `${T[o].city} has turned it over ${times(n)}. ${o === w ? 'They are winning in spite of themselves.' : 'You cannot give a team the ball like that.'}`); if (t.third >= 5 && t.thirdConv / t.third < 0.25) add(9, `Look at third down for ${T[o].city}: ${t.thirdConv ? num(t.thirdConv) : 'none'} of ${num(t.third)}. That is where drives go to die.`); }
     if (!out.length) return 'Two defenses feeling each other out. Somebody will have to take a chance.'; out.sort((a, b) => b[0] - a[0]); this.noted.add(out[0][1].slice(0, 14)); return out[0][1];
   }
-  close(sim) { this.closed = true; this.drop(3); const S = sim.game.score, T = sim.teams, w = S[0] > S[1] ? 0 : 1, x = { score: this.score(sim), stadium: T[0].stadium, note: this.note(sim), W: T[w].city }; this.scene(Math.abs(S[0] - S[1]) <= 7 && S[0] !== S[1] ? 'finalClose' : 'final', x, 1.2, 8); }
+  close(sim) { this.closed = true; if (this.aloud) return this.aloud.scene('final', sim); this.drop(3); const S = sim.game.score, T = sim.teams, w = S[0] > S[1] ? 0 : 1, x = { score: this.score(sim), stadium: T[0].stadium, note: this.note(sim), W: T[w].city }; this.scene(Math.abs(S[0] - S[1]) <= 7 && S[0] !== S[1] ? 'finalClose' : 'final', x, 1.2, 8); }
 }

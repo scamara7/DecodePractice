@@ -33,6 +33,7 @@ const KEEP = 0.25;               // seconds an action waits for a tick before it
 const TAP_MS = 280, HOLD_MS = 150, TWICE_MS = 130; // a second tap comes that soon after the first, or it is another one
 const REACH = { tackle: 320, hitstick: 320, dive: 320, strip: 320 }; // ms a defender goes on wanting it: asked for a step too early he does it as soon as he gets there
 const SETTLE = { offPre: 350, pass: 0 };   // ms after a moment begins in which its buttons do not count yet: that tap was meant for what was there before
+const AGAIN = 500;               // ms after the snap in which the same button, or a tap on the same spot, is only the second half of the press that snapped the ball
 const OFFER = { throwAway: 'Throw away', tuck: 'Run' };
 const AIMS = new Set(['pass', 'rpo']);        // the moments in which a ball can be thrown
 const STICKY = new Set(['pass', 'mesh', 'rpo', 'run', 'air', 'def', 'defPre']);
@@ -93,6 +94,9 @@ export function createInput(canvas, uiRoot, bus) {
   function byHand(mouse) { if (mouse !== clicks) { clicks = mouse; bus.emit('hand', { mouse }); } }
 
   // ---------------------------------------------------------------- actions
+  /** What he pressed last, and what had been pressed when the ball was snapped: people press twice when nothing seems to happen, and a double click is a habit. Neither may throw the ball. */
+  const press = { by: '', x: 0, y: 0 }, snap = { by: '', x: 0, y: 0, at: -1e9 };
+  function twice(by, x = 0, y = 0) { if (now() - snap.at < AGAIN && by === snap.by && Math.hypot(x - snap.x, y - snap.y) < 3.2 * remPx()) return true; press.by = by; press.x = x; press.y = y; return false; }
   function push(action) { queue.push({ action, at: now() }); }
   function act(name, id) {
     if (name === 'kick') push(uiRoot.querySelector('[data-kick]')?.dataset.kick === 'accuracy' ? 'kickSwing' : 'kickPower');
@@ -145,7 +149,7 @@ export function createInput(canvas, uiRoot, bus) {
     const goes = ARROWS[e.code] || c?.group === 'move'; if (held.has(e.code) || e.repeat && !goes) return; // (a direction he has held since before the cards or a pause counts again, a move does not)
     held.add(e.code);
     if (c || goes) setDevice('keys'); if (goes && c?.id !== 'sprint') keyed = now();
-    if (c && c.group !== 'move') { byHand(false); control(c, `key:${e.code}`); }
+    if (c && c.group !== 'move') { byHand(false); if (!twice(`key:${e.code}`)) control(c, `key:${e.code}`); }
   });
   listen(window, 'keyup', (e) => {
     if (menu && e.code === 'Space') e.preventDefault(); // some browsers click the focused button on the way up
@@ -235,8 +239,8 @@ export function createInput(canvas, uiRoot, bus) {
     setDevice('touch');
     const t = e.target;
     if (menu || !(t === canvas || uiRoot.contains(t) || t === document.body || t === document.documentElement)) return;
-    const b = t.closest('[data-act], [data-hold]'), mk = t.closest('[data-look]');
-    if (!b && !mk && t.closest(BLOCKS)) return;
+    const echo = twice('touch', e.clientX, e.clientY), b = echo ? null : t.closest('[data-act], [data-hold]'), mk = echo ? null : t.closest('[data-look]');
+    if (!b && !mk && !echo && t.closest(BLOCKS)) return;
     const rem = remPx(), x = e.clientX, y = e.clientY, p = finger(e);
     // Everything after this comes to the root, which stays put when the buttons are swapped under the thumb.
     try { uiRoot.setPointerCapture(e.pointerId); } catch { /* the finger has already left */ }
@@ -247,13 +251,13 @@ export function createInput(canvas, uiRoot, bus) {
       if (now() - modeAt < (SETTLE[mode] || 0)) p.done = true;
       else if (d.hold === 'charge') { p.hold = true; p.early = now() - modeAt < 450; charge(true, p.id); } else if (!(d.up || d.down || d.left || d.right)) { act(d.act); p.done = true; } else p.act = d.act;
     } else {
-      const left = (x < innerWidth / 2) !== set.leftHanded, free = ![...pointers.values()].some((q) => q.kind === 'stick'), high = y < innerHeight * (innerHeight > innerWidth ? 0.6 : 0.42), aims = AIMS.has(mode) && simple();
+      const left = (x < innerWidth / 2) !== set.leftHanded, free = ![...pointers.values()].some((q) => q.kind === 'stick'), high = y < innerHeight * (innerHeight > innerWidth ? 0.6 : 0.42), aims = AIMS.has(mode) && simple() && !echo;
       // A finger on a man, or close to him up there where no stick is wanted, throws to him.
       const to = !aims ? null : mk ? +mk.dataset.look : high || !left ? nearMan(x, y)?.id ?? null : null;
       if (to !== null) aimAt(p, to, mk);
       // A finger high up on the left half, or on a man, may only want to point at him: the stick comes to it when it moves.
       else if (left && free && STICKY.has(mode)) { p.kind = 'stick'; p.shy = !!mk || high; if (!p.shy) drawStick(p); } else if (mk) { act('look', +mk.dataset.look); p.done = true; } else {
-        p.map = aims ? {} : SWIPES[moment()] || {};
+        p.map = aims || echo ? {} : SWIPES[moment()] || {}; if (echo) p.done = true;
         if (mode === 'run' && p.at - tapped.at < TWICE_MS + 60 && Math.hypot(x - tapped.x, y - tapped.y) < 3.4 * rem) { p.done = true; act('spin'); } tapped.at = -1e9;
       }
     }
@@ -338,7 +342,7 @@ export function createInput(canvas, uiRoot, bus) {
   function mouseDown(e) {
     if (e.button !== 0 && e.button !== 2 || !(e.target === canvas || uiRoot.contains(e.target) || e.target === document.body)) return;
     setDevice('keys'); byHand(true); const b = e.target.closest('[data-act]'), mk = e.target.closest('[data-look]'), M = moment(), x = e.clientX, y = e.clientY;
-    if (menu || !b && !mk && e.target.closest(BLOCKS)) return;
+    if (menu || !b && !mk && e.target.closest(BLOCKS) || twice('mouse', x, y)) return;
     if (e.button === 2) { if (RIGHT[M]) act(RIGHT[M]); return; } if (b) { act(b.dataset.act); return; }
     mouse.x = mouse.x0 = x; mouse.y = mouse.y0 = y; mouse.lx = mouse.ly = 0; mouse.at = now(); mouse.does = ''; mouse.click = false;
     if (AIMS.has(mode)) {
@@ -419,7 +423,7 @@ export function createInput(canvas, uiRoot, bus) {
       return;
     }
     navDir = '';
-    for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && !(c.start && simple()) && pressed(b)) control(c, `pad:${PAD[b]}`); }
+    for (const c of awake(mode, side)) { const b = pads[c.id]; if (PAD[b] !== undefined && c.id !== 'sprint' && !(c.start && simple()) && pressed(b) && !twice(`pad:${PAD[b]}`)) control(c, `pad:${PAD[b]}`); }
     // The right trigger sprints. With "Pro passing" it throws from the pocket.
     pad.sprint = AIMS.has(mode) && !simple() ? 0 : pad.rt;
     if (looked < 0.35) armed = true;
@@ -441,6 +445,7 @@ export function createInput(canvas, uiRoot, bus) {
   listen(window, 'pagehide', release);
   offs.push(
     bus.on('menu', ({ open }) => { if (open !== menu) { menu = open; release(); queue.length = 0; cmd.actions.length = 0; } }),
+    bus.on('act', ({ name }) => { if (name === 'snap') { snap.by = press.by; snap.x = press.x; snap.y = press.y; snap.at = now(); } }), // (a click beside everything snaps too: src/ui/ui.js)
     bus.on('keymap', (k) => { keys = { ...keys, ...k }; }), bus.on('padmap', (k) => { pads = { ...pads, ...k }; }),
     bus.on('setting', ({ key, value }) => { if (key in set) set[key] = value; }),
   );

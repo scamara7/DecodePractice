@@ -65,10 +65,11 @@ export class Particles {
 const LANDS = [0, B.chest, B.head];                     // what of a man strikes the ground hard: hips, chest, helmet
 const rnd = (a, b) => a + Math.random() * (b - a);
 /** Effects by event. weather: 'clear' | 'rain' | 'snow'. amount scales the count per quality tier. */
+const SEEN = 0.022;      // a ball in flight is at least this share of the picture long
 export class Effects {
   constructor({ max = 900, amount = 1 } = {}) {
     this.bits = new Particles(max, true); this.haze = new Particles(Math.round(max * 0.45)); this.group = new THREE.Group(); this.group.add(this.bits.mesh, this.haze.mesh); this.group.userData.marks = [];
-    this.amount = amount; this.weather = 'clear'; this.men = []; this.film = null; this.at = 0;
+    this.amount = amount; this.weather = 'clear'; this.men = []; this.film = null; this.at = 0; this.from = null;
   }
   clear() { this.bits.life.fill(0); this.haze.life.fill(0); this.men.length = 0; }
   /** How far the picture goes on by this frame. A film has a clock of its own, may jump, and leaves no second set of prints in the turf. */
@@ -109,6 +110,16 @@ export class Effects {
     const k = Math.min(1, impulse / 700), f = this.amount; if (k < 0.2) return;
     for (let i = 0; i < 34 * k * f; i++) { const a = rnd(0, 6.28), s = rnd(0.6, 3.2) * k; this.haze.spawn(x + rnd(-0.15, 0.15), y + rnd(-0.1, 0.3), z + rnd(-0.15, 0.15), Math.cos(a) * s, rnd(0.4, 3) * k, Math.sin(a) * s, { life: rnd(0.3, 0.7), size: rnd(0.004, 0.010), color: [1.1, 1.15, 1.2], alpha: 0.7, shape: 2, drag: 1.6 }); }
     if (k > 0.45) { for (let i = 0; i < 7 * f; i++) this.haze.spawn(x + rnd(-0.2, 0.2), y + rnd(0, 0.2), z + rnd(-0.2, 0.2), rnd(-0.7, 0.7), rnd(0, 0.5), rnd(-0.7, 0.7), { life: rnd(0.35, 0.75), size: 0.09, grow: 0.9, gravity: 0, drag: 2.5, color: [0.8, 0.82, 0.86], alpha: 0.13 * k, shape: 0 }); this.spray(Math.round(22 * k * f), x, z, 0, 0, { r: 0.4, out: 1.3, up: 2.0 * k, size: 0.010 }); this.spray(Math.round(5 * k * f), x, z, 0, 0, { r: 0.4, out: 0.8, up: 2.6 * k, size: 0.026, clods: true }); }
+  }
+  /**
+   * A ball in the air has to be found at a glance: behind a pass or a kick hangs a short bright streak that runs out to nothing, and from far away the ball is
+   * drawn a little larger than it is. p: where it is drawn, size: how tall the picture is there in metres. Returns how large to draw it.
+   */
+  flight(ball, p, size) {
+    if (!ball || ball.state !== 'air' || ball.kind !== 'pass' && ball.kind !== 'kick') { this.from = null; return 1; }
+    const o = this.from || (this.from = { x: p.x, y: p.y, z: p.z }), dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, d = Math.hypot(dx, dy, dz), w = Math.max(0.06, 0.0045 * size), n = d > 3 ? 0 : Math.round(d / (0.5 * w));
+    for (let i = 1; i <= n; i++) { const k = i / n; this.haze.spawn(o.x + dx * k, o.y + dy * k, o.z + dz * k, 0, 0, 0, { life: 0.30 + 0.02 * Math.random(), size: w, grow: -2.6 * w, gravity: 0, drag: 0, color: [1.15, 1.08, 0.86], alpha: 0.19, shape: 0 }); }
+    if (n || d > 3) { o.x = p.x; o.y = p.y; o.z = p.z; } return Math.min(1.7, Math.max(1, SEEN * size / 0.28));
   }
   /** Watches one man's drawn body, every frame: his shoes tear at the turf when they land, the harder the more he turns or brakes on them; in the cold his breath shows. */
   step(i, W, dt) {

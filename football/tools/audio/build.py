@@ -1,7 +1,7 @@
 """Builds the sound files and src/audio/bank.js. Run: python tools/audio/build.py [names of the files to build, all of them without] [--wav folder for WAV copies]"""
 import json, os, re, subprocess, sys, tempfile
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, '..', '..'); out = os.path.join(root, 'assets', 'audio'); os.makedirs(out, exist_ok=True)
-JOBS = {'build_field.py': ['field'], 'build_crowd.py': ['beds', 'crowd'], 'build_band.py': ['theme', 'band'], 'build_men.py': ['men']}
+JOBS = {'build_field.py': ['field'], 'build_crowd.py': ['beds', 'crowd'], 'build_band.py': ['theme', 'band'], 'build_house.py': ['house'], 'build_men.py': ['men']}
 args = sys.argv[1:]; copy = args.pop(args.index('--wav') + 1) if '--wav' in args else None; only = [a for a in args if a != '--wav']
 js = os.path.join(root, 'src', 'audio', 'bank.js'); bank = {m[1]: {k: json.loads(v) for k, v in re.findall(r'^    (\w+): (\[\[.*\]\]),$', m[2], re.M)} for m in re.finditer(r'^  (\w+): \{\n(.*?)^  \},$', open(js).read(), re.M | re.S)} if only and os.path.exists(js) else {}
 with tempfile.TemporaryDirectory() as d:

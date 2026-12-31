@@ -28,15 +28,16 @@ const face = (dir) => (dir > 0 ? 0 : Math.PI);
 // The part of the glass that belongs to the players, -1..1: left, right, bottom, top (who has the rest: src/ui/places.js).
 // low: a man close to the camera, between the thumbs. high: men further up the field. open: nobody's thumb is needed now.
 const GLASS = {
-  tall: { low: [-0.50, 0.50, -0.54, 0.50], pass: [-0.72, 0.72, -0.54, 0.50], read: [-0.82, 0.82, -0.42, 0.62], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.80, 0.80, -0.34, 0.56] }, // (narrow: who does not fit has his sign at the edge, but his own man stays in the middle)
+  tall: { low: [-0.50, 0.50, -0.54, 0.50], pass: [-0.56, 0.56, -0.54, 0.50], read: [-0.82, 0.82, -0.42, 0.62], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.80, 0.80, -0.34, 0.56] }, // (narrow: who does not fit has his sign at the edge, but his own man stays in the middle)
   short: { low: [-0.40, 0.32, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   left: { low: [-0.32, 0.40, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   wide: { low: [-0.60, 0.60, -0.70, 0.62], high: [-0.92, 0.92, -0.66, 0.84], open: [-0.80, 0.80, -0.62, 0.72] }, // only the bar at the lower edge
-  square: { low: [-0.55, 0.55, -0.66, 0.58], pass: [-0.70, 0.70, -0.66, 0.58], read: [-0.80, 0.80, -0.60, 0.76], high: [-0.92, 0.92, -0.60, 0.76], open: [-0.80, 0.80, -0.50, 0.66] },
+  square: { low: [-0.55, 0.55, -0.66, 0.58], pass: [-0.50, 0.50, -0.66, 0.58], read: [-0.80, 0.80, -0.60, 0.76], high: [-0.92, 0.92, -0.60, 0.76], open: [-0.80, 0.80, -0.50, 0.66] },
   read: [-0.85, 0.85, -0.66, 0.84],                       // the man he looks at may run on: he keeps some air beside him
   passer: [-0.60, 0.60, -0.60, 0.56],                                                                              // and over it his reads
 };
 const glass = (c) => (TALL(c) ? GLASS.tall : SQUARE(c) ? GLASS.square : c.thumbs ? (c.left ? GLASS.left : GLASS.short) : GLASS.wide);
+const GRASS = FIELD.HALF_W - 2.5; // after the whistle the lens stays this side of it: whoever went out of bounds is seen from the field, with his bench behind him
 const BIG = (c) => !TALL(c) && !c.thumbs; // a television: low and close behind them, the far stand in the picture
 const F = new Framing(), HEADINGS = 29, STEP = 3 * DEG, COST = new Float64Array(HEADINGS), heading = (i) => (i - (HEADINGS - 1) / 2) * STEP; // the headings the passing camera chooses from
 /** From how far off a man at play takes up that share of the height of the picture, metres: bent a little, and seen from above. The shots say how large he is to be, not where the camera stands. */
@@ -52,6 +53,11 @@ const passing = (q, f, G, b, k) => (F.clear().man(q, G.pass).man(f, G.read), k ?
 function lost(s, x, z, aspect) {
   const { p, f } = s.rig, dx = x - p.x, dz = z - p.z, sy = Math.sin(f.yaw.x), cy = Math.cos(f.yaw.x), deep = dx * sy + dz * cy, t = Math.tan(f.fov.x * DEG / 2) * aspect; if (deep < 1.2) return 1;
   return clamp01((Math.abs((dz * sy - dx * cy) / (deep * t) + f.sx.x) - 0.84) / 0.16);
+}
+/** The heading nearest to yaw from which a lens `reach` metres behind x stands on the grass and not among the men on the sideline: it looks out at them. */
+function inward(x, yaw, reach, wall) {
+  const e = Math.sign(x) || 1, q = clamp((Math.abs(x) - wall) / reach, -1, 0.94), a = wrap(yaw) * e; if (Math.sin(a) >= q) return yaw;
+  const k = Math.asin(q), m = Math.PI - k; return yaw + e * (Math.abs(wrap(k - a)) < Math.abs(wrap(m - a)) ? wrap(k - a) : wrap(m - a));
 }
 /** How far back one can go from here before the goal post stands in the picture. */
 function room(x, z, yaw, pitch) { const c = Math.cos(yaw) * Math.cos(pitch), k = Math.abs(c) < 0.3 ? 99 : (FIELD.END_Z - 0.6 + z * Math.sign(c)) / Math.abs(c); return Math.abs(x) > 14 ? 99 : Math.max(5, k); }
@@ -93,7 +99,7 @@ const SHOTS = {
     for (let i = 0; i < HEADINGS; i++) {
       const a = heading(i), yaw = d > 0 ? a : Math.PI - a, o = passing(qb, f, G, c.deep, back > 1 ? deep : 0).solve(yaw, pitch, t, c.aspect, near, far, { keep: 6 }), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pitch); let cost = (o.d - near) * 0.03 + a * a * 0.5 + (a - was) * (a - was) * 0.6; // it turns no further than it has to
       if (!o.fits) cost += 0.6; const over = (r, lim) => { const x = r.x - o.x, z = r.z - o.z, D = Math.max(0.5, (x * sy + z * cy) * cp + o.y * 0.35); return Math.max(0, Math.abs(z * sy - x * cy) / (D * th) - lim); }; cost += over(f, 0.84) * 1.6;
-      for (const r of c.receivers) { const e = over(r, 1); cost += Math.min(0.16, e * e * 0.6 + (e > 0 ? 0.03 : 0)) * (r === c.receivers[1] ? 2 : 1); }
+      for (const r of c.receivers) { const e = over(r, 1); cost += Math.min(0.4, e * e * 1.5 + (e > 0 ? 0.075 : 0)) * (r === c.receivers[1] ? 2 : 1); }
       COST[i] = cost; if (cost < COST[b]) b = i;
     }
     const l = COST[Math.max(0, b - 1)] - COST[b], u = COST[Math.min(HEADINGS - 1, b + 1)] - COST[b]; s.swing = heading(b) + (l + u > 1e-6 && b > 0 && b < HEADINGS - 1 ? (l - u) / (l + u) * 0.5 * STEP : 0); // between two headings, so that it glides and does not step
@@ -115,7 +121,7 @@ const SHOTS = {
   // men small below it; then it passes under it to the man who runs for it, where it comes down, who goes with him. Large when it is there.
   air(c, s) {
     const tall = c.aspect < 1.25, big = BIG(c), G = glass(c), b = c.ball, L = c.landing || c.over && c.target || b, d = c.dir, part = c.landing ? 1 - c.landing.left / Math.max(0.5, c.landing.flight) : 1, k = smooth(part), who = c.target || c.user || L, q = c.qb || b, v = c.targetV || ZERO, fov = by(c, 60, 45, 46);
-    const chase = c.landing ? 1 - smooth(clamp01((part - lerp(0.02, 0.34, clamp01((c.landing.flight - 0.7) / 1.3))) / 0.3)) : 0, turn = clamp(Math.atan2(L.x - q.x, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5), yaw = d > 0 ? turn : Math.PI - turn, lag = by(c, 10, 8, 9);
+    const chase = c.landing ? 1 - smooth(clamp01((part - lerp(by(c, 0.22, 0.06), by(c, 0.65, 0.60), clamp01((c.landing.flight - 0.7) / 1.3))) / 0.3)) : 0, turn = clamp(Math.atan2(L.x - q.x, Math.max(4, (L.z - q.z) * d)) * 0.55, -0.5, 0.5), yaw = d > 0 ? turn : Math.PI - turn, lag = by(c, 10, 8, 9);
     F.clear().man(who, tall ? G.low : AIR).man(L, tall ? G.low : AIR).add(lerp(L.x, b.x, chase), lerp(1.5, b.y, chase), lerp(L.z, b.z, chase), G.high); company(c, s, who, G.high);
     const near = stand(fov, by(c, lerp(0.14, 0.21, k), lerp(0.20, 0.32, k))), far = stand(fov, by(c, lerp(0.10, 0.165, k), lerp(0.14, 0.25, k))), after = lerp(near, Math.max(near, (who.x - b.x) * Math.sin(yaw) + (who.z - b.z) * Math.cos(yaw) + lag), chase);
     const o = hold(c, s, yaw, lerp(-by(c, 0.36, lerp(0.15, 0.19, k), 0.23), -by(c, 0.16, 0.05, 0.08), chase), fov, after, Math.max(far, after), clamp((tall ? 6.5 : 5) / Math.max(0.4, c.landing ? c.landing.flight : 1), big ? 5.8 : 7.2, tall ? 14 : 11), v, { hy: big ? 0.75 : 0.45, keep: 5, most: Math.max(stand(fov, by(c, 0.095, 0.13)), after + 4), depth: lag });
@@ -178,8 +184,8 @@ const SHOTS = {
   },
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
-    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, yaw = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32) - (TALL(c) ? 0.1 : 0), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6)));
-    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
+    const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, from = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32) - (TALL(c) ? 0.1 : 0), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6))), yaw = inward(h.x, from, Math.cos(pitch) * near, GRASS);
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0, GRASS); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
     return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },
   // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.

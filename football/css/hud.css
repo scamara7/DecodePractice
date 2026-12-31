@@ -213,3 +213,4 @@
 /* ======== portrait tablet, and a window on a desk that is about square ======== */
 .tablet .kickm { left: 50%; right: auto; margin-left: -13.5rem; bottom: calc(var(--sb) + 1.4rem); width: 27rem; }
 .tablet .result { right: auto; width: 28rem; }
+.cluster.early[data-mode=pass] .rb { opacity: 0; pointer-events: none; }

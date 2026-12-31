@@ -82,7 +82,7 @@ export class Hud {
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
-  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.trials = app.trials; m.progress = app.progress; m.campus = app.school.campus(); m.films = NONE; return m; }
+  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.trials = app.trials; m.kept = this.app.kept.waits; m.progress = app.progress; m.campus = app.school.campus(); m.films = NONE; return m; }
   /** How strong every team is, for the start and the choice of teams. */
   rate() { this.m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
 
@@ -233,7 +233,8 @@ export class Hud {
 
   /** What became of a move the player made: a word over his man, so that he learns when the moment is (src/sim/timing.js). */
   graded(e, now) {
-    const text = e.type === 'timing' ? { early: 'Too early', late: 'Too late', read: 'He was waiting for it' }[e.how] : e.fell ? '' : e.sweet ? 'Perfect' : ''; if (text) this.moved = { id: e.by, at: now, text, tone: e.type === 'beat' ? 'good' : 'cold' };
+    if (e.type === 'impact') { this.won = now; if (this.moved?.tone === 'cold') this.moved = null; if (this.pins) this.pins = this.pins.filter((c) => c.id !== 'sep'); return; } // he has just run somebody over, or been run over: that has a name now, and nobody tells him that he was too early or how open he had been
+    const text = e.type === 'timing' ? { early: 'Too early', late: 'Too late', read: 'He was waiting for it' }[e.how] : e.fell ? '' : e.sweet ? 'Perfect' : '', cold = e.type !== 'beat'; if (text && !(cold && now >= this.won && now - this.won < 0.7)) this.moved = { id: e.by, at: now, text, tone: cold ? 'cold' : 'good' };
   }
 
   /**

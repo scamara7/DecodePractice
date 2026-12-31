@@ -24,7 +24,7 @@ const PEOPLE = 64;          // rows in the textures; more than any scene needs, 
 const ROW = TEXELS + STANCE / 4;        // texels per person: his bones and how he stands
 const REACH = 1.35;         // radius around the pelvis that holds a man in any pose, metres at scale 1
 const LEVELS = 3;
-const TOWEL = (BONES - 1) * 12;     // the last bone
+const TOWEL = (BONES - 1) * 12, BELT = [0.077, 0.975, 0.120];     // the last bone, and where it leaves the belt
 
 // How many people may use the finest mesh, how tall in pixels a man must be for the finest and the middle one, from how
 // many on he has seams, marks and a grain (below it nobody could see them, and the programs for him leave them out), which
@@ -81,7 +81,7 @@ export class AthleteRenderer {
     this.level = new Int8Array(max).fill(-1);                 // last frame's level, for hysteresis
     this.worn = new Array(max).fill('');                      // the look of every man as text
     this.centre = new Float32Array(max * 4);                  // pelvis and size
-    this.towel = new Float32Array(max * 6);                   // of each man: how far its end hangs off (x, z), how fast, and his speed a moment ago
+    this.towel = new Float32Array(max * 7);                   // of each man: how far it hangs forward and to his left, how fast, his speed a moment ago (x, z), how far his thigh was raised
     this.order = []; this.distance = new Float32Array(max);
     this.meshes = {}; this.shadows = {};
     const { paint: P } = this;
@@ -145,21 +145,23 @@ export class AthleteRenderer {
     this.posed[i] = 1;
   }
 
-  /** A towel is a pendulum: it trails a man who runs and flies on when he stops. x, z: metres he moved since the last picture. */
+  /** A towel is a pendulum with a leg behind it: it lies on the thigh that comes up and flies on when the thigh stops, hangs plumb when the leg goes
+   *  back, trails a man who runs. x, z: metres he moved since the last picture. Its bone comes in as a copy of the thigh's. */
   swing(i, x, z) {
-    const t = this.towel, o = i * 6; if (Math.abs(x) + Math.abs(z) > 0.6) x = z = 0;        // a cut to another place
-    const m = this.bones, b = i * ROW * 4 + TOWEL, px = this.centre[i * 4], py = this.centre[i * 4 + 1] + 0.05, pz = this.centre[i * 4 + 2];
-    for (let k = 0; k < 2; k++) {
-      const go = (k ? z : x) * 60, jolt = Math.max(-40, Math.min(40, (go - t[o + 4 + k]) * 60)); t[o + 4 + k] = go;
-      t[o + 2 + k] += (-45 * t[o + k] - 4.5 * (t[o + 2 + k] + go * 0.35) - jolt * 0.35) / 60; t[o + k] = Math.max(-0.8, Math.min(0.8, t[o + k] + t[o + 2 + k] / 60));
-    }
-    const l = Math.hypot(t[o], t[o + 1]); if (l < 1e-4) return;
-    // the whole bone turns about the waistband toward where the end hangs
-    const s = Math.min(0.75, l), c = Math.sqrt(1 - s * s), ax = -t[o + 1] / l, az = t[o] / l, C = 1 - c;
-    const r = [c + ax * ax * C, -az * s, ax * az * C, az * s, c, -ax * s, ax * az * C, ax * s, c + az * az * C], q = [px, py, pz];
-    for (let k = 0; k < 4; k++) {
-      const v = [m[b + k], m[b + 4 + k], m[b + 8 + k]]; if (k === 3) for (let j = 0; j < 3; j++) v[j] -= q[j];
-      for (let j = 0; j < 3; j++) m[b + j * 4 + k] = r[j * 3] * v[0] + r[j * 3 + 1] * v[1] + r[j * 3 + 2] * v[2] + (k === 3 ? q[j] : 0);
+    const t = this.towel, o = i * 7, m = this.bones, b = i * ROW * 4 + TOWEL, s = this.centre[i * 4 + 3]; if (Math.abs(x) + Math.abs(z) > 0.6) x = z = 0;        // a cut to another place
+    const flex = Math.atan2(m[b + 6] / s, m[b + 5] / s), rate = Math.max(-12, Math.min(12, (flex - t[o + 6]) * 60)), c0 = Math.cos(flex), s0 = Math.sin(flex); t[o + 6] = flex;        // how far the thigh is raised, and how fast it comes up
+    const f = [m[b + 2] * c0 - m[b + 1] * s0, m[b + 10] * c0 - m[b + 9] * s0], l = [m[b] / s, m[b + 8] / s], v = [x * 60, z * 60], pull = [0, 0];        // level ground ahead of the leg and to its left
+    for (let k = 0; k < 2; k++) { const a = Math.max(-1.6, Math.min(1.6, v[k] - t[o + 4 + k])); t[o + 4 + k] += (v[k] - t[o + 4 + k]) * 0.15; pull[0] -= f[k] / s * (1.4 * v[k] + 30 * a); pull[1] -= l[k] * (1.4 * v[k] + 30 * a); }
+    const room = 1.1 * Math.max(0, Math.min(1, (this.centre[i * 4 + 1] / s - 0.45) / 0.3));        // nothing hangs from a man on the ground
+    t[o + 2] += (-50 * Math.sin(t[o]) - 6.5 * t[o + 2] + pull[0] * Math.cos(t[o])) / 60; t[o] += t[o + 2] / 60;
+    if (t[o] < flex) { t[o] = flex; t[o + 2] = Math.max(t[o + 2], rate * 0.5); } else if (t[o] > flex + room) { t[o] = flex + room; t[o + 2] = Math.min(t[o + 2], rate); }
+    const plumb = Math.max(-0.2, Math.min(0.2, -m[b + 4] / s)) * Math.max(0, c0);
+    t[o + 3] += (-50 * (t[o + 1] - plumb) - 6.5 * t[o + 3] + pull[1]) / 60; const wide = 0.05 + 0.5 * (t[o] - flex); t[o + 1] = Math.max(-wide, Math.min(wide, t[o + 1] + t[o + 3] / 60));        // on the leg it hardly slides
+    // turned where it leaves the belt, in the pose the men are modelled in: off the thigh by a, to his left by e
+    const e = t[o + 1], a = Math.max(t[o] - flex, 0.4 * e), ca = Math.cos(a), sa = Math.sin(a), ce = Math.cos(e), se = Math.sin(e), [px, py, pz] = BELT;
+    for (let k = b; k < b + 12; k += 4) {
+      const m0 = m[k], m1 = m[k + 1], m2 = m[k + 2], n0 = m0 * ce + m1 * se, n1 = (m1 * ce - m0 * se) * ca - m2 * sa, n2 = (m1 * ce - m0 * se) * sa + m2 * ca;
+      m[k] = n0; m[k + 1] = n1; m[k + 2] = n2; m[k + 3] += (m0 - n0) * px + (m1 - n1) * py + (m2 - n2) * pz;
     }
   }
 

@@ -13,20 +13,21 @@ export function cutSpeed(e, a) {
 
 /**
  * One tick of route running. st = { leg, t }, legs = world points { x, z, how }.
- * Writes e.cmd. Returns 'run', 'sit' or 'done'.
+ * Writes e.cmd. Returns 'run', 'sit' or 'done'. Nobody runs through the lines: he slows down in time to stay on the grass, and what
+ * is left of his speed takes him along the line.
  */
 export function runRoute(e, legs, st, faceX, faceZ) {
+  const how = follow(e, legs, st, faceX, faceZ), c = e.cmd, back = FIELD.END_Z - 1.1 - Math.abs(e.p.z), wide = FIELD.HALF_W - 1 - Math.abs(e.p.x), stop = 1.35 * e.ph.brake;
+  if (c.z * e.p.z > 0 && back < 6) { const top = Math.sqrt(stop * Math.max(0, back)); if (Math.abs(c.z) > top) { c.z = Math.sign(c.z) * top; if (back < 1 && Math.abs(c.x) < 2) { c.x = Math.abs(e.p.x) > 3 ? -Math.sign(e.p.x) * 2.2 : 0; c.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); } } }
+  if (c.x * e.p.x > 0 && wide < 6) { const top = Math.sqrt(stop * Math.max(0, wide)); if (Math.abs(c.x) > top) { c.x = Math.sign(c.x) * top; if (wide < 0.6 && Math.abs(c.z) < 2) c.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); } }
+  return how;
+}
+function follow(e, legs, st, faceX, faceZ) {
   let i = st.leg;
   if (i >= legs.length) { // past the last point: keep going the way he was going
     const n = legs.length, a = legs[Math.max(0, n - 2)], b = legs[n - 1];
     const dx = b.x - (n > 1 ? a.x : e.p.x), dz = b.z - (n > 1 ? a.z : e.p.z), m = hypot2(dx, dz) || 1;
-    e.cmd.x = dx / m * e.ph.vmax * 0.9; e.cmd.z = dz / m * e.ph.vmax * 0.9; e.cmd.yaw = null; e.cmd.sprint = 1;
-    const room = FIELD.HALF_W - 1.2 - Math.abs(e.p.x + e.v.x * 0.5); // out of field: throttle down along the sideline and look for the ball
-    if (room < 0 && e.cmd.x * e.p.x > 0) { e.cmd.x = 0; e.cmd.z = Math.sign(e.cmd.z || 1) * 1.5; e.cmd.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); }
-    // out of end zone: throttle down in front of the back line and work along it, back toward the passer
-    const deep = FIELD.END_Z - 1.6 - Math.abs(e.p.z + e.v.z * 0.45);
-    if (deep < 0 && e.cmd.z * e.p.z > 0) { e.cmd.z = 0; e.cmd.x = Math.abs(e.p.x) > 3 ? -Math.sign(e.p.x) * 2.2 : 0; e.cmd.yaw = headingOf(faceX - e.p.x, faceZ - e.p.z); }
-    return 'done';
+    e.cmd.x = dx / m * e.ph.vmax * 0.9; e.cmd.z = dz / m * e.ph.vmax * 0.9; e.cmd.yaw = null; e.cmd.sprint = 1; return 'done';
   }
   const L = legs[i], dx = L.x - e.p.x, dz = L.z - e.p.z, d = hypot2(dx, dz), v = hypot2(e.v.x, e.v.z);
   if (L.how === 'sit') {
@@ -42,7 +43,7 @@ export function runRoute(e, legs, st, faceX, faceZ) {
     const vc = L.how === 'cut' ? cutSpeed(e, a) : 99;
     limit = Math.sqrt(vc * vc + 2 * e.ph.brake * 0.72 * Math.max(0, d - 0.35));
     const lead = L.how === 'cut' ? 0.4 + v * 0.02 : 0.45 + v * 0.16;
-    if (d < lead || (st.near !== undefined && d > st.near + 0.02 && d < 1.6)) { st.leg++; st.near = undefined; st.cutT = 0; return runRoute(e, legs, st, faceX, faceZ); }
+    if (d < lead || (st.near !== undefined && d > st.near + 0.02 && d < 1.6)) { st.leg++; st.near = undefined; st.cutT = 0; return follow(e, legs, st, faceX, faceZ); }
     st.near = Math.min(st.near ?? 1e9, d);
   } else if (d < 0.6 + v * 0.1) st.leg++;
   const s = Math.min(e.ph.vmax, limit, L.how === 'ease' ? 4 : 99);

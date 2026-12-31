@@ -1,4 +1,5 @@
 // The simulation: 22 men, one ball, one referee's clock. Fixed 60 Hz ticks, fully deterministic from the seed.
+import { startRise, stepRise } from './rise.js';
 import { Rng } from '../core/rng.js';
 import { TICK, playToWorld, worldToPlay } from '../core/units.js';
 import { makeEntity } from './player.js';
@@ -64,7 +65,7 @@ export class Sim {
     for (const e of this.players) {
       e.stateT += dt;
       if (e.act) { e.act.t += dt; if (e.act.t >= e.act.dur) e.act = null; }
-      if (e.state === 'getup' && e.stateT > 1.2) { e.state = 'up'; e.stateT = 0; }
+      if (e.state === 'getup') { if (!e.rise) startRise(this, e); if (stepRise(this, e, dt)) { e.state = 'up'; e.stateT = 0; } } else if (e.rise) e.rise = null;
     }
     runBrains(this, dt);
     if (this.userCmd) { applyUser(this, this.userCmd, dt); this.userCmd.actions = []; }

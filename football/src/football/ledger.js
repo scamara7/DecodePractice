@@ -1,6 +1,8 @@
 // The league's books: what every man did, game by game and year by year, small enough to keep on a phone.
 // A line of numbers is an object with the field names of stats.js; on disk it is a string such as "a22b31c245" (one letter
 // for the field, then the number, noughts left out).
+import { thousands } from '../core/units.js';
+
 const FIELDS = ['cmp', 'att', 'passYds', 'passTD', 'int', 'sacked', 'car', 'rushYds', 'rushLong', 'rushTD', 'tgt', 'rec', 'recYds', 'recLong', 'recTD', 'tkl', 'tfl', 'sack', 'pick', 'pd', 'ff', 'fgm', 'fga', 'fgLong', 'xpm', 'xpa', 'punts', 'puntYds', 'g'];
 const LETTER = 'abcdefghijklmnopqrstuvwxyzABCDEF';
 const LONG = new Set(['rushLong', 'recLong', 'fgLong']);
@@ -30,9 +32,9 @@ const s = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 /** The line the way it is said: "22 of 31, 245 yards, 2 touchdowns". side: only the numbers of that kind of work. */
 export function sayLine(r, short = false) {
   const n = (k) => r[k] || 0, out = [], td = (k) => (n(k) ? `, ${short ? `${n(k)} TD` : s(n(k), 'touchdown')}` : ''), y = short ? 'yds' : 'yards';
-  if (n('att') > 4) out.push(`${n('cmp')} of ${n('att')}, ${n('passYds')} ${y}${td('passTD')}${n('int') ? `, ${short ? `${n('int')} int` : s(n('int'), 'interception')}` : ''}`);
-  if (n('car') > 3 || n('rushYds') > 25 || (n('car') && !out.length && !n('rec'))) out.push(`${n('car')} for ${n('rushYds')} ${short ? 'rushing' : 'on the ground'}${td('rushTD')}`);
-  if (n('rec')) out.push(`${n('rec')} for ${n('recYds')} ${short ? 'receiving' : 'through the air'}${td('recTD')}`);
+  if (n('att') > 4) out.push(`${n('cmp')} of ${n('att')}, ${thousands(n('passYds'))} ${y}${td('passTD')}${n('int') ? `, ${short ? `${n('int')} int` : s(n('int'), 'interception')}` : ''}`);
+  if (n('car') > 3 || n('rushYds') > 25 || (n('car') && !out.length && !n('rec'))) out.push(`${n('car')} for ${thousands(n('rushYds'))} ${short ? 'rushing' : 'on the ground'}${td('rushTD')}`);
+  if (n('rec')) out.push(`${n('rec')} for ${thousands(n('recYds'))} ${short ? 'receiving' : 'through the air'}${td('recTD')}`);
   if (!out.length && (n('tkl') || n('sack') || n('pick') || n('pd'))) out.push([n('sack') && s(n('sack'), 'sack'), n('pick') && s(n('pick'), 'interception'), n('tkl') && s(n('tkl'), 'tackle'), n('ff') && s(n('ff'), 'forced fumble'), !n('pick') && !n('sack') && n('pd') && `${n('pd')} broken up`].filter(Boolean).slice(0, 3).join(', '));
   if (!out.length && n('fga')) out.push(`${n('fgm')} of ${n('fga')} field goals, long ${n('fgLong')}`);
   if (!out.length && n('punts')) out.push(`${s(n('punts'), 'punt')}, ${(n('puntYds') / n('punts')).toFixed(1)} net`);
@@ -42,9 +44,9 @@ export function sayLine(r, short = false) {
 const rate = (a, b, d = 1) => (b ? (a / b).toFixed(d) : '0');
 /** The tables of the league page. need: smallest amount of work per team game to be listed when the table is a rate. */
 export const LEADERS = [
-  { id: 'pass', label: 'Passing', key: 'passYds', cols: [['C-A', (r) => `${r.cmp || 0}-${r.att || 0}`], ['Yds', (r) => r.passYds || 0], ['TD', (r) => r.passTD || 0], ['Int', (r) => r.int || 0], ['Rtg', (r) => passerRating(r).toFixed(1)]] },
-  { id: 'rush', label: 'Rushing', key: 'rushYds', cols: [['Att', (r) => r.car || 0], ['Yds', (r) => r.rushYds || 0], ['Avg', (r) => rate(r.rushYds || 0, r.car)], ['Long', (r) => r.rushLong || 0], ['TD', (r) => r.rushTD || 0]] },
-  { id: 'rec', label: 'Receiving', key: 'recYds', cols: [['Rec', (r) => r.rec || 0], ['Yds', (r) => r.recYds || 0], ['Avg', (r) => rate(r.recYds || 0, r.rec)], ['Long', (r) => r.recLong || 0], ['TD', (r) => r.recTD || 0]] },
+  { id: 'pass', label: 'Passing', key: 'passYds', cols: [['C-A', (r) => `${r.cmp || 0}-${r.att || 0}`], ['Yds', (r) => thousands(r.passYds || 0)], ['TD', (r) => r.passTD || 0], ['Int', (r) => r.int || 0], ['Rtg', (r) => passerRating(r).toFixed(1)]] },
+  { id: 'rush', label: 'Rushing', key: 'rushYds', cols: [['Att', (r) => r.car || 0], ['Yds', (r) => thousands(r.rushYds || 0)], ['Avg', (r) => rate(r.rushYds || 0, r.car)], ['Long', (r) => r.rushLong || 0], ['TD', (r) => r.rushTD || 0]] },
+  { id: 'rec', label: 'Receiving', key: 'recYds', cols: [['Rec', (r) => r.rec || 0], ['Yds', (r) => thousands(r.recYds || 0)], ['Avg', (r) => rate(r.recYds || 0, r.rec)], ['Long', (r) => r.recLong || 0], ['TD', (r) => r.recTD || 0]] },
   { id: 'sack', label: 'Sacks', key: 'sack', cols: [['Sack', (r) => r.sack || 0], ['TFL', (r) => r.tfl || 0], ['Tkl', (r) => r.tkl || 0], ['FF', (r) => r.ff || 0]] },
   { id: 'pick', label: 'Interceptions', key: 'pick', cols: [['Int', (r) => r.pick || 0], ['PD', (r) => r.pd || 0], ['Tkl', (r) => r.tkl || 0]] },
   { id: 'tkl', label: 'Tackles', key: 'tkl', cols: [['Tkl', (r) => r.tkl || 0], ['TFL', (r) => r.tfl || 0], ['Sack', (r) => r.sack || 0], ['Int', (r) => r.pick || 0]] },

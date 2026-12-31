@@ -210,8 +210,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     /** The house sets something off: 'entrance' or 'win' (a touchdown does it by itself). */
     show(kind) { if (awake() && SHOW[kind]) show(kind); },
     event(e, s) { if (s.sim) sim = s.sim; if (!awake() || !sim) return; if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 }; on[e.type]?.(e, (id) => sim.players[id]?.p || sim.ball.p); band.event(e, sim); cheers(stands.event(e, sim), 0.05); },
-    /** A button. The very first one is pressed while the sound is still waking up: it is heard as soon as that is done. */
-    ui(n) { if (awake()) return cue({ k: 'u', n }); if (!ctx || closed) return; const at = performance.now(); ctx.resume?.()?.then(() => { if (performance.now() - at < 800) cue({ k: 'u', n }); }, () => {}); },
+    /** A button, r: higher or lower. The very first one is pressed while the sound is still waking up: it is heard as soon as that is done. */
+    ui(n, r = 1) { const go = () => cue({ k: 'u', n, r }); if (awake()) return go(); if (!ctx || closed) return; const at = performance.now(); ctx.resume?.()?.then(() => { if (performance.now() - at < 800) go(); }, () => {}); },
     update(dt, s) {
       T += dt; if (s.sim) sim = s.sim; if (!awake() || !sim) return; view = view || {}; view.x = s.camera.x; view.y = s.camera.y; view.z = s.camera.z; view.yaw = s.camera.yaw;
       const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !reel.ready) reel.load();

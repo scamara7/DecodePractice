@@ -142,13 +142,14 @@ const SHOTS = {
     const o = hold(c, s, yaw, lerp(-by(c, 0.36, lerp(0.15, 0.19, k), 0.23), -by(c, 0.16, 0.05, 0.08), chase), fov, after, Math.max(far, after), clamp((tall ? 6.5 : 5) / Math.max(0.4, c.landing ? c.landing.flight : 1), big ? 5.8 : 7.2, tall ? 14 : 11), v, { hy: big ? 0.75 : 0.45, keep: 5, most: Math.max(stand(fov, by(c, 0.095, 0.13)), after + 4), depth: lag });
     o.rush *= 1 - chase; return o;
   },
-  // Behind the man with the ball, low and close: himself, and the first two who can stop him. It looks into the cut before it happens, goes round whoever stands between, and falls back when the field is open: then the end zone comes.
+  // Behind the man with the ball: himself, and the first two who can stop him. High enough in the crowd to see the hole over his own men's helmets, low and
+  // close as soon as the field opens. It looks into the cut before it happens, goes round whoever stands between, and falls back when nobody is left: then the end zone comes.
   run(c, s) {
     const G = glass(c), r = c.carrier || c.ball, d = c.runDir || c.dir, v = c.carrierV || ZERO, sp = Math.hypot(v.x, v.z), open = openField(c, s, r, d), fast = clamp01((sp - 2) / 7), free = open * fast, fov = by(c, 64, 46, 49) + fast * 7, t = Math.tan((s.fresh ? fov : s.fov) * DEG / 2);
     const turn = clamp(Math.atan2(v.x, Math.max(2.5, v.z * d + 2)) * (0.25 + 0.25 * open), -0.42, 0.42) * fast, head = d > 0 ? turn : Math.PI - turn, side = clamp((v.z * Math.sin(head) - v.x * Math.cos(head)) / 9, -1, 1); // how fast he runs to the right of the picture
     const alone = open > 0.75 && !c.rivals.length ? 1 : 0, gone = s.gone = s.fresh ? 0 : damp(s.gone || 0, alone, alone ? 1.1 : 3, s.dt); // nobody left before him: the camera falls back and lies down, and the end zone comes
     s.lean = s.fresh ? side : damp(s.lean || 0, side, 3, s.dt); const D = s.fresh ? stand(fov, by(c, 0.19, 0.30)) : s.dist, w = G.low, lies = c.over && r.y < 0.72, S = s.sight.round(c.men, r, head, D, s.fresh ? 3.4 : s.high, (w[1] - w[0]) * t * c.aspect * D, 0.5 + 0.5 * s.lean, s.fresh, lies ? 46 * DEG : by(c, 24, 16) * DEG, lies ? 0.4 : 1.2, lies ? 0.55 : 0.95); // (he lies there: round the pile to the side that is open)
-    F.clear().man(r, w); company(c, s, r, G.high); return hold(c, s, head + S.turn, -lerp(lerp(by(c, 0.37, 0.22), by(c, 0.27, 0.13, 0.15), free), by(c, 0.20, 0.10), gone), fov + 5 * gone, stand(fov, by(c, lerp(0.205, 0.18, free), lerp(0.33, 0.29, free)) * (1 - 0.16 * gone)), stand(fov, by(c, lerp(0.18, 0.155, free), lerp(0.285, 0.25, free)) * (1 - 0.16 * gone)), by(c, 7.6, 5.4, 6.2), v, { hx: S.side, hy: by(c, 0.8, 1, 0.9) });
+    F.clear().man(r, w); company(c, s, r, G.high); return hold(c, s, head + S.turn, -lerp(lerp(by(c, 0.50, 0.32, 0.28), by(c, 0.27, 0.13, 0.15), free), by(c, 0.20, 0.10), gone), fov + 5 * gone, stand(fov, by(c, lerp(0.205, 0.18, free), lerp(0.33, 0.29, free)) * (1 - 0.16 * gone)), stand(fov, by(c, lerp(0.18, 0.155, free), lerp(0.285, 0.25, free)) * (1 - 0.16 * gone)), by(c, 7.6, 5.4, 6.2), v, { hx: S.side, hy: by(c, 0.8, 1, 0.9) });
   },
   // They took it from us and run at the camera: it goes back before them and never spins round. The runner, and the man who has to stop him.
   back(c, s) {

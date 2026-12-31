@@ -6,6 +6,7 @@ import { dressEntity, resetForPlay, setState, startAct } from '../../sim/player.
 import { part } from '../../sim/blocks.js';
 import { letGo, BEATEN } from '../../sim/tackle.js';
 import { PART } from '../../sim/body.js';
+import { risen, startRise } from '../../sim/rise.js';
 import { headingOf, hypot2, clamp, clamp01, lerp, smoothstep, wrap } from '../../core/math.js';
 import { BALL, FIELD, YD } from '../../core/units.js';
 
@@ -156,7 +157,7 @@ function spot(sim, e, o) {
 }
 /** One man helps another up: he goes and stands before him, bends down, takes his hand (or his pads, when he is on his belly), leans back and pulls. */
 function help(sim, e, o, q, t, dt) {
-  const up = !lies(o), s = o.state === 'getup' ? o.stateT : 0, D = away(e, o), face = headingOf(o.p.x - e.p.x, o.p.z - e.p.z), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); e.ai.calm = 1; eyes(e, o.p.x, up ? 1.6 : 0.5, o.p.z);
+  const up = !lies(o), s = risen(o), D = away(e, o), face = headingOf(o.p.x - e.p.x, o.p.z - e.p.z), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw); e.ai.calm = 1; eyes(e, o.p.x, up ? 1.6 : 0.5, o.p.z);
   if (up || t > 4.6) { q.done += dt; e.hands.L.w = o.hands.R.w = o.hands.L.w = 0; e.ai.bend = 0; // up he is: a slap on the shoulder, and off
     if (q.done > 0.6 || own(e, sim.game, 8) < 0.4 || D > 1.4) { still(e); q.done = 9; return; } grasp(e.hands.R, o.p.x, 1.40, o.p.z, 1); hold(e, unhurried(e, face)); return; }
   // Where he stands: before him, where he can give him his hand, or beside his shoulder when that is much nearer or somebody lies there.
@@ -181,7 +182,7 @@ function room(sim, e, skip = -1, much = 1) {
   let x = 0, z = 0; for (const o of sim.players) {
     if (o === e || o.id === skip || !o.onField) continue; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 5) continue; const b = o.body, flat = lies(o); let px = o.p.x, pz = o.p.z, r = 1.45, k = 3;
     if (flat) { // the line from his feet to his helmet
-      let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (o.state === 'getup' ? 1 - 0.8 * clamp01(o.stateT) : 1), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
+      let ax, az, bx, bz; if (b) { ax = (b.X[PART.shinL * 3] + b.X[PART.shinR * 3]) / 2; az = (b.X[PART.shinL * 3 + 2] + b.X[PART.shinR * 3 + 2]) / 2; bx = b.X[PART.head * 3]; bz = b.X[PART.head * 3 + 2]; } else { const l = 0.8 * (1 - 0.8 * risen(o)), c = Math.sin(o.yaw) * l, f = Math.cos(o.yaw) * l; ax = px - c; az = pz - f; bx = px + c; bz = pz + f; }
       const ux = bx - ax, uz = bz - az, u = clamp01(((e.p.x - ax) * ux + (e.p.z - az) * uz) / (ux * ux + uz * uz || 1)); px = ax + ux * u; pz = az + uz * u; r = 0.85; k = 4;
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
@@ -242,12 +243,10 @@ function act(sim, e, dt) {
   const g = sim.game, over = g.phase === 'final', t = over ? g.phaseT + 1 : g.phaseT, r = g.result, H = over ? finalHonour(sim) : honour(sim), hero = H ? sim.players[H.by] : null;
   if (t > 0.12 + (e.id % 5) * 0.06) loose(sim, e);
   const lift = !over && r && t > 0.55 ? pairs(sim, g) : null, his = lift && lift.find((q) => q.on === e.id && !q.done), mine = lift && lift.find((q) => q.by === e.id && q.done < 9);
-  if (e.state === 'down' && !e.body) { // nobody stays lying there: he gets up as soon as the others are off him, and waits for a hand only when it is nearly there
-    const h = his && sim.players[his.by], d = h ? away(e, h) : 9; if (e.stateT > (e === hero ? 0.05 : 0.12) && !(h && e !== hero && h.state === 'up' && !h.body && d > 1.05 && d < 1.9 && e.stateT < 0.25)) setState(e, 'getup'); return;
+  if (e.state === 'down' && !e.body) { // nobody stays lying there: he gets up as soon as the others are off him, and from his back he waits for a hand when it is nearly there
+    const h = his && sim.players[his.by], d = h ? away(e, h) : 9, ready = h && h.state === 'up' && !h.body && d > 0.8, held = ready && d < 1.45, comes = ready && !held && d < (e.ai.prone ? 1.9 : 3.4) && e.stateT < (e.ai.prone ? 0.25 : 1.1); if (e.stateT > 0.12 && !comes) { setState(e, 'getup'); startRise(sim, e, held && (!e.ai.prone || e.stateT > 0.2)); } return;
   }
-  if (e.state !== 'up' || e.body) { // he comes up without hurry, and a big or a tired man takes his time
-    if (t > 0.3 && !e.ai.calm) { if (e !== hero) relax(e, g, !!hero && e.team !== H.team && WORTH[H.kind] > 1); e.ai.lazy = e === hero ? -0.6 : clamp(0.38 * own(e, g, 10) + 0.12 * clamp01((e.mass - 100) / 35) + 0.2 * weary(e), 0, 0.5); } if (e.state === 'getup') e.stateT -= dt * (e.ai.lazy || 0); return;
-  }
+  if (e.state !== 'up' || e.body) { if (t > 0.3 && !e.ai.calm && e !== hero) relax(e, g, !!hero && e.team !== H.team && WORTH[H.kind] > 1); return; }
   e.ai.helps = mine ? mine.on : his ? his.by : -1; e.ai.near = !!mine && away(e, sim.players[mine.on]) < 3; if (mine && !e.act && e !== hero) return help(sim, e, sim.players[mine.on], mine, t, dt);
   if (e.act && !WALKING.has(e.act.clip)) return enjoy(sim, e); if (over ? !H : !r) return hold(e);
   const c = over ? null : cast(sim, g, H)[e.id]; if (c && !c.done && t > c.at && !e.act && (WALKING.has(c.clip) || t > c.at + 0.8 || clear(sim, e))) { c.done = true; cheer(e, c.clip, { turn: g.playNo }); return; }

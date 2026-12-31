@@ -1,6 +1,6 @@
 // The voice in the headset: which calls fit the moment and why, what just happened, and what to learn from it.
 // Everything it says comes from what the simulation really did; nothing here changes the game.
-import { OFFENSE, DEFENSE } from '../football/playbook/index.js';
+import { OFFENSE, DEFENSE, DEF, VERSUS } from '../football/playbook/index.js';
 import { suggest, withKick } from '../football/advice.js';
 import { YD, toMph, toLb, thousands } from '../core/units.js';
 import { speedOf } from '../sim/player.js';
@@ -57,7 +57,7 @@ export function resultCard(sim, facts) {
   if (r.why === 'touchdown') { title = 'Touchdown'; tone = 'big'; team = by ? by.team : off; two = !!sim.settings.quick && team === user; detail = r.turnover ? `${nameOf(by)} takes it all the way back` : th ? `${nameOf(qb)} to ${nameOf(by)}, ${yards(y)}` : `${nameOf(by)}, ${yards(y)}`; }
   else if (r.why === 'safety') { title = 'Safety'; tone = 'big'; team = 1 - off; detail = `${nameOf(by)} goes down in his own end zone`; }
   else if (r.turnover) { title = r.fumble || !th ? 'Fumble' : 'Intercepted'; tone = 'big'; team = by ? by.team : 1 - off; detail = `${nameOf(by)} has it for ${sim.teams[team].city}`; yd = undefined; }
-  else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
+  else if (r.why === 'incomplete') { title = th && th.away ? 'Thrown away' : facts.out >= 0 ? 'Out of bounds' : facts.drop ? 'Dropped' : facts.breakup >= 0 ? 'Broken up' : 'Incomplete'; detail = th && th.away ? 'No sack, no gain' : facts.out >= 0 ? `${nameOf(sim.players[facts.out])} has it, but not inside the lines` : facts.breakup >= 0 ? `${nameOf(sim.players[facts.breakup])} gets a hand in, intended for ${nameOf(to)}` : `Intended for ${nameOf(to)}`; tone = good(false); yd = undefined; }
   else if (facts.sack) { title = 'Sack'; detail = `${nameOf(sim.players[facts.sack.by])} brings down ${nameOf(qb)}`; tone = good(false); }
   else if (th) { title = r.first ? 'First down' : `Complete to ${nameOf(by)}`; detail = `${nameOf(qb)} to ${nameOf(by)} on the ${routeTitle(by?.ai.routeName).toLowerCase() || 'route'}`; tone = good(y > 0 && (r.first || y >= 4)); }
   else { title = r.first ? 'First down' : y < 0.5 ? 'Stopped' : `${nameOf(by)} runs`; detail = `${play.off.name}${facts.tackle !== undefined && facts.tackle >= 0 ? `, tackled by ${nameOf(sim.players[facts.tackle])}` : ''}`; tone = good(r.first || y >= 4); }
@@ -89,6 +89,11 @@ function again(sim) {
 function explain(sim, r, f, to) {
   const play = sim.play, call = play.def, off = play.off, th = r.thrown; if (!call || !off) return '';
   if (play.known > 0.55 && r.yards < 4 && sim.settings.user === play.offTeam) return `They have seen ${off.name} too often today, and ${call.name} was waiting for it. Show them something else first.`;
+  // Some calls are made for some plays. Which ones is measured, not guessed (VERSUS): the one thing a beginner cannot see on the field
+  const V = VERSUS[off.id], mine = sim.settings.user === play.offTeam, stops = V && V[1].includes(call.id), names = (L) => L.map((x) => x.name).join(' or ');
+  if (V && !mine && r.yards < 3 && stops) return `${call.name} is the call against ${off.name}.`;
+  if (V && !mine && r.yards > 9 && V[0].includes(call.id)) return `${off.name} is made for ${call.name}. When you expect it, ${names(V[1].map((id) => DEF[id]))} takes it away.`;
+  const wrong = () => { const up = OFFENSE.filter((p) => p.kind === off.kind && VERSUS[p.id]?.[0].includes(call.id)).slice(0, 2); return `${call.name} takes ${off.name} away.${up.length ? ` Against it, try ${names(up)}.` : ''}`; };
   const O = off.option, K = O && play.key >= 0 ? sim.players[play.key] : null; if (K) { // he read one man: was it the right answer?
     const came = K.ai.crash, who = `${K.num} ${nameOf(K)}`;
     if (play.kept !== undefined) return came ? `${who} ran after the back, so the way round him was free. Right read.` : `${who} had waited for that. When he stays outside, the back is the one to have it.`;
@@ -106,11 +111,13 @@ function explain(sim, r, f, to) {
     if (!won && mine && best && best.id !== th.to && best.o.open - mine.open > 0.3) return `${nameOf(sim.players[best.id])} was the open man: ${best.o.sep.toFixed(1)} yards of space${sim.players[best.id].ai.routeName ? ` on the ${routeTitle(sim.players[best.id].ai.routeName).toLowerCase()}` : ''}.`;
     if (!won && f.pressure > 0.75) return 'The rush got there first. Look for the quicker route or keep the back in to block.';
     if (r.why !== 'incomplete') return zone ? `Good window in ${call.name}: ${off.tip}` : `${nameOf(to)} beat his man against ${call.name}.`;
+    if (mine && stops) return wrong();
     return th.sep !== undefined && th.sep < 1.5 ? `Only ${th.sep.toFixed(1)} yards of space against ${call.name}. ${off.tip}` : `The space was there against ${call.name}. The throw has to be on time.`;
   }
   if (f.sack) return play.t > 3.4 ? `${play.t.toFixed(1)} seconds is a long time back there. The first read has to be decided by two and a half.` : call.group === 'Pressure' ? `${call.name} brought more than the line could block. Throw to where the extra man came from.` : 'Somebody lost his block early. Change the protection or get the ball out faster.';
   if (off.kind === 'run') {
     if (r.yards >= 8) return `${off.tip}`;
+    if (r.yards < 1 && mine && stops) return wrong();
     if (r.yards < 1) return f.contactAt !== undefined && f.contactAt < 0 ? 'Hit behind the line. The defense had more men there than you had blockers.' : `${call.name} filled the hole. Count the box before the snap: seven or more, think pass.`;
     return f.broken ? `${f.broken} tackle${f.broken > 1 ? 's' : ''} broken. ${off.tip}` : off.tip;
   }
@@ -138,7 +145,7 @@ function clearedBy(sim, to) {
 /** Collects what the cards and the film notes need while a play runs. */
 export class Facts {
   constructor() { this.reset(); }
-  reset() { this.drop = false; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; this.cleared = null; }
+  reset() { this.drop = false; this.out = -1; this.breakup = -1; this.sack = null; this.tackle = -1; this.hit = 0; this.force = 0; this.hitT = undefined; this.hitBy = -1; this.mph = 0; this.top = 0; this.contactAt = undefined; this.broken = 0; this.breakT = []; this.openAtThrow = null; this.stare = 0; this.pressure = 0; this.throwT = undefined; this.looks = []; this.lastFocus = -1; this.cleared = null; }
   tick(sim, openness) {
     const g = sim.game, play = sim.play; if (g.phase !== 'live') return;
     const c = sim.carrier(); if (c && c.ai.runner) { const v = toMph(speedOf(c)); if (v > this.top) this.top = v; const B = g.box.best; if (!B.speed || v > B.speed.v) B.speed = { v, who: c.last, team: c.team }; }
@@ -149,7 +156,7 @@ export class Facts {
   event(e, sim, openness) {
     const play = sim.play;
     if (e.type === 'throw') { this.mph = toMph(e.speed); this.throwT = play.t; this.cleared = clearedBy(sim, e.to); this.openAtThrow = new Map((play.reads || []).map((id) => [id, openness(sim, sim.players[id])])); if (e.to >= 0 && play.thrown) play.thrown.sep = this.openAtThrow.get(e.to)?.sep; }
-    else if (e.type === 'drop') this.drop = true; else if (e.type === 'breakup') this.breakup = e.by; else if (e.type === 'sack') this.sack = e; else if (e.type === 'tackle') this.tackle = e.by;
+    else if (e.type === 'drop') this.drop = true; else if (e.type === 'incomplete') this.out = e.out ? e.by : -1; else if (e.type === 'breakup') this.breakup = e.by; else if (e.type === 'sack') this.sack = e; else if (e.type === 'tackle') this.tackle = e.by;
     else if (e.type === 'hit') { const c = sim.carrier(); if (c && c.ai.runner && (e.a === c.id || e.b === c.id) && this.contactAt === undefined) this.contactAt = (c.p.z - play.losZ) * play.dir / YD; if (e.impulse > this.hit) { this.hit = e.impulse; this.force = e.force || e.impulse / 0.085 / 4.448; this.hitT = play.t; this.hitBy = e.a; } }
     else if (e.type === 'breakTackle') { this.broken++; this.breakT.push({ t: play.t, by: e.by, from: e.from }); }
   }

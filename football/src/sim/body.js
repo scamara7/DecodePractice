@@ -359,6 +359,23 @@ function touch(A, i, C, j, h, share = 1, mu = 0.35) {
   if (mu && tl > 1e-6) { const gx = tx / tl, gy = ty / tl, gz = tz / tl, F = Math.min(tl / (A.soft(i, rax, ray, raz, gx, gy, gz) + C.soft(j, rbx, rby, rbz, gx, gy, gz)), mu * L); A.push(i, rax, ray, raz, gx * F, gy * F, gz * F); C.push(j, rbx, rby, rbz, -gx * F, -gy * F, -gz * F); }
   return L / h;
 }
+/** The end points of a man's thirteen capsules, six numbers each. */
+export function capsules(b, out) {
+  const { X, Q, s } = b; for (let i = 0; i < NP; i++) { const a = i * 3, o = i * 6; rot(Q, i * 4, CA[a] * s, CA[a + 1] * s, CA[a + 2] * s); out[o] = X[a] + _r[0]; out[o + 1] = X[a + 1] + _r[1]; out[o + 2] = X[a + 2] + _r[2]; rot(Q, i * 4, CB[a] * s, CB[a + 1] * s, CB[a + 2] * s); out[o + 3] = X[a] + _r[0]; out[o + 4] = X[a + 1] + _r[1]; out[o + 5] = X[a + 2] + _r[2]; }
+  return out;
+}
+/** The place where two men are deepest in one another. d = how deep; x, z = how far the first one has to go, on the level, to be out of it. sa, sb = their sizes. */
+export function overlap(E, sa, F, sb, out) {
+  out.d = out.x = out.z = 0; for (let k = 0; k < PI.length; k++) {
+    const i = PI[k], j = PJ[k], a = i * 6, b = j * 6, R = CR[i] * sa + CR[j] * sb, far = R + CF[i] * sa + CF[j] * sb, mx = (E[a] + E[a + 3] - F[b] - F[b + 3]) / 2, my = (E[a + 1] + E[a + 4] - F[b + 1] - F[b + 4]) / 2, mz = (E[a + 2] + E[a + 5] - F[b + 2] - F[b + 5]) / 2; if (mx * mx + my * my + mz * mz > far * far) continue;
+    const d1x = E[a + 3] - E[a], d1y = E[a + 4] - E[a + 1], d1z = E[a + 5] - E[a + 2], d2x = F[b + 3] - F[b], d2y = F[b + 4] - F[b + 1], d2z = F[b + 5] - F[b + 2], qx = E[a] - F[b], qy = E[a + 1] - F[b + 1], qz = E[a + 2] - F[b + 2];
+    const A = d1x * d1x + d1y * d1y + d1z * d1z + 1e-9, e = d2x * d2x + d2y * d2y + d2z * d2z + 1e-9, f = d2x * qx + d2y * qy + d2z * qz, c = d1x * qx + d1y * qy + d1z * qz, B = d1x * d2x + d1y * d2y + d1z * d2z, den = A * e - B * B;
+    let u = den > 1e-9 ? clamp((B * f - c * e) / den, 0, 1) : 0.5, v = (B * u + f) / e; if (v < 0) { v = 0; u = clamp(-c / A, 0, 1); } else if (v > 1) { v = 1; u = clamp((B - c) / A, 0, 1); }
+    const x = qx + d1x * u - d2x * v, y = qy + d1y * u - d2y * v, z = qz + d1z * u - d2z * v, h = Math.sqrt(x * x + z * z), d = R - Math.sqrt(h * h + y * y); if (d <= out.d) continue;
+    out.d = d; const need = Math.min(d * 1.6, Math.sqrt(Math.max(0, R * R - y * y)) - h), l = h > 0.02 ? h : 0; if (l) { out.x = x / l * need; out.z = z / l * need; } else { const cx = E[0] + E[3] - F[0] - F[3], cz = E[2] + E[5] - F[2] - F[5], m = Math.sqrt(cx * cx + cz * cz) || 1; out.x = cx / m * need; out.z = cz / m * need; }
+  }
+  return out;
+}
 /** Which parts of two men are worth testing against each other. Feet against feet are not. */
 const PI = [], PJ = [], PR = []; for (let i = 0; i < NP; i++) for (let j = 0; j < NP; j++) if (!((i === 9 || i === 12) && (j === 9 || j === 12))) { PI.push(i); PJ.push(j); PR.push(CR[i] + CR[j] + CF[i] + CF[j] + 0.2); }
 

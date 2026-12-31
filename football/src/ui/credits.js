@@ -30,7 +30,7 @@ export const THANKS = ['qubodup', 'Veridiansunrise', 'enmiller2', 'blaukreuz', '
 export const SECTIONS = [
   ['Motion', [
     ['The 100STYLE Dataset, Ian Mason', `https://www.ianxmason.com/100style/, CC BY 4.0, ${BY['4.0']}. Used for the walk. Changed: cut to one cycle, retargeted, reshaped.`],
-    ['CMU Graphics Lab Motion Capture Database', 'Used for the jog and the runs. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'],
+    ['CMU Graphics Lab Motion Capture Database', 'Used for the jog, the runs and for getting up from the grass. The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.'],
   ]],
   ['Players', [
     ['MakeHuman community', 'Body shape and bone weights of the players, CC0 1.0.'],

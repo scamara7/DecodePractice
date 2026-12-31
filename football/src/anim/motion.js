@@ -50,7 +50,7 @@ export function makeAnim(e) {
     px: e.p.x, pz: e.p.z, yaw: e.yaw, turn: 0, owed: 0, turnRate: 10, vx: 0, vz: 0, ax: 0, az: 0, speed: 0, gaitV: 0,
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, lain: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
-    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
+    styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, tail: 0, pull: 1, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9), helm: new Float64Array(3), aside: 0, give: 0, rear: 0, up: 0,
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
@@ -342,9 +342,11 @@ export function stepAnim(e, dt) {
   // The simulation counts his steps too: which foot is down decides how hard he can cut. The drawn feet keep step with it, so the plant he is
   // seen to make is the one that turns him; a.amp makes up for the difference in rhythm, no foot slides.
   const G0 = e.gait, runs = a.fam[0] + a.fam[7] + a.fam[8];
-  if (G0 && free && runs > 0.6 && sp > 1 && !jumped) { let err = (G0.foot > 0 ? 0 : 0.5) + G0.phase * 0.5 - a.phase; err -= Math.floor(err + 0.2); rate *= clamp(1 + err * (e.plant ? 5 : 3), 0.86, 1.5); } // rather a quick short step than a long slow one
+  if (G0 && free && runs > 0.6 && sp > 1 && !jumped) { let err = (G0.foot > 0 ? 0 : 0.5) + G0.phase * 0.5 - a.phase; err -= Math.floor(err + 0.4); // rather a quick short step than a long slow one
+    const hard = clamp01((Math.abs(a.ax * uz0(e, v) - a.az * ux0(e, v)) - 3.5) / 2.5) * (e.plant ? 1 : 0.6), want = clamp(1 + err * (2.5 + 2.5 * hard), 0.88 - 0.08 * hard, 1.15 + 0.25 * hard); a.pull += (want - a.pull) * (1 - Math.exp(-(16 + 14 * hard) * dt)); rate *= a.pull; // (in a real cut his feet hurry to be the ones he cuts off; while he just runs his rhythm is as steady as a runner's)
+  } else a.pull = 1;
   // Stopped by another man he does not pull in the leg that is in the air from one tick to the next.
-  const amp = sp / (Math.max(rate, walk / (S * a.stride)) * S); a.amp = jumped ? amp : a.amp + clamp(amp - a.amp, -0.06, 0.06); const old = a.phase; a.phase = (a.phase + rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 1.1) * dt) % 1;
+  const amp = sp / (Math.max(rate, walk / (S * a.stride)) * S); a.amp = jumped ? amp : a.amp + clamp(amp - a.amp, -0.06, 0.06); const old = a.phase; a.phase = (a.phase + Math.min(rate * (1 + clamp(a.strain / (HOLD * sc) - 0.45, 0, 1) * 0.9), Math.max(rate, 3.1)) * dt) % 1;
   if (onGround && a.M > 0.4 && legs < 0.5) { if (a.phase < old) a.landed |= 1; if (old < 0.5 && a.phase >= 0.5) a.landed |= 2; }
 
   // ---- slow drivers
@@ -387,7 +389,7 @@ export function stepAnim(e, dt) {
   composeBase(a, a.raw); composeAction(a, a.raw, side); shaken(e, a, sy, cy, dt, jumped);
   if (a.hadBody && !e.body) { worldToFrame(a.bodyW, e, yaw, a.f); changed = released = true; }
   if (e.body) { copyWorld(a.bodyW, e.body.W); a.hadBody = true; } else if (a.hadBody) { a.hadBody = false; a.down[0] = a.down[1] = 0; a.corr.fill(0); }
-  if (jumped) a.offDur = 0; else if (changed) absorb(a, Math.max(a.clip && a.actKey !== before ? a.clip.blend : 0.2, a.free < 1 || released ? LET_GO : 0));
+  if (jumped) a.offDur = 0; else if (changed) absorb(a, Math.max(a.clip && a.actKey !== before ? a.clip.blend : 0.2, a.free < 1 || released ? LET_GO : 0, a.tail)); a.tail = 0; // (tail: from the last of a get-up he straightens without hurry)
   // as long as he stays down he lies the way he fell; only when he gets up his limbs find their way from there into the movement
   const lies = !jumped && !released && a.free < 1 && e.state === 'down'; if (!lies) a.offT += dt; if (!released) { a.lain = jumped ? 1 : Math.min(1, a.lain + dt / LET_GO); if (!lies) a.free = jumped ? 1 : Math.min(1, a.free + dt / LET_GO); }
   if (a.offT < a.offDur) {
@@ -477,7 +479,7 @@ function finish(e, a, jumped, dt) {
   let late = 0; if (!jumped) for (let o = 0; o < 32; o += 4) { hold(want, o, a.arm0, o, a.free < 1 ? MAX_ARM * 0.6 : MAX_ARM); if (hold(wantLeg, o, a.leg0, o, leg)) late |= o < 16 ? 1 : 2; }
   if (late && !e.body) for (let i = 0; i < 2; i++) if (late & 1 << i) { // a leg that cannot follow in time goes over the turf, not the short way through it
     const L = LEG[i]; for (let j = 0; j < 4; j++) { const b = L.upper + j; qMul(V.q, b * 4, V.q, PARENT[b] * 4, wantLeg, i * 16 + j * 4); place(V, b, V.scale); }
-    lift(V, L.upper, 4, 0, L.end + 1, BALL_Y * V.scale * 0.8, 1, 0.08); localOf(V, L.upper, wantLeg, i * 16);
+    lift(V, L.upper, 4, 0, L.end + 1, BALL_Y * V.scale * 0.8, 1, null, 0.12); localOf(V, L.upper, wantLeg, i * 16);
   }
   a.arm.set(want); a.arm0.set(want); a.leg0.set(wantLeg);
 }
@@ -494,7 +496,7 @@ function chooseAction(e, a, dt) {
       const c = LIB.clips[found.clip], fresh = a.act !== act;
       a.act = act; a.clip = c; a.mirrored = found.mirrored;
       a.actT = c.loop && act.dur > c.dur * 1.25 ? act.t % c.dur : c.ends ? Math.min(act.t, c.dur) : act.t * c.dur / act.dur;
-      if (fresh) { a.actKey = `${found.clip}${(a.serial = (a.serial + 1) % 1000)}`; if (c.name === 'getupFront' || c.name === 'getupBack') face(a, e, c.name === 'getupFront'); a.lying = ''; }
+      if (fresh) { a.actKey = `${found.clip}${(a.serial = (a.serial + 1) % 1000)}`; a.lying = ''; }
       if (c.ends === 'down' && a.actT > c.dur * 0.45) a.lying = c.name === 'slide' ? 'back' : 'front';
       return;
     }
@@ -508,12 +510,13 @@ function chooseAction(e, a, dt) {
     if (a.act !== want) {
       if (lies && a.lying && a.clip) { a.act = want; return; } // already on the ground: stay as he landed
       if (lies) { const f = e.v.x * Math.sin(e.yaw) + e.v.z * Math.cos(e.yaw); a.clip = LIB.clips[f > -0.6 ? 'fallFront' : 'fallBack']; a.lying = f > -0.6 ? 'front' : 'back'; }
-      else { const front = a.hadBody ? faceDown(a.bodyW) : a.lying !== 'back'; a.clip = LIB.clips[front ? 'getupFront' : 'getupBack']; face(a, e, front); a.lying = ''; }
-      a.act = want; a.mirrored = false; a.actT = lies ? 0 : Math.min(e.stateT, a.clip.dur / 2); a.actKey = want;
-    } else a.actT = Math.min(a.clip.dur, a.actT + dt * (1 - (e.ai && e.ai.lazy || 0)));
+      else { const R = e.rise, front = R ? R.belly : a.hadBody ? faceDown(a.bodyW) : a.lying !== 'back'; a.clip = LIB.clips[R ? R.clip : front ? 'getupFront' : 'getupBack']; face(a, e, front); a.lying = ''; }
+      a.act = want; a.mirrored = rises && !!e.rise && e.rise.mirrored; a.actT = lies ? 0 : Math.min(e.stateT, a.clip.dur / 2); a.actKey = want;
+    } else a.actT = Math.min(a.clip.dur, a.actT + dt);
+    if (rises && e.rise) a.actT = e.rise.t; // (the simulation walks him along the same movement)
     return;
   }
-  if (a.clip) { a.clip = null; a.act = null; a.actKey = ''; a.turnRate = 10; }
+  if (a.clip) { a.tail = a.act === 'rise' ? 0.45 : 0; a.clip = null; a.act = null; a.actKey = ''; a.turnRate = 10; }
   a.lying = '';
 }
 const faceDown = (W) => { qRot(tv, 0, W.q, B.chest * 4, 0, 0, 1); return tv[1] < 0; };

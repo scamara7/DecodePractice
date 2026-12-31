@@ -3,6 +3,7 @@
 //   item: { w, y, k: kind, team, pid, t: headline, d: detail, big: how much it matters }
 import { TEAM } from './teams.js';
 import { overall } from './roster.js';
+import { thousands } from '../core/units.js';
 import { unpackLine, unpackTeam, worth, sayLine, passerRating } from './ledger.js';
 import * as P from './people.js';
 import { IDS, WEEKS, standings, records, recordText, gamesIn, winner, loser, findMan, weekName, forecast, otherTeam, odds } from './season.js';
@@ -83,7 +84,7 @@ export function bracket(L, S) { const from = L.news.length; put(L, 'bracket', 90
 /** Who to watch in a team: whoever has done most so far, before the first week the quarterback. */
 export function starOf(L, id) { const t = L.teams[id], fit = t.men.filter((m) => !m.out && 'QB HB WR TE DE DT OLB MLB CB FS SS'.includes(m.pos)), best = [...fit].sort((a, b) => worth(b.st) - worth(a.st))[0]; return best && worth(best.st) > 5 ? best : t.depth.QB.map((pid) => fit.find((m) => m.pid === pid)).find(Boolean) || best; }
 /** What a man has done most of, in one breath. */
-function best(r) { const y = [[r.passYds || 0, 'yards through the air', r.passTD], [(r.rushYds || 0) * 2, 'yards on the ground', r.rushTD, r.rushYds], [(r.recYds || 0) * 2, 'yards in catches', r.recTD, r.recYds]].sort((a, b) => b[0] - a[0])[0]; return r.sack >= 1 ? many(r.sack, 'sack') : r.pick ? many(r.pick, 'interception') : y[0] > 60 ? `${y[3] ?? y[0]} ${y[1]}${y[2] ? ` and ${many(y[2], 'touchdown')}` : ''}` : r.tkl > 3 ? many(r.tkl, 'tackle') : ''; }
+function best(r) { const y = [[r.passYds || 0, 'yards through the air', r.passTD], [(r.rushYds || 0) * 2, 'yards on the ground', r.rushTD, r.rushYds], [(r.recYds || 0) * 2, 'yards in catches', r.recTD, r.recYds]].sort((a, b) => b[0] - a[0])[0]; return r.sack >= 1 ? many(r.sack, 'sack') : r.pick ? many(r.pick, 'interception') : y[0] > 60 ? `${thousands(y[3] ?? y[0])} ${y[1]}${y[2] ? ` and ${many(y[2], 'touchdown')}` : ''}` : r.tkl > 3 ? many(r.tkl, 'tackle') : ''; }
 /** What the next game is about, for him: { head, line }. Everything in it is in the books. */
 export function ahead(L, g) {
   const own = L.user, vs = otherTeam(g, own), home = g.h === own, R = Object.fromEntries(standings(L).map((r) => [r.id, r])), a = R[own], b = R[vs], c = city(vs), left = WEEKS - g.w, star = starOf(L, vs), did = best(star.st), last = L.games.filter((x) => x.r && x.w < g.w && (x.h === own && x.a === vs || x.a === own && x.h === vs)).pop();

@@ -34,6 +34,11 @@ test('what he did on one device is there on the next one, a season and all', asy
   // he goes on there, and comes back
   S.finishWeek(B.career.L, null); await new Promise((r) => setTimeout(r, 5)); B.career.save(); B.trials.done.two1.s |= 2; B.trials.version++; await sync(B); const C = await device(H, A.disk); assert.equal(C.career.index.slots[0].week, 1); await meet(C); assert.equal(C.career.index.slots[0].week, 2); assert.equal(C.trials.done.two1.s, 7);
 });
+test('half a season game played on the one, the other half on the other', async () => {
+  const H = host(), A = await device(H); A.career.act({ do: 'create', slot: 1, user: 'MEM', quick: true, difficulty: 'pro', seed: 9 }); await meet(A); const B = await device(H); await meet(B); assert.ok(B.career.open(1)); assert.equal(B.career.live, null);
+  B.career.keepLive({ year: 1, week: 0, snap: { score: [7, 0], quarter: 2 }, sc: [] }); B.career.save(); await sync(B); const C = await device(H, A.disk); await meet(C); assert.ok(C.career.latest.live); assert.ok(C.career.open(1)); assert.equal(C.career.live.snap.score[0], 7);
+  C.career.keepLive(null); S.finishWeek(C.career.L, null); await new Promise((r) => setTimeout(r, 5)); C.career.save(); await sync(C); const D = await device(H, B.disk); await meet(D); assert.ok(D.career.open(1)); assert.equal(D.career.L.week, 1); assert.equal(D.career.live, null, 'and what was left there is over');
+});
 test('a season begun on a new device before the old one was found: both are there', async () => {
   const H = host(), A = await device(H); A.career.act({ do: 'create', slot: 0, user: 'SLC', quick: true, difficulty: 'pro', seed: 7 }); await meet(A); const B = await device(H); B.career.act({ do: 'create', slot: 0, user: 'POR', quick: true, difficulty: 'pro', seed: 8 }); await meet(B);
   assert.deepEqual(B.career.index.slots.map((x) => x?.user), ['POR', 'SLC']); assert.equal(B.career.L.user, 'POR'); assert.deepEqual([...H.docs.keys()].map((k) => k.split('/').pop()).filter((k) => k.startsWith('season')).sort(), ['season0', 'season1']);

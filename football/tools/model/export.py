@@ -80,6 +80,14 @@ class Binder:
             self.d.append(d)
         self.tree = cKDTree(self.body)
 
+    def under(self, v, what):
+        """what(trousers, points) of the trousers beneath v, averaged over the nearest points."""
+        p = self.trousers
+        d, i = p.tree.query(v, k=8)
+        w = np.exp(-((d - d[:, :1]) / 0.008) ** 2)
+        x = what(p, i)
+        return np.einsum('ij,ijk->ik', w / w.sum(1, keepdims=True), x)
+
     def weights(self, part, v, tri):
         n = len(v)
         W = np.zeros((n, NA))
@@ -90,10 +98,12 @@ class Binder:
             t = 0.72 * ramp(1.70 - v[:, 1], 0, 0.18)
             W[:, I['head']], W[:, I['chest']] = 1 - t, t
             return W
-        if part.bind == 'towel':
-            t = np.clip((1.055 - v[:, 1]) / 0.10, 0, 1)
-            W[:, I['hips']], W[:, I['towel']] = 1 - t, t
-            return W
+        if part.bind == 'towel':          # it goes with the cloth it lies on; what is the thigh's there is its own bone's, which starts as the thigh and may swing off it
+            W = self.under(v, lambda p, i: p.W[i])
+            for a in ('thigh', 'hip'):
+                W[:, I[a + 'L']] += W[:, I[a + 'R']]; W[:, I[a + 'R']] = 0
+            W[:, I['towel']], W[:, I['thighL']] = W[:, I['thighL']], 0
+            return W / W.sum(1, keepdims=True)
         if part.bind == 'foot':
             for s, m in (('L', 1), ('R', -1)):
                 k = v[:, 0] * m > 0
@@ -134,11 +144,12 @@ class Binder:
             W = (W * (1 - t) + head * t) * (1 - low) + hips * low
         if part.bind == 'jersey':
             W = wt.smooth_on(tri, W, 40)
-            # Over the plates the cloth goes where the pads go: chest in the middle, half with the shoulder outside.
+            # Over the plates the cloth goes where the pads go: two stiff halves, laced together over the spine and the breastbone.
+            # The numbers stay with the trunk, or a man who lifts an arm tears them: the halves part above them, and at their sides.
             x, y = np.abs(v[:, 0]), v[:, 1]
             along = PT.pads_along(v)
             plate = ramp(y, 1.30, 1.40) * (1 - 0.85 * ramp(along, 0.050, 0.120))
-            side = ramp(x, 0.075, 0.165)
+            side = np.maximum(ramp(x, 0.0, 0.05) * ramp(y, 1.46, 1.49), ramp(x, 0.145, 0.195))
             P = np.zeros((n, NA))
             P[:, I['chest']] = 1 - side
             left = v[:, 0] > 0
@@ -175,6 +186,8 @@ class Binder:
             return np.stack(part.own)
         if not part.morph:
             return np.zeros((2, len(v), 3))
+        if part.bind == 'towel':
+            return np.stack([self.under(v, lambda p, i: p.m[k][i]) for k in range(2)])
         d, i = self.tree.query(v, k=24)
         blur = 0.028 if part.bind in ('jersey', 'shirt', 'legs') else 0.008
         w = np.exp(-((d - d[:, :1]) / blur) ** 2)
@@ -334,6 +347,7 @@ def main():
         p.tree = cKDTree(p.v)
         if p.levels is None:
             p.W, p.m = binder.weights(p, p.v, p.tri), binder.morphs(p, p.v, p.tri)
+    binder.trousers = parts['pants']
     print('bound', flush=True)
     header = dict(format=1, centre=CENTRE, reach=REACH, morph=MORPH, bones=wt.ALL,
                   joints=dict(arm=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('upperArmL', 'forearmL', 'handL')], leg=[[round(float(x), 5) for x in BIND_P[B[n]]] for n in ('thighL', 'shinL', 'footL')],

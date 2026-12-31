@@ -24,7 +24,7 @@ export function createPost(env, bus, nav) {
       <div class="fin-b">${tile('data-fin="film"', 'Best play', 'play', 'film')}${tile('data-go="box"', 'Box score', 'board')}${tile('data-fin="teams"', 'Teams', 'swap', 'teams')}${tile('data-fin="quit"', 'Title', 'back', 'quit')}</div>
     </nav></section>`);
   const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), way = htmlCell(r.road), work = textCell(r.work), onB = textCell(r.onB), onS = htmlCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
-  if (day) r.day.append(day.el); const bar = levelBar(); r.xp.replaceWith(bar.el);
+  if (day) r.day.append(day.el); const bar = levelBar(bus); r.xp.replaceWith(bar.el);
 
   function draw() {
     const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; const me = m.userTeam === 1 ? 1 : 0, own = m.teams[me].id, them = m.teams[1 - me].id; if (S.quick && S.won !== null && !S.books) { S.books = book(S.won, own, them); nav.setup.chosen = false; } over(S.books ? `${S.over}. ${S.books}` : S.over); head(S.title); won(S.won === true);

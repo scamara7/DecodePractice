@@ -81,7 +81,7 @@ export const START = {
  "src/football/kickcard.js": 5362,
  "src/football/ledger.js": 5710,
  "src/football/logos.js": 80415,
- "src/football/moments.js": 29638,
+ "src/football/moments.js": 29664,
  "src/football/motion.js": 8289,
  "src/football/names.js": 4090,
  "src/football/news.js": 22013,

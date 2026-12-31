@@ -12,7 +12,7 @@ const packed = async (text) => (text.length < 2000 || !globalThis.CompressionStr
 
 export class Cloud {
   constructor(app) {
-    this.app = app; this.sent = {}; this.seen = {}; this.corner = this.there = null; this.busy = false; this.fails = 0; const { progress: P, trials: T, kept: K, career: C } = app;
+    this.app = app; this.sent = {}; this.seen = {}; this.had = {}; this.corner = this.there = null; this.busy = false; this.fails = 0; const { progress: P, trials: T, kept: K, career: C } = app;
     // v: changes when it may have changed; text: all of it, '' when there is none; at: since when it is like this
     this.parts = [{ id: 'career', v: () => P.version, text: () => (P.S.xp ? JSON.stringify(P.S) : '') }, { id: 'stars', v: () => T.version, text: () => (Object.keys(T.done).length + Object.keys(T.days).length ? JSON.stringify({ done: T.done, days: T.days }) : '') }, { id: 'game', v: () => K.o, text: () => (K.o ? JSON.stringify(K.o) : ''), at: () => K.o?.at }];
     for (let i = 0; i < SLOTS; i++) this.parts.push({ id: `season${i}`, v: () => C.version, text: () => C.text(i), at: () => C.index.slots[i]?.at, row: () => C.index.slots[i] }, { id: `live${i}`, v: () => C.live, text: () => C.text(i, true), at: () => C.live?.at });
@@ -37,7 +37,8 @@ export class Cloud {
     const { app } = this, phase = app.screen === 'game' ? app.session.sim.game.phase : 'final'; if (!this.corner || this.busy && !leaving) return; if (this.there) { if (phase !== 'final') return; try { this.join(); } catch { this.corner = null; return; } }
     if (!leaving && ['presnap', 'live'].includes(phase)) return; this.busy = true;
     for (const p of this.parts) {
-      const v = p.v(); if (this.seen[p.id] === v && p.id in this.seen) continue; const text = p.text(); if (text === (this.sent[p.id] || '')) { this.seen[p.id] = v; continue; }
+      const v = p.v(); if (this.seen[p.id] === v && p.id in this.seen) continue; const text = p.text(); if (text) this.had[p.id] = true; if (text === (this.sent[p.id] || '') || !this.had[p.id]) { // (what was never here is not given up here: it could not be read, or its place is taken)
+         this.seen[p.id] = v; continue; }
       try { const now = Date.now(), row = p.row?.(), write = this.corner.doc(p.id).set({ at: text && p.at?.() || now, ...await packed(text), ...(row ? { row } : {}) }); if (!leaving) await write; else write.catch(() => {}); this.sent[p.id] = text; this.seen[p.id] = v; app.progress.away(); }
       catch (e) { if (++this.fails > 4 || !['unavailable', 'resource_exhausted'].includes(e?.code)) { clearInterval(this.timer); this.corner = null; } break; } // (he may only look, or there is no room: then it stays on this device)
     }

@@ -59,8 +59,8 @@ void main() {
 
 /** home: whose colours the rockets and the paper have. amount: share of the sparks a tier can afford. */
 export function createFire({ home, group, quality }) {
-  const amount = { low: 0.5, medium: 0.8, high: 1.2, ultra: 1.8 }[quality] || 1, tints = [home.colors.primary, home.colors.secondary, home.colors.accent].map((h) => new THREE.Color(h));
-  for (const t of tints) { const m = Math.max(t.r, t.g, t.b, 0.02); if (m < 0.35) t.multiplyScalar(0.35 / m); }                                                       // a dark blue spark would not be seen
+  const amount = { low: 0.5, medium: 0.8, high: 1.2, ultra: 1.8 }[quality] || 1, tints = [0, 1, 2].map(() => new THREE.Color());
+  const dress = (C) => tints.forEach((t, i) => { t.set([C.primary, C.secondary, C.accent][i]); const m = Math.max(t.r, t.g, t.b, 0.02); if (m < 0.35) t.multiplyScalar(0.35 / m); }); dress(home.colors);      // (a dark blue spark would not be seen)
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: { value: 0 }, uEnd: { value: 1 }, uFocus: { value: new THREE.Vector3() }, uTints: { value: tints }, uAir: { value: new THREE.Color(0.3, 0.3, 0.32) }, uHeat: { value: 0 } };
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   let seed = 31; const rnd = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
@@ -82,6 +82,8 @@ export function createFire({ home, group, quality }) {
   };
   let now = null; const state = { heat: 0, dim: 1, end: 1 };
   const api = {
+    /** Whose colours the rockets and the paper have: { primary, secondary, accent }. */
+    dress,
     /** end: which end line. */
     start(name, end = 1) { api.stop(); now = SHOWS[name] || null; if (!now) return; now.mesh.visible = true; uniforms.uT.value = 0; uniforms.uEnd.value = state.end = end || 1; },
     stop() { if (now) now.mesh.visible = false; now = null; state.heat = 0; state.dim = 1; },

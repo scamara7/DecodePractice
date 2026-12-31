@@ -103,7 +103,7 @@ export class App {
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
     let gone = null; if (this.world) { const old = this.world; this.world = null; gone = keepShaders(() => old.dispose()); }      // no picture and no game time until the new one stands: the last picture stays on the screen
     this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits, atOnce: !!parts.quick, lit: () => { if (this.post.inside) early(this); } });
-    this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
+    this.progress.house(); this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
   }
 
   /** Another level of detail: whatever is sized when it is built (stadium, shadows, turf) is built again. The last picture stays on the screen meanwhile. */
@@ -215,7 +215,7 @@ export class App {
   }
   closeFilm() {
     if (!this.film) return; this.film = null; this.director.free = null;
-    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : 'post');
+    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : this.trials.result ? 'verdict' : 'post');
     else if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
     else { this.dressed = -1; this.director.s.fresh = true; }
   }

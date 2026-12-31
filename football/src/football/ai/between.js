@@ -1,6 +1,6 @@
 // What the 22 men do when the ball is not live: line up, get set, walk back after the whistle.
 import { hold, seek, eyes } from './common.js';
-import { hypot2, headingOf, clamp } from '../../core/math.js';
+import { hypot2, headingOf, clamp, wrap } from '../../core/math.js';
 import { FIELD } from '../../core/units.js';
 import { afterBrain, gently, huddleBrain, sidelineBrain, own } from './after.js';
 
@@ -35,5 +35,6 @@ function easeBrain(sim, e) {
   if (e.state !== 'up' || e.body) return; const g = sim.game, h = e.ai.home; if (!h) return hold(e); const d = hypot2(h.x - e.p.x, h.z - e.p.z);
   if (d > 0.12) { e.stance = null; seek(e, h.x, h.z, Math.min(h.v, 0.7 + 2.2 * d), { stop: true, yaw: d < 0.5 ? h.yaw : null, sprint: 0 }); eyes(e, h.x, 1.3, h.z + Math.cos(h.yaw) * 3, 0.4); return; }
   hold(e, h.yaw); if (Math.abs(e.v.x) + Math.abs(e.v.z) > 0.35) return; const L = EASE[h.stance]; e.stance = L ? L[Math.floor(own(e, g, 12) * L.length)] : h.stance;
-  if (e.slot === 'QB') eyes(e, (e.team ? 1 : -1) * FIELD.HALF_W, 1.7, 0, sim.game.phaseT % 5 < 2.2 ? 0.8 : 0); // to his coach for the call, then over the defense
+  if (e.slot !== 'QB') return; const t = g.phaseT % 7; e.look.w = 0; // round to his coach, a hand over the ear hole to hear the call; then the plays on his wrist; then he looks the defense over
+  if (t < 2.7) { hold(e, h.yaw + clamp(wrap(headingOf((e.team ? 1 : -1) * FIELD.HALF_W - e.p.x, -e.p.z) - h.yaw), -1, 1)); e.stance = 'listen'; } else if (t < 4.1) e.stance = 'wrist';
 }

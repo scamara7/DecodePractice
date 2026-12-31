@@ -12,7 +12,7 @@ export function makeEntity(id, team, entry) {
     p: { x: 0, y: 0, z: 0 }, v: { x: 0, y: 0, z: 0 }, a: { x: 0, z: 0 },
     yaw: 0, yawRate: 0,
     cmd: { x: 0, z: 0, yaw: null, sprint: 0 },
-    look: { x: 0, y: 1.6, z: 0, w: 0 },
+    look: { x: 0, y: 1.6, z: 0, w: 0, turn: 0 },
     hands: { L: { x: 0, y: 0, z: 0, w: 0 }, R: { x: 0, y: 0, z: 0, w: 0 } },
 
     state: 'up', stateT: 0,

@@ -99,7 +99,7 @@ export class App {
   /** One building at a time: a change of picture quality and the start of a game may ask for one in the same moment. */
   buildWorld() { return this.building = (this.building || Promise.resolve()).catch(() => {}).then(() => this.makeWorld()); }
   /** Another picture quality may have torn the stadium down again while somebody waited for something else: until it stands. */
-  async standing() { while (!this.world) await this.building; return true; }
+  async standing() { while (!this.world && this.building) await this.building; return true; }
   async makeWorld() {
     const { settings, parts } = this, key = [this.teams[0].id, this.teams[1].id, this.quality.tier].join();   // another picture quality is another building: it comes with the next game
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
@@ -118,7 +118,7 @@ export class App {
   open(options) {
     const s = this.settings;
     this.session = new Session({ motion: this.parts.motion, home: this.teams[0].id, away: this.teams[1].id, ...options });
-    Object.assign(this.session.sim.env, this.world.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world.weather || s.weather }, true);
+    Object.assign(this.session.sim.env, this.world?.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world?.weather || s.weather }, true); // (no stadium for a moment: another picture quality is being built, changeTier brings the rest)
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
     this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open(); this.impact.open();
     this.hud.m.teams = this.teams;
@@ -148,7 +148,7 @@ export class App {
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {
-    await this.stands(); const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
+    await this.stands(); await this.standing(); const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
     if (this.world) this.world.setConditions({ time: o.time || 'day', weather: o.weather || 'clear' });
     const user = o.userTeam === undefined ? 0 : o.userTeam;
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: user === null, quarterLen: 900, difficulty: this.settings.difficulty, practice: { off: o.off, def: o.def, flip: !!o.flip, spot: 100 - (o.spot ?? 60), hash: (o.hash || 0) * FIELD.HASH_X } } });
@@ -274,7 +274,7 @@ export class App {
   onEvent(e, sim) {
     const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud; this.impact.event(e, sim);
     this.extras.react(e, sim); if (this.screen === 'game' && sim.settings.user !== null) this.input?.feel(e, sim, this.userId);
-    if ((e.type === 'timing' || e.type === 'impact' || e.type === 'beat' && e.runner) && e.by === this.userId && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
+    if ((e.type === 'timing' || e.type === 'impact' || e.type === 'beat' && e.runner) && (e.by === this.userId || e.type === 'impact' && e.on === this.userId) && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
     } else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }

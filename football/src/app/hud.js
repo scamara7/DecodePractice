@@ -233,7 +233,7 @@ export class Hud {
 
   /** What became of a move the player made: a word over his man, so that he learns when the moment is (src/sim/timing.js). */
   graded(e, now) {
-    if (e.type === 'impact') { this.won = now; if (this.moved?.tone === 'cold') this.moved = null; return; } // he has just run somebody over: nobody tells him now that it was too early
+    if (e.type === 'impact') { this.won = now; if (this.moved?.tone === 'cold') this.moved = null; if (this.pins) this.pins = this.pins.filter((c) => c.id !== 'sep'); return; } // he has just run somebody over, or been run over: that has a name now, and nobody tells him that he was too early or how open he had been
     const text = e.type === 'timing' ? { early: 'Too early', late: 'Too late', read: 'He was waiting for it' }[e.how] : e.fell ? '' : e.sweet ? 'Perfect' : '', cold = e.type !== 'beat'; if (text && !(cold && now >= this.won && now - this.won < 0.7)) this.moved = { id: e.by, at: now, text, tone: cold ? 'cold' : 'good' };
   }
 

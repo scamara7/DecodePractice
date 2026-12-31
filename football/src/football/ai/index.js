@@ -9,7 +9,7 @@ import { carrierBrain, handoffBrain, fakeBrain, prance } from './carrier.js';
 import { rushBrain } from './rush.js';
 import { convoyBrain } from './screens.js';
 import { coverBrain, ballInAirDefense } from './coverage.js';
-import { pursueBrain, runRecognised, escort } from './pursuit.js';
+import { pursueBrain, runRecognised, pitched, escort } from './pursuit.js';
 import { fitBrain, readStep, runFits, bites } from './fit.js';
 import { keyBrain, fooled, decoy, keepPath } from './options.js';
 import { betweenBrain } from './between.js';
@@ -60,7 +60,7 @@ function defense(sim, e, dt) {
   if (ball.state === 'air' && ball.kind === 'pass') return ballInAirDefense(sim, e, dt);
   const deep = c ? (c.p.z - play.losZ) * play.dir : -9, past = deep > 0.3;
   if (play.off.option && c && deep < 1) { if (keyBrain(sim, e, dt)) return; if (fooled(sim, e)) { fitBrain(sim, e, sim.slot('RB')); if (e.tackle && !sim.slot('RB').hasBall) e.tackle = null; return; } }
-  if (ball.state === 'air' && ball.kind === 'pitch') return fitBrain(sim, e, sim.slot('RB'));
+  if (ball.state === 'air' && ball.kind === 'pitch') { pitched(sim, e); return fitBrain(sim, e, sim.slot('RB')); }
   if (play.off.kind === 'run' && c && deep < 0.6 && (c.slot !== 'QB' || !c.ai.runner)) { // the ball is behind the line on a run: gaps first
     if (runRecognised(sim, e)) return fitBrain(sim, e, c);
   } else   if (c && (c.ai.runner || c.slot !== 'QB' || past)) return pursueBrain(sim, e, c, dt);

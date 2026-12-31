@@ -104,7 +104,7 @@ const COL = {
 };
 
 // ---- Memphis: an evening jacket. A sunburst of the thirties on the shoulders, rose piping always in pairs.
-const VELVET = '#7D1442', ROSE = '#DDA88E', PEARL = '#F3E9E4', WINE = '#260513', IVORY = '#F7F0EC', TAILORED = { cut: 'fan', trim: 'outline', weave: 'deco', pants: 'pair' };
+const VELVET = '#7D1442', ROSE = '#DDA88E', PEARL = '#F3E9E4', WINE = '#3B0A20', IVORY = '#F7F0EC', TAILORED = { cut: 'fan', trim: 'outline', weave: 'deco', pants: 'pair' };
 const MEM = {
   id: 'MEM', city: 'Memphis', nick: 'Monarchs', abbr: 'MEM', stadium: 'Beale Coliseum',
   colors: { primary: VELVET, secondary: ROSE, accent: PEARL, dark: WINE, onPrimary: '#F2CDBB' },

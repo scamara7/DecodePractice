@@ -58,7 +58,7 @@ export function ride(sim, rb, qb) {
 
 /** The quarterback until the back is there: feet still, eyes on the one man nobody blocks. */
 export function optionPasser(sim, e) {
-  const p = sim.play, k = sim.players[p.key], rb = sim.slot('RB'); hold(e, k ? lerpYaw(e, k, p) : null); if (k) eyes(e, k.p.x, 1.2, k.p.z); if (!rb || p.t > 2.2) e.ai.runner = true; // the back never came
+  const p = sim.play, k = sim.players[p.key], rb = sim.slot('RB'), yaw = k ? lerpYaw(e, k, p) : null; if (p.ride !== undefined && p.off.option.keep) { const w = sim.toWorld(-(Math.sign(p.holeU) || 1), 0, _w); seek(e, e.p.x + Math.sign(w.x - p.ballX) * 3, e.p.z, 2.1, { yaw }); } else hold(e, yaw); // with the ball in the back's belly his weight already goes the other way if (k) eyes(e, k.p.x, 1.2, k.p.z); if (!rb || p.t > 2.2) e.ai.runner = true; // the back never came
 }
 function lerpYaw(e, k, p) { const ahead = p.dir > 0 ? 0 : Math.PI, y = yawTo(e, k.p.x, k.p.z), d = Math.atan2(Math.sin(y - ahead), Math.cos(y - ahead)); return ahead + d * 0.55; }
 
@@ -93,6 +93,6 @@ export function keyBrain(sim, e, dt) {
 /** Everybody else sees a run, and goes on seeing it until the ball comes out from behind the back: most of a second. */
 export function fooled(sim, e) {
   const p = sim.play, since = p.kept ?? p.pulled; if (since === undefined) return false; const a = e.ai;
-  if (a.late === undefined) { const deep = (sim.players[p.qb].p.z - e.p.z) * p.dir < -12; a.late = e.id === p.key ? (a.crash ? 0.3 : 0) : Math.max(0.1, lerp(1.25, 0.5, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.normal(0, 0.14)) * (deep ? 0.7 : 1); }
+  if (a.late === undefined) { const deep = (sim.players[p.qb].p.z - e.p.z) * p.dir < -12; a.late = e.id === p.key ? (a.crash ? 0.3 : 0) : Math.max(0.1, lerp(1.45, 0.7, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.normal(0, 0.14)) * (deep ? 0.7 : 1); }
   return p.t < since + a.late;
 }

@@ -45,7 +45,8 @@ export function bites(sim, e) {
     const after = Math.max(0.05, lerp(0.95, 0.30, read) + r.normal(0, 0.14)) * (1 - told) * (role === 'fill' ? 1 : role === 'line' ? (play.off.boot && Math.abs(F.u) > 3.5 ? 1.25 : 0.55) : role === 'edge' ? 0.55 : 0.25);
     // whoever is deep watches his man and the space behind him, not the ball: he is not fooled. Only a safety in Quarters has the tight end to read, and he is wrong now and then
     const deep = zone && ZONES[zone].deep && zone !== 'pole', never = man && sim.slot(e.assign.on)?.slot !== 'RB' || deep && (zone !== 'quarterIn' || !r.chance((0.62 - 0.45 * read) * (1 - told)));
-    a.bite = never ? 0 : r.chance(0.12 + 0.5 * told) ? 0.35 : -after; // below zero: seconds after the fake
+    const home = role === 'line' && play.off.boot && Math.abs(F.u) > 3.5 ? 0.1 + 0.4 * read : 0;      // the end on the open side of a boot: first the boot, then the run. The better he reads, the more often he stays
+    a.bite = never ? 0 : r.chance(0.12 + home + 0.5 * told) ? 0.35 : -after; // below zero: seconds after the fake
   }
   return a.bite >= 0 ? play.t < a.bite : play.t < (play.faked ?? play.t) - a.bite;
 }
@@ -62,7 +63,7 @@ const FT = globalThis.FT = { out: 4.2, over: 2.6 };
 export function fitBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, dir = play.dir, F = runFits(sim).get(e.id) || { u: 0, role: 'edge' }, b = sim.toPlay(c.p.x, c.p.z, _q), bu = b.u / YD, bd = b.d / YD, me = sim.toPlay(e.p.x, e.p.z, _m), mu = me.u / YD, md = me.d / YD;
-  const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), vbu = -c.v.x * dir / YD, wideU = Math.abs(bu + vbu * 0.45), i = cutOff(e, seen(sim, c, lag), dir, _i, wideU > FT.out ? c.ph.vmax * 0.92 : 0), iu = sim.toPlay(i.x, i.z, _o).u / YD, sure = Math.max(clamp01((bd + 3.4) / 3.0), clamp01((wideU - FT.out) / FT.over)), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
+  const lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), vbu = -c.v.x * dir / YD, wideU = Math.abs(bu + vbu * 0.45), i = cutOff(e, seen(sim, c, lag), dir, _i, wideU > FT.out ? c.ph.vmax * 0.92 : 0), I = sim.toPlay(i.x, i.z, _o), iu = I.u / YD, id = I.d / YD, sure = Math.max(clamp01((bd + 3.4) / 3.0), clamp01((wideU - FT.out) / FT.over)), gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z);
   // not every fit is right: a linebacker who reads the blocks wrong is a gap off
   if (F.role === 'fill' && e.ai.off === undefined) e.ai.off = sim.rng.ai.chance(lerp(0.34, 0.10, (e.rt.playRec ?? 70) / 100) * (1 - (play.known || 0))) ? (sim.rng.ai.chance(0.5) ? 1.7 : -1.7) : 0;
   let u, d, v = 99;
@@ -74,14 +75,17 @@ export function fitBrain(sim, e, c) {
     // a yard and a half into the backfield is enough: further up the field he only opens the door behind him
     const wide = Math.abs(F.u) > 4; u = F.u + clamp((bu - F.u) * (wide ? 0.22 + 0.45 * sure : 0.12 + 0.34 * sure), -2.6, 2.6); d = clamp(md - 0.8, wide ? -1.0 : -1.6, -0.3);
   } else if (F.role === 'fill') {
-    // downhill, inside out, there when the back is
-    u = lerp(F.u + e.ai.off + clamp((bu - F.u) * 0.30, -1.5, 1.5), iu, sure * sure * (e.ai.off ? 0.5 : 1)); d = lerp(Math.min(md, 3.0), 0.1, sure); v = lerp(5.2, 99, clamp01((sure - 0.15) * 1.8));
+    // downhill, inside out, there when the back is. A guard who pulls takes him along: one gap over the top toward the hole
+    if (e.ai.guard === undefined) e.ai.guard = (play.off.scheme === 'power' || play.off.scheme === 'counter') && sim.rng.ai.chance(0.2 + 0.7 * (e.rt.playRec ?? 70) / 100) ? play.t + (play.off.scheme === 'power' ? 0.1 : 0.35) : 99;
+    const own = F.u + e.ai.off + (play.t > e.ai.guard && (play.holeU - F.u) * play.holeU > 0 ? clamp(play.holeU - F.u, -2.2, 2.2) : 0);
+    u = lerp(own + clamp((bu - own) * 0.30, -1.5, 1.5), iu, sure * sure * (e.ai.off ? 0.5 : 1)); d = lerp(Math.min(md, 3.0), 0.1, sure); v = lerp(5.2, 99, clamp01((sure - 0.15) * 1.8));
     if (md > 7) { d = lerp(6.5, 1.6, sure); v = lerp(5.2, 99, sure); }
     else if (shoots(sim, e) && md > -1.5) { u = lerp(F.u, iu, sure); d = -2.2; v = 99; }
   } else if (F.role === 'edge') {
-    // the last man on his side: nothing gets round him. A step or two outside of where the ball is going, and up to meet it
+    // the last man on his side: nothing gets round him. A step or two outside of where the ball is going; once it comes his way he meets it where
+    // their ways cross, still a step outside, so that it can only go back to the others, and then he goes for him
     const s = Math.sign(F.u) || 1, go = (bu + vbu * 0.55) * s;
-    if (go > 1.5) { u = s * Math.max(go + 2.2, Math.min(mu * s, go + 5)); d = lerp(Math.min(md, 6), Math.max(1.6, bd + 3.2), sure); v = lerp(4.2, 99, sure); }
+    if (go > 1.5) { u = lerp(s * Math.max(go + 2.2, Math.min(mu * s, go + 5)), iu + s * lerp(0.2, 1.8, clamp01((gap / YD - 2) / 4)), sure); d = lerp(Math.min(md, 6), Math.max(id, bd + 1.2), sure); v = lerp(4.2, 99, sure); }
     else if (Math.abs(F.u) > 8.5 && play.t < (e.ai.bcr ??= 1.45 + sim.rng.ai.range(-0.25, 0.25)) && bd < 0) { u = mu - s * 0.4; d = Math.max(4.5, Math.min(md, 8)); v = 2.4; } // away from him: first the boot, the cutback and the reverse, he is the only one left on that side
     else { u = lerp(mu, s * (go + 5), 0.35 + 0.4 * sure); d = Math.abs(F.u) > 8.5 ? Math.max(Math.min(md, 9), lerp(6, 8.5, sure)) : lerp(Math.min(md, 6), 4, sure); v = lerp(3.8, 6.8, sure); }
   } else { const run = clamp01((wideU - FT.out) / FT.over); u = lerp(mu, bu + vbu * 0.6 * run, 0.5 + 0.3 * sure); d = Math.max(md - 1.2, lerp(12.5, 10.2, sure)); v = lerp(1.8, 4.2 + 2.6 * run, sure); }

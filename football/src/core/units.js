@@ -58,3 +58,10 @@ export function worldToPlay(x, z, ballX, losZ, dir, out = {}) {
   out.d = (z - losZ) * dir;
   return out;
 }
+
+/** Somebody comes flying over the sideline: the men who stand there jump apart and leave him a lane, and a lens on the field sees him in it. How far to step along the line, metres: x, z where he is, home where a man stands. */
+export const LANE = { near: 2.7, far: 4.8, from: -0.6, to: 2.2 };
+export function lane(x, z, homeX, homeZ) {
+  const s = homeX < 0 ? -1 : 1, d = homeZ - z, a = Math.abs(d), k = Math.min(1, Math.max(0, (x * s - FIELD.HALF_W - LANE.from) / (LANE.to - LANE.from)));
+  return k === 0 || a >= LANE.far ? 0 : (d < 0 ? -1 : 1) * LANE.near * (1 - a / LANE.far) * k * k * (3 - 2 * k);
+}

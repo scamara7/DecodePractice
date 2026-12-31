@@ -71,7 +71,8 @@ export function blockRun(off, by, at, side) {
     return front.filter((e) => !down.includes(e) && d(e) < 9.5 && !(e.assign && e.assign.do === 'rush') && !/^CB[12]$/.test(e.slot)).sort((a, b) => Math.hypot(u(a) * side - at0.u, d(a) - at0.d) - Math.hypot(u(b) * side - at0.u, d(b) - at0.d))[0] || null;
   }
 
-  function assign(ours, theirs, cost, dir) { for (const [o, x] of pairUp(ours, theirs, cost)) { o.ai.job.man = x.id; const over = u(x) - (u(o) + side * 0.35); o.ai.job.push = Math.abs(over) > 0.5 && scheme !== 'outsideZone' && scheme !== 'toss' && scheme !== 'power' && scheme !== 'counter' ? unit(Math.sign(over) * 0.8, 0.7) : dir; } }
+  function assign(ours, theirs, cost, dir) { for (const [o, x] of pairUp(ours, theirs, cost)) { o.ai.job.man = x.id; const over = scheme === 'draw' ? (u(x) - hole || 1) * 9 : u(x) - (u(o) + side * 0.35); // on a draw out of the way, to whichever side he is on
+    o.ai.job.push = Math.abs(over) > 0.5 && scheme !== 'outsideZone' && scheme !== 'toss' && scheme !== 'power' && scheme !== 'counter' ? unit(Math.sign(over) * 0.8, 0.7) : dir; } }
   function closest(o, list) { return [...list].sort((a, b) => Math.abs(u(a) - u(o)) - Math.abs(u(b) - u(o)))[0]; }
   function linebacker(i) { return box[i] ? box[i].id : box[0] ? box[0].id : undefined; }
   /** The free ones: hip to hip on the nearest down lineman first, then up to a linebacker. */

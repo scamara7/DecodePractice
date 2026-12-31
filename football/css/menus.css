@@ -349,7 +349,7 @@
 [data-layout=wide] .title { align-items: flex-start; }
 [data-layout=wide] .title::before { background: linear-gradient(90deg, rgba(12, 12, 13, .82), rgba(12, 12, 13, .3) 34%, transparent 52%); }
 [data-layout=wide] .title-stage { left: 38%; right: 2%; top: 3%; bottom: 0; }
-[data-layout=wide] .title-top { width: 23rem; margin: 0 0 2.2rem 4rem; }
+[data-layout=wide] .title-top { width: min(23rem, calc((100vh - 34rem) * 1.28)); margin: 0 0 2.2rem 4rem; }
 [data-layout=wide] .title .mark-line { height: .7rem; margin: .95rem 0 .95rem -4rem; }
 [data-layout=wide] .menu { width: 31rem; margin: 0 0 3.2rem 4rem; }
 [data-layout=wide] .go-now { min-height: 7.4rem; padding-left: 1.5rem; } [data-layout=wide] .go-now b { font-size: 4rem; line-height: 1; } [data-layout=wide] .go-now span { font-size: 1.15rem; } [data-layout=wide] .go-now .ic { width: 3.4rem; height: 3.4rem; }

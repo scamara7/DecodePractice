@@ -4,13 +4,11 @@
 // page has voices, it alone decides whether somebody else speaks: the device is not used to get round a no.
 // Nothing here can stop the game: every promise is caught, and a voice that does not answer is given up on.
 import { Booth, saying } from './booth.js';
+import { GAP } from './booth/aloud.js';
 import { createCaption } from './caption.js';
 
 const HOST = { A: { voice: 'rounded', rate: 1.14 }, B: { voice: 'buttery', rate: 1.06 } }, LIVE_RATE = 1.28;
 const LIKE = { A: ['Daniel', 'Alex', 'Aaron', 'Google UK English Male', 'Microsoft Guy', 'Fred', 'Samantha'], B: ['Arthur', 'Tom', 'Rishi', 'Gordon', 'Google US English', 'Microsoft Davis', 'Karen'] };
-
-/** The breath between two clips of a sentence, after a shout, a statement and a question. */
-const GAP = { '!': 0.09, '.': 0.2, '?': 0.16 };
 
 export function createTalk({ audio = null, parent = document.body, seed = 1 } = {}) {
   const booth = new Booth(seed), caption = createCaption(parent), synth = typeof window !== 'undefined' ? window.speechSynthesis || null : null;

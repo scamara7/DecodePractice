@@ -68,12 +68,12 @@ export class Show {
   opening(st = this.app.settings, note = '') {
     const { app } = this, s = app.session.sim, home = s.teams[0], sky = { day: 'afternoon', dusk: 'evening', night: 'night', dome: 'indoors' }[st.time] || st.time, w = { clear: 'clear', rain: 'rain', snow: 'snow', cloudy: 'cloudy', wind: 'wind', fog: 'fog' }[st.weather] || st.weather;
     const star = (t) => ({ dur: 2.5, start: () => { const id = this.bestFace(t); if (id < 0) return; this.scene.air = { ...lower(s, id), skip: true }; this.close(id); } });
-    this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [note, home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => { app.world.react?.('entrance', { team: 0 }); this.sweep(0.6); } }, star(1), star(0)].filter(Boolean));
+    this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [note, home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => { app.world.react?.('entrance', { team: 0 }); app.audio?.show?.('entrance'); this.sweep(0.6); } }, star(1), star(0)].filter(Boolean));
   }
   closing() {
     const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
     // (after a quick game the man who decided it stands on the page that follows)
-    this.play('final', [{ dur: s.settings.quick ? 2.4 : 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => { if (h > v) app.world.react?.('win', { team: 0 }); this.sweep(2.4); } }, best && !s.settings.quick && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
+    this.play('final', [{ dur: s.settings.quick ? 2.4 : 3, air: { type: 'title', team: 0, scores: [h, v], line: w ? `Final. ${w.city} win${/s$/.test(w.city) ? '' : 's'} by ${Math.abs(h - v)}` : 'Final. It ends in a tie' }, start: () => { if (h > v) { app.world.react?.('win', { team: 0 }); app.audio?.show?.('win'); } this.sweep(2.4); } }, best && !s.settings.quick && { dur: 4.2, air: best, start: () => { const on = s.play.honour?.by ?? -1; if (on >= 0 && s.players[on].num === best.num) { this.close(on); const L = app.director.s.look; if (L) L.fov *= 1.35; } else this.sweep(1.2); } }].filter(Boolean));
   }
   /** The stands answer: noise on third down when the home side defends, a roar for a big play or a hit, clapping for a first down. */
   crowd(g) {

@@ -9,8 +9,8 @@ from dsp import db, eq, hp, limit, compress
 import dsp
 
 SR = 24000; dsp.SR = SR; MARK, OUT = 0.06, 16000
-# file: level of the voice while it speaks
-FILES = {'say-hot': -13.5, 'say-calm': -17.5, 'say-why': -17.0, 'say-house': -16.0}
+# file: level of the voice while it speaks, kbit/s, top end in Hz. A stadium lies under all of it, so the talk between the plays can do with less
+FILES = {'say-hot': (-13.5, 24, 7600), 'say-calm': (-17.5, 22, 7200), 'say-why': (-17.0, 22, 7200), 'say-house': (-16.0, 22, 7200)}
 
 
 def level(x):
@@ -18,18 +18,23 @@ def level(x):
     h = int(0.02 * SR); n = len(x) // h; e = (x[:n * h].reshape(n, h) ** 2).mean(1); return 10 * np.log10(e[e > e.max() * 10 ** -2.4].mean() + 1e-12)
 
 
+def hush(x):
+    """The room behind the words goes away between them: silence costs no bytes."""
+    h = int(0.005 * SR); n = len(x) // h + 1; e = np.array([np.sqrt((x[max(0, i * h - h):i * h + h] ** 2).mean() + 1e-12) for i in range(n)]); g = np.clip((20 * np.log10(e / e.max()) + 46) / 14, 0, 1); g = np.array([g[max(0, i - 3):i + 8].max() for i in range(n)]); return x * np.interp(np.arange(len(x)), np.arange(n) * h, 0.08 + 0.92 * g)
+
+
 def ready(x, file):
     """One line as it goes into the file: rumble off, evened out, the same loudness as its neighbours. A shout is driven a little, like a headset that is shouted into."""
-    want = FILES[file]; x = hp(x, 75, 2); x = x * db(-18 - level(x))
+    want = FILES[file][0]; x = hp(hush(x), 75, 2); x = x * db(-18 - level(x))
     if file == 'say-hot': x = compress(eq(x, ('peak', 2700, 0.8, 1.5)), -20, 2.5, 0.004, 0.09); x = np.tanh(x * 2.2) / 2.2
     else: x = compress(x, -20, 2.2, 0.006, 0.12)
     x = limit(x * db(want - level(x)), -1.5); return x
 
 
-def frames(x, d):
+def frames(x, file, d):
     """The line as bare MP3 frames, without those that only hold the silence behind it."""
     a, b = f'{d}/a.wav', f'{d}/b.mp3'; y = signal.resample_poly(x, 2, 3); sf.write(a, np.clip(y, -1, 1), OUT, subtype='PCM_24')
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', a, '-c:a', 'libmp3lame', '-write_xing', '0', '-id3v2_version', '0', '-q:a', '9', '-cutoff', '7600', b], check=True)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', a, '-c:a', 'libmp3lame', '-write_xing', '0', '-id3v2_version', '0', '-abr', '1', '-b:a', f'{FILES[file][1]}k', '-cutoff', str(FILES[file][2]), b], check=True)
     data, at, need = open(b, 'rb').read(), 0, int(np.ceil((1105 + len(y)) / 576))
     for _ in range(need):
         if at + 4 > len(data): break
@@ -56,7 +61,7 @@ if __name__ == '__main__':
         for file in FILES:
             m, parts, at = {}, [], 0
             def put(key, x):
-                f = frames(x, d); parts.append(f); m[key] = [at, len(f)]; return len(f)
+                f = frames(x, file, d); parts.append(f); m[key] = [at, len(f)]; return len(f)
             if file == 'say-hot':
                 c = np.zeros(int(0.2 * SR)); i = int(MARK * SR); c[i:i + 6] = [0.9, -0.9, 0.9, -0.9, 0.5, -0.3]; at += put('click', c); m['click'] += [0, 0.2]
             for key in sorted(got):

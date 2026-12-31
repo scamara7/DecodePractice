@@ -25,7 +25,7 @@ export function createTitle(env, bus, nav) {
     </nav></section>`);
   const r = refs(el), line = textCell(r.line), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null;
   if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
-  r.play.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); bus.emit('startGame', { ...kickoffOf(readySetup(nav, last)), userTeam: nav.setup.user, quick: true }); });
+  r.play.addEventListener('click', () => { bus.emit('sound', { name: 'start' }); bus.emit('startGame', { ...kickoffOf(readySetup(nav, last)), userTeam: nav.setup.user, quick: true }); });
   r.bill.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); nav.show('teams', { quick: true }); });
   /** Who plays whom, in their colours: his team on the left. */
   function draw() {

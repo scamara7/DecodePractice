@@ -7,13 +7,15 @@ import { createDesk, prefetch, Reel } from './desk.js';
 import { BANK } from './bank.js';
 import { Stands } from './stands.js';
 import { Band } from './band.js';
+import { FOULS } from '../football/penalties.js';
+import { YD } from '../core/units.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), r3 = (v) => Math.round(v * 1000) / 1000;
 
 export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   let ctx = null, desk = null, view = null, sim = null, closed = false, T = 0, reelOf = null, from = 0, x = seed >>> 0, ids = 0;
   const lvl = { master: 1, crowd: 0.8, hits: 1, field: 0.8, voices: 0.8, music: 0.7, ui: 1, booth: 0.8 }, last = {}, mem = {}, stands = new Stands(), steps = new Map(), level = new Map(), going = [], reel = new Reel();
-  let lastPads = 0, padsIn = 0, lastPhase = '', tick = 0, chantOn = null, flagSeen = null, scatter = 0, tune = false, warm = 0;
+  let lastPads = 0, padsIn = 0, lastPhase = '', tick = 0, chantOn = null, flagBox = null, flags = 0, scatter = 0, tune = false;
   const rand = () => { x = (x + 0x6d2b79f5) >>> 0; let y = Math.imul(x ^ (x >>> 15), x | 1); y ^= y + Math.imul(y ^ (y >>> 7), y | 61); return ((y ^ (y >>> 14)) >>> 0) / 4294967296; }, rnd = (a, b) => a + rand() * (b - a), chance = (p) => rand() < p;
   const awake = () => (!!desk && ctx.state === 'running' && !closed) || !!reelOf;
 
@@ -65,7 +67,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   }
   const on = {
     snap(e, P) {
-      const q = P(e.by), p = place(q.x, 1.6, q.z, 24); if (!sim.play.special) { fade(line.v, 0.03); const V = voiceOf(sim.play.qb); if (!play('men', V + 'hut', { gain: 1.25 * p.g, pan: p.pan, bus: 'voices', rank: 3 })) play('field', 'hut', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, bus: 'voices', rank: 2 }); }
+      for (let i = later.length - 1; i >= 0; i--) if (later[i].talk) later.splice(i, 1); // nobody talks over a snap
+      const q = P(e.by), p = place(q.x, 1.6, q.z, 24); if (!sim.play.special) { fade(line.v, 0.03); const V = voiceOf(sim.play.qb); if (!play('men', V + 'hut', { gain: 1.25 * p.g, pan: p.pan, bus: 'voices', rank: 3 })) play('field', 'hut', { gain: 1.1 * p.g, pan: p.pan, dist: p.d, bus: 'voices', rank: 2 }); if (sim.play.off?.kind === 'pass' && chance(0.45)) soon(rnd(0.7, 1), () => sim.game.phase === 'live' && !sim.play.thrown && shout('pass', defender(), 0.6)); }
       for (let i = 0; i < 5; i++) play('field', i ? 'pads' : 'hit', { gain: (i ? 0.34 : 0.26) * p.g, pan: p.pan + rnd(-0.45, 0.45), rate: rnd(0.8, 1.05), wait: 0.17 + i * rnd(0.03, 0.07), bus: 'hits', rank: 1 });
     },
     hit(e) { blow(place(e.x, e.y, e.z, 17), e.impulse); },
@@ -102,10 +105,10 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     kick(e, P) { const q = P(e.by), p = place(q.x, 0.3, q.z, 26); play('field', 'kick', { gain: 1.3 * p.g, pan: p.pan, rate: rnd(0.95, 1.05), rank: 3 }); play('field', 'catch', { gain: 1.0 * p.g, pan: p.pan, rate: 0.78, rank: 3 }); dip(0.35, 0.08, 0.3); },
     post(e) { play('field', 'post', { gain: 0.9, pan: place(e.x ?? 0, e.y ?? 6, e.z ?? 0, 60).pan, rank: 3 }); dip(0.5, 0.3, 0.5); },
     blocked(e, P) { const q = P(e.by), p = place(q.x, 2, q.z, 26); play('field', 'big', { gain: 0.8 * p.g, pan: p.pan, rate: 1.25, bus: 'hits', rank: 3 }); dip(0.5, 0.15); },
-    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (!e.team) horn(['touchdown'], 2.2); }, twoMinute() { whistle('three'); horn(['two'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); }, flag(e) { if (e.dead) whistle('three'); },
-    timeout() { whistle('three'); horn(['timeout'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
+    whistle(e) { whistle(e.why === 'incomplete' ? 0 : undefined); }, touchdown(e) { whistle('long', 0.12); if (e.team) { play('crowd', 'cheer', { pick: 2, gain: 0.2, pan: 0.8, wait: 0.7, rank: 2 }); return; } show('touchdown'); horn(0.5); announce(['pa/Touchdown', 'pa/' + sim.teams[0].nick], 3); }, twoMinute() { whistle('three'); announce(['pa/Two-minute warning'], 1.6); }, quarterEnd() { whistle('long', 0.1); }, final() { whistle('long', 0.1); if (sim.game.score[0] > sim.game.score[1]) horn(1.1); }, flag(e) { if (e.dead) whistle('three'); },
+    timeout() { whistle('three'); announce(['pa/Timeout on the field'], 1.4); }, spike(e, P) { const q = P(e.by), p = place(q.x, 0.5, q.z, 18); play('field', 'fall', { gain: 0.5 * p.g, pan: p.pan, rate: 1.4, wait: 0.2 }); },
     audible(e) { if (e.off) { const q = sim.players[sim.play.qb]; if (q) { fade(line.v, 0.05); line.v = shout(voiceOf(q.id) + 'kill', q.p, 0.9, 0.05); line.next = T + 1.5; } } },
-    firstDown() { if (sim.play.offTeam === 0 && sim.game.result?.why !== 'touchdown') horn(['first'], 1.0, 0.8); },
+    firstDown() { if (sim.play.offTeam || sim.game.result?.why === 'touchdown' || T - (last.first ?? -99) < 30) return; last.first = T; announce(['pa/' + sim.teams[0].nick, 'pa/First down'], 1.1); },
   };
   on.punt = on.kickoff = on.kick; on.fielded = on.catch; on.recover = on.catch; on.intercept = (e, P) => { on.catch(e, P); shout('loose', P(e.by), 0.6, 0.3); };
   const defender = () => { const L = sim.players.filter((e) => e.side === 'D' && (e.slot === 'MLB' || e.slot === 'SS' || e.slot === 'FS' || e.slot === 'WLB')); return (L[(rand() * L.length) | 0] || sim.players[0]).p; };
@@ -115,14 +118,25 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const voiceOf = (id) => 'qb' + (((id * 37 + (sim?.players[id]?.num || 0) * 13) % 17) % 2) + '_';
 
   // ---------------------------------------------------------------- loudspeakers
-  /** The stadium announcer: one clip after the other over the horns of the bowl. */
-  function horn(list, wait, gain = 0.9) { let w = wait; for (const c of list) { const v = play('men', 'pa_' + c, { gain, wait: w, bus: 'horn', rank: 3 }); if (v) w = v.seconds + 0.12; } return w; }
-  /** The referee switches his microphone on: "Holding, offense, number 67. Ten yard penalty. Repeat second down." */
-  function referee() {
-    const g = sim.game, p = g.lastFlag; if (!p || p === flagSeen) return; flagSeen = p; if (sim.settings.practice || !reel.index) return; const F = penalty(sim, p); if (!F) return;
-    const c = F.filter((k) => reel.seconds(k)); if (c.length < 2) return; const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0); quietUntil = T + 1.3 + s; later.push({ at: T + 1.3, c: { k: 's', c, g: c.map(() => 0.2), v: 1, b: 'horn' }, s });
+  /** What comes a little later: { at, end: too late, f: do it, talk: seconds of speech }. */
+  const later = []; let speakerTill = 0, boothTill = 0;
+  const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
+  /** Somebody speaks over the loudspeakers of the bowl. He waits until the booth has finished its sentence, and then the booth waits for him. */
+  function announce(keys, wait, loud = 0.85) {
+    if (!reel.index || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); if (!c.length) return; const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
+    later.push({ at: T + wait, end: T + wait + 2.6, talk: s, f: () => { speakerTill = T + s; cue({ k: 's', c, g: c.map(() => 0.2), v: loud, b: 'horn' }); cue({ k: 't', s: r3(s) }); } });
   }
-  const later = []; let quietUntil = 0;
+  function duties() { for (let i = later.length - 1; i >= 0; i--) { const l = later[i]; if (T < l.at || l.talk && T < Math.max(boothTill, speakerTill) && T < l.end) continue; later.splice(i, 1); if (T < l.end) l.f(); } }
+  /** The horn on the scoreboard belongs to the home team, and every town has tuned its own. */
+  const horn = (wait) => { const id = sim.teams[0].id; play('house', 'horn', { gain: 2, rate: 0.86 + 0.045 * ((id.charCodeAt(0) * 5 + id.charCodeAt(2)) % 7), bus: 'pa', wait, rank: 3 }); };
+  /** What the house sets off (src/render/stadium-fire.js draws it): when the flames shoot up, then the rockets: first one, how many, seconds between them. A shell bursts far away: light first, sound a third of a second later. */
+  const SHOW = { touchdown: [[0.05, 1.0, 1.95], 0.5, 7, 0.75], entrance: [[0.4, 1.9, 3.4, 4.9, 6.4], 0, 0, 0], win: [[0.1, 1.3], 0.2, 14, 0.6] };
+  function show(kind) {
+    const [jets, from, n, gap] = SHOW[kind]; for (const t of jets) soon(t, () => { for (const s of [-1, 1]) play('house', 'jet', { gain: 0.62, pan: 0.6 * s, rate: rnd(0.92, 1.06), wait: 0.02 * (s + 1), bus: 'front', rank: 3 }); });
+    for (let i = 0; i < n; i++) soon(from + i * gap + rnd(0.32, 0.6), () => play('house', 'shell', { gain: rnd(0.4, 0.75), pan: rnd(-0.7, 0.7), rate: rnd(0.86, 1.12), bus: 'front', rank: 2 }));
+  }
+  /** The referee switches his microphone on once the captain has chosen: "Holding, offense. Ten yard penalty. Repeat second down." */
+  function referee() { const g = sim.game, n = g.box.flags?.length || 0; if (g.box !== flagBox) { flagBox = g.box; flags = n; } if (n > flags) { flags = n; announce(penalty(sim, g.box.flags[n - 1]), 1.3, 1); } }
 
   /** Replays and the film room have sound too: what is on the tape, slower and lower when the picture is. */
   let film = null, filmAt = 0;
@@ -169,7 +183,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
 
   const api = {
     /** Fetch the files before anybody taps, once nothing more urgent is on the line. */
-    load: prefetch,
+    load() { prefetch().then(() => reel.load()); },
     unlock() {
       closed = false; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* an iPhone plays pages softly like a key click otherwise: silent whenever its ring switch is off */ }
       const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
@@ -180,19 +194,21 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     tape() { return { seconds: r3(T - from), cues: reelOf || [] }; },
     /** The recorded voices, for the booth: which sentences there are, and say one. parts: keys, gaps: pauses after each. Returns its seconds. */
     reel,
-    say(parts, gaps, loud = 1) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); cue({ k: 's', c: parts, g: gaps.map(r3), v: loud, b: 'booth' }); cue({ k: 't', s: r3(s) }); return s; },
-    hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); },
+    say(parts, gaps, loud = 1) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); cue({ k: 's', c: parts, g: gaps.map(r3), v: loud, b: 'booth' }); cue({ k: 't', s: r3(s) }); boothTill = T + s; return s; },
+    hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); boothTill = 0; },
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
     speech(seconds) { cue({ k: 't', s: r3(seconds) }); },
-    /** The referee is on the loudspeakers: the booth waits. */
-    get busy() { return T < quietUntil; },
+    /** Somebody is on the loudspeakers, or his turn has come: the booth waits. */
+    get busy() { return T < speakerTill || later.some((l) => l.talk && T > l.at - 0.3); },
+    /** The house sets something off: 'entrance' or 'win' (a touchdown does it by itself). */
+    show(kind) { if (awake() && SHOW[kind]) show(kind); },
     event(e, s) { if (s.sim) sim = s.sim; if (!awake() || !sim) return; if (s.camera && !view) view = { x: s.camera.x, y: s.camera.y, z: s.camera.z, yaw: 0 }; on[e.type]?.(e, (id) => sim.players[id]?.p || sim.ball.p); band.event(e, sim); cheers(stands.event(e, sim), 0.05); },
     ui(n) { if (awake()) cue({ k: 'u', n }); },
     update(dt, s) {
       T += dt; if (s.sim) sim = s.sim; if (!awake() || !sim) return; view = view || {}; view.x = s.camera.x; view.y = s.camera.y; view.z = s.camera.z; view.yaw = s.camera.yaw;
-      const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !warm) { warm = 1; reel.load(); }
+      const g = sim.game, title = s.screen === 'title', still = s.quiet, b = stands.update(still ? 0 : dt, sim, s.excitement); if (!title && T > 1 && !reel.ready) reel.load();
       if (g.phase !== lastPhase) { if (g.phase === 'dead' && !still) { cheers(stands.dead(sim), 0); if (chance(0.5) && !title) shout('after', defender(), 0.45, rnd(0.6, 1.4)); } lastPhase = g.phase; }
-      if (!still && !title && !s.film) { cadence(); feet(); breath(dt); people(b); referee(); } tape(s.paused ? null : s.film); for (let i = later.length - 1; i >= 0; i--) if (T >= later[i].at) { const l = later.splice(i, 1)[0]; cue(l.c); cue({ k: 't', s: r3(l.s) }); }
+      if (!still && !title && !s.film) { cadence(); feet(); breath(dt); people(b); referee(); } duties(); tape(s.paused ? null : s.film);
       band.update(dt, sim, still || title); if (desk) desk.tick(ctx.currentTime); if ((tick = (tick + 1) % 5)) return; // ten or so times a second is enough for the slow things
       const want = title && !s.paused; if (want !== tune) { tune = want; cue({ k: 'm', on: want ? 1 : 0 }); }
       const quiet = s.paused ? 0 : still ? 0.3 : title ? 0.32 : 1, wave = 1 + 0.07 * Math.sin(T * 0.7) + 0.05 * Math.sin(T * 1.9 + 1); set('room', s.paused ? 0 : title ? 0.3 : 1); set('lift', 1 + 0.55 * clamp(b.roar * 1.4 + b.charged * 0.35, 0, 1));
@@ -205,8 +221,9 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   return api;
 }
 
-/** What the referee says about the last flag, as clips of the recorded voices. */
-function penalty(sim, p) {
-  const g = sim.game, up = g.up, down = ['', 'First', 'Second', 'Third', 'Fourth'][up && up.down || 0], man = sim.players[p.who];
-  return ['ref/' + p.foul, man && 'ref/n' + man.num, 'ref/y' + ({ holding: 10, handsFaceO: 10, opi: 10, grounding: 10, blockBack: 10, roughPasser: 15, roughKicker: 15, faceMask: 15, horseCollar: 15, unnecessary: 15, kickCatch: 15, dpi: 0 }[p.foul] ?? 5), up && up.next === 'scrimmage' && 'ref/' + (up.first ? 'auto' : down)].filter(Boolean);
+/** What the referee says about the last flag, as clips of the recorded voices. b: how it was booked. Half the distance is not announced, there is no clip for it. */
+function penalty(sim, b) {
+  const g = sim.game, p = g.lastFlag, up = g.up, F = FOULS[b.foul]; if (!p || p.foul !== b.foul || !F) return []; if (!b.taken) return ['ref/' + b.foul, 'ref/declined'];
+  const from = 50 + sim.play.losZ * sim.play.dir / YD, own = up && up.next === 'scrimmage' && up.team === 'A', full = own && Math.abs(Math.abs(up.spot - from) - F.yards) < 0.6;
+  return ['ref/' + b.foul, F.spot ? 'ref/y0' : full ? 'ref/y' + F.yards : '', own ? (up.first ? (F.first ? 'ref/auto' : 'ref/first') : up.down === g.down ? 'ref/' + ['', 'First', 'Second', 'Third', 'Fourth'][up.down] : '') : ''].filter(Boolean);
 }

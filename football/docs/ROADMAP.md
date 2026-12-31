@@ -119,7 +119,7 @@ coached looks at twenty plays and says what is wrong.
 **Here.** Hits with a name and pounds, men who turn over in the air, turf that flies, a replay from the side with the sun behind the camera. A horn, a song and flames after a
 home touchdown. Two men in the booth say what happened and why; their voices come out of a speech model, no real person was copied.
 
-**Missing.** Nobody has yet listened to the sound with ears, only with instruments. All voices together know 581 lines; a broadcast needs thousands. No celebrations
+**Missing.** Nobody has yet listened to the sound with ears, only with instruments. All voices together know 585 lines; a broadcast needs thousands. No celebrations
 one chooses oneself, no story before the game, no halftime show.
 
 **Next.** 1. Ears. 2. Celebrations with a button of their own. 3. Rivalries that remember the last game.

@@ -60,7 +60,8 @@ async function evening() {
     s.settings.auto = g.phase !== 'dead'; if (g.phase !== phase) { phase = g.phase; if (phase === 'paper') told++; } if (g.choice) g.choose(g.choice.options[0].id); if (a.replay !== film) { film = a.replay; if (film) shown++; }
     const t = performance.now(); film?.update(1 / 60); a.update(1 / 60); a.after(1 / 60, 0); const d = performance.now() - t; if (d > worst) { worst = d; at = `${g.phase}, play ${g.playNo}`; } if (g.phase === 'final') end++; if (a.show.wiping) await rest(16); else if (n % 30 === 29) await rest(0); // (a wipe takes real time, a replay moves on with the picture)
   }
-  return { over: end > 0, seconds: Math.round(n / 60), took: Math.round((performance.now() - from) / 1000), plays: g.box.plays.length, told, shown, score: g.score.join('-'), phase, worst: Math.round(worst), at, state: a.audio.state };
+  const seconds = Math.round(n / 60), took = Math.round((performance.now() - from) / 1000), score = g.score.join('-'); a.bus.emit('quit', {}); for (let i = 0; i < 1200 && !a.audio.theme; i++) { a.update(1 / 60); a.after(1 / 60, 0); await rest(16); } // back in the menus their theme begins (it is unpacked only then)
+  return { over: end > 0, theme: a.audio.theme, seconds, took, plays: g.box.plays.length, told, shown, score, phase, worst: Math.round(worst), at, state: a.audio.state };
 }
 const tuned = () => { try { return process.argv.includes('--evening') || !!execFileSync('git', ['diff', '--name-only', 'wt-merge...HEAD', '--', 'src/audio', 'assets/audio'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return false; } };
 const WANT = { clear: ([r, g, b]) => g > 60 && g < 190 && g > r && g > b * 1.4, rain: ([r, g, b]) => g > 45 && g < 190 && g > r * 0.98 && g > b * 1.15, snow: ([r, g, b]) => r + g + b > 330 };
@@ -78,11 +79,13 @@ try {
     console.log(`${tier} ${weather} ${time}: ${list.length} programs, this renderer allows ${JSON.stringify(has)}, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
   }
   if (/medium/.test(arg('tier', 'medium,low'))) {
-    const before = await tab.evaluate('PL.app.audio.state'); await tab.touchscreen.tap(195, 300); const s = await tab.evaluate(ears), wrong = before !== 'locked' || s.tap !== 'running' || s.hidden !== 'suspended' || s.back !== 'running' || !s.lines || s.dumb || s.level < -60;
-    if (wrong) bad++; console.log(`${wrong ? 'WRONG SOUND' : 'sound'}: ${before} before the first tap, ${s.tap} after it, ${s.hidden} while the page is hidden, ${s.back} afterwards; ${s.lines} lines${s.dumb ? `, ${s.dumb} of them cannot be read` : ''}, one is unpacked in ${s.unpack} ms (the slowest ${s.slowest}); ${s.level} dB`);
+    const before = await tab.evaluate(() => { // the first press of all is a button, and wakes the sound: when is it heard?
+      const S = AudioBufferSourceNode.prototype, was = S.start; addEventListener('pointerdown', () => { const t = performance.now(); S.start = function (...a) { if (a.length === 3 && this.buffer.duration > 9) { PL.first = Math.round(performance.now() - t); S.start = was; } return was.apply(this, a); }; PL.app.bus.emit('sound', { name: 'start' }); }, { once: true }); return PL.app.audio.state;
+    }); await tab.touchscreen.tap(195, 300); const s = await tab.evaluate(ears), first = await tab.evaluate('PL.first'), wrong = before !== 'locked' || s.tap !== 'running' || s.hidden !== 'suspended' || s.back !== 'running' || !s.lines || s.dumb || s.level < -60;
+    if (wrong) bad++; console.log(`${wrong ? 'WRONG SOUND' : 'sound'}: ${before} before the first tap, ${s.tap} after it (${first === undefined ? 'its own click came too late to be heard, as on a very slow machine' : `its own click is heard after ${first} ms`}), ${s.hidden} while the page is hidden, ${s.back} afterwards; ${s.lines} lines${s.dumb ? `, ${s.dumb} of them cannot be read` : ''}, one is unpacked in ${s.unpack} ms (the slowest ${s.slowest}); ${s.level} dB`);
     if (tuned()) {
-      const e = await Promise.race([tab.evaluate(evening), new Promise((r) => setTimeout(r, 480000, null))]), fine = e && e.over && e.state === 'running'; if (!fine) bad++;
-      console.log(e ? `${fine ? 'a whole quick game' : 'WRONG: a quick game that does not end'} with the sound on: ${e.seconds} s, ${e.plays} plays, ${e.told} told drives and ${e.shown} replays in ${e.took} s, ${e.score} (${e.phase}), the longest step ${e.worst} ms (${e.at}), the sound is ${e.state}` : 'STOOD STILL in a quick game with the sound on');
+      const e = await Promise.race([tab.evaluate(evening), new Promise((r) => setTimeout(r, 480000, null))]), fine = e && e.over && e.theme && e.state === 'running'; if (!fine) bad++;
+      console.log(e ? `${fine ? 'a whole quick game' : 'WRONG: a quick game that does not end, or no theme behind it,'} with the sound on: ${e.seconds} s, ${e.plays} plays, ${e.told} told drives and ${e.shown} replays in ${e.took} s, ${e.score} (${e.phase}), the longest step ${e.worst} ms (${e.at}), the sound is ${e.state}` : 'STOOD STILL in a quick game with the sound on');
     }
   }
 } catch (e) { console.log('FAILED', e.message.slice(0, 600)); bad++; }

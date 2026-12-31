@@ -109,7 +109,8 @@ here has. Of interest in it:
 ## Memory
 
 Counted from every picture and target the page makes, medium tier on a phone of 390 x 844 points (1.95 million pixels):
-208 MB in the title and in the game, against 250 as the limit an iPhone's browser puts up with. The sounds need 56 MB more. The
+208 MB in the title and in the game, against 250 as the limit an iPhone's browser puts up with. The sounds need 64 MB more in a game; the theme
+of the menus, ten more, is let go when a game begins, and of the booth only the last sixteen pieces stay unpacked. The
 canvas has no depth of its own (8 MB): only the last pass paints on it.
 Half-size faces, arms and folds are used below the high tier; pictures are thrown away in main memory once the chip has them.
 

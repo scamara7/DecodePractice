@@ -99,7 +99,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
     },
     x(o, t) { hush(t, 0.16); }, // be quiet now: he trails off
     m(o, t) { if (!o.on && tune) { const g = tune.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.35); for (const n of tune.n) try { n.stop(t + 2.2); } catch { /* over */ } tune = null; } else if (o.on && !tune) { const g = node('Gain', { gain: 0 }, bus.music); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.6); tune = { g, n: [], next: t + 0.12, part: 0 }; } },
-    u(o, t) { const c = BANK.house?.[o.n] ? o.n : 'move'; play.p({ f: 'house', c, i: 0, g: c === 'move' ? 0.5 : 0.85, b: 'ui', q: 3 }, t); },
+    u(o, t) { const c = BANK.house?.[o.n] ? o.n : 'move'; play.p({ f: 'house', c, i: 0, r: o.r, g: c === 'move' ? 0.5 : 0.85, b: 'ui', q: 3 }, t); },
     v(o, t) { const s = o.now ? 0.001 : 0.03; out.gain.setTargetAtTime(o.master ?? 1, t, s); for (const k of BUSES) bus[k].gain.setTargetAtTime((o[k] ?? 0.8) * TRIM[k], t, s); bus.front.gain.setTargetAtTime((o.crowd ?? 0.8) * TRIM.crowd, t, s); mouth.gain.setTargetAtTime(o.booth ?? 0.8, t, s); },
   };
   let mouthful = [], turns = 0, cutAt = 0, pending = null;

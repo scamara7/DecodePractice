@@ -41,16 +41,20 @@ export function level(sim) {
     let M = sharp.get(base); if (!M) sharp.set(base, M = new Map()); let rt = M.get(add); if (!rt) { rt = { ...base }; for (const q of DEF_KEYS) if (rt[q] !== undefined) rt[q] = Math.max(20, Math.min(99, rt[q] + add)); M.set(add, rt); } e.rt = rt;
   }
 }
-/** plans: [home, away], null for a team that did not practise. Returns the hook the simulation calls on every down. */
-export function makePrep(plans) {
+const THIRD = [['passBlock', 16], ['strength', 6], ['routeRun', 14], ['release', 12], ['hands', 8], ['accShort', 6], ['accMid', 6], ['awareness', 8]];
+/** plans: [home, away], null for a team that did not practise. focus: this week's decision (focus.js) with its team, or null. Returns the hook the simulation calls on every down. */
+export function makePrep(plans, focus = null) {
   const cache = new Map();
   const ready = (e, keys, pts) => {
     let c = cache.get(e.entry); if (!c || c.base !== e.entry.rt) { const rt = { ...e.entry.rt }; for (const k of keys) if (rt[k] !== undefined) rt[k] = Math.min(99, rt[k] + (k === 'awareness' || k === 'playRec' ? pts : pts / 2)); c = { base: e.entry.rt, rt }; cache.set(e.entry, c); }
     return c.rt;
   };
+  const third = new WeakMap(), better = (rt) => { let r = third.get(rt); if (!r) { r = { ...rt }; for (const [k, n] of THIRD) if (r[k] !== undefined) r[k] = Math.min(99, r[k] + n); third.set(rt, r); } return r; };
   return (sim, off, def) => {
     const o = sim.play.offTeam, A = plans[o], B = plans[1 - o], oOn = A && A.off === coverFamily(def), dOn = B && B.def === playFamily(off);
     sim.play.prep = [oOn, dOn];
     for (const e of sim.players) { if (!e.entry) continue; const on = e.team === o ? oOn : dOn; e.rt = on ? ready(e, e.team === o ? OFF_KEYS : DEF_KEYS, prepPoints((e.team === o ? A : B).work)) : e.entry.rt; }
+    sim.play.fresh = false; if (!focus || focus.team !== o) return; if (focus.id === 'third' && sim.game.down >= 3) for (const e of sim.players) if (e.entry && e.team === o) e.rt = better(e.rt);
+    if (focus.id === 'trick') sim.play.fresh = off.id === focus.play && !focus.used; // used: he has shown it once (src/app/career.js)
   };
 }

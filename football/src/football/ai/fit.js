@@ -45,7 +45,7 @@ export function bites(sim, e) {
     const after = Math.max(0.05, lerp(0.95, 0.30, read) + r.normal(0, 0.14)) * (1 - told) * (role === 'fill' ? 1 : role === 'line' ? (play.off.boot && Math.abs(F.u) > 3.5 ? 1.25 : 0.55) : role === 'edge' ? 0.55 : 0.25);
     // whoever is deep watches his man and the space behind him, not the ball: he is not fooled. Only a safety in Quarters has the tight end to read, and he is wrong now and then
     const deep = zone && ZONES[zone].deep && zone !== 'pole', never = man && sim.slot(e.assign.on)?.slot !== 'RB' || deep && (zone !== 'quarterIn' || !r.chance((0.62 - 0.45 * read) * (1 - told)));
-    a.bite = never ? 0 : r.chance(0.12 + 0.5 * told) ? 0.35 : -after; // below zero: seconds after the fake
+    a.bite = play.fresh ? -(never ? 0.6 : 1.15) - r.range(0, 0.15) : never ? 0 : r.chance(0.12 + 0.5 * told) ? 0.35 : -after; // below zero: seconds after the fake. fresh: a play nobody has on film (focus.js), the first time all eleven go for it
   }
   return a.bite >= 0 ? play.t < a.bite : play.t < (play.faked ?? play.t) - a.bite;
 }

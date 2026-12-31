@@ -26,8 +26,13 @@ export function firstSteps(g) {
   return FIRST[g.box.plays.filter((x) => x.kind !== 'special' && x.team === g.possession).length] || null;
 }
 
-/** Up to four calls worth making now, each with its reason. What is special about the moment comes first. */
+/** Up to four calls worth making now, each with its reason. A play that nobody has on film (focus.js) lies beside the coach's pick until he has called it. */
 export function suggest(sim, side) {
+  const out = calls(sim, side), g = sim.game, id = side === 'O' && sim.settings.trick; if (!id || g.trying !== null || g.down > 3 || g.yardsToGoal() < 18) return out;
+  const rest = out.filter((x) => x.id !== id); rest.splice(1, 0, { id, why: 'Nobody has this one on film. The first time they will all go for the fake.', fresh: true }); return rest.slice(0, HAND);
+}
+/** What is special about the moment comes first. */
+function calls(sim, side) {
   const g = sim.game, long = g.toGoYards(), red = g.yardsToGoal(), out = [], h = habits(g, g.possession), often = (k) => h.n > 3 && h[k] / h.n, lead = g.score[g.possession] - g.score[1 - g.possession], H = halfLeft(g), late = H < 120, name = sim.teams[1 - g.possession]?.city;
   // against a beginner the headset has seen the other side's sheet: what is good against it comes first, what runs into it last. What they have seen too often comes last for everybody
   const their = sim.settings.difficulty === 'rookie' ? (side === 'O' ? g.call.def : g.call.off) : null, fit = (id) => { const V = !their ? null : side === 'O' ? VERSUS[id] : VERSUS[their.id], at = side === 'O' ? their?.id : id, good = side === 'O' ? 0 : 1; return (!V ? 0 : V[good].includes(at) ? -1 : V[1 - good].includes(at) ? 1 : 0) + (tired(id) ? 2 : 0); }, tired = (id) => side === 'O' && !sim.settings.only && known(g, id) > 0.55;

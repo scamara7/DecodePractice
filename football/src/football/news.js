@@ -5,7 +5,7 @@ import { TEAM } from './teams.js';
 import { overall } from './roster.js';
 import { unpackLine, unpackTeam, worth, sayLine, passerRating } from './ledger.js';
 import * as P from './people.js';
-import { IDS, WEEKS, standings, records, recordText, gamesIn, winner, loser, findMan, weekName, forecast, otherTeam } from './season.js';
+import { IDS, WEEKS, standings, records, recordText, gamesIn, winner, loser, findMan, weekName, forecast, otherTeam, odds } from './season.js';
 
 const city = (id) => TEAM[id].city, nick = (id) => TEAM[id].nick;
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], num = (n) => NUM[n] ?? String(n), many = (n, one, more = one + 's') => `${num(n)} ${n === 1 ? one : more}`, cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -78,6 +78,25 @@ export function week(L, w) {
   trim(L, from, 7);
 }
 export function bracket(L, S) { const from = L.news.length; put(L, 'bracket', 90, { team: S[0].id, d: `${city(S[3].id)} goes to ${city(S[0].id)}, ${city(S[2].id)} to ${city(S[1].id)}.` }, 'The last four are set', `${city(S[0].id)} is the top seed`); if (S[3].why) put(L, 'tiebreak', 85, { team: S[3].id, d: `Both finished ${recordText(S[3])}. It went to ${S[3].why}.` }, `${city(S[3].id)} gets the last place ahead of ${city(S[4].id)}`); trim(L, from, 3); }
+
+// ---------------------------------------------------------------- the front page of the week
+/** Who to watch in a team: whoever has done most so far, before the first week the quarterback. */
+export function starOf(L, id) { const t = L.teams[id], fit = t.men.filter((m) => !m.out && 'QB HB WR TE DE DT OLB MLB CB FS SS'.includes(m.pos)), best = [...fit].sort((a, b) => worth(b.st) - worth(a.st))[0]; return best && worth(best.st) > 5 ? best : t.depth.QB.map((pid) => fit.find((m) => m.pid === pid)).find(Boolean) || best; }
+/** What the next game is about, for him: { head, line }. Everything in it is in the books. */
+export function ahead(L, g) {
+  const own = L.user, vs = otherTeam(g, own), home = g.h === own, R = Object.fromEntries(standings(L).map((r) => [r.id, r])), a = R[own], b = R[vs], c = city(vs), left = WEEKS - g.w, star = starOf(L, vs), did = sayLine(star.st, true), last = L.games.filter((x) => x.r && x.w < g.w && (x.h === own && x.a === vs || x.a === own && x.h === vs)).pop();
+  const i = last ? (last.h === own ? 0 : 1) : 0, was = last && `${Math.max(...last.r.s)}-${Math.min(...last.r.s)}`, lost = last && last.r.s[i] < last.r.s[1 - i], O = left > 0 && left < 6 ? odds(L)[own].in : 1, line = did ? `${star.last} so far: ${did}.` : `Watch number ${star.num}, ${star.last}. ${P.scoutNote(star).split('.')[0]}.`;
+  const head = g.w > WEEKS ? 'One game for all of it' : g.w === WEEKS ? 'Win, and you play for the cup' : !g.w ? (home ? `It starts at home, against ${c}` : `It starts on the road, in ${c}`)
+    : O < 0.6 && O > 0.02 && a.seed > 3 ? (left === 1 ? 'Win, or the season is over' : 'You cannot afford to lose this one') : a.seed < 3 && b.seed < 3 && g.w > 2 ? 'First place is on the table' : lost ? `They beat you ${was}. Now again` : a.run >= 3 ? `${cap(num(a.run))} in a row. ${c} is next` : b.run >= 3 ? `Nobody has beaten ${c} in ${num(b.run)} weeks`
+    : last ? `${c} has not forgotten the ${was}` : a.run <= -3 ? `${cap(num(-a.run))} losses in a row. Turn it around` : b.run <= -3 ? `${c} has lost ${num(-b.run)} in a row` : g.weather === 'snow' ? `Snow in ${city(g.h)}` : g.weather === 'rain' && !home ? `A wet ${g.time === 'night' ? 'night' : 'day'} in ${c}` : home ? [`${c} comes to town`, `The ${nick(vs)} are in your house`, `Hold your field against ${c}`][g.w % 3] : [`On the road in ${c}`, `Into the noise of ${c}`, `Take one from ${c}`][g.w % 3];
+  return { head, line };
+}
+/** How his game of that week went: { head, line, won: true | false | null, star }, from the paper and the box score. */
+export function after(L, w) {
+  const g = gamesIn(L, w).find((x) => x.h === L.user || x.a === L.user); if (!g?.r) return null; const W = winner(g), n = L.news.find((x) => x.w === w && x.y === L.year && x.g === L.games.indexOf(g) && !x.pid), hi = Math.max(...g.r.s), lo = Math.min(...g.r.s), won = W ? W === L.user : null, vs = city(otherTeam(g, L.user));
+  const best = g.r.m.map(([pid, l]) => ({ m: findMan(L, pid), r: unpackLine(l) })).filter((x) => x.m?.team === (W || L.user)).sort((a, b) => worth(b.r) - worth(a.r))[0];
+  return { g, won, head: n && won !== false ? n.t : won === null ? `${hi}-${lo}, and nobody wins` : won ? `You beat ${vs} ${hi}-${lo}` : `${vs} wins it, ${hi}-${lo}`, line: best ? `${best.m.m.first} ${best.m.m.last}: ${sayLine(best.r)}.` : '', star: best ? { ...best.m.m, team: best.m.team } : null };
+}
 
 // ---------------------------------------------------------------- the end of a year
 export function season(L, h) {

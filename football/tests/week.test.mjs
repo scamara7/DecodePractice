@@ -45,7 +45,7 @@ test('a headline before and after every game, for every team, that fits and says
   const heads = new Map();
   for (const user of S.IDS) for (const L = league(11, user); S.playing(L);) {
     const g = S.gameOf(L, user), w = L.week; if (g) { const a = ahead(L, g); clean(a.head, 44, 'before'); clean(a.line, 130, 'line before'); heads.set(a.head, (heads.get(a.head) || 0) + 1); assert.ok(starOf(L, S.otherTeam(g, user)), 'nobody to watch'); }
-    S.finishWeek(L); const b = after(L, w); assert.equal(!!b, !!g); if (b) { clean(b.head, 76, 'after'); clean(b.line, 130, 'line after'); assert.equal(b.won, S.winner(g) ? S.winner(g) === user : null); assert.ok(b.star, 'no man of the game'); }
+    S.finishWeek(L); const b = after(L, w); assert.equal(!!b, !!g); if (b) { clean(b.head, 44, 'after'); clean(b.line, 130, 'line after'); assert.equal(b.won, S.winner(g) ? S.winner(g) === user : null); assert.ok(b.star, 'no man of the game'); }
   }
   assert.ok(Math.max(...heads.values()) < 16, `one headline ${Math.max(...heads.values())} times`);
 });

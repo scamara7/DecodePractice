@@ -4,7 +4,7 @@ import { node, refs, htmlCell, textCell, classCell, attrCell, esc, clockText, qu
 import { icon } from '../icons.js';
 import { shirtSVG } from '../kit.js';
 import { playArt } from '../playart.js';
-import { LEVELS } from '../setup.js';
+import { LEVELS, matchSetup } from '../setup.js';
 import { playCard } from '../../app/cards.js';
 import * as S from '../../football/season.js';
 import { TEAM } from '../../football/teams.js';
@@ -16,9 +16,9 @@ import { styleOf } from '../../football/road.js';
 import { scouting } from '../../football/scouting.js';
 import { dateOf } from '../../football/climate.js';
 
-const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'last'], SKY = { clear: '', cloudy: ', cloudy', rain: ', rain', snow: ', snow' }, HOUR = { day: 'in the afternoon', dusk: 'at dusk', night: 'at night' };
+const NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'last'], SKY = { clear: 'clear', cloudy: 'cloudy', rain: 'rainy', snow: 'snowy' }, HOUR = { day: 'afternoon', dusk: 'evening', night: 'night' };
 const LAST = { won: 'You win', lost: 'You lose', tie: 'A tie' }, WORTH = [['pass', 'Passing'], ['run', 'Running'], ['coverage', 'Coverage'], ['front', 'Front']], AWARDS = [['mvp', 'Most valuable player'], ['def', 'Best defender'], ['rookie', 'Rookie of the year']];
-const where = (g, own) => `${g.h === own ? 'At home' : `At ${TEAM[g.h].city}`}, ${HOUR[g.time]}${SKY[g.weather]}`;
+const where = (g, own) => `${g.h === own ? 'At home' : `At ${TEAM[g.h].city}`}, ${SKY[g.weather]}\u00a0${HOUR[g.time]}`;
 
 /** What comes after a finished week: the words of the big button, here and after a game he has played (post.js). */
 export function onward(L) { const g = S.playing(L) ? S.gameOf(L, L.user) : null; return { onB: g ? 'Next week' : 'Go on', onS: g ? `${S.weekName(g.w)}, ${g.h === L.user ? `${TEAM[g.a].city} comes to you` : `at ${TEAM[g.h].city}`}` : S.playing(L) ? 'The last four play on without you' : L.history[L.history.length - 1].champ === L.user ? 'The cup is yours' : 'The cup is given' }; }
@@ -53,16 +53,16 @@ export function createWeek(env, bus, nav) {
     pick() {
       const id = S.IDS[making.i], t = TEAM[id], q = m?.ratings?.[id], men = scouting(t).men, opt = (key, list) => `<div class="sit-tabs">${list.map(([v, name]) => `<button data-do="set:${key}:${v}" data-focus class="${making[key] === v ? 'on' : ''}">${name}</button>`).join('')}</div>`;
       return { over: 'Pick your team', head: t.nick, say: `${t.city}. ${styleOf(id)}. ${men[0].last} throws, ${men[1].last} carries it.`.replace(/, (\S+) carries it/, men[1].pos === 'HB' ? ', $1 carries it' : ', $1 catches it'), tally: '',
-        body: (q ? `<div class="figs">${WORTH.map(([k, name]) => `<div><p><b class="n">${q[k]}</b></p><span>${name}</span></div>`).join('')}</div>` : '') + opt('quick', [['yes', 'Short games, your drives'], ['no', 'Full games']]) + opt('level', LEVELS.map((x) => [x.id, x.label])),
-        onB: 'Start', onS: 'Fourteen weeks, then the last four play for the cup', row: `<div class="wk-t">${S.IDS.map((x, i) => `<button data-do="team:${i}" data-focus class="${i === making.i ? 'me' : ''}" aria-label="${TEAM[x].city}">${logoSVG(x, { size: 40 })}<b>${TEAM[x].abbr}</b></button>`).join('')}</div>`,
+        body: `<div class="wk-t">${S.IDS.map((x, i) => `<button data-do="team:${i}" data-focus class="${i === making.i ? 'me' : ''}" aria-label="${TEAM[x].city}">${logoSVG(x, { size: 40 })}<b>${TEAM[x].abbr}</b></button>`).join('')}</div>` + (q ? `<div class="figs">${WORTH.map(([k, name]) => `<div><p><b class="n">${q[k]}</b></p><span>${name}</span></div>`).join('')}</div>` : '') + opt('quick', [['yes', 'Short games, your drives'], ['no', 'Full games']]) + opt('level', LEVELS.map((x) => [x.id, x.label])),
+        onB: 'Start', onS: 'Fourteen weeks, then the last four play for the cup', row: '',
         tiles: (C.index.slots.some(Boolean) ? tile('page:slots', 'Your seasons', 'trophy') : '') + tile('quit', 'Title', 'back'), stage: { home: t, away: TEAM[S.IDS[(making.i + 1) % 8]], user: 0 } };
     },
     /** The game that waits. */
     before(L) {
       const g = S.gameOf(L, L.user), [own, vs] = mine(L, g), T = S.standings(L), at = (id) => T.find((x) => x.id === id), A = ahead(L, g), f = S.forecast(L, g), by = Math.round(Math.abs(f.margin)), fav = f.margin >= 0 ? g.h : g.a, F = focusOf(L), rec = (id) => S.recordText(at(id));
-      return { over: `${S.weekName(g.w)}, ${dateOf(g.w).text}${L.week && g.w < S.WEEKS ? `. You are ${NTH[at(own).seed]}` : ''}`, head: A.head, say: A.line, tally: half(own, rec(own), L.week ? `${NTH[at(own).seed]} of eight`.replace(/^./, (c) => c.toUpperCase()) : '') + half(vs, rec(vs), L.week ? `${NTH[at(vs).seed]} of eight`.replace(/^./, (c) => c.toUpperCase()) : '') + `<i>${g.h === own ? 'vs' : 'at'}</i>`,
+      return { over: `${S.weekName(g.w)}, ${dateOf(g.w).text}`, head: A.head, say: A.line, tally: half(own, rec(own), L.week ? `${NTH[at(own).seed]} of eight`.replace(/^./, (c) => c.toUpperCase()) : '') + half(vs, rec(vs), L.week ? `${NTH[at(vs).seed]} of eight`.replace(/^./, (c) => c.toUpperCase()) : '') + `<i>${g.h === own ? 'vs' : 'at'}</i>`,
         body: `<p class="wk-q">This week you work on</p><div class="wk-c">${offers(L).map((x) => `<button data-do="focus:${x.id}" data-focus class="${x.id === F.id ? 'on' : ''}" aria-pressed="${x.id === F.id}"><span class="wk-p">${pic(L, g, x)}</span><b>${esc(x.name)}</b></button>`).join('')}</div><p class="wk-g">${esc(F.gain)}</p>`,
-        onB: 'Play', onS: `${where(g, own)}. ${by ? `${TEAM[fav].city} by ${by}` : 'Nobody is better'}`, side: ['sim', 'eye', 'Watch the result'], row: table(L), tiles: usual(L), stage: duel(L, g) };
+        onB: 'Play', onS: `${where(g, own)}. ${by ? `${fav === own ? 'Favored' : 'Underdog'}\u00a0by\u00a0${by}` : 'Nobody is favored'}`, side: ['sim', 'eye', 'Watch the result'], row: table(L), tiles: usual(L), stage: duel(L, g) };
     },
     /** He has left it in the middle. */
     live(L) {
@@ -72,7 +72,7 @@ export function createWeek(env, bus, nav) {
     /** The score comes in by itself. */
     film(L) {
       const g = film.g, rows = g.r.sc.slice(0, film.n), last = rows[rows.length - 1];
-      return { over: `${S.weekName(g.w)}, ${where(g, L.user).replace(/^A/, 'a')}`, head: film.n ? (last[3] === last[4] ? 'All square' : `${TEAM[last[3] > last[4] ? g.h : g.a].city} ${Math.max(last[3], last[4])}-${Math.min(last[3], last[4])}`) : 'Here they go', say: '', tally: score(L, g, last ? [last[3], last[4]] : [0, 0], ''), body: `<div class="wk-l">${rows.slice(-4).reverse().map(([t, q, c, h, a, text], i) => `<p class="${i ? '' : 'new'}"><s style="background:${TEAM[t ? g.a : g.h].colors.primary}"></s><i class="n">${q > 4 ? 'OT' : `Q${q} ${clockText(c)}`}</i><b>${esc(text)}</b><em class="n">${g.h === L.user ? `${h}-${a}` : `${a}-${h}`}</em></p>`).join('')}</div>`, onB: 'To the end', onS: 'Everything that scored', go: 'skip', row: '', tiles: '', stage: duel(L, g) };
+      return { over: `${S.weekName(g.w)}, ${where(g, L.user).replace(/^A/, 'a')}`, head: film.n ? (last[3] === last[4] ? 'All square' : `${TEAM[last[3] > last[4] ? g.h : g.a].city} ${Math.max(last[3], last[4])}-${Math.min(last[3], last[4])}`) : 'Here they go', say: '', tally: score(L, g, last ? [last[3], last[4]] : [0, 0], ''), body: `<div class="wk-l">${rows.slice(-4).reverse().map(([t, q, c, h, a, text], i) => `<p class="${i ? '' : 'new'}"><s style="background:${TEAM[t ? g.a : g.h].colors.primary}"></s><i class="n">${q > 4 ? 'OT' : `Q${q} ${clockText(c)}`}</i><b>${esc(text.replace(', kick good', ''))}</b><em class="n">${g.h === L.user ? `${h}-${a}` : `${a}-${h}`}</em></p>`).join('')}</div>`, onB: 'To the end', onS: 'Everything that scored', go: 'skip', row: '', tiles: '', stage: duel(L, g) };
     },
     after(L) {
       const w = C.was.w, A = after(L, w), g = A.g, T = S.standings(L), me = T.find((x) => x.id === L.user), W = A.won === null ? L.user : S.winner(g);
@@ -88,23 +88,23 @@ export function createWeek(env, bus, nav) {
       const h = L.history[L.history.length - 1], me = h.champ === L.user, g = L.games[L.games.length - 1], n = L.history.filter((x) => x.champ === L.user).length, man = h.awards.final, end = { final: 'You lost the last game of the year', semi: 'You went out in the semi-final', out: `You finished ${NTH[h.me.seed]}` }[h.me.end], under = L.phase !== 'review';
       return { over: `Season ${h.y}`, head: me ? 'You are champions' : `${TEAM[h.champ].city} wins the cup`, say: me ? `${h.me.rec}, and nobody left to beat. ${n > 1 ? `Your ${NTH[n] || `${n}th`} title.` : 'Your first title.'}` : `${end}, ${h.me.rec}.`, won: me, tally: half(h.champ, h.score[0]) + half(h.second, h.score[1], '', true) + `<i class="n">${g.r?.ot ? 'OT' : 'Final'}</i>`,
         body: `<div class="wk-a">${AWARDS.map(([k, name]) => [h.awards[k], name]).filter((x) => x[0]).map(([a, name]) => { const f = S.findMan(L, a.pid); return `<div>${shirtSVG(TEAM[a.team].uniforms.home, { num: f?.m.num ?? '' })}<p><b>${esc(a.name.replace(/^(\S)\S* /, '$1. '))}</b><span>${name}</span></p></div>`; }).join('')}</div>`,
-        onB: 'Next season', onS: under ? 'The coach does what is left of the summer' : 'Your best men stay, the coach does the rest', go: 'summer', side: ['hand', 'dials', under ? 'Go on by hand' : 'Do it by hand'], row: '', tiles: tile('page:league', 'Table', 'board') + tile('page:news', 'News', 'news') + tile('page:slots', 'Seasons', 'trophy') + tile('quit', 'Title', 'back'), stage: { ...hero(man, h.champ, h.second, true, { time: 'night', weather: 'clear' }), cup: true } };
+        onB: 'Next season', onS: under ? 'The coach does what is left of the summer' : 'Your best men stay with you', go: 'summer', side: ['hand', 'dials', under ? 'Finish it yourself' : 'Do it yourself'], row: '', tiles: tile('page:league', 'Table', 'board') + tile('page:news', 'News', 'news') + tile('page:slots', 'Seasons', 'trophy') + tile('quit', 'Title', 'back'), stage: { ...hero(man, h.champ, h.second, true, { time: 'night', weather: 'clear' }), cup: true } };
     },
   };
   const which = () => { const L = C.L; if (making || !L) { making ||= fresh(0); return 'pick'; } if (C.was && !C.was.seen) { if (after(L, C.was.w)) { const key = `${C.was.y}.${C.was.w}`; if (film?.key !== key) { const g = after(L, C.was.w).g; film = { key, g, n: C.was.from || 0, t: 0, gone: 0, done: false }; } return film.done ? 'after' : 'film'; } C.was = null; } return !S.playing(L) ? 'cup' : !S.gameOf(L, L.user) ? 'out' : C.live ? 'live' : 'before'; };
-  const fresh = (slot) => ({ slot, i: Math.max(0, S.IDS.indexOf(m?.settings?.user === 1 ? m.settings.away : m?.settings?.home)), quick: 'yes', level: m?.settings?.difficulty || 'rookie' });
+  const fresh = (slot) => ({ slot, i: Math.max(0, S.IDS.indexOf(m?.settings?.user === 1 ? m.settings.away : m?.settings?.home)), quick: 'yes', level: matchSetup().difficulty });
 
   function draw() {
     if (!C) return; const name = which(), was = mode.now, p = PAGES[name](C.L); seen = C.version; now = p; mode(name); mode.now = name; el.style.setProperty('--n', p.head.length);
-    over(p.over); head(p.head); say(p.say); tally(p.tally); body(p.body); onB(p.onB); onS(p.onS); won(!!p.won); split(!!p.side); r.tally.hidden = !p.tally; r.side.hidden = !p.side; if (p.side) { side(`${icon(p.side[1])}<b>${p.side[2]}</b>`); r.side.dataset.do = p.side[0]; } r.on.dataset.do = p.go || (name === 'pick' ? 'create' : 'play'); row(p.row); r.row.hidden = !p.row; tiles(p.tiles);
+    over(p.over); head(p.head); say(p.say); tally(p.tally); body(p.body); onB(p.onB); r.on.style.setProperty('--m', p.onB.length); onS(p.onS); won(!!p.won); split(!!p.side); r.tally.hidden = !p.tally; r.side.hidden = !p.side; if (p.side) { side(`${icon(p.side[1])}<b>${p.side[2]}</b>`); r.side.dataset.do = p.side[0]; } r.on.dataset.do = p.go || (name === 'pick' ? 'create' : 'play'); row(p.row); r.row.hidden = !p.row; tiles(p.tiles);
     if (was !== name && env.device !== 'touch' && el.classList.contains('on')) r.on.focus({ preventScroll: true }); requestAnimationFrame(show);
   }
-  const show = () => { const b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(), s = now?.stage; if (!s || !b.height || !o.width) return; bus.emit('stage', { kits: m?.progress ? m.progress.kits(s.home, s.away, s.user) : ['home', 'away'], star: null, ...s, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (b.bottom - o.top) / o.height] }); };
+  const show = () => { const b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(), s = now?.stage; if (!s || !b.height || !o.width) return; const foot = b.left - o.left < 9 && s.scene === 'duel' ? r.head.parentNode.getBoundingClientRect().top + 6 : b.bottom; /* on a phone two men stand above the words, not behind them */ bus.emit('stage', { kits: m?.progress ? m.progress.kits(s.home, s.away, s.user) : ['home', 'away'], star: null, ...s, window: [(b.left - o.left) / o.width, (b.top - o.top) / o.height, (b.right - o.left) / o.width, (foot - o.top) / o.height] }); };
 
   const DO = {
     play() { ask({ do: 'play' }); }, resume() { ask({ do: 'resume' }); }, sim() { ask({ do: 'sim' }); }, seen() { ask({ do: 'seen' }); }, summer() { ask({ do: 'summer' }); }, simTo(w) { ask({ do: 'simTo', week: +w }); }, focus(id) { ask({ do: 'focus', id }); },
     skip() { film.done = true; draw(); }, hand() { if (C.L.phase === 'review') ask({ do: 'next' }); nav.show('league', { tab: 'week' }); }, box(id) { nav.show('league', { page: 'box', id }); }, page(tab) { nav.show('league', { tab }); }, quit() { making = null; nav.show('title'); },
-    team(i) { making.i = +i; draw(); r.row.querySelector('.me')?.focus({ preventScroll: true }); }, set(key, v) { making[key] = v; draw(); r.body.querySelector(`[data-do="set:${key}:${v}"]`)?.focus({ preventScroll: true }); },
+    team(i) { making.i = +i; draw(); r.body.querySelector('.me')?.focus({ preventScroll: true }); }, set(key, v) { making[key] = v; draw(); r.body.querySelector(`[data-do="set:${key}:${v}"]`)?.focus({ preventScroll: true }); },
     create() { const { slot, i, quick, level } = making; making = null; ask({ do: 'create', slot, user: S.IDS[i], quick: quick === 'yes', difficulty: level, seed: (Date.now() % 4e9) | 0 }); },
   };
   el.addEventListener('click', (e) => { const b = e.target.closest('[data-do]'); if (!b || !C) return; const [what, ...x] = b.dataset.do.split(':'); sound(what === 'quit' ? 'back' : ['team', 'set', 'focus'].includes(what) ? 'move' : 'select'); DO[what](...x); if (what === 'focus') r.body.querySelector('.on')?.focus({ preventScroll: true }); });

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sim } from '../src/sim/sim.js';
 import { Band } from '../src/audio/band.js';
+import { createAudio } from '../src/audio/audio.js';
 import { Stands } from '../src/audio/stands.js';
 import { BANK } from '../src/audio/bank.js';
 import { TEAMS } from '../src/football/teams.js';
@@ -21,4 +22,12 @@ test('no music while the ball is live, a hush for the home offense, a roar for t
 test('a crowd that has lost the game goes quiet, a close one does not', () => {
   const loud = (score) => { const sim = new Sim({ seed: 3, settings: { fast: false, quarterLen: 300, auto: true, user: null } }), st = new Stands(); while (!(sim.game.phase === 'presnap' && sim.play.offTeam === 1 && !sim.play.special)) { sim.step(); sim.takeEvents(); } const g = sim.game; g.quarter = 4; g.clock = 70; g.score[0] = score[0]; g.score[1] = score[1]; g.down = 3; let L = 0; for (let i = 0; i < 400; i++) L = st.update(1 / 60, sim, 0.3).L; return L; };
   const close = loud([17, 20]), lost = loud([3, 31]); assert.ok(lost < close * 0.55, `close ${close.toFixed(2)}, lost ${lost.toFixed(2)}`);
+});
+test('every sound can be played again and again, also when two files have one of the same name', { timeout: 60000 }, () => {
+  const sim = new Sim({ seed: 11, settings: { fast: false, quarterLen: 120, auto: true, user: 0, quick: true, defense: 'big' } }), camera = { x: 0, y: 6, z: -20 }, heard = new Map();
+  for (let seed = 1; seed <= 6; seed++) { // the crowd shouts "defense" on third down, and so do three of the men: once the crowd looked for another recording of its only one, for ever
+    const audio = createAudio({ seed }); audio.record().catch(() => {}); let n = 0; while (sim.game.phase !== 'final' && n++ < 60 * 240) { sim.step(); if (sim.game.choice) sim.game.choose(sim.game.choice.options[0].id); for (const e of sim.takeEvents()) audio.event(e, { sim, camera, homeBias: 0.6 }); audio.update(1 / 60, { sim, camera, yaw: 0, homeBias: 0.6 }); if (sim.game.phase === 'final') break; }
+    for (const c of audio.tape().cues) if (c.k === 'p') { assert.ok(BANK[c.f]?.[c.c]?.[c.i], `${c.f} ${c.c} ${c.i}`); heard.set(`${c.f} ${c.c}`, (heard.get(`${c.f} ${c.c}`) || 0) + 1); }
+  }
+  assert.ok(heard.get('crowd defense') > 1 && heard.get('men defense') > 1, [...heard].filter(([k]) => k.endsWith('defense')).join());
 });

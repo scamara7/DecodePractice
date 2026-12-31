@@ -23,12 +23,12 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   function cue(c) { if (reelOf) reelOf.push({ at: r3(T - from), ...c }); if (desk && !closed && ctx.state === 'running') desk.cue(c, ctx.currentTime); }
   /** A slow level: written down only when it has really moved. */
   function set(n, v, s) { const was = level.get(n); if (was !== undefined && Math.abs(v - was) < Math.max(0.004, Math.abs(was) * 0.012)) return; level.set(n, v); cue({ k: 'l', n, v: r3(v), ...(s ? { s } : null) }); }
-  /** One of n that was not heard lately: of twelve blows the last six are out of the question. */
-  function other(clip, n) { const L = (mem[clip] ||= []), k = Math.min(6, n >> 1); let i = (rand() * n) | 0; while (L.includes(i)) i = (i + 1) % n; if (k) { L.push(i); if (L.length > k) L.shift(); } return i; }
+  /** One of n that was not heard lately: of twelve blows the last six are out of the question. Every file remembers its own: the crowd's "defense" is one recording, the men's are three. */
+  function other(f, clip, n) { const L = (mem[`${f} ${clip}`] ||= []), k = Math.min(6, n >> 1); let i = (rand() * n) | 0; for (let q = 0; q < n && L.includes(i); q++) i = (i + 1) % n; if (k) { L.push(i); if (L.length > k) L.shift(); } return i; }
   /** Play a clip. o: { gain, pan, rate, bus, pick, wait, rank 0..3, dist, loop } rank decides who gives way when all voices are taken. */
   function play(f, clip, o = {}) {
     const list = BANK[f] && BANK[f][clip]; if (!list || !(o.gain > 0.012)) return null; let i = o.pick;
-    if (i === undefined) i = other(clip, list.length); else i %= list.length;
+    if (i === undefined) i = other(f, clip, list.length); else i %= list.length;
     const c = { k: 'p', f, c: clip, i, g: r3(o.gain), b: o.bus || 'field', q: o.rank ?? 1 }; if (o.pan) c.p = r3(clamp(o.pan, -1, 1)); if (o.rate && o.rate !== 1) c.r = r3(o.rate); if (o.wait) c.w = r3(o.wait); if (o.dist > 26) c.far = 1; if (o.loop) c.loop = 1;
     const long = list[i][1] / (o.rate || 1), until = o.loop ? Infinity : T + (o.wait || 0) + long, v = { id: 0, until, seconds: until - T, c, at: T + (o.wait || 0) }; if (o.loop || long > 1.4 || o.keep) { v.id = c.id = ++ids; for (let j = going.length - 1; j >= 0; j--) if (going[j].until < T) going.splice(j, 1); going.push(v); }
     cue(c); return v;
@@ -36,7 +36,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   const fade = (v, s, g = 0) => { if (!v || v.until < T) return; if (g > 0) { v.c.g = r3(g); cue({ k: 'f', id: v.id, g: r3(g), s: r3(s) }); } else { v.until = T; cue({ k: 'f', id: v.id, s: r3(s), end: 1 }); } };
   /** The crowd is everywhere: the same voice twice, a few hundredths apart, left and right. */
   function crowd(clip, gain, pick, wait = 0, bus = 'crowd') {
-    const n = BANK.crowd[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) pick = other(clip, n);
+    const n = BANK.crowd[clip]?.length; if (!n || gain < 0.04) return; if (pick === undefined) pick = other('crowd', clip, n);
     const r = rnd(0.97, 1.03); play('crowd', clip, { pick, gain: gain * 0.8, pan: -0.8, rate: r, wait, bus, rank: 3 }); play('crowd', clip, { pick, gain: gain * 0.8, pan: 0.8, rate: r * 1.013, wait: wait + 0.021, bus, rank: 3 });
   }
   const cheers = (c, wait) => { if (c && T - (last['at' + c.clip] ?? -9) > 0.5) { last['at' + c.clip] = T; crowd(c.clip, c.gain, c.pick, c.wait + wait, c.front && 'front'); } };

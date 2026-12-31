@@ -139,7 +139,7 @@ export function stepKickBall(sim, dt) {
   if (sp.stage === 'snap') { // a spiral back to the hands that wait for it
     const m = sp.fake ? sim.players[sp.fake] : k; b.t += dt; const f = clamp01((p.t - 0.06) / (T.snap * (sp.fake ? 0.45 : 1) - 0.06)), punt = sp.kind === 'punt', to = punt ? m.p : sp.spot, y1 = punt ? 1.05 : 0.55, tx = to.x, tz = punt ? m.p.z + p.dir * 0.35 : to.z;
     b.p.x = lerp(sp.p0.x, tx, f); b.p.z = lerp(sp.p0.z, tz, f); b.p.y = lerp(sp.p0.y, y1, f) + (punt ? 1.1 : 0.32) * f * (1 - f) * 2; b.roll = 0;
-    if (f >= 1) { if (punt) { sp.stage = 'hands'; sim.giveBall(m); sim.emit('snapCaught', { by: m.id }); if (sp.fake) { m.ai.runner = true; m.ai.h = undefined; sim.emit('fake', { by: m.id }); } } else { sp.stage = 'spot'; b.state = 'tee'; sp.downAt = p.t; } }
+    if (f >= 1) { if (punt) { sp.stage = 'hands'; sim.giveBall(m); sim.emit('snapCaught', { by: m.id }); if (sp.fake) { m.ai.runner = true; m.ai.h = undefined; sim.emit('fakePunt', { by: m.id }); } } else { sp.stage = 'spot'; b.state = 'tee'; sp.downAt = p.t; } }
     return true;
   }
   if (sp.stage === 'spot') { // the holder puts it down, laces out

@@ -1,9 +1,9 @@
 // Motion: planted feet stay planted, nothing pops, actions are complete, and it is fast enough for fifty people.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadMotion, makeAnim, stepAnim, evalPose, poseWorld } from '../src/anim/motion.js';
+import { loadMotion, makeAnim, stepAnim, evalPose, poseWorld, calm } from '../src/anim/motion.js';
 import { ACTIONS, findClip } from '../src/anim/actions.js';
-import { B, N, makePose, makeWorldPose, fk } from '../src/anim/skeleton.js';
+import { B, N, makePose, makeWorldPose, fk, poseFromWorld } from '../src/anim/skeleton.js';
 import { F } from '../src/anim/library.js';
 import { makeEntity } from '../src/sim/player.js';
 import { Rng } from '../src/core/rng.js';
@@ -77,16 +77,16 @@ test('fk of the pose is the world pose', () => {
 
 test('the physical body hands over without a jump', (t) => {
   // He lies wherever physics dropped him: any heading, any twist, arms and legs anywhere, fingers limp.
-  const rng = new Rng(3), last = makePose(), cur = makePose(), W = makeWorldPose(), S = makeWorldPose(); let worst = 0;
-  for (let g = 0; g < 20; g++) {
+  const rng = new Rng(3), last = makePose(), cur = makePose(), W = makeWorldPose(), was = makeWorldPose(), S = makeWorldPose(); let worst = 0;
+  for (let g = 0; g < 40; g++) {
     const e = man(); e.v.z = 5; for (let i = 0; i < 40; i++) advance(e);
     evalPose(e, cur); for (let b = 0; b < N; b++) { for (let k = 0; k < 4; k++) cur.q[b * 4 + k] += rng.range(-0.35, 0.35); const l = Math.hypot(...cur.q.subarray(b * 4, b * 4 + 4)); for (let k = 0; k < 4; k++) cur.q[b * 4 + k] /= l; }
     cur.root[1] = 0.3; fk(cur, 1, W); e.v.z = 0; e.body = { W }; e.state = 'down'; for (let i = 0; i < 10; i++) advance(e);
-    e.body = null; e.state = g % 2 ? 'getup' : 'down'; e.stateT = 0; last.q.set(cur.q); let hx = W.p[0], hy = W.p[1], hz = W.p[2];
-    for (let i = 0; i < 90; i++) {
-      advance(e); evalPose(e, cur); poseWorld(e, S);
-      assert.ok(Math.hypot(S.p[0] - hx, S.p[1] - hy, S.p[2] - hz) < 0.12); [hx, hy, hz] = S.p;
-      for (let b = 0; b < N; b++) worst = Math.max(worst, angle(cur.q, last.q, b * 4)); last.q.set(cur.q);
+    e.body = null; e.state = g % 2 ? 'getup' : 'down'; e.stateT = 0; last.q.set(cur.q); was.p.set(W.p); was.q.set(W.q);
+    for (let i = 0; i < 150; i++) {
+      advance(e); poseWorld(e, S); calm(e, was, S); poseFromWorld(S, cur); // as he is drawn
+      assert.ok(Math.hypot(S.p[0] - was.p[0], S.p[1] - was.p[1], S.p[2] - was.p[2]) < 0.12);
+      for (let b = 0; b < N; b++) worst = Math.max(worst, angle(cur.q, last.q, b * 4)); last.q.set(cur.q); was.p.set(S.p); was.q.set(S.q);
     }
   }
   t.diagnostic(`worst ${worst.toFixed(0)} degrees`); assert.ok(worst < 30);

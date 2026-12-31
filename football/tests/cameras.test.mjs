@@ -32,6 +32,7 @@ test('the solver: when there is no room for all, the first ones stay and the res
   F.clear().man(me, w).man({ x: 7, z: 4 }, w); const p = F.solve(0, -0.35, 0.5, 0.46, 5, 9, { keep: 4, most: 60 }), q = glass(p, 7, 0, 4, 0, -0.35, 0.5, 0.46); assert.ok(p.d > 9 && Math.abs(q.a) < 0.801, 'for one of the first it goes further back');
 });
 
+// (Upright, the whole line-up is in the picture before the snap, and then the routes: the passer is smaller there than a runner.)
 test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 120000 }, () => {
   for (const size of ['390x844', '844x390']) {
     const T = {}; for (const user of [0, 1]) {
@@ -42,7 +43,7 @@ test('over a stretch of football his own man never leaves the picture, upright a
         const who = v.who(), t = T[v.app.hud.m.mode] ||= { n: 0, me: 0, ball: 0, balls: 0, tall: 0 }, me = who.me !== undefined ? v.see(who.me) : null; if (!me) continue; t.n++; if (me.on) t.me++; t.tall += me.h; if (who.ball !== undefined) { t.balls++; if (v.see(who.ball).on) t.ball++; }
       }
     }
-    for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
+    for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? { offPre: 40, pass: 62 }[mode] || 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
   }
 });
 

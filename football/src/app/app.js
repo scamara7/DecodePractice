@@ -136,10 +136,12 @@ export class App {
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = o.kits || !o.home && s.kits ? pickKits(...this.teams, o.kits || s.kits) : this.progress.kits(...this.teams, s.user);
   }
   async startGame(o = {}) {
-    const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick)) return; const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
+    if (this.starting) return false; const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick) || this.starting) return false;
+    this.starting = true; const own = o.keep ? { ...this.settings } : null, s = {}; // (while one game is being built nobody can press for another: he would see the first for a moment, and then the second)
+    try { this.match(o); Object.assign(s, this.settings); await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); } finally { this.starting = false; if (own) saveSettings(Object.assign(this.settings, own)); } // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all'), ...o.rules }, ...o.sim });
     if (o.situation) this.trials.begin(o.situation); else this.trials.leave(); this.progress.begin();
-    this.enter('huddle'); if (o.situation) this.show.mission(o.situation); else if (!o.again && !quick) this.show.opening(s, o.note);
+    this.enter('huddle'); if (o.situation) this.show.mission(o.situation); else if (!o.again && !quick) this.show.opening(s, o.note); return true;
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {

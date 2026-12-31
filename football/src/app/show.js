@@ -73,7 +73,7 @@ export class Show {
     this.play('opening', [{ dur: 3.8, air: { type: 'title', team: 0, line: [note, home.stadium, sky, w].filter(Boolean).join(', ') }, start: () => { app.world.react?.('entrance', { team: 0 }); this.sweep(0.6); } }, star(1), star(0)].filter(Boolean));
   }
   /** One situation instead of a game: he who has to do it, and what it is (src/ui/mission.js). (A moment later: before the men stand no lens can find a free place.) */
-  mission(M) { this.play('mission', [{ dur: 0.1, start: () => this.sweep(0.6) }, { dur: 8, start: () => { const id = this.bestFace(M.away ? 1 : 0); if (id >= 0) this.close(id); else this.sweep(0.6); } }]); }
+  mission(M) { this.quarter = this.app.session.sim.game.quarter; /* the story begins here: no quarter has just ended */ this.play('mission', [{ dur: 1.1, start: () => this.sweep(0.6) }, { dur: 8, start: () => { const id = this.bestFace(M.away ? 1 : 0); if (id >= 0) this.close(id); else this.sweep(0.6); } }]); }
   closing() {
     const { app } = this, s = app.session.sim, g = s.game, best = playerOfGame(s), [h, v] = g.score, w = h === v ? null : s.teams[h > v ? 0 : 1];
     // (after a quick game the man who decided it stands on the page that follows)

@@ -1,7 +1,7 @@
 // How a man waits for the snap. Nobody at the line is a statue: weight goes from foot to foot, heads turn to whoever matters,
 // a linebacker points, a receiver pulls at his gloves, the quarterback looks the defense over and stamps a foot. And no two
 // men do it at the same time or in the same way. The animator reads the numbers in w and lays them over the stance.
-import { clamp01, damp, smoothstep, DEG, PI, TAU } from '../core/math.js';
+import { clamp01, smoothstep, toward, DEG, PI, TAU } from '../core/math.js';
 
 /**
  * What a stance allows. free: how far he may go over from one version of his stance to the other, feet included (a set offensive
@@ -45,7 +45,7 @@ export function takeStance(e, w, still) {
 function lift(w, foot, high, dur, more, goes) { w.foot = foot; w.footT = 0; w.high = high; w.dur = dur; w.more = more; w.goes = goes; w.fx = w.at[foot * 2]; w.fz = w.at[foot * 2 + 1]; }
 /** One tick. watching: somebody else already tells his head where to look. */
 export function stepWait(e, w, time, dt, watching) {
-  const h = w.habit; w.k = damp(w.k, h && !e.act && !e.body ? 1 : 0, h ? 4 : 12, dt); if (w.k < 0.002) { w.k = 0; w.arm = ''; w.armK = 0; w.footT = -1; w.yaw = w.tilt = w.hop = w.heel = 0; w.at.fill(0); if (!h) return; }
+  const h = w.habit; w.k = toward(w.k, h && !e.act && !e.body ? 1 : 0, h ? 4 : 12); if (w.k < 0.002) { w.k = 0; w.arm = ''; w.armK = 0; w.footT = -1; w.yaw = w.tilt = w.hop = w.heel = 0; w.at.fill(0); if (!h) return; }
   if (h) {
     w.left -= dt;
     if (w.left <= 0) { // the next thing comes into his head
@@ -62,11 +62,11 @@ export function stepWait(e, w, time, dt, watching) {
         }
       }
     }
-    w.mix = damp(w.mix, w.mixTo, 2.2, dt); const p = e.id * 1.7, on = h.sway * (e.engaged ? 0 : 1);
+    w.mix = toward(w.mix, w.mixTo, 2); const p = e.id * 1.7, on = h.sway * (e.engaged ? 0 : 1);
     w.x = on * (0.62 * Math.sin(time * 0.83 + p) + 0.38 * Math.sin(time * 1.91 + p * 2.3)); w.z = on * (0.60 * Math.sin(time * 0.67 + p * 1.9) + 0.40 * Math.sin(time * 1.53 + p * 0.7));
-    w.hop = damp(w.hop, w.hopTo, 3, dt); const beat = Math.sin(time * (9.4 + 3.4 * chance(e.id, 4)) + p); w.heel = w.hop * (0.10 + 0.12 * beat); w.y = -0.35 * Math.abs(w.x) + w.hop * (0.020 * beat - 0.004); // each in his own rhythm; the heels come up with him
+    w.hop = toward(w.hop, w.hopTo, 3); const beat = Math.sin(time * (9.4 + 3.4 * chance(e.id, 4)) + p); w.heel = w.hop * (0.10 + 0.12 * beat); w.y = -0.35 * Math.abs(w.x) + w.hop * (0.020 * beat - 0.004); // each in his own rhythm; the heels come up with him
   }
-  const look = watching ? 0 : 1; w.yaw = damp(w.yaw, w.yawTo * w.near * DEG * look, 6.5, dt); w.tilt = damp(w.tilt, w.tiltTo * DEG * look, 6.5, dt); w.nod = h && h.calls ? 0.07 * smoothstep(0.1, 0.5, Math.sin(time * 1.3 + e.id)) * Math.sin(time * 13) : 0; // his head goes with every word
+  const look = watching ? 0 : 1; w.yaw = toward(w.yaw, w.yawTo * w.near * DEG * look, 7); w.tilt = toward(w.tilt, w.tiltTo * DEG * look, 7); w.nod = h && h.calls ? 0.07 * smoothstep(0.1, 0.5, Math.sin(time * 1.3 + e.id)) * Math.sin(time * 13) : 0; // his head goes with every word
   if (w.arm) { const T = BUSINESS[w.arm]; w.armT += dt; w.armK = smoothstep(0, 0.28, w.armT) * (1 - smoothstep(T - 0.32, T, w.armT)); w.clap = w.arm === 'clap' ? Math.abs(Math.sin(clamp01((w.armT - 0.2) / 0.36) * TAU)) : Math.max(0, Math.sin(w.armT * 7)) * 0.35; if (w.armT > T) { w.arm = ''; w.armK = 0; } }
   if (w.footT >= 0) {
     w.footT += dt; const u = clamp01(w.footT / w.dur), i = w.foot * 2; if (w.goes) { const k = smoothstep(0.1, 0.9, u); w.at[i] = w.fx + (w.tx - w.fx) * k; w.at[i + 1] = w.fz + (w.tz - w.fz) * k; }

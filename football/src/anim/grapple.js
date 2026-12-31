@@ -4,7 +4,7 @@
 // Nothing here decides anything. It reads the engagement of src/sim/blocks.js (who gives ground, how good the grip is, the clash
 // of hands that has just happened) and turns it into weights that motion.js mixes. Both men read the same fight, so when one of them
 // wins ground the other one loses it in the same tick.
-import { clamp, clamp01, damp, lerp, smoothstep } from '../core/math.js';
+import { clamp, clamp01, hypot2, lerp, smoothstep, toward } from '../core/math.js';
 
 /** Per man. w: weight of each pose of a block; the names are poses of the motion library. */
 export const HOLDS = ['engage', 'half', 'push', 'anchor', 'beaten'];
@@ -22,7 +22,7 @@ const opponent = (e) => { const g = e.engaged, o = g.o === e ? g.d : g.o; return
  */
 export function stepBlockPose(e, a, dt, slips, rips) {
   const b = a.grapple, g0 = e.engaged, h = g0.lead || g0, o = opponent(e); if (!o || !h.d || !h.o) return 0;
-  const met = !b.on, fresh = met && a.engage < 0.05, rusher = g0.d === e, dx = h.d.p.x - h.o.p.x, dz = h.d.p.z - h.o.p.z, l = Math.hypot(dx, dz) || 1, vn = ((h.vx || 0) * dx + (h.vz || 0) * dz) / l, grip = h.grip ?? 0.5;
+  const met = !b.on, fresh = met && a.engage < 0.05, rusher = g0.d === e, dx = h.d.p.x - h.o.p.x, dz = h.d.p.z - h.o.p.z, l = hypot2(dx, dz) || 1, vn = ((h.vx || 0) * dx + (h.vz || 0) * dz) / l, grip = h.grip ?? 0.5;
   // who has the better of it, from the blocker's side; both see the same number
   let win = h.pass ? 0.9 * clamp(vn + 0.25, -1, 1) + 1.1 * (grip - 0.5) : 0.75 * vn + 1.1 * (grip - 0.42);
   if (h.burst > 0 && h.won) win -= 1.2;
@@ -37,11 +37,11 @@ export function stepBlockPose(e, a, dt, slips, rips) {
   else if (h.pass) { T[3] = clamp01(1.1 * back + 0.5 * clamp01(-win)); T[4] = clamp01(-1.7 * win - 0.85) * (1 - 0.3 * T[3]); T[3] *= 1 - T[4]; T[2] = clamp01(0.55 * win - 0.1) * (1 - T[3] - T[4]); T[0] = 1 - T[2] - T[3] - T[4]; }
   else { T[4] = clamp01(-1.2 * win - 0.4); T[2] = clamp01(0.82 + 0.4 * win) * (1 - T[4]); T[0] = 1 - T[2] - T[4]; }
   if (slips) { T[2] *= rips ? 0.4 : 0; T[1] *= 0.3; T[0] = 1 - T[1] - T[2] - T[3] - T[4]; }
-  const k = fresh ? 60 : slips ? 14 : 6.5; let ahead = 0, feet = 0, split = 0;
-  for (let i = 0; i < 5; i++) { b.w[i] = damp(b.w[i], T[i], k, dt); ahead += b.w[i] * AHEAD[i]; feet += b.w[i] * FEET[i]; split += b.w[i] * SPLIT[i]; }
-  const run = clamp01(1.7 - Math.hypot(e.v.x, e.v.z) / 4); feet *= run; split *= run; // carried along at a run his feet stay under him
-  b.win = damp(b.win, win, fresh ? 60 : 5, dt); b.ahead = ahead; b.feet = damp(b.feet, feet, 7, dt); b.split = damp(b.split, split, 6, dt); b.wide = damp(b.wide, h.pass ? 0 : 0.055, 6, dt);
-  b.outer = damp(b.outer, rusher ? smoothstep(-0.2, 0.35, -b.win) : smoothstep(0.1, -0.5, b.win), k, dt);
+  const k = fresh ? 60 : slips ? 14 : 7; let ahead = 0, feet = 0, split = 0;
+  for (let i = 0; i < 5; i++) { b.w[i] = toward(b.w[i], T[i], k); ahead += b.w[i] * AHEAD[i]; feet += b.w[i] * FEET[i]; split += b.w[i] * SPLIT[i]; }
+  const run = clamp01(1.7 - hypot2(e.v.x, e.v.z) / 4); feet *= run; split *= run; // carried along at a run his feet stay under him
+  b.win = toward(b.win, win, fresh ? 60 : 5); b.ahead = ahead; b.feet = toward(b.feet, feet, 7); b.split = toward(b.split, split, 6); b.wide = toward(b.wide, h.pass ? 0 : 0.055, 6);
+  b.outer = toward(b.outer, rusher ? smoothstep(-0.2, 0.35, -b.win) : smoothstep(0.1, -0.5, b.win), k);
   // the shoulders work: turned against each other, dipping with every push
   const s = a.time * (rusher ? 4.3 : 3.7) + e.id * 2.1; b.yaw = 0.10 * Math.sin(s) + 0.05 * Math.sin(s * 1.9 + 2); b.pitch = 0.045 * Math.sin(s * 1.33 + 1); b.roll = 0.05 * Math.sin(s * 0.83 + 4);
   trade(b, h, rusher, dt);
@@ -49,7 +49,7 @@ export function stepBlockPose(e, a, dt, slips, rips) {
   if (h.clash !== undefined && h.clash !== b.said) { b.said = h.clash; b.stun = 0.30; } b.stun = Math.max(0, b.stun - dt);
   // between the breastplates: arm's length when the blocker has him locked out, nothing when he is run over
   const his = o.anim && o.engaged ? o.anim.grapple.ahead : 0.25, w = rusher ? -b.win : b.win, room = h.pass ? lerp(0.32, 0.56, smoothstep(-0.7, 0.4, w)) : lerp(0.30, 0.42, smoothstep(-0.2, 0.9, Math.abs(w)));
-  return clamp((room + ahead + his - Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z)) * 0.5, -0.04, 0.36);
+  return clamp((room + ahead + his - hypot2(o.p.x - e.p.x, o.p.z - e.p.z)) * 0.5, -0.04, 0.36);
 }
 const pulse = (t, a, b, c, d) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t)), put = (b, s, k, x, y, z) => { const i = s * 3; b.arm[s] = k; b.at[i] = x; b.at[i + 1] = y; b.at[i + 2] = z; };
 /**
@@ -80,16 +80,16 @@ function trade(b, h, rusher, dt) {
  * pads would meet; he comes in with his hips under him instead of diving at him head first, one shoulder ahead if he is the one who wants to get past. T: seconds left.
  */
 export function stepApproach(e, a, o, T, dt) {
-  const b = a.grapple, x = o.p.x - e.p.x, z = o.p.z - e.p.z, D = Math.hypot(x, z) || 1, across = (x * Math.cos(e.yaw) - z * Math.sin(e.yaw)) / D, blocks = !!e.block && e.block.on === o.id, pass = blocks && e.block.kind === 'pass', out = 1 - smoothstep(0.06, 0.20, T); b.on = false;
+  const b = a.grapple, x = o.p.x - e.p.x, z = o.p.z - e.p.z, D = hypot2(x, z) || 1, across = (x * Math.cos(e.yaw) - z * Math.sin(e.yaw)) / D, blocks = !!e.block && e.block.on === o.id, pass = blocks && e.block.kind === 'pass', out = 1 - smoothstep(0.06, 0.20, T); b.on = false;
   if (a.clash < 0.1 || Math.abs(across) > 0.25) b.side = blocks ? a.wait.near < 0 ? -1 : 1 : across > 0 ? -1 : 1; // (he goes in with the shoulder that is next to the man)
-  const w = t5; w.fill(0); if (blocks) { w[2] = pass ? 0 : 0.7; w[0] = 1 - w[2]; } else { w[1] = 0.55; w[0] = 0.45; } let ahead = 0; const k = a.engage < 0.05 ? 60 : 14; for (let i = 0; i < 5; i++) { b.w[i] = damp(b.w[i], w[i], k, dt); ahead += b.w[i] * AHEAD[i]; }
-  b.ahead = ahead; b.win = damp(b.win, 0, 9, dt); b.outer = damp(b.outer, blocks ? 0 : 0.5, 9, dt); b.feet = damp(b.feet, 0, 7, dt); b.split = damp(b.split, 0, 7, dt); b.wide = damp(b.wide, 0, 6, dt); b.push = b.nod = 0; b.t = 9; b.stun = 0; b.said = 0;
+  const w = t5; w.fill(0); if (blocks) { w[2] = pass ? 0 : 0.7; w[0] = 1 - w[2]; } else { w[1] = 0.55; w[0] = 0.45; } let ahead = 0; const k = a.engage < 0.05 ? 60 : 14; for (let i = 0; i < 5; i++) { b.w[i] = toward(b.w[i], w[i], k); ahead += b.w[i] * AHEAD[i]; }
+  b.ahead = ahead; b.win = toward(b.win, 0, 9); b.outer = toward(b.outer, blocks ? 0 : 0.5, 9); b.feet = toward(b.feet, 0, 7); b.split = toward(b.split, 0, 7); b.wide = toward(b.wide, 0, 6); b.push = b.nod = 0; b.t = 9; b.stun = 0; b.said = 0;
   for (let s = 0; s < 2; s++) put(b, s, 1 - out, s ? -0.19 : 0.19, -0.27, 0.13);
   const his = o.anim && o.anim.clash > 0.3 || o.engaged ? o.anim.grapple.ahead : 0.25; return clamp((0.34 + ahead + his - D) * 0.5, -0.04, 0.30);
 }
 
 /** What of it is left once he is out of the block fades by itself. */
-export function restBlockPose(a, dt) { const b = a.grapple; b.on = false; b.arm[0] = b.arm[1] = 0; b.push = b.nod = 0; b.t = 9; b.feet = damp(b.feet, 0, 7, dt); b.split = damp(b.split, 0, 7, dt); b.wide = damp(b.wide, 0, 6, dt); b.stun = 0; b.said = 0; }
+export function restBlockPose(a, dt) { const b = a.grapple; b.on = false; b.arm[0] = b.arm[1] = 0; b.push = b.nod = 0; b.t = 9; b.feet = toward(b.feet, 0, 7); b.split = toward(b.split, 0, 7); b.wide = toward(b.wide, 0, 6); b.stun = 0; b.said = 0; }
 
 /** How firmly hand s (0 left) holds right now, 0..1: a hand that is thrown in again is off him for a moment. */
 export function handHolds(a, s) { const b = a.grapple; if (b.stun <= 0) return 1; const t = 0.30 - b.stun - (s === 0) * (b.side > 0 ? 0 : 0.05) - (s === 1) * (b.side > 0 ? 0.05 : 0); return t < 0 ? 1 : t < 0.12 ? 0.15 : 1; }

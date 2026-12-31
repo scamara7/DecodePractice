@@ -3,9 +3,9 @@
 // A limb is a hinge: the upper and the lower bone always bend in one plane, and both bones take
 // their twist from that plane. That is what keeps knees and elbows from wringing or popping.
 import { OFFSET, B } from './skeleton.js';
-import { qConj, qFromAxes, qMul } from '../core/math.js';
+import { hypot3, qConj, qFromAxes, qMul } from '../core/math.js';
 
-const len = (b) => Math.hypot(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
+const len = (b) => hypot3(OFFSET[b * 3], OFFSET[b * 3 + 1], OFFSET[b * 3 + 2]);
 
 /** Quaternion of the frame whose x axis is d and whose y axis is h made square to d. */
 function frame(out, o, dx, dy, dz, hx, hy, hz) {

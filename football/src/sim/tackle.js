@@ -412,6 +412,17 @@ function limpArms(b, e) {
   for (const j of [JOINT.shoulderL, JOINT.shoulderR, JOINT.elbowL, JOINT.elbowR]) { const mine = e.hasBall && (j === JOINT.shoulderL || j === JOINT.elbowL) === (e.ai.ballArm === 'L'); if (!mine) b.want[j] = b.grips.length ? 0.22 : 0.05; }
 }
 
+const LEGS = [PART.pelvis, PART.thighL, PART.thighR, PART.shinL, PART.shinR], FOLD = [JOINT.waist, JOINT.hipL, JOINT.hipR];
+/**
+ * Nobody balances on his helmet or his shoulders, on the grass or on another man: his back and his hips give way, and he goes over
+ * on the side to which his legs were swinging. In the air nothing helps him.
+ */
+function topple(b, dt) {
+  const { X, V } = b, up = X[1] - X[4]; b.borne = b.vel.y - b.vy > -4 * dt ? 0.08 : b.borne - dt; b.vy = b.vel.y; if (up < 0) b.goes = null; if (up < 0.1 || b.borne <= 0) return;
+  if (!b.goes) { const x = 2 * (X[0] - X[3]) + 0.3 * (V[0] - V[3]), z = 2 * (X[2] - X[5]) + 0.3 * (V[2] - V[5]), l = hypot2(x, z) || 1; b.goes = { x: x / l, z: z / l }; }
+  for (const i of LEGS) { V[i * 3] += b.goes.x * 14 * dt; V[i * 3 + 2] += b.goes.z * 14 * dt; } for (const j of FOLD) b.want[j] = Math.min(b.want[j], 0.12);
+}
+
 const active = [], ghosts = [], SHINS = [PART.shinL * 3 + 1, PART.shinR * 3 + 1];
 function bodies(sim, dt) {
   active.length = ghosts.length = 0; for (const e of sim.players) if (e.body && e.onField) active.push(e.body);
@@ -427,6 +438,7 @@ function bodies(sim, dt) {
     if (!b.over && b.X[1] - b.X[4] > 0.18 && b.com.y > 0.45) { const X = b.X; if (X[1] - X[4] > 0.27 || Math.min(X[SHINS[0]], X[SHINS[1]]) > X[4] + 0.35) { b.over = true; nameFlip(sim, e); } }   // his hips are over his chest and his legs over both: he stands on his head in the air
     if (b.daze > 0 && (b.daze -= dt) <= 0) { if (b.down) b.sorted = false; else brace(b, e); } // for a moment he is a doll, then he remembers the ground
     if (!b.sorted && b.down) { b.sorted = true; b.relax(0.32); limpArms(b, e); }          // the ground took over
+    topple(b, dt);
     if (e.hasBall && !sim.play.dead) {
       const at = e.p.z * (e.team === sim.play.offTeam ? sim.play.dir : -sim.play.dir); if (e.best === undefined || at > e.best) e.best = at; e.stall = at < e.best - 0.15 ? (e.stall || 0) + dt : 0;
       // on the grass, or held up by so many men that nothing goes forward any more

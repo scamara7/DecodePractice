@@ -96,6 +96,7 @@ external. Outcomes come from momentum, leverage and grip, never from a scripted 
 big hit throws a man, not who wins it.
 
 When `player.body` is set, `player.body.W` holds the world pose (same layout as `fk`) and overrides animation.
+A man who comes down upside down goes over at once (`topple` in `tackle.js`): nobody balances on his helmet.
 `poseWorld(player, W)` in `src/anim/motion.js` returns whichever applies: renderers call only that.
 
 ## Movement (src/anim/)

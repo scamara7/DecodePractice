@@ -29,7 +29,7 @@ const TEMPO = {
 }, TOP = 0.12, THUMP = 0.22; // it stands at the top for a blink; from the line in the middle to the foot
 const tempo = (kind) => (isPlace(kind) ? TEMPO.place : kind === 'punt' ? TEMPO.punt : TEMPO.free);
 const TURN = { fieldgoal: 0.17, pat: 0.17, punt: 0.40, kickoff: 0.36, safetykick: 0.36, onside: 0.62 };
-const SWEEP = { rookie: 1.25, easy: 1.25, pro: 1, hard: 0.86, allpro: 0.86, legend: 0.74 };
+const SWEEP = { rookie: 1.25, pro: 1, allpro: 0.86, real: 0.74 };
 const _q = {}, _l = {}, _a = {};
 
 export const aOf = (g, z) => 50 + z * g.sim.play.dir / YD;       // yards from the kicking team's own goal line

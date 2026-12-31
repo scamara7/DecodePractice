@@ -1,5 +1,5 @@
 // Blocking brains: pass protection, run blocks, and anyone who becomes a blocker for a man with the ball.
-import { clamp, hypot2 } from '../../core/math.js';
+import { clamp, hypot2, lerp } from '../../core/math.js';
 import { YD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes, intercept, skirt } from './common.js';
 import { handOver } from '../../sim/blocks.js';
@@ -39,7 +39,9 @@ function protect(sim, e, r, qb) {
   const play = sim.play, dir = play.dir, S = qb.ai.set || qb.p, sx = (S.x + qb.p.x) / 2, sz = (S.z + qb.p.z) / 2, late = hypot2(r.p.x - sx, r.p.z - sz) < hypot2(e.p.x - sx, e.p.z - sz) - 0.2;
   const ahead = late ? 0.42 : 0.26, rx = r.p.x + r.v.x * ahead, rz = r.p.z + r.v.z * ahead, dx = sx - rx, dz = sz - rz, d = hypot2(dx, dz) || 1, gap = Math.min(0.85, d * 0.4), x = rx + dx / d * gap, z = rz + dz / d * gap;
   const out = e.slot === 'LT' || e.slot === 'RT' ? clamp((Math.abs(r.p.x - play.ballX) / YD - 3.4) / 1.8, 0, 1) : 0, first = Math.min(1.0 + 1.3 * out, 0.9 + play.t * 3.4) * YD, fire = play.off.pa && play.t < 0.8 - 0.55 * out && !late, depth = fire ? -0.35 * YD : clamp((z - play.losZ) * dir, late ? -10 * YD : -(4.4 + 2.6 * out) * YD, -first); if (fire) e.cmd.low = 0.6; // a run fake: he comes off the ball first
-  seek(e, x, play.losZ + dir * depth, late ? 99 : 4.9, { stop: !late, yaw: late ? null : yawTo(e, r.p.x, r.p.z) });
+  // somebody who is still on his way is met where he will cross that depth: the way he runs, and from far away the way to the passer. Out where he is now, he goes past on the inside
+  const zz = play.losZ + dir * depth, far = (r.p.z - zz) * dir, xx = late || far < 0.4 ? x : lerp(r.p.x + r.v.x * Math.min(0.9, far / Math.max(2.5, -r.v.z * dir)), lerp(r.p.x, sx, clamp(far / Math.max(0.5, (r.p.z - sz) * dir), 0, 0.75)), clamp((far - 1.8) / 2.2, 0, 0.85));
+  seek(e, xx, zz, late ? 99 : 4.9, { stop: !late, yaw: late ? null : yawTo(e, r.p.x, r.p.z) });
   eyes(e, r.p.x, 1.4, r.p.z);
 }
 function nearestRusher(sim, e, qb) {

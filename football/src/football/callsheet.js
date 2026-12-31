@@ -5,7 +5,7 @@
 // passes off a run fake, a tenth of them screens; Cover 3 most of all, then Cover 1, Quarters and Cover 2, a blitz on
 // every fourth pass or so.
 import { clamp, clamp01, lerp } from '../core/math.js';
-import { OFFENSE, OFF, DEFENSE, DEF, FORMATIONS } from './playbook/index.js';
+import { OFFENSE, OFF, DEFENSE, DEF, FORMATIONS, VERSUS } from './playbook/index.js';
 import { tendencyOf } from './tendencies.js';
 
 /** The moment as a coach sees it. */
@@ -59,19 +59,29 @@ export function callOffense(g) {
   return g.sim.rng.game.weighted(list, list.map((x) => x.w * (last.includes(x.play.id) ? 0.35 : 1))).play;  // nobody runs the same play three times in a row
 }
 
+/**
+ * They remember. How sure the defense is of a play when it comes once more: 0 it is new to them, 1 they are waiting for it. What came lately
+ * counts most. Three times in a short while is enough for a professional; the beginner's opponent needs four, the best ones two.
+ */
+const MEMORY = { rookie: 4, pro: 3, allpro: 2.5, real: 2 };
+export function known(g, id) {
+  const rows = g.box ? g.box.plays.filter((r) => r.team === g.possession && r.kind !== 'special').slice(-12) : []; let n = 0;
+  rows.forEach((r, i) => { if (r.off === id) n += Math.min(1, 1.2 - 0.08 * (rows.length - i)); }); return clamp01((n + 1.4 - (MEMORY[g.sim.settings.difficulty] ?? 3)) / 1.4);
+}
 /** What the offense has done lately, as far as the defense can see: share of runs and of deep throws. */
 function shown(g) {
   const rows = g.box ? g.box.plays.filter((r) => r.team === g.possession && r.kind !== 'special').slice(-16) : []; let run = 0, deep = 0, n = 0; for (const r of rows) { n++; if (r.kind === 'run') run++; else if ((r.air ?? 0) > 17) deep++; }
   return { run: (run + 4) / (n + 8.5), deep: (deep + 1) / (n + 10) };
 }
 export function rankDefense(g) {
-  const s = situation(g), T = tendencyOf(g.sim.teams[1 - g.possession].id), h = shown(g), long = clamp01((s.toGo - 5) / 5) * (s.down >= 3 ? 1 : s.down === 2 ? 0.4 : 0), short = clamp01((3 - s.toGo) / 2) * (s.down >= 2 ? 1 : 0), red = clamp01((14 - s.goal) / 8), last = s.half && s.left < 45 && s.goal > 35 || s.half && s.lead < 0 && s.lead > -9 && s.left < 60 && s.quarter >= 4 && s.goal > 30;
+  const s = situation(g), T = tendencyOf(g.sim.teams[1 - g.possession].id), h = shown(g), long = clamp01((s.toGo - 5) / 5) * (s.down >= 3 ? 1 : s.down === 2 ? 0.4 : 0), short = clamp01((3 - s.toGo) / 2) * (s.down >= 2 ? 1 : 0), red = clamp01((14 - s.goal) / 8), last = s.half && s.left < 45 && s.goal > 35 || s.half && s.lead < 0 && s.lead > -9 && s.left < 60 && s.quarter >= 4 && s.goal > 30, habits = OFFENSE.map((p) => ({ p, k: known(g, p.id) })).filter((x) => x.k > 0);
   return DEFENSE.map((d) => {
     let w = d.w * (T.def[d.id] ?? 1);
     if (d.id === 'goal') w = s.goal <= 2.6 ? 9 : s.toGo <= 1.2 && s.down >= 3 ? 3 : 0; else if (d.id === 'prevent') w = last ? 14 : 0; else if (d.id === 'drop8') w = s.down >= 3 && s.toGo >= 8 ? 1.0 : 0;
     else if (s.goal <= 2.6) w *= d.group === 'Man' ? 0.8 : d.id === 'zero' ? 2 : 0.15;
     if (d.group === 'Pressure') w *= lerp(1, 1.7, long) * lerp(1, 1.3, short); if (d.group === 'Man') w *= lerp(1, 1.5, Math.max(short, red)); if (d.id === 'c2man') w *= lerp(1, 4, long);
     if (d.shell === 2 && d.group !== 'Man') w *= lerp(1, 0.55, short) * lerp(1.25, 0.8, clamp01((h.run - 0.3) / 0.35)) * lerp(0.9, 1.4, clamp01(h.deep * 4)); if (d.id === 'c3sky' || d.id === 'c1') w *= lerp(0.8, 1.35, clamp01((h.run - 0.3) / 0.35));
+    for (const { p, k } of habits) w *= lerp(1, VERSUS[p.id]?.[1].includes(d.id) ? 3.5 : VERSUS[p.id]?.[0].includes(d.id) ? 0.25 : 1, k);          // the calls that stop what they keep seeing
     if (d.id === 'zero') w *= s.toGo > 12 ? 0.3 : 1; if (last && d.id !== 'prevent') w *= d.group === 'Pressure' ? 0.3 : 0.7;
     return { call: d, w };
   }).filter((x) => x.w > 0);

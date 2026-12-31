@@ -92,9 +92,9 @@ export const OFFENSE = [
   P('mills', 'Mills', 'Shots', 'gunDoubles', { X: 'post', H: 'dig', Y: 'drag', Z: 'comeback', RB: 'check' }, ['H', 'X', 'Y', 'Z', 'RB'],
     { drop: 'seven', w: 1.2, tip: 'If the safety steps up on the dig, throw the post over his head. If he stays, take the dig.' }),
   P('verts', 'Four Verticals', 'Shots', 'gunDoubles', { X: 'go', H: 'seam', Y: 'seam', Z: 'go', RB: 'check' }, ['H', 'Y', 'X', 'Z', 'RB'],
-    { drop: 'seven', w: 1.1, tip: 'Hold the deep safety with your eyes, then throw the seam away from him.' }),
+    { w: 1.1, tip: 'Hold the deep safety with your eyes, then throw the seam away from him.' }),
   P('tverts', 'Trips Verticals', 'Shots', 'gunTrips', { X: 'comeback', Y: 'bender', H: 'seam', Z: 'go', RB: 'check' }, ['H', 'Y', 'X', 'Z', 'RB'],
-    { drop: 'seven', w: 0.8, tip: 'Three go up one side and the inside man bends across. The middle safety cannot be everywhere.' }),
+    { w: 0.8, tip: 'Three go up one side and the inside man bends across. The middle safety cannot be everywhere.' }),
   P('sluggo', 'Sluggo', 'Shots', 'gunDoubles', { X: 'sluggo', H: 'stick', Y: 'over', Z: 'curl', RB: 'check' }, ['X', 'Y', 'H', 'Z', 'RB'],
     { drop: 'seven', w: 0.6, tip: 'Slant, and go. It works when they have already been hurt by the slant.' }),
   P('postwheel', 'Post Wheel', 'Shots', 'gunTrips', { X: 'dig', Y: 'drag', H: 'slotWheel', Z: 'post', RB: 'check' }, ['H', 'X', 'Y', 'Z', 'RB'],
@@ -107,3 +107,9 @@ export const OFFENSE = [
     { drop: 'three', pa: { scheme: 'power', hole: 3.0 }, tip: 'They see the same run they have to stop, and the fullback runs right past them into the flat.' }),
 ];
 export const OFF = Object.fromEntries(OFFENSE.map((p) => [p.id, p]));
+/**
+ * Against which calls a play is good, and against which it is not: [good, bad]. Not an opinion, but what tools/matrix.mjs measured, thirty plays a pair.
+ * The headset uses it, and so does a defense that has seen a play too often (callsheet.js).
+ */
+export const VERSUS = {
+};

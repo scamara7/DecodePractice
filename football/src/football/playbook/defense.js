@@ -161,8 +161,8 @@ export function alignDefense(call, off, { roomL = 26, roomR = 26 } = {}) {
     if (slot === 'MLB' && man[slot] !== 'RB' && a.d > -3) put(slot, a.u - Math.sign(a.u || 1) * 1.2, 4.6, 'lb');
   }
   // the safety who comes down rolls away from the nickel, so that both sides have a curl and flat defender. When the nickel
-  // rushes, he takes his place
-  if (!two && plan.SS?.do === 'zone' && !ZONES[plan.SS.zone].deep) put('SS', (plan.NB?.do === 'rush' ? nbSide * 8.2 : -nbSide * 6.8), 8.5, 'safety');
+  // rushes, he takes his place. Three receivers on one side: he goes there too, or two of them block for the third
+  const three = Math.max(cnt.L.length, cnt.R.length) >= 3; if (!two && plan.SS?.do === 'zone' && !ZONES[plan.SS.zone].deep) put('SS', plan.NB?.do === 'rush' ? nbSide * 8.2 : three ? strong * 5.4 : -nbSide * 6.8, three ? 7.5 : 8.5, 'safety');
   for (const slot in out) { const a = plan[slot] || rush(0); out[slot].assign = a.do === 'man' ? { do: 'man', on: man[slot] } : { ...a }; }
   // men who come from behind the line rush on the side they stand on
   for (const slot of ['NB', 'SS', 'FS']) { const a = out[slot].assign; if (a.do === 'rush' && Math.abs(a.gap) > 1.5) a.gap = Math.abs(a.gap) * (Math.sign(out[slot].u) || 1); }

@@ -17,6 +17,7 @@ export function makeEntity(id, team, entry) {
 
     state: 'up', stateT: 0,
     act: null, stance: null, flank: 0,                // which side of his own ball he lines up on: 1 right, -1 left
+    rise: null, lies: null,                           // on his way up from the grass, and how he lay there (rise.js)
     cue: '',                                          // something only the picture needs: the snap out of the centre's hand, the catch in the gun
     cut: false,                                       // he was just put somewhere: nothing of how he stood before is seen any more
     engaged: null,
@@ -43,7 +44,7 @@ export function resetForPlay(e) {
   e.cmd.x = e.cmd.z = 0; e.cmd.yaw = null; e.cmd.sprint = 0;
   e.look.w = 0; e.hands.L.w = e.hands.R.w = 0;
   e.state = 'up'; e.stateT = 0; e.act = null; e.engaged = null; e.hasBall = false; e.body = null;
-  e.hold = null; e.ghost = null; e.save = null; e.jar = null; if (e.holds) e.holds.length = 0; e.lunge = null; e.touched = undefined; e.touchedBy = -1; e.fellBy = -1; e.over = -1; e.stuck = 0; e.best = undefined; e.gripped = 0; e.free = 1; e.hurry = 0; e.flat = e.belly = false; if (e.tip) e.tip.x = e.tip.z = e.tipV.x = e.tipV.z = 0;
+  e.hold = null; e.ghost = null; e.save = null; e.jar = null; if (e.holds) e.holds.length = 0; e.lunge = null; e.touched = undefined; e.touchedBy = -1; e.fellBy = -1; e.over = -1; e.stuck = 0; e.best = undefined; e.gripped = 0; e.free = 1; e.hurry = 0; e.flat = e.belly = false; e.rise = e.lies = null; if (e.tip) e.tip.x = e.tip.z = e.tipV.x = e.tipV.z = 0;
   e.ai = {}; e.assign = null; e.stance = null;
 }
 

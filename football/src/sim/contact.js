@@ -1,6 +1,7 @@
 // Who touches whom this tick, in order: blocks, bodies that overlap, tackles.
 import { stepBlocks } from './blocks.js';
-import { stepTackles } from './tackle.js';
+import { drawn, stepTackles } from './tackle.js';
+import { makeRoom } from './ground.js';
 import { slipped } from './timing.js';
 import { clamp01 } from '../core/math.js';
 
@@ -9,6 +10,7 @@ export function stepContact(sim, dt) {
   if (sim.play.snapped) stepBlocks(sim, dt);
   separate(sim, dt);
   stepTackles(sim, dt);
+  makeRoom(sim, dt, drawn);
   if (sim.animate && sim.play.snapped) { mesh(sim); palm(sim); }
 }
 

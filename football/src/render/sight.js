@@ -1,7 +1,8 @@
 // Nobody stands in the lens. The cameras of the live game stand close behind one man, so somebody else is for ever about to walk
 // between: the passer who has just handed the ball over, a blocker, the referee. Two answers, and the first one is a cameraman's:
-// go round him (round, used by the shots). The second is for what is left over: he lets the light through (veil, a share of his
-// pixels in a fine pattern, src/render/athlete.js), quickly, and is solid again as soon as he is out of the way.
+// go round him (round, used by the shots). The second is for what is left over: he is taken out of the picture (veil). There or gone,
+// never half: a glass man beside the runner looks like a broken picture. Only on the way from the one to the other, for five or six
+// pictures, does he let the light through (a share of his pixels in a fine pattern, src/render/athlete.js).
 import { clamp, clamp01, smooth, DEG } from '../core/math.js';
 import { FIELD } from '../core/units.js';
 
@@ -14,7 +15,7 @@ function blocks(ex, ey, ez, tx, ty, tz, x, z, h, arm) {
 }
 
 export class Sight {
-  constructor(n) { this.veil = new Float32Array(n); this.long = new Float32Array(n); this.turn = 0; this.side = 0.5; }
+  constructor(n) { this.veil = new Float32Array(n); this.long = new Float32Array(n); this.rest = new Float32Array(n); this.turn = 0; this.side = 0.5; }
 
   /**
    * How far to turn round `r`, and where in its room the lens stands (0..1, the shots call it hx), so that nobody is in the way: the
@@ -35,22 +36,30 @@ export class Sight {
     this.turn = turn; this.side = side; return this;
   }
 
-  /** Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody, off: not there, busy: a blocker or held by one, crew: an official or somebody from the sideline, whom nobody misses: he is there or he is not, idle: the passer whose work is done, the same. over: the whistle has gone, and a crowd around a man on the ground is what there is to see. alone: he has scored, and nobody may stand before him. down: he has been tackled: whoever lies on him belongs to the picture, whoever stands before him does not. */
+  /**
+   * Once per picture, when the camera stands where it stands. see: the men who have to be seen, the first is the one the shot is about. all: everybody,
+   * off: not there, busy: a blocker or held by one, foe: he wants to bring him down, crew: an official or somebody from the sideline, whom nobody misses,
+   * idle: the passer whose work is done, the same. over: the whistle has gone, and a crowd around a man on the ground is what the picture shows (down:
+   * the man lies, whoever stands before him goes at once). alone: nobody at all may stand in front.
+   */
   update(dt, on, over, eye, yaw, see, all, fresh, alone = false, down = false) {
-    const { veil, long } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? clamp(Math.hypot(a.x - eye.x, a.z - eye.z), 3, 9) : 1;
+    const { veil, long, rest } = this, sx = Math.sin(yaw), sz = Math.cos(yaw), a = see[0], far = on && a ? clamp(Math.hypot(a.x - eye.x, a.z - eye.z), 3, 9) : 1, deepA = a ? (a.x - eye.x) * sx + (a.z - eye.z) * sz : 0;
     for (let i = 0; i < veil.length; i++) {
-      const m = all[i]; let want = 0, hides = 0; const by = down && m && m.y > 0.7;
+      const m = all[i], gone = veil[i] > 0.5; let want = 0, hides = 0; const by = down && m && m.y > 0.7;
       if (on && a && m && !m.off) {
         const x = m.x - eye.x, z = m.z - eye.z, deep = x * sx + z * sz, d = Math.hypot(x, z); let mine = false;
         for (const t of see) { if (t && (t.x - m.x) * (t.x - m.x) + (t.z - m.z) * (t.z - m.z) < 0.01) mine = true; }
         if (!mine && deep > -0.6) {
           if (!over || alone || by) for (const t of see) if (t) hides = Math.max(hides, blocks(eye.x, eye.y, eye.z, t.x, Math.max(0.35, t.y * 0.9), t.z, m.x, m.z, m.y * 2 + 0.22, alone || m.busy ? 0.25 : 0.95)); // (to his hips: a crouching blocker right before him hides him too)
-          // Glass men look like a mistake: whoever is not needed is there or he is not, and the others get a moment to pass by first.
-          if (hides > (m.crew && veil[i] > 0.5 ? 0.03 : 0.1)) want = alone || by || m.crew || d < far * 0.68 ? 1 : m.idle ? (hides > 0.3 && long[i] > 0.12 || veil[i] > 0.5 ? 1 : 0) : long[i] > 0.28 || veil[i] > 0.05 ? 0.74 * hides : 0;
-          if (d < far * ((over ? 0.5 : 0.4) + (veil[i] > 0.5 ? 0.08 : 0))) want = 1; // so close to the glass that he would fill it: gone or there, never half
+          const lens = d < far * ((over ? 0.5 : 0.4) + (gone ? 0.08 : 0)); // so close to the glass that he would fill it
+          if (alone || by || m.crew) want = lens || hides > (gone ? 0.03 : 0.1) ? 1 : 0;
+          // Gone: until he has been out of the way for a moment, so that nobody flickers; the passer who has handed the ball over until the runner has left him behind.
+          else if (gone) want = lens || hides > 0.03 || rest[i] < 0.2 || m.idle && deep < deepA + 0.3 ? 1 : 0;
+          // There: until he has hidden him for a sixth of a second (most only pass by). Whoever is about to hit him stays, or the blow would come from nowhere.
+          else want = lens || !(m.foe && Math.hypot(m.x - a.x, m.z - a.z) < 2.2) && (m.idle ? hides > 0.15 : hides > 0.35 && long[i] > 0.15) ? 1 : 0;
         }
       }
-      long[i] = fresh ? 0 : hides > 0.1 ? long[i] + dt : Math.max(0, long[i] - 2 * dt); const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -dt * (over ? 9 : 4.5), dt * (over ? 18 : 9)); // gone in a tenth of a second, and after the whistle in half of that
+      long[i] = fresh ? 0 : hides > 0.1 ? long[i] + dt : Math.max(0, long[i] - 2 * dt); rest[i] = fresh || hides > 0.03 ? 0 : rest[i] + dt; const v = veil[i]; veil[i] = fresh ? want : v + clamp(want - v, -12 * dt, dt * (over ? 18 : 12)); // within a twelfth of a second
     }
   }
 }

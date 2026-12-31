@@ -11,7 +11,7 @@ export const START = {
  "src/anim/skeleton.js": 3246,
  "src/anim/waiting.js": 9022,
  "src/app/airtime.js": 5755,
- "src/app/app.js": 36292,
+ "src/app/app.js": 36312,
  "src/app/cards.js": 10786,
  "src/app/career.js": 16100,
  "src/app/challenges.js": 5122,

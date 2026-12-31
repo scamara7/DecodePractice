@@ -41,9 +41,11 @@ const GRASS = FIELD.HALF_W - 2.5; // after the whistle the lens stays this side 
 const BIG = (c) => !TALL(c) && !c.thumbs; // a television: low and close behind them, the far stand in the picture
 const F = new Framing(), HEADINGS = 29, STEP = 3 * DEG, COST = new Float64Array(HEADINGS), heading = (i) => (i - (HEADINGS - 1) / 2) * STEP; // the headings the passing camera chooses from
 /** From how far off a man at play takes up that share of the height of the picture, metres: bent a little, and seen from above. The shots say how large he is to be, not where the camera stands. */
+const UP = [0.66, 0.40, 0.50]; // how steeply the camera looks down on a man who has been tackled (rad): upright, wide, phone held sideways
 const stand = (fov, share) => 0.8 / (Math.tan(fov * DEG / 2) * share);
 /** The closest camera for the men in F, looking along yaw and pitch, through the lens as it is now (it may still be on its way). near, far: metres from the first of them. v: how fast he moves. depth: the point the rig is hung on is no further in front of the lens than that. */
 function hold(c, s, yaw, pitch, fov, near, far, w, v = ZERO, opt = {}) {
+  const down = c.over && !c.kick && c.carrier && c.carrier.y < 0.72 ? 1 : 0; s.rise = s.fresh ? 0 : damp(s.rise || 0, down, 5, s.dt); if (s.rise > 0.001) pitch = lerp(pitch, -by(c, ...UP), smooth(s.rise)); // the whistle: he lies there and the others stand round him, so the camera goes up and looks over them
   const back = room(F.a[0], F.a[2], yaw, pitch); if (opt.most > back) opt.most = Math.max(back, near * s.zoom); const o = F.solve(yaw, pitch, Math.tan((s.fresh ? fov : s.fov) * DEG / 2), c.aspect, near * s.zoom, Math.max(Math.min(far, back), near * s.zoom), opt), D = Math.min(o.d, opt.depth ?? 99), k = Math.cos(pitch) * D;
   out(o.x, o.y, o.z, o.x + Math.sin(yaw) * k, o.y + Math.sin(pitch) * D, o.z + Math.cos(yaw) * k, fov, w, v.x, v.z); O.on = 1; O.rush = s.fresh ? 0 : lost(s, F.a[0], F.a[2], c.aspect); return O;
 }
@@ -132,7 +134,7 @@ const SHOTS = {
     const G = glass(c), r = c.carrier || c.ball, d = c.runDir || c.dir, v = c.carrierV || ZERO, sp = Math.hypot(v.x, v.z), open = openField(c, s, r, d), fast = clamp01((sp - 2) / 7), free = open * fast, fov = by(c, 64, 46, 49) + fast * 7, t = Math.tan((s.fresh ? fov : s.fov) * DEG / 2);
     const turn = clamp(Math.atan2(v.x, Math.max(2.5, v.z * d + 2)) * (0.25 + 0.25 * open), -0.42, 0.42) * fast, head = d > 0 ? turn : Math.PI - turn, side = clamp((v.z * Math.sin(head) - v.x * Math.cos(head)) / 9, -1, 1); // how fast he runs to the right of the picture
     const alone = open > 0.75 && !c.rivals.length ? 1 : 0, gone = s.gone = s.fresh ? 0 : damp(s.gone || 0, alone, alone ? 1.1 : 3, s.dt); // nobody left before him: the camera falls back and lies down, and the end zone comes
-    s.lean = s.fresh ? side : damp(s.lean || 0, side, 3, s.dt); const D = s.fresh ? stand(fov, by(c, 0.19, 0.30)) : s.dist, w = G.low, S = s.sight.round(c.men, r, head, D, s.fresh ? 3.4 : s.high, (w[1] - w[0]) * t * c.aspect * D, 0.5 + 0.5 * s.lean, s.fresh, by(c, 24, 16) * DEG);
+    s.lean = s.fresh ? side : damp(s.lean || 0, side, 3, s.dt); const D = s.fresh ? stand(fov, by(c, 0.19, 0.30)) : s.dist, w = G.low, lies = c.over && r.y < 0.72, S = s.sight.round(c.men, r, head, D, s.fresh ? 3.4 : s.high, (w[1] - w[0]) * t * c.aspect * D, 0.5 + 0.5 * s.lean, s.fresh, lies ? 46 * DEG : by(c, 24, 16) * DEG, lies ? 0.4 : 1.2, lies ? 0.55 : 0.95); // (he lies there: round the pile to the side that is open)
     F.clear().man(r, w); company(c, s, r, G.high); return hold(c, s, head + S.turn, -lerp(lerp(by(c, 0.37, 0.22), by(c, 0.27, 0.13, 0.15), free), by(c, 0.20, 0.10), gone), fov + 5 * gone, stand(fov, by(c, lerp(0.205, 0.18, free), lerp(0.33, 0.29, free)) * (1 - 0.16 * gone)), stand(fov, by(c, lerp(0.18, 0.155, free), lerp(0.285, 0.25, free)) * (1 - 0.16 * gone)), by(c, 7.6, 5.4, 6.2), v, { hx: S.side, hy: by(c, 0.8, 1, 0.9) });
   },
   // They took it from us and run at the camera: it goes back before them and never spins round. The runner, and the man who has to stop him.
@@ -185,7 +187,7 @@ const SHOTS = {
   // The whistle: over the heads of everybody who walks back, round to the side where nobody stands between, and a slow push in. Who is under there, who gets up.
   pile(c, s) {
     const G = glass(c), h = c.heroes[0] || c.ball, first = s.yaw0 === undefined, from = s.yaw0 ??= s.from ?? face(c.dir), pitch = -by(c, 0.44, 0.21, 0.32) - (TALL(c) ? 0.1 : 0), near = lerp(by(c, 8.8, 8.4), by(c, 6.6, 5.8), smooth(clamp01(s.t / 1.6))), yaw = inward(h.x, from, Math.cos(pitch) * near, GRASS);
-    const S = s.sight.round(c.all || c.men, h, yaw, near, 1.1 - Math.sin(pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0, GRASS); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
+    const S = s.sight.round(c.all || c.men, h, yaw, near, 0.5 - Math.sin(lies(h) ? -by(c, ...UP) : pitch) * near, 0, 0.5, first, 75 * DEG, 0.45, 0, GRASS); F.clear().man(h, G.open, lies(h)); if (c.heroes[1]) F.man(c.heroes[1], G.open, lies(c.heroes[1]));
     return hold(c, s, yaw + S.turn, pitch, by(c, 48, 37), near, 12, 4.4, ZERO, { hy: 0.5 });
   },
   // The stand behind the end he has reached: from the grass, up into the faces, sliding along them.
@@ -299,7 +301,7 @@ export class Director {
     const see = this.seen, line = this.shot === 'line', near = this.shot === 'hero' && s.look?.gone; see.length = 0;
     if ((this.shot === 'pile' || near) && ctx.heroes[0]) see.push(ctx.heroes[0]); // the whistle has gone: nobody else has a right to stand in the lens, not even his own man
     else if (W.on) { if (ctx.carrier) see.push(ctx.carrier); if (ctx.user) see.push(line && s.side > 0 && ctx.deep || ctx.user); if (ctx.target && !ctx.carrier) see.push(ctx.target); }
-    s.sight.update(dt, (W.on || near) && see.length > 0, ctx.over || line || near, p, f.yaw.x, see, ctx.all || ctx.men || see, cut, near); // (at the line everybody is whole while he chooses: only who fills the glass goes)
+    s.sight.update(dt, (W.on || near) && see.length > 0, ctx.over || line || near, p, f.yaw.x, see, ctx.all || ctx.men || see, cut, near, ctx.over && !line && !near); // (at the line everybody is whole while he chooses: only who fills the glass goes)
   }
   /** How far each man lets the light through, because he stands in front of the one who matters: 0 solid .. 1 gone. */
   get veil() { return this.s.sight.veil; }

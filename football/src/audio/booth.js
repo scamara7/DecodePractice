@@ -15,7 +15,7 @@ const BROKEN = /undefined|NaN|null|\[object|  |\.\.| \.|, ,|the the /;
 export const saying = (text) => 0.35 + text.length / 15.5;
 
 export class Booth {
-  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.aloud = null; this.busy = 0; this.reset(null); }
+  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.aloud = null; this.busy = 0; this.sky = {}; /* { time, weather } of the evening, from whoever builds the stadium */ this.reset(null); }
   rnd() { let x = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }
   /** A new game: forget everything except the lines used lately. */
   reset(game) {
@@ -30,11 +30,13 @@ export class Booth {
   // ---- speaking --------------------------------------------------------------------------------------------------------
   /** pri 3 = now, it interrupts; 2 = the call; 1 = everything that can wait or be left out. past: it is about the play that is over. */
   say(who, text, pri, delay = 0, life = 4, clips = null, running = false) { if (!text || BROKEN.test(text)) return false; this.queue.push({ who, text, pri, clips, running, past: this.past, at: this.t + delay, die: this.t + delay + life }); return true; }
-  /** The next sentence that is due, or null. busy = the priority of what is being said now, 0 = nothing. */
-  next(busy = 0) {
+  /** Does somebody still have to say what has just happened? */
+  get calls() { for (const q of this.queue) if (q.pri >= 2 && q.at < this.t + 0.3) return true; return false; }
+  /** The next sentence that is due, or null. busy = the priority of what is being said now, 0 = nothing. least: nothing that matters less. */
+  next(busy = 0, least = 0) {
     let best = -1; const q = this.queue;
     for (let i = q.length - 1; i >= 0; i--) if (this.t > q[i].die) q.splice(i, 1);
-    for (let i = 0; i < q.length; i++) if (this.t >= q[i].at && (busy === 0 || q[i].pri > busy && q[i].pri > 2) && (best < 0 || q[i].pri > q[best].pri)) best = i;
+    for (let i = 0; i < q.length; i++) if (this.t >= q[i].at && q[i].pri >= least && (busy === 0 || q[i].pri > busy && q[i].pri > 2) && (best < 0 || q[i].pri > q[best].pri)) best = i;
     return best < 0 ? null : q.splice(best, 1)[0];
   }
   drop(pri) { for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i].pri <= pri) this.queue.splice(i, 1); }
@@ -74,7 +76,7 @@ export class Booth {
     else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
-    this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));
+    this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = (this.sky.time || 'night') !== 'day';
     this.scene('open', { stadium: h.stadium, home: h.city, away: a.city, Hn: h.nick, An: a.nick, star: star.last, styleH: `You know what you get from ${h.city}. ${h.style}.`, hello: night ? 'Good evening from' : 'Welcome to', lights: night ? 'Under the lights in' : 'Kickoff is close in' }, 0.8, 8);
   }
   onLive(e, sim) {

@@ -65,7 +65,7 @@ function readyHands(sim) {
   // out of reach of a man who stays on his feet, but not of one who throws himself after it
   const off = Math.sqrt(ox * ox + oz * oz);
   if (!e.act && b.kind === 'pass' && t <= STRETCH && t > 0.14 && off > 0.84 && off < 1.9 && y > 0.1 && y < h * 0.98 && hypot2(e.v.x, e.v.z) > 2.4 && ox * e.v.x + oz * e.v.z > -0.25 * off * hypot2(e.v.x, e.v.z)) {
-    const dv = Math.min(3.4, (off - 0.62) / t); e.v.x += ox / off * dv; e.v.z += oz / off * dv; e.v.y = 1.25; e.p.y = 0.001; setState(e, 'air'); e.cmd.yaw = null;
+    const dv = Math.min(3.4, (off - 0.62) / t); e.v.x += ox / off * dv; e.v.z += oz / off * dv; e.v.y = 1.25; e.p.y = 0.001; setState(e, 'air'); e.flat = true; e.cmd.yaw = null;
     startAct(e, 'diveCatch', TIMES.diveCatch.dur, { early: true }); e.act.t = Math.max(0, TIMES.diveCatch.contact - t); e.yaw = headingOf(e.v.x, e.v.z);
   }
   through(sim, b, t);
@@ -140,7 +140,7 @@ function tryCatch(sim) {
     sim.emit(offense ? 'catch' : 'intercept', { by: e.id, contested });
   } else {
     if (!offense && want === 'pick' && rng.chance(timed ? 0.25 : 0.5)) return; // he went for the ball and got nothing: it goes through to the receiver
-    const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) { if (!(e.act && e.act.early && e.act.name === 'swat')) startAct(e, 'swat', 0.55); } else { startAct(e, 'drop', 1.8); e.hands.L.w = e.hands.R.w = 0; }
+    const drop = offense && !contested; sim.emit(drop ? 'drop' : 'breakup', { by: offense && contested ? rival.id : e.id }); if (!offense) { if (!(e.act && e.act.early && e.act.name === 'swat')) startAct(e, 'swat', 0.55); } else { if (!e.flat) startAct(e, 'drop', 1.8); e.hands.L.w = e.hands.R.w = 0; } // (whoever has thrown himself after it still has to come down)
     b.touched = true;
     b.v.x = b.v.x * 0.25 + rng.normal(0, 1.5); b.v.z = b.v.z * 0.25 + rng.normal(0, 1.5); b.v.y = rng.chance(offense && contested ? 0.42 : 0.3) ? rng.range(1, 4.2) : rng.range(-4, -1); // most of them go down, some go up, and then it is anybody's ball
     b.cd = 0.45; b.tumble = 12;

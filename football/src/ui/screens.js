@@ -14,6 +14,7 @@ import { createSettings } from './screens/settings.js';
 import { createCredits } from './screens/credits.js';
 import { createPause } from './screens/pause.js';
 import { createPost, createBox } from './screens/post.js';
+import { createWeek } from './screens/week.js';
 import { createSeason } from './screens/season.js';
 import { createSchoolScreen } from './screens/school.js';
 import { createDaily, createMoments, createVerdict } from './screens/moments.js';
@@ -21,7 +22,7 @@ import { createCard } from './screens/card.js';
 
 const FACTORY = {
   loading: createLoading, title: createTitle, teams: createTeams, match: createMatch, practice: createPractice, films: createFilms,
-  howto: createHowto, controls: createControlsPage, settings: createSettings, credits: createCredits, pause: createPause, post: createPost, box: createBox, season: createSeason, school: createSchoolScreen,
+  howto: createHowto, controls: createControlsPage, settings: createSettings, credits: createCredits, pause: createPause, post: createPost, box: createBox, season: createWeek, league: createSeason, school: createSchoolScreen,
   daily: createDaily, moments: createMoments, verdict: createVerdict, card: createCard,
 };
 const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'verdict', 'game', 'season']); // "back" never goes past one of these

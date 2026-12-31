@@ -105,7 +105,7 @@ export class App {
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
     let gone = null; if (this.world) { const old = this.world; this.world = null; gone = keepShaders(() => old.dispose()); }      // no picture and no game time until the new one stands: the last picture stays on the screen
     this.world = await parts.createWorld(this.renderer, this.scene, { home: this.teams[0], away: this.teams[1], time: settings.time, weather: settings.weather, quality: this.quality, athletes: this.athletes, kits: this.kits, atOnce: !!parts.quick, lit: () => { if (this.post.inside) early(this); } });
-    this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
+    this.progress.house(); this.worldKey = key; if (gone) { if (parts.quick) requestAnimationFrame(() => requestAnimationFrame(gone)); else { names(this); gone(); } }
   }
 
   /** Another level of detail: whatever is sized when it is built (stadium, shadows, turf) is built again. The last picture stays on the screen meanwhile. */
@@ -133,7 +133,7 @@ export class App {
   sew(squads = this.teams.map(rosterOf)) { return this.athletes.expect?.(squads.flatMap((s) => s.men.map((m) => m.last))); }
   match(o) {
     const s = this.settings;
-    Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen });
+    Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen }); this.talk.booth.sky = { time: s.time, weather: s.weather }; // (they say what kind of an evening it is)
     if (s.home === s.away) s.away = TEAMS.find((t) => t.id !== s.home).id;
     if (o.kits !== undefined) s.kits = o.kits;
     saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = o.kits || !o.home && s.kits ? pickKits(...this.teams, o.kits || s.kits) : this.progress.kits(...this.teams, s.user);
@@ -164,7 +164,8 @@ export class App {
 
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
-    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o)); on('moment', ({ id }) => { this.practice = false; this.trials.start(id); }); on('goOn', () => { this.practice = false; this.kept.resume(); });
+    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o)); on('coming', ({ home, away, userTeam: user, time, weather }) => saveSettings({ ...this.settings, home, away, user, time, weather, kits: null }));  // the next pairing: whoever comes back tomorrow finds that stadium already built
+    on('moment', ({ id }) => { this.practice = false; this.trials.start(id); }); on('goOn', () => { this.practice = false; this.kept.resume(); });
     on('school', async (o) => { await this.stands(); const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { if (this.paused && this.session?.sim.game.phase === 'live') this.linger = 0.9; this.paused = false; this.ui?.show('game'); }); // back in the middle of a play: it comes up to speed while his hands find the keys
@@ -186,6 +187,7 @@ export class App {
     on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open((this.screen === 'title' || this.finished && this.screen === 'game') && !['game', 'loading', 'pause'].includes(name) ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
     on('device', ({ kind, brand }) => { this.brand = kind === 'pad' ? brand : ''; this.pace.device = `${kind} ${brand || ''}`.trim(); if (kind === 'pad') wake(); });       // somebody who only ever touches the controller hears the game too, where the browser lets him
     const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && this.screen === 'game' && !this.paused && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); });       // Escape in the full screen belongs to the browser (src/ui/wide.js): he meant "wait"
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
   setSetting(key, value) {
@@ -217,7 +219,7 @@ export class App {
   }
   closeFilm() {
     if (!this.film) return; this.film = null; this.director.free = null;
-    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : 'post');
+    if (this.finished && this.screen === 'game') this.ui?.show(this.filmFrom === 'films' ? 'films' : this.trials.result ? 'verdict' : 'post');
     else if (this.filmFrom === 'films') { this.screen = 'title'; this.ui?.show('films', { films: this.shelf }); this.director.go('aerial', { cut: true, force: true }); }
     else { this.dressed = -1; this.director.s.fresh = true; }
   }

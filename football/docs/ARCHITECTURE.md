@@ -140,6 +140,24 @@ seconds), then the next cards are there; a tap is `g.skip()`. No toss, no kickof
 `tests/tempo.test.mjs` counts the taps and the seconds.
 Menus are walked through with arrows, the cross or a stick (`src/ui/focus.js`): everything that can be pressed carries `data-focus`, what a button does at once `data-pad`.
 
+## What there is to come back for
+
+Everything here lives on the device (`localStorage`, always in `try`), nothing knows of other players. The rules are headless in `src/football`, the books in `src/app`, the
+pages in `src/ui/screens`, their looks in `css/modes.css`. Every page is a `.title` page: a man on the field in the hole `.title-stage` (`bus.emit('stage', ...)`), one big thing to do.
+* **Situations** (`moments.js`): thirty written down in five groups, and `daily('2026-12-31')` makes one a day from the date, the same for everybody (the app passes the day in).
+  `Trial(sim, M)` puts a game into the situation, is asked by `Game.begin` whether it is over (`g.trial.ends`), and judges it (`verdict()`: won, three stars, three figures).
+  `sim.settings.only` = the plays on the sheet, `they` = what the story says about the other defense. `src/app/challenges.js` starts them and keeps stars and days (`padlevel.moments`,
+  `padlevel.days`), `src/ui/mission.js` is the card before the first play, `screens/daily.js` and `moments.js` are the pages and the verdict. After a change of the football run
+  `tests/moments.test.mjs`: each one has to be won and lost by the computer.
+* **His career** (`goals.js`): `Count` counts what he does in a game, forty goals, twenty levels, nineteen gifts (`GIFTS`: uniform, helmet, celebration, ball, lights). `src/app/progress.js` keeps
+  the books (`padlevel.career`) and puts on what he has chosen: `kits`, `worn(kind)`, `sim.settings.joy`, `ball.wear`, `world.house`. Page: `card.js`.
+* **The road** (`road.js`): quick games lead past the seven other teams, and round again, one level harder. `ahead()` and `book()` in `src/ui/setup.js`.
+* **A game that was left** (`src/app/kept.js`, `padlevel.game`): written down after every play, the title offers it first.
+* **The season**: the league on paper is `season.js` (table, weeks, `finishWeek`), `quick-game.js` (one game in milliseconds), `offseason.js` (`summer(L)` does all of it), `news.js` (`ahead`, `after`: the
+  headlines around his game), `focus.js` (the one decision a week: `offers`, `choose`, `prepare` changes the rosters of that game, `brought` says what it was good for). `src/app/career.js` keeps three of them
+  (`padlevel.season.N`) and carries his game onto the field. `screens/week.js` is the front, a page with one button for every state (pick, before, live, film, after, out, cup); `season*.js` are the
+  paper pages behind it (screen id `league`).
+
 ## User commands (`sim.setUser(cmd)` once per tick)
 
 ```

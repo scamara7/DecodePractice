@@ -3,7 +3,7 @@
 .season.screen.paper { padding: 0; }
 .sband { display: flex; align-items: center; gap: .8rem; flex: none; min-height: 4.9rem; padding: calc(var(--st) + .7rem) calc(var(--sr) + 1rem) .7rem calc(var(--sl) + 1rem); background: var(--bg); color: var(--fg); }
 .sband { border-bottom: 2px solid #fff; }
-.season.bare .sband { display: none; }
+
 .sband div { flex: 1; min-width: 0; }
 .sband h2 { font-size: 1.75rem; line-height: 1; font-weight: 850; font-stretch: 100%; letter-spacing: -.02em; }
 .sband p { margin-top: .22rem; font-weight: 600; line-height: 1.15; }
@@ -33,27 +33,7 @@
 .season .pad .sh { margin-left: 0; margin-right: 0; } .season .pad .sseg { margin-left: 0; margin-right: 0; }
 
 /* ---- the next game ---- */
-.duel { display: flex; }
-.duel-t { flex: 1 1 0; min-width: 0; position: relative; display: grid; justify-items: center; align-content: center; gap: .1rem; min-height: 11.2rem; padding: .9rem .5rem .8rem; background: var(--bg); color: var(--fg); text-align: center; }
-.duel-t + .duel-t { border-left: 2px solid #fff; }
-.duel-t b { margin-top: .45rem; font-size: 1.4rem; line-height: 1; font-weight: 850; font-stretch: 88%; white-space: nowrap; }
-.duel-t span { font-weight: 600; line-height: 1.2; }
-.duel-t strong { font-size: 3.6rem; line-height: .95; }
-.duel.over .duel-t { min-height: 12.4rem; }
-.when { padding: .55rem 1rem; background: var(--ink); color: #fff; font-weight: 600; font-size: .95rem; line-height: 1.25; }
-.ssplit { padding: .9rem 1rem 0; }
-.ssplit-b { position: relative; display: flex; height: 1.15rem; color: #fff; }
-.ssplit-b .ticks { mix-blend-mode: normal; opacity: .85; }
-.ssplit-b i + i { border-left: 3px solid #fff; }
-.ssplit p { display: flex; align-items: baseline; justify-content: space-between; margin-top: .3rem; font-weight: 600; font-size: .95rem; }
-.ssplit p b { font-size: 1.7rem; line-height: 1; }
-.stake { margin: .7rem 1rem 0; font-weight: 700; line-height: 1.3; }
-.stake.big { font-size: 1.2rem; font-weight: 800; }
-.stake:empty { display: none; }
-.halfway { margin: .9rem 1rem 0; padding: .8rem; border: 2px solid var(--ink); display: grid; gap: .15rem; }
-.halfway b { font-size: 1.3rem; font-weight: 850; line-height: 1.1; }
-.halfway div { display: grid; grid-template-columns: 1.35fr 1fr; gap: .5rem; margin-top: .5rem; }
-.halfway button { min-height: 2.9rem; padding: .3rem .6rem; background: #ececea; font-weight: 700; font-stretch: 88%; text-align: center; line-height: 1.1; }
+
 .slines { margin-top: .9rem; border-top: 2px solid var(--ink); }
 .slines.last { margin-top: 1.6rem; border-bottom: 1px solid var(--rule); }
 .sline { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; min-height: 3.6rem; padding: .45rem .8rem .45rem 1rem; border-bottom: 1px solid var(--rule); }
@@ -77,7 +57,7 @@
 .stand .cut td { border-bottom: 3px solid var(--ink); }
 .stand .me td { background: #fff3b8; }
 .stand tr[data-a] { cursor: pointer; }
-.tbl { display: block; width: 100%; }
+
 .season .men { margin: 0 1rem; width: calc(100% - 2rem); }
 .season .pad .men { margin: 0; width: 100%; }
 .season .men .me td { background: #fff3b8; }
@@ -154,16 +134,10 @@
 .ticker { display: flex; overflow-x: auto; scrollbar-width: none; background: var(--ink); color: #fff; touch-action: pan-x; } .ticker span { flex: none; display: flex; align-items: center; gap: .4rem; padding: .55rem .9rem; border-right: 1px solid #3a3c40; font-size: .9rem; font-weight: 650; white-space: nowrap; }
 .champ { display: grid; grid-template-columns: 1.6rem 2.2rem 1fr; align-items: center; gap: .6rem; width: 100%; min-height: 3.5rem; padding: .3rem 1rem; border-bottom: 1px solid var(--rule); } .champ i { font-size: 1.4rem; color: var(--soft); } .champ b { display: block; font-size: 1.15rem; font-weight: 800; } .champ span { font-size: .95rem; color: var(--soft); }
 .award { display: grid; grid-template-columns: .5rem 1fr; gap: .8rem; width: 100%; padding: .65rem 1rem; border-bottom: 1px solid var(--rule); } .award span { font-size: .9rem; font-weight: 650; color: var(--soft); } .award b { display: block; font-size: 1.25rem; line-height: 1.1; font-weight: 850; } .award p { font-size: .95rem; color: var(--soft); margin-top: .1rem; }
-.cupday { display: grid; justify-items: center; text-align: center; padding: calc(var(--st) + 1.4rem) 1rem 1.6rem; background: var(--bg); color: var(--fg); overflow: hidden; }
-.cupday .cup { height: 15rem; margin: .6rem 0 .9rem; animation: cup .7s cubic-bezier(.2, .9, .2, 1) both; }
-@keyframes cup { from { transform: translateY(6rem); opacity: 0; } }
-.cupday h2 { font-size: min(5.6rem, calc((var(--w) - 2.4rem) / (var(--n) * .5))); line-height: .8; font-weight: 880; font-stretch: 62%; white-space: nowrap; } .cupday h3 { margin-top: .75rem; font-size: 1.4rem; font-weight: 850; font-stretch: 112%; } .cupday .n { font-size: 3rem; line-height: 1; margin-top: .5rem; } .cupday p { font-weight: 650; }
+
 .slot { display: grid; grid-template-columns: 1fr auto; width: 100%; min-height: 6.4rem; background: var(--bg); color: var(--fg); border-bottom: 2px solid #fff; } .slot > button:first-child { display: flex; align-items: center; gap: .9rem; padding: .8rem 1rem; } .slot b { display: block; font-size: 1.5rem; font-weight: 850; line-height: 1.1; } .slot span { font-weight: 600; } .slot .del { padding: 0 1rem; font-size: .95rem; font-weight: 700; max-width: 7rem; text-align: center; }
 .slot.empty { background: #fff; color: var(--ink); align-content: center; padding: 0 1rem; border-bottom: 1px solid var(--ink); } .slot.empty span { grid-row: 2; color: var(--soft); }
-.tpick { position: relative; height: 26.5rem; padding-top: var(--st); background: linear-gradient(97deg, var(--bg) 52%, transparent 82%); color: var(--fg); overflow: hidden; } .tpick-n { padding: .9rem 1rem 0; } .tpick-n p { font-weight: 650; } .tpick-n h2 { margin-top: .4rem; font-size: min(6rem, calc((var(--w) - 2rem) / (var(--n) * .48))); line-height: .8; font-weight: 880; font-stretch: 62%; white-space: nowrap; }
-.season.see, [data-layout] .season.see, .season.see .sbody, [data-layout] .season.see .sbody { background: none; } .season.see .sbody { display: flex; flex-direction: column; padding-bottom: 0; will-change: transform; /* else Chrome leaves a strip of the picture behind it black */ } .season.see .tpick { flex: none; } .season.see .set { flex: 1 0 auto; background: #fff; min-height: 14rem; }
-.tpick-k { position: absolute; right: 0; left: 50%; top: calc(var(--st) + 7rem); bottom: 0; } .tpick-i { position: absolute; left: 1rem; bottom: 4.6rem; width: 11rem; } .tpick-i > b { display: block; margin-bottom: .4rem; font-size: 1.05rem; font-weight: 800; line-height: 1.1; } .tpick-i div { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; line-height: 1.5; font-size: .95rem; } .tpick-i i { font-size: 1.15rem; }
-.tpick-b { position: absolute; left: 1rem; bottom: .8rem; display: flex; align-items: center; background: var(--ink); color: #fff; } .tpick-b button { width: 3.2rem; height: 3.1rem; font-size: 2rem; line-height: 1; text-align: center; } .tpick-b span { min-width: 4.6rem; text-align: center; font-weight: 750; }
+
 .set { padding-bottom: 1rem !important; }
 
 /* ======== phone on its side ======== */
@@ -173,27 +147,24 @@
 [data-layout=short] .season { background: var(--ink); } [data-layout=short] .sbody { grid-area: 1 / 2 / 5 / 3; background: #fff; }
 [data-layout=short] .stabs { grid-area: 2 / 1; flex-direction: column; border: 0; background: var(--ink); color: #fff; padding-right: 0; justify-content: flex-end; } [data-layout=short] .stabs button { flex: 0 0 auto; min-height: 2.75rem; text-align: left; padding: 0 1rem; border: 0; border-top: 1px solid #3a3c40; } [data-layout=short] .stabs button.on { background: #fff; color: var(--ink); }
 [data-layout=short] .season .foot { grid-area: 3 / 1; flex-wrap: wrap; padding-right: 0; margin-top: 0; } [data-layout=short] .season .foot .btn { flex: 1 1 40%; min-height: 2.9rem; font-size: 1rem; white-space: normal; line-height: 1.05; padding: 0 .4rem; } [data-layout=short] .season .foot .btn.flag { flex: 1 1 100%; order: -1; min-height: 3.1rem; font-size: 1.15rem; }
-[data-layout=short] .season.on { grid-template-rows: auto minmax(0, 1fr) auto; } [data-layout=short] .season.bare .stabs { grid-area: 1 / 1 / 3 / 2; }
-[data-layout=short] .duel-t, [data-layout=short] .duel.over .duel-t { min-height: 7.6rem; } [data-layout=short] .duel-t svg { width: 3.4rem; height: 3.4rem; } [data-layout=short] .duel-t strong { font-size: 2.6rem; }
-[data-layout=short] .cupday .cup { height: 11rem; } [data-layout=short] .cupday h2 { font-size: 4.2rem; } [data-layout=short] .tpick { height: 20.4rem; } [data-layout=short] .tpick-n h2 { font-size: 4.6rem; }
+[data-layout=short] .season.on { grid-template-rows: auto minmax(0, 1fr) auto; }
+
 /* ======== desktop ======== */
 [data-layout=wide] .sband { padding: 1.3rem 4rem; } [data-layout=wide] .sband h2 { font-size: 2.4rem; }
 [data-layout=wide] .sbody > * { max-width: 62rem; margin-left: auto; margin-right: auto; } [data-layout=wide] .stabs { padding: 0 4rem; } [data-layout=wide] .snav { max-width: none; }
-[data-layout=wide] .cupday h2 { font-size: 8rem; } [data-layout=wide] .tpick-n h2 { font-size: 9rem; }
+
 @media (hover: hover) { .ui:not([data-device=touch]) .srow:hover, .ui:not([data-device=touch]) .sline:hover, .ui:not([data-device=touch]) .gline:hover { background: #f4f4f2; } }
 .season .men th, .season .men td.n { padding-left: .45rem; white-space: nowrap; }
 .season .men td.n { font-size: 1.2rem; }
 .season .men.rec td.n, .season .men.sc td.n { font-size: 1.45rem; }
-[data-layout=short] .tpick-i { left: 17.5rem; bottom: 1rem; width: 9.6rem; } [data-layout=short] .tpick-b { bottom: 1rem; } [data-layout=short] .tpick-k { left: 58%; top: .5rem; }
-[data-layout=short] .season.see.on { grid-template: minmax(0, 1fr) auto / 1fr; } [data-layout=short] .season.see .sbody { grid-area: 1 / 1; } [data-layout=short] .season.see .foot { grid-area: 2 / 1; flex-wrap: nowrap; } [data-layout=short] .season.see .foot .btn.flag { flex: 1.7; order: 0; } [data-layout=short] .season.see .foot .btn { flex: 1; } [data-layout=short] .season.see .stabs { display: none; }
+
 .pad.one { padding-top: .9rem !important; } .pad.one .btn { width: 100%; }
-.cupday { position: relative; } .cupday > :not(.rain) { position: relative; z-index: 1; }
+
 .rain { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .rain i { position: absolute; top: -1rem; width: .5rem; height: .95rem; opacity: 0; animation: fall 4s linear 5; will-change: transform; }
 @keyframes fall { 0% { opacity: 1; transform: none; } 95% { opacity: 1; } 100% { opacity: 0; transform: translateY(38rem) rotate(var(--r)) rotateX(var(--r)); } }
-@media (prefers-reduced-motion: reduce) { .rain { display: none; } .sbody.in, .cupday .cup { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rain { display: none; } .sbody.in { animation: none; } }
 .ui:has(.season.on) .toasts { bottom: calc(var(--sb) + 8.2rem); } .ui:has(.season.on) .toast { background: var(--ink); color: #fff; }
 [data-layout=short]:has(.season.on) .toasts { bottom: 1rem; left: calc(50% + 6.75rem); }
-.year button, .season .tabs button, .sseg button { min-height: max(2.75rem, 44px); } .stabs button { min-height: max(3rem, 44px); } .tpick-b button { min-width: 44px; min-height: 44px; }
-[data-layout=short] .season:not(.bare):has(.stabs:not([hidden])) .sband > svg { display: none; }
+.year button, .season .tabs button, .sseg button { min-height: max(2.75rem, 44px); } .stabs button { min-height: max(3rem, 44px); }
+[data-layout=short] .season:has(.stabs:not([hidden])) .sband > svg { display: none; }
 
-[data-layout=wide] .tpick-k { left: 52%; top: 1rem; }

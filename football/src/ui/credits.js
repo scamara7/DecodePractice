@@ -41,6 +41,7 @@ export const SECTIONS = [
     ['Archivo, Omnibus-Type', 'The letters of every menu and the names on the shirts.'],
     ['Alfa Slab One, Bevan, Racing Sans One, Sancreek, Teko, Abril Fatface, Black Ops One, Limelight, Holtwood One SC, Squada One, Quantico, Exo 2, Saira Stencil One, Righteous, Anton', 'Numbers on the shirts and the end zones. All typefaces here are under the SIL Open Font License 1.1.'],
   ]],
+  ['Voices', [['Nobody real speaks here', 'The two announcers, the referee, the man on the stadium speakers and the shouts on the field were made by a computer from written descriptions. No real person was copied.']]],
   ['Music', [['Versilian Studios Chamber Orchestra 2, Community Edition', 'Single notes of brass, low strings and timpani, CC0. The tunes were written for this game.']]],
   ['Code', [['three.js', 'Draws the picture. MIT License.']]],
 ];

@@ -31,7 +31,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
   const shut = () => { token++; if (live) audio?.hush?.(); live = false; busy = 0; now = null; keep = null; try { host?.stop?.(); } catch { /* gone */ } try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch { /* gone */ } audio?.speech?.(0); };
 
   function speak(it) {
-    const own = it.clips ? audio.say(it.clips, it.clips.map((c) => GAP[c.at(-1)] || 0.1)) : 0;
+    const own = it.clips ? audio.say(it.clips, it.clips.map((c) => GAP[c.at(-1)] || 0.1), it.pri > 3.85 ? 1.35 : 1) : 0; // (a touchdown or a fumble has to get over the roar)
     const id = ++token, len = own || saying(it.text), fast = it.pri > 2; now = it; gone = false; busy = it.pri; until = t + len + (own ? 0.12 : 0); live = own > 0; const loud = !live && !it.clips && spare() && mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
     if (live || loud) caption.hide(); else caption.show(it.text, it.who, len + 1.1); if (live) return; // who hears it need not read it
     if (loud && host) {
@@ -62,7 +62,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
       if (still) { if (!held) { held = true; shut(); caption.hide(); booth.drop(9); } return; } held = false; if (mode === 'off') return;
       // They line up for the next play: a sentence about the last one leaves the screen at once. With the snap everything ends that is not about this play.
       if (now && now.past && !gone && booth.phase === 'presnap') { gone = true; caption.hide(true); } if (now && now.pri < 3 && booth.phase === 'live') { shut(); caption.hide(true); }
-      t += dt; booth.clock(dt); if (busy && t > until) over(token); booth.busy = busy; const it = audio?.busy ? null : booth.next(busy); if (it) speak(it); caption.update(dt);
+      t += dt; booth.clock(dt); if (busy && t > until) over(token); booth.busy = busy; const pa = audio?.busy?.(booth.calls) || 0, it = booth.next(pa > 1 ? Math.max(busy, 3) : busy, pa ? 2 : 0); if (it) speak(it); caption.update(dt);
     },
     quiet() { held = true; shut(); caption.hide(); booth.drop(9); },
     get state() { return { mode, voice: mode !== 'voice' ? 'none' : audio?.reel?.index ? 'recorded' : denied ? 'none' : host ? 'host' : synth ? 'device' : 'none', busy, text: now ? now.text : '' }; },

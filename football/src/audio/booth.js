@@ -15,7 +15,7 @@ const BROKEN = /undefined|NaN|null|\[object|  |\.\.| \.|, ,|the the /;
 export const saying = (text) => 0.35 + text.length / 15.5;
 
 export class Booth {
-  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.aloud = null; this.busy = 0; this.reset(null); }
+  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.t = 0; this.queue = []; this.watch = new Watch(); this.log = null; this.past = false; this.pace = 99; this.aloud = null; this.busy = 0; this.sky = {}; /* { time, weather } of the evening, from whoever builds the stadium */ this.reset(null); }
   rnd() { let x = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }
   /** A new game: forget everything except the lines used lately. */
   reset(game) {
@@ -76,7 +76,7 @@ export class Booth {
     else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
-    this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = sim.settings.time === undefined || /night/i.test(String(sim.settings.time));
+    this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = (this.sky.time || 'night') !== 'day';
     this.scene('open', { stadium: h.stadium, home: h.city, away: a.city, Hn: h.nick, An: a.nick, star: star.last, styleH: `You know what you get from ${h.city}. ${h.style}.`, hello: night ? 'Good evening from' : 'Welcome to', lights: night ? 'Under the lights in' : 'Kickoff is close in' }, 0.8, 8);
   }
   onLive(e, sim) {

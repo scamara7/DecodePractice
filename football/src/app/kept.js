@@ -20,7 +20,7 @@ export class Kept {
   /** On with it. */
   async resume() {
     const { app, o } = this; if (!o) return; const { go, snap } = o; app.quick = go.quick;
-    await app.startGame({ home: go.home, away: go.away, kits: go.kits, userTeam: go.user, difficulty: go.difficulty, time: go.time, weather: go.weather, again: true, rules: { quarterLen: go.length, defense: go.defense, first: false } });
+    if (!await app.startGame({ home: go.home, away: go.away, kits: go.kits, userTeam: go.user, difficulty: go.difficulty, time: go.time, weather: go.weather, again: true, rules: { quarterLen: go.length, defense: go.defense, first: false } })) return;
     restore(app.session.sim, snap); app.session.lastPhase = ''; app.progress.begin(o.count); this.keep(o); this.phase = 'dead';
   }
 }

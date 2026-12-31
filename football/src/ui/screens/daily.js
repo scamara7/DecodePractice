@@ -6,7 +6,8 @@ import { lineOf } from '../../football/moments.js';
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const date = (key) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
 /** "Wednesday 30 December", "Wed", and a leaf of the calendar. */
-export const dayName = (key) => { const d = date(key); return `${DAY[d.getDay()]} ${d.getDate()} ${d.toLocaleString('en', { month: 'long' })}`; };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const dayName = (key) => { const d = date(key); return `${DAY[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
 export const leaf = (key, week = false) => { const d = date(key); return `<span class="leaf"><i>${week ? DAY[d.getDay()].slice(0, 3) : MONTH[d.getMonth()]}</i><b class="n">${d.getDate()}</b></span>`; };
 /** Three stars, the ones he has in yellow. */
 export const starRow = (mask) => `<span class="stars">${[0, 1, 2].map((i) => icon('star', mask >> i & 1 ? 'got' : '')).join('')}</span>`;

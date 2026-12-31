@@ -1,13 +1,13 @@
 // His own card: level, forty goals, everything he has earned to wear, and his records. The man in the picture wears it at once. And the
 // two places where his level shows elsewhere: the corner of the title, and the bar after a game that fills up with what he has just done.
-import { node, refs, htmlCell, textCell, classCell, esc } from '../dom.js';
+import { node, refs, htmlCell, textCell, classCell, esc, thousands } from '../dom.js';
 import { icon } from '../icons.js';
 import { shirtSVG } from '../kit.js';
 import { TEAM } from '../../football/teams.js';
 import { GOAL, GOALS, PARTS, TOP, giftOf, levelOf, share } from '../../football/goals.js';
 import { quickOf, readySetup } from './teams.js';
 
-const num = (v) => Math.round(v).toLocaleString('en-US');
+const num = (v) => thousands(Math.round(v));
 /** What stands in the small field of a goal: the number that has to be reached. */
 const big = (g) => (g.n >= 1000 ? `${+(g.n / 1000).toFixed(1)}k` : g.n), SIGN = { truck1: 'play', hurdle1: 'up', ankles1: 'spin', td1: 'ball', sack1: 'down', fourth1: 'shield', pick1: 'swap', flip1: 'flip', shut1: 'lock', won1: 'trophy', perfect1: 'check', late1: 'clock', pro1: 'whistle', allpro1: 'star', title1: 'trophy' };
 const KIND = [['kit', 'Uniform'], ['finish', 'Helmet'], ['joy', 'Touchdown'], ['ball', 'Ball'], ['lamps', 'Lights']];

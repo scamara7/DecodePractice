@@ -34,7 +34,7 @@ export class Challenges {
   // ---------------------------------------------------------------- playing one
   /** id: of a moment, a day, or nothing for today's. */
   async start(id = '') {
-    const M = momentOf(id) || this.day(id || dayKey()), { app } = this; this.result = null;
+    const M = momentOf(id) || this.day(id || dayKey()), { app } = this;
     await app.startGame({ quick: true, keep: true, home: M.away ? M.them : M.me, away: M.away ? M.me : M.them, userTeam: M.away ? 1 : 0, time: M.time, weather: M.sky, difficulty: M.level, rules: { quarterLen: QUARTER, defense: 'all', first: false }, situation: M });
   }
   /** The game stands: put it where the story begins. */

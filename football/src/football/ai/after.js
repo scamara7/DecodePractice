@@ -179,7 +179,7 @@ function room(sim, e, skip = -1, much = 1) {
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
   }
-  const g = sim.game, h = g.phase === 'dead' && g.phaseT < 4 && sim.settings.user !== null && sim.players[g.result?.by]; // the man the play was about: he who steers looks at him now, and nobody stands in his line of sight. A step to the side is enough
+  const g = sim.game, h = g.phase === 'dead' && g.phaseT < 4 && sim.settings.user !== null && sim.players[g.result?.by >= 0 ? g.result.by : g.result?.thrown?.to ?? -1]; // the man the play was about (or the one the pass was meant for): he who steers looks at him now, and nobody stands in his line of sight. A step to the side is enough
   if (h && h !== e && h.id !== skip) { const l = sim.userCmd?.camYaw || 0, lx = -Math.sin(l), lz = -Math.cos(l), dx = e.p.x - h.p.x, dz = e.p.z - h.p.z, a = dx * lx + dz * lz, b = dx * lz - dz * lx, w = LANE - Math.abs(b); if (w > 0 && a > 0.15 && a < 8) { const s = (b < 0 ? -1 : 1) * w * 2.6; x += s * lz; z -= s * lx; } }
   const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m) * much; e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
 }

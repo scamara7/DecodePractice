@@ -115,7 +115,8 @@ export class Game {
 
   callPlay(side, id, flip) {
     if (side === 'O' && (id === 'punt' || id === 'fg' || id === 'kneel' || id === 'spike')) { if (this.phase === 'playcall') this.kickCalled = id; return; }
-    if (side === 'O') { this.call.off = OFF[id]; if (flip !== undefined) this.call.flip = flip; } else this.call.def = DEF[id];
+    const P = (side === 'O' ? OFF : DEF)[id]; if (!P || this.phase !== 'playcall') return;              // a card pressed twice, or pressed while the ball changed hands: what stands on the field stays
+    if (side === 'O') { this.call.off = P; if (flip !== undefined) this.call.flip = flip; } else this.call.def = P;
   }
 
   autoCall(side) { if (side === 'O') { this.call.off = callOffense(this); this.call.flip = this.sim.rng.game.chance(0.5); this.call.auto = true; } else { const first = firstSteps(this); this.easy = !!first; this.call.def = first ? DEF[first.def] : callDefense(this); } }

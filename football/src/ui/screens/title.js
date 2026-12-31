@@ -26,8 +26,8 @@ export function createTitle(env, bus, nav) {
     </nav></section>`);
   const r = refs(el), playB = textCell(r.playB), line = textCell(r.line), half = classCell(el, 'kept'), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null, kept = null;
   const chip = levelChip(); el.append(chip.el); if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
-  const fresh = () => { bus.emit('sound', { name: 'select' }); bus.emit('startGame', quickOf(nav, last).go); };
-  r.play.addEventListener('click', () => { if (!kept) return fresh(); bus.emit('sound', { name: 'select' }); bus.emit('goOn'); }); r.fresh.addEventListener('click', fresh);
+  const fresh = () => { bus.emit('sound', { name: 'start' }); bus.emit('startGame', quickOf(nav, last).go); };
+  r.play.addEventListener('click', () => { if (!kept) return fresh(); bus.emit('sound', { name: 'start' }); bus.emit('goOn'); }); r.fresh.addEventListener('click', fresh);
   r.bill.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); nav.show('teams', { quick: true }); });
   /** Who plays whom, in their colours: his team on the left. Or the game he was in the middle of, with its score. */
   function draw() {

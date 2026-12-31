@@ -192,7 +192,7 @@ export class App {
     if (key === 'shake') this.director.shakeScale = value;
     this.volume(); this.resize(); return done;
   }
-  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices, music: s.music }); this.talk?.set(s.commentary, s.booth * s.master); }
+  volume() { const s = this.settings; this.audio?.setVolumes?.({ master: s.master, crowd: s.crowd, hits: s.hits, field: s.field, voices: s.voices, music: s.music, booth: s.booth }); this.talk?.set(s.commentary, s.booth * s.master); }
   card(x) { return x.assign ? callCard(x) : playCard(x); }
 
   /** Pre-snap menus: the coverage or the protection, one tap to change. */

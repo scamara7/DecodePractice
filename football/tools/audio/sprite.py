@@ -11,8 +11,8 @@ LEAD = 0.25
 
 
 class Sprite:
-    def __init__(self, name, kbps, sr_cut=None):
-        self.name, self.kbps, self.parts, self.map, self.at = name, kbps, [], {}, LEAD
+    def __init__(self, name, kbps, rate=None):
+        self.name, self.kbps, self.rate, self.parts, self.map, self.at = name, kbps, [], {}, LEAD
         head = np.zeros(n_of(LEAD)); i = n_of(MARK)
         head[i:i + 6] = [0.9, -0.9, 0.9, -0.9, 0.5, -0.3]
         self.parts.append(head)
@@ -33,7 +33,7 @@ class Sprite:
 
     def write(self, folder):
         x = np.concatenate(self.parts)
-        encode_mp3(f'{folder}/{self.name}.mp3', x, self.kbps)
+        encode_mp3(f'{folder}/{self.name}.mp3', x, self.kbps, self.rate)
         return x
 
 

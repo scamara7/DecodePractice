@@ -32,6 +32,7 @@ test('the solver: when there is no room for all, the first ones stay and the res
   F.clear().man(me, w).man({ x: 7, z: 4 }, w); const p = F.solve(0, -0.35, 0.5, 0.46, 5, 9, { keep: 4, most: 60 }), q = glass(p, 7, 0, 4, 0, -0.35, 0.5, 0.46); assert.ok(p.d > 9 && Math.abs(q.a) < 0.801, 'for one of the first it goes further back');
 });
 
+// (Upright, the whole line-up is in the picture before the snap, and then the routes: the passer is smaller there than a runner.)
 test('over a stretch of football his own man never leaves the picture, upright and sideways', { timeout: 120000 }, () => {
   for (const size of ['390x844', '844x390']) {
     const T = {}; for (const user of [0, 1]) {
@@ -42,7 +43,20 @@ test('over a stretch of football his own man never leaves the picture, upright a
         const who = v.who(), t = T[v.app.hud.m.mode] ||= { n: 0, me: 0, ball: 0, balls: 0, tall: 0 }, me = who.me !== undefined ? v.see(who.me) : null; if (!me) continue; t.n++; if (me.on) t.me++; t.tall += me.h; if (who.ball !== undefined) { t.balls++; if (v.see(who.ball).on) t.ball++; }
       }
     }
-    for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
+    for (const [mode, t] of Object.entries(T)) { if (t.n < 20) continue; assert.ok(t.me / t.n > 0.985, `${size} ${mode}: his man on the picture ${(100 * t.me / t.n).toFixed(1)} %`); if (t.balls > 20) assert.ok(t.ball / t.balls > 0.93, `${size} ${mode}: the man with the ball ${(100 * t.ball / t.balls).toFixed(1)} %`); assert.ok(t.tall / t.n > (size[0] === '3' ? { offPre: 40, pass: 62 }[mode] || 80 : 58), `${size} ${mode}: his man is ${(t.tall / t.n).toFixed(0)} px tall`); }
+  }
+});
+
+test('nobody stands half there beside the man with the ball: in the picture, or out of it within a tenth of a second', { timeout: 120000 }, () => {
+  for (const [size, seed] of [['848x988', 3], ['1920x1080', 5]]) {
+    const v = createView({ size, seed, user: 0, sim: { settings: { user: 0, auto: true, quick: true, difficulty: 'pro' } } }), g = v.sim.game, calls = ['stretch', 'izr', 'powero', 'counter', 'toss'], run = new Int32Array(22); let i = 0, plays = 0, no = -1, take = false, longest = 0, moments = 0, struck = 0, glass = 0;
+    while (plays < 9 && i++ < 60 * 400) {
+      const before = g.phase; if (g.phase === 'playcall' && g.possession === 0 && !v.sim.play.special && g.playNo !== no) { no = g.playNo; g.callPlay('O', calls[no % calls.length], no % 2 === 0); } if (g.choice) g.choose((g.choice.options.find((x) => x.primary) || g.choice.options[0]).id);
+      v.step(); const P = v.sim.play; if (g.phase === 'live' && before !== 'live') { take = P.offTeam === 0 && P.off?.kind === 'run'; if (take) plays++; } if (g.phase !== 'live' || !take) { run.fill(0); continue; }
+      const c = v.sim.carrier(), veil = v.app.director.veil; moments++; for (let k = 0; k < 22; k++) { run[k] = veil[k] > 0.05 && veil[k] < 0.95 && v.sim.players[k].onField && v.see(k).on ? run[k] + 1 : 0; longest = Math.max(longest, run[k]); }
+      if (c) for (const d of v.sim.defense()) if (d.onField && Math.hypot(d.p.x - c.p.x, d.p.z - c.p.z) < 0.8 && c.slot !== 'QB') { struck++; if (veil[d.id] > 0.05) glass++; }
+    }
+    assert.ok(plays >= 6 && moments > 900, `${size}: ${plays} plays`); assert.ok(longest <= 6, `${size}: somebody was half there for ${(longest / 60).toFixed(2)} s`); assert.ok(glass / struck < 0.05, `${size}: the man who hits him is missing in ${(100 * glass / struck).toFixed(1)} % of the pictures`);
   }
 });
 

@@ -44,15 +44,15 @@ export const LEGS = {
  */
 const QUICK = {
   start: [0.06, 0.45],  // first steps
-  side: [0.3, 1.2],   // grip in a cut
-  brake: [0.4, 0.8],  // grip in a stop
-  lean: [1.3, 2.7],     // how fast he throws his weight over
+  side: [0.3, 2.9],   // grip in a cut
+  brake: [0.4, 2.4],  // grip in a stop
+  lean: [1.3, 6.0],     // how fast he throws his weight over
   foot: [0.4, 0.6],     // the inside foot carries him nearly as well as the other: he need not wait for his plant
   turn: [0.5, 0.7],     // his hips
 };
-const TOLL = 0.7;               // of the extra grip in a cut: the body goes where the thumb says at once, and pays for it with speed
+const TOLL = 0.55;               // of the extra grip in a cut: the body goes where the thumb says at once, and pays for it with speed
 const PLAIN = { start: 1, side: 1, brake: 1, lean: 1, foot: 0, turn: 1 }, HIS = { ...PLAIN };
-function gifts(e) { if (!(e.nimble > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (e.nimble - 1) * QUICK[k][1]; return HIS; }
+function gifts(e) { const n = e.mv && e.mv.quick && e.mv.stage === 1 ? 1 : e.nimble; if (!(n > 0)) return PLAIN; for (const k in QUICK) HIS[k] = PLAIN[k] + QUICK[k][0] + (n - 1) * QUICK[k][1]; return HIS; }
 
 // Fraction of top speed available when moving at an angle to where the hips face, from its cosine. Forward 1, shuffle a half, backpedal under two thirds.
 function gaitCos(c) {
@@ -69,7 +69,7 @@ export function topSpeed(e) {
 
 function makeGait() {
   return {
-    foot: 1, phase: 0, rate: 0, steps: 0,
+    foot: 1, phase: 0, rate: 0, steps: 0, side: 0, bend: 0,
     x: NaN, z: 0, vx: 0, vz: 0, ai: undefined,             // where the last step left him, to notice that something else moved him
     plant: { side: 'L', t: 0, dur: 0.2, strength: 0 },
   };
@@ -78,7 +78,7 @@ function makeGait() {
 /** Forget every step taken so far: a new play, a man getting up, a shadow used for a prediction. */
 export function resetMotion(e) {
   const g = e.gait || (e.gait = makeGait());
-  g.foot = (e.id | 0) % 2 ? 1 : -1; g.phase = 0; g.rate = 0;
+  g.foot = (e.id | 0) % 2 ? 1 : -1; g.phase = 0; g.rate = 0; g.side = g.bend = 0;
   g.vx = e.v.x; g.vz = e.v.z; g.ai = e.ai;
   e.a.x = e.a.z = 0; e.yawRate = 0;
   if (!e.lean) e.lean = { x: 0, z: 0 };
@@ -94,13 +94,13 @@ export function copyMotion(to, from) {
   to.p.x = from.p.x; to.p.y = from.p.y; to.p.z = from.p.z; to.v.x = from.v.x; to.v.y = from.v.y; to.v.z = from.v.z;
   to.a.x = from.a.x; to.a.z = from.a.z; to.yaw = from.yaw; to.yawRate = from.yawRate;
   to.ph = from.ph; to.rt = from.rt; to.stamina = from.stamina; to.hasBall = from.hasBall; to.balance = from.balance; to.padLevel = from.padLevel;
-  g.foot = f.foot; g.phase = f.phase; g.rate = f.rate; g.x = from.p.x; g.z = from.p.z; g.vx = from.v.x; g.vz = from.v.z; g.ai = to.ai;
+  g.foot = f.foot; g.phase = f.phase; g.rate = f.rate; g.side = f.side; g.bend = f.bend; g.x = from.p.x; g.z = from.p.z; g.vx = from.v.x; g.vz = from.v.z; g.ai = to.ai;
   to.plant = null; to.mv = null;
   return to;
 }
 
 /** What an active move (moves.js) may bend for a moment. One scratch object: this runs 22 times a tick. */
-const M = { x: 0, z: 0, yaw: null, turn: 0, top: 1, side: 1, brake: 1, drive: 1, foot: 0, low: 0 };
+const M = { x: 0, z: 0, yaw: null, turn: 0, top: 1, side: 1, brake: 1, drive: 1, lean: 1, foot: 0, low: 0 };
 
 export function stepMove(e, dt, env) {
   const ph = e.ph, v = e.v, p = e.p, cmd = e.cmd, a = e.a;
@@ -120,7 +120,7 @@ export function stepMove(e, dt, env) {
   if (p.y > 0 || v.y > 0) { fly(e, g, dt); return; }
 
   const mu = env ? env.traction : 1, bal = e.balance;
-  M.x = cmd.x; M.z = cmd.z; M.yaw = cmd.yaw; M.turn = 0; M.top = 1; M.side = 1; M.brake = 1; M.drive = 1; M.foot = 0; M.low = cmd.low || 0;
+  M.x = cmd.x; M.z = cmd.z; M.yaw = cmd.yaw; M.turn = 0; M.top = 1; M.side = 1; M.brake = 1; M.drive = 1; M.lean = 1; M.foot = 0; M.low = cmd.low || 0;
   // arms around him: he cannot sprint any more, only drive (the drive itself is in tackle.js)
   if (e.gripped > 0.1) { const k = clamp01(1 - 0.85 * e.gripped); M.drive *= k; M.side *= 0.35 + 0.65 * k; }
   if (e.mv) {
@@ -140,7 +140,7 @@ export function stepMove(e, dt, env) {
   const dx = M.x * k - v.x, dz = M.z * k - v.z, need = Math.sqrt(dx * dx + dz * dz);
 
   // Never lean harder than can be taken off again by the time the change is made.
-  const Q = gifts(e), lean = LEGS.lean * Q.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
+  const Q = gifts(e), lean = LEGS.lean * Q.lean * M.lean * ph.alat * (ph.mass > 95 ? Math.pow(95 / ph.mass, 0.35) : 1) * (0.55 + 0.45 * bal);
   const w = need > 1e-5 ? Math.min(need / dt, Math.sqrt(1.6 * lean * need)) / need : 0;
   let ax = dx * w, az = dz * w;
 
@@ -160,7 +160,7 @@ export function stepMove(e, dt, env) {
     const lim = al < 0 ? brake : Math.max(fwd, 0.35 * side), q = (al * al) / (lim * lim) + (an * an) / (lat * lat);
     load = Math.sqrt((al * al) / (lim * lim) + (an * an) / (side * side * 1.2));
     if (q > 1) { const s = 1 / Math.sqrt(q); al *= s; an *= s; }
-    if (Q !== PLAIN) { const more = Math.abs(an) - lat / Q.side; if (more > 0 && al > -brake) al = Math.max(-brake, al - TOLL * more); } // what his legs would not have given him costs speed
+    if (Q !== PLAIN && !e.mv) { const more = Math.abs(an) - lat / Q.side; if (more > 0 && al > -brake) al = Math.max(-brake, al - TOLL * more); } // what his legs would not have given him costs speed
     if (Math.abs(an) < 0.55 * side) cut = 0;
     ax = al * ux - an * uz; az = al * uz + an * ux;
   } else {
@@ -177,7 +177,7 @@ export function stepMove(e, dt, env) {
   if (want < 0.01 && v.x * v.x + v.z * v.z < 0.01) { v.x = v.z = 0; a.x = a.z = 0; }
   p.x += v.x * dt; p.z += v.z * dt;
 
-  stride(e, g, dt, speed, load, M.foot || cut);
+  stride(e, g, dt, speed, load, M.foot || cut, a.x * v.x + a.z * v.z < -0.3 * brake * speed);
   turn(e, dt, ph, speed, want, Q.turn);
 
   e.lean.x = a.x / G; e.lean.z = a.z / G;
@@ -192,22 +192,25 @@ export function stepMove(e, dt, env) {
   g.x = p.x; g.z = p.z; g.vx = v.x; g.vz = v.z;
 }
 
-/** Which foot is down. A man who needs the other one to make his cut chops his step to get to it. */
-function stride(e, g, dt, speed, load, cut) {
-  const pl = e.plant, busy = load > 0.6;
+/**
+ * Which foot is down. A man who needs the other one to make his cut chops his step to get to it; in a long bend he finds his rhythm
+ * again and only stays on the outside foot a little longer. Straight ahead nobody plants, however hard he runs. brakes: he slows down.
+ */
+function stride(e, g, dt, speed, load, cut, brakes) {
+  const pl = e.plant, busy = load > 0.6; g.bend = cut && cut === g.side ? g.bend + dt : 0; g.side = cut; const long = clamp01((g.bend - 0.2) * 4);
   let rate = speed < 0.3 && !busy ? 0 : 2.2 + 0.24 * speed;
   if (busy) rate = Math.max(rate, 3.4 + 0.06 * e.ph.alat);
-  if (cut && g.foot !== cut) rate *= 1.25 + 0.07 * e.ph.alat;
+  if (cut && g.foot !== cut) rate *= 1.25 + 0.07 * e.ph.alat * (1 - long);
   if (pl) { rate = 1 / pl.dur; pl.t += dt; pl.strength = Math.max(pl.strength, Math.min(1, load)); }
   g.rate = rate; g.phase += rate * dt;
   if (g.phase < 1) return;
   g.phase = 0; g.foot = -g.foot; g.steps++;
   e.plant = null;
   // this step is a plant if he is loading it: the outside foot in a cut, either foot when he slams on the brakes
-  if (load > 0.72 && (!cut || g.foot === cut)) {
+  if (load > 0.72 && (cut ? g.foot === cut : brakes)) {
     const q = g.plant;
     q.side = g.foot > 0 ? 'L' : 'R'; q.t = 0; q.strength = Math.min(1, load);
-    q.dur = clamp(LEGS.through / Math.max(1, speed), 0.11, 0.24);
+    q.dur = clamp(LEGS.through / Math.max(1, speed) * (1 + 0.5 * long), 0.11, 0.26);
     e.plant = q;
   }
 }

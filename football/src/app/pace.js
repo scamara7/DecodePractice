@@ -2,7 +2,7 @@
 // chip is timed with real pictures, and the detail it can hold is chosen (settle). While the game runs: which refreshes of the
 // display get a picture (Beat), and a record of how it went (Notes), so that a slow device can be understood from its own
 // numbers instead of from a guess.
-import { TIERS, fitPicture, timePicture } from '../render/quality.js';
+import { TIERS, TIER_NAMES, fitPicture, timePicture } from '../render/quality.js';
 import { VERSION } from '../config.js';
 import { breath } from '../core/breath.js';
 
@@ -18,9 +18,13 @@ async function timeGame(app) {
   }
 }
 
-const recall = (gpu) => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.gpu === gpu && s.v === VERSION && TIERS[s.tier] ? s : null; } catch { return null; } };
+const DAYS = 2, recall = (gpu) => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.gpu === gpu && s.v === VERSION && TIERS[s.tier] ? s : null; } catch { return null; } };
 /** What this machine could hold the last time is known before anything is built. */
-export function recallTier({ quality: q, settings, pace }) { const s = pace.before = TIERS[settings.tier] ? null : recall(q.hints.gpu); if (s && s.tier !== q.tier) q.setTier(s.tier); }
+export function recallTier({ quality: q, settings, pace }) {
+  let s = TIERS[settings.tier] ? null : recall(q.hints.gpu); if (s && lighter(s.tier, q.guess) && !(Date.now() - s.since < DAYS * 864e5)) s = null;       // perhaps another program was busy that day: after two days the better picture gets a new chance
+  pace.before = s; if (s && s.tier !== q.tier) q.setTier(s.tier);
+}
+const lighter = (a, b) => TIER_NAMES.indexOf(a) < TIER_NAMES.indexOf(b);
 const remember = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch { /* private mode: it is timed again next time */ } };
 
 /** Has everything built (build: src/app/warm.js), times the chip, and picks tier and render scale. A tier the player chose stays; only the scale follows then. */
@@ -102,7 +106,7 @@ export class Pace {
     else if (q.suggestSteady()) { q.set({ targetFps: 30 }); this.log.steady = Math.round(this.t / 1000); }
   }
   /** What worked here, for the next visit. */
-  keep() { const q = this.app.quality; if (!TIERS[this.app.settings.tier]) remember({ gpu: q.hints.gpu, v: VERSION, tier: q.tier }); }
+  keep() { const q = this.app.quality, was = recall(q.hints.gpu); if (!TIERS[this.app.settings.tier]) remember({ gpu: q.hints.gpu, v: VERSION, tier: q.tier, since: was?.tier === q.tier && was.since || Date.now() }); }
 
   report() {
     const { app, log } = this, q = app.quality, h = q.hints, a = [...this.ms].sort((x, y) => x - y), i = app.post.info?.() || {}, info = app.renderer.info, n = this.js[2] || 1, ua = navigator.userAgent;

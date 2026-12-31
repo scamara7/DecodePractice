@@ -374,8 +374,8 @@ const SUPINE = extend(READY, { hips: [0, 0.135, 0], turn: [-88, 0, 0], spine: [8
   L: { hand: [0.40, 1.16, 0.0], in: 'chest', elbow: [1, 0, -0.5], fingers: [0.3, -1, 0], palm: [0, 0.1, -1] }, R: { hand: [-0.40, 1.16, 0.0], in: 'chest', elbow: [-1, 0, -0.5], fingers: [-0.3, -1, 0], palm: [0, 0.1, -1] },
   FL: { at: [0.17, 0.13, 0.86], yaw: 14, heel: -72, knee: [0.2, 1, 0.1] }, FR: { at: [-0.13, 0.045, 0.52], yaw: -10, heel: -12, knee: [-0.15, 1, 0.1] } });
 const plantHands = (y, z, w = 0.25) => ({ L: { hand: [w, y, z], in: 'body', elbow: [0.9, 0.2, -0.9], fingers: [0.05, -0.35, 1], palm: [0, -1, -0.3], shrug: [0, 6] }, R: { hand: [-w, y, z], in: 'body', elbow: [-0.9, 0.2, -0.9], fingers: [-0.05, -0.35, 1], palm: [0, -1, -0.3], shrug: [0, 6] } });
-// Push up, one knee through, drive up off it.
-def('getupFront', [
+// Somebody pulls him up: from his belly he pushes himself up to a knee first, from his back he sits up and gives his hand. (Whoever gets up by himself does it as in tools/motion/rises.mjs.)
+def('pulledFront', [
   [0, PRONE],
   [0.18, { ...plantHands(0.10, 0.42, 0.28), curl: [0, 0], spine: [-14, 0, 0], head: [-24, 0, 0] }],
   [0.40, { hips: [0, 0.36, -0.10], turn: [72, 0, 0], spine: [-6, 0, 0], ...plantHands(0.10, 0.46), FL: { at: [0.13, 0.05, -0.62], heel: 84, knee: [0.1, -1, 0.5] }, FR: { at: [-0.14, 0.05, -0.60], heel: 80, knee: [-0.1, -1, 0.6] } }],
@@ -383,8 +383,7 @@ def('getupFront', [
   [0.82, { hips: [0, 0.68, 0.02], turn: [48, 0, 0], spine: [18, 0, 0], head: [-26, 0, 0], curl: [0.2, 0.2], L: { hand: [0.24, 0.62, 0.40], elbow: [1, 0, -0.6], fingers: [-0.1, -0.6, 0.8] }, R: { hand: [-0.27, 0.36, 0.46], elbow: [-1, 0, -0.6] }, FL: { at: [0.15, 0.13], heel: 4, knee: [0.25, 0, 1] }, FR: { at: [-0.15, 0.03, -0.28], heel: 48, knee: [-0.1, 0, 1] } }],
   [1.15, { ...READY, look: null, head: [-14, 0, 0], L: { ...ARM.swingL, hand: [0.27, 0.93, 0.27], in: 'body' }, R: { ...ARM.swingR, hand: [-0.27, 0.93, 0.27], in: 'body' } }],
 ], { base: PRONE, marks: { push: 0.18, up: 0.95 }, blend: 0.25 });
-// Sit up, post a hand behind, foot under the hips, swing up over it.
-def('getupBack', [
+def('pulledBack', [
   [0, SUPINE],
   [0.24, { hips: [0, 0.13, 0], turn: [-52, 0, 0], spine: [36, 0, 0], head: [8, 0, 0], L: { hand: [0.32, 1.22, 0.34], elbow: [1, -0.4, -0.4], fingers: [-0.1, -0.1, 1], palm: [-0.8, -0.4, 0] }, R: { hand: [-0.36, 0.115, -0.24], in: 'body', elbow: [-0.7, 0.3, -1], fingers: [-0.7, -0.2, -0.6], palm: [0, -1, 0] },
     FL: { at: [0.17, 0.03, 0.55], heel: 0, knee: [0.2, 1, 0.2] }, FR: { at: [-0.18, 0.05, 0.42], heel: 6, knee: [-0.3, 1, 0.3] } }],

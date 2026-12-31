@@ -57,6 +57,7 @@ export function canMove(e, name) {
 /**
  * Ask for a move. name: a key of MOVES, or with a side ('jukeL', 'spinR').
  * opt: { side: +1 left | -1 right, on: id of the man it is meant for }. Returns true if it started.
+ * From a person also { own: true, quick: "Handling: Quick", way: { fx, fz, lx, lz } the way he means to go on, and which way aside }.
  */
 export function runnerMove(sim, e, name, opt = null) {
   if (name === 'switchball') { const c = carryOf(e); c.want = c.side === 'L' ? 'R' : 'L'; return true; }
@@ -72,8 +73,8 @@ export function runnerMove(sim, e, name, opt = null) {
   const mv = e.mvStore || (e.mvStore = {});
   mv.name = key; mv.t = 0; mv.dur = def.dur; mv.side = side; mv.on = on; mv.sim = sim;
   mv.fx = go ? e.v.x / s : Math.sin(e.yaw); mv.fz = go ? e.v.z / s : Math.cos(e.yaw);
-  mv.v0 = s; mv.stage = 0; mv.mark = 0; mv.turned = 0; mv.gain = 1;
-  mv.yaw = e.yaw;
+  mv.v0 = s; mv.x0 = e.p.x; mv.z0 = e.p.z; mv.own = !!(opt && opt.own); mv.quick = !!(opt && opt.quick); mv.stage = 0; mv.mark = 0; mv.turned = 0; mv.gain = 1;
+  mv.yaw = e.yaw; if (opt && opt.way) { mv.fx = opt.way.fx; mv.fz = opt.way.fz; mv.lx = opt.way.lx; mv.lz = opt.way.lz; } else { mv.lx = mv.fz * side; mv.lz = -mv.fx * side; }
   e.mv = mv; e.guard = null; e.spinT = null;
   e.stamina = clamp01(e.stamina - def.cost);
   const act = ACT[key];
@@ -108,17 +109,29 @@ export function stepCarry(e, dt) {
 /** One prepared plant. He sits on it for a tenth of a second (that is the fake), then shoves himself sideways. */
 function juke(e, mv, M) {
   const g = e.gait, need = -mv.side, lx = mv.fz * mv.side, lz = -mv.fx * mv.side, ag = quick(e);
+  if (mv.own) { sidestep(e, mv, M, ag); return; }
   if (mv.stage === 0) {
     M.x = mv.fx * mv.v0 * 0.86 - lx * 1.1; M.z = mv.fz * mv.v0 * 0.86 - lz * 1.1;
     M.foot = need; M.low = 0.55;
-    // the man under the thumb does not look for the right foot as long
-    if (e.nimble > 0 ? mv.t > 0.09 || (mv.t > 0.04 && g.foot === need) : (mv.t > 0.075 && g.foot === need) || mv.t > 0.15) { mv.stage = 1; mv.mark = mv.t; g.foot = need; g.phase = 0; dig(e, 0.23, 1); }
+    if ((mv.t > 0.075 && g.foot === need) || mv.t > 0.15) { mv.stage = 1; mv.mark = mv.t; g.foot = need; g.phase = 0; dig(e, 0.23, 1); }
   } else if (mv.t - mv.mark < 0.23) {
     const out = 3.6 + 1.5 * ag, keep = (0.70 + 0.10 * ag) * mv.gain;
     M.x = mv.fx * mv.v0 * keep + lx * out; M.z = mv.fz * mv.v0 * keep + lz * out;
     M.foot = need; M.side = 1.10 + 0.14 * ag; M.low = 0.6;
     M.yaw = mv.yaw;                                             // shoulders stay square: he sees, and can go again
   } else if (M.yaw === undefined) M.yaw = null;
+}
+/**
+ * The same for the man under a thumb. He goes to the side he was told to, at once and all the way: the fake is in his head and shoulders
+ * (the picture), his feet lose no time over it. Until he is a good step aside the stick has nothing to say, whichever way it points.
+ */
+function sidestep(e, mv, M, ag) {
+  const g = e.gait, q = mv.quick, aside = (e.p.x - mv.x0) * mv.lx + (e.p.z - mv.z0) * mv.lz; M.low = 0.6;
+  if (mv.stage === 0) { mv.stage = 1; g.foot = -mv.side; g.phase = 0; dig(e, 0.2, 1); }
+  if (mv.stage === 1) {
+    const out = q ? 4.2 + 0.6 * ag : 3.6 + 1.5 * ag, keep = (0.52 + 0.10 * ag) * mv.gain; M.foot = -mv.side; M.side = M.brake = q ? 2.6 : 1.25; M.lean = q ? 4 : 1.6; M.yaw = mv.yaw;
+    M.x = mv.fx * mv.v0 * keep + mv.lx * out; M.z = mv.fz * mv.v0 * keep + mv.lz * out; if (aside > 0.75 || mv.t > 0.34) { mv.stage = 2; mv.mark = mv.t; g.foot = mv.side; g.phase = 0; dig(e, 0.16, 0.8); }
+  } else if (mv.t - mv.mark < 0.12 && M.x * mv.lx + M.z * mv.lz < 2) { M.foot = mv.side; M.side = q ? 1.9 : 1.2; M.lean = q ? 3 : 1.4; } // down on the other foot: it stops him there, unless he is told to go on that way
 }
 
 /** Two feet, one hop sideways. Trades nearly all his speed downfield for a new hole. */

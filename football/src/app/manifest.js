@@ -33,7 +33,7 @@ export const START = {
  "src/app/stage.js": 18364,
  "src/app/story.js": 3290,
  "src/app/warm.js": 10704,
- "src/audio/audio.js": 29693,
+ "src/audio/audio.js": 29832,
  "src/audio/band.js": 3701,
  "src/audio/bank.js": 4560,
  "src/audio/booth.js": 21883,

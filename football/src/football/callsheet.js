@@ -66,7 +66,12 @@ export function callOffense(g) {
 const MEMORY = { rookie: 4, pro: 3, allpro: 2.5, real: 2 };
 export function known(g, id) {
   const rows = g.box ? g.box.plays.filter((r) => r.team === g.possession && r.kind !== 'special').slice(-12) : []; let n = 0;
-  rows.forEach((r, i) => { if (r.off === id) n += Math.min(1, 1.2 - 0.08 * (rows.length - i)); }); return clamp01((n + 1.4 - (MEMORY[g.sim.settings.difficulty] ?? 3)) / 1.4);
+  rows.forEach((r, i) => { if (r.off === id) n += Math.min(1, 1.2 - 0.08 * (rows.length - i)); }); if (g.film?.[g.possession]?.id === id) n += 1.8; return clamp01((n + 1.4 - (MEMORY[g.sim.settings.difficulty] ?? 3)) / 1.4);
+}
+/** Halftime: each staff goes over the film and finds the play that has hurt it most. For the rest of the day its men are ready for it (known). { id, n, yards } or null. */
+export function film(g, team) {
+  const by = {}; for (const r of g.box.plays) if (r.team === team && r.kind !== 'special' && OFF[r.off]) { const q = by[r.off] ||= { id: r.off, n: 0, yards: 0 }; q.n++; if (r.res !== 'int') q.yards += r.yards; }
+  return Object.values(by).filter((q) => q.n > 1 && q.yards / q.n >= 6).sort((a, b) => b.yards - a.yards)[0] || null;
 }
 /** What the offense has done lately, as far as the defense can see: share of runs and of deep throws. */
 function shown(g) {

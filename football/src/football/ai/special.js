@@ -19,7 +19,8 @@ export function runSpecial(sim, dt) {
   for (const e of sim.players) {
     e.block = e.rush = e.tackle = null; if (!e.onField || e.state !== 'up') continue;
     const job = e.assign.role;
-    if (c && (c.ai.runner || c.team !== p.offTeam)) { // somebody is running with it
+    if (sp.fake && c && e.side === 'D' && e.ai.sees === undefined) e.ai.sees = p.t + sim.rng.ai.range(0.25, 0.8) + 0.05 * hypot2(e.p.x - c.p.x, e.p.z - c.p.z); // nobody across the line expects it
+    if (c && (c.ai.runner || c.team !== p.offTeam) && !(p.t < e.ai.sees)) { // somebody is running with it
       if (e === c) carrierBrain(sim, e, dt); else if (e.team === c.team) wallFor(sim, e, c); else cover(sim, e, c);
       continue;
     }
@@ -95,7 +96,7 @@ function punter(sim, sp, e) {
 
 // ---- punts ---------------------------------------------------------------------------------------------------------
 function coverPunt(sim, sp, e) {
-  const p = sim.play, d = p.dir, gun = e.assign.role === 'gunner', go = gun || sp.away || e.assign.role === 'snap' && p.t > (sp.contactAt ?? 9) - 0.2;
+  const p = sim.play, d = p.dir, gun = e.assign.role === 'gunner', go = gun || sp.away && !heldUp(sim, e) || e.assign.role === 'snap' && p.t > (sp.contactAt ?? 9) - 0.2;
   if (!go) { // kick-step back and make him run round
     if (p.t < 0.15 && e.assign.role === 'snap') return hold(e, facing(sim, e));
     let best = e.engaged ? e.engaged.d : null, bd = 3.4; if (!best) for (const q of sim.players) if (q.side === 'D' && q.state === 'up' && !q.engaged) { const D = hypot2(q.p.x - e.p.x, q.p.z - e.p.z) + 0.6 * Math.abs(q.p.x - e.p.x); if (D < bd) { bd = D; best = q; } }
@@ -104,6 +105,8 @@ function coverPunt(sim, sp, e) {
   }
   lane(sim, sp, e, gun);
 }
+/** The return begins at the line: whoever has a man leaning on him gets away from him a second later than he would like. */
+function heldUp(sim, e) { const a = e.ai; if (a.release === undefined) { const g = e.engaged, q = g && (g.o === e ? g.d : g.o); a.release = sim.t + (q && q.ai.go === false ? sim.rng.ai.range(0.3, 1.4) : 0); } return sim.t < a.release; }
 /** Down the field in his lane, tighter the closer he gets, and never into the man who is catching it. */
 function lane(sim, sp, e, gun) {
   const p = sim.play, d = p.dir, b = sim.ball, T = sp.away ? b.target : { x: p.ballX, z: p.losZ + d * 42 * YD }, R = sp.ret >= 0 ? sim.players[sp.ret] : null, side = -d * (e.assign.lane || 0) * YD, dz = (T.z - e.p.z) * d, k = clamp01((dz - 4) / 34), lx = sp.away ? T.x : p.ballX;
@@ -112,7 +115,7 @@ function lane(sim, sp, e, gun) {
     if (closest(sim, e, b) < 2) return chase(e, b);
   }
   const near = hypot2(_o.x - e.p.x, _o.z - e.p.z), left = sp.away ? b.flight - b.t : 9; if (R && sp.fair && hypot2(R.p.x - e.p.x, R.p.z - e.p.z) < 3) return hold(e, yawTo(e, R.p.x, R.p.z));
-  if (near > 3) skirt(sim, e, _o, -1, 0.8, 3); seek(e, _o.x, _o.z, near < 6 && left > 0.3 ? Math.max(2.5, near / Math.max(0.3, left)) : 99, { stop: near < 5 });
+  if (near > 3) skirt(sim, e, _o, -1, 0.8, 3); seek(e, _o.x, _o.z, near < 6 && left > 0.3 ? Math.max(2.5, near / Math.max(0.3, left)) : e.ai.rode > sim.t - 0.2 ? e.ph.vmax * 0.84 : 99, { stop: near < 5 });
 }
 function jam(sim, sp, e) {
   if (e.ai.until === undefined) e.ai.until = clamp(sim.rng.ai.normal((e.slot === 'J2' || e.slot === 'R6' ? 2.3 : 4.2) + 0.4, 0.9), 0.9, 6.5);
@@ -124,7 +127,7 @@ function jam(sim, sp, e) {
 function rush(sim, sp, e) {
   const p = sim.play, d = p.dir; if (e.ai.go === undefined) e.ai.go = sp.allOut === undefined ? ((sp.allOut = sim.rng.ai.chance(0.14)), sp.allOut || sim.rng.ai.chance(0.4)) : sp.allOut || sim.rng.ai.chance(0.4);
   if (sp.away && sim.ball.t > 0.25 && !sp.blocked) return wall(sim, sp, e);
-  if (!e.ai.go && p.t > 0.3) return wall(sim, sp, e);
+  if (!e.ai.go && p.t > 0.3) { const m = sim.players[e.ai.manId]; if (!m || m.state !== 'up' || sp.away && !(sim.t < m.ai.release)) return wall(sim, sp, e); seek(e, m.p.x, m.p.z + d * 0.6, 3.5, { yaw: yawTo(e, m.p.x, m.p.z) }); return watch(sim, e); } // he leans on his man instead
   const P = sim.players[sp.by].p; seek(e, lerp(P.x, e.p.x, 0.12), P.z + d * 1.9); e.cmd.low = 0.5; handsUp(sim, sp, e); watch(sim, e);
 }
 function up(sim, sp, e) { if (!sp.away && sim.play.t < 1.2) { hold(e, facing(sim, e)); return watch(sim, e); } wall(sim, sp, e); }
@@ -143,7 +146,9 @@ function wallFor(sim, e, c) {
   if (!m) { let best = 1e9; for (const q of sim.players) { if (q.team === c.team || q.state !== 'up' || !q.onField || q.engaged && q.engaged.o !== e) continue; if ((q.p.z - c.p.z) * up < -1) continue; const D = hypot2(q.p.x - e.p.x, q.p.z - e.p.z), C = hypot2(q.p.x - c.p.x, q.p.z - c.p.z); let s = D + 0.25 * C + 1.6 * Math.abs(q.p.x - e.p.x); for (const f of sim.players) if (f !== e && f.team === e.team && f.ai.wallId === q.id && f.state === 'up') s += 9; if (s < best) { best = s; m = q; } } e.ai.wallId = m ? m.id : undefined; }
   if (!m) { seek(e, c.p.x + (e.p.x > c.p.x ? 2 : -2), c.p.z + up * 5, 7); return; }
   const dx = c.p.x - m.p.x, dz = c.p.z - m.p.z, l = hypot2(dx, dz) || 1, D = hypot2(m.p.x - e.p.x, m.p.z - e.p.z), out = Math.sign(m.p.x - c.p.x) || 1; e.block = { on: m.id, kind: 'drive', x: out * 0.8 - dx / l * 0.5, z: -dz / l * 0.8 };
-  if (e.engaged) return; const i = intercept(e, m, _i), a = Math.min(1.1, D * 0.4); _o.x = i.x + dx / l * a; _o.z = i.z + dz / l * a; seek(e, _o.x, _o.z, D < 2.2 ? 4.5 : 99, { yaw: D < 4 ? yawTo(e, m.p.x, m.p.z) : null }); eyes(e, m.p.x, 1.3, m.p.z);
+  if (e.engaged) return; const i = intercept(e, m, _i), meets = ((m.p.x - e.p.x) * dx + (m.p.z - e.p.z) * dz) / l < 0, a = Math.min(1.1, D * 0.4); _o.x = i.x + dx / l * a; _o.z = i.z + dz / l * a;
+  // The man comes at him: short steps and square to him, whoever runs at a runner at full speed hits air. The man is past him or beside him: go, and keep a hand on his hip
+  if (D < 1.7 && !meets) m.ai.rode = sim.t; seek(e, _o.x, _o.z, meets && D < 5 ? 1.5 + 0.9 * D : D < 2.2 ? 4.5 : 99, { yaw: D < 4 ? yawTo(e, m.p.x, m.p.z) : null }); eyes(e, m.p.x, 1.3, m.p.z);
 }
 
 // ---- coverage ------------------------------------------------------------------------------------------------------
@@ -170,7 +175,7 @@ function returner(sim, sp, e) {
   // decide once, a second before it comes down: catch it, wave them off, or get out of the way
   if (sp.kind === 'punt' && !e.ai.called && b.state === 'air' && left < 1.15 && b.bounces === 0) {
     e.ai.called = true; let first = 9; for (const q of sim.players) if (q.side === 'O' && q.state === 'up') first = Math.min(first, timeToReach(q, T.x, T.z, 1.2) + (q.engaged ? 1.4 : 0));
-    e.ai.room = first - left; const brave = sim.rng.ai.range(0, 0.5);
+    e.ai.room = first - left; const brave = sim.rng.ai.range(0.3, 1.1);
     if (a > 92 && !(sp.user)) e.ai.leaveIt = true; else if (!e.ai.steered && e.ai.room < brave && timeToReach(e, T.x, T.z, 0.5) < left + 0.1) fairCatch(sim, sp, e);
     else if (timeToReach(e, T.x, T.z, 0.6) > left + 0.35) e.ai.leaveIt = true;
   }

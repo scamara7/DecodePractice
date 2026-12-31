@@ -91,7 +91,7 @@ function fight(sim, g, dt) {
     const c = sim.carrier(), near = c && (g.pass || g.fresh ? true : hypot2(c.p.x - d.p.x, c.p.z - d.p.z) < 5.5 || g.t > 1.3), first = g.fresh ? -0.24 + (d.ai.shoot ? 0.85 : 0) : 0; g.fresh = false; // the first clash of hands on a run
     if (!near) g.next = 0.2;
     else {
-      g.next = rng.range(0.6, 0.95); g.clash = g.t; const z = rng.normal((g.pass ? -1.43 + clamp(sim.play.t - 3, 0, 2.6) : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6) + (g.push || 0), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.55) ? (g.side > 0 ? 'swimR' : 'swimL') : g.pass && g.t > 0.5 && rng.chance(0.4) ? (g.side > 0 ? 'spinL' : 'spinR') : 'rip');
+      g.next = rng.range(0.6, 0.95); g.clash = g.t; const z = rng.normal((g.pass ? -1.52 + clamp(sim.play.t - 3, 0, 2.6) : -1.05) + first + 3.6 * (sd - so) - (help ? 0.8 : 0) - 0.7 * (g.grip - 0.6) + (g.push || 0), 1), power = R(d, 'passRushPower', 55) >= R(d, 'passRushFinesse', 55), name = power ? (rng.chance(0.55) ? 'bull' : 'rip') : (rng.chance(0.55) ? (g.side > 0 ? 'swimR' : 'swimL') : g.pass && g.t > 0.5 && rng.chance(0.4) ? (g.side > 0 ? 'spinL' : 'spinR') : 'rip');
       g.push = 0; if (z > -0.7) startAct(d, name, name === 'bull' ? 0.8 : name.startsWith('spin') ? 0.62 : 0.55, name === 'rip' ? { side: g.side > 0 ? 'R' : 'L' } : undefined); // the arm next to the blocker rips
       if (z > 0) { g.grip = Math.min(g.grip, 0.12); g.burst = 0.5; g.won = name; const J = (name === 'bull' ? 1.5 + 0.7 * Math.min(2, z) : 1.5 + 0.8 * Math.min(2, z)) * d.mass; shove(o, (name === 'bull' ? -nx : tx * -g.side) * J, (name === 'bull' ? -nz : tz * -g.side) * J, 1.25); if (g.pass) sim.emit('beat', { by: d.id, on: o.id, move: name }); }
       else if (z > -0.7) { g.grip = Math.max(0.2, g.grip - 0.22); g.burst = 0.18; }
@@ -119,7 +119,7 @@ function fight(sim, g, dt) {
   o.v.x = vx + tx * mirror; o.v.z = vz + tz * mirror; d.v.x = vx + tx * round; d.v.z = vz + tz * round;
   let mx = d.p.x - o.p.x, mz = d.p.z - o.p.z; const D = hypot2(mx, mz) || 1; mx /= D; mz /= D; const e = (D - GAP) * Math.min(1, dt * 14) * 0.5; o.p.x += mx * e; o.p.z += mz * e; d.p.x -= mx * e; d.p.z -= mz * e;
   turn(o, headingOf(mx, mz), 7 * dt); turn(d, headingOf(-mx * 0.7 + ux * 0.3, -mz * 0.7 + uz * 0.3), 7 * dt);
-  o.padLevel = lerp(o.padLevel ?? 0.4, 0.55 + 0.2 * so, dt * 5); d.padLevel = lerp(d.padLevel ?? 0.4, 0.5 + 0.2 * sd, dt * 5); o.stamina = Math.max(0, o.stamina - dt * 0.006); d.stamina = Math.max(0, d.stamina - dt * 0.007);
+  o.padLevel = lerp(o.padLevel ?? 0.4, 0.55 + 0.2 * so, dt * 5); d.padLevel = lerp(d.padLevel ?? 0.4, 0.5 + 0.2 * sd, dt * 5); o.stamina = Math.max(0, o.stamina - dt * 0.003); d.stamina = Math.max(0, d.stamina - dt * 0.007);
   if (help) second(sim, g, help, vx, vz, dt);
 }
 /** The other half of a double team: hip to hip with his partner, on the man's far shoulder. */

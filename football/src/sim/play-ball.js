@@ -125,7 +125,7 @@ function tryCatch(sim) {
   const hands = (e.rt.hands ?? (offense ? 55 : 45)) / 100, dive = !!e.act && e.act.name === 'diveCatch', wide = dive ? clamp((n.d - 0.55) / 0.5, 0, 1) : clamp((n.d - 0.38) / 0.4, 0, 1), fast = clamp01((hypot2(b.v.x, b.v.z) - 19) / 9), aware = e.ai.seeBall === undefined || sim.t - e.ai.seeBall > 0.32; let p;
   // a receiver has been waiting for it all play; a defender mostly gets there late, in a bad position, with worse hands
   if (offense) p = 0.90 + 0.07 * hands - 0.30 * wide - 0.05 * fast - crowd * (0.78 - 0.30 * ((e.rt.contested ?? 60) / 100)) - (b.to !== e.id ? 0.08 : 0);
-  else p = (0.12 + 0.48 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
+  else p = (0.09 + 0.37 * hands * hands) * (aware ? 1 : 0.12) * (contested ? 0.7 : 1.15) * (1 - 0.6 * wide) * (1 - 0.3 * fast);
   // what the user asked for: hands and body around it, over everybody's head, or in stride
   const how = e.ai.catchMode, want = e.ai.ballMode; if (offense && how) p += how === 'secure' ? (contested ? 0.09 : 0.04) : how === 'high' ? (contested ? 0.15 : -0.05) : -0.05 - 0.1 * wide;
   const timed = want && sim.t - (e.ai.ballAt ?? -9) < TIMELY; if (!offense && want) p = want === 'pick' ? Math.min(0.8, p * (timed ? 1.9 : 1.35) + (timed ? 0.08 : 0.03)) : 0.015;

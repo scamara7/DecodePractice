@@ -42,7 +42,9 @@ export function escort(sim, e, c) { seek(e, c.p.x + 1.5, c.p.z - sim.play.dir * 
 export function pursueBrain(sim, e, c) {
   if (!c) return hold(e);
   const play = sim.play, lag = lerp(0.30, 0.15, (e.rt.pursuit ?? e.rt.awareness ?? 70) / 100), up = c.team === play.offTeam ? play.dir : -play.dir, S = seen(sim, c, lag), sx = S.p.x, sz = S.p.z, vx = S.v.x, vz = S.v.z;
-  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * 0.95 : 0, last ? 0.22 : free ? 0.08 : 0, free && hypot2(vx, vz) < 2 ? 0.25 : 0, null, TU.m0 + TU.m1 * hypot2(sx - e.p.x, sz - e.p.z)); // beside him or behind him there is no angle that gets him there first: close the distance, not the field
+  // in the open he has to guess how fast the man really is. Now and then he takes him for slower than he is, and looks after him
+  if (e.ai.guess === undefined) e.ai.guess = clamp(sim.rng.ai.normal(0.95, lerp(0.17, 0.04, (e.rt.pursuit ?? 70) / 100)), 0.7, 1.03);
+  const free = (c.p.z - play.losZ) * play.dir > 4 && !(c.holds && c.holds.length), last = free && lastMan(sim, e, c, up), i = cutOff(e, S, up, _o, free ? c.ph.vmax * e.ai.guess : 0, last ? 0.22 : free ? 0.08 : 0, free && hypot2(vx, vz) < 2 ? 0.25 : 0, null, TU.m0 + TU.m1 * hypot2(sx - e.p.x, sz - e.p.z)); // beside him or behind him there is no angle that gets him there first: close the distance, not the field
   const p = sim.toPlay(c.p.x, c.p.z, _q); eyes(e, c.p.x, 1.1, c.p.z);
   const dx = c.p.x - e.p.x, dz = c.p.z - e.p.z, D = hypot2(dx, dz) || 1, s = hypot2(c.v.x, c.v.z); let hard = false;
   // before the back declares, front defenders squeeze their gap instead of chasing

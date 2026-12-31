@@ -2,7 +2,7 @@
 import { YD, FIELD, yardLabel } from '../core/units.js';
 import { clamp, hypot2 } from '../core/math.js';
 import { OFFENSE, OFF, FORMATIONS, DEFENSE, DEF, alignOffense, alignDefense, tripsOf, tripsCheck, routePoints, routeSpec, ROUTES, JOBS } from './playbook/index.js';
-import { callOffense, callDefense, known } from './callsheet.js';
+import { callOffense, callDefense, known, film } from './callsheet.js';
 import { suggest, firstSteps } from './advice.js';
 import { convoy } from './ai/screens.js';
 import { dressEntity, resetForPlay, startAct } from '../sim/player.js';
@@ -29,7 +29,7 @@ const BACK_ROUTE = { go: 'wheel', post: 'wheel', corner: 'wheel', dig: 'angle', 
 
 export class Game {
   constructor(sim) {
-    this.sim = sim;
+    this.sim = sim; this.rested = [-1, -1];
     this.phase = 'coin'; this.phaseT = 0;
     this.quarter = 1; this.clock = sim.settings.quarterLen; this.playClock = 40; this.clockRunning = false;
     this.score = [0, 0]; this.timeouts = [3, 3];
@@ -192,8 +192,9 @@ export class Game {
   }
   timeout(team) {
     if (team === null || !this.timeouts[team] || !this.clockRunning || this.phase === 'live' || this.phase === 'final') return false;
-    this.timeouts[team]--; this.box.team[team].timeouts++; this.clockRunning = false; this.playClock = Math.max(this.playClock, 25); this.sim.emit('timeout', { team }); return true;
+    return this.halt(team);
   }
+  halt(team, ice = false) { this.timeouts[team]--; this.box.team[team].timeouts++; this.clockRunning = false; this.playClock = Math.max(this.playClock, 25); this.sim.emit('timeout', { team, ice }); return true; }
   /** Skip the dead time after a play. */
   skip() { if (this.choice) return; if (this.phase === 'paper') return hurryPaper(this); if (this.phase === 'dead' && this.phaseT > 0.3) this.next(); else if (this.phase === 'halftime' && this.phaseT > 0.5) this.secondHalf(); }
   toGoYards() { return Math.max(0, (this.first - this.los) * this.dir / YD); }
@@ -242,11 +243,17 @@ export class Game {
     e.ai.legs = routePoints(name, a.u, a.d, side).map((q) => { const w = sim.toWorld(q.u * YD, q.d * YD); w.x = clamp(w.x, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9); w.z = clamp(w.z, -FIELD.END_Z + 1, FIELD.END_Z - 1); return { x: w.x, z: w.z, how: q.how }; });
     e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = R.flat ? 'flat' : !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
   }
+  /** Between two plays: half a minute gives back most of a sprint and never all of it, less when there is a hurry; whoever sits gets it back at once. Every snap takes a little off the top for the rest of the day. */
+  breathe(team) {
+    const sim = this.sim, n = this.box.plays.length; if (this.rested[team] === n || sim.settings.practice) return; this.rested[team] = n; const on = new Set(), back = Coach.pace(this) === 'hurry' ? 0.01 : 0.03;
+    for (const e of sim.players) if (e.team === team && e.entry && e.onField) { const m = e.entry; m.stamina = Math.max(0.25, m.stamina - 3 * Math.max(0, m.stamina - e.stamina)); on.add(m); }
+    for (const m of sim.rosters[team].men) { const was = on.has(m); m.top = (m.top ?? m.stamina ?? 1) - (was ? 0.0019 + 0.26 / sim.settings.quarterLen : 0); m.stamina = Math.min(m.top, (m.stamina ?? 1) + (was ? back : 0.15)); }
+  }
   place(team, spots, face, shift = false, walks = false) {
+    if (!shift) this.breathe(team);
     const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos)), eleven = sim.players.slice(team * 11, team * 11 + 11), yaw = face > 0 ? 0 : Math.PI, who = shift ? eleven.map((e) => men.indexOf(e.entry)) : null; // who stays on the field keeps his body
     slots.forEach((slot, i) => {
       let k = i, same = false; if (shift) { k = who.indexOf(i); same = k >= 0; if (!same) { k = who.indexOf(-1); who[k] = i; } } const e = eleven[k], s = spots[slot];
-      if (e.entry && !shift) e.entry.stamina = Math.min(1, e.stamina + 0.12);
       if (!same) dressEntity(e, men[i]); resetForPlay(e);
       e.slot = slot; e.side = team === this.possession ? 'O' : 'D'; e.stance = s.stance; e.flank = Math.sign(s.u) * (e.side === 'O' ? 1 : -1); e.onField = true;
       sim.toWorld(s.u * YD, s.d * YD, _q); if (!shift) { e.p.x = _q.x; e.p.z = _q.z; e.yaw = yaw; e.cut = true; if (walks) comeUp(e, this, yaw, s.stance, face); return; }
@@ -342,7 +349,7 @@ export class Game {
     this.attack = -this.attack; this.los = -this.los; this.first = -this.first; this.ballX = -this.ballX; if (this.up) this.up.x = -this.up.x;
     if (this.phase === 'presnap' || this.phase === 'playcall') { this.playClock = 40; this.playCall(); }
   }
-  secondHalf() { this.quarter = 3; this.clock = this.sim.settings.quarterLen; this.timeouts = [3, 3]; this.attack = -this.attack; this.freeKick(1 - this.receiving2, 'kickoff'); }
+  secondHalf() { this.film = [film(this, 0), film(this, 1)]; this.quarter = 3; this.clock = this.sim.settings.quarterLen; this.timeouts = [3, 3]; this.attack = -this.attack; this.freeKick(1 - this.receiving2, 'kickoff'); }
   over() { this.up = null; this.choice = null; this.setPhase('final'); this.sim.emit('final'); }
 
   after() {

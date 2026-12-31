@@ -42,12 +42,15 @@ export function overall(m) {
   return k.reduce((s, r) => s + (m.rt[r] ?? 60), 0) / k.length;
 }
 
+/** Backs and the men in front of them play in turns: whoever is out of breath sits down until he has it back. */
+const TURNS = { HB: 0.7, DE: 0.72, DT: 0.72, WR: 0.56, TE: 0.56 };
+const blown = (m, pos) => TURNS[pos] !== undefined && (m.sits = m.stamina < (m.sits ? 0.92 * (m.top ?? 1) : TURNS[pos]));
 /** Best available men for a list of positions, no man used twice. */
 export function lineup(roster, positions) {
   const used = new Set();
   return positions.map((pos) => {
     for (const p of [pos, ...(COVER[pos] || [])]) {
-      const m = (roster.by[p] || []).find((q) => !used.has(q) && !q.out);
+      const L = (roster.by[p] || []).filter((q) => !used.has(q) && !q.out), m = L.find((q) => !blown(q, p)) || L[0];
       if (m) { used.add(m); return m; }
     }
     const m = roster.men.find((q) => !used.has(q)); used.add(m); return m;

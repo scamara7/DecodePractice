@@ -120,7 +120,7 @@ function lane(sim, e) {
   return best;
 }
 
-const QT = globalThis.QT = { rest: 7.4, hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.6, a2: 5, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.3, hu1: 0.1, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.6, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46, hurt: 2.2, fe0: 6, fe1: 13, blind: 0.65 };
+const QT = globalThis.QT = { rest: 6.8, hope: 0.8, far: 1.3, deep: 0.42, short: 0.6, pick: 40, early: 1.7, a0: 8.2, a1: 7.6, a2: 4.4, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.3, hu1: 0.1, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.6, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46, hurt: 2.2, fe0: 6, fe1: 13, blind: 0.65 };
 /**
  * What a completion that deep is worth to him, before he thinks about whether it can be completed: the yards he can expect
  * from it, those after the catch included. The ones past the tenth count less. On third down he knows where the sticks are.

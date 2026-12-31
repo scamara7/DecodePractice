@@ -2,7 +2,7 @@
 // the clock and what the other side has shown today. The first one is also what his men line up in while he makes up his mind.
 import { OFF, DEF, VERSUS } from './playbook/index.js';
 import { halfLeft } from './decide.js';
-import { known } from './callsheet.js';
+import { known, film } from './callsheet.js';
 
 const yards = (n) => `${Math.max(1, Math.round(Math.abs(n)))} yard${Math.round(Math.abs(n)) === 1 ? '' : 's'}`;
 /** How many cards lie on the table: one for each thumb button of a controller. */
@@ -16,6 +16,13 @@ function habits(g, side) {
     if (r.kind === 'run') { out.run++; out.runs++; out.gain += r.yards; } if (r.res === 'sack') out.sacks++; if ((r.air ?? 0) > 16) out.deep++; else if (r.air !== undefined && r.air < 6) out.short++;
   }
   return out;
+}
+
+/** The coach at halftime: what has hurt his defense and which calls take it away, and what of his own the others have on their film. */
+export function halfTalk(sim, me) {
+  const g = sim.game, F = film(g, 1 - me), M = film(g, me), stop = F && VERSUS[F.id] ? VERSUS[F.id][1].filter((id) => id !== 'goal').map((id) => DEF[id].name) : [], out = [];
+  if (F) out.push(`${OFF[F.id].name} has cost us ${Math.round(F.yards)} yards${stop.length ? `: ${stop.join(' or ')} takes it away` : ''}.`);
+  if (M) out.push(`They have your ${OFF[M.id].name} on film now, ${Math.round(M.yards)} yards of it. They will be waiting for it.`); return out.join(' ');
 }
 
 /** The first plays of somebody who has never played: a run round the end, a throw to a man who stands alone, both against a

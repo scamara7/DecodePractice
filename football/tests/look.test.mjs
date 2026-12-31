@@ -142,3 +142,14 @@ test('the field ages with the game clock, whatever the length of the quarters', 
   }
   const practice = shareOfGame(); for (let i = 0; i < 50; i++) assert.equal(practice(900), 0);
 });
+
+test('the stands turn soft or sharp at a cut and never within a shot, and the lights and the men stay out of their picture', async () => {
+  const { createHouse, HOUSE } = await import('../src/render/house.js'), scene = new THREE.Scene(), seen = [], camera = new THREE.PerspectiveCamera(45, 0.86, 0.1, 400), Pass = class { constructor(f, u) { this.uniforms = Object.fromEntries(Object.entries(u).map(([k, value]) => [k, { value }])); } draw() {} dispose() {} };
+  const renderer = { shadowMap: { autoUpdate: true }, getClearAlpha: () => 1, getClearColor() {}, setClearColor() {}, setRenderTarget() {}, render: (s, c) => seen.push([c.layers.mask, renderer.shadowMap.autoUpdate]) };
+  const house = createHouse(renderer, scene, { config: { house: 0.5 }, format: { hdr: true }, samples: 4, Pass }), at = (x, y, z, shot) => { camera.position.set(x, y, z); camera.updateMatrixWorld(); return house.fits(camera, shot); };
+  assert.equal(at(0, 5, -20, 1), true, 'behind the passer'); assert.equal(at(0, 22, -20, 1), true, 'the same shot rises: nothing changes'); assert.equal(at(0, 22, -20, 2), false, 'a cut to a picture of the whole building'); assert.equal(at(0, 5, -20, 2), false, 'which comes down'); assert.equal(at(0, 5, -20, 3), true);
+  assert.equal(at(60, 5, 0, 3), false, 'a seat in the stand'); assert.equal(at(0, 5, 0, 3), false, 'and back within the shot');
+  at(10, 4, -30, 4); camera.layers.enable(HOUSE); assert.equal(house.paint(camera, 848, 988, { shot: 4 }), true); assert.deepEqual(seen, [[1 << HOUSE, false]], 'only the building, and no shadows for it'); assert.equal(camera.layers.mask, 1, 'then everything else'); assert.ok(house.sheet.visible && renderer.shadowMap.autoUpdate);
+  house.done(camera); assert.equal(camera.layers.mask, 1 | 1 << HOUSE); assert.ok(!house.sheet.visible && scene.matrixWorldAutoUpdate);
+  const p = house.sheet.geometry.attributes.position, wall = await import('../src/render/stadium-shape.js'); for (let i = 0; i < p.count - 4; i += 7) assert.ok(wall.insideWall(p.getX(i), p.getZ(i), 0.05) && !wall.insideWall(p.getX(i), p.getZ(i), 0.6), 'it hangs along the wall');
+});

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { FASCIA, NORTH, ROOF, SOUTH_BOARD, TERRACE, TUNNEL, WALL_TOP, arc, bayAtArc, plan } from './stadium-shape.js';
 import { TOWERS, ring } from './stadium-bowl.js';
 import { FRAGMENT_END, stadiumMaterial } from './stadium-shaders.js';
+import { HOUSE } from './house.js';
 import { logoSVG } from '../football/logos.js';
 import { TEAMS } from '../football/teams.js';
 import { loadFont } from './field.js';
@@ -171,7 +172,7 @@ export async function createBoards({ shared, home, away, quality, renderer, open
     const u = screens.material.uniforms, back = renderer.getRenderTarget(), auto = renderer.autoClear, before = renderer.info.render.frame; renderer.autoClear = true;
     if (fine) {
       live ||= new THREE.WebGLRenderTarget(quality === 'ultra' ? 640 : 448, quality === 'ultra' ? 280 : 196, { type: THREE.HalfFloatType, samples: 2 });
-      lens.position.copy(eye); lens.lookAt(aim); lens.fov = clamp(2 * Math.atan(2.6 / Math.max(6, eye.distanceTo(aim))) * 57.3, 8, 26); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
+      lens.layers.enable(HOUSE); lens.position.copy(eye); lens.lookAt(aim); lens.fov = clamp(2 * Math.atan(2.6 / Math.max(6, eye.distanceTo(aim))) * 57.3, 8, 26); lens.updateProjectionMatrix(); lens.updateMatrixWorld();
       const shadows = renderer.shadowMap.autoUpdate; group.visible = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(live); renderer.render(scene, lens); renderer.shadowMap.autoUpdate = shadows; group.visible = true;
     } else {
       if (!cut) cutOut(small);

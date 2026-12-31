@@ -69,7 +69,7 @@ class Stopwatch {
   next(when) {
     this.off?.(); if (!this.ext || !this.left[when]) return; const whole = this.left[when]-- % 2 === 0;
     const { renderer: r, scene } = this.app, { gl } = this, draw = r.renderBufferDirect;
-    r.renderBufferDirect = (...a) => { const t = r.getRenderTarget(); this.to(when, whole ? 'all' : !t ? 'last' : t.texture === scene.userData.picture ? (a[4].name || a[4].parent?.name || 'other').split(' ')[0] : t.width === t.height ? 'shadows' : 'passes'); draw.apply(r, a); };
+    r.renderBufferDirect = (...a) => { const t = r.getRenderTarget(); this.to(when, whole ? 'all' : !t ? 'last' : t.texture === scene.userData.picture ? (a[4].name || a[4].parent?.name || 'other').split(' ')[0] : t.texture.name === 'house' ? 'house' : t.width === t.height ? 'shadows' : 'passes'); draw.apply(r, a); };
     gl.blitFramebuffer = (...a) => { this.to(when, whole ? 'all' : 'resolve'); Object.getPrototypeOf(gl).blitFramebuffer.apply(gl, a); };
     this.off = () => { this.off = null; this.to('', ''); r.renderBufferDirect = draw; delete gl.blitFramebuffer; };
   }

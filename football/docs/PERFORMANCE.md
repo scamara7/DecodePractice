@@ -80,6 +80,9 @@ Mali-G715, millions of cycles, one core):
 | soft shadows on the grass | 1.4 | 5 % |
 | crowd, screens, city, glare | 1.1 | 4 % |
 
+Since then the stadium, the crowd, the city and the sky are painted half as large on low and medium and hang behind the game out of focus
+(`src/render/house.js`). In the browser this is written with, which paints without a graphics chip, that takes 3 to 9 % off a whole picture.
+
 The men were 34.9 million cycles of it before the wave that made this table, so the whole picture is about half of what it was.
 The owner's laptop needed 11.4 ms for the old one at 848 x 987 (measured); what it needs now it will say itself, see below.
 

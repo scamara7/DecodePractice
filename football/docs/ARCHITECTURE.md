@@ -223,6 +223,9 @@ pause resume quit callPlay flipPlay audible hotRoute adjust timeout film filmSee
   lights, shadows, weather. `.react(kind, {team})` moves the house: touchdown sack turnover groan kickoff bigplay thirdDown wave, and the shows
   `entrance` and `win`. A touchdown at home, an entrance and a win dim the lamps and light the fires at the tunnel (`stadium-fire.js`).
 * `src/render/post.js`: `createPost(renderer, scene, camera, quality)` with `.render(dt, {focusDist, dof 0..1, ...})`, `.setSize`.
+* `src/render/house.js`: on low and medium whatever stands outside the wall of the field (stands, crowd, boards, city, sky) is painted into a
+  picture of its own, half as large, smeared and hung behind the game: sharp men in front of a soft house, for less than sharp stands cost.
+  Such things live on the camera layer `HOUSE` (`outside(group)`), everything else on layer 0, lights on both. High and ultra have a real lens.
 * `src/render/quality.js`: tiers `low medium high ultra`, automatic choice, dynamic resolution, render scale 0.5 to 2.
 * `src/render/director.js` cameras, `overlays.js` coverage zones, reads, routes and eyes, `fx.js` turf and impact particles,
   `replay.js` records world poses at 60 Hz and plays them back at any speed.

@@ -158,7 +158,7 @@ function fanMaterial(shared, uniforms, smooth) {
         float own = fract(r.x * 57.3 + r.w * 11.), shot = floor(uTime * 9.); vec4 spark = seatRandom(aSeat + shot * 131.);
         vLamp = vec4(0.); if (uDark > .5) { if (own < .003 + .040 * uWave.w * uWave.w * uWave.w) vLamp = vec4((r.y - .5) * .34, f.stand > .5 ? 1.30 + .35 * r.z : .95, .05, .9); if (spark.x < .0010 * uWave.w * uWave.w * uWave.w) vLamp = vec4(0., f.stand > .5 ? 1.55 : 1.1, .13, 60.); }
         if (uAir.x > fract(r.z * 9.1) * 1.8 + .02) { vShirt = r.y < .45 ? vec3(.42, .45, .47) : r.y < .70 ? vShirt : r.y < .88 ? vec3(.05, .09, .22) : vec3(.55, .42, .06); vTrim = mix(vTrim, vShirt, .8); }   // ponchos
-        vAround = (uSky * L.x * 1.05 + uBounce * L.y * .9 + uSpill * L.z + uHouse * L.w * mix(.8, .34, uDark)) * RECIPROCAL_PI;      // after dark the lamps on the field reach the front rows, and the building goes dark behind them
+        vAround = (uSky * L.x * 1.05 + (uBounce * L.y * .9 + uSpill * L.z) * nightfall(p.y) + uHouse * L.w * mix(.8, .34, uDark)) * RECIPROCAL_PI;      // after dark the lamps on the field reach the front rows, and the building goes dark behind them
         vSunny = uSun.x > 0. ? uSun * sunReach(p + vec3(0., 1., 0.), uSunDir) * RECIPROCAL_PI : vec3(0.); vToSun = vec3(dot(uSunDir, right) * (flip ? -1. : 1.), uSunDir.y, dot(uSunDir, to));
         vec4 mvPosition = viewMatrix * vec4(W, 1.); gl_Position = vec4(projectionMatrix[0][0] * mvPosition.x + projectionMatrix[2][0] * mvPosition.z, projectionMatrix[1][1] * mvPosition.y + projectionMatrix[2][1] * mvPosition.z, projectionMatrix[2][2] * mvPosition.z + projectionMatrix[3][2], -mvPosition.z);      // only what is not zero: a phone has no registers left for the rest
         #include <fog_vertex>

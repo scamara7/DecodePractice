@@ -16,13 +16,14 @@ export const TIERS = {
     shadow: 0, shadowTaps: 0, // no shadow map: every light uses the soft body shadows instead
     shade: 768, armSteps: 11, // size of the picture of everybody from above (the soft shadows take half), samples toward each group of lamps
     stamp: 512, words: 2048, logo: 512, sky: 2048, // wear map width, end zone lettering, midfield mark, sky picture
+    house: 0.5,               // the stands behind the game: how large their own soft picture is (house.js); high and ultra have a real lens
     bloom: 4, ao: 0, motion: 0, dofTaps: 22, sharpen: 0.45, particles: 0.35, env: 256,
   },
   medium: {                   // current iPhones: about 936 x 2026, four fifths of what their screen can show
     dpr: 2.4, pixels: 1.95e6, desk: 2.31e6, least: 0.55, msaa: 4, small: true, aniso: 4, turf: 1024,
     shadow: 1536, shadowTaps: 6, shade: 1024, armSteps: 13,
     stamp: 1024, words: 2048, logo: 1024, sky: 2048,
-    bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.45, particles: 0.6, env: 256,
+    house: 0.5, bloom: 5, ao: 0, motion: 0, dofTaps: 30, sharpen: 0.45, particles: 0.6, env: 256,
   },
   high: {                     // laptops and desktops with a real GPU, iPad Pro
     dpr: 2, pixels: 5.0e6, least: 0.6, msaa: 4, small: false, aniso: 8, turf: 1024,

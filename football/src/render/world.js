@@ -8,6 +8,7 @@ import { createField } from './field.js';
 import { createSky } from './sky.js';
 import { createSideline } from './sideline.js';
 import { createStadium } from './stadium.js';
+import { HOUSE, outside } from './house.js';
 import { createFire } from './stadium-fire.js';
 import { CONDITIONS, createWeather } from './weather.js';
 
@@ -35,7 +36,7 @@ export async function createWorld(renderer, scene, { home, away, time = 'night',
     createField(renderer, { home, config, light: lights.field, group }), createSky(scene, { config, group }),
     createStadium({ renderer, scene, home, away, quality: tier, time }),
   ]);
-  group.add(stadium.group);
+  group.add(stadium.group); outside(stadium.group); outside(sky.dome); for (const l of group.children) if (l.isLight) l.layers.enable(HOUSE);      // (the same lights for both pictures, or every shader would be built twice)
   let host = 0;
   await breath(); const sideline = createSideline({ renderer, home, away, group, athletes, quality: tier, scene, kits, atOnce }), air = createWeather({ config, group }), fire = createFire({ home, group, quality: tier }), conditions = { traction: 1, ballGrip: 1, wind: { x: 0, z: 0 } };
   let version = 0, now = { time, weather }, seed = 5, painted = '';

@@ -49,6 +49,7 @@ export async function createSky(scene, { config, group }) {
   }
   let asked = 0;
   return {
+    dome,
     async set(time, weather) {
       const h = HOURS[time] || HOURS.night, grey = weather !== 'clear', name = grey ? 'overcast' : h.picture, s = info.skies[name], day = time === 'day';
       const mine = ++asked, t = await picture(name); if (mine !== asked) return;             // somebody has changed the weather again meanwhile

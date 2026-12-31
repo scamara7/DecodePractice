@@ -63,8 +63,10 @@ float sunReach(vec3 p, vec3 L) {
 export const LIGHT_GLSL = /* glsl */`
 uniform vec3 uSunDir, uSun, uSky, uBounce, uSpill, uHouse;
 uniform float uDark, uTime;
-/** Light arriving from everything but the sun, from the four baked numbers. */
-vec3 bakedLight(vec4 k) { return uSky * k.x + uBounce * k.y + uSpill * k.z + uHouse * k.w; }
+/** The lamps are aimed at the field. After dark the first rows still get their share, and the higher a row lies the deeper it sinks into the night: the men stand out against that. */
+float nightfall(float y) { return 1. - .56 * uDark * smoothstep(2.5, 13., y); }
+/** Light arriving from everything but the sun at height y, from the four baked numbers. */
+vec3 bakedLight(vec4 k, float y) { return uSky * k.x + (uBounce * k.y + uSpill * k.z) * nightfall(y) + uHouse * k.w; }
 `;
 
 export const NOISE_GLSL = /* glsl */`

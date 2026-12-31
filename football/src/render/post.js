@@ -2,12 +2,14 @@
 // quarter of the size or less, and ONE full-screen pass that upscales, sharpens, adds glare, darkens the corners,
 // applies the film curve and the colour grade (one lookup in a small 3D table) and dithers. Phones stop there.
 // Depth of field joins for replays and close-ups. High and ultra always look through a lens: shade between bodies
-// (ambient occlusion), motion blur, and stands that lie a little out of focus behind the play.
+// (ambient occlusion), motion blur, and stands that lie a little out of focus behind the play. Low and medium get the last
+// of these from house.js, for less than sharp stands would cost.
 //
 // The world leaves its look for the hour and the weather in scene.userData.look; the lookup table follows it.
 import * as THREE from 'three';
 import { createQuality } from './quality.js';
 import { createMotion } from './motion.js';
+import { createHouse, HOUSE } from './house.js';
 import { beside } from '../core/beside.js';
 
 // ---- film curve and grade, in plain JavaScript so it can be tested ---------------------------------------------
@@ -371,7 +373,7 @@ export function createPost(renderer, scene, camera, quality) {
   const q = quality && typeof quality === 'object' ? quality : createQuality({ renderer, tier: quality || 'high', dynamic: false });
   const small = q.config.small, format = hdrFormat(renderer, small), maxSamples = renderer.capabilities.maxSamples;
   const knee = format.hdr ? new THREE.Vector2(1.35, 3.2) : new THREE.Vector2(0.86, 1);
-  const V2 = () => new THREE.Vector2(), V4 = () => new THREE.Vector4(), motion = q.config.motion ? createMotion(renderer, scene) : null;
+  const V2 = () => new THREE.Vector2(), V4 = () => new THREE.Vector4(), motion = q.config.motion ? createMotion(renderer, scene) : null, house = q.config.house ? createHouse(renderer, scene, { config: q.config, format, samples: Math.min(q.config.msaa, maxSamples), Pass }) : null;
   const passes = {
     bright: new Pass(GLARE_FIRST, { tMap: null, uTexel: V2(), uKnee: knee }),
     down: new Pass(GLARE_DOWN, { tMap: null, uTexel: V2() }),
@@ -419,12 +421,12 @@ export function createPost(renderer, scene, camera, quality) {
   }
 
   /** The 3D picture itself. Depth is only copied out of the multisampled buffer when somebody will read it. */
-  function drawScene(b, cam, needDepth) {
-    const tone = renderer.toneMapping;
-    renderer.toneMapping = THREE.NoToneMapping; b.scene.resolveDepthBuffer = needDepth;
+  function drawScene(b, cam, needDepth, far = null, o = {}) {
+    const tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; b.scene.resolveDepthBuffer = needDepth;
+    if (far) far.paint(cam, b.width, b.height, o); else cam.layers.enable(HOUSE);
     renderer.setRenderTarget(b.scene); renderer.autoClear = true;
     renderer.render(scene, cam);
-    renderer.toneMapping = tone;
+    far?.done(cam); renderer.toneMapping = tone;
   }
   function drawGlare(b) {
     const g = b.glare, f = passes.bright, d = passes.down, u = passes.up;
@@ -506,7 +508,7 @@ export function createPost(renderer, scene, camera, quality) {
       if (!live || seenVersion !== q.version) { seenVersion = q.version; resize(); }
       followLook(); frame++;
       renderer.info.autoReset = false; renderer.info.reset();                               // count the whole picture, not its last pass
-      drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01); scene.userData.picture = live.scene.texture;      // the big screens in the stadium show it
+      drawScene(live, cam, q.config.ao > 0 || o.dof > 0.01, o.sharp ? null : house, o); scene.userData.picture = live.scene.texture;      // the big screens in the stadium show it
       const glare = drawGlare(live);
       compose(live, cam, { ...o, dt }, glare, null, live.out, [0, 0, 1, 1], live.height, live.width / live.height);
       motion?.keep(cam);
@@ -553,10 +555,10 @@ export function createPost(renderer, scene, camera, quality) {
     /** Numbers for a debug panel: sizes, draw calls of the last frame, memory of the picture buffers. */
     info() {
       return { tier: q.tier, canvas: live?.out, render: live && { width: live.width, height: live.height }, scale: q.scale, calls: drawn,
-        format: format.bytes === 8 ? 'RGBA16F' : format.hdr ? 'R11F_G11F_B10F' : 'RGBA8', megabytes: live ? +(live.bytes / 1048576).toFixed(1) : 0 };
+        format: format.bytes === 8 ? 'RGBA16F' : format.hdr ? 'R11F_G11F_B10F' : 'RGBA8', megabytes: live ? +((live.bytes + (house?.bytes || 0)) / 1048576).toFixed(1) : 0 };
     },
     dispose() {
-      live?.dispose(); live = null; lut.dispose(); motion?.dispose();
+      live?.dispose(); live = null; lut.dispose(); motion?.dispose(); house?.dispose();
       for (const p of [...Object.values(passes), ...Object.values(finals)]) p.dispose();
     },
   };

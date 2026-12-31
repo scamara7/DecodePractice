@@ -448,7 +448,7 @@ export function bowlMaterial(shared, { crowd = 1, fine = false, skin = 0 } = {})
           col *= .8 + .35 * vnoise(vPos.xz * .9);
         } else col *= .86 + .22 * vnoise(vPos.xz * .6 + vPos.y * .8);
 
-        vec3 e = bakedLight(light);
+        vec3 e = bakedLight(light, vPos.y);
         float nl = dot(n, uSunDir);
         if (nl > 0. && uSun.x > 0.) e += uSun * nl * sunReach(vPos + n * .05, uSunDir);
         gl_FragColor = vec4(col * ao * e * RECIPROCAL_PI + glow, 1.);

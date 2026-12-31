@@ -4,7 +4,7 @@ import { node, refs, htmlCell, textCell, classCell, esc, thousands } from '../do
 import { icon } from '../icons.js';
 import { shirtSVG } from '../kit.js';
 import { TEAM } from '../../football/teams.js';
-import { GOAL, GOALS, PARTS, TOP, giftOf, levelOf, share } from '../../football/goals.js';
+import { GOAL, GOALS, PARTS, TOP, giftOf, share } from '../../football/goals.js';
 import { quickOf, readySetup } from './teams.js';
 
 const num = (v) => thousands(Math.round(v));

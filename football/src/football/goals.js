@@ -97,5 +97,9 @@ export function addStars(S, fresh, stars, days) { S.stars = stars; S.days = max(
 export function addTitle(S) { S.titles++; return pay(S, [['Champions', 400]]); }
 /** The goals he is nearest to, not reached yet: what the pages show him next. */
 export const near = (S, n = 3) => GOALS.filter((g) => !S.got[g.id]).map((g) => [g, share(S, g)]).sort((a, b) => b[1] - a[1] || a[0].xp - b[0].xp).slice(0, n).map((x) => x[0]);
+/** The same man's books from two devices: the fuller one, with the goals and the records only the other one has. */
+export function both(a, b) {
+  const [S, o] = b.xp > a.xp ? [b, a] : [a, b], R = { ...S, got: { ...o.got, ...S.got }, best: { ...S.best } }; for (const k of ['runBest', 'pro', 'allpro', 'stars', 'days', 'titles']) R[k] = max(S[k], o[k]); for (const k in o.best) R.best[k] = max(S.best[k] ?? -99, o.best[k]); return R;
+}
 /** Joins two reports about the same evening. */
 export const join = (a, b) => (!a ? b : !b ? a : { xp: a.xp + b.xp, parts: [...a.parts, ...b.parts], goals: [...a.goals, ...b.goals], from: a.from, to: b.to, gifts: [...a.gifts, ...b.gifts] });

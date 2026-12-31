@@ -45,7 +45,7 @@ export function createSeason(env, bus, nav) {
   return {
     el, covers: true,
     /** tab: one of the tabs, or a page that closes back to the front (home). */
-    enter(params, model) { C = model?.career || null; if (!C) return; const at = params.page || params.tab; home = !!PAGE[at]; stack = home ? [{ page: at, id: params.id }] : []; if (ROOT[at]) tab = at; seen = C.version; draw(); r.body.scrollTop = 0; },
+    enter(params, model) { C = model?.career || null; if (!C) return; const at = params.page || params.tab; home = !!PAGE[at]; stack = home ? [{ page: at, id: params.id }] : []; if (ROOT[at]) tab = at; if (tab === 'week' && C.L && S.playing(C.L)) tab = 'league'; seen = C.version; draw(); r.body.scrollTop = 0; },
     update(model) { C = model.career || C; if (tab === 'week' && !stack.length && C?.L && S.playing(C.L)) return DO.front(); if (C && C.version !== seen) { seen = C.version; const y = r.body.scrollTop, k = shown; draw(); if (shown === k) r.body.scrollTop = y; } },
     back() { if (stack.length) DO.back(); else DO.front(); return true; },
     step(d) { if (stack.length || !C?.L) return; const i = TABS.findIndex(([x]) => x === tab); DO.tab(TABS[(i + d + TABS.length) % TABS.length][0]); },

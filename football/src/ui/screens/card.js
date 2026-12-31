@@ -36,7 +36,7 @@ export function createCard(env, bus, nav) {
     rank(L.title); level(`Level ${L.level}`); r.bar.style.setProperty('--f', L.f.toFixed(3)); next(L.level < TOP ? `${num(L.of - L.at)} points to level ${L.level + 1}: ${gift.name}` : 'There is no level above this one');
     for (const b of r.tabs.children) b.classList.toggle('on', b.dataset.tab === tab); el.dataset.tab = tab; body(tab === 'goals' ? goals(S) : tab === 'locker' ? locker(p) : book(S)); onS(N ? `Next goal: ${N.text}` : 'Every goal is reached');
     if (tab === 'goals') { const g = GOAL[at] || N; line(g ? `<b>${esc(g.name)}</b> ${esc(g.text)}. <i>${S.got[g.id] ? 'Done' : g.n > 1 ? `${num(Math.max(0, g.v(S)))} of ${num(g.n)}` : 'Not yet'}, ${g.xp} points</i>` : 'All forty. Nobody else can say that.'); }
-    else if (tab === 'locker') { const [kind, id] = at.split(':'), g = id && giftOf(kind, id); line(g ? `<b>${esc(g.name)}</b> ${p.has(kind, id) ? p.worn(kind) === id ? 'On. Once more takes it off.' : 'Yours. Press to put it on.' : `Yours at level ${g.level}.`}` : 'Every level brings something. Press it, and he wears it.'); } else line('');
+    else if (tab === 'locker') { const [kind, id] = at.split(':'), g = id && giftOf(kind, id); line(g ? `<b>${esc(g.name)}</b> ${p.has(kind, id) ? p.worn(kind) === id ? 'On. Once more takes it off.' : 'Yours. Press to put it on.' : `Yours at level ${g.level}.`}` : 'Every level brings something. Press it, and he wears it.'); } else line(['This browser keeps nothing: all of this lasts as long as the page is open.', 'Kept on this device.', 'Kept on this device and with your account.'][p.safe]);
   }
   const show = () => {
     const b = r.stage.getBoundingClientRect(), o = el.getBoundingClientRect(); if (!m || !b.height) return; const S = readySetup(nav, m);

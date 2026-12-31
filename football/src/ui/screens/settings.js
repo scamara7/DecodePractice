@@ -53,7 +53,7 @@ export function createSettings(env, bus) {
     game: [() => {
       const x = matchSetup(); pick('How hard', 'level', x.own ? x.difficulty : 'auto', ' From the next game on.'); pick('Their ball', 'defense', s.defense, ' From the next game on.'); pick('Speed', 'pace'); pick('Tips', 'hints');
     }, () => {
-      pick('Hits', 'contact'); bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.'); flip('Colours show who is open', 'openness', 'Green: free. Yellow: even odds. Red: covered. On Rookie and Pro only.');
+      pick('Hits', 'contact'); bar('Throwing help', 'throwAssist', {}, 'At 0 the ball goes exactly where your timing put it.'); flip('Colors show who is open', 'openness', 'Green: free. Yellow: even odds. Red: covered. On Rookie and Pro only.');
       flip('Routes on the field', 'art', 'Drawn on the grass until the ball is snapped.'); flip('Read clock', 'readClock', 'Shows when each receiver makes his cut.');
     }],
     picture: [() => { pick('Detail', 'tier'); pick('Camera', 'camera'); bar('Camera shake', 'shake', {}, 'How much a big hit shakes the picture.'); }, () => {

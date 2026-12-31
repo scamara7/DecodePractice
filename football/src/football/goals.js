@@ -73,7 +73,7 @@ const TITLE = ['Walk-on', 'Backup', 'Starter', 'Captain', 'All-League', 'MVP', '
 export function levelOf(xp) { let level = 1, at = xp; while (level < TOP && at >= needs(level)) at -= needs(level++); return { level, title: TITLE[Math.min(TITLE.length - 1, Math.floor((level - 1) / 3))], at, of: needs(level), f: level < TOP ? at / needs(level) : 1 }; }
 /** kind: 'finish' what the helmet is painted with, 'kit' a uniform every team has, 'joy' what a man does after a touchdown, 'ball', 'lamps' the light in the house when he scores. */
 export const GIFTS = [
-  [2, 'finish', 'matte', 'Matte helmet'], [3, 'joy', 'tdSpike', 'The spike'], [4, 'kit', 'dark', 'Lights out uniform'], [5, 'ball', 'night', 'Black ball'], [6, 'joy', 'tdSlide', 'Slide on the knees'], [7, 'finish', 'metallic', 'Metal flake helmet'], [8, 'lamps', 'team', 'House in your colours'], [9, 'joy', 'joyDance', 'The dance'],
+  [2, 'finish', 'matte', 'Matte helmet'], [3, 'joy', 'tdSpike', 'The spike'], [4, 'kit', 'dark', 'Lights out uniform'], [5, 'ball', 'night', 'Black ball'], [6, 'joy', 'tdSlide', 'Slide on the knees'], [7, 'finish', 'metallic', 'Metal flake helmet'], [8, 'lamps', 'team', 'House in your colors'], [9, 'joy', 'joyDance', 'The dance'],
   [10, 'kit', 'white', 'All white uniform'], [11, 'ball', 'old', 'Old leather ball'], [12, 'joy', 'tdGift', 'A ball for the stands'], [13, 'finish', 'pearl', 'Pearl helmet'], [14, 'lamps', 'gold', 'Golden light'], [15, 'joy', 'joyHammer', 'The hammer'], [16, 'kit', 'old', 'Leather helmet uniform'],
   [17, 'ball', 'white', 'White ball'], [18, 'joy', 'joyBump', 'Chest to chest'], [19, 'finish', 'chrome', 'Chrome helmet'], [20, 'kit', 'gold', 'Golden uniform'],
 ].map(([level, kind, id, name]) => ({ level, kind, id, name }));

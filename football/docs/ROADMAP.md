@@ -11,8 +11,8 @@ for this page.
 
 | | Here | Madden NFL 27 | Who is ahead |
 | --- | --- | --- | --- |
-| Gameplay | Every tackle comes out of speed, mass, height and leverage of two bodies. 49 plays, 17 defensive calls | Decades of tuned animation, far more plays, hand fighting between receivers and cornerbacks, contested catches with a timing meter ([EA](https://www.ea.com/games/madden-nfl/madden-nfl-27/features/m27-gameplay)) | Madden, by a lot of content. Here the outcome of a hit is worked out, not picked |
-| Interface | From the title to the first snap in three taps, both teams stand at the line while you choose, a game takes five to eight minutes | A console game with long menus and full-length games | Here for a quick game, Madden for depth |
+| Gameplay | Every tackle comes out of speed, mass, height and leverage of two bodies. 49 plays, 17 defensive calls | Far more plays and movements, hand fighting between receivers and cornerbacks, contested catches with a timing meter ([EA](https://www.ea.com/games/madden-nfl/madden-nfl-27/features/m27-gameplay)) | Madden, by a lot of content. Here the outcome of a hit is worked out, not picked |
+| Interface | From the title to the first snap in three taps, both teams stand at the line while you choose, a game takes five to eight minutes | Not compared: nobody here has gone through its menus for this page | Open |
 | Features | League over many years, a road of seven opponents, 30 situations and one new a day, a football school, a film room | Franchise, Superstar, Ultimate Team, online head to head ([EA](https://www.ea.com/games/madden-nfl/madden-nfl-27/faq)) | Madden. Nothing here can be played against another person |
 | Display | In the browser, up to 4K, as many pictures a second as the screen shows if the graphics chip can do it | Up to 90 pictures a second on PS5 and Xbox Series X, 100 to 120 on PS5 Pro ([EA](https://www.ea.com/games/madden-nfl/news/madden-27-the-fastest-madden-ever)) | Madden, clearly, in the men: faces, cloth, hands |
 | NFL realism | Rules, penalties and numbers measured against two real seasons. Invented teams | The real league, its teams, its players, its stadiums | Madden for the league. The numbers of a game can be compared, see below |
@@ -38,7 +38,7 @@ Reviews of Madden NFL 27 praise its running game and its new league engine. What
 What that means here, and what has been done about it:
 
 1. **Nobody cheats.** The computer sees what a man in its place would see: a defender reads bodies, not the play sheet, and he is
-   late or wrong at a rate that comes from his ratings. The film room can show for every man what he thought and when.
+   late or wrong at a rate that comes from his ratings and from how often he has seen that play. The film room can show for every man what he thought and when.
 2. **Every result has a reason one can look up.** "Why" after a play names the man and the moment that decided it. "What if"
    plays the same snap again with another choice, from the same instant, with the same bodies.
 3. **It teaches.** Coverages, rotations, option reads and checks are in the game, and the school shows them in repetitions of ten

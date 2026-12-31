@@ -2,15 +2,25 @@
 import { hold, seek, eyes } from './common.js';
 import { hypot2, headingOf, clamp } from '../../core/math.js';
 import { FIELD } from '../../core/units.js';
-import { afterBrain, huddleBrain, sidelineBrain, own } from './after.js';
+import { afterBrain, gently, huddleBrain, sidelineBrain, own } from './after.js';
 
 export function betweenBrain(sim, e, dt) {
   if (!sim.settings.fast) { const ph = sim.game.phase; if (ph === 'dead' || ph === 'final') return afterBrain(sim, e, dt); if (ph === 'playcall') return sim.game.lined ? easeBrain(sim, e) : huddleBrain(sim, e, dt); if (ph === 'coin' || ph === 'halftime') return sidelineBrain(sim, e); }
   if (e.state !== 'up' || e.body) return;
   const h = e.ai.home; if (!h || sim.game.phase !== 'presnap') return hold(e);
-  const d = hypot2(h.x - e.p.x, h.z - e.p.z);
-  if (d > 0.12) { e.stance = null; seek(e, h.x, h.z, h.v ?? (d > 6 ? 7 : 4.2), { stop: !h.run, yaw: d < 2 && !h.run ? h.yaw : null }); eyes(e, h.x, 1.6, h.z, 0.3); return; }
+  const at = creep(sim, e, h), d = hypot2(at.x - e.p.x, at.z - e.p.z), near = at !== h && d < 1.6;
+  if (d > 0.12 && near) { seek(e, at.x, at.z, Math.min(1.3, 2.4 * d), { yaw: h.yaw, sprint: 0 }); gently(e, dt); e.stance = h.stance; return eyes(e, sim.game.ballX, 1, sim.game.los, 0.6); }
+  if (d > 0.12) { e.stance = null; seek(e, at.x, at.z, h.v ?? (d > 6 ? 7 : 4.2), { stop: !h.run, yaw: d < 2 && !h.run ? h.yaw : null }); eyes(e, h.x, 1.6, h.z, 0.3); return; }
   hold(e, h.yaw); if (Math.abs(e.v.x) + Math.abs(e.v.z) < 0.35) e.stance = h.stance;
+}
+
+/** How far from their places those behind the line wander before the snap, metres: along the line, up to it, away from it. */
+const CREEP = { lb: [0.45, 0.45, 0.35], db: [0.35, 0.05, 0.45], safety: [0.9, 0.5, 0.8] }, _c = { x: 0, z: 0 };
+/** Nobody in the back seven stands on one spot for long: every second or two he takes a step or two up, back or along the line, his eyes on the ball. */
+function creep(sim, e, h) {
+  const g = sim.game, C = CREEP[h.stance]; if (!C || e.side !== 'D' || h.run || sim.settings.fast || sim.play.special || sim.play.quick) return h;
+  const n = Math.floor(g.phaseT / (1.2 + 1.1 * own(e, g, 21)) + own(e, g, 22)); if (!n || own(e, g, 23 + 3 * n) < 0.3) return h;
+  const up = own(e, g, 25 + 3 * n) * (C[1] + C[2]) - C[2], way = Math.cos(h.yaw); _c.x = h.x + (2 * own(e, g, 24 + 3 * n) - 1) * C[0]; _c.z = h.z + way * Math.min(up, Math.max(0, Math.abs(h.z - g.los) - 1.2)); return _c;
 }
 
 /** The picture cuts to the line while the last ones are still coming up to it: a few steps short of his place, on his way. */

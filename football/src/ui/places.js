@@ -45,6 +45,39 @@ export function nearest(x, y, w, h, blocks, inside, { air = 0, up = 1, down = 1.
   return null;
 }
 
+/**
+ * Things that stand one above the other in a fixed order, each as near as possible to where it wants to be (want: heights, top to bottom),
+ * at least a gap apart, between y0 and y1. When what they want changes a little, where they stand changes a little: nothing ever jumps. -> out
+ */
+export function stack(want, gap, y0, y1, out = []) {
+  const n = want.length, g = n > 1 ? Math.min(gap, (y1 - y0) / (n - 1)) : gap; out.length = 0; const S = [], N = [];
+  for (let i = 0; i < n; i++) { let s = want[i] - i * g, k = 1; while (S.length && S[S.length - 1] / N[N.length - 1] > s / k) { s += S.pop(); k += N.pop(); } S.push(s); N.push(k); } // (those who are in each other's way share what they lose)
+  for (let i = 0, j = 0; i < S.length; i++) for (let k = 0; k < N[i]; k++, j++) out.push(Math.min(y1 - (n - 1) * g, Math.max(y0, S[i] / N[i])) + j * g);
+  return out;
+}
+
+/**
+ * Where the buttons on the men have stood in the last moments. A finger sets out for a place a quarter of a second before it lands
+ * there, and people follow what moves only a little on the way: so the way a button has gone counts as much as the place where it is.
+ */
+export function createTrail() {
+  const N = 40, T = new Float64Array(N).fill(-9), men = Array.from({ length: 8 }, () => ({ id: null, from: 0, last: -1, r: 0, X: new Float32Array(N), Y: new Float32Array(N) })); let n = 0, t = 0;
+  return {
+    /** The next picture. (On a fast screen not every one is kept: the last half second has to fit in.) */
+    step(dt) { t += dt; if (T[n % N] - T[(n + N - 1) % N] >= 0.013) n++; T[n % N] = t; },
+    put(id, x, y, r) { let m = null, old = men[0]; for (const q of men) { if (q.id === id) m = q; if (q.last < old.last) old = q; } if (!m || m.last < n - 1) { m ||= old; m.id = id; m.from = n; } m.last = n; m.r = r; m.X[n % N] = x; m.Y[n % N] = y; },
+    /** Whom does a finger mean that lands here? He himself stands just under his button (tall pixels): a tap on him counts as much. -> his id, or null: nobody within reach */
+    aimed(x, y, reach, tall) {
+      let best = null, top = 1e-3, near = null, least = reach;
+      for (const m of men) if (m.id !== null && m.last === n) {
+        let sum = 0, d1 = Infinity; for (let i = n; i >= m.from && i > n - N; i--) { const k = i % N, late = t - T[k], dy = y - m.Y[k], d = Math.hypot(x - m.X[k], dy > 0 ? Math.max(0, dy - tall) : dy); sum += Math.exp(-0.5 * (d / (0.45 * m.r)) ** 2 - 0.5 * ((late - 0.12) / 0.16) ** 2); if (d < d1) d1 = d; }
+        if (d1 < reach && sum > top) { top = sum; best = m.id; } if (d1 < least) { least = d1; near = m.id; }
+      }
+      return best ?? near;
+    },
+  };
+}
+
 /** Keeps the boxes of the pieces that have a fixed place. A piece is measured once when it appears or says something new, never per frame. */
 export function createPlaces(root) {
   const all = new Map(), list = [];

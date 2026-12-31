@@ -73,7 +73,7 @@ export class Booth {
   onPhase(sim) {
     const g = sim.game;
     if (g.phase === 'live') { const o = sim.play.offTeam; if (this.linedAt >= 0 && !sim.play.special) this.room[o] = this.room[o] * 0.5 + Math.min(6, this.t - this.linedAt) * 0.5; this.linedAt = -1; if (this.done && (!this.watch.snap || this.watch.snap.t < sim.t - 0.05)) this.watch.start(sim); this.done = false; this.drop(this.aloud ? 3 : 1); this.live.deep = this.live.open = this.live.gone = this.live.ret = false; }
-    else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
+    else if (!this.opened && g.phase !== 'final') { if (this.aloud || g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
     this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = (this.sky.time || 'night') !== 'day';
@@ -97,7 +97,7 @@ export class Booth {
   }
   onGame(e, sim) {
     const g = sim.game, T = sim.teams, q = e.quarter, kind = e.type === 'twoMinute' ? 'two' : e.type === 'timeout' ? 'timeout' : e.type !== 'quarterEnd' ? '' : q >= 4 && g.score[0] === g.score[1] ? 'ot' : q === 2 ? 'half' : q === 1 || q === 3 ? 'quarter' : ''; if (!kind) return; if (this.aloud) return this.aloud.scene(kind, sim);
-    if (kind === 'two') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5); else if (kind === 'timeout') this.scene('timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
+    if (kind === 'two') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5); else if (kind === 'timeout') this.scene(e.ice ? 'ice' : 'timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
     else this.scene(kind, { q, score: this.score(sim), stadium: T[0].stadium, note: this.note(sim) }, kind === 'ot' ? 0.6 : 0.8, kind === 'half' ? 8 : kind === 'quarter' ? 6 : 5);
   }
   score(sim) { const S = sim.game.score, a = S[0] >= S[1] ? 0 : 1; return S[0] === S[1] ? S[0] ? `${num(S[0])} all` : 'no score' : `${sim.teams[a].city} ${S[a]}, ${sim.teams[1 - a].city} ${S[1 - a]}`; }

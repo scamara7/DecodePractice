@@ -43,7 +43,9 @@ function laces() {
   return g;
 }
 
-/** Returns { group, set(p, axis, roll), wet }. */
+// leather, laces and how it shines: the one everybody plays with, and those that are earned (src/football/goals.js)
+const SKIN = { game: ['#7a3517', '#efeae0', 0.62], night: ['#1b1b1f', '#ffcc00', 0.5], old: ['#9c6636', '#5a3a1c', 0.82], white: ['#e9e7df', '#d8432a', 0.55] };
+/** Returns { group, set(p, axis, roll, size), wear(which) }. */
 export function createBall() {
   const group = new THREE.Group();
   const skin = new THREE.MeshPhysicalMaterial({ color: '#7a3517', roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 });
@@ -80,8 +82,9 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.84, 0.78), band * 0.94);`)
   const z = new THREE.Vector3(0, 0, 1), ax = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
   return {
     group, material: skin,
-    set(p, axis, roll = 0) {
-      group.position.set(p.x, p.y, p.z);
+    wear(which) { const [color, thread, rough] = SKIN[which] || SKIN.game; skin.color.set(color); skin.roughness = rough; lace.material.color.set(thread); },
+    set(p, axis, roll = 0, size = 1) {
+      group.position.set(p.x, p.y, p.z); group.scale.setScalar(size);
       ax.set(axis.x, axis.y, axis.z).normalize();
       q.setFromUnitVectors(z, ax); q2.setFromAxisAngle(z, roll);
       group.quaternion.copy(q).multiply(q2);

@@ -16,14 +16,17 @@ import { createPause } from './screens/pause.js';
 import { createPost, createBox } from './screens/post.js';
 import { createSeason } from './screens/season.js';
 import { createSchoolScreen } from './screens/school.js';
+import { createDaily, createMoments, createVerdict } from './screens/moments.js';
+import { createCard } from './screens/card.js';
 
 const FACTORY = {
   loading: createLoading, title: createTitle, teams: createTeams, match: createMatch, practice: createPractice, films: createFilms,
   howto: createHowto, controls: createControlsPage, settings: createSettings, credits: createCredits, pause: createPause, post: createPost, box: createBox, season: createSeason, school: createSchoolScreen,
+  daily: createDaily, moments: createMoments, verdict: createVerdict, card: createCard,
 };
-const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'game', 'season']); // "back" never goes past one of these
+const ROOTS = new Set(['loading', 'title', 'pause', 'post', 'verdict', 'game', 'season']); // "back" never goes past one of these
 // Moves big enough to deserve the stripes. Everything else just slides.
-const WIPES = new Set(['loading>title', 'match>game', 'teams>game', 'practice>game', 'post>title', 'post>game', 'pause>title', 'game>title', 'game>post', 'films>game', 'season>game', 'game>season', 'post>season', 'pause>season', 'title>season', 'season>title', 'school>game', 'game>school']);
+const WIPES = new Set(['loading>title', 'match>game', 'teams>game', 'practice>game', 'post>title', 'post>game', 'pause>title', 'game>title', 'game>post', 'films>game', 'season>game', 'game>season', 'post>season', 'pause>season', 'title>season', 'season>title', 'school>game', 'game>school', 'game>verdict', 'verdict>game', 'verdict>title', 'verdict>daily', 'verdict>moments', 'daily>game', 'moments>game', 'pause>moments', 'pause>daily', 'card>game']);
 
 export function createScreens(host, env, bus, { wipe }) {
   const live = new Map();
@@ -74,7 +77,7 @@ export function createScreens(host, env, bus, { wipe }) {
     if (s?.back?.()) return;             // the screen dealt with it itself (a tab, a key being remapped)
     if (stack.length) { show(stack.pop(), {}, { returning: true }); return; }
     if (name === 'pause') bus.emit('resume');
-    else if (name === 'post') bus.emit('quit');
+    else if (name === 'post' || name === 'verdict') bus.emit('quit');
     else if (name !== 'title' && name !== 'game' && name !== 'loading') show(model?.screen === 'game' ? 'pause' : 'title', {}, { returning: true });
   }
 

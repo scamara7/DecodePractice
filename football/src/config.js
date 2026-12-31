@@ -6,7 +6,7 @@ export const VERSION = '0.2';
 const KEY = 'padlevel.settings';
 
 /** What the last match was set up as; the player's own preferences are DEFAULT_SETTINGS in src/ui/model.js. */
-const MATCH = { home: 'POR', away: 'ORL', user: 0, quarterLen: 180, difficulty: 'pro', time: 'night', weather: 'clear' };
+const MATCH = { home: 'POR', away: 'SAT', user: 0, quarterLen: 180, difficulty: 'pro', time: 'night', weather: 'clear' };
 
 export function loadSettings() {
   try {

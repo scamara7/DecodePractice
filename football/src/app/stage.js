@@ -88,31 +88,32 @@ const AT = { x: -7, z: -13 }, FACE = 300 * DEG, across = (x, z) => ({ x: AT.x + 
 
 export class Stage {
   constructor(app) {
-    this.app = app; this.on = false; this.scene = 'title'; this.W = Array.from({ length: MAX }, makeWorldPose); this.men = []; this.key = ''; this.t = 0; this.side = 0; this.hidden = false;
+    this.app = app; this.on = false; this.wait = 0; this.scene = 'title'; this.W = Array.from({ length: MAX }, makeWorldPose); this.men = []; this.key = ''; this.t = 0; this.side = 0; this.hidden = false;
     this.cam = { x: 0, y: 1.3, z: 5, tx: 0, ty: 1.1, tz: 0, fov: 30, sx: 0, sy: 0, fresh: true }; this.window = null; this.picked = { home: null, away: null, kits: ['home', 'away'], user: 0 };
   }
   /** Which menu is open. name null = none, the game has the picture. */
   open(name) {
     const { app } = this, on = !!name; if (on && !this.on) { this.cam.fresh = true; this.key = ''; }
-    if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); app.director.go(app.director.shot, { cut: true, force: true }); app.camera.clearViewOffset(); return; }
-    this.on = on; if (on) { this.scene = name === 'teams' || name === 'post' ? name : 'title'; this.hidden = COVERED.has(name); }
+    if (!on && this.on) { this.on = false; this.key = ''; for (let i = 0; i < MAX; i++) app.athletes.setVisible(i, false); app.dress(); const d = app.director; d.go(d.shot, { cut: true, force: true, look: d.s.look, path: d.s.path }); app.camera.clearViewOffset(); return; }   // (a scene that has begun behind the page keeps its angle)
+    this.on = on; if (on) { this.scene = name === 'teams' ? name : name === 'post' || name === 'verdict' ? 'post' : 'title'; this.hidden = COVERED.has(name); this.wait = this.scene === 'post' ? 0.4 : 0; }      // who decided this game the page says a moment later: until then the last picture stays, not the man of the game before
   }
   /** pick { home, away, kits, user, window }: teams on show, and the part of the screen that is free, in shares of it. */
-  pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; } }
+  pick(o) { Object.assign(this.picked, o); if (o.window) { this.window = o.window; this.hidden = false; this.wait = 0; } }
 
   cast() {
-    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', star = this.scene === 'post' ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
+    if (this.scene === 'post' && this.key && !this.app.finished) return; // the next game has begun behind the page: its man stays until the page is gone
+    const { app, picked } = this, home = picked.home || app.teams[0], away = picked.away || app.teams[1], solo = this.scene !== 'teams', hero = this.scene === 'post' && picked.star ? app.session.sim.rosters[picked.star.team].men.find((m) => m.num === picked.star.num) : null, star = hero ? picked.star : null, w = this.window || [0, 0, 1, 1], wide = (w[2] - w[0]) * app.width / ((w[3] - w[1]) * app.height), n = solo ? 3 : wide > 1.2 ? 6 : wide > 0.7 ? 4 : 2;
     const other = solo && w[0] > 0.1 && w[0] < 0.28;      // the name of the game stands over his right hand: the ball goes into the left
-    const key = `${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
-    const rest = star && facesOf(star.team ? away : home).filter((m) => m.num !== star.num), hero = star && app.session.sim.rosters[star.team].men.find((m) => m.num === star.num);
+    const his = picked.user === 1 ? 1 : 0, finish = app.progress.worn('finish'), key = `${finish}:${this.scene}:${other}:${home.id}:${away.id}:${picked.kits}:${picked.user === 1}:${n}:${star ? `${star.team}${star.num}${star.won}` : ''}`; if (key === this.key) return; this.key = key;
+    const rest = star && facesOf(star.team ? away : home).filter((m) => m.num !== star.num);
     this.men = BLOCK[star ? 'post' : solo ? 'title' : 'teams'].men.slice(0, n).map(([s, face, pose, x, z, yaw], i) => {
       const side = star ? star.team : s === 0 ? (picked.user === 1 ? 1 : 0) : picked.user === 1 ? 0 : 1, team = side ? away : home, m = star ? i ? rest[i - 1] : hero : facesOf(team)[face], pick = star && !i ? (star.won ? (star.ball ? 'win' : 'flex') : star.ball ? 'tuck' : 'stand') : pose !== 'tuck' ? pose : m.pos !== 'QB' ? 'stand' : s ? 'lean' : 'tuck'; // there is one ball, and it is yours
-      app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips' });      // who rests his hands on his hips has taken it off
+      app.athletes.setLook(i, { kind: 'player', team, kit: (star ? app.kits : picked.kits)[side], number: m.num, name: m.last, pos: m.pos, height: m.height, bulk: m.ph.bulk, ...m.look, dirt: star ? 0.55 : 0, sweat: star ? 0.7 : 0.1, helmet: pose !== 'hips', finish: side === his ? finish : '' });      // who rests his hands on his hips has taken it off
       return { m, side, pose: other && !i ? mirrored(POSES[pick]) : POSES[pick], ...across(x, z), yaw: yaw * DEG + FACE, scale: m.height / 1.88, seed: (i * 0.37) % 1 };
     });
   }
   render(dt) {
-    const { app, cam: C } = this, a = app.athletes, solo = this.scene !== 'teams', w = this.window || [0, 0, 1, 1]; this.t += dt; if (this.hidden) { app.after(dt, 0); return; } this.cast();
+    const { app, cam: C } = this, a = app.athletes, solo = this.scene !== 'teams', w = this.window || [0, 0, 1, 1]; this.t += dt; this.wait -= dt; if (this.hidden || this.wait > 0) { app.after(dt, 0); return; } this.cast();
     // the lens: the men fill the free part of the screen, whatever shape it has
     const aspect = app.width / app.height, free = Math.max(0.05, (w[2] - w[0]) * aspect / (w[3] - w[1])), n = this.men.length;
     const high = solo ? (free < 1.2 ? 1.16 : 1.5) : free < 0.7 ? 1.7 : free < 1.1 ? 1.5 : 1.75, broad = solo ? (free < 1.2 ? 1.0 : 2.4) : n > 4 ? 4.7 : n > 2 ? 3.4 : 1.95, top = 2.03;     // metres that must fit; heads stay in

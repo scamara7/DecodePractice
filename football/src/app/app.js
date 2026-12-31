@@ -310,6 +310,7 @@ export class App {
     const ex = this.excitement(sim), f = ctx.carrier || ctx.ball, home = sim.play.offTeam === 0 ? 1 : -1;
     this.world.update(dt, { camera: this.camera, focus: { x: f.x, z: f.z }, excitement: ex, homeBias: home, clock: sim.game.clock, score: sim.game.score, game: sim.game, film: !!film });
     this.after(dt, director.yaw, ex, home);
+    { const q = this.quality, phase = sim.game.phase; q.idle = game && (this.paused || !!this.ui?.menuOpen || phase === 'playcall'); q.calm = !game || q.idle || phase === 'halftime' || phase === 'final' || director.cuts !== this.cuts; this.cuts = director.cuts; }          // when a change of sharpness goes unseen: a menu, the call sheet, a new camera
     this.post.render(dt, { focusDist: director.focusDist, dof: director.dof, shot: director.cuts });
   }
   /** Sound, voices and interface, the same for a game and for the men behind the menus. */

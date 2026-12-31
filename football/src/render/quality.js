@@ -102,54 +102,68 @@ export function fitPicture(ms, tier, targetFps = 60, scale = 1, page = [390, 844
 }
 
 /**
- * Keeps the game at its target frame rate by moving one number, the render scale.
+ * Keeps the game at its target frame rate by moving one number, the render scale, as rarely as it can: a picture whose sharpness
+ * comes and goes is as bad as one that jerks.
  *
- * A browser only tells us when frames were shown, and those times snap to the display's refresh, so the signal is how
- * many frames came late, not how long they took. It judges about twice a second, however few pictures that is. Going
- * down is quick, and quicker the further behind we are; going up is slow, and a scale that has just failed is not tried
- * again for a while (the wait doubles each time), so the picture never pumps. If lowering the scale does not make frames
- * any faster, either the display or a battery saver holds us at 30 or 40: then the scale goes back up and that becomes
- * the new target. Or this tier has too much in it for the machine, whatever the size: then "stuck" says so.
+ * A browser only tells us when pictures were shown, and those times snap to the display's refresh. How many came late says whether
+ * there is trouble, and their mean says what a picture costs: a chip that needs 19 ms shows every seventh one a refresh later. So
+ * the size that fits is worked out and taken in one step. It looks at half seconds:
+ *   - More than a third late, twice in a row: a smaller picture at once. Nobody can play like this.
+ *   - One in seven late, twice in a row, or one in thirty over some seconds: at the next calm moment, where nobody sees the change.
+ *   - A smaller picture that did not help: the size was not to blame, but the processor, the browser or a battery saver that shows
+ *     30 or 40 a second. The old size comes back, and nothing is tried for minutes unless it gets much worse.
+ *   - All well for a minute: a little larger. If that was too much, the next try waits twice as long.
+ * slow: for how long (ms) it has been too slow with nothing left to give. Then this tier has too much in it for the machine.
  */
 export class Governor {
   constructor({ targetFps = 60, min = 0.5, max = 1, start = max } = {}) {
-    this.target = 1000 / targetFps; this.budget = this.target;
-    this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start));
-    this.frames = []; this.span = 0; this.skip = 250; this.long = 0; this.good = 0; this.patience = 3000; this.sinceUp = Infinity;
-    this.trail = [];                                          // [median interval, scale] at each step down in a row
-    this.recheck = 0; this.stuck = false; this.slow = 0;      // slow: ms in a row that were too slow with nothing left to give
-    this.median = this.target;
+    this.target = this.budget = this.median = 1000 / targetFps; this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start));
+    this.frames = []; this.span = 0; this.skip = 250; this.long = 0;
+    this.past = [];                                           // the half seconds at this size
+    this.wish = null; this.last = null;                       // wish: { to, now, up, over }, taken when the moment is right. last: { from, over, up }, until it is clear what it was good for
+    this.vain = null; this.wait = 60000; this.still = 0; this.seen = 0;      // vain: { over, left, wait }: smaller did not help. wait: before the next try upwards. still, seen: ms since the last change, and those of them it has judged
+    this.slow = 0; this.stuck = false;
   }
 
-  /** Feed the time between two shown frames, in ms. Returns true when the scale has changed. */
-  push(ms) {
+  /** Feed the time between two shown pictures, in ms. calm: a change of size would not be noticed now. idle: nobody is playing (the call sheet, a menu), so what comes late does not count. Returns true when the scale has changed. */
+  push(ms, calm = true, idle = false) {
     if (!(ms > 0) || ms > 1500) { this.forget(); return false; }                            // a hidden tab or a loading pause
     this.long = ms > 250 ? this.long + 1 : 0;
     if (this.long === 1 || this.long === 2) { this.forget(); return false; }                // a hiccup; three in a row are a machine that cannot keep up
     if (this.skip > 0) { this.skip -= ms; return false; }
-    this.frames.push(ms); this.span += ms; this.sinceUp += ms;
-    if (this.budget > this.target && (this.recheck += ms) > 30000) { this.budget = this.target; this.recheck = 0; this.trail.length = 0; }
-    if (this.frames.length < 30 && (this.span < 450 || this.frames.length < 4)) return false;
-    const f = this.frames, span = this.span, late = f.reduce((n, t) => n + (t > this.budget * 1.3 ? 1 : 0), 0) / f.length;
-    const median = this.median = [...f].sort((a, b) => a - b)[f.length >> 1];
-    this.forget();
-    if (late > 0.14) {
-      this.good = 0;
-      if (this.sinceUp < 4000) this.patience = Math.min(60000, this.patience * 2);
-      const first = this.trail[0], floor = this.scale <= this.min * 1.02;
-      this.slow = floor || this.stuck ? this.slow + span : 0;
-      if (first && this.trail.length >= 2 && median > first[0] * 0.92) {                    // two steps down bought nothing
-        if (median < 36) { this.budget = median; this.recheck = 0; this.trail.length = 0; this.slow = 0; return this.set(first[1]); }
-        this.stuck = true;
+    this.still += ms; if (this.vain) this.vain.left -= ms;
+    if (idle) this.forget(); else { this.frames.push(ms); this.span += ms; if (this.frames.length >= 30 || this.span >= 450 && this.frames.length >= 4) this.judge(); }
+    return !!this.wish && (calm || this.wish.now) && this.take();
+  }
+
+  judge() {
+    const f = this.frames, n = f.length, ms = this.span, late = count(f, (t) => t > this.budget * 1.3), mid = this.median = [...f].sort((a, b) => a - b)[n >> 1], now = { n, late, ms, even: count(f, (t) => Math.abs(t - mid) < mid * 0.12) > n * 0.85 }, { past, last, vain } = this, before = past.at(-1);
+    past.push(now); if (past.length > 24) past.shift(); this.seen += ms;
+    if (this.budget > this.target && this.median < this.budget * 0.75) { this.budget = this.target; past.length = 0; this.forget(); return; }        // the battery saver has let go
+    const all = add(past), both = (s) => !!before && before.late > before.n * s && late > n * s, spread = count(past, (w) => w.late) * 2 >= past.length;
+    const T = both(0.35) ? now : both(0.14) ? add([before, now]) : all.ms > 4000 && all.late > all.n * 0.035 && spread ? all : null, urgent = T === now, over = T ? T.ms / T.n - this.budget : 0;
+    const least = this.scale <= this.min * 1.02, share = T ? T.late / T.n : 0;
+    this.slow = T && (least || this.stuck) && share > (least ? 0.05 : 0.14) ? this.slow + ms : Math.max(0, this.slow - ms);
+    if (last && (T || this.seen > (last.up ? 15000 : 30000))) {
+      this.last = null;
+      if (T && last.up) { this.wait = Math.min(600000, this.wait * 2); this.wish = { to: last.from, now: urgent }; }                                 // too much of a good thing
+      else if (T && over > last.over * 0.6) {                                                                                                        // it was not the size
+        if (mid > this.target * 1.3 && mid < 36 && now.even && before?.even) { this.budget = mid; past.length = 0; this.slow = 0; } else this.stuck = true;
+        const wait = vain ? Math.min(600000, vain.wait * 2) : 120000; this.vain = { over, wait, left: wait }; this.wish = { to: last.from, now: urgent }; this.forget(); return;
       }
-      if (this.trail.length < 6) this.trail.push([median, this.scale]);
-      const over = median / this.budget;
-      return this.set(this.scale * (over > 2.2 ? Math.max(0.6, Math.sqrt(1.25 / over)) : late > 0.5 ? 0.84 : 0.92));
     }
-    this.trail.length = 0; this.stuck = false; this.slow = 0;
-    this.good = late < 0.04 ? this.good + span : 0;
-    if (this.good > this.patience && this.scale < this.max) { this.good = 0; this.sinceUp = 0; return this.set(this.scale * 1.07); }
-    return false;
+    this.forget(); if (vain && vain.left < 0 && !T) this.stuck = false;
+    if (T && !least && !this.wish && (!this.vain || this.vain.left < 0 || over > this.vain.over * 2 + 1)) this.wish = { to: this.fit(T.ms / T.n), now: urgent, over };
+    else if (T && this.wish) this.wish.now ||= urgent; else if (!T && this.wish?.over && all.late < all.n * 0.02) this.wish = null;                    // it has gone by itself
+    if (!this.wish && !T && this.scale < this.max && this.still > this.wait && all.ms > 10000 && all.late < all.n * 0.015) this.wish = { to: this.scale * 1.07, up: true };
+  }
+
+  /** The size at which a picture that costs so many ms now takes seven eighths of a refresh. */
+  fit(ms) { return Math.max(this.min, this.scale * Math.sqrt(Math.max(0.02, (this.budget * 0.88 / ms - FIXED) / (1 - FIXED)))); }
+
+  take() {
+    const { to, up, over } = this.wish, from = this.scale; this.wish = null; if (!this.set(to)) return false;
+    this.last = up || over ? { from, over, up } : null; return true;
   }
 
   forget() { this.frames.length = 0; this.span = 0; }
@@ -157,10 +171,11 @@ export class Governor {
   set(scale) {
     scale = Math.min(this.max, Math.max(this.min, scale));
     if (Math.abs(scale - this.scale) < 0.012) return false;
-    this.scale = scale; this.skip = 120;                      // let the resize itself pass before judging again
+    this.scale = scale; this.skip = 200; this.still = this.seen = 0; this.past.length = 0; this.forget();       // let the resize itself pass before judging again
     return true;
   }
 }
+const count = (list, f) => list.reduce((k, x) => k + (f(x) ? 1 : 0), 0), add = (list) => list.reduce((s, w) => { s.n += w.n; s.late += w.late; s.ms += w.ms; return s; }, { n: 0, late: 0, ms: 0 });
 
 /**
  * The live quality object handed to createWorld and createPost.
@@ -176,6 +191,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
   const q = {
     hints: known, targetFps, dynamic, version: 0, guess: guessTier(known), page: [globalThis.innerWidth || 390, globalThis.innerHeight || 844, globalThis.devicePixelRatio || 1],
     hold: false,                                              // true while pictures are timed or built: nothing may change size then
+    calm: true, idle: false,                                  // calm: nobody would notice a change of size now (a menu, the call sheet, a cut). idle: nobody plays. src/app/app.js says so
     tier: TIERS[tier] ? tier : guessTier(known),                // guess: what 'auto' means here, corrected by src/app/pace.js
     get config() { return TIERS[q.tier]; },
     get scale() { return governor.scale; },
@@ -189,7 +205,7 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
     tick(now) {
       const ms = now - last; last = now;
       if (!q.dynamic || q.hold || !(ms > 0)) return false;
-      if (!governor.push(ms)) return false;
+      if (!governor.push(ms, q.calm, q.idle)) return false;
       q.version++;
       return true;
     },

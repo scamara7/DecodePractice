@@ -9,7 +9,7 @@ import { runnerMove, canMove, carryOf } from './moves.js';
 import { timeToReach } from './move.js';
 import { judge, launch, threat } from './timing.js';
 import { playBall } from '../football/ai/receivers.js';
-import { eyes, seek, skirt } from '../football/ai/common.js';
+import { cutOff, eyes, seek, skirt } from '../football/ai/common.js';
 import { kickInput, isPlace } from '../football/special.js';
 import { fairCatch } from '../football/ai/special.js';
 
@@ -93,7 +93,7 @@ export function applyUser(sim, cmd, dt) {
   if (cmd.easy && play.focusT > GLANCE) play.focusT = GLANCE;                          // he does not say where to look, so nobody is led anywhere by the passer's eyes
   if (play.charge && (e.id !== play.qb || e.ai.runner)) play.charge = null;            // over the line, or hit: it is too late to throw
   const c = play.charge; if (c) windUp(sim, e, c, cmd, dt); else if (e.act?.wait && e.ai.throwTo === undefined) e.act = null;
-  if (!off && !e.hasBall) { const w = e.ai.way; relieve(sim, e, cmd, w ? w.off || 0 : 9); }
+  if (!off && !e.hasBall) { const w = e.ai.way; if (cmd.chase && e.engaged?.d === e) shed(sim, e.engaged, true); relieve(sim, e, cmd, w ? w.off || 0 : 9); }
   if (!canAct(e) || e.engaged || sp && !sp.away && !(isPlace(sp.kind) && e.side === 'D' && sp.stage !== 'set')) return; // on a place kick he may come round the edge
   if (off && inMesh(sim)) return;                                                      // his feet belong to the hand-off
   let mx = cmd.moveX || 0, my = cmd.moveY || 0, m = hypot2(mx, my); const carrying = e.hasBall && e.ai.runner, cy = cmd.camYaw || 0, sx = Math.sin(cy), cz = Math.cos(cy); // stick up = away from the camera
@@ -125,14 +125,15 @@ export function applyUser(sim, cmd, dt) {
 /** Can he still be there when it comes down? Generously: a man who dives, reaches or is late by a step has a chance as well. */
 function reaches(sim, e) { const b = sim.ball, T = b.target; return !!T && timeToReach(e, T.x, T.z, 0.9) < b.flight - b.t + 0.45; }
 /**
- * The button is held: he goes for the man with the ball, by a better way than a thumb could find, and gets him when he is there. As soon as
- * somebody runs with it his own head does just that. While the passer still has it he forgets whom he was told to cover, and comes through the next gap.
+ * The button is held: he goes for the man with the ball, by a better way than a thumb could find, and gets him when he is there. Close to a
+ * runner he leaves his gap and cuts him off, from further away his own head brings him there. While the passer still has it he forgets whom he was told to cover, and comes through the next gap.
  */
 function after(sim, e) {
-  const c = sim.carrier(); if (!c || c.team === e.team || c.ai.runner || e.assign?.do === 'rush') return;
+  const c = sim.carrier(); if (!c || c.team === e.team || e.assign?.do === 'rush' && !c.ai.runner) return;
+  if (c.ai.runner) { const gap = hypot2(c.p.x - e.p.x, c.p.z - e.p.z); if (gap > (sim.settings.difficulty === 'rookie' ? HUNT.easy : HUNT.far) || e.engaged) return; const i = cutOff(e, c, Math.sign(c.v.z) || sim.play.dir, _i); _p.x = i.x; _p.z = i.z; skirt(sim, e, _p, c.id); seek(e, _p.x, _p.z); eyes(e, c.p.x, 1.4, c.p.z); return; } // his own head keeps the gap he was given: the thumb wants the man
   _p.x = c.p.x + c.v.x * 0.2; _p.z = c.p.z + c.v.z * 0.2; skirt(sim, e, _p, c.id); seek(e, _p.x, _p.z); eyes(e, c.p.x, 1.4, c.p.z); e.tackle = hypot2(c.p.x - e.p.x, c.p.z - e.p.z) < 1.6 ? { on: c.id, style: 'wrap' } : null;
 }
-const _p = { x: 0, z: 0 };
+const _p = { x: 0, z: 0 }, _i = { x: 0, z: 0 }; const HUNT = { far: 5.5, easy: 6 }; // metres from a runner within which the held button leaves the gap and goes for him
 /** Only the man under the thumb is that quick (src/sim/move.js), and only while he is told something; most of all right after he is told something new. */
 function quicken(sim, e, since) { e.nimble = 1 + (sim.t < (e.burst || 0) ? 1 : clamp(1 - since / DIG, 0, 1)); sim.nimble = e; }
 
@@ -184,9 +185,9 @@ function pocket(sim, e, name, a, yaw = 0) {
   else if (name === 'tuck') { play.charge = null; e.ai.runner = true; }
 }
 
-/** Hands on him: the same button knocks them away, best of all just when the two have met. Not by hammering on it. */
-const SHED = { every: 0.5, first: 0.45, best: 1.5, later: 0.8 };
-function shed(sim, g) { if (sim.t < (g.asked ?? 0)) return; g.asked = sim.t + SHED.every; g.next = 0; g.push = g.t < SHED.first ? SHED.best : SHED.later; }
+/** Hands on him: the same button knocks them away, best of all just when the two have met. Not by hammering on it. And whoever keeps it held means it too: his man fights on by himself, not as well as one who presses in time. */
+const SHED = { every: 0.5, first: 0.45, best: 1.5, later: 0.8, held: 0.7, wait: 0.3 };
+function shed(sim, g, held = false) { if (sim.t < (g.asked ?? 0) || held && g.t < SHED.wait) return; g.asked = sim.t + SHED.every; g.next = 0; g.push = held ? SHED.held : g.t < SHED.first ? SHED.best : SHED.later; }
 
 function defend(sim, e, name) {
   if (e.engaged?.d === e && (name === 'tackle' || name === 'hitstick' || name === 'skill')) return shed(sim, e.engaged);

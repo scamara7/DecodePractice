@@ -1,5 +1,5 @@
 // Receivers: running the route, and going to get the ball once it is thrown.
-import { hypot2, clamp } from '../../core/math.js';
+import { hypot2, clamp, headingOf, wrap } from '../../core/math.js';
 import { YD, FIELD } from '../../core/units.js';
 import { seek, hold, yawTo, eyes } from './common.js';
 import { runRoute } from './routes.js';
@@ -22,8 +22,16 @@ export function routeBrain(sim, e) {
   if (e.ai.option && !e.ai.chosen) choose(sim, e, qb);
   settle(sim, e, qb);
   const s = runRoute(e, e.ai.legs, e.ai.route, qb.p.x, qb.p.z);
+  if (sells(e, e.ai.legs, e.ai.route.leg)) return;
   if (s !== 'run' || e.ai.route.leg > 0) eyes(e, qb.p.x, 1.7, qb.p.z, 0.8);
   else eyes(e, e.p.x + e.v.x * 3, 1.6, e.p.z + e.v.z * 3, 0.6);
+}
+
+/** The last strides before a hard break: head and shoulders go the wrong way first. */
+function sells(e, legs, i) {
+  const L = legs[i], N = legs[i + 1], v = hypot2(e.v.x, e.v.z); if (!N || L.how !== 'cut' || N.how === 'sit' || v < 3 || hypot2(L.x - e.p.x, L.z - e.p.z) > 0.4 + 0.38 * v) return false;
+  const h = headingOf(e.v.x, e.v.z), a = wrap(headingOf(N.x - L.x, N.z - L.z) - h); if (Math.abs(a) < 0.35) return false;
+  const to = h - Math.sign(a) * 0.9; eyes(e, e.p.x + 8 * Math.sin(to), 1.5, e.p.z + 8 * Math.cos(to), 1, 0.32); return true;
 }
 
 /** The play has broken down: he has run his route, and the man with the ball is out of the pocket or has stood there longer than anybody planned. */

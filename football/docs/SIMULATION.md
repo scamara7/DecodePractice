@@ -12,7 +12,7 @@ the real thing by its owner. Names and shapes here are fixed; you may add fields
 4. `stepMove` (`sim/move.js`) for every man who is free: not `engaged`, no `body`.
 5. `stepContact` (`sim/contact.js`): `stepBlocks` (blocks.js), overlapping men, `stepTackles` (tackle.js), physical bodies (body.js).
 6. `stepBall` (`sim/play-ball.js`): held, thrown, caught, tipped, loose.
-7. `sim.animate.apart` (no two helmets in one place), then `sim.animate.stepAnim` for every man, if a motion library is attached.
+7. `sim.animate.apart` (no two helmets and no two trunks in one place), then `sim.animate.stepAnim` for every man, if a motion library is attached.
 8. `game.after(dt)`: lines, whistles, scoring.
 
 Randomness: `sim.rng.ai` (decisions), `sim.rng.phys` (execution error), `sim.rng.game` (play calling, penalties). Same seed, same game. Never let
@@ -23,7 +23,7 @@ the renderer, the wall clock or iteration over unordered things change an outcom
 | field | meaning | read by |
 |---|---|---|
 | `cmd {x,z,yaw,sprint}` | wanted velocity (m/s, world), facing or null, 0..1 effort | move.js, blocks.js, body.js |
-| `look {x,y,z,w}` | where the eyes are | animation, coverage logic (`sim.play.focus` for the QB) |
+| `look {x,y,z,w,turn}` (`eyes()`) | where the eyes are, and with `turn` the shoulders too: a receiver sells the wrong way before a hard break | animation, coverage logic (`sim.play.focus` for the QB) |
 | `hands.L/R {x,y,z,w}` | world hand targets | animation, catching |
 | `block {on, kind, x, z, lean?}` | wants to block entity `on`. kind `pass drive double cut stalk screen`; (x, z) = the way he wants to move him; lean -1..1 which shoulder he has to win (minus = offense's left) | blocks.js |
 | `rush {move, x, z}` | what an engaged defender is trying: move `bull swimL swimR ripL ripR spin longarm` or null, and the point he wants to reach | blocks.js |

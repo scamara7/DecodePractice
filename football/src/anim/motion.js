@@ -53,7 +53,7 @@ export function makeAnim(e) {
     leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, lain: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, tail: 0, pull: 1, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
     carry: Float64Array.of(0, 0), qb: 0, engage: 0, clash: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9), box: new Float64Array(12), room: new Float64Array(4), aside: 0, give: 0, rear: 0, up: 0,
-    lookYaw: 0, lookPitch: 0, lookW: 0,
+    lookYaw: 0, lookPitch: 0, lookW: 0, lookTurn: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
     f: new Float32Array(FRAME), raw: new Float32Array(FRAME), off: new Float32Array(FRAME), offT: 0, offDur: 0,
@@ -577,7 +577,7 @@ function look(e, a, yaw, dt, jumped) {
     if (Math.abs(y) > 2.2) { w *= clamp01((PI - Math.abs(y)) / 0.94); } y = clamp(y, -1.25, 1.25);
     if (jumped || a.lookW < 0.02) { a.lookYaw = y; a.lookPitch = p; } else { a.lookYaw += clamp((y - a.lookYaw) * (1 - Math.exp(-11 * dt)), -0.2, 0.2); a.lookPitch += (p - a.lookPitch) * (1 - Math.exp(-11 * dt)); }
   }
-  a.lookW = jumped ? w : toward(a.lookW, w, 8);
+  a.lookW = jumped ? w : toward(a.lookW, w, 8); a.lookTurn = jumped ? 0 : toward(a.lookTurn, w > 0 ? L.turn : 0, 12);
 }
 
 /** Holding on to a runner: how low he has him, whether he is being dragged along, and on which side of him his head is. */
@@ -686,7 +686,7 @@ function build(e, W, dt = 0) {
   qMul(q, 16, q, 0, q, 8); qMul(Q, 0, q, 16, f, F.pelvis); qNorm(Q, 0);
   // chest
   qMul(q, 16, q, 0, q, 4); qMul(q, 20, q, 16, f, F.chest);
-  const twist = a.lookYaw * a.lookW * 0.16 * (a.clip ? 0 : 1) + a.face;
+  const twist = a.lookYaw * a.lookW * (0.16 + a.lookTurn) * (a.clip ? 0 : 1) + a.face;
   if (twist !== 0) { qAxis(q, 24, 0, 1, 0, twist); qMul(q, 28, q, 24, q, 20); qCopy(q, 20, q, 28); }
   if (Math.abs(a.aside) + a.rear > 0.002) { qRot(tv, 0, q, 20, 0, 1, 0); const X = a.aside * cy - a.rear * sy, Z = -a.aside * sy - a.rear * cy, x = tv[1] * Z, y = tv[2] * X - tv[0] * Z, z = -tv[1] * X, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-4) { qAxis(q, 24, x / l, y / l, z / l, l * 1.7); qMul(q, 28, q, 24, q, 20); qCopy(q, 20, q, 28); } } // another man's helmet is in his way
   if (calm > 0.01) { qAxis(q, 24, 1, 0, 0, breath * (0.014 + 0.03 * (1 - e.stamina)) * calm); qMul(q, 28, q, 20, q, 24); qCopy(q, 20, q, 28); }

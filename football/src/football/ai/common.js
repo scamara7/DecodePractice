@@ -16,7 +16,8 @@ export function seek(e, x, z, speed = 99, { stop = false, yaw = null, sprint = 1
 }
 export function hold(e, yaw = null) { e.cmd.x = 0; e.cmd.z = 0; e.cmd.yaw = yaw; e.cmd.sprint = 0; }
 export const yawTo = (e, x, z) => headingOf(x - e.p.x, z - e.p.z);
-export function eyes(e, x, y, z, w = 1) { e.look.x = x; e.look.y = y; e.look.z = z; e.look.w = w; }
+/** Where he looks, how much his head goes there, and how much more than usual his shoulders go with it. */
+export function eyes(e, x, y, z, w = 1, turn = 0) { const L = e.look; L.x = x; L.y = y; L.z = z; L.w = w; L.turn = turn; }
 
 /** Where e can meet a moving target soonest. Returns the point and the time. */
 export function intercept(e, target, out = {}) {

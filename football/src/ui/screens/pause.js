@@ -1,6 +1,7 @@
 // Pause: the score is still on screen above it, so this is only the list of what you can do now.
 import { node, refs, htmlCell, textCell, clockText, quarterText } from '../dom.js';
 import { icon } from '../icons.js';
+import { canWide, isWide, wide } from '../wide.js';
 
 export function createPause(env, bus) {
   const row = (attr, name, ref, note = '', cls = '') => `<button class="item ${cls}" ${attr} data-focus ${cls === 'flag' ? 'data-default' : ''}><b>${name}</b><span ${ref ? `data-ref="${ref}"` : ''}>${note}</span>${icon('next')}</button>`;
@@ -10,7 +11,7 @@ export function createPause(env, bus) {
     ${row('data-pause="timeout"', 'Timeout', 'left')}
     ${row('data-pause="film"', 'Last play on film', '', 'Any angle, any speed')}
     ${row('data-go="controls"', 'Controls', '', 'What every button does')}
-    ${document.fullscreenEnabled ? row('data-pause="full"', 'Full screen', 'full') : ''}
+    ${canWide ? row('data-pause="full"', 'Full screen', 'full') : ''}
     ${row('data-go="howto"', 'Read a defense', '', 'Four short drills')}
     ${row('data-go="settings"', 'Settings', '', 'Picture, sound, controls')}
     ${row('data-pause="quit"', 'Leave the game', 'quit')}</nav></section>`);
@@ -21,7 +22,7 @@ export function createPause(env, bus) {
     if (!b) return;
     const what = b.dataset.pause;
     if (what === 'quit' && !sure) { sure = true; quit('Tap again to leave'); return; }
-    bus.emit('sound', { name: 'select' }); if (what === 'again') { bus.emit('moment', { id: now.day || now.id }); return; } if (what === 'full') { (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => {}); return; }
+    bus.emit('sound', { name: 'select' }); if (what === 'again') { bus.emit('moment', { id: now.day || now.id }); return; } if (what === 'full') { wide(); return; }
     if (what === 'film') { bus.emit('resume'); bus.emit('film', { on: true }); } else if (what === 'timeout') { bus.emit('timeout'); bus.emit('resume'); } else bus.emit(what === 'quit' ? 'quit' : 'resume');
   });
   return {
@@ -30,7 +31,7 @@ export function createPause(env, bus) {
     update(m) {
       const n = m.game.timeouts[m.userTeam ?? 0]; back(m.game.phase === 'live' ? 'Back into the play' : 'Back to the huddle');
       title(env.lost ? 'Controller gone' : 'Paused'); when(env.lost ? 'Plug it in again, or go on without it.' : `${quarterText(m.game.quarter)} quarter, ${clockText(m.game.clock)} left`);
-      full?.(document.fullscreenElement ? 'Back to the window' : 'Nothing around it but the game'); left(m.userTeam === null ? 'You are watching' : n ? `${n} left` : 'None left');
+      full?.(isWide() ? 'Back to the window' : 'Nothing around it but the game'); left(m.userTeam === null ? 'You are watching' : n ? `${n} left` : 'None left');
     },
   };
 }

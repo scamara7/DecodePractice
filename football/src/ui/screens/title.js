@@ -10,6 +10,7 @@ import { quickOf } from './teams.js';
 import { setupLine, record } from '../setup.js';
 import { dailyTile } from './daily.js';
 import { levelChip } from './card.js';
+import { canWide, isWide, onWide, wide } from '../wide.js';
 
 const BALL = 'Your ball at the 25';
 export function createTitle(env, bus, nav) {
@@ -18,14 +19,15 @@ export function createTitle(env, bus, nav) {
     <div class="title-stage" data-ref="stage"></div>
     <div class="title-top">${wordmark()}</div>
     <nav class="menu">
-      <button class="go-now" data-ref="play" data-focus data-default><b data-ref="playB"></b><span data-ref="line"></span>${icon('next')}</button><button class="go-new" data-ref="fresh" data-focus>${icon('replay')}<b>New game</b></button>
+      <div class="start"><button class="go-now" data-ref="play" data-focus data-default><b data-ref="playB"></b><span data-ref="line"></span>${icon('next')}</button><button class="go-new" data-ref="fresh" data-focus>${icon('replay')}<b>New game</b></button>${canWide ? `<button class="go-wide" data-ref="wide" data-focus>${icon('grow')}<b>Full screen</b></button>` : ''}</div>
       <button class="bill" data-ref="bill" data-focus aria-label="Change the teams"><span class="bill-t" data-ref="me"></span><i data-ref="at"></i><span class="bill-t" data-ref="you"></span></button>
       <div class="title-day" data-ref="day"></div>
       ${tile('season', 'Season', 'trophy', 'season')}${tile('teams', 'Full game', 'whistle', 'full')}
       ${tile('practice', 'Practice', 'cone')}${tile('school', 'School', 'board')}${tile('films', 'Films', 'film')}${tile('settings', 'Settings', 'dials')}
     </nav></section>`);
   const r = refs(el), playB = textCell(r.playB), line = textCell(r.line), half = classCell(el, 'kept'), season = textCell(r.season), full = textCell(r.full), at = textCell(r.at), sides = [htmlCell(r.me), htmlCell(r.you)], day = dailyTile(env, bus, nav, 'title'); let last = null, rated = null, kept = null;
-  const chip = levelChip(); el.append(chip.el); if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
+  const chip = levelChip(); el.append(chip.el); if (r.wide) { onWide((on) => { r.wide.hidden = on; }); r.wide.hidden = isWide(); r.wide.addEventListener('click', () => { wide(true); r.play.click(); }); }
+  if (day) r.day.append(day.el); line(BALL); bus.on('wait', () => el.classList.add('waits'));
   const fresh = () => { bus.emit('sound', { name: 'start' }); bus.emit('startGame', quickOf(nav, last).go); };
   r.play.addEventListener('click', () => { if (!kept) return fresh(); bus.emit('sound', { name: 'start' }); bus.emit('goOn'); }); r.fresh.addEventListener('click', fresh);
   r.bill.addEventListener('click', () => { bus.emit('sound', { name: 'select' }); nav.show('teams', { quick: true }); });

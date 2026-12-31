@@ -23,6 +23,11 @@ test('a crowd that has lost the game goes quiet, a close one does not', () => {
   const loud = (score) => { const sim = new Sim({ seed: 3, settings: { fast: false, quarterLen: 300, auto: true, user: null } }), st = new Stands(); while (!(sim.game.phase === 'presnap' && sim.play.offTeam === 1 && !sim.play.special)) { sim.step(); sim.takeEvents(); } const g = sim.game; g.quarter = 4; g.clock = 70; g.score[0] = score[0]; g.score[1] = score[1]; g.down = 3; let L = 0; for (let i = 0; i < 400; i++) L = st.update(1 / 60, sim, 0.3).L; return L; };
   const close = loud([17, 20]), lost = loud([3, 31]); assert.ok(lost < close * 0.55, `close ${close.toFixed(2)}, lost ${lost.toFixed(2)}`);
 });
+test('what is changed at the line is heard, and so are a pump fake and a ball that slips out of the hands', () => {
+  const sim = new Sim({ seed: 12, settings: { fast: false, quarterLen: 120, auto: true } }), camera = { x: 0, y: 6, z: -20 }, audio = createAudio({ seed: 3 }); audio.record().catch(() => {}); while (sim.game.phase !== 'presnap' || sim.play.special) { sim.step(); if (sim.game.choice) sim.game.choose(sim.game.choice.options[0].id); if (sim.t > 200) break; }
+  const cues = () => audio.tape().cues.filter((c) => c.k === 'p'); audio.update(1 / 60, { sim, camera, yaw: 0, homeBias: 0.6 });
+  for (const [e, want] of [[{ type: 'adjust', kind: 'coverage', id: 'press' }, /defense/], [{ type: 'adjust', kind: 'protection', id: 'max' }, /mike/], [{ type: 'hotRoute', by: 0, route: 'go' }, /call/], [{ type: 'audible', off: true }, /kill/], [{ type: 'pumpfake', by: sim.play.qb }, /whoosh/], [{ type: 'squirt', by: 0 }, /loose/]]) { const n = cues().length; audio.event(e, { sim, camera, homeBias: 0.6 }); assert.ok(cues().slice(n).some((c) => want.test(c.c)), e.type); }
+});
 test('every sound can be played again and again, also when two files have one of the same name', { timeout: 60000 }, () => {
   const sim = new Sim({ seed: 11, settings: { fast: false, quarterLen: 120, auto: true, user: 0, quick: true, defense: 'big' } }), camera = { x: 0, y: 6, z: -20 }, heard = new Map();
   for (let seed = 1; seed <= 6; seed++) { // the crowd shouts "defense" on third down, and so do three of the men: once the crowd looked for another recording of its only one, for ever

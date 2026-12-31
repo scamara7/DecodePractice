@@ -97,7 +97,7 @@ export class Booth {
   }
   onGame(e, sim) {
     const g = sim.game, T = sim.teams, q = e.quarter, kind = e.type === 'twoMinute' ? 'two' : e.type === 'timeout' ? 'timeout' : e.type !== 'quarterEnd' ? '' : q >= 4 && g.score[0] === g.score[1] ? 'ot' : q === 2 ? 'half' : q === 1 || q === 3 ? 'quarter' : ''; if (!kind) return; if (this.aloud) return this.aloud.scene(kind, sim);
-    if (kind === 'two') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5); else if (kind === 'timeout') this.scene('timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
+    if (kind === 'two') this.scene('two', { score: this.score(sim), note2: this.stops(sim) }, 0.6, 5); else if (kind === 'timeout') this.scene(e.ice ? 'ice' : 'timeout', { T: T[e.team].city, clock: clockWords(g.clock) }, 0.4, 4);
     else this.scene(kind, { q, score: this.score(sim), stadium: T[0].stadium, note: this.note(sim) }, kind === 'ot' ? 0.6 : 0.8, kind === 'half' ? 8 : kind === 'quarter' ? 6 : 5);
   }
   score(sim) { const S = sim.game.score, a = S[0] >= S[1] ? 0 : 1; return S[0] === S[1] ? S[0] ? `${num(S[0])} all` : 'no score' : `${sim.teams[a].city} ${S[a]}, ${sim.teams[1 - a].city} ${S[1 - a]}`; }

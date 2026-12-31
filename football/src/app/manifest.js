@@ -38,7 +38,7 @@ export const START = {
  "src/audio/band.js": 3825,
  "src/audio/bank.js": 4560,
  "src/audio/booth.js": 21962,
- "src/audio/booth/aloud.js": 38552,
+ "src/audio/booth/aloud.js": 38627,
  "src/audio/booth/calls.js": 29309,
  "src/audio/booth/watch.js": 10702,
  "src/audio/booth/why.js": 22231,

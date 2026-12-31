@@ -69,34 +69,31 @@ SONGS = {
 
 
 def theme():
-    """Night game, D minor, eight bars at 88: low strings that do not let go, drums from far away, horns with the tune."""
+    """Kickoff is close: D minor at 112. Four bars of the drum line alone over one low note, then eight with the tune: trombones and tuba push on the beats between, low strings run sixteenths, trumpets join for the second half."""
     import orchestra; orchestra.R = rng(88)
-    bars = ['Dm', 'Bb', 'Gm', 'A', 'Dm', 'Bb', 'C', 'D']; bpm = 88
-    def bed(sc, ch, b0, full):
-        for i, c in enumerate(ch):
-            r = root(c); r = r - 12 if r > 45 else r; t = chord(c, 48); fig = [r + 12, r + 12, t[2], r + 12, r + 24, r + 12, t[2], t[1], r + 12, r + 12, t[2], r + 12, r + 24, t[2], t[1], t[2]]
-            sc.line('spic', 'spic', [(b0 + i * 4 + k * .25, m, .22) for k, m in enumerate(fig)], 0.8, 2, p=0.15, spread=0.5, gain=1.0)
-            sc.line('spic', 'spic', [(b0 + i * 4 + k * .5, r, .3) for k in range(8)], 0.9, 1, p=-0.3)
-            for b, g in ((0, 1.0), (1.5, .55), (2.5, .75), (3.5, .45)): sc.put('bass', repitch(drum('bass'), semis(-4)), b0 + i * 4 + b, g * 0.8, 0)
-            if full: sc.line('tba', 'tuba', [(b0 + i * 4, r, 3.6)], 0.8, 2, short=1)
-    outs = []
-    for full, ch in ((False, ['Dm', 'Dm', 'Dm', 'Dm']), (True, bars)):
+    bars = ['Dm', 'C', 'Bb', 'A', 'Dm', 'C', 'Gm', 'A']; bpm = 112; outs = []
+    drums = 'X-ooX-oxo-oxX-oo|X-ooX-oxo-xxX-X-'; bass = '4--3--4---2-3-1-|4--3--4-1-2-3-4-'
+    push = ((0, .45), (1.5, .3), (2, .3), (3.5, .4))      # one, and of two, three, and of four
+    for full, ch in ((False, ['Dm', 'Dm', 'Dm', 'A']), (True, bars)):
         n = len(ch) * 4; sc = Score(bpm, n * 2, 0.5)
         for rep in (0, 1): # played twice, and the second time is kept: so the end of the reverb is already in the start
-            b0 = rep * n; bed(sc, ch, b0, full)
-            if not full:
-                line_up(sc, '----------------|------------.o.o|----------------|--------....oooo' if not full else '', b0, men=4, gain=0.8); sc.line('timp', 'timpani', [(b0, 38, 1.5), (b0 + 6.5, 38, .4), (b0 + 7, 38, .9), (b0 + 8, 38, 1.5), (b0 + 14, 45, .5), (b0 + 14.5, 45, .5), (b0 + 15, 45, .9)], 0.9, 1)
-                sc.line('hrn', 'horn', [(b0 + 4, 57, 1.4), (b0 + 5.5, 62, 2.3), (b0 + 12, 57, 1.4), (b0 + 13.5, 65, 1.2), (b0 + 14.75, 64, 1.2)], 0.72, 2, short=1, p=0.3)
-                continue
-            mel = tune('A4/1.5 D5/.5 C5/.5 Bb4/.5 A4/1 | F4/1 G4/.5 A4/.5 Bb4/2 | Bb4/1.5 D5/.5 C5/.5 Bb4/.5 G4/1 | A4/3 -/1 | A4/1.5 D5/.5 E5/.5 F5/.5 E5/1 | D5/1 C5/.5 Bb4/.5 F5/2 | E5/1 D5/.5 C5/.5 G5/1.5 E5/.5 | D5/3 -/1', b0)
-            sc.line('hrn', 'horn', mel, 0.95, 3, short=1.0, p=0.3, spread=0.4); sc.line('tbn', 'trombone', [(b, m - 12, d) for b, m, d in mel], 0.85, 2, short=1.0, p=-0.35)
-            sc.line('tpt', 'trumpet', [x for x in mel if x[0] >= b0 + 16], 0.92, 3, short=0.98, p=-0.1); sc.line('tp2', 'trumpet', [(b, under(m, chord(bars[int((b - b0) // 4)])), d) for b, m, d in mel if b >= b0 + 16], 0.85, 2, short=0.98, p=0.2)
-            for i, c in enumerate(bars): sc.line('tbn', 'trombone', [(b0 + i * 4, m, 3.7) for m in chord(c)], 0.62, 1, short=1, p=-0.2)
-            line_up(sc, 'x--ox-o-x--oxoxo|x--ox-o-x-oox.x.|x--ox-o-x--oxoxo|x-x-x-x-zzzzXXXX|X--ox-o-x--oxoxo|x--ox-o-x-oox.x.|X--ox-o-x--oxoxo|f--of--ozzzzzzzz', b0, men=5, gain=0.85)
-            sc.line('timp', 'timpani', [(b0 + i * 4 + b, root(c) if root(c) < 47 else root(c) - 12, .8) for i, c in enumerate(bars) for b in (0, 2.5)], 0.85, 1)
-            for b, k in ((0, 0), (8, 1), (16, 0), (24, 1), (28, 0)): sc.put('cym', drum('cym', k), b0 + b, 0.6, 0.2 * (-1) ** k)
-        y = sc.mix({**BRASS, 'spic': -4.5, 'timp': -5.5, 'snare': -7, 'bass': 0, 'cym': -11}, STAGE, -8.5); a = n_of(sc.at(n)); L = n_of(sc.at(2 * n)) - a; y = hp(y, 32); y = compress(y, -22, 1.8, 0.02, 0.2); f = n_of(0.05); w = np.linspace(0, np.pi / 2, f)[:, None]; e = y[a + L - f:a + L] * np.cos(w) + y[a - f:a] * np.sin(w); y = y[a:a + L].copy(); y[-f:] = e
-        y = to_lufs(y, -16 if full else -19); outs.append(limit(y, -1.5))
+            b0 = rep * n
+            for i, c in enumerate(ch):
+                b = b0 + i * 4; r = root(c); r = r - 12 if r > 45 else r; t = chord(c, 48); last = i == len(ch) - 1
+                fig = [r + 12, r + 12, t[1], r + 12, t[2], r + 12, t[1], r + 12] * 2; sc.line('spic', 'spic', [(b + k * .25, m, .2) for k, m in enumerate(fig)], 0.85, 2, p=0.2, spread=0.5)
+                line_up(sc, 'X-X-XxXxzzzzXXXX' if last and full else 'f-xxf-xxXxXxXXXX' if last else drums.split('|')[i % 2], b, men=5, gain=1.0); basses(sc, 'A---A---A-A-A-A-' if last else bass.split('|')[i % 2], b); tenors(sc, '----------------' if i % 2 == 0 else '--------1122334-' if not last else '1-2-3-4-1234----', b)
+                sc.line('tba', 'tuba', [(b + k, r, d) for k, d in push], 1, 2); sc.line('timp', 'timpani', [(b + k, r if r > 37 else r + 12, d) for k, d in ((0, .8), (2, .4), (3.5, .4))], 0.8, 1)
+                if full: [sc.line('tbn', 'trombone', [(b + k, m, d) for k, d in push], 0.9, 1, p=-0.45 + 0.25 * j) for j, m in enumerate(t)]
+                else: sc.line('tbn', 'trombone', [(b + 1.5, r + 12, .3), (b + 3.5, r + 12, .4)] if i else [], 0.8, 2, p=-0.2)
+            if full:
+                mel = tune('D4/.75 D4/.25 F4/.5 A4/1 G4/.5 A4/1 | C5/.75 Bb4/.25 G4/.5 E4/1 G4/.5 C5/1 | D5/1.5 C5/.5 Bb4/.5 A4/.5 F4/1 | E4/.5 A4/.5 C#5/.5 E5/1.5 -/1 | D5/.75 D5/.25 F5/.5 A5/1 G5/.5 F5/1 | E5/.75 F5/.25 G5/.5 E5/1 D5/.5 C5/1 | Bb4/.5 D5/.5 G5/.5 F5/1 D5/.5 Bb4/1 | C#5/.5 D5/.5 E5/.5 A5/1.5 -/1', b0)
+                sc.line('hrn', 'horn', mel, 0.95, 3, short=0.9, p=0.3, spread=0.4); sc.line('tpt', 'trumpet', [x for x in mel if x[0] >= b0 + 16], 0.95, 3, short=0.88, p=-0.05); sc.line('tpt', 'trumpet', [(b, m + 12, d) for b, m, d in mel if b < b0 + 16], 0.72, 2, short=0.8, p=-0.15, gain=0.7)
+                sc.line('tp2', 'trumpet', [(b, under(m, chord(bars[int((b - b0) // 4)])), d) for b, m, d in mel if b >= b0 + 16], 0.88, 2, short=0.88, p=0.2)
+                for b, k in ((0, 0), (8, 1), (16, 0), (24, 1)): sc.put('cym', drum('crash', k), b0 + b, 0.6, 0.2 * (-1) ** k)
+            else: sc.line('hrn', 'horn', [(b0 + 8, 57, .4), (b0 + 8.5, 62, 1.4), (b0 + 12, 57, .4), (b0 + 12.5, 64, .9), (b0 + 13.5, 61, .4), (b0 + 14, 64, 1.6)], 0.85, 3, short=0.95, p=0.3); sc.put('cym', drum('cym', 0), b0 + 14, 0.5, 0.2)
+        sc.out['spic'] = eq(sc.out['spic'], ('peak', 881, 3, -8)) # the string keeps ringing on one high note
+        y = sc.mix({**BRASS, 'spic': -5.5, 'timp': -6, 'snare': -2.5, 'tenor': -4, 'bass': 2, 'cym': -9}, STAGE, -11); a = n_of(sc.at(n)); L = n_of(sc.at(2 * n)) - a; y = hp(y, 34); y = compress(y, -20, 2.4, 0.012, 0.14); f = n_of(0.05); w = np.linspace(0, np.pi / 2, f)[:, None]; e = y[a + L - f:a + L] * np.cos(w) + y[a - f:a] * np.sin(w); y = y[a:a + L].copy(); y[-f:] = e
+        y = to_lufs(y, -14.5 if full else -16); outs.append(limit(y, -1.5))
     return outs
 
 

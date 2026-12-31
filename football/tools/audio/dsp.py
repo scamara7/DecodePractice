@@ -54,12 +54,12 @@ def save_wav(path, x):
     sf.write(path, np.clip(x, -1, 1), SR, subtype='PCM_24')
 
 
-def encode_mp3(path, x, kbps):
-    """LAME through ffmpeg. Joint stereo, reservoir on, no metadata."""
+def encode_mp3(path, x, kbps, rate=None):
+    """LAME through ffmpeg. Joint stereo, reservoir on, no metadata. rate: fewer samples a second for speech."""
     with tempfile.TemporaryDirectory() as d:
         w = os.path.join(d, 'x.wav')
         save_wav(w, x)
-        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-threads', '1', '-i', w, '-map_metadata', '-1', '-codec:a', 'libmp3lame',
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-threads', '1', '-i', w, '-map_metadata', '-1', '-codec:a', 'libmp3lame', *(['-ar', str(rate)] if rate else []),
                         '-b:a', f'{kbps}k', '-compression_level', '0', '-id3v2_version', '0', path], check=True)
 
 

@@ -4,7 +4,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const HOME = 0, YD = 0.9144;
 
 export class Stands {
-  constructor() { this.level = 0.2; this.lift = 0; this.hush = 0; this.sour = 0; this.seen = -1; this.chant = false; this.pre = 0; this.out = { quiet: 0.5, charged: 0, roar: 0, chant: 0, bright: 0.3 }; }
+  constructor() { this.level = 0.2; this.lift = 0; this.hush = 0; this.sour = 0; this.numb = 0; this.seen = -1; this.chant = false; this.pre = 0; this.out = { quiet: 0.5, charged: 0, roar: 0, chant: 0, bright: 0.3 }; }
 
   /** 0 nobody cares any more .. 1 everything is still open. Falls late, when the lead is more than the clock allows. */
   hope(g, quarterLen) {
@@ -41,7 +41,7 @@ export class Stands {
       case 'blocked': return homeBall ? groan(0.9) : cheer(0, 0.95, 1);
       case 'recover': { const t = P[e.by].team; return t === off ? null : t === HOME ? cheer(1, 0.95, 1) : groan(0.9); }
       case 'sack': return homeBall ? groan(g.down >= 3 ? 0.8 : 0.55) : cheer(g.down >= 3 ? 0 : 1, g.down >= 3 ? 0.95 : 0.75, g.down >= 3 ? 1 : 0.75);
-      case 'touchdown': return e.team === HOME ? cheer(0, 1, 1) : groan(1);
+      case 'touchdown': if (e.team !== HOME) this.numb = 7; return e.team === HOME ? cheer(0, 1, 1) : groan(1); // theirs: a groan, and then one can hear the visitors on their bench
       case 'fieldgoal': return homeBall ? (e.good ? cheer(e.pat ? 2 : 1, e.pat ? 0.4 : 0.8, e.pat ? 0.35 : 0.75) : groan(0.9)) : e.good ? (e.pat ? null : groan(0.4)) : cheer(1, 0.85, 0.85);
       case 'safety': return e.team === HOME ? cheer(0, 0.95, 1) : groan(0.95);
       case 'firstDown': return homeBall ? (g.down >= 3 ? cheer(1, 0.7, 0.65) : { clip: g.result && g.result.yards > 14 ? 'cheer' : 'clap', pick: 2, gain: g.result && g.result.yards > 14 ? 0.6 : 0.6, wait: 0.1 }) : g.down >= 3 ? groan(0.6) : null;
@@ -50,7 +50,7 @@ export class Stands {
         const h = e.team === HOME; if (e.td) return h ? cheer(0, 1, 1) : groan(1); if (e.good !== undefined) return e.good === h ? cheer(e.how === 'try' ? 2 : 1, e.how === 'try' ? 0.4 : 0.8, e.how === 'try' ? 0.35 : 0.75) : groan(e.how === 'try' ? 0.3 : 0.7);
         return e.how === 'int' || e.how === 'fumble' ? (h ? groan(1) : cheer(0, 0.95, 1)) : e.how === 'sack' ? (h ? groan(0.5) : cheer(1, 0.7, 0.6)) : e.how === 'punt' && !h ? cheer(2, 0.5, 0.5) : null;
       }
-      case 'final': return g.score[0] > g.score[1] ? cheer(0, 1, 1) : g.score[0] < g.score[1] ? null : null;
+      case 'final': if (g.score[0] < g.score[1]) this.numb = 9; return g.score[0] > g.score[1] ? cheer(0, 1, 1) : null;
       case 'kickoff': return { clip: 'cheer', pick: 2, gain: 0.45, wait: 0 };
       default: return null;
     }
@@ -85,8 +85,8 @@ export class Stands {
     } else if (g.phase === 'halftime' || g.phase === 'final') want = g.phase === 'final' && g.score[0] > g.score[1] ? 0.6 : 0.16;
     this.lift = Math.max(0, this.lift - dt * (0.11 + 0.05 * (1 - hope))); this.sour = Math.max(0, this.sour - dt * 0.12); this.hush += (hush - this.hush) * Math.min(1, dt * (hush > this.hush ? 1.1 : 2.4));
     want = Math.max(want * hope, this.lift * hope) * (1 - 0.45 * this.sour); this.level += (want - this.level) * Math.min(1, dt * (want > this.level ? (live ? 2.8 : 1.5) : 0.75));
-    const L = this.level, h = 1 - 0.72 * this.hush;
-    o.quiet = (0.62 - 0.3 * L) * (1 - 0.55 * this.hush) * (0.55 + 0.45 * hope); o.charged = clamp(Math.sin(Math.min(1, L * 1.25) * Math.PI * 0.62), 0, 1) * 0.8 * h; o.roar = clamp((L - 0.3) / 0.7, 0, 1) ** 1.25 * h; o.chant += (chant * hope - o.chant) * Math.min(1, dt * (chant ? 1.4 : 5)); if (o.chant < 0.01) o.chant = 0; o.bright = clamp(0.25 + L + 0.2 * ex, 0, 1); o.L = L; o.hush = this.hush;
+    this.numb = Math.max(0, this.numb - dt); const N = 1 - 0.68 * clamp(this.numb / 2.5, 0, 1), L = this.level *= N < 1 ? 1 - Math.min(1, dt * 1.6 * (1 - N)) : 1, h = 1 - 0.72 * this.hush;
+    o.quiet = (0.62 - 0.3 * L) * N * (1 - 0.55 * this.hush) * (0.55 + 0.45 * hope); o.charged = clamp(Math.sin(Math.min(1, L * 1.25) * Math.PI * 0.62), 0, 1) * 0.8 * h; o.roar = clamp((L - 0.3) / 0.7, 0, 1) ** 1.25 * h; o.chant += (chant * hope - o.chant) * Math.min(1, dt * (chant ? 1.4 : 5)); if (o.chant < 0.01) o.chant = 0; o.bright = clamp(0.25 + L + 0.2 * ex, 0, 1); o.L = L; o.hush = this.hush;
     return o;
   }
 }

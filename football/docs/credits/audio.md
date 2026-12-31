@@ -80,18 +80,22 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "Helmet drop Impact." by adr1911, https://freesound.org/s/550295/ 
 * "JM AMB INT Crowd Sport 01 - Booing." by Julien Matthey, https://freesound.org/s/557189/ 
 * "Crunch." by EvanSki, https://freesound.org/s/570241/ 
+* "FLAME THROWER." by Guialgarve, https://freesound.org/s/572395/ 
 * "Against the Wall." by MWsfx, https://freesound.org/s/573691/ 
 * "Forest Fall/Tackle 1." by MWsfx, https://freesound.org/s/575413/ 
 * "Forest fall/Tackle 2." by MWsfx, https://freesound.org/s/575418/ 
 * "Crowd, large outrage then booing reaction, hockey game, 2011." by TRP, https://freesound.org/s/577098/ 
 * "Bag Drop Soft Surface 2." by BenjaminNelan, https://freesound.org/s/584441/ 
 * "Power Kick, Body Impact, 7x." by Kinoton, https://freesound.org/s/586841/ 
+* "Fireworks - Pop Pop Crackle." by el_boss, https://freesound.org/s/588198/ 
 * "Cushion Impacts." by mincedbeats, https://freesound.org/s/593948/ 
 * "Short Male Pain Grunts." by unfa, https://freesound.org/s/610991/ 
 * "Crowd yelling (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612046/ 
 * "Crowd yelling (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612076/ 
 * "Crowd yelling huuuuu (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612131/ 
 * ""OOOH" group of males sound." by jbledger1984, https://freesound.org/s/613179/ 
+* "Outdoor Clean Explosions (Fireworks on New Year's Eve 2021)." by unfa, https://freesound.org/s/613672/ 
+* "Three Outdoor Clean Explosions (Fireworks on New Year's Eve 2021)." by unfa, https://freesound.org/s/613673/ 
 * "crowd `oh - - disappointed." by mrrap4food, https://freesound.org/s/619007/ 
 * "Male Grunt 5 - WITHOUT reverb." by WelvynZPorterSamples, https://freesound.org/s/621357/ 
 * "Male Grunt 1 - WITHOUT reverb." by WelvynZPorterSamples, https://freesound.org/s/621358/ 
@@ -102,4 +106,11 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 
 The brass, low strings and timpani are single notes from Versilian Studios Chamber Orchestra 2, Community Edition
 (CC0, https://vis.versilstudios.com/vsco-community.html). The drums and
-cymbals are in the lists above, the organ is calculated. Every tune was written for this game.
+cymbals are in the lists above, the organ and the ship's horn on the scoreboard are calculated. Every tune was written for this game.
+
+## Voices
+
+Nobody real speaks in this game. The two men in the booth, the stadium announcer, the referee, the quarterbacks and the defenders
+were spoken by a speech model, Qwen3-TTS 1.7B VoiceDesign by the Qwen team (Apache License 2.0,
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign), from written descriptions of men who do not exist. No voice is
+modelled on a real person. The descriptions and every line, all written for this game, are in `tools/audio/voices.json`.

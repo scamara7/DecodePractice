@@ -1,7 +1,7 @@
 // When there is music, and which. The theme belongs to the menus. In the stadium the band and the organ play between plays,
 // never while the ball is live: a song for a touchdown, a growl before a third down the crowd wants to stop, a drum cadence
-// in a dead minute. This is the home team's building, so the home team's plays get the music. The user's own touchdowns
-// always do. sing(clip, o) plays a clip of band.mp3 and returns { fade(seconds) }.
+// in a dead minute. This is the home team's building: its plays get the music, and after a touchdown of the visitors there is none.
+// sing(clip, o) plays a clip of band.mp3 and returns { fade(seconds) }.
 export class Band {
   constructor(sing, rand = Math.random) { this.sing = sing; this.rand = rand; this.t = 0; this.last = -30; this.now = null; this.phase = ''; this.plan = []; this.opened = null; this.grow = null; this.firsts = -99; }
   /** One thing at a time; rank decides who gives way. */
@@ -10,15 +10,15 @@ export class Band {
   /** The ball is in play: quiet, but a touchdown song goes on through the extra point. */
   live(g) { if (g.trying === null || g.trying === undefined || !this.now || this.now.rank < 5) this.hush(0.18); }
   event(e, sim) {
-    const g = sim.game, o = sim.play.offTeam, user = sim.settings.user;
+    const g = sim.game, o = sim.play.offTeam;
     if (e.type === 'snap' || e.type === 'kickoff' || e.type === 'punt') this.live(g);
-    else if (e.type === 'touchdown') { const t = e.team ?? 0; if (t === 0 || t === user) this.cue(`song_${sim.teams[t].id}`, { rank: 5, wait: 1.5, gain: t === 0 ? 1 : 0.75 }); }
+    else if (e.type === 'touchdown') { if (!e.team) this.cue(`song_${sim.teams[0].id}`, { rank: 5, wait: 3.1, gain: 1.3 }); }       // after the horn
     else if (e.type === 'fieldgoal') { if (e.good && !e.pat && o === 0) this.cue('score', { rank: 4, wait: 0.9 }); }
     else if (e.type === 'intercept' || e.type === 'recover') { if (sim.players[e.by]?.team === 0 && o === 1) this.cue('score', { rank: 4, wait: 1.6 }); }
     else if (e.type === 'sack') { if (o === 1) this.cue('stop', { rank: 3, wait: 1.1 }); }
     else if (e.type === 'firstDown') { if (o === 0 && this.t - this.firsts > 50) { this.firsts = this.t; this.cue('first', { rank: 2, wait: 0.9, gain: 0.7 }); } }
     else if (e.type === 'timeout' || e.type === 'twoMinute' || e.type === 'quarterEnd') { if (g.phase !== 'final') this.cue(this.rand() < 0.5 ? 'cadence' : 'organ', { rank: 2, wait: 1.4, gain: 0.7 }); }
-    else if (e.type === 'final') { if (g.score[0] > g.score[1]) this.cue(`song_${sim.teams[0].id}`, { rank: 5, wait: 1.8 }); }
+    else if (e.type === 'final') { if (g.score[0] > g.score[1]) this.cue(`song_${sim.teams[0].id}`, { rank: 5, wait: 3.7, gain: 1.3 }); }
   }
   /** b = what the stands are doing. */
   update(dt, sim, still) {

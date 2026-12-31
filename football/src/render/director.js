@@ -28,11 +28,11 @@ const face = (dir) => (dir > 0 ? 0 : Math.PI);
 // The part of the glass that belongs to the players, -1..1: left, right, bottom, top (who has the rest: src/ui/places.js).
 // low: a man close to the camera, between the thumbs. high: men further up the field. open: nobody's thumb is needed now.
 const GLASS = {
-  tall: { low: [-0.50, 0.50, -0.54, 0.50], pass: [-0.72, 0.72, -0.54, 0.50], read: [-0.82, 0.82, -0.42, 0.62], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.80, 0.80, -0.34, 0.56] }, // (narrow: who does not fit has his sign at the edge, but his own man stays in the middle)
+  tall: { low: [-0.50, 0.50, -0.54, 0.50], pass: [-0.56, 0.56, -0.54, 0.50], read: [-0.82, 0.82, -0.42, 0.62], high: [-0.94, 0.94, -0.42, 0.62], open: [-0.80, 0.80, -0.34, 0.56] }, // (narrow: who does not fit has his sign at the edge, but his own man stays in the middle)
   short: { low: [-0.40, 0.32, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   left: { low: [-0.32, 0.40, -0.90, 0.50], high: [-0.94, 0.94, -0.50, 0.62], open: [-0.80, 0.80, -0.40, 0.56] },
   wide: { low: [-0.60, 0.60, -0.70, 0.62], high: [-0.92, 0.92, -0.66, 0.84], open: [-0.80, 0.80, -0.62, 0.72] }, // only the bar at the lower edge
-  square: { low: [-0.55, 0.55, -0.66, 0.58], pass: [-0.70, 0.70, -0.66, 0.58], read: [-0.80, 0.80, -0.60, 0.76], high: [-0.92, 0.92, -0.60, 0.76], open: [-0.80, 0.80, -0.50, 0.66] },
+  square: { low: [-0.55, 0.55, -0.66, 0.58], pass: [-0.50, 0.50, -0.66, 0.58], read: [-0.80, 0.80, -0.60, 0.76], high: [-0.92, 0.92, -0.60, 0.76], open: [-0.80, 0.80, -0.50, 0.66] },
   read: [-0.85, 0.85, -0.66, 0.84],                       // the man he looks at may run on: he keeps some air beside him
   passer: [-0.60, 0.60, -0.60, 0.56],                                                                              // and over it his reads
 };
@@ -93,7 +93,7 @@ const SHOTS = {
     for (let i = 0; i < HEADINGS; i++) {
       const a = heading(i), yaw = d > 0 ? a : Math.PI - a, o = passing(qb, f, G, c.deep, back > 1 ? deep : 0).solve(yaw, pitch, t, c.aspect, near, far, { keep: 6 }), sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pitch); let cost = (o.d - near) * 0.03 + a * a * 0.5 + (a - was) * (a - was) * 0.6; // it turns no further than it has to
       if (!o.fits) cost += 0.6; const over = (r, lim) => { const x = r.x - o.x, z = r.z - o.z, D = Math.max(0.5, (x * sy + z * cy) * cp + o.y * 0.35); return Math.max(0, Math.abs(z * sy - x * cy) / (D * th) - lim); }; cost += over(f, 0.84) * 1.6;
-      for (const r of c.receivers) { const e = over(r, 1); cost += Math.min(0.16, e * e * 0.6 + (e > 0 ? 0.03 : 0)) * (r === c.receivers[1] ? 2 : 1); }
+      for (const r of c.receivers) { const e = over(r, 1); cost += Math.min(0.4, e * e * 1.5 + (e > 0 ? 0.075 : 0)) * (r === c.receivers[1] ? 2 : 1); }
       COST[i] = cost; if (cost < COST[b]) b = i;
     }
     const l = COST[Math.max(0, b - 1)] - COST[b], u = COST[Math.min(HEADINGS - 1, b + 1)] - COST[b]; s.swing = heading(b) + (l + u > 1e-6 && b > 0 && b < HEADINGS - 1 ? (l - u) / (l + u) * 0.5 * STEP : 0); // between two headings, so that it glides and does not step

@@ -198,7 +198,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     load() { prefetch().then(() => reel.load()); },
     unlock() {
       closed = false; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* an iPhone plays pages softly like a key click otherwise: silent whenever its ring switch is off */ }
-      const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!ctx && AC) { ctx = new AC({ latencyHint: 'interactive' }); desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
+      const AC = globalThis.AudioContext || globalThis.webkitAudioContext, make = (rate) => new AC({ latencyHint: 'balanced', ...rate }); // (the smallest buffer crackles on a phone that has pictures to paint; twenty thousandths of a second more go unheard)
+      if (!ctx && AC) { ctx = make(); if (ctx.sampleRate > 50000) try { const c = make({ sampleRate: 48000 }); ctx.close?.(); ctx = c; } catch { /* then as it is */ } /* a sound card set to 192000 would cost four times the work and the memory */ desk = createDesk(ctx, { reel }); desk.cue({ k: 'v', now: 1, ...lvl }, 0); for (const [n, v] of level) desk.cue({ k: 'l', n, v }, 0); } if (ctx && ctx.state !== 'running') ctx.resume?.()?.catch?.(() => {}); },
     suspend() { closed = true; ctx?.suspend?.(); }, resume() { closed = false; ctx?.resume?.()?.catch?.(() => {}); },
     setVolumes(v) { for (const k in v) if (Number.isFinite(v[k])) lvl[k] = v[k]; if (ctx || reelOf) cue({ k: 'v', ...lvl }); },
     /** Take everything down from now on: what is sounding already is written at second 0. */

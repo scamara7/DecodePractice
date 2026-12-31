@@ -15,7 +15,7 @@ const NTH = ['', 'First', 'Second', 'Third', 'Fourth'];
 const SHOUT = {
   deep: [5, ["He's going deep!", 'Here comes the long ball!']], open: [5, ["He's wide open!", "He's got a man!"]], hurried: [4, ["He's hit as he throws!"]], rid: [3, ['He gets rid of it!']],
   rush: [3, ['Here comes the rush!', 'He is in trouble!']], escapes: [4, ['He escapes!']], runs: [4, ["He's going to run for it!"]],
-  caught: [6, ["It's caught!", 'Caught! What a catch!', 'What a throw! What a catch!']], fought: [6, ['Reaches out, and he has it!', 'He goes up and gets it!', 'Caught! What a catch!']], dropped: [6, ['Oh, he dropped it!', 'Right through his hands!']], broken: [6, ['Broken up!', 'Knocked away! Great defense!']], nearly: [6, ['He almost had it picked off!']],
+  caught: [6, ["It's caught!", 'Caught! What a catch!', 'What a throw! What a catch!']], fought: [6, ['Reaches out, and he has it!', 'He goes up and gets it!', 'Caught! What a catch!']], dropped: [6, ['Oh, he dropped it!', 'Right through his hands!']], broken: [6, ['Broken up!', 'Knocked away! Great defense!']],
   hole: [4, ['A big hole!']], corner: [3, ["He's to the outside!", 'Turns the corner!']], side: [4, ['Down the sideline!']], loose: [5, ["He's got room!", "He's got a lane!", 'There he goes!', 'He is loose!', 'Look out!', 'He breaks it open!']], one: [5, ['One man to beat!']],
   gone: [7, ["He's gone! Nobody's going to catch him!", "He's got nothing but green grass in front of him!"]], chase: [7, ['He could go all the way!', 'Somebody has to catch him!']], back: [7, ["He's going to take it all the way back!"]],
   through: [6, ['He ran right over him!', 'He ran through him like he was not even there!']], arm: [6, ['What a stiff arm!', 'He threw him aside!', 'Get off me!']], breaks: [5, ['Breaks a tackle!', 'Shakes him off!', 'Still on his feet!']], again: [6, ['Breaks another one!', 'Still going!', 'He will not go down!', 'Look at him go!', 'He will not be denied!']],
@@ -51,8 +51,8 @@ const CALLS = [
   [(c) => c.first && c.y >= 12, (c, t) => [t.G, ["That's a big gain."], ['A nice chunk of yards.', 'Another first down.'], ['Good yardage on that one.']].filter(Boolean).map((l) => (t.name && !t.named ? [t.name + '.', ...l] : l))],
   [(c) => c.first, (c, t) => [["That's a first down."], ['Enough for the first down.'], ['And that moves the chains.'], ['They move the sticks.'], c.y >= c.toGo + 3 && ['Plenty for the first down.'], ['They keep moving.'], t.name && [t.name + '.', 'Another first down.'], t.name && [t.name + '.', ...(t.G || [])], ['First down!']].filter(Boolean)],
   [(c) => c.away, () => [['Throws it away.'], ['He had nowhere to throw it.']]],
-  [(c, t) => c.stop3 && c.y <= 3 && t.roll < 0.4, (c, t) => [t.dropped || t.broken || t.nearly ? null : [c.inc ? 'Incomplete.' : c.y <= 0 ? 'No gain on the play.' : 'Not much there.', "That'll bring up fourth down."], ["That'll bring up fourth down."]]],
-  [(c, t) => c.inc && (t.dropped || t.broken || t.nearly), () => []],
+  [(c, t) => c.stop3 && c.y <= 3 && t.roll < 0.4, (c, t) => [t.dropped || t.broken ? null : [c.inc ? 'Incomplete.' : c.y <= 0 ? 'No gain on the play.' : 'Not much there.', "That'll bring up fourth down."], ["That'll bring up fourth down."]]],
+  [(c, t) => c.inc && (t.dropped || t.broken), () => []],
   [(c) => c.inc, (c, t) => [t.miss === 'long' && ['Overthrown.'], t.miss === 'long' && ['A little too far.'], t.miss === 'long' && ['He could not get to it.'], t.miss === 'behind' && ['Thrown behind him.'], t.miss === 'near' && ['Off his fingertips.'], t.miss === 'wide' && ['Nobody there.'], c.press > 0.6 && ['He had to hurry that one.'], ['Incomplete.'], ['The pass is incomplete.'], ['And it is incomplete.'], ['It falls to the ground.'], ['It hits the turf.'], ['That one gets away from him.']].filter(Boolean)],
   [(c) => c.out && c.y >= 2, (c, t) => [['Pushed out of bounds.', ...(t.G || [])], ['Out of bounds.', ...(t.G || [])]]],
   [(c) => c.comp && c.y <= 3, (c, t) => [["Caught, and he's brought down."], ['Brought down right away.'], ['They close on him quickly.'], ['Not much there.'], c.y > 1 && ['Just a couple.'], c.y > 0 && ['A short gain.'], c.y > 0 && t.name && t.G && [t.name + '.', ...t.G]].filter(Boolean)],
@@ -123,7 +123,7 @@ export class Aloud {
   /** A new play: nothing of it has been said. saw: which kinds of shout this play has had (the keys of SHOUT), and what else he noticed. */
   play() { this.saw = { big: 0 }; this.broke = 0; this.mark = -1; this.was = 99; this.later = null; }
   /** The last name of a man as a clip, if somebody has said it and it was not heard too often in this game already. */
-  name(e, end = '', most = 5) { const n = e && e.last, k = this.names.get(n) || 0; if (!n || !this.voice.seconds(n + (end || '!'))) return ''; this.names.set(n, k); return end && k >= most ? '' : n + end; }
+  name(e, end = '', most = 5) { const n = e && e.last, k = this.names.get(n) || 0; if (!n || !this.voice.seconds(n + (end || '.'))) return ''; this.names.set(n, k); return end && k >= most ? '' : n + end; }
   seconds(line) { let s = 0; for (const c of line) { const d = this.voice.seconds(c); if (!d) return 0; s += d + GAP[c.at(-1)]; } return s; }
   fresh(line) { return line.every((c) => !this.used.has(c) || OFTEN.test(c) || this.names.has(c.slice(0, -1))); }
   /** One of these lines that is recorded and new in this game; what was heard least in the games before comes first. within: only what takes no longer. */
@@ -135,16 +135,16 @@ export class Aloud {
   // ---- while the ball is live ---------------------------------------------------------------------------------------------
   event(e, sim) {
     const P = sim.players, p = sim.play, g = sim.game, w = this.b.watch, S = this.saw, live = g.phase === 'live' || e.type === 'touchdown' || e.type === 'sack' || e.type === 'fieldgoal' || e.type === 'safety', rnd = () => this.b.rnd();
-    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.']]), 2, 0.6, 2); return; } if (!live) return;
+    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 1.5); return; } if (!live) return;
     switch (e.type) {
       case 'throw': {
         const t = w.throwing; if (e.to < 0 || !t) { if (w.press > 0.6) this.shout('rid'); break; } const deep = (e.dist || 0) / YD > 24 && t.depth > 12; this.deep = deep; if (this.qbHit > sim.t - 0.3) this.shout('hurried'); else if (deep) t.sep > 4 ? this.shout('open') || this.shout('deep') : this.shout('deep'); else if (t.press > 0.75 && rnd() < 0.6) this.shout('rid'); break;
       }
       case 'catch': { const c = P[e.by], air = w.caught ? w.caught.depth : 0, n = this.name(c, '!'); if (p.special) break; const inside = 50 - c.p.z * p.dir / YD < 1; if (inside) break; if (e.contested && air > 6) this.shout('fought', 0.1, 0.5, [n]); else if (this.deep && air > 18) this.shout('caught', 0.05, 0.5, [n]); else if (n && air > 9) this.say('A', [n], 3.4, 0.05, 0.3); S.named = !!n && air > 9; break; }
-      case 'drop': this.shout(P[e.by].side === 'D' ? 'nearly' : 'dropped', 0.1, 0.8); break;
+      case 'drop': this.shout('dropped', 0.1, 0.8); break;
       case 'breakup': this.shout('broken', 0.1, 0.8); break;
-      case 'intercept': { const t = w.throwing; this.shout(t && t.sep < 1.2 && !e.contested ? 'intEasy' : 'int', 0.05, 1) || this.shout('int', 0.05, 1); S.int = true; break; }
-      case 'fumble': this.shout('out', 0.05, 1); this.later = { at: sim.t + 2, f: () => sim.ball.state === 'loose' && this.shout('scramble') }; break;
+      case 'intercept': { const t = w.throwing; this.shout(t && t.sep < 1.2 && !e.contested ? 'intEasy' : 'int', 0.05, 1) || this.shout('int', 0.05, 1); S.int = sim.t; break; }
+      case 'fumble': this.shout('out', 0.05, 1); this.later = { at: sim.t + 1.4, f: () => sim.ball.state === 'loose' && this.shout('scramble') }; break;
       case 'recover': this.shout(P[e.by].team === p.offTeam ? 'ours' : 'theirs', 0.15, 1.6); break;
       case 'miss': { const c = sim.carrier(); if (c && c.id === p.qb && !c.ai.runner && !p.thrown) this.shout('escapes', 0.25, 0.4); break; }
       case 'stiffarm': this.armAt = sim.t; break;
@@ -156,7 +156,8 @@ export class Aloud {
       case 'touchdown': this.touchdown(e, sim); break;
       case 'safety': this.shout('safety', 0.1, 1.5); break;
       case 'blocked': this.shout('block', 0.05, 1); break;
-      case 'kick': if (!p.special) break; if (p.special.kind === 'fieldgoal') this.shout('up', 0.3); else if (/kickoff/.test(p.special.kind) && !this.kicks++) this.say('A', this.pick([["Here's the kickoff. We are under way."]]), 3.1, 0.1, 1); break;
+      case 'kick': if (p.special?.kind === 'fieldgoal') this.shout('up', 0.3); break;
+      case 'kickoff': if (!this.kicks++) this.say('A', this.pick([["Here's the kickoff. We are under way."]]), 3.1, 0.1, 1); break;
       case 'punt': if (rnd() < 0.7) this.say('A', this.pick([["Here's the punt."], ['He gets it away.']]), 3.1, 0.05, 0.5); break;
       case 'fielded': if (e.fair) this.say('A', this.pick([['Fair catch.']]), 3.1, 0.1, 0.8); else if (/kickoff/.test(p.special?.kind) && rnd() < 0.6) this.say('A', this.pick([['He brings it out.']]), 3.1, 0.2, 0.5); break;
       case 'post': S.upright = true; break;
@@ -186,9 +187,9 @@ export class Aloud {
     let ahead = 0, close = 99; for (const q of sim.players) { if (q.team === c.team || q.state !== 'up') continue; const z = (q.p.z - c.p.z) * d; close = Math.min(close, Math.hypot(q.p.x - c.p.x, z)); if (z > -1.6) ahead++; }
     if (own && !p.thrown && !p.special && c.id !== p.qb) { if (!S.holed && gain > 0.5 && gain < 4 && v > 5) { S.holed = true; if (close > 3.2) this.shout('hole'); } if (!S.wide && gain > 1 && gain < 9 && w.wide > 13 && close > 2) { S.wide = true; if (this.b.rnd() < 0.6) this.shout('corner'); } }
     const last = ahead === 0 && close > 1.5 && v > 5.5, free = last && close > 3.2 && left < close * (own ? 9 : 6), open = (gain >= 8 || p.special && w.top > 14) && ahead <= 3 && close > 2 && v > 5; if (!S.openAt && (open || last)) { S.openAt = sim.t; this.mark = this.was = left; }
-    if (!own && S.int && !S.turned && sim.t - p.caught?.t > 0.8 && v > 4) { S.turned = true; if (left > 25) this.shout('intRun'); }
+    if (!own && S.int && !S.turned && sim.t - S.int > 1.3 && v > 4) { S.turned = true; if (left > 25) this.shout('intRun'); }
     if (left > 8 && left < 62 && last && !S.gone && (free || gain >= 8)) { !own && !p.special && this.shout('back') || free && this.shout('gone') || this.shout('chase') || this.shout('loose'); S.gone = true; } else if (left > 14 && open && !S.loose && !S.gone) { if (ahead === 1 && this.shout('one')) S.loose = true; else if (wide > 20 && this.shout('side')) S.loose = true; else this.shout('loose'); }
-    if (S.openAt && v > 4) for (const [m, lines] of MARKS) if (this.was > m && left - v * 0.1 <= m) { this.was = m; if (S.gone || S.loose || S.one || S.side) this.say('A', this.pick([...lines, m === 10 && S.gone && "He's going to score!"].filter(Boolean).map((l) => [l])), 3.62, 0, 0.16, true); break; }
+    if (S.openAt && v > 4) for (const [m, lines] of MARKS) if (this.was > m && left - v * 0.1 <= m) { this.was = m; if (S.gone || S.loose || S.one || S.side) this.say('A', this.pick([...lines, m === 10 && S.gone && "He's going to score!"].filter(Boolean).map((l) => [l])), 3.35, 0, 0.16, true); break; }
   }
   /** A drive that is only told: how it came out, in the seconds it takes to read. */
   told(e, sim) {
@@ -199,11 +200,11 @@ export class Aloud {
 
   // ---- when the ball is dead ------------------------------------------------------------------------------------------------
   after(sim, c) {
-    const b = this.b, S = this.saw, r = c.r, y = c.y, by = c.by; if (c.quick === 'kneel' || c.quick === 'spike' || c.penalty) return; S.name = by && !c.sack ? this.name(by) : ''; if (S.name && !this.voice.seconds(S.name + '.')) S.name = '';
+    const b = this.b, S = this.saw, r = c.r, y = c.y, by = c.by; if (c.quick === 'kneel' || c.quick === 'spike' || c.penalty) return; S.name = by && !c.sack ? this.name(by) : '';
     const G = y >= 2 && y <= 12 ? `A gain of ${num(y)}.` : y >= 13 && y <= 17 ? 'About fifteen on the play.' : y >= 18 && y <= 22 ? 'About twenty on the play.' : y > 22 && y < 40 ? 'Better than twenty yards on that one.' : y < 0 ? `A loss of ${num(-y)}.` : ''; S.G = G && this.voice.seconds(G) ? [G] : null; S.arm = S.armed; S.miss = this.missed(sim, c); S.roll = b.rnd();
     let d = 0.35; const had = b.queue.some((q) => q.pri > 3) || b.busy > 3;                                                       // he is still shouting: the rest comes behind it
     if (c.special) { if (c.special !== 'pat' && sim.play.special.retBy !== undefined && !sim.play.special.fair && sim.play.special.retFrom !== undefined) { const back = sim.play.special.retFrom - sim.play.special.endA; if (Math.abs(back) >= 25) this.say('A', this.pick([['What a return!'], ['Nice return.']]), 2, d, 2); } else if (sim.game.up?.touchback) this.say('A', this.pick([['Touchback.']]), 2, d, 2); else if (S.long) this.say('A', this.pick([['What a kick!']]), 2, d, 3); return; }
-    const big = c.td || c.turn || c.sack || c.conv || c.stop4 || Math.abs(y) >= 10; if (big || b.rnd() < 0.8) for (const [when, lines] of CALLS) { if (!when(c, S)) continue; const l = this.pick(lines(c, S)); if (l) { d = this.say('A', l, 2, d, had ? 4 : 2.5) + 0.2; break; } if (!lines(c, S).length) break; }
+    const big = c.td || c.turn || c.sack || c.conv || c.stop4 || Math.abs(y) >= 10; if (big || b.rnd() < (c.inc || c.first ? 0.93 : 0.8)) for (const [when, lines] of CALLS) { if (!when(c, S)) continue; const l = this.pick(lines(c, S)); if (l) { d = this.say('A', l, 2, d, had ? 4 : 2.5) + 0.2; break; } if (!lines(c, S).length) break; }
     let why = null, top = 0; for (const [weight, when, lines] of REASONS) { let ok = false; try { ok = when(c, S); } catch { ok = false; } if (!ok) continue; const l = this.pick(lines.map((s) => [s])), W = weight + b.rnd() * 5; if (l && W > top) { top = W; why = l; } }
     const p = top >= 84 ? 0.95 : top >= 76 ? 0.7 : 0.45; if (why && b.rnd() < p * (b.talked ? 0.6 : 1.15) && d + this.seconds(why) < b.pace + b.room[c.o] + 1) { this.say('B', why, 1, d + 0.1, 3.5); b.talked = true; } else b.talked = false;
   }

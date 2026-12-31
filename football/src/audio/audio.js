@@ -126,8 +126,8 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
   /** What comes a little later: { at, end: too late, f: do it, talk: seconds of speech }. */
   const later = []; let speakerTill = 0, boothTill = 0, calling = false;
   const soon = (wait, f) => later.push({ at: T + wait, end: Infinity, f, talk: 0 });
-  /** A voice in all this noise: the louder the crowd, the louder he is and the further the rest steps back. o: the sentence, s: its seconds, big: the roar comes with it. */
-  function over(o, s, big) { const r = Math.max(big ? 0.9 : 0, Math.min(1, stands.out.roar * 1.1)); cue({ k: 's', ...o, v: r3(o.v * (1 + 0.6 * r)) }); cue({ k: 't', s: r3(s), d: r3(0.56 - 0.2 * r) }); }
+  /** A voice in all this noise: the louder the crowd, the louder he is and the further the rest steps back. o: the sentence, s: its seconds. (lift: what they are about to do; the roar needs a moment, he does not.) */
+  function over(o, s) { const r = Math.min(1, Math.max(0, stands.out.roar * 1.1, stands.numb ? 0 : (stands.lift - 0.25) / 0.65)); cue({ k: 's', ...o, v: r3(o.v * (1 + 0.6 * r)) }); cue({ k: 't', s: r3(s), d: r3(0.56 - 0.2 * r) }); }
   /** Somebody speaks over the loudspeakers of the bowl. First the booth says what has happened, then it is his turn, and what else the booth has to say waits for him. */
   function announce(keys, wait, loud = 2) {
     if (!reel.seconds(keys[0]) || sim.settings.practice) return; const c = keys.filter((k) => reel.seconds(k)); const s = c.reduce((a, k) => a + reel.seconds(k) + 0.2, 0);
@@ -201,7 +201,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
     tape() { return { seconds: r3(T - from), cues: reelOf || [] }; },
     /** The recorded voices, for the booth: which sentences there are, and say one. parts: keys, gaps: pauses after each. Returns its seconds. */
     reel,
-    say(parts, gaps, big) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); over({ c: parts, g: gaps.map(r3), v: 1, b: 'booth' }, s, big); boothTill = T + s; return s; },
+    say(parts, gaps) { if (!awake()) return 0; const s = parts.reduce((a, k, i) => a + reel.seconds(k) + (i < parts.length - 1 ? gaps[i] || 0 : 0), 0); over({ c: parts, g: gaps.map(r3), v: 1, b: 'booth' }, s); boothTill = T + s; return s; },
     hush() { cue({ k: 'x' }); cue({ k: 't', s: 0 }); boothTill = 0; },
     /** While somebody speaks, the stadium steps back. seconds: how long the sentence will take, 0 = finished. */
     speech(seconds) { cue({ k: 't', s: r3(seconds) }); },

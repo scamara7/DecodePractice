@@ -135,7 +135,7 @@ export class Aloud {
   // ---- while the ball is live ---------------------------------------------------------------------------------------------
   event(e, sim) {
     const P = sim.players, p = sim.play, g = sim.game, w = this.b.watch, S = this.saw, live = g.phase === 'live' || e.type === 'touchdown' || e.type === 'sack' || e.type === 'fieldgoal' || e.type === 'safety', rnd = () => this.b.rnd();
-    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 1.5); return; } if (!live) return;
+    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 3); return; } if (!live) return;
     switch (e.type) {
       case 'throw': {
         const t = w.throwing; if (e.to < 0 || !t) { if (w.press > 0.6) this.shout('rid'); break; } const deep = (e.dist || 0) / YD > 24 && t.depth > 12; this.deep = deep; if (this.qbHit > sim.t - 0.3) this.shout('hurried'); else if (deep) t.sep > 4 ? this.shout('open') || this.shout('deep') : this.shout('deep'); else if (t.press > 0.75 && rnd() < 0.6) this.shout('rid'); break;
@@ -149,11 +149,11 @@ export class Aloud {
       case 'recover': { const t = P[e.by].team, o = !p.special && S.lost === p.offTeam; if (S.lost === undefined) break; if (t !== S.lost) this.shout(o ? 'theirs' : 'change', 0.15, 1.6); else if (o) this.shout('ours', 0.15, 1.6); break; } // (a kick or an interception that is dropped: neither the offense nor the defense, and only a turnover if the others get it)
       case 'miss': { const c = sim.carrier(); if (c && c.id === p.qb && !c.ai.runner && !p.thrown) this.shout('escapes', 0.25, 0.4); break; }
       case 'stiffarm': this.armAt = sim.t; break;
-      case 'breakTackle': { const c = P[e.by]; if (c.id === p.qb && !c.ai.runner) { this.shout('escapes'); break; } this.broke++; if (e.how === 'truck') this.shout('through', 0.12, 0.6) || this.shout('again', 0.12); else if (sim.t - (this.armAt ?? -9) < 0.7) { S.armed = true; this.shout('arm', 0.12, 0.6) || this.shout('breaks', 0.12); } else if (this.broke === 1) this.shout('breaks', 0.12); else { S.again = false; this.shout('again', 0.12); } break; }
+      case 'breakTackle': { const c = P[e.by]; if (c.id === p.qb && !c.ai.runner) { S.blow = ''; this.shout('escapes'); break; } this.broke++; if (e.how === 'truck') this.shout('through', 0.12, 0.6) || this.shout('again', 0.12); else if (sim.t - (this.armAt ?? -9) < 0.7) { S.armed = true; this.shout('arm', 0.12, 0.6) || this.shout('breaks', 0.12); } else if (this.broke === 1) this.shout('breaks', 0.12); else { S.again = false; this.shout('again', 0.12); } break; }
       case 'beat': { if (!e.runner) break; S.trick = e.fell || e.sweet || e.move === 'hurdle'; if (e.move === 'hurdle') this.shout('hurdle', 0.15, 0.7); else if (e.fell) this.shout('fell', 0.15, 0.7) || this.shout('move', 0.15); else if (e.sweet) this.shout('move', 0.15) || this.shout('misses', 0.15); else if (e.move === 'spin') this.shout('spin', 0.15) || this.shout('misses', 0.15); else this.shout('misses', 0.15); break; }
       case 'hit': if (P[e.b]?.id === p.qb && !P[e.b].ai.runner) this.qbHit = sim.t; break;
       case 'impact': case 'named': this.blow(e, sim); break;
-      case 'sack': { const o = p.offTeam, n = this.sacks[o]++, by = P[e.by], m = (this.sackBy.get(e.by) || 0) + 1; this.sackBy.set(e.by, m); S.sacked = [m >= 2 && 'sackMan', e.yards <= -8 && 'sackBig', n && 'sackMore', 'sack'].some((k) => k && this.shout(k, 0.05, 1.4)); break; }
+      case 'sack': { const o = p.offTeam, n = this.sacks[o]++, by = P[e.by], m = (this.sackBy.get(e.by) || 0) + 1; this.sackBy.set(e.by, m); for (const k of [m >= 2 && 'sackMan', e.yards <= -8 && 'sackBig', n && 'sackMore', 'sack']) if (k && (S.sacked = this.shout(k, 0.05, 1.4))) break; S.hit = this.b.t + (S.sacked || 0); if (S.blow) this.shout(SHOUT[S.blow] ? S.blow : 'hit', (S.sacked || 0) + 0.1, 1.2); break; }
       case 'touchdown': this.touchdown(e, sim); break;
       case 'safety': this.shout('safety', 0.1, 1.5); break;
       case 'blocked': this.shout('block', 0.05, 1); break;
@@ -167,7 +167,8 @@ export class Aloud {
   }
   /** Somebody was hit so that it has a name. */
   blow(e, sim) {
-    const S = this.saw, on = sim.players[e.on], ball = on.hasBall || on.id === sim.play.qb; if (e.type === 'impact') { if (!/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) && e.big > S.big) { S.big = e.big; S.solid = /Big hit|Decleater/.test(e.name); } if (!ball && e.big < 0.5) return; }
+    const S = this.saw, on = sim.players[e.on], ball = on.hasBall || on.id === sim.play.qb; if (on.id === sim.play.qb && on.hasBall && !on.ai.runner && !S.sacked) { if (e.type === 'named' || e.big >= 0.35 && !/Truck|Stiff arm|Stood up/.test(e.name)) S.blow = e.name; return; } // (the passer goes down: the sack is the news, and how he was hit comes behind it)
+    if (e.type === 'impact') { if (!/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) && e.big > S.big) { S.big = e.big; S.solid = /Big hit|Decleater/.test(e.name); } if (!ball && e.big < 0.5) return; }
     if (e.name === 'Stood up') { this.shout('wall', 0.15); return; } if (/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) || e.type === 'impact' && (e.big < 0.3 || e.big < 0.45 && this.b.rnd() < 0.5)) return;
     if (S.hit && e.type !== 'named') return; const wait = Math.max(0.16, (S.hit || 0) - this.b.t + 0.05), end = this.shout(SHOUT[e.name] ? e.name : 'hit', wait, 0.9) || this.shout(S.solid && this.b.rnd() < 0.3 ? 'chest' : 'hit', wait, 0.9); if (end) S.hit = this.b.t + end; // (a hit that gets a better name in the air: he finishes the first sentence)
   }

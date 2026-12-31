@@ -26,7 +26,7 @@ function late(b) {
   for (let i = 0; i < n; i++) if (Math.abs(d[i]) > top * 0.5) return i / b.sampleRate - MARK; return 0;
 }
 async function sprite(ctx, name) {
-  const raw = await get(name + '.mp3'); bytes.delete(name + '.mp3'); const buffer = await decode(ctx, raw), shift = late(buffer), clips = {};
+  const f = name + '.mp3', raw = await get(f), again = name === 'theme'; if (!again) bytes.delete(f); const buffer = await decode(ctx, again ? raw.slice(0) : raw), shift = late(buffer), clips = {};
   for (const k in BANK[name]) clips[k] = BANK[name][k].map(([s, d]) => [Math.max(0, s + shift), d]); return { buffer, clips };
 }
 
@@ -41,12 +41,12 @@ export class Reel {
   async buffer(ctx, key) {
     if (this.bufs.has(key)) return this.bufs.get(key); const c = this.index && this.index.get(key); if (!c) return null; const cut = ([f, at, n]) => decode(ctx, this.files[f].slice(at, at + n));
     if (this.shift === undefined) this.shift = cut(this.index.get('click')).then(late, () => 0); const shift = await this.shift, b = await cut(c), out = { b, at: Math.max(0, c[3] + shift), d: c[4] };
-    this.bufs.set(key, out); if (!this.keep && this.bufs.size > 60) this.bufs.delete(this.bufs.keys().next().value); return out;
+    this.bufs.set(key, out); if (!this.keep && this.bufs.size > 16) this.bufs.delete(this.bufs.keys().next().value); return out;
   }
 }
 
-/** seed: for the echo of the bowl, which is made of noise. */
-export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
+/** seed: for the echo of the bowl, which is made of noise. keep: a tape, nothing is thrown away before it is written. */
+export function createDesk(ctx, { reel = new Reel(), seed = 7, keep = false } = {}) {
   let x = seed; const noise = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 2147483648 - 1; };
   const node = (kind, o = {}, to) => { const n = ctx[`create${kind}`](); for (const k in o) { if (n[k] && n[k].setValueAtTime) n[k].value = o[k]; else n[k] = o[k]; } if (to) n.connect(to); return n; };
   const comp = (threshold, ratio, attack, release, knee, to) => node('DynamicsCompressor', { threshold, ratio, attack, release, knee }, to), panner = (pan, to) => (ctx.createStereoPanner && pan ? node('StereoPanner', { pan }, to) : to);
@@ -70,7 +70,8 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
   const lead = node('Gain', { gain: 1 }, sum), mouth = node('Gain', { gain: 0.8 }, node('BiquadFilter', { type: 'highpass', frequency: 85, Q: 0.6 }, node('BiquadFilter', { type: 'peaking', frequency: 3100, Q: 0.8, gain: 2.5 }, comp(-24, 3, 0.004, 0.16, 8, lead))));
 
   const sprites = {}, live = [], held = new Map(); let beds = null, tune = null, talking = 0, shutTill = -1;
-  const coming = {}, loading = Promise.all(FILES.map((n) => (coming[n] = sprite(ctx, n).then((s) => { sprites[n] = s; if (n === 'beds') makeBeds(); }, (e) => console.warn('sound', n, e && e.message)))));
+  const coming = {}, need = (n) => (coming[n] ||= sprite(ctx, n).then((s) => { if (n === 'theme' && !tune && !keep) { coming.theme = null; return; } sprites[n] = s; if (n === 'beds') makeBeds(); }, (e) => console.warn('sound', n, e && e.message)));
+  const loading = Promise.all(FILES.filter((n) => n !== 'theme').map(need)); // the theme is ten megabytes when it is unpacked: only while somebody is in the menus
   /** Three beds that never end, each playing three times at different places of the loop: mono files, a wide stadium. */
   const levels = { quiet: node('Gain', { gain: 0 }, bus.crowd), charged: node('Gain', { gain: 0 }, bus.crowd), roar: node('Gain', { gain: 0 }, bus.crowd) }, tone = {}; for (const k in levels) tone[k] = node('BiquadFilter', { type: 'lowpass', frequency: 6000, Q: 0.3 }, levels[k]);
   function makeBeds() {
@@ -98,7 +99,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
       if (o.b !== 'horn') hush(t); const said = o.b === 'horn' ? [] : mouthful, turn = ++turns; pending = Promise.all(parts).then((l) => { if (o.b === 'horn' || turn >= cutAt) go(l); }, () => {});
     },
     x(o, t) { hush(t, 0.16); }, // be quiet now: he trails off
-    m(o, t) { if (!o.on && tune) { const g = tune.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.35); for (const n of tune.n) try { n.stop(t + 2.2); } catch { /* over */ } tune = null; } else if (o.on && !tune) { const g = node('Gain', { gain: 0 }, bus.music); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.6); tune = { g, n: [], next: t + 0.12, part: 0 }; } },
+    m(o, t) { if (!o.on && tune) { const g = tune.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.35); for (const n of tune.n) try { n.stop(t + 2.2); } catch { /* over */ } tune = null; if (!keep) sprites.theme = coming.theme = null; } else if (o.on && !tune) { const g = node('Gain', { gain: 0 }, bus.music); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.6); tune = { g, n: [], next: t + 0.12, part: 0, from: t }; } },
     u(o, t) { const c = BANK.house?.[o.n] ? o.n : 'move', go = () => play.p({ f: 'house', c, i: 0, r: o.r, g: c === 'move' ? 0.5 : 0.85, b: 'ui', q: 3 }, Math.max(t, ctx.currentTime)); if (sprites.house) go(); else coming.house?.then(() => { if (ctx.currentTime - t < 0.8) go(); }); }, // the first press of all wakes the sound up, and is heard all the same
     v(o, t) { const s = o.now ? 0.001 : 0.03; out.gain.setTargetAtTime(o.master ?? 1, t, s); for (const k of BUSES) bus[k].gain.setTargetAtTime((o[k] ?? 0.8) * TRIM[k], t, s); bus.front.gain.setTargetAtTime((o.crowd ?? 0.8) * TRIM.crowd, t, s); mouth.gain.setTargetAtTime(o.booth ?? 0.8, t, s); },
   };
@@ -106,10 +107,10 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
   const hush = (t, s = 0.05) => { cutAt = turns + 1; for (const v of mouthful) if (v.until > t) fade(v, t, 0, s, true); mouthful = []; };
   /** The theme of the menus: four bars of waiting, eight of tune, again and again, each part laid over the end of the last. */
   function tick(t) {
-    const S = sprites.theme; if (!tune || !S || t < tune.next - 1.2) return; if (tune.next < t) tune.next = t + 0.05; // the page was asleep
+    if (!tune) return; const S = sprites.theme; if (!S) { if (t > tune.from + 0.25) need('theme'); return; } if (t < tune.next - 1.2) return; if (tune.next < t) tune.next = t + 0.05; // the page was asleep
     const [[s, d]] = S.clips[tune.part % 2 ? 'main' : 'intro'], n = ctx.createBufferSource(), a = tune.next, g = node('Gain', { gain: 0 }, tune.g); n.buffer = S.buffer; g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(1, a + 0.012); g.gain.setValueAtTime(1, a + d); g.gain.linearRampToValueAtTime(0, a + d + 0.03); n.connect(g); n.start(a, s, d + 0.05); tune.n.push(n); if (tune.n.length > 3) tune.n.shift(); tune.next = a + d; tune.part++;
   }
-  return { loading, reel, tick, out, cue(c, t) { play[c.k]?.(c, t); }, get voices() { return live.length; }, get pending() { return pending; }, get beds() { return !!beds; } };
+  return { loading, need, reel, tick, out, cue(c, t) { play[c.k]?.(c, t); }, get voices() { return live.length; }, get pending() { return pending; }, get beds() { return !!beds; }, get theme() { return tune ? tune.n.length : 0; } };
 }
 
 /** Straight up to a, then rounder and rounder, and never more than c. For signals halved in front of it, so that peaks of twice full scale still find their way. */
@@ -117,7 +118,7 @@ function soft(a, c) { const n = 2049, y = new Float32Array(n); for (let i = 0; i
 
 /** A tape: { seconds, cues }. Waits until everything is there, then lays every cue at its second. For an offline context. */
 export async function playTape(ctx, tape) {
-  const desk = createDesk(ctx), cues = tape.cues; await desk.loading;
+  const desk = createDesk(ctx, { keep: true }), cues = tape.cues; await desk.loading; if (cues.some((c) => c.k === 'm' && c.on)) await desk.need('theme');
   const said = [...new Set(cues.flatMap((c) => (c.k === 's' ? c.c : [])))]; if (said.length) { await desk.reel.load(); desk.reel.keep = true; for (const k of said) await desk.reel.buffer(ctx, k); }
   let next = 0; for (const c of cues) { for (; next < c.at; next += 1) desk.tick(next); desk.cue(c, c.at); if (c.k === 's') await desk.pending; } for (; next < tape.seconds; next += 1) desk.tick(next); return desk;
 }

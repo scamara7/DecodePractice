@@ -229,7 +229,7 @@ export function createAudio({ seed = (Date.now() % 1e9) } = {}) {
       const loud = still || title ? 0 : b.chant; if (loud > 0.05 && !chantOn) { const a = play('crowd', 'defense', { loop: true, gain: 0.02, pan: -0.7, bus: 'crowd', rank: 3 }), c = play('crowd', 'defense', { loop: true, gain: 0.02, pan: 0.7, wait: 0.026, bus: 'crowd', rank: 3 }); chantOn = a && c && [a, c]; }
       if (chantOn) { const v = r3(loud * 0.62); if (loud < 0.02) { for (const c of chantOn) fade(c, 0.7); chantOn = null; } else if (Math.abs(v - chantOn[0].c.g) > 0.02) for (const c of chantOn) fade(c, 0.7, v); }
     },
-    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return desk ? desk.voices : 0; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return desk && desk.loading; }, get output() { return desk && desk.out; }, get levels() { return desk && desk.beds && Object.fromEntries(level); },
+    get state() { return ctx ? ctx.state : 'locked'; }, get context() { return ctx; }, get voices() { return desk ? desk.voices : 0; }, get theme() { return desk ? desk.theme : 0; }, get stands() { return stands; }, get band() { return { t: band.t, plan: band.plan.map((p) => p.clip), now: band.now && band.now.rank }; }, get loading() { return desk && desk.loading; }, get output() { return desk && desk.out; }, get levels() { return desk && desk.beds && Object.fromEntries(level); },
   };
   return api;
 }

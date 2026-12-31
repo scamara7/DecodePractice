@@ -18,9 +18,9 @@ export function situation(g) {
 
 // How the kinds of plays share the work in each kind of situation. Rows: groups of the playbook.
 const PASS = {
-  first:  { Quick: 22, Screens: 9, 'Play action': 43, 'Man beaters': 7, 'Zone beaters': 13, Shots: 6 },
-  second: { Quick: 27, Screens: 12, 'Play action': 26, 'Man beaters': 12, 'Zone beaters': 18, Shots: 5 },
-  long:   { Quick: 23, Screens: 14, 'Play action': 15, 'Man beaters': 16, 'Zone beaters': 24, Shots: 8 },
+  first:  { Quick: 27, Screens: 14, 'Play action': 36, 'Man beaters': 7, 'Zone beaters': 11, Shots: 5 },
+  second: { Quick: 29, Screens: 15, 'Play action': 24, 'Man beaters': 12, 'Zone beaters': 15, Shots: 5 },
+  long:   { Quick: 25, Screens: 18, 'Play action': 14, 'Man beaters': 15, 'Zone beaters': 21, Shots: 7 },
   medium: { Quick: 34, Screens: 6, 'Play action': 4, 'Man beaters': 30, 'Zone beaters': 21, Shots: 5 },
   third:  { Quick: 13, Screens: 13, 'Play action': 1, 'Man beaters': 25, 'Zone beaters': 30, Shots: 18 },
   short:  { Quick: 45, Screens: 3, 'Play action': 16, 'Man beaters': 28, 'Zone beaters': 7, Shots: 1 },
@@ -66,23 +66,31 @@ export function callOffense(g) {
 const MEMORY = { rookie: 4, pro: 3, allpro: 2.5, real: 2 };
 export function known(g, id) {
   const rows = g.box ? g.box.plays.filter((r) => r.team === g.possession && r.kind !== 'special').slice(-12) : []; let n = 0;
-  rows.forEach((r, i) => { if (r.off === id) n += Math.min(1, 1.2 - 0.08 * (rows.length - i)); }); return clamp01((n + 1.4 - (MEMORY[g.sim.settings.difficulty] ?? 3)) / 1.4);
+  rows.forEach((r, i) => { if (r.off === id) n += Math.min(1, 1.2 - 0.08 * (rows.length - i)); }); if (g.film?.[g.possession]?.id === id) n += 1.8; return clamp01((n + 1.4 - (MEMORY[g.sim.settings.difficulty] ?? 3)) / 1.4);
+}
+/** Halftime: each staff goes over the film and finds the play that has hurt it most. For the rest of the day its men are ready for it (known). { id, n, yards } or null. */
+export function film(g, team) {
+  const by = {}; for (const r of g.box.plays) if (r.team === team && r.kind !== 'special' && OFF[r.off]) { const q = by[r.off] ||= { id: r.off, n: 0, yards: 0 }; q.n++; if (r.res !== 'int') q.yards += r.yards; }
+  return Object.values(by).filter((q) => q.n > 1 && q.yards / q.n >= 6).sort((a, b) => b.yards - a.yards)[0] || null;
 }
 /** What the offense has done lately, as far as the defense can see: share of runs and of deep throws. */
 function shown(g) {
   const rows = g.box ? g.box.plays.filter((r) => r.team === g.possession && r.kind !== 'special').slice(-16) : []; let run = 0, deep = 0, n = 0; for (const r of rows) { n++; if (r.kind === 'run') run++; else if ((r.air ?? 0) > 17) deep++; }
   return { run: (run + 4) / (n + 8.5), deep: (deep + 1) / (n + 10) };
 }
+/** Inside the ten nobody has to be afraid of the long one: they come, and they put somebody on every man and somebody on the flats. */
+const NEAR = { blitz1: 1.7, zero: 1.8, creep: 1.5, c2: 1.8, c6: 1.2, c3buzz: 0.5, c4: 0.6, palms: 0.6, tampa2: 0.5, mike: 0.7, fire3: 0.8 };
 export function rankDefense(g) {
-  const s = situation(g), T = tendencyOf(g.sim.teams[1 - g.possession].id), h = shown(g), long = clamp01((s.toGo - 5) / 5) * (s.down >= 3 ? 1 : s.down === 2 ? 0.4 : 0), short = clamp01((3 - s.toGo) / 2) * (s.down >= 2 ? 1 : 0), red = clamp01((14 - s.goal) / 8), last = s.half && s.left < 45 && s.goal > 35 || s.half && s.lead < 0 && s.lead > -9 && s.left < 60 && s.quarter >= 4 && s.goal > 30, habits = OFFENSE.map((p) => ({ p, k: known(g, p.id) })).filter((x) => x.k > 0);
+  const s = situation(g), T = tendencyOf(g.sim.teams[1 - g.possession].id), h = shown(g), long = clamp01((s.toGo - 5) / 5) * (s.down >= 3 ? 1 : s.down === 2 ? 0.4 : 0), third = s.down >= 3 ? clamp01((s.toGo - 1.5) / 1.5) * clamp01((10 - s.toGo) / 3) : 0, short = clamp01((3 - s.toGo) / 2) * (s.down >= 2 ? 1 : 0), red = clamp01((14 - s.goal) / 8), last = s.half && s.left < 45 && s.goal > 35 || s.half && s.lead < 0 && s.lead > -9 && s.left < 60 && s.quarter >= 4 && s.goal > 30, habits = OFFENSE.map((p) => ({ p, k: known(g, p.id) })).filter((x) => x.k > 0);
   return DEFENSE.map((d) => {
     let w = d.w * (T.def[d.id] ?? 1);
     if (d.id === 'goal') w = s.goal <= 2.6 ? 9 : s.toGo <= 1.2 && s.down >= 3 ? 3 : 0; else if (d.id === 'prevent') w = last ? 14 : 0; else if (d.id === 'drop8') w = s.down >= 3 && s.toGo >= 8 ? 1.0 : 0;
     else if (s.goal <= 2.6) w *= d.group === 'Man' ? 0.8 : d.id === 'zero' ? 2 : 0.15;
-    if (d.group === 'Pressure') w *= lerp(1, 1.7, long) * lerp(1, 1.3, short); if (d.group === 'Man') w *= lerp(1, 1.5, Math.max(short, red)); if (d.id === 'c2man') w *= lerp(1, 4, long);
+    if (d.group === 'Pressure') w *= lerp(1, 1.7, Math.max(long, third)) * lerp(1, 1.3, short); if (d.group === 'Man') w *= lerp(1, 1.5, Math.max(short, red, third)); if (d.id === 'c2man') w *= lerp(1, 4, Math.max(long, third * 0.6));
+    if (third && d.group !== 'Pressure' && d.group !== 'Man' && d.id !== 'palms') w *= lerp(1, 0.6, third); // the down that decides: they get close to everybody, or they come
     if (d.shell === 2 && d.group !== 'Man') w *= lerp(1, 0.55, short) * lerp(1.25, 0.8, clamp01((h.run - 0.3) / 0.35)) * lerp(0.9, 1.4, clamp01(h.deep * 4)); if (d.id === 'c3sky' || d.id === 'c1') w *= lerp(0.8, 1.35, clamp01((h.run - 0.3) / 0.35));
     for (const { p, k } of habits) w *= lerp(1, VERSUS[p.id]?.[1].includes(d.id) ? 3.5 : VERSUS[p.id]?.[0].includes(d.id) ? 0.25 : 1, k);          // the calls that stop what they keep seeing
-    if (d.id === 'zero') w *= s.toGo > 12 ? 0.3 : 1; if (last && d.id !== 'prevent') w *= d.group === 'Pressure' ? 0.3 : 0.7;
+    if (s.goal > 2.6 && s.goal < 11) w *= NEAR[d.id] ?? 1; if (d.id === 'zero') w *= s.toGo > 12 ? 0.3 : 1; if (last && d.id !== 'prevent') w *= d.group === 'Pressure' ? 0.3 : 0.7;
     return { call: d, w };
   }).filter((x) => x.w > 0);
 }

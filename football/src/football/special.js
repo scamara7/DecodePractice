@@ -8,6 +8,7 @@
 //   aim, power, strike    what went into the kick; need = the power that just gets there, reach = yards at full power
 //   contactAt    seconds after the snap when foot meets ball, null until that is certain
 //   away     the ball has been kicked      free    the coverage and the wall of a kickoff may move
+//   fake     the snap of a punt goes to the man in front of the punter, and he runs for the first down (his id, or nothing)
 //   landed 'zone' 'end' 'short'    touched by the receivers, a blocked one only beyond the line    first = first touched by the kickers, a on their ruler
 import { YD, FIELD, BALL, toMph } from '../core/units.js';
 import { clamp, clamp01, hypot2, lerp, headingOf } from '../core/math.js';
@@ -15,6 +16,8 @@ import { swing, launch, fly, point, land, atPlane, carry, powerFor, goalpost, ju
 import { startAct } from '../sim/player.js';
 import { KICKS, RETURNS, alignSpecial } from './playbook/special.js';
 import { BOOK } from './rules.js';
+import { tendencyOf } from './tendencies.js';
+import { ices } from './decide.js';
 
 const PLACE = new Set(['fieldgoal', 'pat']), FREE = new Set(['kickoff', 'safetykick', 'onside']);
 export const isPlace = (k) => PLACE.has(k);
@@ -61,6 +64,7 @@ function plan(g, sp, k) {
   if (isPlace(sp.kind)) { P.power = clamp(powerFor(sp.kind, sp.dist + 5, sp.leg, 3.4), 0.42, 1); P.at = r.normal(1.29, 0.045) + (r.chance(sp.kind === 'pat' ? 0.03 : 0.07) ? 0.17 : 0); P.flat = clamp01((sp.need - 0.7) / 0.3); }
   else if (sp.kind === 'punt') {
     const room = toGoal + 14, want = Math.min(sp.reach * 0.945, Math.max(30, room - 10.5)); P.power = clamp(powerFor('punt', want + r.normal(0, 3), sp.leg), 0.12, 1); P.at = r.normal(2.02, 0.06);
+    if (!g.trial && g.toGoYards() < 4.5 && toGoal > 32 && toGoal < 66 && r.chance(0.09 + tendencyOf(sim.teams[g.possession].id).go * 0.5)) sp.fake = sim.players.find((e) => e.slot === 'PP').id; // once or twice a season, and only where a punt is what everybody expects
     const side = Math.sign(-sim.ball.p.x * sim.play.dir || r.sign()); P.aim = -Math.sign(side) * (r.chance(0.55) ? r.range(0.55, 1.05) : r.range(-0.1, 0.5));
   } else if (sp.kind === 'onside') { P.power = r.range(0.42, 0.66); P.aim = r.sign() * r.range(0.45, 0.9); P.at = 1.7; }
   else { const long = sp.kind === 'safetykick' ? 0.9 : powerFor('kickoff', r.chance(0.18) ? 74 : r.normal(60.5, 3.2), sp.leg); P.power = clamp(long, 0.2, 1); P.aim = r.normal(0, 0.45); P.at = 1.9; P.flat = r.range(0, 1.6); }
@@ -70,7 +74,7 @@ function plan(g, sp, k) {
 export function startKick(g) {
   const sim = g.sim, p = sim.play, sp = p.special, T = tempo(sp.kind); p.snapped = true; p.t = 0; sp.stage = T.snap ? 'snap' : 'set';
   if (T.snap) { const C = sim.players[sp.center]; startAct(C, 'snap', 0.36); const b = sim.ball; sp.p0 = { x: b.p.x, y: 0.25, z: b.p.z }; b.state = 'air'; b.kind = 'snap'; b.t = 0; b.spin = 40; b.axis.x = 0; b.axis.z = -p.dir; b.axis.y = 0; }
-  if (!sp.meter) { sp.step = 'done'; sp.contactAt = sp.plan.at; sp.power = sp.plan.power; sp.strike = sp.plan.strike; sp.aim = sp.plan.aim; }
+  if (!sp.meter) { sp.step = 'done'; sp.contactAt = sp.fake ? null : sp.plan.at; sp.power = sp.plan.power; sp.strike = sp.plan.strike; sp.aim = sp.plan.aim; }
   else if (!T.snap) sp.step = 'power';
   else { if (sp.step !== 'set') sp.power = clamp(sp.need + 0.08, 0.1, 1); sp.step = 'accuracy'; sp.contactAt = T.foot; sp.setAt = T.foot - THUMP - T.sweep * sp.sweep / 2; }
 }
@@ -86,7 +90,7 @@ export function kickInput(g, a) {
   if (name === 'kickAim') { if (sp.step !== 'done') sp.aim = clamp(a.kickAim, -1, 1); return true; }
   if (name !== 'kickPower' && name !== 'kickSwing' && name !== 'kick') return false;
   if (g.phase === 'presnap') {
-    if (isFreeKick(sp.kind)) g.snap(); else if (sp.step === 'aim') { sp.step = 'power'; sp.clock = 0; } else if (sp.step === 'power' && sp.power > 0.05) { sp.step = 'set'; g.sim.emit('meter', { step: 'power', power: sp.power }); g.snap(); }
+    if (isFreeKick(sp.kind)) g.snap(); else if (sp.step === 'aim') { if (ices(g)) sp.iced = g.halt(1 - g.possession, true); else { sp.step = 'power'; sp.clock = 0; } } else if (sp.step === 'power' && sp.power > 0.05) { sp.step = 'set'; g.sim.emit('meter', { step: 'power', power: sp.power }); g.snap(); }
     return true;
   }
   if (sp.step === 'power') { if (sp.power > 0.05) setPower(g, sp); } else if (sp.step === 'accuracy' && g.sim.play.t > sp.setAt + 0.1) { sp.strike = sweepAt(g, sp); sp.step = 'done'; g.sim.emit('meter', { step: 'strike', strike: sp.strike }); }
@@ -133,9 +137,9 @@ export function stepKickBall(sim, dt) {
   if (g.phase !== 'live') { if (sp.away && b.state !== 'tee' && p.t < 99) idle(sim, sp, dt); return true; }
   const T = tempo(sp.kind), k = sim.players[sp.by];
   if (sp.stage === 'snap') { // a spiral back to the hands that wait for it
-    b.t += dt; const f = clamp01((p.t - 0.06) / (T.snap - 0.06)), punt = sp.kind === 'punt', to = punt ? k.p : sp.spot, y1 = punt ? 1.05 : 0.55, tx = to.x, tz = punt ? k.p.z + p.dir * 0.35 : to.z;
+    const m = sp.fake ? sim.players[sp.fake] : k; b.t += dt; const f = clamp01((p.t - 0.06) / (T.snap * (sp.fake ? 0.45 : 1) - 0.06)), punt = sp.kind === 'punt', to = punt ? m.p : sp.spot, y1 = punt ? 1.05 : 0.55, tx = to.x, tz = punt ? m.p.z + p.dir * 0.35 : to.z;
     b.p.x = lerp(sp.p0.x, tx, f); b.p.z = lerp(sp.p0.z, tz, f); b.p.y = lerp(sp.p0.y, y1, f) + (punt ? 1.1 : 0.32) * f * (1 - f) * 2; b.roll = 0;
-    if (f >= 1) { if (punt) { sp.stage = 'hands'; sim.giveBall(k); sim.emit('snapCaught', { by: k.id }); } else { sp.stage = 'spot'; b.state = 'tee'; sp.downAt = p.t; } }
+    if (f >= 1) { if (punt) { sp.stage = 'hands'; sim.giveBall(m); sim.emit('snapCaught', { by: m.id }); if (sp.fake) { m.ai.runner = true; m.ai.h = undefined; sim.emit('fake', { by: m.id }); } } else { sp.stage = 'spot'; b.state = 'tee'; sp.downAt = p.t; } }
     return true;
   }
   if (sp.stage === 'spot') { // the holder puts it down, laces out
@@ -227,7 +231,7 @@ export function afterSpecial(g) {
   if (!c) return;
   if (Math.abs(c.p.x) > FIELD.HALF_W - 0.1) { sim.emit('outOfBounds', { by: c.id }); return g.specialDead('out', c.p.z, c); }
   const up = c.team === p.offTeam ? p.dir : -p.dir;
-  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || c.team !== p.offTeam)) { return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
+  if (c.p.z * up >= FIELD.GOAL_Z - 0.2 && (sp.away || sp.fake || c.team !== p.offTeam)) { return g.specialDead('touchdown', up * (FIELD.GOAL_Z + 0.01), c); }
   if (c.state === 'down') return g.specialDead('down', c.p.z, c);
   // nobody runs it out of the end zone with the touchback worth fifteen yards more than the average return
   if (sp.stage === 'ret' && c.id === sp.retBy && sp.retFrom >= 100 && !c.ai.steered && p.t - sp.retAt > 0.5 && 50 + c.p.z * p.dir / YD > 100) { startAct(c, 'hold', 1.4); return g.specialDead('touchback', c.p.z, c); }

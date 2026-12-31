@@ -10,7 +10,8 @@ export function kickCard(g, sp, n, r, ev) {
   const T = n.team === 'A' ? o : 1 - o, at = n.next === 'scrimmage' ? (Math.round(n.spot) === 50 ? 'at midfield' : n.spot > 50 ? `on the ${sim.teams[1 - T].abbr} ${Math.round(100 - n.spot)}` : `on the ${sim.teams[T].abbr} ${Math.round(n.spot)}`) : '';
   const card = (title, detail, tone, team, coach = '') => ({ title, detail, tone, team, gauges, coach });
   if (sp.speed) G('Ball speed', Math.round(toMph(sp.speed)), 'mph', 0, 80);
-  if (r.why === 'touchdown') { if (R && back > 0) G('Return', Math.round(back), 'yd', 0, 109); return card('Touchdown', r.turnover ? `${c.last} takes ${sp.blocked ? 'the block' : 'the kick'} back ${yd(sp.blocked ? sp.endA - line : back)}` : `${c.last} lands on it in the end zone`, 'big', c.team); }
+  if (r.why === 'touchdown') { if (R && back > 0) G('Return', Math.round(back), 'yd', 0, 109); return card('Touchdown', r.turnover ? `${c.last} takes ${sp.blocked ? 'the block' : 'the kick'} back ${yd(sp.blocked ? sp.endA - line : back)}` : sp.fake ? `Fake punt! ${c.last} runs ${yd(sp.endA - line)} with it` : `${c.last} lands on it in the end zone`, 'big', c.team); }
+  if (sp.fake) { const F = sim.players[sp.fake].last, y = sp.endA - line; return n.team === 'A' ? card('Fake punt', `${F} takes the snap and runs for ${yd(y)}. First down`, 'big', o, 'It works about once a season. The man in front of the punter had the ball the whole time.') : card('Fake punt stopped', `${F} gets ${y < 0.5 ? 'nothing' : yd(y)}. ${recv} ball ${at}`, 'bad', 1 - o); }
   if (n.score === 'SAFETY') return card('Safety', 'The kicking team is stopped in its own end zone', 'big', 1 - o);
   if (sp.kind === 'fieldgoal' || sp.kind === 'pat') {
     const what = sp.kind === 'pat' ? 'Extra point' : 'Field goal';

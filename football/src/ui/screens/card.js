@@ -69,16 +69,17 @@ export function levelChip() {
   return { el, update(m) { const p = m.progress; if (!p || p.version === seen) return; seen = p.version; const L = p.level; n(String(L.level)); t(L.title); r.u.style.setProperty('--f', L.f.toFixed(3)); } };
 }
 
+const NOW = { finish: 'New on your men', kit: 'New on your men', joy: 'When you score', lamps: 'When you score' };
 /** After a game: the bar fills from where he was to where he is, and under it stands what he has reached, or what comes next. */
-export function levelBar() {
-  const el = node('<button class="xp" data-go="card" data-focus><b class="n" data-ref="n"></b><span><i data-ref="t"></i><s class="lv" data-ref="bar"><u></u></s></span><em class="n" data-ref="plus"></em></button>'), r = refs(el), n = textCell(r.n), t = htmlCell(r.t), plus = textCell(r.plus), up = classCell(el, 'up'); let was = null, timer = 0;
+export function levelBar(bus, wait = 900) {
+  const el = node('<button class="xp" data-go="card" data-focus><b class="n" data-ref="n"></b><span><i data-ref="t"></i><s class="lv" data-ref="bar"><u></u></s></span><em class="n" data-ref="plus"></em></button>'), r = refs(el), n = textCell(r.n), t = htmlCell(r.t), plus = textCell(r.plus), up = classCell(el, 'up'), ring = (name, rate) => { if (el.closest('.on')) bus.emit('sound', { name, rate }); }; let was = null, timer = 0; // (he may have gone on already)
   return {
     el,
     update(m) {
       const p = m.progress, R = p?.report || null; if (R === was) return; was = R; el.hidden = !R; if (!R) return; clearTimeout(timer); const more = R.to.level > R.from.level, N = p.near(1)[0];
       r.bar.style.setProperty('--f', R.from.f.toFixed(3)); n(String(R.from.level)); up(false); plus(`+${num(R.xp)}`);
       t(R.goals.length ? R.goals.slice(0, 2).map((g) => `${icon('star')}<strong>${esc(g.name)}</strong>`).join('') + (R.goals.length > 2 ? `<strong>and ${R.goals.length - 2} more</strong>` : '') : N ? `Next goal: ${esc(N.text)}` : esc(R.to.title));
-      timer = setTimeout(() => { r.bar.style.setProperty('--f', more ? '1' : R.to.f.toFixed(3)); if (more) timer = setTimeout(() => { up(true); n(String(R.to.level)); r.bar.style.setProperty('--f', R.to.f.toFixed(3)); t(`<strong>Level ${R.to.level}.</strong> Yours now: ${esc(R.gifts.map((g) => g.name.toLowerCase()).join(', ') || R.to.title)}`); }, R.goals.length ? 2200 : 1100); }, 900);
+      timer = setTimeout(() => { r.bar.style.setProperty('--f', more ? '1' : R.to.f.toFixed(3)); if (R.goals.length) ring('select', 1.5); if (more) timer = setTimeout(() => { up(true); ring('start'); p.unveil(); n(String(R.to.level)); r.bar.style.setProperty('--f', R.to.f.toFixed(3)); t(`<strong>Level ${R.to.level}.</strong> ${R.gifts.length === 1 && R.gifts[0].on ? NOW[R.gifts[0].kind] : 'Yours now'}: ${esc(R.gifts.map((g) => g.name.toLowerCase()).join(', ') || R.to.title)}`); }, R.goals.length ? 2200 : 1100); }, wait);
     },
   };
 }

@@ -35,7 +35,7 @@ export const ROUTES = {
   mesh:     { legs: [[2.5, 3.2, 'run'], [9, 5.2, 'run'], [34, 6, 'run']], open: 0, kind: 'quick' },
   whip:     { legs: [[4.5, 5, 'cut'], [-10, 5.4, 'run']], open: 0, kind: 'quick' },
   arrow:    { legs: [[-4, 1.2, 'run'], [-14, 2.6, 'run'], [-22, 3, 'run']], open: 0, kind: 'quick' },
-  sail:     { legs: [[0, 13, 'cut'], [-16, 19, 'run']], open: 0, kind: 'mid' },
+  sail:     { legs: [[0, 10.5, 'run'], [-2.5, 13.6, 'run'], [-16, 18.5, 'run']], open: 1, kind: 'mid' },
   leak:     { wait: 1.2, legs: [[-3, 2.5, 'run'], [-7, 11, 'run'], [-8, 46, 'run']], open: 0, kind: 'deep' },
   // behind the line, with blockers in front
   bubble:   { legs: [[-3, -1.5, 'run'], [-9.5, -0.6, 'run'], [-12.5, 12, 'run']], open: 0, kind: 'screen' },

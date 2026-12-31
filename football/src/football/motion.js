@@ -59,7 +59,7 @@ export function step(g, dt) {
 function follow(g, d, u, there = false) { const inside = Math.sign(u) * 0.8; home(g, d, u - inside + (there ? 0 : g.motion.side * 0.6), Math.abs(u) < 7 && !there ? 6.4 : 4.6, 6.8, !there, 'db'); }
 /** Zone: nobody runs. The men in the middle take the places the new picture asks for, each the one nearest to him. */
 function bump(g) {
-  const m = g.motion, sim = g.sim, A = { ...g.align, [m.slot]: { ...g.align[m.slot], u: m.to, d: m.d } }, B = alignDefense(g.call.def, A, { roomL: room(g, -1), roomR: room(g, 1) }); g.leverage(B, A); m.told ||= false;
+  const m = g.motion, sim = g.sim, A = { ...g.align, [m.slot]: { ...g.align[m.slot], u: m.to, d: m.d } }, B = alignDefense(g.call.def, A, { roomL: room(g, -1), roomR: room(g, 1), goal: g.yardsToGoal() }); g.leverage(B, A); m.told ||= false;
   const men = sim.defense().filter((e) => ['NB', 'SS', 'FS', 'MLB', 'WLB'].includes(e.slot) && e.assign && e.assign.do === 'zone'), spots = men.map((e) => B[e.slot]).filter((s) => s && s.assign.do === 'zone'); if (spots.length !== men.length) return;
   const at = men.map((e) => { const q = sim.toPlay(e.p.x, e.p.z, {}); return { u: q.u / YD, d: q.d / YD }; }); let best = 1e9, pick = null;
   const deal = (i, used, sum, way) => { if (sum >= best) return; if (i === men.length) { best = sum; pick = way.slice(); return; } for (let k = 0; k < spots.length; k++) if (!(used & (1 << k))) { const w = hypot2(at[i].u - spots[k].u, at[i].d - spots[k].d); way[i] = k; deal(i + 1, used | (1 << k), sum + w * w, way); } }; deal(0, 0, 0, []);

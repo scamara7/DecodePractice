@@ -64,7 +64,7 @@ void paintJersey(inout Paint o, inout Where w) {
   float print = 0.0, sew = 9.0;
   if (back > 0.5 && collar.a > 0.0 && abs(p.y - 1.527) < 0.040) {
     vec2 q = vec2(-p.x / ${f(PLATE.w * PLATE.metre)} + 0.5, 0.5 - (p.y - 1.527 + 0.30 * p.x * p.x) / ${f(PLATE.h * PLATE.metre)}); float e = soft * ${f(1 / PLATE.metre)};
-    print = cover((textureLod(uNames, vec2(clamp(q.x, 0.004, 0.996), (slot(${SLOT.extra}).x + clamp(q.y, 0.03, 0.97)) * ${f(1 / PLATE.rows)}), log2(e)).r - 0.50196) * ${f(PLATE.reach * 2)}, max(e * 0.75, 0.4)); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, print);
+    print = cover((textureLod(uNames, vec2(clamp(q.x, 0.004, 0.996), (slot(${SLOT.extra}).x + clamp(q.y, 0.03, 0.97)) * ${f(1 / PLATE.rows)}), log2(e)).r - 0.50196) * ${f(PLATE.reach * 2)}, max(e * 0.75, 0.4)) * step(abs(q.y - 0.5), 0.5); o.color = mix(o.color, slot(${SLOT.sewn}).rgb, print);
     ${fine`sew = 1000.0 * abs(max(abs(p.x) - collar.a * 0.5 - 0.012, abs(q.y - 0.5) * ${f(PLATE.h * PLATE.metre)} - ${f(PLATE.h * PLATE.metre / 2 - 0.001)}));      // the strip of cloth it is sewn to`}
   } else if (n1.a > -0.5) {
     vec4 print_ = slot(${SLOT.print}), trim = slot(${SLOT.trim}), place = slot(${SLOT.place}); vec2 q = back > 0.5 ? vec2(-p.x, print_.w) : vec2(p.x, print_.y); vec3 ink = n0.rgb; float size = back > 0.5 ? print_.z : print_.x, rim = trim.y;
@@ -140,7 +140,11 @@ void paintBelt(inout Paint o, inout Where w) {
   bool staff = slot(${SLOT.figure}).w > 0.5; float ax = w.ax, loop = staff ? step(0.0, w.p.z) * cover(0.022 - ax, w.soft) : cover(0.007 - abs(ax - (w.p.z > 0.0 ? 0.110 : 0.070)), w.soft);      // a player: a belt in the first colour of his stripes held by loops of his pants, the staff: black with a buckle
   o.color = staff ? mix(vec3(0.02), vec3(0.55), loop) : mix(mix(slot(${SLOT.pants0}).rgb * 0.86, slot(${SLOT.pants}).rgb * 0.94, loop), vec3(0.66, 0.64, 0.59), w.u); o.metal = staff ? loop : 0.0; o.rough = 0.55; o.sheen = 0.3;
 }
-void paintTowel(inout Paint o, inout Where w) { o.color = mix(vec3(0.78), slot(${SLOT.jersey}).rgb, cover(0.0125 - abs(w.v + 0.2275), w.soft)); o.rough = 0.95; o.sheen = 0.6; w.soil = 0.6; }
+// Two folds down the towel (tools/model/parts.py): what lies between them and at its edges sees less light.
+void paintTowel(inout Paint o, inout Where w) {
+  float fall = clamp((-0.016 - w.v) * ${f(1 / 0.236)}, 0.0, 1.0), across = (w.u - 0.076 - 0.004 * fall) / (0.058 + 0.040 * fall);
+  o.color = mix(vec3(0.78), slot(${SLOT.jersey}).rgb, cover(0.0125 - abs(w.v + 0.2275), w.soft)) * (1.0 - 0.30 * exp2(-pow(abs(fract(2.0 * across + 0.5) - 0.5) * 9.0, 2.0))); o.rough = 0.95; o.sheen = 0.6; w.soil = 0.6;
+}
 
 void paintSock(inout Paint o, inout Where w) {
   vec3 q = w.q0 - LEG1; const vec3 D = ${v3(L.d2)}; float soft = w.soft, t = dot(q, D), u = ${f(L.fore)} + t; q -= t * D; float v = atan(q.z - 0.10 * q.x, q.x + 0.10 * q.z) * 0.060;

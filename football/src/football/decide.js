@@ -52,7 +52,7 @@ export function pace(g) {
   return H < 390 * w ? 'milk' : 'normal';
 }
 /** Seconds between the whistle and the next snap when the clock runs, on a sixty-minute scale. In an ordinary moment a team goes at its own speed. */
-export const PACE = { hurry: 14, normal: 33, milk: 39, kneel: 39, spike: 6 };
+export const PACE = { hurry: 14, normal: 35.5, milk: 39, kneel: 39, spike: 6 };
 export const between = (g, how) => PACE[how] + (how === 'normal' && !g.mine(g.possession) ? tendencyOf(g.sim.teams[g.possession].id).tempo : 0);
 
 /** Who stops the clock now that the play is over and it runs: a team, or null. */
@@ -64,6 +64,8 @@ export function stops(g) {
   if (g.quarter === 2 && H < 85 * wise(g) && H > 25 && g.down >= 3 && g.yardsToGoal() > 72 && wise(g) >= 1) return q;
   return null;
 }
+/** The kick that decides it, and the others still have a timeout: he has to stand there and think about it once more. */
+export function ices(g) { const q = 1 - g.possession, d = g.score[1 - q] - g.score[q]; return g.sim.play.special.kind === 'fieldgoal' && !g.sim.play.special.iced && g.quarter >= 4 && d <= 0 && d >= -3 && halfLeft(g) < 12 && g.timeouts[q] > 0 && !g.mine(q) && wise(g) >= 1; }
 /** Ways to end a half that are not ordinary plays: 'kneel' 'spike' 'fg' or null. */
 export function endgame(g) {
   const o = g.possession, d = g.score[o] - g.score[1 - o], H = halfLeft(g); if (g.trying !== null || g.down < 1 || H > 170) return null;

@@ -9,6 +9,7 @@ import { footer } from '../screens.js';
 import { readySetup } from './teams.js';
 import { kickoffOf, book } from '../setup.js';
 import { dailyTile } from './daily.js';
+import { levelBar } from './card.js';
 
 export function createPost(env, bus, nav) {
   const tile = (go, name, pic, ref = '') => `<button class="tile" ${go} data-focus${ref ? ` data-ref="${ref}"` : ''}>${icon(pic)}<b>${name}</b></button>`;
@@ -16,13 +17,13 @@ export function createPost(env, bus, nav) {
     <div class="title-stage" data-ref="stage"></div>
     <header class="fin-t"><p data-ref="over"></p><h1 data-ref="head"></h1><div class="fin-who" data-ref="who"></div></header>
     <nav class="menu">
-      <div class="bill tally" data-ref="tally"></div><div class="figs" data-ref="figs"></div>
+      <div class="bill tally" data-ref="tally"></div><div class="figs" data-ref="figs"></div><div data-ref="xp"></div>
       <button class="go-now" data-ref="on" data-focus data-default><b data-ref="onB"></b><span data-ref="onS"></span>${icon('next')}</button>
       <div class="title-day" data-ref="day"></div>
       <div class="fin-b">${tile('data-fin="film"', 'Best play', 'play', 'film')}${tile('data-go="box"', 'Box score', 'board')}${tile('data-fin="teams"', 'Teams', 'swap', 'teams')}${tile('data-fin="quit"', 'Title', 'back', 'quit')}</div>
     </nav></section>`);
   const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), onB = textCell(r.onB), onS = textCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
-  if (day) r.day.append(day.el);
+  if (day) r.day.append(day.el); const bar = levelBar(); r.xp.replaceWith(bar.el);
 
   /** Whoever has won meets the next team, whoever has lost gets the same one again. */
   function ahead() {
@@ -49,7 +50,7 @@ export function createPost(env, bus, nav) {
   return {
     el, covers: false,
     enter(params, model) { if (model) m = model; told = null; requestAnimationFrame(show); },
-    update(model) { m = model; day?.update?.(m); if (m.story && m.story !== told) { told = m.story; draw(); show(); } },
+    update(model) { m = model; day?.update?.(m); bar.update(m); if (m.story && m.story !== told) { told = m.story; draw(); show(); } },
     relayout() { requestAnimationFrame(show); },
   };
 }

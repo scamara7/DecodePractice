@@ -22,6 +22,8 @@ import { loadSettings, saveSettings } from '../config.js';
 import { playCard, callCard } from './cards.js';
 import { boxScore } from '../football/stats.js';
 import { Career } from './career.js';
+import { Challenges } from './challenges.js';
+import { Progress } from './progress.js';
 import { Stage } from './stage.js';
 import { pickKits } from '../football/uniforms.js';
 import { School } from './school.js';
@@ -40,7 +42,7 @@ export class App {
     this.canvas = canvas; this.uiRoot = uiRoot; this.parts = parts;
     this.settings = loadSettings(); this.time = 0; this.describe = describe; this.acc = 0; this.paused = false; this.screen = 'title'; this.menu = 'title'; this.speed = 1; this.rate = 1; this.linger = 0; this.gave = 0; this.young = 0; this.manual = false; this.covered = false;       // covered: the start picture lies over the canvas (main.js)
     this.heard = { camera: { x: 0, y: 0, z: 0, yaw: 0 } }; this.userId = -1; this.replay = null; this.film = null; this.width = 1; this.height = 1; this.shelf = [];
-    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
+    this.separation = separation; this.spots = Array.from({ length: MEN }, () => ({ x: 0, y: 0, z: 0 })); this.where = (i) => this.spots[i]; this.show = new Show(this); this.impact = new Impact(this); this.career = new Career(this); this.trials = new Challenges(this); this.progress = new Progress(this); this.stage = new Stage(this); this.kits = ['home', 'away']; this.school = new School(this); this.up = false; this.rising = new Promise((ok) => { this.rise = ok; }); this.taught = (g, where, time) => this.school.draw(g, where, time);
   }
 
   /** The menu comes first: it lies over the start picture (index.html) and works while everything behind it is still fetched and built. report(step) says how far it is. */
@@ -120,7 +122,7 @@ export class App {
   }
   /** The computer against itself behind the title screen. */
   demo() {
-    this.screen = 'title'; this.paused = false;
+    this.screen = 'title'; this.paused = false; this.progress.leave();
     this.open({ seed: DEMO_SEEDS[(performance.now() | 0) % DEMO_SEEDS.length], settings: { user: null, auto: true, quarterLen: 300 } });
     this.sew(this.session.sim.rosters); this.director.go('aerial', { cut: true, force: true });
   }
@@ -131,12 +133,15 @@ export class App {
     Object.assign(s, { home: o.home ?? s.home, away: o.away ?? s.away, user: o.userTeam === undefined ? s.user : o.userTeam, time: o.time ?? s.time, weather: o.weather ?? s.weather, difficulty: o.difficulty ?? s.difficulty, quarterLen: o.minutes ? o.minutes * 60 : s.quarterLen });
     if (s.home === s.away) s.away = TEAMS.find((t) => t.id !== s.home).id;
     if (o.kits !== undefined) s.kits = o.kits;
-    saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = pickKits(...this.teams, o.kits || (o.home ? undefined : s.kits) || undefined);
+    saveSettings(s); this.teams = [TEAM[s.home], TEAM[s.away]]; this.kits = o.kits || !o.home && s.kits ? pickKits(...this.teams, o.kits || s.kits) : this.progress.kits(...this.teams, s.user);
   }
   async startGame(o = {}) {
-    const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick)) return; const own = o.keep ? { ...this.settings } : null; this.match(o); const s = { ...this.settings }; await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); if (own) saveSettings(Object.assign(this.settings, own)); // a season game does not change what Kick off remembers
-    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all') }, ...o.sim });
-    this.enter('huddle'); if (!o.again && !quick) this.show.opening(s, o.note);
+    if (this.starting) return false; const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick) || this.starting) return false;
+    this.starting = true; const own = o.keep ? { ...this.settings } : null, s = {}; // (while one game is being built nobody can press for another: he would see the first for a moment, and then the second)
+    try { this.match(o); Object.assign(s, this.settings); await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); } finally { this.starting = false; if (own) saveSettings(Object.assign(this.settings, own)); } // a season game does not change what Kick off remembers
+    this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all'), ...o.rules }, ...o.sim });
+    if (o.situation) this.trials.begin(o.situation); else this.trials.leave(); this.progress.begin();
+    this.enter('huddle'); if (o.situation) this.show.mission(o.situation); else if (!o.again && !quick) this.show.opening(s, o.note); return true;
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {
@@ -144,24 +149,24 @@ export class App {
     if (this.world) this.world.setConditions({ time: o.time || 'day', weather: o.weather || 'clear' });
     const user = o.userTeam === undefined ? 0 : o.userTeam;
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: user === null, quarterLen: 900, difficulty: this.settings.difficulty, practice: { off: o.off, def: o.def, flip: !!o.flip, spot: 100 - (o.spot ?? 60), hash: (o.hash || 0) * FIELD.HASH_X } } });
-    this.practice = true; this.enter('pass');
+    this.practice = true; this.trials.leave(); this.progress.leave(); this.enter('pass');
   }
   /** A lesson: the same field and the same rules as practice, one situation, the school decides what comes next. */
   lesson(o, user) {
     this.world?.setConditions({ time: 'day', weather: 'clear' });
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: false, quarterLen: 900, difficulty: this.settings.difficulty, practice: o } });
-    this.practice = true; this.enter('pass');
+    this.practice = true; this.trials.leave(); this.progress.leave(); this.enter('pass');
   }
   enter(shot) { this.screen = 'game'; this.paused = false; this.young = 90; this.ui?.show('game'); this.director.go(shot, { cut: true, force: true }); }
 
   wire() {
     const b = this.bus, on = (n, f) => b.on(n, f), G = () => this.session.sim.game;
-    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o));
+    on('season', (o) => { this.practice = false; this.career.act(o); }); on('startGame', (o) => { this.practice = false; this.startGame(o); }); on('startPractice', (o) => this.startPractice(o)); on('moment', ({ id }) => { this.practice = false; this.trials.start(id); });
     on('school', async (o) => { await this.stands(); const s = this.school; if (o.act === 'lesson') s.start(o.id); else if (o.act === 'more') s.start(s.nextLesson().id); else if (o.act === 'answer') s.reply(o.a); else if (o.act === 'tap') s.tap(o.x, o.y); else if (o.act === 'next') s.next(); else if (o.act === 'again') s.again(); else if (o.act === 'watch') s.watch(); else if (o.act === 'leave') b.emit('quit'); });
     on('pause', () => { if (this.screen === 'game' && !this.film) { this.paused = true; this.ui?.show('pause'); } });
     on('resume', () => { if (this.paused && this.session?.sim.game.phase === 'live') this.linger = 0.9; this.paused = false; this.ui?.show('game'); }); // back in the middle of a play: it comes up to speed while his hands find the keys
     on('pad', (p) => { if (!p.on && p.mine && this.session?.sim.game.phase !== 'final') b.emit('pause'); }); // the battery is flat or the plug came out: nobody runs on without him
-    on('quit', () => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.home = taught ? 'school' : back ? 'season' : 'title'; this.demo(); this.ui?.show(this.home); });
+    on('quit', ({ to } = {}) => { const taught = this.school.stop(); if (!taught) this.keepFilms(); this.practice = false; this.film = null; if (this.world) this.world.setConditions({ time: this.settings.time, weather: this.settings.weather }); const back = this.career.on; this.career.leave(); this.trials.leave(); this.home = to || (taught ? 'school' : back ? 'season' : 'title'); this.demo(); this.ui?.show(this.home); });
     on('teach', ({ id }) => { this.teach = id; });
     on('callPlay', ({ id, flip }) => { const g = G(), side = g.possession === this.session.sim.settings.user ? 'O' : 'D'; g.callPlay(side, id, flip); });
     on('next', () => { if (!this.show.skip()) G().skip?.(); }); on('replay', () => this.show.replay(true));
@@ -254,12 +259,13 @@ export class App {
     this.extras.step(TICK, sim); if (this.extras.cloth.moved) { this.extras.cloth.moved = false; this.world.flag?.(this.extras.cloth); }
     if (s.cut) { s.cut = false; this.extras.place(sim.play); this.world.setChains?.({ los: sim.play.losZ, first: sim.game.first, dir: sim.play.dir }); }
     for (const e of ev) this.onEvent(e, sim);
-    if (this.career.on) this.career.tick();
+    for (const e of ev) this.progress.event(e); this.progress.tick(); if (this.career.on) this.career.tick(); if (this.trials.on) this.trials.tick();
     if (this.screen === 'game' && !this.practice) this.talk.tick(sim, ev);
   }
   dress() {
     const sim = this.session.sim, kits = sim.settings.practice ? ['practice0', 'practice1'] : this.kits; this.dressed = this.session.dressed; this.world?.dress?.(kits); this.adj = null; if (this.hud) this.hud.m.adjust = null;
-    for (const e of sim.players) this.athletes.setLook(e.id, { kind: 'player', team: sim.teams[e.team], kit: kits[e.team], number: e.num, name: e.last, pos: e.pos, height: e.height, bulk: e.ph.bulk, ...e.appearance });
+    const his = sim.settings.user, finish = his === null ? '' : this.progress.worn('finish');
+    for (const e of sim.players) this.athletes.setLook(e.id, { kind: 'player', team: sim.teams[e.team], kit: kits[e.team], number: e.num, name: e.last, pos: e.pos, height: e.height, bulk: e.ph.bulk, finish: e.team === his ? finish : '', ...e.appearance });
     this.extras.men.forEach((m, i) => this.athletes.setLook(MEN + i, m.kind === 'official' ? { kind: 'official', height: m.height, bulk: 0.25, skin: (i * 0.37) % 1 } : { kind: m.kind, team: sim.teams[m.team], kit: kits[m.team], number: 40 + ((i * 7) % 50), pos: 'WR', height: m.height, bulk: m.ph.bulk, skin: (i * 0.61) % 1, helmet: m.kind === 'player' && i % 3 === 0, strap: 'open' }));
   }
   onEvent(e, sim) {
@@ -304,7 +310,7 @@ export class App {
   after(dt, yaw, ex = 0.2, home = 1) {
     const { session } = this, sim = session.sim, A = this.heard, cam = this.camera.position; A.sim = sim; A.excitement = ex; A.homeBias = home; A.phase = sim.game.phase; A.down = sim.game.down; A.screen = this.screen; A.quiet = !!this.film || this.paused; A.paused = this.paused; A.film = this.film || this.replay || null; A.camera.x = cam.x; A.camera.y = cam.y; A.camera.z = cam.z; A.camera.yaw = yaw; this.audio?.update(dt, A);
     this.talk.update(dt, { still: this.paused || !!this.film || this.screen !== 'game' || !!this.practice, menu: this.settings.commentary === 'voice' && !this.film && (this.screen === 'title' || this.paused) });
-    const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.home = this.home; model.scene = !!this.show.scene; model.hits = this.impact.model(this.hud); if (model.scene) model.choice = null; this.ui?.update(model, dt);
+    const model = this.hud.update(session); model.screen = this.screen; model.career = this.career; model.trials = this.trials; model.progress = this.progress; model.mission = this.show.scene?.name === 'mission' && !this.show.scene.leaving; model.home = this.home; model.scene = !!this.show.scene; model.hits = this.impact.model(this.hud); if (model.scene) model.choice = null; this.ui?.update(model, dt);
   }
   excitement(sim) {
     const g = sim.game, c = sim.carrier(), gain = c && c.ai.runner ? Math.max(0, (c.p.z - sim.play.losZ) * sim.play.dir / YD) : 0;

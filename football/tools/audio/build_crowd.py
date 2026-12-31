@@ -68,6 +68,17 @@ say('groan', dense(tame(piece('494362', 2.9, 5.7)), 2, 1.0), 0.1, 1.1, -17)
 say('ooh', dense(tame(piece('494361', 0.55, 2.5)), 2, 0.9), 0.06, 0.8, -17)
 say('ooh', dense(tame(piece('494359', 5.0, 7.0)), 2, 1.2), 0.05, 0.9, -17)
 say('ooh', dense(repitch(tame(piece('189822', 0.15, 2.2)), semis(-1)), 1, 0.8), 0.06, 0.9, -17)
+# "OHHH!": the stands have seen a man hit hard. Small groups of men, laid over each other at slightly different moments and heights until they are a stadium, with the real gasp of one under them
+OH = [('613179', 0.24, 2.0), ('619007', 0.30, 1.75), ('480785', 0.34, 1.65), ('528983', 0.22, 2.3), ('486216', 1.72, 3.3), ('486216', 6.72, 8.5), ('486216', 9.52, 11.4), ('486216', 13.78, 15.6)]
+OH = [(lambda v: v / np.sqrt((v[:n_of(0.7)] ** 2).mean()))(tame(piece(*o), ('peak', 900, 0.8, 3), ('hs', 4200, 0.7, 2))) for o in OH]
+def gasp(picks, seconds, copies, low, under, seed):
+    q = rng(seed); y = np.zeros(n_of(seconds))
+    for i in range(copies):
+        v = repitch(OH[picks[i % len(picks)]], semis(low + q.uniform(-2.6, 2.4))); v = lp(v, q.uniform(2600, 7000)); add(y, fade(v, 0.012, 0.25), n_of(abs(q.normal(0, 0.045))), q.uniform(0.45, 1.0))
+    u = tame(piece(*under), ('hs', 3000, 0.7, 3)); u = dense(u, 1, 0.7)[:len(y)]; y[:len(u)] += u / np.std(u) * np.std(y) * 0.75
+    e = curve([(0, 0), (0.07, 1), (0.45, 1), (seconds, 0)], len(y)); return y * e ** 1.3
+for j, (picks, low, under) in enumerate((((0, 4, 2, 6), -2.0, ('494361', 0.55, 2.5)), ((1, 5, 0, 3), -3.0, ('494359', 5.0, 7.0)), ((2, 6, 7, 1), -1.0, ('189822', 0.15, 2.2)), ((4, 7, 5, 0), -2.5, ('494361', 0.55, 2.5)))):
+    say('ohh', gasp(picks, 1.7, 22, low, under, 60 + j), 0.02, 0.6, -14.5)
 # boos
 b1 = tame(piece('577098', 16.8, 21.8)); b2 = tame(piece('557189', 3, 8)); say('boo', b1 / np.std(b1) + 0.8 * b2 / np.std(b2), 0.7, 1.6, -18)
 

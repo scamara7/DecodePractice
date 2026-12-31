@@ -35,6 +35,7 @@ export function suggest(sim, side) {
   const add = (id, why) => { if (tired(id)) { if (!out.length) return false; why = `They have seen ${OFF[id].name} too often today. They are waiting for it.`; } if (!(side === 'O' ? OFF : DEF)[id] || out.length >= HAND || out.some((x) => x.id === id) || !out.length && h.last && h.last[side === 'O' ? 'off' : 'def'] === id && (side === 'O' ? h.last.yards < 5 : h.last.yards > 5)) return false; out.push({ id, why }); return true; };
   /** One of several that fit, a different one from play to play. */
   const one = (...list) => { const L = list.map((x, i) => ({ x, r: fit(x[0]) * 100 + (i - g.playNo % list.length + list.length) % list.length })).sort((a, b) => a.r - b.r); for (const { x } of L) if (add(...x)) return; };
+  const only = side === 'O' && sim.settings.only; if (only) { for (let i = 0; i <= only.length; i++) { const id = only[(g.playNo + i) % only.length]; add(id, OFF[id].note); } return out; }      // a situation that gives him only these (moments.js)
   const first = side === 'O' && firstSteps(g); if (first) { for (const id of [...first.plays, first.plays[0]]) add(id, OFF[id].note); return out; }      // the one that has just failed comes last
   if (side === 'O') {
     if (long <= 1.3 && red > 3) one(['duo', 'One yard. Two double teams push the pile forward.'], ['dive', 'One yard. Pads down, straight ahead.'], ['powero', 'One yard. Pull the guard and follow him.']);

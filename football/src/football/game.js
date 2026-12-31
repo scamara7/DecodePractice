@@ -37,7 +37,7 @@ export class Game {
     this.attack = 1;                       // which way team 0 goes this quarter
     this.receiving2 = 1;
     this.result = null; this.playNo = 0; this.log = [];
-    this.box = newBox();
+    this.box = newBox(); this.trial = null;
     this.call = { off: null, def: null, flip: false, auto: false }; this.easy = this.blind = false;
     this.lined = false; this.advice = null; this.placed = 0; // both teams stand at the line while he chooses; how often men were put somewhere at once
     this.paper = null; this.told = null; this.away = false; this.wants2 = false; // the part of their drive that is only told (paper.js), and that he wants the rest of it told
@@ -123,8 +123,8 @@ export class Game {
   kicks() {
     if (this.trying !== null) return []; if (this.down < 4) return this.endings();
     const togoal = this.yardsToGoal(), dist = Math.round(togoal + 17.5), want = Coach.fourth(this);
-    const fg = dist <= 63 && { id: 'fg', name: 'Field goal', note: `${dist} yards`, best: want === 'fg', why: `${dist} yards. Good about ${Math.round(kickChance(dist) * 100)} times in a hundred.` };
-    const punt = togoal > 32 && { id: 'punt', name: 'Punt', note: 'Change the field', best: want === 'punt', why: 'Give up the ball and forty yards of grass with it.' };
+    const fg = dist <= 63 && (!this.trial || this.trial.kicks) && { id: 'fg', name: 'Field goal', note: `${dist} yards`, best: want === 'fg', why: `${dist} yards. Good about ${Math.round(kickChance(dist) * 100)} times in a hundred.` };
+    const punt = togoal > 32 && !this.trial && { id: 'punt', name: 'Punt', note: 'Change the field', best: want === 'punt', why: 'Give up the ball and forty yards of grass with it.' };
     return (dist > 56 ? [punt, fg] : [fg, punt]).filter(Boolean);
   }
   endings() {
@@ -330,7 +330,7 @@ export class Game {
 
   /** Time has run out in this quarter. The situation waits in this.up, or on the field if a play was about to start. */
   endQuarter() {
-    this.clockRunning = false; const q = this.quarter, s = this.sim.settings, tie = this.score[0] === this.score[1];
+    this.clockRunning = false; const q = this.quarter, s = this.sim.settings, tie = this.score[0] === this.score[1]; if (this.trial) return this.over();
     if (q === 4 && !tie || q >= 5 && !(s.must && tie)) return this.over(); // a playoff game goes on until somebody wins
     this.sim.emit('quarterEnd', { quarter: q });
     if (q === 2) { this.setPhase('halftime'); this.up = null; this.choice = null; this.result = null; return; }
@@ -425,7 +425,7 @@ export class Game {
   }
   /** Set up what the ruling says. Spots are yards from that team's own goal line. */
   begin(n) {
-    this.possession = n.t;
+    if (this.trial?.ends(n)) return this.over(); this.possession = n.t; // (one situation instead of a game: moments.js)
     if (n.next === 'try') return this.tryPoint(n);
     if (n.next === 'kickoff' || n.next === 'safetykick') return this.freeKick(n.t, n.next, n);
     const z = (own) => this.dir * (own - 50) * YD; this.los = z(n.spot); this.first = z(Math.min(100, n.line)); this.ballX = n.x; this.down = n.down;

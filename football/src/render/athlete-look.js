@@ -75,7 +75,7 @@ const HAIR = { shaved: 0, short: 1, fade: 2, afro: 3, thin: 4, locks: 5, rows: 6
 export const PARTS = { helmet: 1, visor: 2, towel: 4, cap: 8, headset: 16, open: 32 };
 
 const SKIN = ['#DDB195', '#C99A78', '#B08260', '#93694A', '#7A553E', '#5F4231', '#4A3227'].map((c) => new THREE.Color(c));
-const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55] };
+const FINISH = { gloss: [0.13, 0.0], satin: [0.34, 0.0], matte: [0.58, 0.0], metallic: [0.24, 0.55], pearl: [0.17, 0.28], chrome: [0.07, 0.96] };
 const KIND = { player: 0, official: 1, coach: 2 };
 
 const _c = new THREE.Color();
@@ -97,7 +97,7 @@ export class LookTable {
     const kind = KIND[look.kind] ?? 0, team = look.team || TEAMS[0], u = look.kit?.startsWith?.('practice') ? practiceKit(team, look.kit === 'practice1', look.pos) : team.uniforms[look.kit] || team.uniforms.home;
     let key = (look.number ?? i) * 1.7 + (kind ? i * 7.3 : 0); const who = String(look.name || ''); for (let k = 0; k < who.length; k++) key = (key * 1.31 + who.charCodeAt(k)) % 997;
     const seed = hash(key), rnd = (n) => hash(key * 0.37 + n * 5.13), hat = look.helmet === false;
-    const H = u.helmet, J = u.jersey, [rough, metal] = FINISH[H.finish] || FINISH.gloss;
+    const H = u.helmet, J = u.jersey, [rough, metal] = FINISH[look.finish] || FINISH[H.finish] || FINISH.gloss; // look.finish: the paint he has earned
 
     raw(SLOT.cut, 0, 0, 0, 0); raw(SLOT.place, 0, 0, 1, -999); raw(SLOT.trim, -99, -99, -99, 0); raw(SLOT.print, 0.304, 1.343, 0.346, 1.313); raw(SLOT.weave, ...weave('')); put(SLOT.thread, H.shell, -1);
     const wears = (trunk, sleeve, leg, sock = 'sock') => { raw(SLOT.cloth, layer(trunk), layer(sleeve), layer(leg), layer(sock)); raw(SLOT.fit, sleeve === 'sleeveCheck' ? 9 : 0.090, 1 / (REPEAT[sleeve] || 1), sleeve === 'sleeveCheck' ? 1 : 0, 1 / (REPEAT[leg] || FRAME.leg[3])); }; put(SLOT.shade, H.shell, -2); put(SLOT.sewn, H.shell, 0);

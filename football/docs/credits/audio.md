@@ -30,6 +30,7 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 ## CC0: no credit required, thank you all the same
 
 * "US Military Soldier Shouting "Whoo!"" by qubodup, https://freesound.org/s/161340/ 
+* "Hockey - Huge Body Check Hit Into Boards." by producerdan, https://freesound.org/s/161996/ 
 * "Drillsarge PresentArms TenHut." by Veridiansunrise, https://freesound.org/s/162010/ 
 * "grunts." by enmiller2, https://freesound.org/s/171659/ 
 * "Goal!." by blaukreuz, https://freesound.org/s/189821/ 
@@ -59,8 +60,12 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "Cymbals (crash hit ff tight." by Samulis, https://freesound.org/s/375494/ 
 * "Fenway Ambience 1." by Douglas711, https://freesound.org/s/424295/ 
 * "Ball Catching ." by TOMPARSONS, https://freesound.org/s/425254/ 
+* "Punch." by NeoSpica, https://freesound.org/s/434147/ 
 * "basketball catch." by toddcircle, https://freesound.org/s/451641/ 
+* "body slap 1." by aonntc, https://freesound.org/s/474534/ 
+* "R07-35-Men Exclaiming." by craigsmith, https://freesound.org/s/480785/ 
 * "R28-33-Man Long and Short Yells." by craigsmith, https://freesound.org/s/482801/ 
+* "R07-38-Witnessing a Fight." by craigsmith, https://freesound.org/s/486216/ 
 * "Goal." by Sandermotions, https://freesound.org/s/494352/ 
 * "Soccer stadium Booohh." by Sandermotions, https://freesound.org/s/494359/ 
 * "Soccer stadium Oehh 2." by Sandermotions, https://freesound.org/s/494361/ 
@@ -69,8 +74,13 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "BODY FALL - V HVY - DIRT." by leonelmail, https://freesound.org/s/504626/ 
 * "Hiking Boot Footsteps on Grass." by Fission9, https://freesound.org/s/521587/ 
 * "19 Football Crowd - Reaction To Goal." by D.jones, https://freesound.org/s/528799/ 
+* "crowd of 8 people going ooooh." by izzytherobloxgamer09, https://freesound.org/s/528983/ 
+* "panting OWI." by 1skyland, https://freesound.org/s/543174/ 
+* "Male Fighting Sounds (Screaming, Dodging, Breathing, Panting, etc...) (High Quality)." by Alexamin, https://freesound.org/s/547126/ 
 * "Helmet drop Impact." by adr1911, https://freesound.org/s/550295/ 
 * "JM AMB INT Crowd Sport 01 - Booing." by Julien Matthey, https://freesound.org/s/557189/ 
+* "Crunch." by EvanSki, https://freesound.org/s/570241/ 
+* "Against the Wall." by MWsfx, https://freesound.org/s/573691/ 
 * "Forest Fall/Tackle 1." by MWsfx, https://freesound.org/s/575413/ 
 * "Forest fall/Tackle 2." by MWsfx, https://freesound.org/s/575418/ 
 * "Crowd, large outrage then booing reaction, hockey game, 2011." by TRP, https://freesound.org/s/577098/ 
@@ -81,6 +91,8 @@ Licences: https://creativecommons.org/licenses/by/3.0/ and https://creativecommo
 * "Crowd yelling (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612046/ 
 * "Crowd yelling (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612076/ 
 * "Crowd yelling huuuuu (60k persons) during a soccer game in Brazil." by felix.blume, https://freesound.org/s/612131/ 
+* ""OOOH" group of males sound." by jbledger1984, https://freesound.org/s/613179/ 
+* "crowd `oh - - disappointed." by mrrap4food, https://freesound.org/s/619007/ 
 * "Male Grunt 5 - WITHOUT reverb." by WelvynZPorterSamples, https://freesound.org/s/621357/ 
 * "Male Grunt 1 - WITHOUT reverb." by WelvynZPorterSamples, https://freesound.org/s/621358/ 
 * "Male Grunt 2 - WITHOUT reverb." by WelvynZPorterSamples, https://freesound.org/s/621359/ 

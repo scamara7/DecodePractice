@@ -165,6 +165,7 @@ function help(sim, e, o, q, t, dt) {
   if (o.ai.prone) { const a = lerp(0.46, 0.06, smoothstep(0.2, 0.9, s)), y = lerp(0.30, 1.28, rise); set(A, a, S * 0.24, y - 0.05, w); set(B, a - 0.20, S * 0.06, y + 0.10, w); }
   else { const y = lerp(0.60, 1.12, rise), his = S > 0 ? o.hands.L : o.hands.R, free = !(o.hasBall && (o.ai.ballArm === 'L') === S > 0); set(A, 0.34, S * 0.40, y, w); if (free) set(his, 0.34, S * 0.40, y, w); set(B, -0.10, S * 0.12, lerp(0.55, 1.28, rise), w * smoothstep(0.1, 0.35, s)); }
 }
+const LANE = 1.15; // half the width of the way that stays free between the lens and the man on the ground (m)
 /**
  * Nobody stands on a man who lies there, and nobody crowds another one: men with time leave each other room.
  * Bends the command of this tick away from whoever is too close (skip: the one he is just helping; much: less on the last steps to him).
@@ -178,6 +179,8 @@ function room(sim, e, skip = -1, much = 1) {
     } else if (o.engaged) continue;
     const mx = e.p.x - px, mz = e.p.z - pz, d = hypot2(mx, mz); if (d >= r || d < 1e-3) continue; x += mx / d * (r - d) * k; z += mz / d * (r - d) * k;
   }
+  const g = sim.game, h = g.phase === 'dead' && g.phaseT < 4 && sim.settings.user !== null && sim.players[g.result?.by >= 0 ? g.result.by : g.result?.thrown?.to ?? -1]; // the man the play was about (or the one the pass was meant for): he who steers looks at him now, and nobody stands in his line of sight. A step to the side is enough
+  if (h && h !== e && h.id !== skip) { const l = sim.userCmd?.camYaw || 0, lx = -Math.sin(l), lz = -Math.cos(l), dx = e.p.x - h.p.x, dz = e.p.z - h.p.z, a = dx * lx + dz * lz, b = dx * lz - dz * lx, w = LANE - Math.abs(b); if (w > 0 && a > 0.15 && a < 8) { const s = (b < 0 ? -1 : 1) * w * 2.6; x += s * lz; z -= s * lx; } }
   const m = hypot2(x, z); if (m < 0.06) return; const c = Math.min(1, 1.6 / m) * much; e.cmd.x += x * c; e.cmd.z += z * c; if (e.cmd.yaw === null) e.cmd.yaw = unhurried(e, e.yaw);
 }
 
@@ -293,11 +296,13 @@ function act(sim, e, dt) {
 const weary = (e) => 1 - clamp01((e.stamina ?? 1) * 1.3);
 /** The play is over for him: how he stands about. */
 function relax(e, g, sad = false) { e.ai.calm = 1; e.stance = null; const k = own(e, g, 7) + 0.35 * weary(e); e.ai.idle ??= k > 1 ? 'knees' : sad ? k > 0.72 ? 'handsOnHips' : k > 0.42 ? 'dejected' : k > 0.10 ? 'handsOnHead' : 'kneel' : k > 0.62 ? 'handsOnHips' : k > 0.55 ? 'folded' : 'stand'; }
+/** What he has earned and chosen to do in the end zone (src/football/goals.js), if it is his man. */
+const mine = (sim, e) => (e.team === sim.settings.user && sim.settings.joy) || '';
 /** Which of the joys it is. A slide needs a run-up and grass, a jump needs a second man, the others a ball in the hand or none. */
 function choose(sim, e, H, speed) {
   const g = sim.game, L = JOY[H.kind], n = L.length; if (H.kind !== 'td') { const j = L[Math.floor(own(e, g, 14) * n)]; return j.startsWith('td') && !e.hasBall ? 'joyLoud' : j; }
   let i = g.box.joy ?? Math.floor(own(e, g, 14) * n), j = ''; for (let k = 0; k < n; k++) {
-    i = (i + 3) % n; j = L[i]; if (j === 'tdSlide' ? speed < 4 || FIELD.END_Z - Math.abs(e.p.z + e.v.z * 0.6) < 0.5 || Math.abs(e.p.x + e.v.x * 0.6) > FIELD.HALF_W : j.startsWith('td') && !e.hasBall) continue;
+    i = (i + 3) % n; j = k ? L[i] : mine(sim, e) || L[i]; if (j === 'tdSlide' ? speed < 4 || FIELD.END_Z - Math.abs(e.p.z + e.v.z * 0.6) < 0.5 || Math.abs(e.p.x + e.v.x * 0.6) > FIELD.HALF_W : j.startsWith('td') && !e.hasBall) continue;
     if (j === 'joyBump') { let near = 14; e.ai.mate = -1; for (const q of sim.players) if (q !== e && q.team === e.team && q.onField && q.state === 'up' && !q.body && away(q, e) < near) { near = away(q, e); e.ai.mate = q.id; } if (e.ai.mate < 0) continue; } break;
   }
   g.box.joy = i; return j;

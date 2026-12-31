@@ -19,6 +19,7 @@ export const motion = {
     return pose;
   },
   poseWorld(e, W) { if (e.body && e.body.W) { W.p.set(e.body.W.p); W.q.set(e.body.W.q); W.scale = e.body.W.scale; return W; } motion.evalPose(e, _p); return fk(_p, e.ph.scale, W); },
+  calm() {},
 };
 
 export class StickAthletes {

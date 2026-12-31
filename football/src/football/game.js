@@ -169,7 +169,7 @@ export class Game {
   /** Everybody jogs to where the new call wants him. */
   shift() {
     const sim = this.sim, { off, def, flip } = this.call, dir = this.dir, L = right0(this.ballX, dir, -1), R = right0(this.ballX, dir, 1);
-    const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R }); this.align = A; this.leverage(B, A); this.motion = null; // whoever was on his way goes home
+    const A = alignOffense(off, { flip, roomL: Math.min(26, L), roomR: Math.min(26, R) }), B = alignDefense(def, A, { roomL: L, roomR: R, goal: this.yardsToGoal() }); this.align = A; this.leverage(B, A); this.motion = null; // whoever was on his way goes home
     for (const e of sim.players) {
       const s = (e.side === 'O' ? A : B)[e.slot]; if (!s) continue; const w = sim.toWorld(s.u * YD, s.d * YD, _q), f = e.side === 'O' ? dir : -dir;
       e.ai.home = { x: w.x, z: w.z, yaw: f > 0 ? 0 : Math.PI, stance: s.stance }; e.flank = Math.sign(s.u) * (e.side === 'O' ? 1 : -1); if (e.side === 'D') e.assign = s.assign;
@@ -210,7 +210,7 @@ export class Game {
   deploy(shift = false, walks = false) {
     const sim = this.sim, { off, def, flip } = this.call, o = this.possession, dir = this.dir; this.jumped = !shift; this.motion = null;
     const A = alignOffense(off, { flip, roomL: Math.min(26, right0(this.ballX, dir, -1)), roomR: Math.min(26, right0(this.ballX, dir, 1)) });
-    const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
+    const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1), goal: this.yardsToGoal() });
     this.cov = 'base'; this.prot = 'base';
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, sharedAt: undefined, deepAt: undefined, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
     this.place(o, A, dir, shift, walks); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); if (this.mine(o)) hide(sim, B, def); this.place(1 - o, B, -dir, shift, walks); if (this.jumped) this.placed++;
@@ -245,8 +245,8 @@ export class Game {
   }
   /** Between two plays: half a minute gives back most of a sprint and never all of it, less when there is a hurry; whoever sits gets it back at once. Every snap takes a little off the top for the rest of the day. */
   breathe(team) {
-    const sim = this.sim, n = this.box.plays.length; if (this.rested[team] === n || sim.settings.practice) return; this.rested[team] = n; const on = new Set(), back = Coach.pace(this) === 'hurry' ? 0.01 : 0.03;
-    for (const e of sim.players) if (e.team === team && e.entry && e.onField) { const m = e.entry; m.stamina = Math.max(0.25, m.stamina - 3 * Math.max(0, m.stamina - e.stamina)); on.add(m); }
+    const sim = this.sim, n = this.box.plays.length; if (this.rested[team] === n || sim.settings.practice) return; this.rested[team] = n; const on = new Set(), back = Coach.pace(this) === 'hurry' ? 0.002 : 0.012;
+    for (const e of sim.players) if (e.team === team && e.entry && e.onField) { const m = e.entry; m.stamina = Math.max(0.25, m.stamina - 4 * Math.max(0, m.stamina - e.stamina) - (this.result?.by === e.id ? 0.07 : 0)); on.add(m); }
     for (const m of sim.rosters[team].men) { const was = on.has(m); m.top = (m.top ?? m.stamina ?? 1) - (was ? 0.0019 + 0.26 / sim.settings.quarterLen : 0); m.stamina = Math.min(m.top, (m.stamina ?? 1) + (was ? back : 0.15)); }
   }
   place(team, spots, face, shift = false, walks = false) {

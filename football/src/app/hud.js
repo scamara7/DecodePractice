@@ -82,7 +82,7 @@ export class Hud {
   }
 
   /** What a menu shows before there is a game: it opens while the stadium is still being built. */
-  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.trials = app.trials; m.progress = app.progress; m.campus = app.school.campus(); m.films = NONE; return m; }
+  idle() { const { app, m } = this; m.screen = 'title'; m.settings = app.settings; m.career = app.career; m.trials = app.trials; m.kept = this.app.kept.waits; m.progress = app.progress; m.campus = app.school.campus(); m.films = NONE; return m; }
   /** How strong every team is, for the start and the choice of teams. */
   rate() { this.m.ratings ||= Object.fromEntries(TEAMS.map((t) => [t.id, teamRatings(rosterOf(t))])); }
 

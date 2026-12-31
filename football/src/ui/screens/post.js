@@ -4,38 +4,34 @@ import { node, refs, htmlCell, textCell, classCell, esc, clockText, quarterText,
 import { gaugeHTML } from '../ruler.js';
 import { icon } from '../icons.js';
 import { logoSVG } from '../../football/logos.js';
-import { TEAM, TEAMS } from '../../football/teams.js';
+import { TEAM } from '../../football/teams.js';
 import { footer } from '../screens.js';
-import { readySetup } from './teams.js';
-import { kickoffOf, book } from '../setup.js';
+import { quickOf, readySetup } from './teams.js';
+import { book, kickoffOf, road } from '../setup.js';
 import { dailyTile } from './daily.js';
 import { levelBar } from './card.js';
 
 export function createPost(env, bus, nav) {
   const tile = (go, name, pic, ref = '') => `<button class="tile" ${go} data-focus${ref ? ` data-ref="${ref}"` : ''}>${icon(pic)}<b>${name}</b></button>`;
-  const el = node(`<section class="title fin">
+  const el = node(`<section class="title fin fulltime">
     <div class="title-stage" data-ref="stage"></div>
     <header class="fin-t"><p data-ref="over"></p><h1 data-ref="head"></h1><div class="fin-who" data-ref="who"></div></header>
     <nav class="menu">
-      <div class="bill tally" data-ref="tally"></div><div class="figs" data-ref="figs"></div><div data-ref="xp"></div>
+      <div class="bill tally" data-ref="tally"></div><div class="figs" data-ref="figs"></div><div data-ref="xp"></div><div class="road" data-ref="road"></div>
       <button class="go-now" data-ref="on" data-focus data-default><b data-ref="onB"></b><span data-ref="onS"></span>${icon('next')}</button>
       <div class="title-day" data-ref="day"></div>
       <div class="fin-b">${tile('data-fin="film"', 'Best play', 'play', 'film')}${tile('data-go="box"', 'Box score', 'board')}${tile('data-fin="teams"', 'Teams', 'swap', 'teams')}${tile('data-fin="quit"', 'Title', 'back', 'quit')}</div>
     </nav></section>`);
-  const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), onB = textCell(r.onB), onS = textCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
+  const r = refs(el), over = textCell(r.over), head = textCell(r.head), who = htmlCell(r.who), tally = htmlCell(r.tally), figs = htmlCell(r.figs), way = htmlCell(r.road), onB = textCell(r.onB), onS = htmlCell(r.onS), won = classCell(el, 'won'), day = dailyTile(env, bus, nav, 'post'); let m = null, told = null, next = null;
   if (day) r.day.append(day.el); const bar = levelBar(); r.xp.replaceWith(bar.el);
 
-  /** Whoever has won meets the next team, whoever has lost gets the same one again. */
-  function ahead() {
-    const S = readySetup(nav, m), other = S.user === 1 ? 'home' : 'away'; next = null; if (m.story?.won !== true) return;
-    const i = TEAMS.findIndex((t) => t.id === S[other]); for (let k = 1; k <= TEAMS.length && !next; k++) { const t = TEAMS[(i + k) % TEAMS.length]; if (t.id !== S.home && t.id !== S.away) next = t.id; }
-  }
   function draw() {
-    const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; if (S.quick && S.won !== null && !S.books) S.books = book(S.won); ahead(); over(S.books ? `${S.over}. ${S.books}` : S.over); head(S.title); won(S.won === true);
+    const S = m.story, score = m.game.score, season = !!m.career?.on; if (!S) return; const me = m.userTeam === 1 ? 1 : 0, own = m.teams[me].id, them = m.teams[1 - me].id; if (S.quick && S.won !== null && !S.books) { S.books = book(S.won, own, them); nav.setup.chosen = false; } over(S.books ? `${S.over}. ${S.books}` : S.over); head(S.title); won(S.won === true);
     who(S.star ? `<b class="n" style="background:${m.teams[S.star.team].colors.primary};color:${m.teams[S.star.team].colors.onPrimary}">${S.star.num}</b><p><strong>${esc(S.star.last)}</strong>${esc(S.star.line)}</p>` : '');
     tally([1, 0].map((i) => { const t = m.teams[i]; return `<span class="bill-t${score[i] < score[1 - i] ? ' less' : ''}" style="--bg:${t.colors.primary};--fg:${t.colors.onPrimary}">${logoSVG(t.id, { size: 40 })}<span style="--n:${Math.max(7, t.nick.length)}"><b data-ab="${t.abbr}">${esc(t.nick)}</b></span><em class="n">${score[i]}</em></span>`; }).join(''));
     figs(S.figures.map(([v, what, whose]) => `<div><p><b class="n">${esc(v)}</b>${esc(what)}</p><span>${esc(whose)}</span></div>`).join(''));
-    onB(season ? 'Go on' : next ? 'Next game' : 'Again'); onS(season ? 'Back to the season' : next ? `Against ${TEAM[next].city}` : S.won === false ? 'They owe you one' : 'Same teams');
+    next = season || !S.quick ? null : quickOf(nav, m); const stop = next?.stop, again = stop?.id === them; r.road.hidden = !stop; if (stop) way(road(own).map((s) => `<i class="${s.done ? 'done' : s.next ? 'next' : ''}">${logoSVG(s.id, { size: 40 })}${s.done ? icon('check') : ''}</i>`).join(''));
+    onB(season ? 'Go on' : !stop || again ? 'Again' : 'Next game'); onS(season ? 'Back to the season' : !stop ? 'Same teams' : again ? S.won === false ? 'They owe you one' : 'Same teams' : `${stop.away ? 'At' : 'Against'} ${TEAM[stop.id].city}<i>. ${stop.line}</i>`);
     r.film.hidden = S.film === null; r.teams.hidden = r.quit.hidden = season;
   }
   const show = () => {
@@ -45,7 +41,7 @@ export function createPost(env, bus, nav) {
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !m) return; const what = b === r.on ? (m.career?.on ? 'quit' : 'on') : b.dataset.fin; if (!what) return; bus.emit('sound', { name: 'select' });
     if (what === 'quit') bus.emit('quit'); else if (what === 'film') bus.emit('film', { on: true, id: m.story.film }); else if (what === 'teams') nav.show('teams', { quick: m.story.quick });
-    else { const S = readySetup(nav, m); if (next) { S[S.user === 1 ? 'home' : 'away'] = next; readySetup(nav, m); } bus.emit('startGame', { ...kickoffOf(S), userTeam: m.userTeam, again: true }); }
+    else bus.emit('startGame', next ? { ...next.go, again: true } : { ...kickoffOf(readySetup(nav, m)), userTeam: m.userTeam, again: true });
   });
   return {
     el, covers: false,

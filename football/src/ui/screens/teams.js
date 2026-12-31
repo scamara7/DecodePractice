@@ -6,7 +6,7 @@ import { logoSVG } from '../../football/logos.js';
 import { KITS, KIT_LABEL, pickKits } from '../../football/uniforms.js';
 import { scouting } from '../../football/scouting.js';
 import { shirtSVG } from '../kit.js';
-import { matchSetup, setupLine, kickoffOf } from '../setup.js';
+import { matchSetup, setupLine, kickoffOf, ahead } from '../setup.js';
 import { icon } from '../icons.js';
 import { footer } from '../screens.js';
 
@@ -18,6 +18,13 @@ export function readySetup(nav, model) {
   if (!TEAM[s.home] || !TEAM[s.away]) Object.assign(s, { home: TEAM[m.home] ? m.home : model?.teams[0].id || 'POR', away: TEAM[m.away] ? m.away : model?.teams[1].id || 'ORL', user: m.user === 1 ? 1 : 0, wish: Array.isArray(m.kits) ? m.kits.slice() : [null, null], last: 0 });
   if (s.home === s.away) s.away = TEAMS.find((t) => t.id !== s.home).id;
   s.kits = s.wish[s.user] || !model?.progress ? pickKits(TEAM[s.home], TEAM[s.away], s.wish, s.last) : model.progress.kits(TEAM[s.home], TEAM[s.away], s.user); return s;
+}
+
+/** What Play starts: the next of the seven games on the road (src/football/road.js), at home or away, unless he has just picked his opponent himself. The message to the game, and in its `stop` what there is to say. */
+export function quickOf(nav, model) {
+  const S = readySetup(nav, model), own = S.user === 1 ? S.away : S.home, stop = S.chosen ? null : ahead(own);
+  if (stop) { const [home, away] = stop.away ? [stop.id, own] : [own, stop.id]; if (S.home !== home || S.away !== away) { Object.assign(S, { home, away, user: stop.away ? 1 : 0, wish: [null, null], last: 0 }); readySetup(nav, model); } }
+  return { go: { ...kickoffOf(S), userTeam: S.user, quick: true, ...stop && { difficulty: stop.difficulty, time: stop.time, weather: stop.sky } }, stop };
 }
 
 export function createTeams(env, bus, nav) {
@@ -58,13 +65,13 @@ export function createTeams(env, bus, nav) {
   function choose(id) {
     const v = venue(lit), key = v === 0 ? 'home' : 'away', was = S[key]; if (was === id) return;
     if (idOf(1 - lit) === id) { S[v === 0 ? 'away' : 'home'] = was; S.wish = [null, null]; } else S.wish[v] = null; // the two change places
-    S[key] = id; S.last = v; draw();
+    S[key] = id; S.last = v; if (lit === 1) S.chosen = true; draw();
   }
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'), d = b?.dataset; if (!d) return;
     if (d.side) { if (lit === +d.side) return; lit = +d.side; } else if (d.team) { choose(d.team); bus.emit('sound', { name: 'move' }); return; }
     else if (d.kit) { const v = venue(+d.who); S.wish = S.kits.slice(); S.wish[v] = d.kit; S.last = v; lit = +d.who; }
-    else if (d.cmd === 'swap') { const { home, away } = S; Object.assign(S, { home: away, away: home, user: 1 - S.user, wish: [null, null], last: 0 }); }
+    else if (d.cmd === 'swap') { const { home, away } = S; Object.assign(S, { home: away, away: home, user: 1 - S.user, wish: [null, null], last: 0, chosen: true }); }
     else if (d.cmd === 'go') { bus.emit('sound', { name: 'select' }); bus.emit('startGame', kickoffOf(S)); return; } else return;
     bus.emit('sound', { name: 'move' }); draw();
   });

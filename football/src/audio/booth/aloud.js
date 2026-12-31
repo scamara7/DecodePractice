@@ -37,7 +37,7 @@ const MARKS = [[40, ['To the forty!']], [30, ["He's at the thirty!", 'To the thi
 const CALLS = [
   [(c) => c.trying && !c.special, (c) => [/Two/.test(c.kick?.title) ? ['Two points! They got the two!'] : ['They stopped him short! No two points!']]],
   [(c, t) => c.td && t.state, (c, t) => [[t.state]]],
-  [(c) => c.td && (c.y >= 20 || c.broke.length > 1), () => [['What a play!'], ['Unbelievable!'], ['How about that!']]],
+  [(c) => c.td && (c.y >= 15 || c.broke.length > 1), () => [['What a play!'], ['Unbelievable!'], ['How about that!']]],
   [(c) => c.td || c.trying || c.safety, () => []],
   [(c, t) => t.big >= 0.5 && !c.turn, () => [['Did you hear that?']]],
   [(c) => c.turn, (c, t) => { t.over = true; return [[`${c.D} takes over.`]]; }],
@@ -46,7 +46,7 @@ const CALLS = [
   [(c, t) => c.sack && !t.sacked, () => [['They get to him behind the line.'], ['He goes down.']]],
   [(c) => c.sack && c.s.dur > 3.4, () => [['He had nowhere to throw it.'], ['The pocket falls apart.']]],
   [(c) => c.sack, () => []],
-  [(c) => c.conv && (c.down === 4 || c.late || c.y >= 10), (c, t) => [['They got it! First down!'], ['And he has the first down!'], ['He moves the chains!'], ['First down!']].map((l) => (t.name ? [t.name + '!', ...l] : l))],
+  [(c) => c.conv && (c.down === 4 || c.late || c.y >= 10), (c, t) => [['They got it! First down!'], ['And he has the first down!'], ['He moves the chains!'], ['First down!']].map((l) => (t.name && !t.named ? [t.name + '!', ...l] : l))],
   [(c) => c.first && c.y >= 23, (c, t) => [["That's a big gain."], ['Better than twenty yards on that one.'], ['A nice chunk of yards.']].map((l) => (t.name && !t.named ? [t.name + '.', ...l] : l))],
   [(c) => c.first && c.y >= 12, (c, t) => [t.G, ["That's a big gain."], ['A nice chunk of yards.', 'Another first down.'], ['Good yardage on that one.']].filter(Boolean).map((l) => (t.name && !t.named ? [t.name + '.', ...l] : l))],
   [(c) => c.first, (c, t) => [["That's a first down."], ['Enough for the first down.'], ['And that moves the chains.'], ['They move the sticks.'], c.y >= c.toGo + 3 && ['Plenty for the first down.'], ['They keep moving.'], t.name && [t.name + '.', 'Another first down.'], t.name && [t.name + '.', ...(t.G || [])], ['First down!']].filter(Boolean)],
@@ -79,6 +79,7 @@ const REASONS = [
   [84, (c) => c.td && !c.turn && c.drive && c.drive.plays >= 6, ['That is how you finish a drive.', 'They had no answer for that.']],
   [83, (c) => c.td && !c.turn && c.y >= 20, ['I could watch that again right now.', 'They had no answer for that.']],
   [82, (c) => c.td && c.q >= 3 && c.by_ <= 7, ["We've got a ball game."]],
+  [70, (c) => c.td && !c.turn, ['They had no answer for that.', 'That is how you finish a drive.', 'I could watch that again right now.']],
   [84, (c, t) => t.trick, ['Are you kidding me? That is special.', 'That poor defender is still looking for him.']],
   [83, (c, t) => t.arm, ['Now that is a stiff arm.', 'Tackling is about heart, and he did not have it there.']],
   [80, (c) => c.broke.length > 0 && c.y >= 4, ["You've got to bring more than an arm to tackle that man.", 'He just wanted it more.']],
@@ -135,7 +136,7 @@ export class Aloud {
   // ---- while the ball is live ---------------------------------------------------------------------------------------------
   event(e, sim) {
     const P = sim.players, p = sim.play, g = sim.game, w = this.b.watch, S = this.saw, live = g.phase === 'live' || e.type === 'touchdown' || e.type === 'sack' || e.type === 'fieldgoal' || e.type === 'safety', rnd = () => this.b.rnd();
-    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 1.5); return; } if (!live) return;
+    if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 3); return; } if (!live) return;
     switch (e.type) {
       case 'throw': {
         const t = w.throwing; if (e.to < 0 || !t) { if (w.press > 0.6) this.shout('rid'); break; } const deep = (e.dist || 0) / YD > 24 && t.depth > 12; this.deep = deep; if (this.qbHit > sim.t - 0.3) this.shout('hurried'); else if (deep) t.sep > 4 ? this.shout('open') || this.shout('deep') : this.shout('deep'); else if (t.press > 0.75 && rnd() < 0.6) this.shout('rid'); break;
@@ -149,11 +150,11 @@ export class Aloud {
       case 'recover': { const t = P[e.by].team, o = !p.special && S.lost === p.offTeam; if (S.lost === undefined) break; if (t !== S.lost) this.shout(o ? 'theirs' : 'change', 0.15, 1.6); else if (o) this.shout('ours', 0.15, 1.6); break; } // (a kick or an interception that is dropped: neither the offense nor the defense, and only a turnover if the others get it)
       case 'miss': { const c = sim.carrier(); if (c && c.id === p.qb && !c.ai.runner && !p.thrown) this.shout('escapes', 0.25, 0.4); break; }
       case 'stiffarm': this.armAt = sim.t; break;
-      case 'breakTackle': { const c = P[e.by]; if (c.id === p.qb && !c.ai.runner) { this.shout('escapes'); break; } this.broke++; if (e.how === 'truck') this.shout('through', 0.12, 0.6) || this.shout('again', 0.12); else if (sim.t - (this.armAt ?? -9) < 0.7) { S.armed = true; this.shout('arm', 0.12, 0.6) || this.shout('breaks', 0.12); } else if (this.broke === 1) this.shout('breaks', 0.12); else { S.again = false; this.shout('again', 0.12); } break; }
+      case 'breakTackle': { const c = P[e.by]; if (c.id === p.qb && !c.ai.runner) { S.blow = ''; this.shout('escapes'); break; } this.broke++; if (e.how === 'truck' && !(c.guard?.push > 0.4)) this.shout('through', 0.12, 0.6) || this.shout('again', 0.12); else if (e.how === 'truck' || sim.t - (this.armAt ?? -9) < 0.7) { S.armed = true; this.shout('arm', 0.12, 0.6) || this.shout('breaks', 0.12); } else if (this.broke === 1) this.shout('breaks', 0.12); else { S.again = false; this.shout('again', 0.12); } break; }
       case 'beat': { if (!e.runner) break; S.trick = e.fell || e.sweet || e.move === 'hurdle'; if (e.move === 'hurdle') this.shout('hurdle', 0.15, 0.7); else if (e.fell) this.shout('fell', 0.15, 0.7) || this.shout('move', 0.15); else if (e.sweet) this.shout('move', 0.15) || this.shout('misses', 0.15); else if (e.move === 'spin') this.shout('spin', 0.15) || this.shout('misses', 0.15); else this.shout('misses', 0.15); break; }
       case 'hit': if (P[e.b]?.id === p.qb && !P[e.b].ai.runner) this.qbHit = sim.t; break;
       case 'impact': case 'named': this.blow(e, sim); break;
-      case 'sack': { const o = p.offTeam, n = this.sacks[o]++, by = P[e.by], m = (this.sackBy.get(e.by) || 0) + 1; this.sackBy.set(e.by, m); S.sacked = [m >= 2 && 'sackMan', e.yards <= -8 && 'sackBig', n && 'sackMore', 'sack'].some((k) => k && this.shout(k, 0.05, 1.4)); break; }
+      case 'sack': { const o = p.offTeam, n = this.sacks[o]++, by = P[e.by], m = (this.sackBy.get(e.by) || 0) + 1; this.sackBy.set(e.by, m); for (const k of [m >= 2 && 'sackMan', e.yards <= -8 && 'sackBig', n && 'sackMore', 'sack']) if (k && (S.sacked = this.shout(k, 0.05, 1.4))) break; S.till = this.b.t + (S.sacked || 0); if (S.blow) this.shout(SHOUT[S.blow] ? S.blow : 'hit', (S.sacked || 0) + 0.1, 1.2); break; }
       case 'touchdown': this.touchdown(e, sim); break;
       case 'safety': this.shout('safety', 0.1, 1.5); break;
       case 'blocked': this.shout('block', 0.05, 1); break;
@@ -167,9 +168,10 @@ export class Aloud {
   }
   /** Somebody was hit so that it has a name. */
   blow(e, sim) {
-    const S = this.saw, on = sim.players[e.on], ball = on.hasBall || on.id === sim.play.qb; if (e.type === 'impact') { if (!/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) && e.big > S.big) { S.big = e.big; S.solid = /Big hit|Decleater/.test(e.name); } if (!ball && e.big < 0.5) return; }
+    const S = this.saw, on = sim.players[e.on], ball = on.hasBall || on.id === sim.play.qb; if (on.id === sim.play.qb && on.hasBall && !on.ai.runner && !S.sacked) { if (e.type === 'named' || e.big >= 0.35 && !/Truck|Stiff arm|Stood up/.test(e.name)) S.blow = e.name; return; } // (the passer goes down: the sack is the news, and how he was hit comes behind it)
+    if (e.type === 'impact') { if (!/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) && e.big > S.big) { S.big = e.big; S.solid = /Big hit|Decleater/.test(e.name); } if (!ball && e.big < 0.5) return; }
     if (e.name === 'Stood up') { this.shout('wall', 0.15); return; } if (/Truck|Stiff arm|Hurdled|Ankles|Pancake/.test(e.name) || e.type === 'impact' && (e.big < 0.3 || e.big < 0.45 && this.b.rnd() < 0.5)) return;
-    if (S.hit && e.type !== 'named') return; const wait = Math.max(0.16, (S.hit || 0) - this.b.t + 0.05), end = this.shout(SHOUT[e.name] ? e.name : 'hit', wait, 0.9) || this.shout(S.solid && this.b.rnd() < 0.3 ? 'chest' : 'hit', wait, 0.9); if (end) S.hit = this.b.t + end; // (a hit that gets a better name in the air: he finishes the first sentence)
+    if (S.till && e.type !== 'named') return; const wait = Math.max(0.16, (S.till || 0) - this.b.t + 0.05), end = this.shout(SHOUT[e.name] ? e.name : 'hit', wait, 0.9) || this.shout(S.solid && this.b.rnd() < 0.3 ? 'chest' : 'hit', wait, 0.9); if (end) S.till = this.b.t + end; // (a hit that gets a better name in the air: he finishes the first sentence)
   }
   touchdown(e, sim) {
     const p = sim.play, g = sim.game, w = this.b.watch, T = sim.teams[e.team], me = sim.players[e.by], S = this.saw; if (S.td) return; S.td = true;
@@ -177,12 +179,12 @@ export class Aloud {
     const kind = !own ? (w.picked ? 'tdPick' : 'tdBack') : w.caught && p.t - w.caught.t < 0.6 ? (w.caught.sep > 4 ? 'tdFree' : 'tdCatch') : y < 4 ? (me.act?.name === 'dive' ? 'tdOver' : 'tdPush') : w.contact === null && y < 15 ? 'tdWalk' : run && !p.thrown ? 'tdRun' : 'tdAny';
     const line = this.pick(own && this.b.rnd() < 0.5 ? L(kind) : [city, nick]) || this.pick([...L(kind), city, nick]) || (n > 1 && this.pick(L('tdMore'))) || this.pick(L('tdAny')); this.say('A', line, 3.95, 0.02, 2);
     const d = g.score[e.team] + 6 - g.score[1 - e.team]; S.state = d === 0 ? 'And that ties the game!' : d > 0 && d <= 6 && g.score[1 - e.team] > 0 ? 'And they take the lead!' : d >= 21 ? 'They are running away with it!' : ''; // (the points are written down a moment later)
-    const who = this.name(me, '!', 99); if (who && line && !S.named) { this.say('A', [who], 3.2, this.seconds(line) + 0.1, 1.5); S.named = true; }
+    const who = this.name(me, '!', 99); if (who && line && !S.named) { this.say('A', [who], 3.9, this.seconds(line) + 0.1, 1.5); S.named = true; }
   }
   /** Every tick of a live play: a man in the open, and the marks he passes. */
   runs(sim) {
     if (this.later && sim.t >= this.later.at) { const f = this.later.f; this.later = null; f(); }
-    const p = sim.play, S = this.saw, c = sim.carrier(), w = this.b.watch; if (!c) return; if (!c.ai.runner) { if (!p.special && !p.thrown && p.t > 1.6 && (p.pressure || 0) > 0.8 && !S.rushed) { S.rushed = true; if (this.b.rnd() < 0.5) this.shout('rush'); } return; }
+    const p = sim.play, S = this.saw, c = sim.carrier(), w = this.b.watch; if (!c) return; if (!c.ai.runner) { if (!p.special && !p.thrown && p.t > 1.6 && (p.pressure || 0) > 0.6 && !S.rushed) { S.rushed = true; if (this.b.rnd() < 0.5) this.shout('rush'); } return; }
     const own = c.team === p.offTeam, d = own ? p.dir : -p.dir, gain = own ? (c.p.z - p.losZ) * d / YD : p.special ? 0 : 99, left = 50 - c.p.z * d / YD, v = c.v.z * d / YD, wide = Math.abs(c.p.x);
     if (c.id === p.qb && !p.thrown && p.off?.kind === 'pass' && v > 3 && !p.special) this.shout('runs', 0.1);
     let ahead = 0, close = 99; for (const q of sim.players) { if (q.team === c.team || q.state !== 'up') continue; const z = (q.p.z - c.p.z) * d; close = Math.min(close, Math.hypot(q.p.x - c.p.x, z)); if (z > -1.6) ahead++; }
@@ -196,7 +198,7 @@ export class Aloud {
   told(e, sim) {
     const T = sim.teams[e.team], x = (l, d = 0.1) => this.say('A', this.pick(l.map((c) => [c])), 3.8, d, 1.2); if (e.td) { this.tds[e.team]++; x([`Touchdown, ${T.city}!`, `Touchdown, ${T.nick}!`]) || x(["He's in! Touchdown!", 'Another touchdown!']); }
     else if (e.good !== undefined) e.how === 'try' ? e.good && this.b.rnd() < 0.5 && x(['The extra point is good.', 'The kick is good.']) : x(e.good ? ['And the field goal is good.', 'And it is good!'] : ['No good! He missed it!', 'It is no good!']);
-    else if (e.how === 'int') x(['Intercepted!', 'Interception! What a play by the defense!']); else if (e.how === 'fumble') x(['Fumble! The ball is out!', 'The ball is loose!']); else if (e.how === 'sack' && this.b.rnd() < 0.6) x(['Sacked! Down he goes!', 'They got him! What a rush!', 'He goes down.']); else if (e.how === 'punt') x(['They will kick it away.', "Here's the punt."]);
+    else if (e.how === 'int') x(['Intercepted!', 'Interception! What a play by the defense!']); else if (e.how === 'fumble') x(['Fumble! The ball is out!', 'The ball is loose!']); else if (e.how === 'sack' && this.b.rnd() < 0.6) x(['Sacked! Down he goes!', 'They got him! What a rush!', 'He goes down.']); else if (e.how === 'punt') this.say('A', this.pick([['They will kick it away.'], ["Here's the punt."]]), 3.2, 0.1, 1.2);
   }
 
   // ---- when the ball is dead ------------------------------------------------------------------------------------------------
@@ -213,20 +215,26 @@ export class Aloud {
   missed(sim, c) { const e = c.to, b = sim.ball.p; if (!c.inc || !e) return ''; const x = b.x - e.p.x, z = b.z - e.p.z, D = Math.hypot(x, z), v = Math.hypot(e.v.x, e.v.z) || 1, along = (x * e.v.x + z * e.v.z) / v; return D < 1.3 ? 'near' : D > 5.5 ? 'wide' : along > 1.2 ? 'long' : along < -1 ? 'behind' : ''; }
   /** They line up: down and distance, when it says something, in the time there is. */
   lineUp(sim, room) {
-    const g = sim.game, p = sim.play, b = this.b, k = p.special?.kind; if (g.trying === null && (k === 'fieldgoal' || k === 'punt')) this.say('A', this.pick([[k === 'punt' ? 'They will kick it away.' : 'They will try the field goal.']], room), 1, 0.05, 1.5); if (k || p.quick || g.trying !== null) return; const n = Math.max(1, Math.round(g.toGoYards())), goal = Math.abs(g.first) >= 45.7, late = g.quarter >= 4 && Math.abs(g.score[0] - g.score[1]) <= 8 && g.clock < sim.settings.quarterLen * 0.4;
+    const g = sim.game, p = sim.play, b = this.b, k = p.special?.kind; if (!g.box.plays.length) { b.driveSeen = g.drive; return; } if (g.trying === null && (k === 'fieldgoal' || k === 'punt')) this.say('A', this.pick([[k === 'punt' ? 'They will kick it away.' : 'They will try the field goal.']], room), 1, 0.05, 1.5); if (k || p.quick || g.trying !== null) return; const n = Math.max(1, Math.round(g.toGoYards())), goal = Math.abs(g.first) >= 45.7, late = g.quarter >= 4 && Math.abs(g.score[0] - g.score[1]) <= 8 && g.clock < sim.settings.quarterLen * 0.4;
     if (g.drive && g.drive !== b.driveSeen) { b.driveSeen = g.drive; const T = sim.teams[p.offTeam], d = g.score[p.offTeam] - g.score[1 - p.offTeam]; if (!this.saw.over && b.rnd() < 0.75) this.say('A', this.pick([[`${T.city} takes over.`], [`${T.city} football.`], ['The offense takes the field.'], ['Back to work.'], g.box.plays.length > 1 && ['Here we go.'], d === 0 && g.score[0] > 0 && ['We are all tied up.'], d && Math.abs(d) <= 8 && g.quarter >= 3 && ['It is a one-score game.'], d <= -10 && ['They have some work to do.']], room), 1, 0.1, 1.5); return; }
     if (g.down === 4) { const s = this.say('A', this.pick([["They're going for it! Fourth down!"], ['They are going to go for it.'], goal && ['Fourth and goal.']], room), 1, 0.05, 1.5); if (s && b.rnd() < 0.5) this.say('B', this.pick([['I love the call. Go get it.']], room - s), 1, s + 0.15, 1); return; }
     if (late && b.rnd() < 0.3 && this.say('B', this.pick([['Here is where you find out who wants it.'], ['One play. That is all it takes.']], room), 1, 0.05, 1.5)) return;
     if (g.down === 3 && p.offTeam === 1 && g.quarter >= 2 && b.rnd() < 0.35 && this.say('A', this.pick([['Listen to this crowd!'], ['This place is going crazy!'], ['They need a stop here.']], room), 1, 0.05, 1.5)) return; if (g.down === 3 && p.offTeam === 1 && this.used.has('Listen to this crowd!') && b.rnd() < 0.3 && this.say('B', this.pick([['This crowd is into it now.']], room), 1, 0.05, 1.5)) return;
     if (b.rnd() > [0, goal ? 0.95 : 0.12, 0.5, 0.95][g.down]) return; this.say('A', this.pick([[`${NTH[g.down]} and ${goal ? 'goal' : num(n)}.`]], room) || this.pick([g.down === 3 && n > 7 && ['Third and long.'], g.down === 3 && n < 3 && ['Third and short.'], g.down === 3 && late && g.score[p.offTeam] < g.score[1 - p.offTeam] && ['They need this one.'], g.down === 3 && ['A big down coming up.'], g.down === 3 && ['Third down coming up.']], room), 1, 0.05, 1.2);
   }
+  /** The greeting, sentence by sentence: an early snap falls between two of them and not into one. */
+  open(sim) {
+    const { time = 'night', weather } = this.b.sky, night = time !== 'day', a = this.say('A', this.pick([[`Welcome to ${sim.teams[0].city}, everybody.`], this.b.said.size && ['Hello again, everybody, and welcome to the game.']]), 2, 0.6, 5); if (!a) return;
+    const b = this.say('A', this.pick(weather === 'rain' ? [['The rain is coming down, and we are playing football.']] : weather === 'snow' ? [['Snow is falling, and nobody here wants to go home.']] : [[night ? 'What a night for football.' : 'What a day for football.'], night && ['It is a beautiful night for football.']]), 1.5, a + 0.2, 3);
+    this.say('B', this.pick([['I have been looking forward to this one all week.'], night && ['Whoever hits harder tonight is going to win this game.']]), 1, (b || a) + 0.3, 3);
+  }
   /** Beginnings and ends. */
   scene(name, sim) {
-    const g = sim.game, { time = 'night', weather } = this.b.sky, night = time !== 'day', sky = weather === 'rain' ? 'The rain is coming down, and we are playing football.' : weather === 'snow' ? 'Snow is falling, and nobody here wants to go home.' : '', [h, a] = g.score, close = Math.abs(h - a) <= 8, all = {
-      open: [`Welcome to ${sim.teams[0].city}, everybody.`, 'Hello again, everybody, and welcome to the game.'].flatMap((hi) => (sky ? [[hi, sky]] : [[hi, night ? 'What a night for football.' : 'What a day for football.'], night && [hi, 'It is a beautiful night for football.']])), half: [["That's halftime."]], two: [['Two minutes to go.']], timeout: [['Timeout on the field.']], ot: [['Overtime! We are going to overtime!']],
+    const g = sim.game, [h, a] = g.score, close = Math.abs(h - a) <= 8; if (name === 'open') return this.open(sim); const all = {
+      half: [["That's halftime."]], two: [['Two minutes to go.']], timeout: [['Timeout on the field.']], ot: [['Overtime! We are going to overtime!']],
       quarter: [[g.quarter >= 3 ? "That's the end of the third quarter." : "That's the end of the first quarter."]],
       final: [close && g.quarter > 4 && h !== a ? ['And they win it! They win it!'] : ["That's it! It's all over!", ...(close ? ['What a football game!'] : [])], close ? ['What a finish.', "That's the ball game."] : ["That's the ball game.", 'And that will do it.']],
-    }[name]; if (!all) return; if (name === 'final') this.b.queue = this.b.queue.filter((q) => q.pri > 3); const s = this.say('A', this.pick(all), 2, name === 'open' ? 0.8 : 0.5, 5); if (name === 'open' && s) this.say('B', this.pick([['I have been looking forward to this one all week.'], night && ['Whoever hits harder tonight is going to win this game.']]), 1, s + 0.3, 3); if (name === 'final' && s) this.say('B', this.pick([h > a && !close && ["That's going to be a long ride home."], ['The better team won today.']]), 1, s + 0.3, 5);
+    }[name]; if (!all) return; if (name === 'final') this.b.queue = this.b.queue.filter((q) => q.pri > 3); const s = this.say('A', this.pick(all), 2, 0.5, 5); if (name === 'final' && s) this.say('B', this.pick([h > a && !close && ["That's going to be a long ride home."], ['The better team won today.']]), 1, s + 0.3, 5);
   }
 }
 export { SHOUT, CALLS, REASONS, MARKS };

@@ -31,7 +31,7 @@ export function createTalk({ audio = null, parent = document.body, seed = 1 } = 
   const shut = () => { token++; if (live) audio?.hush?.(); live = false; busy = 0; now = null; keep = null; try { host?.stop?.(); } catch { /* gone */ } try { if (synth && (synth.speaking || synth.pending)) synth.cancel(); } catch { /* gone */ } audio?.speech?.(0); };
 
   function speak(it) {
-    const own = it.clips ? audio.say(it.clips, it.clips.map((c) => GAP[c.at(-1)] || 0.1), it.pri > 3.85 ? 1.35 : 1) : 0; // (a touchdown or a fumble has to get over the roar)
+    const own = it.clips ? audio.say(it.clips, it.clips.map((c) => GAP[c.at(-1)] || 0.1)) : 0;
     const id = ++token, len = own || saying(it.text), fast = it.pri > 2; now = it; gone = false; busy = it.pri; until = t + len + (own ? 0.12 : 0); live = own > 0; const loud = !live && !it.clips && spare() && mode === 'voice' && level > 0.01 && woken && t >= rest && !denied && (!host || heard);
     if (live || loud) caption.hide(); else caption.show(it.text, it.who, len + 1.1); if (live) return; // who hears it need not read it
     if (loud && host) {

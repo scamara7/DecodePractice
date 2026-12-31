@@ -67,7 +67,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
   const mast = node('Gain', { gain: 0.8 }, bus.voices), slap = node('BiquadFilter', { type: 'lowpass', frequency: 2300 }, mast), mic = horn(260, 4300, mast); mic.connect(node('Gain', { gain: 0.5 }, room));
   for (const [s, g, p] of [[0.137, 0.42, -0.7], [0.231, 0.36, 0.75], [0.364, 0.22, -0.5], [0.523, 0.13, 0.5]]) { const d = ctx.createDelay(1); d.delayTime.value = s; mic.connect(d); d.connect(node('Gain', { gain: g }, panner(p, slap))); }
   // the booth: a headset close to the mouth. Rumble off, words forward, one hand on the fader
-  const mouth = node('Gain', { gain: 0.8 }, node('BiquadFilter', { type: 'highpass', frequency: 85, Q: 0.6 }, node('BiquadFilter', { type: 'peaking', frequency: 3100, Q: 0.8, gain: 2.5 }, comp(-24, 3, 0.004, 0.16, 8, node('Gain', { gain: 1 }, sum)))));
+  const lead = node('Gain', { gain: 1 }, sum), mouth = node('Gain', { gain: 0.8 }, node('BiquadFilter', { type: 'highpass', frequency: 85, Q: 0.6 }, node('BiquadFilter', { type: 'peaking', frequency: 3100, Q: 0.8, gain: 2.5 }, comp(-24, 3, 0.004, 0.16, 8, lead))));
 
   const sprites = {}, live = [], held = new Map(); let beds = null, tune = null, talking = 0, shutTill = -1;
   const loading = Promise.all(FILES.map((n) => sprite(ctx, n).then((s) => { sprites[n] = s; if (n === 'beds') makeBeds(); }, (e) => console.warn('sound', n, e && e.message))));
@@ -93,7 +93,8 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
     t(o, t) { talking = t + o.s; for (const [g, low] of [[under.gain, o.d || 0.56], [beside.gain, 1.5]]) { const up = low > 1 ? 1.9 : 1; g.cancelScheduledValues(t); g.setTargetAtTime(o.s ? low : up, t, o.s ? 0.09 : 0.35); if (o.s) g.setTargetAtTime(up, talking, 0.45); } },
     s(o, t) {
       const parts = o.c.map((k) => reel.buffer(ctx, k)); // decoding a sentence takes a few hundredths of a second: live it starts that much later, from a tape it is there already
-      const go = (list) => { let at = Math.max(t, ctx.currentTime + 0.005); const first = at; const dest = o.b === 'horn' ? mic : mouth; list.forEach((p, i) => { if (!p) return; const n = ctx.createBufferSource(), g = node('Gain', { gain: 0 }, dest), e = at + p.d; n.buffer = p.b; n.connect(g); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(o.v ?? 1, at + 0.006); g.gain.setValueAtTime(o.v ?? 1, e - 0.012); g.gain.linearRampToValueAtTime(0, e); n.start(at, p.at, p.d + 0.01); const v = { n, g, rank: 9, until: e }; said.push(v); at = e + (o.g?.[i] || 0); }); return first; };
+      const go = (list) => { let at = Math.max(t, ctx.currentTime + 0.005); const first = at, high = o.b === 'horn', v0 = high ? o.v ?? 1 : 1; if (!high) lead.gain.setValueAtTime(o.v ?? 1, at); // (behind his compressor, which would take half of it away again)
+        list.forEach((p, i) => { if (!p) return; const n = ctx.createBufferSource(), g = node('Gain', { gain: 0 }, high ? mic : mouth), e = at + p.d; n.buffer = p.b; n.connect(g); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v0, at + 0.006); g.gain.setValueAtTime(v0, e - 0.012); g.gain.linearRampToValueAtTime(0, e); n.start(at, p.at, p.d + 0.01); const v = { n, g, rank: 9, until: e }; said.push(v); at = e + (o.g?.[i] || 0); }); return first; };
       if (o.b !== 'horn') hush(t); const said = o.b === 'horn' ? [] : mouthful, turn = ++turns; pending = Promise.all(parts).then((l) => { if (o.b === 'horn' || turn >= cutAt) go(l); }, () => {});
     },
     x(o, t) { hush(t, 0.16); }, // be quiet now: he trails off

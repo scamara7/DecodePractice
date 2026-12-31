@@ -73,7 +73,7 @@ export class Booth {
   onPhase(sim) {
     const g = sim.game;
     if (g.phase === 'live') { const o = sim.play.offTeam; if (this.linedAt >= 0 && !sim.play.special) this.room[o] = this.room[o] * 0.5 + Math.min(6, this.t - this.linedAt) * 0.5; this.linedAt = -1; if (this.done && (!this.watch.snap || this.watch.snap.t < sim.t - 0.05)) this.watch.start(sim); this.done = false; this.drop(this.aloud ? 3 : 1); this.live.deep = this.live.open = this.live.gone = this.live.ret = false; }
-    else if (!this.opened && g.phase !== 'final') { if (g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
+    else if (!this.opened && g.phase !== 'final') { if (this.aloud || g.box.plays.length === 0) this.open(sim); this.opened = true; } else if (g.phase === 'presnap') { this.turnPage(); if (this.whistleAt >= 0 && sim.settings.user != null) this.pace = Math.min(this.pace, 12) * 0.6 + (this.t - this.whistleAt) * 0.4; this.whistleAt = -1; this.linedAt = this.t; this.before(sim); } else if (g.phase === 'final' && !this.closed) this.close(sim);
   }
   open(sim) {
     this.opened = true; if (this.aloud) return this.aloud.scene('open', sim); const [h, a] = sim.teams, men = rosterOf(h).men, star = men.reduce((b, m) => (/QB|HB|WR|TE|DE|MLB|CB/.test(m.pos) && overall(m) > overall(b) ? m : b), men[0]), night = (this.sky.time || 'night') !== 'day';

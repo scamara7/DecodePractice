@@ -135,7 +135,7 @@ export class Aloud {
 
   // ---- while the ball is live ---------------------------------------------------------------------------------------------
   event(e, sim) {
-    const P = sim.players, p = sim.play, g = sim.game, w = this.b.watch, S = this.saw, live = g.phase === 'live' || e.type === 'touchdown' || e.type === 'sack' || e.type === 'fieldgoal' || e.type === 'safety', rnd = () => this.b.rnd();
+    const P = sim.players, p = sim.play, g = sim.game, w = this.b.watch, S = this.saw, live = g.phase === 'live' || this.b.phase === 'live' /* (what happens with the whistle itself counts too: he picks it off and is down) */ || e.type === 'touchdown' || e.type === 'sack' || e.type === 'fieldgoal' || e.type === 'safety', rnd = () => this.b.rnd();
     if (e.type === 'snap') { this.play(); return; } if (e.type === 'paper') return this.told(e, sim); if (e.type === 'flag') { if (!this.saw.flag) this.saw.flag = this.say('A', this.pick([['There is a flag on the play.'], ['Flag down.'], ['We have a flag on the field.'], ["And there's a flag."]]), 3.05, 0.5, 3); return; } if (!live) return;
     switch (e.type) {
       case 'throw': {
@@ -146,7 +146,7 @@ export class Aloud {
       case 'breakup': this.shout('broken', 0.1, 0.8); break;
       case 'intercept': { const t = w.throwing; this.shout(t && t.sep < 1.2 && !e.contested ? 'intEasy' : 'int', 0.05, 1) || this.shout('int', 0.05, 1); S.int = sim.t; break; }
       case 'muff': S.lost = P[e.by].team; break;
-      case 'fumble': S.lost = P[e.by].team; this.shout('out', 0.05, 1); this.later = { at: sim.t + 1.4, f: () => sim.ball.state === 'loose' && this.shout('scramble') }; break;
+      case 'fumble': S.lost = P[e.by].team; this.shout('out', 0.05, 1) || this.shout('scramble', 0.05, 1); this.later = { at: sim.t + 1.4, f: () => sim.ball.state === 'loose' && this.shout('scramble') }; break;
       case 'recover': { const t = P[e.by].team, o = !p.special && S.lost === p.offTeam; if (S.lost === undefined) break; if (t !== S.lost) this.shout(o ? 'theirs' : 'change', 0.15, 1.6); else if (o) this.shout('ours', 0.15, 1.6); break; } // (a kick or an interception that is dropped: neither the offense nor the defense, and only a turnover if the others get it)
       case 'miss': { const c = sim.carrier(); if (c && c.id === p.qb && !c.ai.runner && !p.thrown) this.shout('escapes', 0.25, 0.4); break; }
       case 'stiffarm': this.armAt = sim.t; break;
@@ -197,8 +197,8 @@ export class Aloud {
   /** A drive that is only told: how it came out, in the seconds it takes to read. */
   told(e, sim) {
     const T = sim.teams[e.team], x = (l, d = 0.1) => this.say('A', this.pick(l.map((c) => [c])), 3.8, d, 1.2); if (e.td) { this.tds[e.team]++; x([`Touchdown, ${T.city}!`, `Touchdown, ${T.nick}!`]) || x(["He's in! Touchdown!", 'Another touchdown!']); }
-    else if (e.good !== undefined) e.how === 'try' ? e.good && this.b.rnd() < 0.5 && x(['The extra point is good.', 'The kick is good.']) : x(e.good ? ['And the field goal is good.', 'And it is good!'] : ['No good! He missed it!', 'It is no good!']);
-    else if (e.how === 'int') x(['Intercepted!', 'Interception! What a play by the defense!']); else if (e.how === 'fumble') x(['Fumble! The ball is out!', 'The ball is loose!']); else if (e.how === 'sack' && this.b.rnd() < 0.6) x(['Sacked! Down he goes!', 'They got him! What a rush!', 'He goes down.']); else if (e.how === 'punt') this.say('A', this.pick([['They will kick it away.'], ["Here's the punt."]]), 3.2, 0.1, 1.2);
+    else if (e.good !== undefined) e.how === 'try' ? e.good && this.b.rnd() < 0.5 && x(['The extra point is good.', 'The kick is good.']) : e.good ? x(['And the field goal is good.']) || x(['And it is good!']) : x(['No good! He missed it!', 'It is no good!']);
+    else if (e.how === 'int') x(['Intercepted!', 'Interception! What a play by the defense!']); else if (e.how === 'fumble') x(['Fumble! The ball is out!', 'The ball is loose!']); else if (e.how === 'punt') { this.b.queue = this.b.queue.filter((q) => q.who !== 'A' || q.pri > 3); this.say('A', this.pick([['They will kick it away.'], ["Here's the punt."]]), 3.2, 0.1, 1.2); } // (why the play failed is of no interest once he kicks)
   }
 
   // ---- when the ball is dead ------------------------------------------------------------------------------------------------
@@ -224,6 +224,10 @@ export class Aloud {
   }
   /** The greeting, sentence by sentence: an early snap falls between two of them and not into one. */
   open(sim) {
+    const g = sim.game, d = g.score[g.possession] - g.score[1 - g.possession], some = g.score[0] + g.score[1] > 0; if (g.quarter > 1 || some || g.box.plays.length) { // a story that begins in the middle, or goes on where he left it: how it stands, and what it is about
+      const t = this.say('A', this.pick([some && !d && ['We are all tied up.'], d && Math.abs(d) <= 8 && ['It is a one-score game.']]) || this.pick([['Back to work.']]), 2, 0.6, 5);
+      if (t) this.say('B', this.pick([g.quarter > 3 && d > 0 && ['Protect the football. That is all you have to do.'], g.quarter > 3 && d < 0 && g.clock < 100 && ['The clock is their enemy now.']]) || g.quarter > 3 && this.pick([['Here is where you find out who wants it.'], d <= 0 && d >= -8 && ['One play. That is all it takes.']]), 1, t + 0.3, 3); return;
+    }
     const { time = 'night', weather } = this.b.sky, night = time !== 'day', a = this.say('A', this.pick([[`Welcome to ${sim.teams[0].city}, everybody.`], this.b.said.size && ['Hello again, everybody, and welcome to the game.']]), 2, 0.6, 5); if (!a) return;
     const b = this.say('A', this.pick(weather === 'rain' ? [['The rain is coming down, and we are playing football.']] : weather === 'snow' ? [['Snow is falling, and nobody here wants to go home.']] : [[night ? 'What a night for football.' : 'What a day for football.'], night && ['It is a beautiful night for football.']]), 1.5, a + 0.2, 3);
     this.say('B', this.pick([['I have been looking forward to this one all week.'], night && ['Whoever hits harder tonight is going to win this game.']]), 1, (b || a) + 0.3, 3);
@@ -234,7 +238,7 @@ export class Aloud {
       half: [["That's halftime."]], two: [['Two minutes to go.']], timeout: [['Timeout on the field.']], ot: [['Overtime! We are going to overtime!']],
       quarter: [[g.quarter >= 3 ? "That's the end of the third quarter." : "That's the end of the first quarter."]],
       final: [close && g.quarter > 4 && h !== a ? ['And they win it! They win it!'] : ["That's it! It's all over!", ...(close ? ['What a football game!'] : [])], close ? ['What a finish.', "That's the ball game."] : ["That's the ball game.", 'And that will do it.']],
-    }[name]; if (!all) return; if (name === 'final') this.b.queue = this.b.queue.filter((q) => q.pri > 3); const s = this.say('A', this.pick(all), 2, 0.5, 5); if (name === 'final' && s) this.say('B', this.pick([h > a && !close && ["That's going to be a long ride home."], ['The better team won today.']]), 1, s + 0.3, 5);
+    }[name]; if (!all) return; if (name === 'final') this.b.queue = this.b.queue.filter((q) => q.pri > 3); const s = this.say('A', this.pick(all), 2, 0.5, 5); if (name === 'final' && s) this.say('B', this.pick([h > a && !close && ["That's going to be a long ride home."], h !== a && ['The better team won today.']]), 1, s + 0.3, 5);
   }
 }
 export { SHOUT, CALLS, REASONS, MARKS };

@@ -11,7 +11,7 @@ import { MARK, BANK, VOICES } from './bank.js';
 const MANY = 26;                  // sounds at once, beds not counted: enough for a pile, few enough for a phone
 const TRIM = { crowd: 0.86, hits: 1.5, field: 1.05, voices: 1.0, music: 0.72, ui: 0.6 };   // balance at equal slider settings
 const BUSES = Object.keys(TRIM), url = (f) => new URL(`../../assets/audio/${f}`, import.meta.url);
-export const FILES = ['field', 'crowd', 'beds', 'theme', 'band', 'house', 'men'].filter((n) => BANK[n]);
+export const FILES = ['house', 'field', 'crowd', 'beds', 'theme', 'band', 'men'].filter((n) => BANK[n]);
 
 // ---------------------------------------------------------------- files
 const bytes = new Map();
@@ -70,7 +70,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
   const lead = node('Gain', { gain: 1 }, sum), mouth = node('Gain', { gain: 0.8 }, node('BiquadFilter', { type: 'highpass', frequency: 85, Q: 0.6 }, node('BiquadFilter', { type: 'peaking', frequency: 3100, Q: 0.8, gain: 2.5 }, comp(-24, 3, 0.004, 0.16, 8, lead))));
 
   const sprites = {}, live = [], held = new Map(); let beds = null, tune = null, talking = 0, shutTill = -1;
-  const loading = Promise.all(FILES.map((n) => sprite(ctx, n).then((s) => { sprites[n] = s; if (n === 'beds') makeBeds(); }, (e) => console.warn('sound', n, e && e.message))));
+  const coming = {}, loading = Promise.all(FILES.map((n) => (coming[n] = sprite(ctx, n).then((s) => { sprites[n] = s; if (n === 'beds') makeBeds(); }, (e) => console.warn('sound', n, e && e.message)))));
   /** Three beds that never end, each playing three times at different places of the loop: mono files, a wide stadium. */
   const levels = { quiet: node('Gain', { gain: 0 }, bus.crowd), charged: node('Gain', { gain: 0 }, bus.crowd), roar: node('Gain', { gain: 0 }, bus.crowd) }, tone = {}; for (const k in levels) tone[k] = node('BiquadFilter', { type: 'lowpass', frequency: 6000, Q: 0.3 }, levels[k]);
   function makeBeds() {
@@ -99,7 +99,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
     },
     x(o, t) { hush(t, 0.16); }, // be quiet now: he trails off
     m(o, t) { if (!o.on && tune) { const g = tune.g.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.35); for (const n of tune.n) try { n.stop(t + 2.2); } catch { /* over */ } tune = null; } else if (o.on && !tune) { const g = node('Gain', { gain: 0 }, bus.music); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(1, t + 0.6); tune = { g, n: [], next: t + 0.12, part: 0 }; } },
-    u(o, t) { const c = BANK.house?.[o.n] ? o.n : 'move'; play.p({ f: 'house', c, i: 0, g: c === 'move' ? 0.5 : 0.85, b: 'ui', q: 3 }, t); },
+    u(o, t) { const c = BANK.house?.[o.n] ? o.n : 'move', go = () => play.p({ f: 'house', c, i: 0, g: c === 'move' ? 0.5 : 0.85, b: 'ui', q: 3 }, Math.max(t, ctx.currentTime)); if (sprites.house) go(); else coming.house?.then(() => { if (ctx.currentTime - t < 0.8) go(); }); }, // the first press of all wakes the sound up, and is heard all the same
     v(o, t) { const s = o.now ? 0.001 : 0.03; out.gain.setTargetAtTime(o.master ?? 1, t, s); for (const k of BUSES) bus[k].gain.setTargetAtTime((o[k] ?? 0.8) * TRIM[k], t, s); bus.front.gain.setTargetAtTime((o.crowd ?? 0.8) * TRIM.crowd, t, s); mouth.gain.setTargetAtTime(o.booth ?? 0.8, t, s); },
   };
   let mouthful = [], turns = 0, cutAt = 0, pending = null;

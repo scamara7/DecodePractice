@@ -3,7 +3,7 @@
 // k = its kind and, on a tape, at = its second; desk.cue(c, t) plays it at time t of the audio clock:
 //   p  one sound: f file, c clip, i which of them, g loudness, p left/right, r speed, b bus, w wait, q rank, far, loop, id, skip
 //   f  change a sound that is still going: id, g new loudness, s seconds, end = stop after it      l  a slow level: n, v, now
-//   d  everything behind the field steps back for an instant: d depth, h hold, b back, o as if you covered your ears     t  somebody talks for s seconds
+//   d  everything behind the field steps back for an instant: d depth, h hold, b back, o as if you covered your ears     t  somebody talks for s seconds, d what is left of the rest
 //   s  a sentence out of recorded parts: c clips, g pauses between them, v loudness, b booth or horn
 //   m  the theme of the menus on or off     u  a click of the interface     v  the volume sliders
 import { MARK, BANK, VOICES } from './bank.js';
@@ -90,7 +90,7 @@ export function createDesk(ctx, { reel = new Reel(), seed = 7 } = {}) {
     f(o, t) { const v = held.get(o.id); if (v) { fade(v, t, o.g || 0, o.s, o.end); if (o.end) held.delete(o.id); } },
     l(o, t) { for (const p of params[o.n]) if (o.now) { p.cancelScheduledValues(t); p.setValueAtTime(o.v, t); } else p.setTargetAtTime(o.v, t, o.s || 0.12); },
     d(o, t) { const g = dip.gain, f = ears.frequency; if (t < shutTill && !o.o) return; g.cancelScheduledValues(t); g.setTargetAtTime(1 - o.d, t, 0.006); g.setTargetAtTime(1, t + o.h, o.b); if (o.o) { shutTill = t + o.h; f.cancelScheduledValues(t); f.setTargetAtTime(380, t, 0.012); f.setTargetAtTime(20000, t + o.h, o.b * 1.4); } },
-    t(o, t) { talking = t + o.s; for (const [g, low] of [[under.gain, 0.56], [beside.gain, 1.5]]) { const up = low > 1 ? 1.9 : 1; g.cancelScheduledValues(t); g.setTargetAtTime(o.s ? low : up, t, o.s ? 0.09 : 0.35); if (o.s) g.setTargetAtTime(up, talking, 0.45); } },
+    t(o, t) { talking = t + o.s; for (const [g, low] of [[under.gain, o.d || 0.56], [beside.gain, 1.5]]) { const up = low > 1 ? 1.9 : 1; g.cancelScheduledValues(t); g.setTargetAtTime(o.s ? low : up, t, o.s ? 0.09 : 0.35); if (o.s) g.setTargetAtTime(up, talking, 0.45); } },
     s(o, t) {
       const parts = o.c.map((k) => reel.buffer(ctx, k)); // decoding a sentence takes a few hundredths of a second: live it starts that much later, from a tape it is there already
       const go = (list) => { let at = Math.max(t, ctx.currentTime + 0.005); const first = at; const dest = o.b === 'horn' ? mic : mouth; list.forEach((p, i) => { if (!p) return; const n = ctx.createBufferSource(), g = node('Gain', { gain: 0 }, dest), e = at + p.d; n.buffer = p.b; n.connect(g); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(o.v ?? 1, at + 0.006); g.gain.setValueAtTime(o.v ?? 1, e - 0.012); g.gain.linearRampToValueAtTime(0, e); n.start(at, p.at, p.d + 0.01); const v = { n, g, rank: 9, until: e }; said.push(v); at = e + (o.g?.[i] || 0); }); return first; };

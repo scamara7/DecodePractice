@@ -40,7 +40,7 @@ export function stakes(sim) {
   const mine = g.possession === u, d = g.score[u] - g.score[1 - u], tie = over ? 'keeps you in it' : 'ties it';
   const line = mine ? d < -8 ? `You need ${d < -16 ? 'three' : 'two'} scores.` : d === -8 ? `A touchdown and two points ${over ? 'keep you in it' : 'tie it'}.` : d === -7 ? `A touchdown ${tie}.` : d < -3 ? 'Only a touchdown wins it.' : d === -3 ? `A field goal ${tie}. A touchdown wins it.` : d < 0 ? 'A field goal wins it.' : d === 0 ? 'Any score wins it.' : d < 9 ? 'Keep the ball and it is over.' : ''
     : d > 0 && d < 9 ? 'One stop wins it.' : d === 0 ? 'Stop them here.' : d < 0 && d > -17 ? 'You need the ball back.' : '';
-  return line ? { type: 'strip', hot: true, team: u, title: over ? 'Overtime' : `${Math.floor(g.clock / 60)}:${String(Math.floor(g.clock % 60)).padStart(2, '0')} left`, line } : null;
+  return line ? { type: 'strip', hot: true, team: u, title: over ? 'Overtime' : sim.settings.quick ? 'Last minute' : 'Two minutes left', line } : null; // (how many seconds are left the bar above it says, and it goes on counting)
 }
 
 // ---- after the whistle --------------------------------------------------------------------------------------------

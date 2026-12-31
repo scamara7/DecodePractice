@@ -34,7 +34,7 @@ export function createCallSheet(env, bus) {
   const r = refs(el), called = textCell(go.lastElementChild), ready = classCell(go, 'show'), corner = classCell(go, 'low');
   const c = { was: htmlCell(r.was), hasWas: classCell(r.was, 'on'), tone: attrCell(r.was, 'data-tone'), tabs: htmlCell(r.tabs), hand: htmlCell(r.hand), leaf: htmlCell(r.leaf), show: classCell(el, 'show'), flip: classCell(r.flip, 'on'), side: attrCell(el, 'data-side'), many: classCell(el, 'many') };
   const tos = [...r.tos.children].map((e) => classCell(e, 'used'));
-  let sheet = null, sheetKey = '', groups = [], tab = 0, flip = false, leaf = 0, from = null, swiped = 0, spot = null, side = 'l', at = 0;
+  let sheet = null, sheetKey = '', groups = [], tab = 0, flip = false, leaf = 0, from = null, swiped = 0, spot = null, side = 'l', at = 0, came = 0;
   const leaves = () => Math.ceil(groups[tab].items.length / HAND);
 
   function build(m) {
@@ -74,7 +74,7 @@ export function createCallSheet(env, bus) {
 
   el.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !sheet || performance.now() - swiped < 350) return;
-    if (b.dataset.tab) group(+b.dataset.tab); else if (b.dataset.turn) turn(+b.dataset.turn); else if (b.dataset.sheet === 'flip') toggleFlip(); else if (b.dataset.play) call(b);
+    if (b.dataset.tab) group(+b.dataset.tab); else if (b.dataset.turn) turn(+b.dataset.turn); else if (b.dataset.sheet === 'flip') toggleFlip(); else if (b.dataset.play && !(env.went > came - 900 && performance.now() - came < 380)) call(b); // (a finger that was tapping on has not chosen the card that came up under it)
   });
   // One swipe over the cards is the next four.
   r.hand.addEventListener('pointerdown', (e) => { from = { x: e.clientX, y: e.clientY }; });
@@ -84,7 +84,7 @@ export function createCallSheet(env, bus) {
   function update(m, blocked) {
     const s = blocked ? null : m.playSheet;
     if (s) {
-      const key = `${s.side}|${s.groups.map((g) => g.plays.length).join()}|${(s.suggested || []).map((x) => x.id || x).join()}|${m.game.down}|${Math.round(m.game.toGo)}`;
+      if (!sheet) came = performance.now(); const key = `${s.side}|${s.groups.map((g) => g.plays.length).join()}|${(s.suggested || []).map((x) => x.id || x).join()}|${m.game.down}|${Math.round(m.game.toGo)}`;
       if (s !== sheet && (key !== sheetKey || !sheet)) { sheet = s; sheetKey = key; build(m); }
       sheet = s; was(m.last); tos.forEach((t, i) => t(i >= m.game.timeouts[m.userTeam ?? 0]));
     } else if (sheet) sheet = null;

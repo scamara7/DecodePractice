@@ -98,6 +98,7 @@
  {"id": "C21", "voice": "talk1", "after": "calm", "lines": ["Welcome to Salt Lake, everybody.", "Welcome to St. Louis, everybody.", "Welcome to Columbus, everybody."]},
  {"id": "C22", "voice": "talk1", "after": "calm", "lines": ["Welcome to Memphis, everybody.", "Welcome to Sacramento, everybody.", "It is a beautiful night for football."]},
  {"id": "C23", "voice": "talk1", "after": "calm", "lines": ["The rain is coming down, and we are playing football.", "Snow is falling, and nobody here wants to go home."]},
+ {"id": "C25", "voice": "talk1", "after": "calm", "lines": ["A loss of four.", "A loss of six.", "A loss of seven.", "A loss of eight."]},
  {"id": "M00", "voice": "talk2", "after": "calm", "lines": ["Bostwick.", "Palmetto.", "Whitaker.", "Castellano."]},
  {"id": "M01", "voice": "talk2", "after": "calm", "lines": ["Ellsworth.", "Quarles.", "Briscoe.", "Desrosiers."]},
  {"id": "M02", "voice": "talk2", "after": "calm", "lines": ["Idowu.", "Merrick.", "Sherwood.", "Birchfield."]},

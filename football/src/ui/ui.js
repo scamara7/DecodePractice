@@ -109,10 +109,16 @@ export function createUI(rootElement, bus) {
     const s = scope();
     if (s !== scopeWas) { scopeWas = s; if (!screens.open) { focus.reset(); if (s && env.device !== 'touch') focus.home(); } }
     // The controls have to know who owns the buttons this frame: a menu, or the man on the field.
-    if (api.menuOpen !== menuWas) { menuWas = api.menuOpen; bus.emit('menu', { open: menuWas }); }
+    const what = rest ? 'rest' : sheet.open && !screens.open && !env.why ? 'cards' : ''; if (api.menuOpen !== menuWas || what !== whatWas) { menuWas = api.menuOpen; whatWas = what; bus.emit('menu', { open: menuWas, what }); }
     bare(!!m.live && !menuWas && !root.classList.contains('mouse')); // a pointer that nobody moves does not stand in the picture while the ball is live
   }
-  let menuWas = null, scopeWas = null, alarm = '', still = 0;
+  let menuWas = null, whatWas = null, scopeWas = null, alarm = '';
+  // Something is only shown to him (m.rest), for how long already, of this kind and since he last pressed, and whether he has pressed on. In the first
+  // moment he may still be playing; from one press to the next there is no such moment. The sheet of the half has figures to be read.
+  let rest = '', since = 0, still = 0, went = false; const SEE = { half: 1.2, replay: 0.3 };
+  const resting = () => !!rest && still > (went ? 0.12 : model.may2 ? 0.6 : 0.45) && since > (SEE[rest] || 0);
+  /** On with it: whatever is running ends. */
+  const on = () => { went = true; still = 0; env.went = performance.now(); bus.emit('next', {}); };
   const bare = classCell(document.documentElement, 'bare');
   function draw(m, dt) {
     model = m;
@@ -132,7 +138,7 @@ export function createUI(rootElement, bus) {
     const menu = screens.open, inGame = m.screen === 'game' && !(menu && m.game.phase === 'final' && screens.name !== 'pause'); // (over the last picture of a game lie pages, not the controls)
     hudOn(inGame && !(menu && screens.covers));
     screens.update(m, dt);
-    if (!inGame) return;
+    if (!inGame) { rest = ''; return; }
 
     schooling(!!m.school); school.update(m, menu); mission.update(m, menu || !!m.film); const covered = menu || !!m.film || school.open || !!m.mission;
     hand(m.settings?.leftHanded ? 'left' : null); kick.update(m, covered || !!m.playSheet || !!m.result); kickAt(m.mode === 'kick' && m.kick ? m.kick.stage : null);
@@ -146,7 +152,7 @@ export function createUI(rootElement, bus) {
     controls.update(m, covered || !!m.playSheet || !!m.result || panels.open);
     pauseOn(!covered);
     if ((m.alarm || '') !== alarm) { alarm = m.alarm || ''; talk.alarm(alarm); }
-    still = (m.game.phase === 'dead' || m.game.phase === 'paper') && !covered && !m.choice && !m.school && !panels.modal ? still + dt : 0;
+    const now = menu || m.film || school.open || panels.modal ? '' : m.rest || ''; if (now !== rest) { if (!rest) { still = 0; went = false; } rest = now; since = 0; } still += dt; since += dt;
     const quiet = covered || !!m.playSheet || panels.open || !!m.result, how = m.settings?.hints || 'auto';
     const tip = tips.update({ at: m.school ? '' : m.at || '', mode: m.mode, live: !!m.live, play: m.lineup, how, device: env.device, badged: badged(env, m), pro: m.settings?.passing === 'pro' }, covered ? 0 : dt, quiet || talk.busy || spot.on), said = talk.update(dt, tip && !quiet ? words(tip.text) : '', covered);
     // Who has which place this moment. What is pinned to the field asks for room among them (src/ui/places.js).
@@ -196,13 +202,13 @@ export function createUI(rootElement, bus) {
     else if (name === 'timeout') bus.emit('timeout'); else if (name === 'giveback') bus.emit('giveBack'); else if (name === 'two') bus.emit('goForTwo');
     else if (name === 'film') bus.emit('film', { on: true });
     else if (name === 'replay') { env.why = false; bus.emit('replay'); }
-    else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else bus.emit('next', {}); }
+    else if (name === 'why') env.why = true; else if (name === 'next') { if (env.why) env.why = false; else on(); }
     else if (name === 'again') { const a = (env.why ? model?.last : model?.result)?.again; env.why = false; if (a) { bus.emit('sound', { name: 'select' }); bus.emit('again', a); } }
   }
   root.addEventListener('click', (e) => { const b = e.target.closest('[data-ui]'); if (b) command(b.dataset.ui); });
 
-  // After the whistle a finger anywhere on the grass means: go on. In the first moment it does not, for he may still be playing.
-  const onward = (e) => { if (still > 0.45 && !e.target.closest?.('button, .result, .panel, .air')) { still = 0; bus.emit('next', {}); } };
+  // While something is only shown, a finger anywhere means: go on.
+  const onward = (e) => { if (resting() && !e.target.closest?.('button, .panel')) on(); };
   addEventListener('pointerdown', onward, { passive: true });
   // The mouse brings out what only a mouse needs, and takes it away again.
   let mouse = 0; const moved = (e) => { if (e.pointerType !== 'mouse' || e.type === 'pointermove' && !e.movementX && !e.movementY) return; root.classList.add('mouse'); clearTimeout(mouse); if (!e.buttons) mouse = setTimeout(() => root.classList.remove('mouse'), 2200); };
@@ -235,10 +241,11 @@ export function createUI(rootElement, bus) {
     bus.on('hotRoute', () => tips.did('hotRoute')), bus.on('callPlay', () => tips.did('call')),
     bus.on('nav', ({ dir, btn }) => {
       if (btn && screens.press(btn)) return; // the page is waiting for a button
-      if (model?.two && !screens.open) { command(btn === 'Y' ? 'two' : 'next'); return; } // his touchdown is shown again: Y asks for two, everything else goes on
+      if (btn === 'Y' && model?.may2 && !screens.open) { command('two'); return; } // his touchdown, from the whistle on: Y asks for two
       // A button that is drawn on something does that, whatever has the mark. Everything else is walked to and confirmed.
       const own = btn && [...scope()?.querySelectorAll(`[data-pad~=${btn}]`) || []].find((e) => !e.disabled && e.offsetParent); if (own) { own.click(); return; }
       if (btn === 'LT' && !sheet.open && !screens.open && r.backB.classList.contains('show')) { r.backB.click(); return; } // (after a play of theirs, the same key as on the cards)
+      if (rest && !env.why && (btn ? btn !== 'START' : dir === 'ok' && !scope())) { if (resting()) on(); return; } // nothing asks him anything: every button goes on, except the one that stops the game
       if (sheet.open && sheet.nav(dir)) return;
       if (dir === 'ok') focus.press();
       else if (dir === 'back') back();
@@ -251,7 +258,7 @@ export function createUI(rootElement, bus) {
     else if (film.open) bus.emit('film', { on: false });
     else if (school.open) bus.emit('school', { act: 'leave' });
     else if (panels.open && !panels.modal) panels.close();
-    else if (env.why) env.why = false; else if (sheet.open) bus.emit('pause');
+    else if (env.why) env.why = false; else if (rest === 'replay' || rest === 'scene') { if (resting()) on(); } else if (sheet.open || rest) bus.emit('pause');
   }
 
   /** A short notice. During a game it is spoken in the one line of talk, in a menu it stands at the lower edge. */
@@ -276,7 +283,7 @@ export function createUI(rootElement, bus) {
     show: (screen, params) => screens.show(screen, params),
     toast, wipe,
     progress: (f, label) => screens.progress(f, label),
-    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || ((!!model?.result || !!model?.two) && env.device !== 'touch') || !!env.why; },
+    get menuOpen() { return screens.open || film.open || school.open || sheet.open || !!model?.choice || (panels.open && env.device !== 'touch') || ((!!model?.result || !!rest) && env.device !== 'touch') || !!env.why; },
     get screen() { return screens.name; },
     /** How often he has done something himself ('snap', 'stick', 'call' ...). */ done: (id) => env.learned.count(id),
     /** Whose button a finger means that lands here now: his id, or null. */ meant: (x, y, reach, tall) => env.trail.aimed(x, y, reach, tall),

@@ -278,6 +278,7 @@ export const SCENES = {
   goal: (x) => [[['A', `First and goal, ${x.O}.`]], [['A', `${x.O} is knocking. First and goal.`]], [['A', `Inside the ten now, first and goal.`.replace('Inside the ten now', x.ten ? 'Inside the ten now' : 'They are close')]], [['B', `Down here you find out who wants it. Four tries for ${x.O}.`]]],
   lead: (x) => [[['A', `And ${x.L} takes the lead, ${x.score}.`]], [['A', `New score, new leader. ${x.score}.`]]],
   tie: (x) => [[['A', `That ties it. ${x.score}.`]], [['A', `All square, ${x.score}.`]]],
+  ice: (x) => [[['A', `Timeout, ${x.T}.`], ['B', 'They want him to stand there and think about it.']], [['A', `${x.T} takes a timeout before the kick.`], ['B', 'A long minute for a kicker.']]],
   timeout: (x) => [[['A', `Timeout, ${x.T}. ${x.clock} to go.`]], [['A', `${x.T} stops the clock at ${x.clock}.`]]],
 };
 void long; void yards; void poss;

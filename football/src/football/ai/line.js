@@ -58,17 +58,18 @@ function nearestRusher(sim, e, qb) {
 export function runBlock(sim, e) {
   const job = e.ai.job, play = sim.play, t = play.t, c = sim.carrier(), run = c && c.ai.runner && (c.p.z - play.losZ) * play.dir > 1.5;
   if (!job) return e.pos === 'WR' ? stalk(sim, e) : blockFor(sim, e, c || sim.players[play.qb]);
-  if (play.off.scheme === 'draw' && t < 0.75) return passBlock(sim, e);
+  if (play.off.scheme === 'draw' && t < 1.1) return passBlock(sim, e); // they are to come up the field: he shows them a pass until the back has the ball
   if (job.pull && job.pull.length) {
     const p = job.pull[0], w = sim.toWorld(p.u * YD, p.d * YD, _q), m = job.man !== undefined ? sim.players[job.man] : null;
     if (m && hypot2(m.p.x - e.p.x, m.p.z - e.p.z) < 1.8) job.pull.length = 0;
     else { if (seek(e, w.x, w.z, 99, { yaw: job.pull.length > 1 ? null : play.dir > 0 ? 0 : Math.PI }) < 0.9) job.pull.shift(); return; }
   }
   let d = job.man !== undefined ? sim.players[job.man] : null; if (d && (d.state !== 'up' || run && behind(sim, e, d, c))) { d = null; job.man = undefined; }
-  // the double team first, as long as the linebacker is not on him
+  // The double team first. Both have their eyes on the linebacker: when he comes down it is over, and the one he comes to takes him
   if (job.help !== undefined) {
-    const h = sim.players[job.help], close = d && hypot2(d.p.x + d.v.x * 0.35 - e.p.x, d.p.z + d.v.z * 0.35 - e.p.z) < 2.6;
-    if (h.state === 'up' && t < job.until && !close) d = h; else job.help = undefined;
+    const h = sim.players[job.help], way = (o) => hypot2(d.p.x + d.v.x * 0.4 - o.p.x, d.p.z + d.v.z * 0.4 - o.p.z), near = d ? way(e) : 99, soon = d && d.v.z * play.dir < -1.5 ? 3.3 : 2.6, G = e.engaged, mate = d && G && G.d === h ? (G.lead ? G.lead.o : G.help) : null, J = mate && mate.ai.job;
+    if (J && J.man === h.id && way(mate) < Math.min(soon, near - 0.25)) { J.man = job.man; J.help = undefined; J.until = Math.max(0.01, t); job.man = h.id; job.help = undefined; d = h; }
+    else if (h.state === 'up' && t < job.until && near > soon) d = h; else { job.help = undefined; job.until = Math.min(job.until, t); }
   }
   let g = e.engaged; if (g && !g.lead && g.help && job.man !== undefined && job.man !== g.d.id && t >= (job.until || 0.55) && handOver(g)) g = null; // the partner has him now
   if (g && !g.lead) d = g.d;                       // hands on a man: finish him

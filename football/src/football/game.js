@@ -16,7 +16,7 @@ import { atSnap, officials, seen, judgement, deadFoul } from './flags.js';
 import { fieldGoalChance } from './odds.js';
 import { blockRun } from './playbook/blocking.js';
 import * as Motion from './motion.js';
-import { level } from './gameplan.js';
+import { level, hide } from './gameplan.js';
 import { comeUp } from './ai/between.js';
 import { honour } from './ai/after.js';
 import { tell, stepPaper, hurryPaper } from './paper.js';
@@ -211,7 +211,7 @@ export class Game {
     const B = alignDefense(def, A, { roomL: right0(this.ballX, dir, -1), roomR: right0(this.ballX, dir, 1) });
     this.cov = 'base'; this.prot = 'base';
     Object.assign(sim.play, { special: null, quick: null, caught: null, faked: undefined, kept: undefined, pulled: undefined, gave: undefined, ride: undefined, wantKeep: false, key: -1, marks: null, other: false, count: null, trapped: 0, fits: null, sharedAt: undefined, deepAt: undefined, toGo: this.toGoYards(), off, def, flip, t: 0, snapped: false, dead: false, dir, losZ: this.los, ballX: this.ballX, offTeam: o, focusT: 0, tackler: -1, throwing: null, thrown: null, pressure: 0, charge: null, holeU: (off.hole ?? 0) * (flip ? -1 : 1) });
-    this.place(o, A, dir, shift, walks); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); this.place(1 - o, B, -dir, shift, walks); if (this.jumped) this.placed++;
+    this.place(o, A, dir, shift, walks); if (sim.settings.user !== 1 - o || sim.settings.auto) this.cov = this.tripsCall(A); this.leverage(B, A); if (this.mine(o)) hide(sim, B, def); this.place(1 - o, B, -dir, shift, walks); if (this.jumped) this.placed++;
     const p = sim.play, by = {};
     for (const e of sim.players) by[e.slot] = e;
     p.qb = by.QB.id; p.cov = this.cov; p.pump = null;
@@ -239,7 +239,7 @@ export class Game {
   giveRoute(e, what) {
     const sim = this.sim, a = this.align[e.slot], { name, side } = routeSpec(what, a.u, this.call.flip), R = ROUTES[name];
     e.ai.legs = routePoints(name, a.u, a.d, side).map((q) => { const w = sim.toWorld(q.u * YD, q.d * YD); w.x = clamp(w.x, -FIELD.HALF_W + 0.9, FIELD.HALF_W - 0.9); w.z = clamp(w.z, -FIELD.END_Z + 1, FIELD.END_Z - 1); return { x: w.x, z: w.z, how: q.how }; });
-    e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
+    e.ai.kind = R.kind; e.ai.open = R.open; e.ai.routeName = name; e.ai.wait = R.wait || 0; e.ai.option = R.flat ? 'flat' : !!R.option; e.ai.chosen = false; e.ai.outward = -side * sim.play.dir;
   }
   place(team, spots, face, shift = false, walks = false) {
     const sim = this.sim, slots = Object.keys(spots), men = lineup(sim.rosters[team], slots.map((s) => spots[s].pos)), eleven = sim.players.slice(team * 11, team * 11 + 11), yaw = face > 0 ? 0 : Math.PI, who = shift ? eleven.map((e) => men.indexOf(e.entry)) : null; // who stays on the field keeps his body

@@ -34,8 +34,8 @@ export class Cloud {
     for (const i of C.join(Array.from({ length: SLOTS }, (_, i) => [R[`season${i}`], R[`live${i}`]]))) this.parts = this.parts.filter((p) => p.id !== `season${i}` && p.id !== `live${i}`); // (two leagues in one place and none free: each stays where it is)
   }
   async look(leaving = false) {
-    const { app } = this, play = app.screen === 'game'; if (!this.corner || this.busy && !leaving) return; if (this.there) { if (play) return; try { this.join(); } catch { this.corner = null; return; } }
-    if (play && !leaving && ['presnap', 'live'].includes(app.session.sim.game.phase)) return; this.busy = true;
+    const { app } = this, phase = app.screen === 'game' ? app.session.sim.game.phase : 'final'; if (!this.corner || this.busy && !leaving) return; if (this.there) { if (phase !== 'final') return; try { this.join(); } catch { this.corner = null; return; } }
+    if (!leaving && ['presnap', 'live'].includes(phase)) return; this.busy = true;
     for (const p of this.parts) {
       const v = p.v(); if (this.seen[p.id] === v && p.id in this.seen) continue; const text = p.text(); if (text === (this.sent[p.id] || '')) { this.seen[p.id] = v; continue; }
       try { const now = Date.now(), row = p.row?.(), write = this.corner.doc(p.id).set({ at: text && p.at?.() || now, ...await packed(text), ...(row ? { row } : {}) }); if (!leaving) await write; else write.catch(() => {}); this.sent[p.id] = text; this.seen[p.id] = v; app.progress.away(); }

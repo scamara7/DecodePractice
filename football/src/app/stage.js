@@ -2,7 +2,7 @@
 // field in the uniform that was picked and the camera drifts past them. It uses the athletes, the stadium and the lens of the
 // game, and only a handful of men, so a phone rests while the player makes up his mind.
 import { B, OFFSET, REST, N, makeWorldPose } from '../anim/skeleton.js';
-import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, damp, DEG } from '../core/math.js';
+import { qMul, qRot, qSet, qFromAxes, qCopy, clamp, DEG } from '../core/math.js';
 import { facesOf } from '../football/scouting.js';
 
 const COVERED = new Set(['match', 'practice', 'howto', 'controls', 'credits', 'films', 'league', 'box']); // pages of paper: nothing behind them is drawn

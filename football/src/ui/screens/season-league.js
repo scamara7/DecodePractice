@@ -11,10 +11,10 @@ export function league(X) {
   return { title: 'League', body: `<div class="snav">${seg('league', [['table', 'Table'], ['games', 'Schedule'], ['leaders', 'Leaders'], ['stats', 'Teams'], ['past', 'History']], page)}</div>${body}`, foot: foot(['front', '', 'Back'], ['tab', 'week', S.playing(L) ? S.weekName(L.week) : 'Off-season', 'flag']) };
 }
 function table({ L }) {
-  const T = S.standings(L), O = S.playing(L) ? S.odds(L) : null, any = T[0].w + T[0].l > 0;
+  const T = S.standings(L), O = S.playing(L) ? S.odds(L) : null, played = T[0].w + T[0].l + T[0].t;
   const rows = T.map((r) => `<tr class="${r.id === L.user ? 'me' : ''} ${r.seed === 4 ? 'cut' : ''}" data-a="team" data-x="${r.id}"><td class="n">${r.seed}</td><td class="tm">${logoSVG(r.id, { size: 24 })}${team(r.id).city}</td><td class="n">${S.recordText(r)}</td><td class="n">${signed(r.pf - r.pa)}</td><td class="n">${r.run ? `${r.run > 0 ? 'W' : 'L'}${Math.abs(r.run)}` : ''}</td>${O ? `<td class="n">${share(O[r.id].in)}</td>` : ''}</tr>`).join('');
-  const why = T.filter((r, i) => T[i + 1] && r.why && S.pct(r) === S.pct(T[i + 1])).map((r) => `${team(r.id).city} is ahead of ${team(T[r.seed].id).city} on ${r.why}.`), champ = O ? [...S.IDS].sort((a, b) => O[b].champ - O[a].champ).slice(0, 8) : [];
-  return `<table class="stand"><tr><th></th><th></th><th>W-L</th><th>Net</th><th>Run</th>${O ? '<th>Playoff %</th>' : ''}</tr>${rows}</table><p class="nb">The first four play the semi-finals: 1 against 4, 2 against 3. ${any ? why.join(' ') : 'Level teams are separated by the games between them, then strength of victory, net points and points scored.'}</p>` +
+  const why = T.filter((r, i) => T[i + 1] && r.why && S.pct(r) === S.pct(T[i + 1]) && (i === 3 || r.id === L.user || T[i + 1].id === L.user)).map(  /* only where it matters to him: at the line, and around his own team */(r) => `${team(r.id).city} is ahead of ${team(T[r.seed].id).city} on ${r.why}.`), champ = O ? [...S.IDS].sort((a, b) => O[b].champ - O[a].champ).slice(0, 8) : [];
+  return `<table class="stand"><tr><th></th><th></th><th>W-L</th><th>Net</th><th>Run</th>${O ? '<th>Playoff %</th>' : ''}</tr>${rows}</table><p class="nb">The first four play the semi-finals: 1 against 4, 2 against 3. ${played > 3 ? why.join(' ') : 'Level teams are separated by the games between them, then strength of victory, net points and points scored.'}</p>` +
     (O ? head('To win it all', 'chances in 100') + `<div class="fams">${champ.map((id) => `<div><span>${team(id).city}</span><b class="n">${O[id].champ < 0.005 ? '0' : Math.max(1, share(O[id].champ))}</b><i><u style="width:${share(O[id].champ)}%;background:${TEAM[id].colors.primary}"></u></i></div>`).join('')}</div>` : '');
 }
 function games({ L, v }) {

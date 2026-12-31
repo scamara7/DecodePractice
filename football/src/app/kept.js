@@ -9,7 +9,8 @@ export class Kept {
   constructor(app) { this.app = app; this.on = false; this.phase = ''; this.o = this.waits = null; try { const o = JSON.parse(store?.getItem(KEY) || 'null'); if (o?.v === V && o.snap) this.o = o; } catch { /* nothing kept */ } this.look(); }
   /** What the title says about it, in `waits`: { home, away, user, me, them, quarter, clock, half, quick }, or null. */
   look() { const s = this.o?.snap, go = this.o?.go, u = go?.user === 1 ? 1 : 0; this.waits = s ? { home: go.home, away: go.away, user: u, me: s.score[u], them: s.score[1 - u], quarter: s.quarter, clock: s.clock, half: s.phase === 'halftime', quick: go.quick } : null; }
-  keep(o) { this.o = o; this.look(); try { if (o) store?.setItem(KEY, JSON.stringify(o)); else store?.removeItem(KEY); } catch { /* this visit only */ } }
+  /** at: when it was like this (src/app/cloud.js brings one from another device). */
+  keep(o, at = Date.now()) { if (o) o.at = at; this.o = o; this.look(); try { if (o) store?.setItem(KEY, JSON.stringify(o)); else store?.removeItem(KEY); } catch { /* this visit only */ } }
   /** A game has begun. counts: it is one of those that are kept. */
   begin(counts) { this.on = counts; this.user = this.app.session.sim.settings.user; this.phase = ''; if (counts) this.keep(null); }
   tick() {

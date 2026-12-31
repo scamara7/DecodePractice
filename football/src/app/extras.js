@@ -1,7 +1,7 @@
 // People who are on the field but not in the simulation: seven officials who really follow the play, and the
 // substitutes and coaches on the sidelines. Looks only. Nothing here can touch the game.
 import { stepMove } from '../sim/move.js';
-import { YD, FIELD } from '../core/units.js';
+import { YD, FIELD, lane } from '../core/units.js';
 import { clamp, headingOf, hypot2 } from '../core/math.js';
 import { TIMES } from '../anim/action-times.js';
 
@@ -61,13 +61,14 @@ export class Extras {
       }
       m.stateT += dt; stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }
-    const wild = sim.players.find((e) => e.onField && Math.abs(e.p.x) > FIELD.HALF_W - 0.4 && e.v.x * e.p.x > 0 && Math.abs(e.v.x) > 1.2); // somebody comes flying over the line: they jump aside, and then go back
+    let wild = null; for (const e of sim.players) if (e.onField && Math.abs(e.p.x) > FIELD.HALF_W - 0.4 && (Math.abs(e.p.x) > FIELD.HALF_W + 0.8 || e.v.x * e.p.x > 0 && Math.abs(e.v.x) > 1.2) && (!wild || Math.abs(e.p.x) > Math.abs(wild.p.x))) wild = e; // somebody comes flying over the line: they jump apart, and go back when he is gone
     for (const m of this.men) {
       if (m.kind === 'official') continue;
-      if (!m.fixed) { const x = m.p.x - (wild ? wild.p.x + wild.v.x * 0.3 : 99), z = m.p.z - (wild ? wild.p.z + wild.v.z * 0.3 : 99), D = hypot2(x, z) || 1, hx = m.home.x - m.p.x, hz = m.home.z - m.p.z, H = hypot2(hx, hz) || 1, v = D < 2.4 ? 3.6 : H > 0.25 ? -Math.min(1.3, H) : 0; m.cmd.x = v > 0 ? (x / D * 0.5 + Math.sign(m.home.x) * 0.5) * v : v < 0 ? -hx / H * v : 0; m.cmd.z = v > 0 ? z / D * v : v < 0 ? -hz / H * v : 0; }
+      const side = Math.sign(m.home.x), step = wild && wild.p.x * side > 0 ? lane(wild.p.x + wild.v.x * 0.35, wild.p.z + wild.v.z * 0.35, m.home.x, m.home.z) : 0, hx = m.home.x + side * Math.abs(step) * 0.2 - m.p.x, hz = m.home.z + step - m.p.z, H = hypot2(hx, hz), stays = m.fixed && !step && H < 0.1;
+      if (!stays) { const v = H < 0.2 ? 0 : step ? Math.min(5, H * 4) : Math.min(1.3, H); m.cmd.x = v ? hx / H * v : 0; m.cmd.z = v ? hz / H * v : 0; }
       m.look.x = b.x; m.look.y = 1.2; m.look.z = b.z; m.cmd.yaw = clampYaw(m.home.x, headingOf(b.x - m.p.x, b.z - m.p.z)); m.stateT += dt;
       if (m.act) { m.act.t += dt; if (m.act.t >= m.act.dur) m.act = null; } else if (m.cheers > 0 && (m.wait -= dt) <= 0) { const clip = CHEERS[(m.id * 5 + m.cheers) % CHEERS.length]; m.act = { name: 'celebrate', clip, side: m.id % 2 ? 'R' : 'L', t: 0, dur: TIMES[clip].dur }; m.cheers--; m.wait = 0.2 + (m.id * 37 % 10) * 0.07; }
-      if (!m.fixed) stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
+      if (!stays) stepMove(m, dt, ENV); if (this.motion) this.motion.stepAnim(m, dt);
     }
   }
   /** React to what just happened: signals from the crew, life on the bench. */

@@ -29,7 +29,7 @@ export class Show {
     this.box = { qb: P(), back: P(), deep: P(), focus: P(), carrier: P(), carrierV: V(), landing: { x: 0, z: 0, left: 0, flight: 1 }, target: P(), targetV: V(), user: P(), userV: V(), duty: P(), hero: P(), recs: Array.from({ length: 6 }, P) }; c.heroes[0] = null;
   }
   /** A new session is on the screen. */
-  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.stripT = 0; this.drives = 0; this.quarter = 1; this.told = null; this.ended = false; this.stake = ''; this.lastPhase = ''; this.blocked = 0; }
+  open() { this.hero = -1; this.shown = -1; this.wiping = false; this.pins = []; this.scene = null; this.strip = null; this.lowerThird = null; this.hush = 0; this.stripT = 0; this.drives = 0; this.quarter = 1; this.sheet = ''; this.before = ''; this.ended = false; this.stake = ''; this.lastPhase = ''; this.blocked = 0; }
 
   update(dt) {
     const { app } = this, g = app.session.sim.game, d = app.director; if (!app.paused) { this.stepScene(dt); this.news(g, dt); if (app.screen === 'game') this.crowd(g); }
@@ -37,9 +37,10 @@ export class Show {
     const desk = app.width > app.height && app.height >= 520, play = app.screen === 'game' && !app.film, card = g.phase === 'dead' && play && !app.replay && !app.school.on && d.shot !== 'hero' && g.phaseT > cardAt(app.session.sim) - 0.4; d.s.slideX = 0; d.s.slideY = g.phase === 'playcall' && !g.lined && play ? (app.width < app.height ? 0.42 : desk ? 0.3 : 0) : card && desk ? 0.1 : 0;
     if (app.replay && app.replay.done && !this.wiping) this.wipe(() => { if (app.replay?.done) { app.replay = null; if (g.phase === 'dead') g.skip(); } });
     if (g.phase !== 'dead' || app.screen !== 'game' || app.film || app.replay || this.wiping || app.paused || app.practice || app.school.on || g.choice || !g.result || this.shown === g.playNo) return;
-    const auto = app.session.sim.settings.auto, td = g.result.why === 'touchdown', late = cardAt(app.session.sim) - CARD, w = worth(app.session.sim, app.session.facts, app.impact.of(g.playNo)), since = g.playNo - this.again;
-    if (!w || w < 3 && since > 0 && since < 3) return; // scores and turnovers always, a hit or a long run at most every third play: he is here to play
-    if (g.phaseT > (auto ? 2 : td ? 2.3 : g.result.turnover ? 1.7 : 1) + (late > 1 ? late + 1 : late)) this.replay(false);   // the bodies have come to rest, and the next cards are not there yet
+    const sim = app.session.sim, w = worth(sim, app.session.facts, app.impact.of(g.playNo)), since = g.playNo - this.again;
+    if (!w || w < 3 && since > 0 && since < 3) return; // scores with a story and turnovers always, a hit or a long run at most every third play: he is here to play
+    const word = app.session.card?.tone === 'big';                                                    // it stands across the whole glass (src/ui/moment.js), and when it leaves the replay is there: nobody waits for a second change of the picture
+    if (g.phaseT > (word ? cardAt(sim) + SOLO : sim.settings.auto ? 2 : 1)) this.replay(false, word); // otherwise once the bodies have come to rest and before the next cards
   }
   // ---------------------------------------------------------------- scenes: the opening and the end
   /** steps: [{ dur, air, start() }]. A tap leaves the whole thing. */
@@ -95,25 +96,31 @@ export class Show {
     const col = S.teams[play.offTeam].colors, loud = g.down === 4 || g.down === 3 && far <= 2.5; if (pre) this.wordSide = back && Math.abs(back.p.x - play.ballX) > 0.6 ? -Math.sign(back.p.x - play.ballX) : look; // away from the back, on open grass
     words.show(`${['', '1st', '2nd', '3rd', '4th'][g.down] || ''} & ${goal ? 'goal' : far < 0.5 ? 'inches' : Math.max(1, Math.round(far))}`, play.ballX + this.wordSide * (tall ? (mine ? 3.5 : 2.5) : 5.4), play.losZ - look * (tall ? 2.7 : 2.5), look > 0 ? 0 : Math.PI, loud ? INK.gain : col.primary, loud ? '#0c0c0d' : col.onPrimary, Math.min(1, a), tall ? (mine ? 3.7 : 2.5) : 5);
   }
-  /** What the strip under the score has to say while a play is being called. */
+  /** The line under the score while a play is being called: one line for one sheet of cards, of what has just ended or of what is at stake now, or none. With the call it is gone. */
   news(g, dt) {
-    if (g.phase === 'playcall') this.stripT -= dt; const s = this.app.session.sim, D = g.box.drives;
-    if (D.length !== this.drives) { const was = D[D.length - 2]; this.drives = D.length; const x = was && was !== this.told ? driveSummary(s, was) : null; if (x) { this.strip = x; this.stripT = 6; this.told = was; } }
-    const now = g.phase === 'playcall' ? stakes(s) : null; if (now && this.stake !== `${D.length}${now.line}`) { this.stake = `${D.length}${now.line}`; this.strip = now; this.stripT = 7; }
-    if (g.quarter !== this.quarter) { const x = quarterBreak(s, this.quarter); this.quarter = g.quarter; if (g.phase === 'playcall' && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); if (x) { this.strip = x; this.stripT = 6; } }
-    if (g.phase === 'playcall' && this.seenNo !== g.playNo) { this.seenNo = g.playNo; const c = this.app.session.card, w = c && c.who; if (w && !(this.strip && this.stripT > 0) && (c.yards >= 7 || c.tone === 'big' || w.team !== s.play.offTeam)) { this.strip = { type: 'strip', team: w.team, num: w.num, last: w.name, name: w.name, line: w.line }; this.stripT = 4.5; } } // he did something: what he has done today
+    const s = this.app.session.sim, D = g.box.drives; if (g.phase !== 'playcall') { this.before = g.phase; this.sheet = ''; this.strip = null; } else {
+      const key = `${g.playNo}:${D.length}:${g.down}:${g.quarter}`; this.stripT -= dt;
+      if (key !== this.sheet) { this.sheet = key; this.strip = this.line(g, s, D); this.stripT = 7; this.drives = D.length; if (g.quarter !== this.quarter && this.app.director.shot === 'huddle') this.app.director.go('huddle', { cut: true, force: true, side: g.playNo % 2 ? 1 : -1 }); this.quarter = g.quarter; }
+    }
     if (g.phase === 'final' && !this.ended && this.app.screen === 'game') { this.ended = true; if (!this.app.trials.on) this.closing(); }
+  }
+  /** What is at stake, the first time it is; the end of a quarter; how a drive ended that he saw to its end; what the man of the last play has done today. (A drive he was only told about has said all that itself.) */
+  line(g, s, D) {
+    const now = stakes(s), sense = now && `${D.length}${now.line}`; if (now && this.stake !== sense) { this.stake = sense; return now; }
+    const over = g.quarter !== this.quarter && g.clock > 0.93 * s.settings.quarterLen ? quarterBreak(s, this.quarter) : null; if (over) return over; if (this.before !== 'dead') return null;
+    const was = D.length !== this.drives && D[D.length - 2], end = was ? driveSummary(s, was) : null; if (end) return end;
+    const c = this.app.session.card, w = c && c.who; return w && (c.yards >= 7 || c.tone === 'big' || w.team !== s.play.offTeam) ? { type: 'strip', team: w.team, num: w.num, last: w.name, name: w.name, line: w.line } : null;
   }
   /** Full-width stripes, and the picture changes behind them. */
   wipe(change, hold) { this.wiping = true; const f = () => { this.wiping = false; change(); }; if (this.app.ui?.wipe) this.app.ui.wipe(f, hold); else f(); }
-  /** Show the play again. asked: the player wants it, so any play will do. */
-  replay(asked) {
+  /** Show the play again. asked: the player wants it, so any play will do. behind: the picture is covered already. */
+  replay(asked, behind = false) {
     const { app } = this, s = app.session, g = s.sim.game; const over = () => g.phase === 'dead' || asked && g.phase === 'playcall' && g.lined; if (!over() || app.replay || app.film || this.wiping) return; this.shown = g.playNo; // (until the next play begins the tape holds the last one)
     const L = app.world.stadium.shared, plan = planReplay(s.rec, s.sim, s.facts, app.width / app.height, !!asked, L.uSun.value.x > 0 ? L.uSunDir.value : null); if (!plan) { if (asked) app.ui?.toast('Nothing to show from that one'); return; }
-    if (!asked) this.again = g.playNo; this.wipe(() => { if (over() && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, plan.hit ? plan.hit.by : c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } }, 180);
+    if (!asked) this.again = g.playNo; const start = () => { if (over() && s === app.session) { app.replay = new Replay(s.rec, plan); this.pins.length = 0; const c = s.card, w = lower(s.sim, plan.hit ? plan.hit.by : c?.star ?? plan.facts.by); this.lowerThird = w ? { ...w, type: 'replay' } : { type: 'replay', team: c?.team ?? 0, title: c?.title || '' }; } }; this.hush = behind ? app.time + 0.55 : 0; /* (first the word leaves, then his name comes) */ if (behind) start(); else this.wipe(start, 180);
   }
   /** The graphic that is on the air now, or null. */
-  air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = this.lowerThird; if (a) { a.gauge = app.width > app.height ? this.found?.[0] || null : null; a.speed = app.replay.speed; } return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
+  air() { const { app } = this, g = app.session.sim.game; if (app.screen !== 'game' || app.film) return null; if (app.replay) { const a = app.time < this.hush ? null : this.lowerThird; if (a) { a.gauge = app.width > app.height ? this.found?.[0] || null : null; a.speed = app.replay.speed; } return a; } if (this.scene) return this.scene.air || null; return this.strip && g.phase === 'playcall' && this.stripT > 0 ? this.strip : null; }
   /** One tap, and the next play is on. */
   skip() { if (this.scene) { this.scene.leaving = false; this.endScene(false); return true; } this.app.replay = null; this.shown = this.app.session.sim.game.playNo; }
   graphics(time) { const { app } = this; this.found = measure(app.replay, app.replay.tape, app.ground, INK, time); }

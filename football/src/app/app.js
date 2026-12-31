@@ -35,7 +35,7 @@ import { Impact } from './impact.js';
 
 const MEN = 22;
 const DEMO_SEEDS = [11, 23, 42, 58, 77];
-const QUICK = 120, HASTE = { real: 1, quick: 1.15, fast: 1.25 }, SLOW = { steer: 0.72, throw: 0.6 }, DOWNS = { all: 'all', big: 'big', none: 'none' }; // a quarter of the quick game in seconds; how fast time runs; how much of their ball he plays
+const QUICK = 120, HASTE = { real: 1, quick: 1.15, fast: 1.25 }, TOLD = 1.35, SLOW = { steer: 0.72, throw: 0.6 }, DOWNS = { all: 'all', big: 'big', none: 'none' }; // a quarter of the quick game in seconds; how fast time runs; how much of their ball he plays
 /** Lets the browser draw and answer a finger between two heavy steps. */
 
 export class App {
@@ -187,7 +187,7 @@ export class App {
     on('setting', ({ key, value }) => this.setSetting(key, value));
     on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open((this.screen === 'title' || this.finished && this.screen === 'game') && !['game', 'loading', 'pause'].includes(name) ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name, rate }) => this.audio?.ui?.(name, rate));
     on('device', ({ kind, brand }) => { this.brand = kind === 'pad' ? brand : ''; this.pace.device = `${kind} ${brand || ''}`.trim(); if (kind === 'pad') wake(); });       // somebody who only ever touches the controller hears the game too, where the browser lets him
-    const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
     for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && this.screen === 'game' && !this.paused && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); });       // Escape in the full screen belongs to the browser (src/ui/wide.js): he meant "wait"
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
@@ -239,7 +239,7 @@ export class App {
   update(dt) {
     if (!this.world) return; this.time += dt; if (this.stage.on) return; const { session } = this, sim = session.sim, busy = this.ui?.menuOpen || this.film;
     const cmd = this.input && this.screen === 'game' ? this.input.poll(busy ? 'menu' : this.hud.m.hands || this.hud.m.mode) : null;
-    if (cmd && !busy && !this.paused) { if ((this.replay || this.show.scene) && cmd.actions?.length) this.bus.emit('next', {}); cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; sim.setUser(cmd); }
+    if (cmd && !busy && !this.paused) { cmd.camYaw = this.director.yaw; cmd.assist = this.settings.throwAssist; sim.setUser(cmd); }
     this.show.update(dt); const still = this.screen === 'game' && this.school.on && !this.paused && this.school.update(dt);
     if (!still && !this.paused && !this.film && !this.replay && !(this.show.scene && !['playcall', 'coin', 'final'].includes(sim.game.phase))) {
       this.acc += dt * this.speed * this.haste(dt) * this.impact.step(dt) * (this.linger > 0 ? 0.35 : 1); this.linger -= dt; let n = 0;
@@ -255,7 +255,7 @@ export class App {
   /** A quick game runs a little faster than life, until he stands in the pocket and has to find somebody: reading takes as long as it takes.
    *  Somebody who looks for the stick or for his man for the first time gets more of it (src/ui/spot.js). */
   haste(dt) {
-    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null; S.hits = this.settings.contact; const want = on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1, to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
+    const S = this.session.sim.settings, on = this.screen === 'game' && !S.practice && S.user !== null; S.hits = this.settings.contact; const P = this.session.sim.game.paper, want = (on ? HASTE[this.settings.pace] || (S.quick ? HASTE.quick : 1) : 1) * (P && P.rows[P.i]?.tee ? TOLD : 1), to = SLOW[this.teach] || (this.hud.m.mode === 'pass' ? 1 + (want - 1) * 0.3 : want);
     return this.rate = on ? this.rate + (to - this.rate) * Math.min(1, dt * 6) : 1;
   }
 
@@ -281,7 +281,7 @@ export class App {
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
     } else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }
-    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); else if (e.type === 'timeout' && e.team !== sim.settings.user) this.ui?.toast(`Timeout, ${sim.teams[e.team].city}${e.ice ? '. They want you to think about it' : ''}`); else if (e.type === 'fake') this.ui?.toast('He never punted it', 1.8); }
+    if (this.screen === 'game' && !this.practice) { if (e.type === 'twoMinute') this.ui?.toast('Two-minute warning'); else if (e.type === 'quarterEnd' && sim.game.quarter === 5 && sim.game.phase !== 'final') this.ui?.toast('Overtime'); else if (e.type === 'post') this.ui?.toast('Off the post', 1.4); else if (e.type === 'timeout' && e.team !== sim.settings.user) this.ui?.toast(`Timeout, ${sim.teams[e.team].city}${e.ice ? '. They want you to think about it' : ''}`); else if (e.type === 'fake') this.ui?.toast('He never punted it', 1.8); else if (e.type === 'paper' && e.brisk && !e.good) this.ui?.toast('The extra point is no good', 1.8); }
     if (e.type === 'snap' && this.screen === 'game' && sim.play.offTeam !== sim.settings.user) this.gave = 0; // he plays it after all
     this.audio?.event?.(e, { sim, camera: this.camera.position, homeBias: sim.play.offTeam === 0 ? 1 : -1 });
     const w = { touchdown: 'touchdown', sack: 'sack', intercept: 'turnover', recover: 'turnover', drop: 'groan', kickoff: 'kickoff', fieldgoal: 'score' }[e.type]; if (w) this.world.react?.(w, e);

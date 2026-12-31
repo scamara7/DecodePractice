@@ -29,7 +29,7 @@ export function honour(sim) {
 
 /** Seconds after the whistle until the graphics come. A score is seen first: he crosses the line, runs it out, the arms go up and the stands with them. */
 export const CARD = 0.25;
-export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.35 : 0.7 : r.turnover ? 0.6 : CARD; }
+export function cardAt(sim) { const r = sim.game.result, me = sim.settings.user; return !r ? CARD : r.why === 'touchdown' ? me === null || honour(sim)?.team === me ? 1.1 : 0.7 : r.turnover ? 0.6 : CARD; }
 /** So long after a touchdown's graphic the picture belongs to the man who scored: what he has thought up for it begins then, and not before. */
 export const SOLO = 0.85;
 

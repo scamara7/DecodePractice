@@ -171,6 +171,15 @@ test('menus take the keys, and what was pressed in them never reaches the field'
   r.bus.emit('menu', { open: false }); assert.deepEqual(r.take('offPre'), []);
 });
 
+test('somebody who presses on neither calls the play that comes up under his thumb nor snaps it; who waits for the cards chooses at once', () => {
+  const r = rig(), shown = (what, open = true) => r.bus.emit('menu', { open, what }), space = () => { r.key('keydown', 'Space'); r.key('keyup', 'Space'); }, count = () => r.heard.filter((x) => x[0] === 'nav').length;
+  shown('rest'); space(); r.wait(300); space(); assert.equal(count(), 2, 'while something is only shown every press goes on');
+  shown('cards'); r.wait(150); space(); r.wait(300); space(); assert.equal(count(), 2, 'the cards have just come'); r.key('keydown', 'Digit2'); assert.equal(count(), 3, 'but any other button counts'); space(); assert.equal(count(), 4, 'and he is no longer pressing on');
+  shown('rest'); r.key('keydown', 'KeyH'); assert.equal(count(), 5, 'any letter goes on'); space(); shown('cards'); r.wait(800); space(); assert.equal(count(), 7, 'he has held still and looked'); shown('rest'); shown('cards'); space(); assert.equal(count(), 8, 'he had pressed nothing: at once');
+  shown('rest'); space(); shown('cards'); for (let i = 0; i < 4; i++) { r.wait(300); space(); } assert.equal(count(), 10, 'who goes on for longer than a second means it');
+  shown('', false); r.input.poll('offPre'); r.wait(300); space(); assert.deepEqual(r.take('offPre'), [], 'in the same breath: no snap'); r.wait(900); r.input.poll('offPre'); space(); assert.deepEqual(r.take('offPre'), ['snap']);
+});
+
 const aPad = () => { const pad = { connected: true, id: 'DualSense Wireless Controller', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })) }; return { pad, press: (name, v = 1) => { pad.buttons[PAD[name]].value = v; } }; };
 test('a gamepad: every man has a button, a tap floats and a hold drills, the right trigger sprints; edges once', () => {
   const { pad, press } = aPad(), r = createGlass({ pads: [pad] }); pad.axes[1] = -1;

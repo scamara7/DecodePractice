@@ -49,6 +49,34 @@ test('Between plays: the cards are there before two and a half seconds are over,
   const quicker = after(person(quick(2, { defense: 'none' }), { most: 90, tap: 0.35 }), 'cards'); assert.ok(quicker.length > 5 && most(quicker.map((x) => x.s)) < 0.6, 'a tap on the grass and the cards are there');
 });
 
+test('His touchdown: at the next cards within eight seconds, with presses within one and a half; a plunge is a touchdown like any other', () => {
+  const calls = ['glpower', 'dive', 'sneak']; let plunges = 0;
+  for (const [seed, gap] of [[1, 0], [2, 0], [3, 0.35], [4, 0.35], [5, 0.35], [6, 0.35]]) {
+    const sim = quick(seed, { difficulty: 'rookie' }), g = sim.game; let t = 0, n = 0; sim.step();
+    while (n++ < 60000 && !(g.phase === 'dead' && g.result.why === 'touchdown' && sim.play.offTeam === HIM)) {
+      if (g.phase === 'dead' && g.result) assert.ok(!(sim.play.offTeam === HIM && g.result.yards > 1.4 && !sim.play.special && g.phaseT < D * 1.5), `over the line and not a touchdown but "${g.result.why}"`);
+      if (g.phase === 'playcall') { g.takeOver(HIM, 98.6); g.callPlay('O', calls[n % 3], false); } else if (g.phase === 'dead' || g.phase === 'paper') g.skip(); else if (g.phase === 'presnap' && g.phaseT > 0.6 && !sim.play.special && !sim.play.snapped) g.snap();
+      const free = g.phase === 'live' || g.phase === 'presnap'; sim.settings.user = free ? null : HIM; sim.step(); sim.settings.user = HIM; sim.takeEvents();
+    }
+    assert.equal(g.result.why, 'touchdown'); if (sim.players[g.result.by]?.state !== 'up') plunges++; const score = g.score[HIM]; let next = 0.6;
+    while (g.phase !== 'playcall' && g.phase !== 'final' && t < 20) { if (gap && t >= next) { g.skip(); next = t + gap; } sim.step(); sim.takeEvents(); t += D / FAST; }
+    assert.ok(t < (gap ? 1.75 : 8.7), `seed ${seed}: ${t.toFixed(2)} s`); assert.ok(g.score[HIM] >= score, 'and the point is on the board or it is not, but nobody waits for it');
+  }
+  assert.ok(plunges > 0, 'one of them was on the ground');
+});
+
+test('A line under the score speaks of the play that has just ended, once, and is gone with the call', async () => {
+  const { createView } = await import('../tools/eyes.mjs'), v = createView({ size: '848x988', seed: 2, user: HIM, sim: { settings: { user: HIM, auto: false, quarterLen: 60, difficulty: 'rookie', quick: true, defense: 'big' } } }), { sim, app } = v, g = sim.game;
+  let was = null, lines = 0, sheets = 0, t = 0;
+  while (g.phase !== 'final' && t < 420) {
+    if (g.choice) g.choose((g.choice.options.find((o) => o.primary) || g.choice.options[0]).id); const mine = g.possession === HIM;
+    if (g.phase === 'playcall' && g.phaseT >= 1) { const a = app.show.air(), key = a ? `${a.title || a.last}: ${a.line}` : ''; sheets++; if (key) { lines++; assert.notEqual(key, was, `play ${g.playNo + 1}: said again`); was = key; } g.callPlay(mine ? 'O' : 'D', g.advice[0].id, false); }
+    if (g.phase === 'presnap') { assert.ok(!app.show.air() || g.phaseT < 0.4, 'gone with the call'); if (mine && g.phaseT >= 0.7 && !sim.play.special && !sim.play.snapped && !g.hasty) g.snap(); }
+    if (g.phase === 'dead' && g.phaseT > 1) g.skip(); const live = g.phase === 'live' || g.phase === 'presnap'; sim.settings.user = live ? null : HIM; v.step(1 / 60); sim.settings.user = HIM; t += 1 / 60;
+  }
+  assert.ok(sheets > 8 && lines > 2, `${lines} lines on ${sheets} sheets`);
+});
+
 test('Their ball: told in a few seconds, or only the downs that matter, and one tap brings it back', () => {
   const told = person(quick(3, { defense: 'none' }), { most: 260 }), all = told.flatMap((x, i) => (x.what === 'told' && told[i + 1] ? [{ s: (told[i + 1].at - x.at) / FAST, half: told[i + 1].half !== x.half }] : [])), waits = all.filter((x) => !x.half).map((x) => x.s); // (around the half two of theirs can follow each other, and the break itself takes its time)
   assert.ok(all.length >= 3 && waits.length >= 2, `${all.length} drives`); assert.ok(all.every((x) => x.s < 9), 'with the half between them nine seconds at most'); assert.ok(most(waits) < 6 && mean(waits) < 4.8, `he has the ball again after ${mean(waits).toFixed(1)} s, ${most(waits).toFixed(1)} s at most`); assert.ok(!told.some((x) => x.what === 'cards' && !x.mine), 'he never has to defend');

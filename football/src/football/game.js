@@ -40,7 +40,7 @@ export class Game {
     this.box = newBox(); this.trial = null;
     this.call = { off: null, def: null, flip: false, auto: false }; this.easy = this.blind = false;
     this.lined = false; this.advice = null; this.placed = 0; // both teams stand at the line while he chooses; how often men were put somewhere at once
-    this.paper = null; this.told = null; this.away = false; this.wants2 = false; // the part of their drive that is only told (paper.js), and that he wants the rest of it told
+    this.paper = null; this.told = null; this.away = false; this.wants2 = false; this.brisk = false; // the part of their drive that is only told (paper.js), and that he wants the rest of it told; that he does not want to wait
     this.motion = null; this.planned = null;  // the receiver who runs across before the snap (motion.js), and the computer's wish to send one
     this.up = null;                        // the ruling on the last play: what happens next (rules.js)
     this.trying = null;                    // the team that is trying for the extra point or two
@@ -196,7 +196,7 @@ export class Game {
   }
   halt(team, ice = false) { this.timeouts[team]--; this.box.team[team].timeouts++; this.clockRunning = false; this.playClock = Math.max(this.playClock, 25); this.sim.emit('timeout', { team, ice }); return true; }
   /** Skip the dead time after a play. */
-  skip() { if (this.choice) return; if (this.phase === 'paper') return hurryPaper(this); if (this.phase === 'dead' && this.phaseT > 0.3) this.next(); else if (this.phase === 'halftime' && this.phaseT > 0.5) this.secondHalf(); }
+  skip() { if (this.choice) return; if (this.phase === 'paper') return hurryPaper(this); if (this.phase === 'dead' && this.phaseT > 0.3) { this.brisk = true; this.next(); this.brisk = false; /* he wants to go on: the extra point is on the board without a picture of it (paper.js) */ } else if (this.phase === 'halftime' && this.phaseT > 0.5) this.secondHalf(); }
   toGoYards() { return Math.max(0, (this.first - this.los) * this.dir / YD); }
 
   /** The calls are in: both elevens to the line for them, or from the look they stand in already into the one he wants. */
@@ -322,7 +322,7 @@ export class Game {
   /** Seconds the picture stays on the end of a play: long enough to see who is under there and what it was worth. hold: somebody shows it again. */
   rest() {
     const s = this.sim.settings, r = this.result; if (s.fast) return 0; if (s.practice) return 2.2; const td = r?.why === 'touchdown'; if (s.user === null || s.auto) return td ? 4 : 2.6; if (this.hold) return 9;
-    return !r ? 1.2 : td ? honour(this.sim)?.team === s.user ? 5 : 3.3 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.6 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
+    return !r ? 1.2 : td ? honour(this.sim)?.team === s.user ? s.quick ? 4 : 5 : s.quick ? 2.9 : 3.3 : honour(this.sim)?.kind === 'sack' ? 2.1 : r.turnover || r.why === 'safety' ? 2.6 : r.kick || r.why === 'penalty' ? 1.9 : r.first || r.yards >= 12 ? 1.6 : 1.3;
   }
   /** A game clock that runs between plays costs what it costs in a real game, in proportion to the length of the quarters. */
   runoff(how = Coach.pace(this)) {
@@ -386,12 +386,12 @@ export class Game {
     if (turnover) { facts.how = play.thrown && caught ? 'INT' : 'FUMBLE'; if (caught && a > 100) { const at = aOf(this, caught.z); if (at < 100) facts.held = at; } }
     const r = { yards: why === 'incomplete' ? 0 : gained, turnover, by: c ? c.id : -1, thrown: play.thrown, t: play.t, fumble: turnover && facts.how === 'FUMBLE' }, x = c ? c.p.x : this.ballX, tried = this.trying !== null;
     judgement(this, before, facts, settle(before, facts), (n, card, wiped, note) => {
-      r.why = n.score === 'SAFETY' ? 'safety' : why; r.note = note; r.first = n.first; this.result = r;
+      r.why = n.score === 'SAFETY' ? 'safety' : n.score === 'TD' && c ? 'touchdown' : why; /* (they bring him down, but the ball was over the line) */ r.note = note; r.first = n.first; this.result = r;
       if (card) r.kick = card; if (wiped) r.why = 'penalty';
       if (tried && !wiped) { const T = this.box.team[o], good = n.points[0] === 2; if (!card) r.kick = { title: good ? 'Two points' : 'No good', detail: good ? 'The try is good' : 'The try fails', tone: good ? 'good' : 'bad', team: good ? o : 1 - o }; T.twoAtt++; if (good) T.twoMade++; }
       if (!tried && !wiped) { creditPlay(this, r, ev); const D = this.drive; if (D) { D.plays++; if (!turnover) D.yards += r.yards; } if (n.score === 'SAFETY') sim.emit('safety', { team: 1 - o }); if (n.score === 'TD') sim.emit('touchdown', { team: c.team, by: c.id }); }
       if (!tried && n.first) sim.emit('firstDown', {});
-      this.rule(n, x, why === 'incomplete' || wiped); sim.emit('whistle', { why });
+      this.rule(n, x, why === 'incomplete' || wiped); sim.emit('whistle', { why: r.why === 'touchdown' ? r.why : why });
     });
   }
   /** The same for a kick. c = whoever has it. */

@@ -1,5 +1,5 @@
 // Plays drawn the way the two computers would call them, with situations as they occur in a season. Compared with the NFL.
-//   node tools/mix.mjs [plays] [--w 3] [--by def,off,group,kind,route] [--only pass|run] [--off a,b] [--def a,b] [--seed n] [--json file]
+//   node tools/mix.mjs [plays] [--w 3] [--by def,off,group,kind,route] [--only pass|run] [--off a,b] [--def a,b] [--seed n] [--spot 80-97] [--sit 3,8] [--json file]
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { writeFileSync } from 'node:fs';
 const ROOT = new URL('../', import.meta.url).href;
@@ -14,12 +14,12 @@ const lcg = (s) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) ^ Math.imul
 const IDS = ['POR', 'ORL', 'SAT', 'SLC', 'STL', 'COL', 'MEM', 'SAC'];
 // how often each situation comes up on a normal drive (nflverse 2024, plays from scrimmage, first three quarters roughly)
 const SIT = [ [1, 10, 41], [2, 10, 9], [2, 8, 8], [2, 6, 7], [2, 4, 5], [2, 2, 4], [3, 1, 3], [3, 3, 4], [3, 5, 4], [3, 7, 4], [3, 10, 5], [3, 14, 2], [1, 15, 1], [2, 15, 2] ];
-function work({ n, seed, only, off, def }) {
+function work({ n, seed, only, off, def, spots, fixed }) {
   let s0 = seed * 7919 + 13; const rnd = () => { s0 = (Math.imul(s0, 1103515245) + 12345) >>> 0; return (s0 >>> 8) / 16777216; }; for (let i = 0; i < 9; i++) rnd();
   const total = SIT.reduce((a, x) => a + x[2], 0), rows = []; let sim = null, k = 0;
   while (rows.length < n) {
     let r = rnd() * total, sit = SIT[0]; for (const x of SIT) { r -= x[2]; if (r <= 0) { sit = x; break; } }
-    const spot = Math.round(12 + rnd() * 76), togo = Math.min(sit[1], 100 - spot), flip = rnd() < 0.5;
+    if (fixed) sit = fixed; const spot = Math.round(spots[0] + rnd() * (spots[1] - spots[0])), togo = Math.min(sit[1], 100 - spot), flip = rnd() < 0.5;
     if (!sim || k % 8 === 0) sim = scenario({ seed: seed * 101 + k, off: 'stick', def: 'c1', spot, toGo: togo, down: sit[0], flip, home: IDS[(k / 8 + seed) % 8], away: IDS[(k / 8 + seed + 1 + (k / 64 | 0) % 7) % 8] }); k++;
     const g = sim.game; g.possession = sim.play.offTeam; let o, d;
     // the call sheet looks at the game: give it this situation
@@ -37,7 +37,7 @@ function work({ n, seed, only, off, def }) {
 if (!isMainThread) parentPort.postMessage(work(workerData));
 else {
   const a = process.argv.slice(2), opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; }, N = +(a[0] && !a[0].startsWith('--') ? a[0] : 600), W = +(opt('w') || 3), t0 = Date.now(), seed = +(opt('seed') || 1);
-  const rows = (await Promise.all(Array.from({ length: W }, (_, i) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { n: Math.ceil(N / W), seed: seed * 50 + i, only: opt('only'), off: opt('off')?.split(','), def: opt('def')?.split(',') } }); w.on('message', ok); w.on('error', no); })))).flat();
+  const rows = (await Promise.all(Array.from({ length: W }, (_, i) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { n: Math.ceil(N / W), seed: seed * 50 + i, only: opt('only'), off: opt('off')?.split(','), def: opt('def')?.split(','), spots: (opt('spot') || '12-88').split('-').map(Number), fixed: opt('sit')?.split(',').map(Number) } }); w.on('message', ok); w.on('error', no); })))).flat();
   if (opt('json')) writeFileSync(opt('json'), JSON.stringify(rows));
   const avg = (v) => v.length ? v.reduce((x, y) => x + y, 0) / v.length : NaN, pct = (n, d) => 100 * n / (d || 1), F = (x, w = 6, k = 1) => (Number.isFinite(x) ? x.toFixed(k) : '-').padStart(w), med = (v, q = 0.5) => { const s = [...v].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const runs = rows.filter((r) => r.kind === 'run'), pas = rows.filter((r) => r.kind === 'pass');

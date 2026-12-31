@@ -11,9 +11,12 @@ const _o = {}, _q = {}, _w = {};
 export function runRecognised(sim, e) {
   const play = sim.play;
   if (play.off.kind !== 'run') return false;
-  if (e.ai.seeRun === undefined) e.ai.seeRun = Math.max(0.24, lerp(0.86, 0.40, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.normal(0, 0.15)) + (play.off.scheme === 'draw' ? 0.5 : 0) + outside(sim, e); // some snaps he smells it, some he is late
+  if (e.ai.seeRun === undefined) e.ai.seeRun = Math.max(0.24, lerp(0.86, 0.40, (e.rt.playRec ?? 70) / 100) + sim.rng.ai.normal(0, 0.15)) + (play.off.scheme === 'draw' ? 0.9 * (1 - 0.6 * (play.known || 0)) : 0) + outside(sim, e); // some snaps he smells it, some he is late. A draw is a pass to everybody until the back has the ball
   return play.t > e.ai.seeRun;
 }
+
+/** The ball flies sideways: everybody who is not chasing a receiver knows what that is. */
+export function pitched(sim, e) { e.ai.seeRun = Math.min(e.ai.seeRun ?? 9, sim.play.t + 0.1 + outside(sim, e)); }
 
 /** A corner has his eyes on a receiver, not on the line. In man coverage he finds out from the man he covers, when that man comes to block him. */
 function outside(sim, e) { const A = e.assign; if (!A || !/^(CB|NB|DB)/.test(e.slot) || Math.abs(e.p.x - sim.play.ballX) < 6.5) return 0; return A.do === 'man' ? 0.42 : A.do === 'zone' && ZONES[A.zone]?.deep ? 0.25 : 0.08; }

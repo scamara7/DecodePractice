@@ -3,7 +3,7 @@
 //   how: 'run'  pass through at speed        'cut' plant and break here
 //        'sit'  stop here and show the quarterback his numbers     'ease'  drift there, in no hurry
 // `open` is the leg that ends the stem: the ball should arrive soon after it. `wait` = seconds he blocks before he goes.
-// `option` = he decides at the break, by where the nearest man plays him (see ai/receivers.js). `line` = depths are from the
+// `option` = he decides at the break, by where the nearest man plays him (see ai/receivers.js). `flat` = he runs it flatter under a deep man. `line` = depths are from the
 // line of scrimmage: a back's outlet belongs a step past the line, however deep he lined up.
 export const ROUTES = {
   go:       { legs: [[-0.8, 6, 'run'], [-1.4, 48, 'run']], open: 0, kind: 'deep' },
@@ -12,7 +12,7 @@ export const ROUTES = {
   bender:   { legs: [[0, 9, 'run'], [6, 20, 'run'], [9, 46, 'run']], open: 0, kind: 'deep' },
   post:     { legs: [[0, 12, 'cut'], [11, 36, 'run'], [16, 50, 'run']], open: 0, kind: 'deep' },
   skinny:   { legs: [[0, 9, 'cut'], [4, 24, 'run'], [7, 45, 'run']], open: 0, kind: 'deep' },
-  corner:   { legs: [[1, 11, 'cut'], [-9, 21.5, 'run'], [-16, 29, 'run']], open: 0, kind: 'deep' },
+  corner:   { legs: [[1, 11, 'cut'], [-9, 21.5, 'run'], [-16, 29, 'run']], open: 0, kind: 'deep', flat: true },
   sluggo:   { legs: [[0, 3.4, 'cut'], [3.2, 6.4, 'cut'], [2.2, 14, 'run'], [1, 48, 'run']], open: 1, kind: 'deep' },
   slotWheel:{ legs: [[-4, 2.4, 'run'], [-7.5, 7, 'run'], [-8, 48, 'run']], open: 1, kind: 'deep' },
   slant:    { legs: [[0, 3.2, 'cut'], [9, 7.8, 'run'], [24, 14, 'run']], open: 0, kind: 'quick' },
@@ -43,7 +43,7 @@ export const ROUTES = {
   slip:     { wait: 0.8, legs: [[-2.6, 2.2, 'run'], [-9.5, 1.6, 'ease'], [-11.5, 5, 'ease']], open: 0, kind: 'screen' },
   // out of the backfield
   flat:     { line: true, legs: [[-4, -2.8, 'run'], [-11, -0.6, 'run'], [-24, 1.6, 'run']], open: 0, kind: 'quick' },
-  swing:    { legs: [[-5, 0.6, 'run'], [-10, 3.5, 'run'], [-12, 30, 'run']], open: 0, kind: 'quick' },
+  swing:    { legs: [[-5, 0.6, 'run'], [-10, 3.2, 'run'], [-14.5, 5.6, 'ease']], open: 0, kind: 'quick' },
   check:    { line: true, wait: 0.6, legs: [[-1.4, 0.4, 'run'], [-0.6, 2.6, 'sit']], open: 0, kind: 'quick' },    // he looks for somebody to block first
   angle:    { line: true, legs: [[-4.5, 2, 'cut'], [5, 5, 'run'], [18, 7.6, 'run']], open: 0, kind: 'quick' },
   wheel:    { legs: [[-7, 4.4, 'run'], [-11, 9, 'run'], [-12, 48, 'run']], open: 0, kind: 'deep' },

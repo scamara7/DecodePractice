@@ -98,6 +98,8 @@ export class App {
 
   /** One building at a time: a change of picture quality and the start of a game may ask for one in the same moment. */
   buildWorld() { return this.building = (this.building || Promise.resolve()).catch(() => {}).then(() => this.makeWorld()); }
+  /** Another picture quality may have torn the stadium down again while somebody waited for something else: until it stands. */
+  async standing() { while (!this.world && this.building) await this.building; return true; }
   async makeWorld() {
     const { settings, parts } = this, key = [this.teams[0].id, this.teams[1].id, this.quality.tier].join();   // another picture quality is another building: it comes with the next game
     if (this.world && this.worldKey === key) { this.world.setConditions({ time: settings.time, weather: settings.weather }); return; }
@@ -116,7 +118,7 @@ export class App {
   open(options) {
     const s = this.settings;
     this.session = new Session({ motion: this.parts.motion, home: this.teams[0].id, away: this.teams[1].id, ...options });
-    Object.assign(this.session.sim.env, this.world.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world.weather || s.weather }, true);
+    Object.assign(this.session.sim.env, this.world?.conditions || {}); this.fx.weather = s.weather; this.athletes.setConditions?.({ weather: this.world?.weather || s.weather }, true); // (no stadium for a moment: another picture quality is being built, changeTier brings the rest)
     this.extras = new Extras(this.parts.motion, { officials: 7, bench: { low: 4, medium: 10, high: 20, ultra: 24 }[this.quality.tier] ?? 10 }, this.parts.SIDELINE_SPOTS || null);
     this.extraW = this.extras.men.map(makeWorldPose); this.dressed = -1; this.replay = null; this.film = null; this.acc = 0; this.replayedAt = -1; this.finished = false; this.show.open(); this.impact.open();
     this.hud.m.teams = this.teams;
@@ -139,14 +141,14 @@ export class App {
   async startGame(o = {}) {
     if (this.starting) return false; const quick = this.quick = o.again ? !!this.quick : !!o.quick; if (!await this.stands(quick) || this.starting) return false;
     this.starting = true; const own = o.keep ? { ...this.settings } : null, s = {}; // (while one game is being built nobody can press for another: he would see the first for a moment, and then the second)
-    try { this.match(o); Object.assign(s, this.settings); await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); } finally { this.starting = false; if (own) saveSettings(Object.assign(this.settings, own)); } // a season game does not change what Kick off remembers
+    try { this.match(o); Object.assign(s, this.settings); await Promise.all([this.buildWorld(), this.sew(o.sim?.rosters)]); await this.standing(); } finally { this.starting = false; if (own) saveSettings(Object.assign(this.settings, own)); } // a season game does not change what Kick off remembers
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user: s.user, auto: s.user === null, quarterLen: quick ? QUICK : s.quarterLen, difficulty: s.difficulty, quick, first: quick && !o.again && (this.ui?.done('snap') ?? 9) < 3, defense: DOWNS[s.defense] || (quick ? 'big' : 'all'), ...o.rules }, ...o.sim });
     if (o.situation) this.trials.begin(o.situation); else this.trials.leave(); this.progress.begin(); this.kept.begin(!o.situation && !o.keep && s.user !== null);
     this.enter('huddle'); if (o.situation) this.show.mission(o.situation); else if (!o.again && !quick) this.show.opening(s, o.note); return true;
   }
   /** Any play against any call, again and again, until the player has had enough. */
   async startPractice(o) {
-    await this.stands(); const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
+    await this.stands(); await this.standing(); const keep = { ...this.settings }; this.match({ time: o.time, weather: o.weather }); Object.assign(this.settings, { time: keep.time, weather: keep.weather });
     if (this.world) this.world.setConditions({ time: o.time || 'day', weather: o.weather || 'clear' });
     const user = o.userTeam === undefined ? 0 : o.userTeam;
     this.open({ seed: (Date.now() % 1e9) | 0, settings: { user, auto: user === null, quarterLen: 900, difficulty: this.settings.difficulty, practice: { off: o.off, def: o.def, flip: !!o.flip, spot: 100 - (o.spot ?? 60), hash: (o.hash || 0) * FIELD.HASH_X } } });
@@ -185,6 +187,7 @@ export class App {
     on('screen', ({ name }) => { this.menu = name; if (name !== 'loading') this.want = null; if (this.up || name !== 'loading') this.stage.open((this.screen === 'title' || this.finished && this.screen === 'game') && !['game', 'loading', 'pause'].includes(name) ? name : null); }); on('stage', (o) => this.stage.pick(o)); on('sound', ({ name }) => this.audio?.ui?.(name));
     on('device', ({ kind, brand }) => { this.brand = kind === 'pad' ? brand : ''; this.pace.device = `${kind} ${brand || ''}`.trim(); if (kind === 'pad') wake(); });       // somebody who only ever touches the controller hears the game too, where the browser lets him
     const wake = () => { this.audio?.unlock(); this.talk.wake(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, (v) => { if ((this.replay || this.show.scene) && this.screen === 'game' && !this.paused && !v.target?.closest?.('button')) { v.stopPropagation(); v.preventDefault(); if (!v.repeat) b.emit(v.code === 'Digit4' && this.hud.m.two ? 'goForTwo' : 'next', {}); } }, { capture: true }); for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, wake, { passive: true });
+    for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, () => { if (!document.fullscreenElement && !document.webkitFullscreenElement && this.screen === 'game' && !this.paused && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); });       // Escape in the full screen belongs to the browser (src/ui/wide.js): he meant "wait"
     addEventListener('visibilitychange', () => { if (document.hidden) { this.audio?.suspend(); this.talk.quiet(); if (this.screen === 'game' && !this.film && this.session.sim.game.phase !== 'final') b.emit('pause'); } else { this.audio?.resume(); this.last = 0; } });
   }
   setSetting(key, value) {
@@ -273,7 +276,7 @@ export class App {
   onEvent(e, sim) {
     const P = (id) => sim.players[id]?.p || sim.ball.p, hud = this.hud; this.impact.event(e, sim);
     this.extras.react(e, sim); if (this.screen === 'game' && sim.settings.user !== null) this.input?.feel(e, sim, this.userId);
-    if ((e.type === 'timing' || e.type === 'impact' || e.type === 'beat' && e.runner) && e.by === this.userId && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
+    if ((e.type === 'timing' || e.type === 'impact' || e.type === 'beat' && e.runner) && (e.by === this.userId || e.type === 'impact' && e.on === this.userId) && this.screen === 'game') { hud.graded(e, sim.t); if (e.sweet) this.linger = 0.12; } // the perfect move: for a tenth of a second he has all the time in the world
     if (e.type === 'hit') {
       this.director.hit(e.impulse, 14); this.fx.impact(e.x, e.y, e.z, e.impulse); this.world.stamp?.({ x: e.x, z: e.z, r: 0.5, kind: 'divot', strength: Math.min(1, e.impulse / 700) });
     } else if (e.type === 'catch' && this.screen === 'game') { this.director.push(0.9); const s = separation(sim, sim.players[e.by]); hud.pin('sep', 'Separation', s.sep.toFixed(1), 'yd', 6, { x: P(e.by).x, y: 2.3, z: P(e.by).z }, 1.1, sim.t); }

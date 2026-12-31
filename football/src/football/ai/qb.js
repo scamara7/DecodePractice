@@ -30,7 +30,7 @@ export function qbBrain(sim, e, dt) {
   const face = f ? yawTo(e, f.p.x, f.p.z) : null;
 
   const press = pressure(sim, e);
-  play.pressure = press.p;
+  play.pressure = press.p; if (!user) press.p = a.felt = feel(e, press, dt);
   const roll = off.boot && hypot2(a.set.x - e.p.x, a.set.z - e.p.z) > 2.2, d = seek(e, a.set.x, a.set.z, roll ? 6.6 : 4.6, { stop: !roll, yaw: roll ? null : face }); // on a boot he runs to his spot and only then squares up
   if (press.p > 0.35 && press.from) { // slide away from the nearest free rusher, inside the pocket
     const dx = e.p.x - press.from.p.x, dz = e.p.z - press.from.p.z, m = hypot2(dx, dz) || 1;
@@ -120,7 +120,7 @@ function lane(sim, e) {
   return best;
 }
 
-const QT = globalThis.QT = { rest: 6.6, hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.6, a2: 6.3, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.3, hu1: 0.1, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.6, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46 };
+const QT = globalThis.QT = { rest: 7.4, hope: 0.8, far: 1.3, deep: 0.6, short: 0.6, pick: 40, early: 1.7, a0: 9, a1: 8.6, a2: 5, a3: 1.6, sh: 0.1, first: 0.6, snap: 0.15, hu0: 0.3, hu1: 0.1, q0: 5.8, q1: 5.2, q2: 4.4, late: 4.6, miss0: 2.2, miss1: 0.4, sd0: 0.046, sd1: 0.015, ld0: 0.14, ld1: 0.035, dump: 3, away: 0.7, run: 0.5, look0: 0.66, look1: 0.46, hurt: 2.2, fe0: 6, fe1: 13, blind: 0.65 };
 /**
  * What a completion that deep is worth to him, before he thinks about whether it can be completed: the yards he can expect
  * from it, those after the catch included. The ones past the tenth count less. On third down he knows where the sticks are.
@@ -158,6 +158,12 @@ export function pressure(sim, e) {
   return { p, from };
 }
 
+/** What of it he knows. He sees the man who comes at him from the side he is looking to; the one at his back he hears a good deal later, and too late now and then. */
+function feel(e, { p, from }, dt) {
+  const was = e.ai.felt || 0; if (!from) return Math.max(0, was - dt * 4); const dx = from.p.x - e.p.x, dz = from.p.z - e.p.z, back = 0.5 - 0.5 * (Math.sin(e.yaw) * dx + Math.cos(e.yaw) * dz) / (hypot2(dx, dz) || 1);
+  return lerp(was, p, 1 - Math.exp(-dt * lerp(QT.fe0, QT.fe1, (e.rt.awareness ?? 70) / 100) * (1 - QT.blind * back)));
+}
+
 /** How far he gets in t seconds from a start of v0 toward it. */
 function ground(e, t, v0) { if (t <= 0) return 0; const vm = topSpeed(e), tau = e.ph.tau; return vm * t - (vm - v0) * tau * (1 - Math.exp(-t / tau)); }
 
@@ -183,7 +189,7 @@ export function openness(sim, qb, r, wrong = 0, wait = 0.26) {
     }
   }
   const air = (at.z - sim.play.losZ) * sim.play.dir / YD, D = hypot2(dx, dz) / YD; if (D * YD > reachOf(qb) * 0.96) return { p: 0, ready, T, at, power: 1, gap: -9, air, pc: 0, value: -9 };
-  gap = clamp(gap + wrong, -3, 6); way = clamp(way + wrong * 0.5, -2, 3); const pc = sigmoid(1.55 + 0.16 * gap + 0.19 * way - 0.071 * D - 0.8 * (sim.play.pressure || 0)), pick = sigmoid(-3.6 - 0.25 * gap + 0.022 * D);
+  gap = clamp(gap + wrong, -3, 6); way = clamp(way + wrong * 0.5, -2, 3); const pc = sigmoid(1.55 + 0.16 * gap + 0.19 * way - 0.071 * D - 0.8 * (qb.ai.felt ?? sim.play.pressure ?? 0)), pick = sigmoid(-3.6 - 0.25 * gap + 0.022 * D);
   return { p: sigmoid(gap), ready, T, at, power: kind === 'deep' ? 0.55 : 0.75, gap, way, by, air, pc, D, value: pc * worth(air, sim.game?.down ?? 1, sim.play.toGo ?? 10) - QT.pick * pick };
 }
 
@@ -219,6 +225,8 @@ export function placeOf(sim, e, r, power, lead, out = {}) {
   out.x = clamp(out.x + lead.x * k, -FIELD.HALF_W + 0.7, FIELD.HALF_W - 0.7); out.z = clamp(out.z + lead.z * k, -FIELD.END_Z + 1.1, FIELD.END_Z - 1.1); return out;
 }
 
+/** What a man in his face does to the throw. A beginner's passer keeps his nerve a little better. */
+const NERVES = { rookie: 0.8, pro: 1.5 };
 function releasing(sim, e) {
   const th = sim.play.throwing, r = sim.players[th.to];
   hold(e, yawTo(e, r.p.x, r.p.z)); eyes(e, r.p.x, 1.5, r.p.z);
@@ -227,7 +235,7 @@ function releasing(sim, e) {
   const D = hypot2(at.x - e.p.x, at.z - e.p.z);
   // accuracy: angle and distance error grow with depth, pressure and moving feet, and a man on the run has to be led: the
   // faster he goes and the longer the ball is in the air, the more a small misjudgement of his speed costs
-  const acc = clamp01(((D < 11 ? e.rt.accShort : D < 21 ? e.rt.accMid : e.rt.accDeep) ?? 75) / 60 - 40 / 60), hurried = (1 + 0.8 * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e)), sd = lerp(QT.sd0, QT.sd1, acc) * hurried;
+  const acc = clamp01(((D < 11 ? e.rt.accShort : D < 21 ? e.rt.accMid : e.rt.accDeep) ?? 75) / 60 - 40 / 60), hurried = (1 + (user ? NERVES[sim.settings.difficulty] ?? QT.hurt : QT.hurt) * (sim.play.pressure || 0)) * (1 + 0.09 * speedOf(e)), sd = lerp(QT.sd0, QT.sd1, acc) * hurried;
   const rng = sim.rng.phys, far0 = 1 + (D / 30) * (D / 30), side = rng.normal(0, sd) * D * lerp(1, far0, 0.35), long = rng.normal(0, sd * 1.15) * D * far0, ux = (at.x - e.p.x) / (D || 1), uz = (at.z - e.p.z) / (D || 1), led = rng.normal(0, lerp(QT.ld0, QT.ld1, acc) * hurried) * P.T;
   const target = { x: at.x + uz * side + ux * long + P.vx * led, z: at.z - ux * side + uz * long + P.vz * led, y: (kind === 'deep' ? 1.9 : 1.55) + (own ? 0.35 * own.up : 0) + rng.normal(0, 0.10 + 0.012 * D) };
   target.y = clamp(target.y, 0.35, 3.0); const arm = reachOf(e), far = hypot2(target.x - e.p.x, target.z - e.p.z); if (far > arm) { target.x = e.p.x + (target.x - e.p.x) * arm / far; target.z = e.p.z + (target.z - e.p.z) * arm / far; } // nobody throws it further than he can

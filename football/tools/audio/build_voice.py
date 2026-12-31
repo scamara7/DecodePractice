@@ -10,7 +10,7 @@ import dsp
 
 SR = 24000; dsp.SR = SR; MARK, OUT = 0.06, 16000
 # file: level of the voice while it speaks, kbit/s, top end in Hz. A stadium lies under all of it, so the talk between the plays can do with less
-FILES = {'say-hot': (-13.5, 24, 7600), 'say-calm': (-17.5, 22, 7200), 'say-why': (-17.0, 22, 7200), 'say-house': (-16.0, 22, 7200)}
+FILES = {'say-hot': (-15.0, 23, 7600), 'say-calm': (-17.5, 20, 7000), 'say-why': (-17.0, 20, 7000), 'say-house': (-16.0, 20, 7000)}
 
 
 def level(x):

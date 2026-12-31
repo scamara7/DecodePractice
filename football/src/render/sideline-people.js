@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { B, N, OFFSET, PARENT, REST, REF_HEIGHT, makeWorldPose } from '../anim/skeleton.js';
 import { ARM, LEG, solveLimb } from '../anim/ik.js';
 import { angleDiff, clamp, damp, qAxis, qCopy, qMul, qRot, smoothstep } from '../core/math.js';
-import { FIELD, YD } from '../core/units.js';
+import { FIELD, YD, lane } from '../core/units.js';
 import { AthleteRenderer } from './athlete.js';
 import { SLOT } from './athlete-look.js';
 import { PROPS, propGeometry } from './sideline-props.js';
@@ -177,7 +177,7 @@ export function createSidelinePeople({ athletes, home, away, quality, scene, kit
     // where he is going, and what he looks at
     // (beside the field he goes along the sideline, behind the end line along that)
     const ends = Math.abs(m.home.z) > FIELD.END_Z, goal = m.chain ? chain[m.chain] : job.follow ? clamp(focus.z + m.home.z * 0.35, -40, 40) - m.home.z : job.beat && m.moodT > 0 && m.mood > 0 ? -m.home.x * 2 : m.goal, way = goal - m.along, want = Math.abs(way) < (job.walk && m.pace < 0.05 ? 0.5 : 0.06) ? 0 : Math.sign(way) * Math.min(Math.abs(way) * 1.6 + 0.2, m.chain || job.beat ? 5.5 : job.follow ? 3.4 : 1.15);
-    const going = damp(m.going || 0, want, 6, dt); m.going = going; m.along += going * dt; m[ends ? 'x' : 'z'] = m.home[ends ? 'x' : 'z'] + m.along; m.pace = Math.abs(going); if (!ends && !m.chain) { m.back = damp(m.back || 0, 1 - smoothstep(1.4, 4.6, Math.hypot(focus.x - m.home.x, focus.z - m.z)), 5, dt); m.x = m.home.x + Math.sign(m.home.x) * m.back * 1.6; }      // here comes the ball carrier: back!
+    const going = damp(m.going || 0, want, 6, dt); m.going = going; m.along += going * dt; m[ends ? 'x' : 'z'] = m.home[ends ? 'x' : 'z'] + m.along; m.pace = Math.abs(going); if (!ends && !m.chain) { m.back = damp(m.back || 0, 1 - smoothstep(1.4, 4.6, Math.hypot(focus.x - m.home.x, focus.z - m.z)), 5, dt); m.aside = damp(m.aside || 0, lane(focus.x, focus.z, m.home.x, m.home.z + m.along), 7, dt); m.z += m.aside; m.x = m.home.x + Math.sign(m.home.x) * m.back * 1.6 * (1 - Math.min(1, Math.abs(m.aside))); }      // here comes the ball carrier: back!
     m.phase += dt * (m.pace > 0.03 ? 3.4 + m.pace * 2.2 : 0);
     const ballYaw = Math.atan2(focus.x - m.x, focus.z - m.z), rest = m.home.yaw, facing = m.pace > 0.45 ? (going > 0 ? 0 : Math.PI) + (ends ? HALF_PI : 0) : job.watch || job.seat || m.name === 'tablet' || job.beat ? rest : rest + clamp(angleDiff(ballYaw, rest), -1.2, 1.2) * (m.name.startsWith('photo') || m.name === 'tv' || m.name === 'dish' ? 1 : 0.7);
     m.yaw += angleDiff(facing, m.yaw) * (1 - Math.exp(-4 * dt));

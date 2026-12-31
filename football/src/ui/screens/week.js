@@ -28,7 +28,7 @@ export function createWeek(env, bus, nav) {
     <div class="title-stage" data-ref="stage"></div>
     <header class="fin-t"><p data-ref="over"></p><h1 data-ref="head"></h1><p class="sit-s" data-ref="say"></p></header>
     <nav class="menu"><div class="bill tally" data-ref="tally"></div><div class="wk" data-ref="body"></div>
-      <button class="go-now" data-ref="on" data-focus data-default><b data-ref="onB"></b><span data-ref="onS"></span>${icon('next')}</button><button class="go-new" data-ref="side" data-focus></button>
+      <div class="start"><button class="go-now" data-ref="on" data-focus data-default><b data-ref="onB"></b><span data-ref="onS"></span>${icon('next')}</button><button class="go-new" data-ref="side" data-focus></button></div>
       <div class="wk-r" data-ref="row"></div><div class="fin-b" data-ref="tiles"></div></nav></section>`);
   const r = refs(el), over = textCell(r.over), head = textCell(r.head), say = textCell(r.say), tally = htmlCell(r.tally), body = htmlCell(r.body), onB = textCell(r.onB), onS = textCell(r.onS), side = htmlCell(r.side), row = htmlCell(r.row), tiles = htmlCell(r.tiles), split = classCell(el, 'kept'), won = classCell(el, 'won'), mode = attrCell(el, 'data-mode');
   let C = null, m = null, seen = -1, now = null, film = null, making = null; // making: { slot, i: which team, quick, level } while a season is being set up

@@ -172,7 +172,7 @@ export class Governor {
  */
 export function createQuality({ renderer = null, tier = 'auto', renderScale = 1, targetFps = 60, dynamic = true, hints = null } = {}) {
   const known = hints || deviceHints(renderer?.getContext?.()), listeners = new Set();
-  let governor, last = 0;
+  let governor, last = 0, cost = null;                        // cost: { ms, px: what the stopwatch found at that many pixels, at: the size the scale was last chosen for }
   const q = {
     hints: known, targetFps, dynamic, version: 0, guess: guessTier(known), page: [globalThis.innerWidth || 390, globalThis.innerHeight || 844, globalThis.devicePixelRatio || 1],
     hold: false,                                              // true while pictures are timed or built: nothing may change size then
@@ -181,7 +181,8 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
     get scale() { return governor.scale; },
     /** Size of the canvas and of the 3D picture behind it, in real pixels, for a viewport in CSS pixels. To the very pixel: the owner's window is 987 high, and a canvas of 988 in it is soft in its middle. */
     sizeFor(width, height, ratio = globalThis.devicePixelRatio || 1) {
-      const px = (v) => Math.max(2, Math.round(v)), k = fullness(q.tier, width, height, ratio), w = px(width * k), h = px(height * k); q.page[0] = width; q.page[1] = height; q.page[2] = ratio;
+      const px = (v) => Math.max(2, Math.round(v)), k = fullness(q.tier, width, height, ratio), w = px(width * k), h = px(height * k); q.page[0] = width; q.page[1] = height; q.page[2] = ratio; const full = w * h;
+      if (cost && Math.abs(Math.log(full / cost.at)) > 0.2) { cost.at = full; restart(foreseen(full)); }      // the window has become the whole screen, or a phone was turned: what a picture will cost now is known without making him wait for the first late ones
       return { width: w, height: h, renderWidth: px(w * governor.scale), renderHeight: px(h * governor.scale) };
     },
     /** Called once per shown frame with performance.now(). Returns true when the render size changed. */
@@ -201,17 +202,21 @@ export function createQuality({ renderer = null, tier = 'auto', renderScale = 1,
     setTier(name) {
       const next = TIERS[name] ? name : q.guess;
       if (next === q.tier) return;
-      q.tier = next; q.version++; restart();
+      q.tier = next; cost = null; q.version++; restart();
       for (const fn of listeners) fn(q);
     },
     /** Player settings: render scale ceiling 0.5..2, target frame rate, dynamic resolution on or off. */
     set({ renderScale: s = renderScale, targetFps: fps = q.targetFps, dynamic: d = q.dynamic } = {}) {
       const start = s === renderScale && d ? governor.scale : Infinity; renderScale = s; q.targetFps = fps; q.dynamic = d; q.version++; restart(start);
     },
+    /** The stopwatch: one picture took this long at the full size of the page as it is now. */
+    timed(ms) { const [w, h, d] = q.page, k = fullness(q.tier, w, h, d), px = Math.max(1, w * h * k * k); cost = { ms, px, at: px }; },
     /** Begin at this scale instead of the ceiling: what the stopwatch found, or what the last visit ended with. */
     begin(scale) { restart(scale); q.version++; },
     onTier(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
+  /** The scale for a page of so many pixels: a picture grows dearer with every one of them, but for its fixed share. */
+  function foreseen(px) { const f = fitPicture(cost.ms * (FIXED + (1 - FIXED) * px / cost.px), q.tier, q.targetFps, 1, q.page); return f.tier === q.tier ? f.scale : 0; }
   function restart(start = Infinity) {
     const max = Math.min(2, Math.max(0.5, renderScale));
     governor = new Governor({ targetFps: q.targetFps, min: Math.min(smallest(q.tier, q.page, 0.7), max), max, start });

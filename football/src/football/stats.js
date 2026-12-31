@@ -32,7 +32,7 @@ export function noteEvent(g, e) {
 export function creditPlay(g, r, ev) {
   const sim = g.sim, play = sim.play, box = g.box, t = box.team[play.offTeam], pass = play.off.kind !== 'run', ps = sim.players;
   t.plays++; t.poss += r.t + 26;
-  const row = { team: play.offTeam, q: g.quarter, down: g.down, toGo: g.toGoYards(), off: play.off.id, def: play.def.id, why: r.why, yards: r.yards, t: r.t, kind: pass ? 'pass' : 'run' };
+  const row = { team: play.offTeam, q: g.quarter, down: g.down, toGo: g.toGoYards(), goal: Math.round(g.yardsToGoal()), off: play.off.id, def: play.def.id, why: r.why, yards: r.yards, t: r.t, kind: pass ? 'pass' : 'run' };
   const made = (r.why !== 'incomplete' && r.yards >= row.toGo - 0.05 && !r.turnover) || (r.why === 'touchdown' && !r.turnover);
   if (g.down === 3) { t.third++; if (made) t.thirdConv++; }
   if (g.down === 4) { t.fourth++; if (made) t.fourthConv++; }

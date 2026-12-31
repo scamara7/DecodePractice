@@ -197,7 +197,7 @@ void main() {
   blades = vec4(.26 + .36 * vBlade.x, .2 + .6 * vBlade.w, .2 + .6 * vBlade.x, .5);
 #endif
   bool field = a.x < ${f(FIELD.HALF_W)} && a.y < ${f(FIELD.END_Z)};
-  float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.72, .36, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
+  float tone = .16 + blades.r * 1.95, chip = blades.a, mow = field ? (marks.b - .5) * mix(.50, .32, PLASTIC) * clamp(1.6 - w.y * .55, 0., 1.) : -.16;
   vec2 lie = (blades.gb - .5) * 1.1 + (mid.gb - .5) * .3;                       // blades, and the uneven ground under them
   // A sports camera sees turf more yellow than it feels to the eye: hardly any blue, and light that has gone through the blades.
   vec3 col = mix(mix(vec3(.062, .122, .030), vec3(.056, .104, .034), PLASTIC), mix(vec3(.174, .262, .066), vec3(.142, .212, .064), PLASTIC), clamp(.5 + mow + (marks.a - .5) * .34 + (mid.a - .5) * .42 + (mid.r - .43) * .5, 0., 1.));
@@ -279,7 +279,7 @@ void main() {
 
   // ---- light ------------------------------------------------------------------------------------------------------
   vec3 shade = vec3(1.); float open = 1.;                                             // open: no shoe, knee or ball resting here
-  if (vAt.z > 0.) { vec2 at = vAt.xy / vAt.z; if (max(abs(at.x - .5), abs(at.y - .5)) < .495) { shade = texture(uShade, at).rgb; open = 1. - touching(at, uSlabSize * .5 / vAt.z); } }
+  if (vAt.z > 0.) { vec2 at = vAt.xy / vAt.z; if (max(abs(at.x - .5), abs(at.y - .5)) < .495) { shade = texture(uShade, at).rgb; shade += .22 * (1. - shade) * (1. - shade) * (1. - shade); /* where many men stand together their shadows add up to a black hole that no floodlit field has: the lamps stand all round */ open = 1. - touching(at, uSlabSize * .5 / vAt.z); } }
   float key = shade.b, lit = 1.; if (uSunMap > .5) key = getShadowMask(); if (uEdge.w > 0.) { lit = smoothstep(-uEdge.w, uEdge.w, dot(uEdge.xy, p) - uEdge.z + (mid.a - .5) * .3); key = min(key, lit); }
   // Blades stand upright: a low light finds their sides, so turf stays bright where a floor would go dark. And they let light
   // through: against the sun the whole field glows.

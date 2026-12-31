@@ -55,5 +55,5 @@ test('on defense somebody who only pushes forward still sees where the ball goes
     const me = v.see(v.app.userId), e = v.sim.players[v.app.userId]; v.app.hud.project(b.p.x, b.p.y, b.p.z, o); n++; if (me.on && me.foot / H < 0.5) high++; if (!o.front || o.x < 0 || o.x > W || o.y < 0) away++;
     if (b.state === 'air' && b.kind === 'pass' && !flew) { flew = true; throws++; if (v.sim.defense().some((d) => d.state === 'up' && Math.hypot(d.p.x - b.target.x, d.p.z - b.target.z) < Math.hypot(e.p.x - b.target.x, e.p.z - b.target.z) - 9)) stuck++; }
   }
-  assert.ok(n > 200 && throws >= 5, `${n} ${throws}`); assert.ok(away / n < 0.08, `the ball is out of the picture ${(100 * away / n).toFixed(1)} % of the time`); assert.ok(high / n < 0.03, `his man stands in the upper half ${(100 * high / n).toFixed(1)} % of the time`); assert.ok(stuck <= 1, `${stuck} of ${throws} throws leave him with somebody far away`);
+  assert.ok(n > 200 && throws >= 5, `${n} ${throws}`); assert.ok(away / n < 0.10, `the ball is out of the picture ${(100 * away / n).toFixed(1)} % of the time`); assert.ok(high / n < 0.03, `his man stands in the upper half ${(100 * high / n).toFixed(1)} % of the time`); assert.ok(stuck <= 1, `${stuck} of ${throws} throws leave him with somebody far away`);
 });

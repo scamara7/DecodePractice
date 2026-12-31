@@ -54,6 +54,11 @@ test('an iPhone gets the medium tier and a picture that fits its budget', () => 
   assert.equal(guessTier({ gpu: 'Apple GPU', mobile: true, phone: true }), 'medium');
   const q = createQuality({ tier: 'medium', hints: {} }), s = q.sizeFor(390, 844, 3); assert.ok(s.width * s.height <= q.config.pixels * 1.01);
 });
+test('a window that becomes the whole screen starts with the picture that machine can paint', () => {
+  const q = createQuality({ tier: 'medium', hints: {} }); q.sizeFor(848, 987, 1); q.timed(5.5); q.begin(1); q.sizeFor(850, 987, 1); assert.equal(q.scale, 1, 'a small change of the window changes nothing');
+  const full = q.sizeFor(1920, 1080, 1); assert.equal(full.width, 1920); assert.ok(q.scale > 0.84 && q.scale < 0.95, `${q.scale}`); assert.equal(q.sizeFor(848, 987, 1).renderWidth, 848, 'and back in the window it is sharp again');
+  q.timed(1.5); q.sizeFor(1920, 1080, 1); assert.equal(q.scale, 1); q.timed(30); q.sizeFor(848, 987, 1); q.timed(12); q.sizeFor(1920, 1080, 1); assert.ok(q.scale < 0.8 && q.tier === 'medium', 'the tier stays: it changes at a quiet moment');
+});
 test('still tiles cover the picture exactly once', () => { let n = 0; for (const row of tilePlan(7680, 4320, 1900)) for (const t of row) n += t.w * t.h; assert.equal(n, 7680 * 4320); });
 test('distance fields are half way on the edge of a shape', () => {
   const w = 32, h = 32, a = new Uint8Array(w * h); for (let y = 8; y < 24; y++) for (let x = 8; x < 24; x++) a[y * w + x] = 255;

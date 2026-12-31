@@ -13,7 +13,7 @@ import { shove, jar } from './balance.js';
 import { makeBody } from './tackle.js';
 import { namePancake } from './impact.js';
 
-export const GAP = 0.74;                         // chest to chest with arms bent, metres
+export const GAP = 0.74, ARMS = 0.90;           // from man to man, metres: pad on pad in a run, on a pass he keeps him off with his arms
 const R = (e, k, d = 65) => ((e.rt && e.rt[k]) ?? d) / 100;
 /** What a man's legs can push with, in newtons, when he is set and low. About body weight for the strongest. */
 export const legs = (e) => e.mass * 9.81 * (0.50 + 0.52 * R(e, 'strength', 72)) * (0.78 + 0.22 * clamp01((e.stamina ?? 1) * 1.5));
@@ -27,10 +27,13 @@ export function stepBlocks(sim, dt) {
 
 /** Pads meet. Whether it becomes a block depends on whether he is square to his man when he gets there. */
 function join(sim, o) {
-  if (o.state !== 'up' || o.body || (o.ai.beatUntil ?? 0) > sim.t) return;
+  if (o.state !== 'up' || o.body) return;
   const d = sim.players[o.block.on]; if (!d || d.state !== 'up' || d.body || d.lunge || d.hold || !d.onField) return;
-  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist < 2.4) { const k = clamp01((2.4 - dist) / 1.2); o.crouch = k; if (!d.engaged) d.crouch = Math.max(d.crouch, 0.8 * k); } if (dist > 1.8) return;
-  const nx = dx / dist, nz = dz / dist, face = Math.sin(o.yaw) * nx + Math.cos(o.yaw) * nz, back = Math.sin(d.yaw) * nx + Math.cos(d.yaw) * nz;
+  const dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, dist = hypot2(dx, dz) || 1e-6; if (dist > 3.2) return; const nx = dx / dist, nz = dz / dist, face = Math.sin(o.yaw) * nx + Math.cos(o.yaw) * nz, back = Math.sin(d.yaw) * nx + Math.cos(d.yaw) * nz;
+  // each sees the other coming, also when the last clash went wrong and they still stand in front of each other: the hands go up before the pads meet
+  if (face > 0.25 && back < 0.2) { sees(o, d, dist, nx, nz); if (!d.engaged) sees(d, o, dist, -nx, -nz); }
+  if ((o.ai.beatUntil ?? 0) > sim.t) return;
+  if (dist < 2.4) { const k = clamp01((2.4 - dist) / 1.2); o.crouch = k; if (!d.engaged) d.crouch = Math.max(d.crouch, 0.8 * k); } if (dist > 1.8) return;
   if (face < 0.1 || back > 0.55) return;         // not in front of him, or it would be a block in the back
   { const k = clamp01((1.8 - dist) / 0.6), g = d.engaged; o.meet = g && g.o !== o ? k * past(o, g.o) : k; d.meet = Math.max(d.meet, k); } const pass = o.block.kind === 'pass'; if (dist > (pass || d.engaged ? 1.0 : 1.12)) return; // on a run he reaches for a man who is on his way past him
   if (d.engaged) { const g = d.engaged; if (g.o !== o && !g.help && !g.lead) { g.help = o; o.engaged = { o, d, t: 0, pass, lead: g, grip: 0.5, past: past(o, g.o) }; } return; }
@@ -39,12 +42,15 @@ function join(sim, o) {
   if (pass && closing > 2.6 && d.mass > o.mass + 9 && !d.ai.cut && rng.chance(0.4)) return cut(sim, o, d, nx, nz);
   const mu = o.mass * d.mass / (o.mass + d.mass), J = mu * closing;
   o.v.x -= nx * J / o.mass; o.v.z -= nz * J / o.mass; d.v.x += nx * J / d.mass; d.v.z += nz * J / d.mass;
-  if (J > 90) { jar(o, -nx * J * 0.45 / o.mass, -nz * J * 0.45 / o.mass); jar(d, nx * J * 0.45 / d.mass, nz * J * 0.45 / d.mass); sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
+  if (J > 90) { jar(o, -nx * J * 0.9 / o.mass, -nz * J * 0.9 / o.mass); jar(d, nx * J * 0.9 / d.mass, nz * J * 0.9 / d.mass); sim.emit('pads', { a: o.id, b: d.id, impulse: J, x: (o.p.x + d.p.x) / 2, y: 1.2, z: (o.p.z + d.p.z) / 2 }); const low = (o.padLevel ?? 0.4) - (d.padLevel ?? 0.4); shove(o, -nx * J * 0.22 * (1 - low), -nz * J * 0.22 * (1 - low), 1.25); shove(d, nx * J * 0.22 * (1 + low), nz * J * 0.22 * (1 + low), 1.25); }
   const so = blockSkill(o, pass), sd = rushSkill(d, pass), grip = clamp(0.66 + 0.5 * (so - sd) - (pass ? 0.085 : 0.12) * across - 0.22 * (1 - face) + rng.normal(0, pass ? 0.12 : 0.17), 0, 1);
   // he only got a piece of him: all that weight goes past the man, and somebody who had thrown himself into it may well end up on his face
   if (grip < 0.2) { const j = o.mass * (0.8 + 0.7 * closing) * rng.range(0.3, 1.3); shove(o, nx * j, nz * j, 1.2); d.ai.freeUntil = sim.t + (pass ? 0.22 : 0.35); o.ai.beatUntil = sim.t + (pass ? 0.3 : 0.55); return; }
   o.engaged = d.engaged = { o, d, t: 0, pass, grip, edge: rng.normal(0, pass ? 0.07 : 0.30), next: pass ? rng.range(0.5, 0.85) : rng.range(0.08, 0.24), fresh: !pass, burst: 0, side: 0, help: null, lead: null, vx: (o.v.x * o.mass + d.v.x * d.mass) / (o.mass + d.mass), vz: (o.v.z * o.mass + d.v.z * d.mass) / (o.mass + d.mass) };
 }
+
+/** e has o in front of him: so many seconds until their pads meet, at the speed they come together (out of a stance they are only starting). Nothing here goes by it, it is for the eye. */
+function sees(e, o, dist, nx, nz) { const t = (dist - 1.06) / Math.max(1.5, (e.v.x - o.v.x) * nx + (e.v.z - o.v.z) * nz + 0.8); if (t < 0.5 && (!e.foe || t < e.foeT)) { e.foe = o; e.foeT = t; } }
 
 /** On which side of the first blocker the second man of a double team stands, 1 his left, -1 his right: there his helmet goes, on the outside of the man they both have. */
 const past = (e, o) => ((e.p.x - o.p.x) * Math.cos(e.yaw) - (e.p.z - o.p.z) * Math.sin(e.yaw) < 0 ? -1 : 1);
@@ -117,17 +123,17 @@ function fight(sim, g, dt) {
   d.p.x += tx * round * dt; d.p.z += tz * round * dt; o.p.x += tx * mirror * dt; o.p.z += tz * mirror * dt;
   o.p.x += vx * dt; o.p.z += vz * dt; d.p.x += vx * dt; d.p.z += vz * dt;
   o.v.x = vx + tx * mirror; o.v.z = vz + tz * mirror; d.v.x = vx + tx * round; d.v.z = vz + tz * round;
-  let mx = d.p.x - o.p.x, mz = d.p.z - o.p.z; const D = hypot2(mx, mz) || 1; mx /= D; mz /= D; const e = (D - GAP) * Math.min(1, dt * 14) * 0.5; o.p.x += mx * e; o.p.z += mz * e; d.p.x -= mx * e; d.p.z -= mz * e;
+  let mx = d.p.x - o.p.x, mz = d.p.z - o.p.z; const D = hypot2(mx, mz) || 1; mx /= D; mz /= D; const e = (D - (g.pass ? ARMS : GAP)) * Math.min(1, dt * 14) * 0.5; o.p.x += mx * e; o.p.z += mz * e; d.p.x -= mx * e; d.p.z -= mz * e;
   turn(o, headingOf(mx, mz), 7 * dt); turn(d, headingOf(-mx * 0.7 + ux * 0.3, -mz * 0.7 + uz * 0.3), 7 * dt);
   o.padLevel = lerp(o.padLevel ?? 0.4, 0.55 + 0.2 * so, dt * 5); d.padLevel = lerp(d.padLevel ?? 0.4, 0.5 + 0.2 * sd, dt * 5); o.stamina = Math.max(0, o.stamina - dt * 0.006); d.stamina = Math.max(0, d.stamina - dt * 0.007);
   if (help) second(sim, g, help, vx, vz, dt);
 }
 /** The other half of a double team: hip to hip with his partner, on the man's far shoulder. */
 function second(sim, g, e, vx, vz, dt) {
-  const { o, d } = g, dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, s = Math.sign((e.p.x - o.p.x) * -nz + (e.p.z - o.p.z) * nx) || 1, a = 0.95 * s;
-  const cx = Math.cos(a) * nx - Math.sin(a) * nz * -1 * -1, cz = Math.cos(a) * nz + Math.sin(a) * nx, gx = d.p.x - cx * 0 - (nx * Math.cos(a) + nz * Math.sin(a) * 1) * GAP, gz = d.p.z - (nz * Math.cos(a) - nx * Math.sin(a) * 1) * GAP; void cx; void cz;
+  const { o, d } = g, far = g.pass ? ARMS : GAP, dx = d.p.x - o.p.x, dz = d.p.z - o.p.z, l = hypot2(dx, dz) || 1, nx = dx / l, nz = dz / l, s = Math.sign((e.p.x - o.p.x) * -nz + (e.p.z - o.p.z) * nx) || 1, a = 0.95 * s;
+  const gx = d.p.x - (nx * Math.cos(a) + nz * Math.sin(a)) * far, gz = d.p.z - (nz * Math.cos(a) - nx * Math.sin(a)) * far;
   // stand on the side he came from: of the two mirror positions take the nearer one
-  const hx = d.p.x - (nx * Math.cos(a) - nz * Math.sin(a)) * GAP, hz = d.p.z - (nz * Math.cos(a) + nx * Math.sin(a)) * GAP, near = Math.hypot(gx - e.p.x, gz - e.p.z) < Math.hypot(hx - e.p.x, hz - e.p.z), px = near ? gx : hx, pz = near ? gz : hz;
+  const hx = d.p.x - (nx * Math.cos(a) - nz * Math.sin(a)) * far, hz = d.p.z - (nz * Math.cos(a) + nx * Math.sin(a)) * far, near = Math.hypot(gx - e.p.x, gz - e.p.z) < Math.hypot(hx - e.p.x, hz - e.p.z), px = near ? gx : hx, pz = near ? gz : hz;
   const ex = px - e.p.x, ez = pz - e.p.z, q = hypot2(ex, ez), v = Math.min(3.2, q * 7), k = q > 1e-4 ? v / q : 0; e.v.x = vx + ex * k; e.v.z = vz + ez * k; e.p.x += e.v.x * dt; e.p.z += e.v.z * dt; turn(e, headingOf(d.p.x - e.p.x, d.p.z - e.p.z), 8 * dt); e.engaged.t += dt;
 }
 function turn(e, h, most) { const a = wrap(h - e.yaw); e.yaw = wrap(e.yaw + clamp(a, -most, most)); }

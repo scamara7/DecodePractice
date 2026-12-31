@@ -110,7 +110,7 @@ const away = (a, b) => hypot2(a.p.x - b.p.x, a.p.z - b.p.z);
 const clear = (sim, e) => !sim.players.some((o) => o !== e && o.onField && !lies(o) && away(o, e) < 1);
 const lies = (e) => !!e.body || e.state === 'down' || e.state === 'getup';
 /** Nobody with time on his hands slams on the brakes or turns on his heel: his speed changes by no more than a walker's three metres a second, every second. */
-function gently(e, dt, rate = 3.2) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = rate * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
+export function gently(e, dt, rate = 3.2) { const x = e.cmd.x - e.v.x, z = e.cmd.z - e.v.z, d = hypot2(x, z), most = rate * dt; if (d > most) { e.cmd.x = e.v.x + x / d * most; e.cmd.z = e.v.z + z / d * most; } }
 /** Turns on the spot without hurry. */
 const unhurried = (e, h, most = 0.05) => e.yaw + clamp(wrap(h - e.yaw), -most, most);
 /** Walks or jogs somewhere like a man with time: gathers speed over a few steps and comes round while he goes. */

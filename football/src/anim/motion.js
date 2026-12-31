@@ -16,7 +16,7 @@ import { B, N, PARENT, OFFSET, REST, TIP, makeWorldPose, poseFromWorld } from '.
 import { LEG, ARM, solveLimb, bulge, frameQuat } from './ik.js';
 import { F, FRAME, QUATS, readLibrary, mirrorFrames } from './library.js';
 import { ACTIONS, findClip } from './actions.js';
-import { HOLDS, makeGrapple, stepBlockPose, restBlockPose, handHolds } from './grapple.js';
+import { HOLDS, makeGrapple, stepBlockPose, stepApproach, restBlockPose, handHolds } from './grapple.js';
 import { makeWait, takeStance, stepWait, lifted } from './waiting.js';
 import { SAVE } from '../sim/balance.js';
 import { clamp, clamp01, damp, headingOf, lerp, qAxis, qConj, qCopy, qMul, qNlerp, qNorm, qRot, smooth, smoothstep, wrap, PI, TAU, DEG } from '../core/math.js';
@@ -51,7 +51,7 @@ export function makeAnim(e) {
     dx: 0, dz: 1, hip: 0, sideSign: 1, fam: Float64Array.of(1, 0, 0, 0, 0, 0, 0, 0, 0, 0), ahead: 0, M: 0, amp: 0,
     leanX: 0, leanZ: 0, drop: 0, sway: new Float64Array(6), slipX: 0, slipZ: 0, towX: 0, towZ: 0, low: 0, back: 0, sink: 0, tipX: 0, tipZ: 0, go: 0, cut: 0, pivot: 0, neck: Float64Array.of(0, 0, 0, 1), trunk: Float64Array.of(0, 0, 0, 1, 0, 0, 0, 1), free: 1, lain: 1, settle: 8, limp: new Float64Array(N * 4), limpHip: new Float64Array(3), air: 0,
     styleOf: 0, stride: 1, lift: 1, wide: 0, post: 0, roll: 0, still: '', wait: makeWait(), near: 'L', taker: false, act: null, tail: 0, pull: 1, cue: { name: '', t: 0, dur: 1 }, clip: null, mirrored: false, actT: 0, actKey: '', serial: 0, lying: '',
-    carry: Float64Array.of(0, 0), qb: 0, engage: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9), helm: new Float64Array(3), aside: 0, give: 0, rear: 0, up: 0,
+    carry: Float64Array.of(0, 0), qb: 0, engage: 0, clash: 0, shove: 0, strain: 0, easy: 0, loose: 'easy', strut: 0, crouch: 0, grab: 0, grabLow: 0, haul: 0, over: 0, head: 0, pinned: 0, churn: 0, brace: 0, save: 0, saveX: 0, saveZ: 1, jar: Float64Array.of(0, 0, 0, 0, 0, 0, 0, 0), jarN: 0, cover: 0, face: 0, guard: 0, lost: 0, rest: 0, mood: 'handsOnHips', ease: 0, bend: 0, mesh: 0, fend: 1, high: 0, rise: 0, bob: 0, bobV: 0, plate: new Float64Array(9), box: new Float64Array(12), room: new Float64Array(4), aside: 0, give: 0, rear: 0, up: 0,
     lookYaw: 0, lookPitch: 0, lookW: 0,
     grapple: makeGrapple(),
     hand: new Float64Array(6), handW: Float64Array.of(0, 0),
@@ -203,17 +203,18 @@ function composeBase(a, out) {
 /** Bends one part of a pose forward by so much. */
 const pitch = (out, part, a) => { qAxis(tq, 0, 1, 0, 0, a); qMul(tq, 4, tq, 0, out, part); qCopy(out, part, tq, 4); };
 
-/** What waiting makes of the stance: some of its second version, wandering hips, turned heads, busy hands, a stamping foot. */
+/** What waiting makes of the stance: some of its second version, wandering hips, a bounce, turned heads, busy hands, feet that stamp or take half a step. */
 function wait(a, w, own, out) {
   const L = LIB, second = L.poses[a.still + 'B'];
   if (second !== undefined && w.mix > 0.002) { mixLayer(out, own, second * FRAME, POSE_ALL, w.mix, 1); mixArm(out, own, second * FRAME, 0, w.mix); mixArm(out, own, second * FRAME, 1, w.mix); }
   if (w.k === 0) return;
-  out[0] += w.x * w.k; out[1] += w.y * w.k; out[2] += w.z * w.k;
+  out[0] += (w.x + (w.at[0] + w.at[2]) * 0.5) * w.k; out[1] += w.y * w.k; out[2] += (w.z + (w.at[1] + w.at[3]) * 0.5) * w.k;
+  for (let i = 0; i < 2; i++) { const l = F.leg + i * F.legSize; out[l] += w.at[i * 2] * w.k; out[l + 2] += w.at[i * 2 + 1] * w.k; if (w.heel > 0.004) { qAxis(tq, 0, 1, 0, 0, w.heel * w.k); qMul(tq, 4, tq, 0, out, l + 3); qCopy(out, l + 3, tq, 4); } }
   if (w.arm) {
     const p = L.poses[w.arm] * FRAME, src = w.armSide ? L.data : L.flip, k = w.armK * w.k, q = L.poses[w.arm + 'B'];
     for (let s = 0; s < 2; s++) if (w.arm !== 'point' || s === w.armSide) { mixArm(out, src, p, s, k); if (q !== undefined) mixArm(out, src, q * FRAME, s, k * w.clap); }
   }
-  const up = lifted(w); if (up > 0) { const l = F.leg + w.foot * F.legSize; out[l + 1] += up; out[l + 2] += up * 0.25; if (up > 0.012) out[l + 10] = 0; }
+  const up = lifted(w); if (up > 0) { const l = F.leg + w.foot * F.legSize; out[l + 1] += up; if (!w.goes) out[l + 2] += up * 0.25; if (up > 0.006) out[l + 10] = 0; }
   if (Math.abs(w.yaw) + Math.abs(w.tilt) + Math.abs(w.nod) > 0.002) {
     const y = w.yaw * w.k; qAxis(tq, 0, 0, 1, 0, y); qMul(tq, 4, tq, 0, out, F.head); qAxis(tq, 0, 1, 0, 0, (w.tilt + w.nod) * w.k); qMul(tq, 8, tq, 4, tq, 0); qCopy(out, F.head, tq, 8);
     qAxis(tq, 0, 0, 1, 0, y * 0.14); qMul(tq, 4, tq, 0, out, F.chest); qCopy(out, F.chest, tq, 4);
@@ -353,11 +354,14 @@ export function stepAnim(e, dt) {
   const passive = a.clip ? a.clip.still[1] * a.clip.move[1] : 0;
   const side = e.hasBall && !holding ? (e.ai.ballArm === 'L' ? 0 : 1) : -1;
   for (let s = 0; s < 2; s++) a.carry[s] = jumped ? +(side === s) : damp(a.carry[s], +(side === s), 12, dt);
-  a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, +engaged, 8, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
+  // Two men about to clash take the shape of it before their pads meet: hips under them, hands up. (clash: how near it is)
+  const foe = !engaged && !grabs && !pinned && !e.body && onGround && e.state === 'up' && !slips(a) && !e.hasBall ? e.foe : null, nigh = foe ? 1 - smoothstep(0.08, 0.46, e.foeT) : 0; a.clash = jumped ? 0 : damp(a.clash, nigh, nigh > a.clash ? 30 : 9, dt);
+  a.qb = jumped ? +holding : damp(a.qb, +holding, 12, dt); a.engage = damp(a.engage, engaged ? 1 : 0.92 * nigh, engaged ? 13 : nigh > a.engage ? 24 : 8, dt); a.air = damp(a.air, onGround ? 0 : 1, 14, dt);
   const fx = a.ax * cy - a.az * sy, fz = a.ax * sy + a.az * cy, up = onGround && !e.body ? 1 - passive * 0.85 : 0; // his own left and ahead
   // What slows a runner who is being held is the man on him, not his own feet: he does not sit back into it, he throws his weight the way he wants to go.
   let lx = Math.atan(fx / G) * (0.62 + 0.16 * a.cut - 0.2 * a.fam[2]), lz = Math.atan(fz / G) * (passes ? (fz > 0 ? 0.13 : 0.24) : fz > 0 ? 0.52 - 0.26 * a.fam[7] : 0.42 - 0.22 * a.fam[8]); // (the steps of a start and of a stop have most of it in them)
   if (a.churn > 0.001) { const want = Math.hypot(e.cmd.x, e.cmd.z), wx = want > 0.3 ? e.cmd.x / want : Math.sin(yaw), wz = want > 0.3 ? e.cmd.z / want : Math.cos(yaw), k = 0.40 + 0.12 * Math.min(1, e.gripped || 0); lx += (clamp((wx * cy - wz * sy) * k, -0.24, 0.24) - lx) * a.churn; lz += (Math.max(0.32, (wx * sy + wz * cy) * k) - lz) * a.churn; }
+  if (a.clash > 0.01) { lx *= 1 - 0.6 * a.clash; lz *= 1 - 0.75 * a.clash; }
   a.leanX = glide(a.sway, 0, lx * up, 25, dt); a.leanZ = glide(a.sway, 2, lz * up, 29, dt);
   // Knocked off balance his whole body hangs over his feet; the legs then run after it.
   const tip = onGround && !e.body ? e.tip : null, tk = 1 / ((0.56 * (e.height || 1.88))), wx = tip ? tip.x * tk : 0, wz = tip ? tip.z * tk : 0;
@@ -366,16 +370,16 @@ export function stepAnim(e, dt) {
   a.drop = glide(a.sway, 4, (winds ? 0.4 : 1) * up * (0.017 * (1 - a.churn) * (1 - 0.75 * a.fam[8]) * Math.max(0, -fz) + (0.016 + 0.012 * a.cut) * Math.abs(fx) + (a.fam[3] > 0.5 ? 0 : 0.002 * Math.max(0, fz))) * smoothstep(0.3, 2, Math.max(sp, 0.28 * Math.abs(fx), -0.28 * fz)), 28, dt);
   // Two leaning men need more room between their hips than the simulation leaves: each sits back a little and
   // slides to his own left, so that the pads meet and the helmets pass ear to ear.
-  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : 0; if (engaged) a.shove = damp(a.shove, a.grapple.push, 26, dt); else { restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
+  const back = grabs ? grip(e, a, sy, cy, dt) : engaged ? stepBlockPose(e, a, dt, slips(a), a.clip !== null && a.clip.name === 'rip') : foe ? stepApproach(e, a, foe, e.foeT, dt) : 0; if (engaged) a.shove = damp(a.shove, a.grapple.push, 26, dt); else { if (!foe) restBlockPose(a, dt); a.shove = damp(a.shove, 0, 10, dt); } if (!grabs) a.haul = damp(a.haul, 0, 8, dt);
   a.guard = damp(a.guard, set ? 1 : 0, 9, dt);
   a.grab = damp(a.grab, +grabs, grabs ? 14 : 7, dt); a.pinned = damp(a.pinned, pinned ? 1 : 0, 9, dt); a.churn = damp(a.churn, digs ? 1 : 0, digs ? 16 : 6, dt); if (engaged) a.lost = a.grapple.win < 0 ? 0.9 : 0; else a.lost = Math.max(0, a.lost - dt); // whoever has just been beaten stays low and grabs after his man
   const sv = e.save && !e.body ? (e.save.deep ?? 1) * smoothstep(0, 0.09, e.save.t) * (1 - smoothstep(SAVE.dur - 0.1, SAVE.dur + 0.24, e.save.t)) : 0; a.save = damp(a.save, sv, 26, dt); if (sv > 0) { a.saveX = e.save.x * cy - e.save.z * sy; a.saveZ = e.save.x * sy + e.save.z * cy; }
   const runs1 = e.hasBall && !!e.ai && !!e.ai.runner && !e.act; a.brace = damp(a.brace, runs1 && !pinned && !e.body ? up * smoothstep(0, 0.6, e.crouch || 0) : 0, runs1 ? 10 : 6, dt);
   a.cover = damp(a.cover, passes && !e.act ? up * (e.crouch || 0) : 0, passes && !e.act ? 13 : 9, dt);
   const low = engaged || grabs || set || e.hasBall ? 0 : up * Math.max(e.crouch || 0, Math.min(0.8, a.lost * 2)); a.bend = damp(a.bend, e.ai && e.ai.bend || 0, 6, dt); const m = e.ai && !e.body && !e.act && e.ai.mesh || 0; if (m > 0 && a.mesh < 0.02) { a.taker = e.slot !== 'QB'; a.near = e.ai.near; } a.mesh = damp(a.mesh, m, 13, dt); a.fend = damp(a.fend, !e.act || !e.act.name.startsWith('stiff') || e.act.t < 0.16 || e.ai && e.ai.palm ? 1 : 0, 9, dt); a.crouch = damp(a.crouch, low, low > a.crouch ? 9 : 4, dt);
-  a.back = damp(a.back, back, 8, dt); const meet = grabs || e.body ? 0 : e.meet || 0; a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? (0.20 - 0.05 * Math.abs(a.grapple.win)) * (e.engaged.past || 1) : 0.21 * meet, meet ? 16 : 8, dt); // the helmets go past each other ear to ear, and they are on their way there before the pads meet
+  a.back = damp(a.back, back, engaged || foe ? 16 : 8, dt); const meet = grabs || e.body ? 0 : e.meet || 0; a.over = damp(a.over, grabs ? a.head * (0.17 + 0.12 * a.grabLow) : engaged ? (0.20 - 0.05 * Math.abs(a.grapple.win)) * (e.engaged.past || 1) : 0.21 * meet, meet ? 16 : engaged || grabs ? 8 : 3.5, dt); // the helmets go past each other ear to ear, and they are on their way there before the pads meet; let go of, he does not swing back into the other man's face
   look(e, a, yaw, dt, jumped);
-  reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz);
+  reachFor(e, a, sy, cy, sc, dt, engaged, foe, jumped, mx, mz);
 
   // ---- the standing pose under it all
   a.ease = damp(a.ease, +calm, 5, dt); if (a.rest < 0.02 && MOODS.has(e.ai?.idle)) a.mood = e.ai.idle; a.rest = damp(a.rest, calm && e.ai.idle === a.mood && !e.act && sp < 1.9 && !e.hasBall ? 1 : 0, 5, dt); // after the whistle nobody stands ready
@@ -383,7 +387,7 @@ export function stepAnim(e, dt) {
   let changed = a.actKey !== before, released = false;
   if (still !== a.still) { if (a.M < 0.98) changed = true; if (!jumped) a.low = COILED[a.still] || 0; a.still = still; takeStance(e, a.wait, still); if (still === 'qbGun' || still === 'qbUnder') a.ahead = yaw; }
   stepWait(e, a.wait, a.time, dt, a.lookW > 0.4);
-  a.low = damp(a.low, 0, 2.6, dt);
+  a.low = damp(a.low, 0, foe ? 14 : 2.6, dt); // (no room to stay low when there is a man right in front of him)
 
   // ---- compose, and absorb whatever jumped
   composeBase(a, a.raw); composeAction(a, a.raw, side); shaken(e, a, sy, cy, dt, jumped);
@@ -433,19 +437,38 @@ function hold(want, o, last, lo, max) {
 const localOf = (W, b, out, o) => { qConj(tq, 0, W.q, PARENT[b] * 4); qMul(out, o, tq, 0, W.q, b * 4); qNorm(out, o); };
 
 /**
- * No two helmets in one place: whoever has another man's in his way leans his trunk aside, both of them half of what is missing. Men who meet
- * face to face go past each other ear to ear, each to his own left. Reckons with where the helmets will be in a moment if nobody leans, so nothing trembles.
+ * No two men in one place. Whoever has another man's helmet in his way leans his trunk aside, both of them half of what is missing; men who meet
+ * face to face go past each other ear to ear, each to his own left. And where trunk would stand in trunk the hips give way over the feet, half of it each.
+ * Reckons with where both will be in a moment if nobody gives way, so nothing trembles.
  */
-const HELM = 0.36, SOON = 0.05, leans = (e) => !e.body && e.state === 'up', give = (a, v) => { if (Math.abs(v) > Math.abs(a.give)) a.give = v; };
+const HELM = 0.36, SOON = 0.05, YIELD = 0.18, leans = (e) => !e.body && e.state === 'up', give = (a, v) => { if (Math.abs(v) > Math.abs(a.give)) a.give = v; };
 export function apart(men, dt) {
-  for (const e of men) e.anim.give = e.anim.up = 0;
+  for (const e of men) { const a = e.anim; a.give = a.up = a.room[2] = a.room[3] = 0; }
   for (let i = 0; i < men.length; i++) for (let j = i + 1; j < men.length; j++) {
     let e = men[i], o = men[j]; const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z; if (dx * dx + dz * dz > 2.9 || !e.onField || !o.onField) continue; if (!leans(e)) { e = o; o = men[i]; } if (!leans(e)) continue;
-    const a = e.anim, b = o.anim, h = e.yaw + a.turn, k = o.yaw + b.turn, c = Math.cos(h), s = Math.sin(h), C = Math.cos(k), S = Math.sin(k), x = a.helm[0] - b.helm[0] - c * a.aside + C * b.aside + (e.v.x - o.v.x) * SOON, y = a.helm[1] - b.helm[1], z = a.helm[2] - b.helm[2] + s * a.aside - S * b.aside + (e.v.z - o.v.z) * SOON;
+    if (leans(o) && !(e.hold && e.hold.c === o) && !(o.hold && o.hold.c === e)) trunks(e, o);
+    const a = e.anim, b = o.anim, A = a.box, B = b.box, h = e.yaw + a.turn, k = o.yaw + b.turn, c = Math.cos(h), s = Math.sin(h), C = Math.cos(k), S = Math.sin(k), x = A[6] - B[6] - a.room[0] + b.room[0] - c * a.aside + C * b.aside + (e.v.x - o.v.x) * SOON, y = A[7] - B[7], z = A[8] - B[8] - a.room[1] + b.room[1] + s * a.aside - S * b.aside + (e.v.z - o.v.z) * SOON;
     const left = x * c - z * s, ahead = x * s + z * c, room = HELM * HELM - y * y - ahead * ahead; if (room <= 0) continue; const side = Math.abs(left) > (Math.abs(a.aside) > 0.03 ? 0.16 : 0.04) ? Math.sign(left) : a.aside < 0 ? -1 : 1, need = Math.sqrt(room) - left * side; if (need <= 0) continue; // (once he leans to one side he stays on it)
     const along = leans(o) ? -(c * C + s * S) : 0, v = need / (1 + Math.abs(along)) * side; give(a, v); give(b, v * along); if (ahead < 0) a.up = Math.max(a.up, need * 0.5); if (leans(o) && x * S + z * C > 0) b.up = Math.max(b.up, need * 0.5); // (along: how far the other man's sideways is his own the other way round)
   }
-  for (const e of men) { const a = e.anim; a.aside = damp(a.aside, clamp(a.give, -0.24, 0.24), 14, dt); a.rear = damp(a.rear, Math.min(0.16, a.up), 14, dt); }
+  for (const e of men) {
+    const a = e.anim, R = a.room, l = Math.hypot(R[2], R[3]), k = l > YIELD ? YIELD / l : 1, q = 1 - Math.exp(-18 * dt); R[0] += (R[2] * k - R[0]) * q; R[1] += (R[3] * k - R[1]) * q;
+    a.aside = damp(a.aside, clamp(a.give, -0.24, 0.24), 18, dt); a.rear = damp(a.rear, Math.min(0.16, a.up), 18, dt);
+  }
+}
+/** The parts of two trunks that can stand in each other: [part of one, part of the other, how near their middles may come]. A part is where it begins in a.box: chest 0, helmet 6, hips 9. */
+const PARTS = [[0, 0, 0.33], [0, 6, 0.31], [6, 0, 0.31], [0, 9, 0.31], [9, 0, 0.31], [9, 9, 0.30]];
+function trunks(e, o) {
+  const A = e.anim.box, B = o.anim.box, R = e.anim.room, S = o.anim.room, mx = S[0] - R[0] + (e.v.x - o.v.x) * SOON, mz = S[1] - R[1] + (e.v.z - o.v.z) * SOON; let deep = 0, nx = 0, nz = 0;
+  for (let k = 0; k < PARTS.length; k++) {
+    const i = PARTS[k][0], j = PARTS[k][1], far = PARTS[k][2], u = i ? 0 : 1, v = j ? 0 : 1, ux = A[3] * u, uy = A[4] * u, uz = A[5] * u, vx = B[3] * v, vy = B[4] * v, vz = B[5] * v, x = A[i] - B[j] + mx, y = A[i + 1] - B[j + 1], z = A[i + 2] - B[j + 2];
+    if (x * x + z * z > 0.6) continue;
+    const a = ux * ux + uy * uy + uz * uz, b = ux * vx + uy * vy + uz * vz, c = ux * x + uy * y + uz * z, d = vx * vx + vy * vy + vz * vz, f = vx * x + vy * y + vz * z, den = a * d - b * b; // the nearest points of two bars, one across each chest
+    let s = u && v && den > 1e-7 ? clamp((b * f - c * d) / den, -1, 1) : 0, t = v ? clamp((b * s + f) / d, -1, 1) : 0; if (u) s = clamp((b * t - c) / a, -1, 1);
+    const px = x + ux * s - vx * t, py = y + uy * s - vy * t, pz = z + uz * s - vz * t, l = Math.sqrt(px * px + pz * pz), need = Math.sqrt(Math.max(0, far * far - py * py)) - l; if (need <= deep) continue;
+    deep = need; if (l > 0.04) { nx = px / l; nz = pz / l; } else { const dx = e.p.x - o.p.x, dz = e.p.z - o.p.z, D = Math.sqrt(dx * dx + dz * dz) || 1; nx = dx / D; nz = dz / D; }
+  }
+  if (deep > 0) { nx *= deep * 0.5; nz *= deep * 0.5; R[2] += nx; R[3] += nz; S[2] -= nx; S[3] -= nz; }
 }
 
 /**
@@ -466,8 +489,8 @@ function bounce(e, a, jumped, dt) {
 function finish(e, a, jumped, dt) {
   for (let k = 0; k < 32; k++) want[k] = a.arm[k] = a.f[F.arm + k];
   build(e, V, jumped ? -1 : dt);
-  if (e.engaged) { const c = B.chest, P = a.plate, s = V.scale, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2]; qRot(P, 0, V.q, c * 4, 0, (1.28 - cy) * s, (0.165 - cz) * s); qRot(P, 3, V.q, c * 4, s, 0, 0); qRot(P, 6, V.q, c * 4, 0, (1.50 - cy) * s, (0.12 - cz) * s); for (let k = 0; k < 3; k++) { P[k] += V.p[c * 3 + k]; P[6 + k] += V.p[c * 3 + k]; } } // where the other man's hands go: his breastplate, his left, the front of his shoulder pads
-  { const c = B.chest, s = V.scale, H = a.helm; qRot(H, 0, V.q, c * 4, 0, (1.63 - REST[c * 3 + 1]) * s, (0.02 - REST[c * 3 + 2]) * s); for (let k = 0; k < 3; k++) H[k] += V.p[c * 3 + k]; H[1] += 0.12 * s; } // about where his helmet is
+  { const c = B.chest, P = a.plate, s = V.scale, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2]; qRot(P, 0, V.q, c * 4, 0, (1.28 - cy) * s, (0.165 - cz) * s); qRot(P, 3, V.q, c * 4, s, 0, 0); qRot(P, 6, V.q, c * 4, 0, (1.50 - cy) * s, (0.12 - cz) * s); for (let k = 0; k < 3; k++) { P[k] += V.p[c * 3 + k]; P[6 + k] += V.p[c * 3 + k]; } } // where the other man's hands go: his breastplate, his left, the front of his shoulder pads
+  { const c = B.chest, s = V.scale, H = a.box, cy = REST[c * 3 + 1], cz = REST[c * 3 + 2], n = B.head; qRot(H, 0, V.q, c * 4, 0, (1.42 - cy) * s, (0.01 - cz) * s); qRot(H, 6, V.q, n * 4, 0, (1.76 - REST[n * 3 + 1]) * s, (0.02 - REST[n * 3 + 2]) * s); for (let k = 0; k < 3; k++) { H[k] += V.p[c * 3 + k]; H[3 + k] = a.plate[3 + k] * 0.15; H[6 + k] += V.p[n * 3 + k]; H[9 + k] = V.p[k]; } } // where his trunk is: the middle of his chest and half its width, the middle of his helmet, his hips
   const yaw = e.yaw + a.turn;
   for (let i = 0; i < 2; i++) {
     if (a.handW[i] > 0) { reachArm(V, a, i, V.scale, Math.sin(yaw), Math.cos(yaw), e.ai && e.ai.mesh > 0 || a.ease > 0.3 && !e.engaged && a.hand[i * 3 + 1] < 1.25); for (let j = 0; j < 3; j++) localOf(V, ARM[i].upper + j, want, i * 16 + 4 + j * 4); }
@@ -567,15 +590,15 @@ const opponent = (e) => { const g0 = e.engaged, o = g0.o === e ? g0.d : g0.o; re
 const slips = (a) => a.clip !== null && (a.clip.name === 'swimL' || a.clip.name === 'rip' || a.clip.spin) && a.actT < a.clip.dur * 0.75;
 
 /** Hands on something in the world: what the simulation asks for, or the other man's chest in a block. */
-function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
+function reachFor(e, a, sy, cy, sc, dt, engaged, foe, jumped, mx, mz) {
   const H = a.hand, free = engaged && slips(a), f = a.f, p = F.pelvis, up = 0.45 * sc, sh = f[1] * sc + up * (1 - 2 * (f[p] * f[p] + f[p + 2] * f[p + 2])), fore = f[2] * sc + up * 2 * (f[p + 1] * f[p + 2] + f[p + 3] * f[p]); // where his shoulders are: he may be bent or sit on the ground
   for (let s = 0; s < 2; s++) {
     const t = s ? e.hands.R : e.hands.L, sign = s ? -1 : 1; let w = clamp01(t.w), x = t.x, y = t.y, z = t.z;
-    if (engaged && w < 0.05 && !free) {
-      const o = opponent(e), oa = o && o.anim;
+    if ((engaged || foe) && w < 0.05 && !free) {
+      const o = engaged ? opponent(e) : foe, oa = o && o.anim;
       if (oa) { // palms on his breastplate; whoever is losing gets no further inside than the shoulder pads
         // (each stands half a man to his own left, so it is the left hand that comes to his middle)
-        const P = oa.plate, u = a.grapple.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 * handHolds(a, s) : 0;
+        const P = oa.plate, u = a.grapple.outer, out = s ? lerp(0.15, 0.24, u) : lerp(0.02, -0.15, u); x = lerp(P[0], P[6], u) + P[3] * out; y = lerp(P[1], P[7], u) + P[4] * out; z = lerp(P[2], P[8], u) + P[5] * out; w = engaged ? Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < 1.25 ? 0.92 * handHolds(a, s) : 0 : Math.min(1, 1.3 * a.clash);
         const b = a.grapple, k = b.arm[s]; if (k > 0.004) { const i = s * 3, lx = b.at[i] * sc, lz = fore + b.at[i + 2] * sc; x = lerp(x, e.p.x + lx * cy + lz * sy, k); y = lerp(y, e.p.y + sh + b.at[i + 1] * sc, k); z = lerp(z, e.p.z + lz * cy - lx * sy, k); w = lerp(w, 0.95, k); } // the hand is on its way back or chops
       }
     }
@@ -589,7 +612,7 @@ function reachFor(e, a, sy, cy, sc, dt, engaged, jumped, mx, mz) {
       if (a.handW[s] < 0.03 || jumped) { H[s * 3] = x; H[s * 3 + 1] = y; H[s * 3 + 2] = z; }
       else { const k = 1 - Math.exp(-22 * dt); H[s * 3] += mx; H[s * 3 + 2] += mz; H[s * 3] += (x - H[s * 3]) * k; H[s * 3 + 1] += (y - H[s * 3 + 1]) * k; H[s * 3 + 2] += (z - H[s * 3 + 2]) * k; }
     } else { H[s * 3] += mx; H[s * 3 + 2] += mz; }
-    a.handW[s] = damp(a.handW[s], w, free ? 28 : 12, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
+    a.handW[s] = damp(a.handW[s], w, free || foe || a.clash > 0.05 ? 28 : 12, dt); if (a.handW[s] < 0.004) a.handW[s] = 0;
   }
 }
 
@@ -645,7 +668,7 @@ function part(out, o, r, ro, t) { out[o] = r[ro] * t; out[o + 1] = r[ro + 1] * t
 
 /**
  * The animated body in world space. dt: 0 only draws, with the legs finish() settled on; a tick moves the few things that have a
- * speed of their own along, a negative one sets them at once. A tick needs no head, no fingers and only the arms that reach.
+ * speed of their own along, a negative one sets them at once. A tick needs no fingers and only the arms that reach.
  */
 function build(e, W, dt = 0) {
   const a = e.anim, f = a.f, s = e.ph.scale || 1, yaw = e.yaw + a.turn, sy = Math.sin(yaw), cy = Math.cos(yaw), P = W.p, Q = W.q;
@@ -675,7 +698,7 @@ function build(e, W, dt = 0) {
   const rx = (f[0] + sinX * 0.34 + a.tipX * 0.86 + a.over) * s, rz = (f[2] + sinZ * 0.34 + a.tipZ * 0.86 - a.back) * s;
   let ry = f[1] - a.drop - coil * 0.17; const seat = Math.min(f[1], 0.66); if (ry < seat) ry = seat - (seat - ry) * 0.35; // braking and cutting he sits low, but he does not sit down
   ry = (ry - (a.tipX * a.tipX + a.tipZ * a.tipZ) * 0.5 + breath * 0.004 * calm) * s;
-  const bx = e.p.x + a.slipX, bz = e.p.z + a.slipZ; P[0] = bx + rx * cy + rz * sy; P[2] = bz + rz * cy - rx * sy;
+  const bx = e.p.x + a.slipX, bz = e.p.z + a.slipZ; P[0] = bx + rx * cy + rz * sy + a.room[0]; P[2] = bz + rz * cy - rx * sy + a.room[1];
   // A planted leg is never longer than it is: sink until both reach.
   let sink = 0; const give = 0.985 - 0.065 * smoothstep(0.12, 0.34, Math.abs(a.leanX)) * (1 - smoothstep(4, 7, a.speed)); // (and in a hard change of direction he keeps some bend in the knee that pushes)
   if (dt !== 0) for (let i = 0; i < 2; i++) {
@@ -702,7 +725,7 @@ function build(e, W, dt = 0) {
   qConj(q, 36, q, 20); qMul(q, 40, q, 36, q, 32); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k];
   const bend = 2 * Math.acos(Math.min(1, q[43])); if (bend > 1.35) { part(q, 44, q, 40, 1.35 / bend); qCopy(q, 40, q, 44); }
   if (dt === 0) qCopy(q, 40, a.neck, 0); else { if (dt > 0) hold(q, 40, a.neck, 0, 0.3); if (q[43] < 0) for (let k = 40; k < 44; k++) q[k] = -q[k]; qCopy(a.neck, 0, q, 40); }
-  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); if (dt === 0) { place(W, B.neck, s); place(W, B.head, s); }
+  part(q, 44, q, 40, 0.45); qMul(Q, B.neck * 4, q, 20, q, 44); qMul(Q, B.head * 4, q, 20, q, 40); place(W, B.neck, s); place(W, B.head, s);
 
   // arms
   for (let i = 0; i < 2; i++) {
